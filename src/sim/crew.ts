@@ -25,14 +25,14 @@ export interface Outfit { members: Record<number, Member>; lost: Lost[] }
 export const CREW = {
   /** What the first level takes. Each one after takes half as much again, up to the highest level. */ first: 40, more: 1.5, top: 9, /** Steps in one skill. */ steps: 3, /** The level that makes a captain. */ captain: 6,
   learn: { sale: 2, batch: 4, night: 30, shift: 14, raid: 40, job: 40 },
-  /** Extra pay for each level and for a captain, and the share paid to somebody who can't work. */ raise: 0.03, rank: 0.25, away: 0.5,
+  /** Extra pay for each level and for a captain, and the share paid to somebody who can't work. */ raise: 0.02, rank: 0.25, away: 0.5,
   fit: 50, /** Health back in an hour, alone and with a doctor. */ heal: 1.2, care: 5, /** Odds that somebody who goes down never gets up. */ dies: 0.35,
   /** Health lost in a raid that was beaten back, and in one that was not. */ won: [5, 40] as const, beaten: [40, 130] as const, /** By a runner who meets a rival gang, and how often that happens at full hostility, for each sale. */ jumped: [35, 130] as const, jump: 0.006,
   /** How often a runner stopped by police is arrested. */ arrest: 0.08, /** Hours inside: the first time, more for each time before, and at most. */ term: 30, again: 18, most: 96,
-  bail: 250, bailLevel: 60, bailAgain: 120, /** What a family gets each day, and for how long. */ support: 40, days: 10,
+  bail: 150, bailLevel: 40, bailAgain: 80, /** What a family gets each day, and for how long. */ support: 40, days: 10,
 };
 export const SKILLS: Record<Skill, { label: string; note: string; bend: Partial<Record<Bend, number>> }> = {
-  quick: { label: 'Quick hands', note: 'Runners carry 8% more, operators get 3% more from each batch', bend: { work: 1.08 } },
+  quick: { label: 'Quick hands', note: 'Runners carry 8% more, operators get 2% more from each batch', bend: { work: 1.08 } },
   tough: { label: 'Tough', note: 'Fights 20% harder and gets hurt less', bend: { fight: 1.2 } },
   careful: { label: 'Careful', note: 'Draws 12% less heat, so police stop them less', bend: { heat: 0.88 } },
   talker: { label: 'Smooth talker', note: 'Runners get 3% more for what they sell', bend: {} },
@@ -172,7 +172,7 @@ export function bail(sim: Sim, p: Person): Result {
 /** What a runner keeps of the price, as a share. */
 export const cutOf = (sim: Sim, p: Person) => 0.85 + 0.03 * (memberOf(sim, p).skills.talker ?? 0);
 /** Goods an operator gets out of a batch on top of what the machine gives. */
-export function extraFrom(sim: Sim, p: Person, units: number) { const n = units * (0.03 * (memberOf(sim, p).skills.quick ?? 0) + (captainFor(sim, 'foreman') ? 0.04 : 0)); return n ? Math.floor(n + sim.rng.next()) : 0; }
+export function extraFrom(sim: Sim, p: Person, units: number) { const n = units * (0.02 * (memberOf(sim, p).skills.quick ?? 0) + (captainFor(sim, 'foreman') ? 0.03 : 0)); return n ? Math.floor(n + sim.rng.next()) : 0; }
 /** Whether a runner is set upon by a gang that hates the player. */
 export function ambushed(sim: Sim, p: Person, corner: number): boolean {
   const s = sim.state, by = sim.control(corner), g = by > 0 ? (by as Gang) : GANGS.reduce((a, b) => (s.hostility[b] > s.hostility[a] ? b : a));
