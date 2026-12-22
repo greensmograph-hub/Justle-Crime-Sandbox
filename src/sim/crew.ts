@@ -1,8 +1,10 @@
 import { money } from '../core/money';
 import { clamp } from '../core/rng';
+import { GANGS, type Gang } from './data';
 import type { Bend, Feature } from './features';
 import type { Person, Result, Sim } from './sim';
 import { is } from './persona';
+import { atPeace, shopsOf } from './rivals';
 
 /**
  * Crew who learn, get hurt, go to jail, become captains, and can die for good. Anybody who has ever been on the payroll has
@@ -23,10 +25,10 @@ export interface Outfit { members: Record<number, Member>; lost: Lost[] }
 export const CREW = {
   /** What the first level takes. Each one after takes half as much again, up to the highest level. */ first: 40, more: 1.5, top: 9, /** Steps in one skill. */ steps: 3, /** The level that makes a captain. */ captain: 6,
   learn: { sale: 2, batch: 4, night: 30, shift: 14, raid: 40, job: 40 },
-  /** Extra pay for each level and for a captain, and the share paid to somebody who can't work. */ raise: 0.06, rank: 0.5, away: 0.5,
+  /** Extra pay for each level and for a captain, and the share paid to somebody who can't work. */ raise: 0.03, rank: 0.25, away: 0.5,
   fit: 50, /** Health back in an hour, alone and with a doctor. */ heal: 1.2, care: 5, /** Odds that somebody who goes down never gets up. */ dies: 0.35,
-  /** Health lost in a raid that was beaten back, and in one that was not. */ won: [5, 40] as const, beaten: [35, 115] as const, /** By a runner who meets a rival gang, and how often that happens at full hostility, for each sale. */ jumped: [30, 105] as const, jump: 0.006,
-  /** How often a runner stopped by police is arrested. */ arrest: 0.1, /** Hours inside: the first time, more for each time before, and at most. */ term: 30, again: 18, most: 96,
+  /** Health lost in a raid that was beaten back, and in one that was not. */ won: [5, 40] as const, beaten: [40, 130] as const, /** By a runner who meets a rival gang, and how often that happens at full hostility, for each sale. */ jumped: [35, 130] as const, jump: 0.006,
+  /** How often a runner stopped by police is arrested. */ arrest: 0.08, /** Hours inside: the first time, more for each time before, and at most. */ term: 30, again: 18, most: 96,
   bail: 250, bailLevel: 60, bailAgain: 120, /** What a family gets each day, and for how long. */ support: 40, days: 10,
 };
 export const SKILLS: Record<Skill, { label: string; note: string; bend: Partial<Record<Bend, number>> }> = {
@@ -49,7 +51,7 @@ export const POSTS: Record<Post, { label: string; note: string; needs: [Deed, nu
 };
 export const POST_KEYS = Object.keys(POSTS) as Post[];
 const DEEDS: Record<Deed, (n: number) => string> = {
-  sales: n => `${n} sales as a runner`, batches: n => `${n} batches as an operator`, nights: n => `${n} nights running tables`, shifts: n => `${n} days on guard`, fights: n => `${n} ${n === 1 ? 'fight' : 'fights'}`, arrests: n => `${n} ${n === 1 ? 'arrest' : 'arrests'}`,
+  sales: n => `${n} sales as a runner`, batches: n => `${n} batches as an operator`, nights: n => `${n} nights running tables or a club`, shifts: n => `${n} days on guard`, fights: n => `${n} ${n === 1 ? 'fight' : 'fights'}`, arrests: n => `${n} ${n === 1 ? 'arrest' : 'arrests'}`,
 };
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -173,7 +175,8 @@ export const cutOf = (sim: Sim, p: Person) => 0.85 + 0.03 * (memberOf(sim, p).sk
 export function extraFrom(sim: Sim, p: Person, units: number) { const n = units * (0.03 * (memberOf(sim, p).skills.quick ?? 0) + (captainFor(sim, 'foreman') ? 0.04 : 0)); return n ? Math.floor(n + sim.rng.next()) : 0; }
 /** Whether a runner is set upon by a gang that hates the player. */
 export function ambushed(sim: Sim, p: Person, corner: number): boolean {
-  const s = sim.state, g = ([1, 2] as const).find(k => sim.control(corner) === k) ?? (s.hostility[1] > s.hostility[2] ? 1 : 2); if (s.hostility[g] < 40 || !sim.rng.chance((s.hostility[g] / 100) * CREW.jump)) return false;
+  const s = sim.state, by = sim.control(corner), g = by > 0 ? (by as Gang) : GANGS.reduce((a, b) => (s.hostility[b] > s.hostility[a] ? b : a));
+  if (s.hostility[g] < 40 || atPeace(sim, g) || !shopsOf(sim, g).length || !sim.rng.chance((s.hostility[g] / 100) * CREW.jump)) return false;
   learn(sim, p, CREW.learn.raid / 2, 'fights'); sim.say(`The ${sim.factionName(g)} jumped ${p.first} and took the goods`, 'bad'); wound(sim, p, roll(sim, CREW.jumped) / Math.sqrt(sim.bend('fight', p)), `by the ${sim.factionName(g)}`); return true;
 }
 

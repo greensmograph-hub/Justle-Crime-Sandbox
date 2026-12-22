@@ -139,6 +139,27 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## City Hall, precincts and elections
+
+- **Sergeants** (`src/sim/precinct.ts`): one named sergeant for each district, on the same corner from 7 AM to 11 PM. Trust comes first, by talking, giving, or an introduction from a shopkeeper who owes a favor. A deal lasts 14 to 18 days: `looksAway` keeps small crimes from bringing police, `paidOff` keeps gambling houses from being raided. Killing an officer ends it. The small bribe any officer takes still lasts three days.
+- **Elections** (`src/sim/politics.ts`): every district is a ward. A cycle is 14 days: the council sits on days 1 to 4, candidates are named on day 8, campaigning runs from day 10, and votes are counted on day 14 at 8 PM. Winning with somebody you backed brings influence. The dates and sizes are in `ELECTION`.
+- **Laws** (`src/sim/laws.ts`): changed with influence at City Hall, which is the clock tower, or the lobby of the tallest office block in the few cities without one. Prices, bribes and heat go through the shared `bend` hook. Read the rest with `law(sim)`: `vehicles`, `nightlife`, `patrols`, `donation`, `deal`, `gaming`. Ask `contraband(sim, item)`, not `ITEMS[item].illegal`, wherever police or agents care about goods.
+- **In the street** (`src/game/politics.ts`): sergeants, candidates, rallies and the clerk are placed near the player from `spots`. Posters and the rally stage are one mesh in `src/render/campaign.ts`.
+- **People of your own:** an `Actor` can have a `title` and a `use`, and a screen can answer `meet` to replace the usual conversation.
+
+## Clubs
+
+After City of Gangsters' speakeasies: a room of the player's own that sells their goods for about twice the street price, for as long as it is stocked. Rules in `src/sim/clubs.ts`, numbers in `data.ts` (`CLUB`, `CLUB_SIZES`, `VENUES`, `DOOR_PRICES`), the room in `src/game/clubs.ts`, screens in `src/ui/clubs.ts`, models in `src/render/club.ts`. Checked by `test/clubs.test.ts`.
+
+- **A club** is any place of the player's with a club bar in it. Cellar clubs that belong to the city can be bought at their door; their place id is 99000 plus the lot.
+- **Stock** is what is on the place's racks. A bar stores 40 units (`stores` in `FURN`, which any furniture may have). A manager fetches more from the player's other racks and sends the till over at closing. Running dry costs reputation.
+- **The crowd** depends on the homes nearby, wealth, heat, music, comfort, reputation and prices. Furniture and size limit how many fit, and without a manager twelve is the most.
+- **Growing** takes furniture, cash and days of building: back-room bar, lounge, nightclub, then a dance hall, music hall or supper club. Bigger ones sell more kinds of goods.
+- **Respect** from last night goes through the `turf` hook to the club's corner and those around it.
+- **Tables** in the same room get a quarter of the crowd, and share its manager. **Police** raid where heat passes 45, with two hours' warning if somebody is on watch. Closed doors mean they find nothing.
+- `src/game/seating.ts` puts people at furniture, for clubs and gambling houses alike, up to 16 on a floor. Places are in `CLUB_PLACES`.
+- The `club` route in `test/players.ts` plays it for the economy check.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).
@@ -195,3 +216,16 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, the trunk, and the chase camera.
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
+
+## Rival gangs, deals and corner crews
+Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screens in `src/ui/rivals.ts`, and every number in `RIVALS` in `src/sim/data.ts`. Checked by `test/rivals.test.ts`.
+- **Four gangs**, listed in `GANGS`. `Faction` is 0 for the player and 1 to 4 for them, and `influence`, `hostility` and `gangCash` have one entry for each. Saves with two gangs get the other two on loading, in shops whose owners the player never met.
+- **People:** a gang is a boss and up to seven others, all real people with the job `gang`. `whereIs` says who is at a shop, the safehouse, a sit-down or in a cell. They die for good, the next in line takes over, and a gang only ends once its safehouse has been emptied. Left alone for 20 days, somebody picks the name up again.
+- **Safehouses** are ordinary flats, lofts and warehouses. `isHideout` keeps them off the market. The player learns the address from a favor, a corner crew, a body, a stolen key or by hovering a drone. At night everybody is in; by day few are, but the survivors move and start a war. The savings are in `strongbox` crates.
+- **Deals** (`DEALS`) are made at a sit-down outside a neutral place: keep apart, no attacks, or war together. `terms` sets prices from anger, temper, the player's word and how a war is going. Anything that hurts a gang goes through `crossed`, and any shop that becomes the player's through the `claimed` hook, which is where deals get broken.
+- **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
+- An officer who picks up a gang member calls `pinch`.
+- People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
+
+## Weapons
+`WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

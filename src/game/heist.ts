@@ -4,6 +4,7 @@ import type { Door } from '../render/doors';
 import { HEIST } from '../sim/data';
 import { fieldOffice } from '../sim/feds';
 import { bankBiz, boxCount, cutAlarm, emptyBox, endHeist, heistClock, isFull, learn, openStrongroom, ring, theBank } from '../sim/heist';
+import { lairAt } from '../sim/rivals';
 import { dexterity } from '../sim/needs';
 import { money, type Result } from '../sim/sim';
 import { BankWork } from '../ui/bankwork';
@@ -24,6 +25,7 @@ export function lockGrade(g: Game, d: Door): Grade {
   const k = d.lock!;
   if (k.kind === 'vault') return g.sim.state.x.heist.cased.includes('vault') ? GRADES.good : GRADES.vault;
   if (k.kind === 'unit' && k.place === fieldOffice(g.sim)) return GRADES.vault;
+  if (k.kind === 'unit' && lairAt(g.sim, k.place)) return GRADES.good;
   return gradeOf(k, k.kind === 'unit' ? unitOf(g.city, k.place)!.kind : '');
 }
 /** The bank's own doors: the strongroom, and the front outside office hours. */

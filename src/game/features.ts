@@ -6,6 +6,7 @@ import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
 import { needsPlay } from './needs';
+import { politicsPlay } from './politics';
 import { streetPlay } from './street';
 import { missionsPlay } from './missions';
 import { crewPlay } from './crew';
@@ -44,4 +45,5 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   schemesPlay,
   upgradesPlay,
   storyPlay,
+  politicsPlay,
 ];

@@ -6,6 +6,7 @@ export type Item =
   | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' // supplies
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
+  | 'strongbox' // a gang's savings, locked
   | 'loot' | 'drill' | 'jammer' | 'file'; // bank jobs: bundles of $100, the tools, and a federal case file
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
@@ -21,11 +22,12 @@ export const ITEMS: Record<Item, ItemSpec> = {
   tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
+  strongbox: it('Strongbox', 0, true, 1, false, 0x5a6270),
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Illegal to hold, but not something shops and runners trade in. */
-const UNTRADED: Item[] = ['parcel', 'ride', 'loot', 'jammer', 'file'];
+const UNTRADED: Item[] = ['parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file'];
 /** Everything with a street price that moves with local supply and demand. */
 export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 
@@ -72,9 +74,9 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | GameKind;
+export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | GameKind | ClubKind;
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number } }
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out. Water it, or it grows slowly', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
@@ -97,7 +99,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   node: { name: 'Render node', cost: 1000, w: 0.6, d: 0.8, h: 1.8, note: 'Renders 240 frames a day while you have a contract. $20 of power a day', runs: { power: 20 } },
   cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
   pump: { name: 'Drip pump', cost: 180, w: 0.6, d: 0.6, h: 1, note: 'Waters every planter in the room' },
-  shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew' },
+  shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew', stores: 60 },
   bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep until morning' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },
   sofa: { name: 'Sofa', cost: 140, w: 1.8, d: 0.8, h: 0.7, note: 'Rest to heal' },
@@ -110,9 +112,14 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   blackjack: { name: 'Blackjack table', cost: 900, w: 2.2, d: 1.9, h: 0.95, note: 'Seats 4. Good money with some bad nights. Watch for card counters', game: true },
   roulette: { name: 'Roulette table', cost: 1500, w: 2.5, d: 2.1, h: 0.95, note: 'Seats 5. The best earner, until somebody hits 60 to 1. Keep the bank full', game: true },
   bookdesk: { name: 'Betting desk', cost: 650, w: 1.7, d: 1.4, h: 1.15, note: 'Takes bets on the evening game. One result settles them all at 11 pm', game: true },
+  clubbar: { name: 'Club bar', cost: 550, w: 2.8, d: 2, h: 1.1, note: 'Turns a room into a club. Room for 6 guests and 40 units of stock', stores: 40, club: { holds: 6 } },
+  booth: { name: 'Booth', cost: 220, w: 1.9, d: 1.2, h: 1.15, note: 'Room for 4 club guests', club: { holds: 4 } },
+  dancefloor: { name: 'Lit dance floor', cost: 600, w: 2.6, d: 2.6, h: 0.04, note: 'Room for 8 club guests', club: { holds: 8 } },
+  jukebox: { name: 'Jukebox', cost: 280, w: 0.9, d: 0.6, h: 1.45, note: 'Music for a small club', club: { holds: 0, music: 0.1 } },
+  decks: { name: 'DJ decks', cost: 750, w: 2.4, d: 1.4, h: 1.1, note: 'Louder music brings a bigger crowd', club: { holds: 0, music: 0.2 } },
+  stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },
 };
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
-export const SHELF_ROOM = 60;
 export const POCKET = 24;
 export const DRONE_COST = 500;
 /**
@@ -158,10 +165,40 @@ export const ASKS: Record<AskKind, { tier: number; chance: number; days: number 
   cash: { tier: 0, chance: 0.85, days: 1 }, intro: { tier: 0, chance: 0.8, days: 1 }, goods: { tier: 0, chance: 0.75, days: 2 }, protect: { tier: 0, chance: 0.8, days: 1 },
   car: { tier: 0, chance: 0.65, days: 2 }, crew: { tier: 1, chance: 0.7, days: 1 }, front: { tier: 1, chance: 0.6, days: 3 }, shop: { tier: 2, chance: 0.6, days: 4 },
 };
+/**
+ * Clubs. Any place you own becomes one once a club bar stands in it. It sells what is on its racks for about twice what shops pay.
+ * Each size sells more kinds of goods to more people and earns more respect: `respect` is for its own corner, the corners beside it, and those one further, on the scale of a shop you own, which gives 9.
+ */
+export type ClubKind = 'clubbar' | 'booth' | 'dancefloor' | 'jukebox' | 'decks' | 'stage';
+export const CLUB_KEYS: ClubKind[] = ['clubbar', 'booth', 'dancefloor', 'jukebox', 'decks', 'stage'];
+export type Venue = 'dance' | 'live' | 'supper';
+export interface ClubSize { name: string; sells: Item[]; /** Most guests at once. */ cap: number; /** Cash, and days of building. */ cost: number; days: number; /** What it costs each night. */ upkeep: number; respect: [number, number, number]; /** What has to stand in the room first. */ holds: number; needs: Partial<Record<ClubKind, number>>; music: boolean }
+export const CLUB_SIZES: ClubSize[] = [
+  { name: 'Back-room bar', sells: ['hooch', 'weed'], cap: 9, cost: 0, days: 0, upkeep: 20, respect: [1, 0, 0], holds: 0, needs: {}, music: false },
+  { name: 'Lounge', sells: ['hooch', 'weed', 'topshelf', 'edibles'], cap: 16, cost: 1200, days: 1, upkeep: 50, respect: [3, 1.5, 0], holds: 10, needs: { booth: 1 }, music: true },
+  { name: 'Nightclub', sells: ['hooch', 'weed', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 24, cost: 3000, days: 2, upkeep: 100, respect: [4.5, 2.2, 1], holds: 16, needs: { booth: 2 }, music: true },
+  { name: 'Big venue', sells: ['hooch', 'weed', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 34, cost: 6500, days: 3, upkeep: 180, respect: [6, 3, 2], holds: 20, needs: {}, music: true },
+];
+/** What a nightclub can become. */
+export const VENUES: Record<Venue, { name: string; note: string; needs: Partial<Record<ClubKind, number>>; crowd: number; price: number; respect: number }> = {
+  dance: { name: 'Dance hall', note: 'A quarter more guests', needs: { dancefloor: 1, decks: 1 }, crowd: 1.25, price: 1, respect: 1 },
+  live: { name: 'Music hall', note: 'Half as much respect again', needs: { stage: 1 }, crowd: 1, price: 1, respect: 1.5 },
+  supper: { name: 'Supper club', note: 'Guests pay 15% more', needs: { booth: 3 }, crowd: 1, price: 1.15, respect: 1 },
+};
+export type DoorPrice = 'cheap' | 'fair' | 'steep';
+/** mult: times the street price. crowd: how it changes who comes. name: what each night does to its reputation. */
+export const DOOR_PRICES: Record<DoorPrice, { label: string; mult: number; crowd: number; name: number }> = {
+  cheap: { label: 'Cheap', mult: 1.6, crowd: 1.25, name: 1.5 }, fair: { label: 'Fair', mult: 2, crowd: 1, name: 0 }, steep: { label: 'Steep', mult: 2.5, crowd: 0.7, name: -1 },
+};
+export const CLUB = {
+  opens: 20, closes: 4, /** Guests for each storey of homes and work in reach. */ draw: 0.3, /** Most guests you can serve without a manager. */ alone: 12, /** What one guest buys in an hour. */ thirst: 0.22,
+  heat: 0.03, raidHeat: 45, warning: 2, /** Chance of a fight in an hour, for each guest. */ fight: 0.0025, /** How many of each good a manager keeps on the racks, and how many they can fetch in an hour. */ par: 20, haul: 8,
+  startFloat: 500, /** Share of the crowd that also tries the gambling tables. */ gamblers: 0.25,
+};
 /** What it costs to buy each kind of unit, in clean money, and to keep it running each day. */
 export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: number }> = {
   lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Flat', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },
-  loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 },
+  loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 }, club: { label: 'Cellar club', cost: 3500, upkeep: 45 },
 };
 
 export const DAY_SECONDS = 480;
@@ -189,6 +226,22 @@ export const ONLINE = {
   coinPrice: 42, coinRange: [8, 180] as [number, number], coinsPerDay: 2, exchangeFee: 0.03, kioskFee: 0.12, kioskCap: 500,
   clickPay: 5, clickWear: 0.0004, /** Phone walls pause here, so they never burn SIM cards for nothing. */ clickCap: 900, hypeCost: 60, hypeDays: 3, hypeBoost: 1.5, buryCost: 60, buryHeat: 25,
   framesPerDay: 240, framePay: 0.45, maxGigs: 3, roomCooling: 4, coolerCooling: 6,
+};
+/** Every rival gang, by its number. The player is 0. */
+export const GANGS = [1, 2, 3, 4] as const;
+export type Gang = (typeof GANGS)[number];
+/** Rival gangs, treaties, wars and corner crews. Hours and days are in-game. */
+export const RIVALS = {
+  /** People each gang starts with besides its boss, and the most it ever has. */ start: [4, 4, 3, 3], most: 8,
+  /** Chance each morning to open somewhere new, and to hire, and what those cost. */ grow: 0.24, growCost: 600, hire: 0.18, hireCost: 400,
+  /** Chance each morning to go for another gang's shop, and to push a corner crew out. */ clash: 0.14, oust: 0.05,
+  /** Anger that can start a war, the chance each morning that it does, and the raid chance while one is on. */ warAt: 90, warOdds: 0.35, warRaid: 0.32, /** Days after which a war burns out. */ warDays: 12,
+  /** Days a treaty lasts, and what each costs before anger, temper and reputation. */ days: 20, turf: 600, peace: 1100, pact: 2000,
+  /** Hours until a sit-down starts, and how long they wait there. */ wait: 5, stay: 7,
+  /** Your word, 0 to 100: where it starts, what keeping and breaking a deal does, and what they want to see before a pact. */ word: 60, kept: 10, broke: 35, stoodUp: 6, trusted: 45, worthless: 15,
+  /** Days before somebody picks up the name of a gang whose safehouse was never emptied. */ revive: 20,
+  /** Share of a gang's cash in its safehouse, and the most one strongbox holds. */ share: 0.6, box: 2200,
+  /** Corner crews: how many, what working their corner costs, a tip, a hit, sending them off, and joining you. */ crews: 5, permit: 100, calm: 150, tip: 200, lead: 140, hit: 1000, leave: 1000, join: [450, 800] as [number, number],
 };
 /** Bank jobs. Times are real seconds, because they are played out on the spot. */
 export const HEIST = {
