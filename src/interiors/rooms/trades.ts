@@ -14,14 +14,14 @@ const many = (k: Kit, n: number) => Math.max(1, Math.round(n * Math.min(2.2, Mat
 /** Shop floors of the newer business types, by kind. Kept apart from the original shops so both can grow side by side. */
 export const TRADES: Partial<Record<BizKind, Decorator>> = {
   streetwear: k => {
-    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES) ?? k.against(1.1, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
     const t = k.middle(1.3, 0.7, 0.8); if (t) { M.table(t.art, 1.3, 0.7, 0.6, k.paint('wood', 0xd8c8b0), k.flat(0x24262a), true); t.solid(0, 0, 0, 1.3, 0.6, 0.7); for (let i = 0; i < 4; i++) for (const z of [0.04, 0.37]) M.folded(t.art, 0.07 + i * 0.3, 0.6, z, 0.26, 0.29, k.rng.int(1, 4), [[0xe05a7a, 0x2a2a30, 0xe8c040, 0x5a8ac0][(i + (z > 0.1 ? 1 : 0)) % 4]], k.rnd); }
     for (const c of [0xff4a7a, 0x40d0e0]) k.hang(0.9, 2, 2.1, k.flat(c, 1), SIDES);
     k.hang(0.7, 1.2, 1.9, k.flat(0x1c1c22), SIDES);
   },
   jewelry: k => {
     const glass = (s: Spot) => { const a = s.art, b = k.flat(0xd0a850); M.wardrobe(a, s.w, 0.72, 0.53, k.paint('wood', 0x7a4640)); a.box(0.02, 0.75, 0.02, s.w - 0.02, 0.98, 0.53, k.flat(0xc8dce4), k.paint('jewels', 0xffffff, 0.6, 1)); for (const z of [0.02, 0.53]) a.tube(0, 0.985, z, s.w, 0.985, z, 0.012, b, 0.012, 5); for (const x of [0.02, s.w - 0.02]) for (const z of [0.02, 0.53]) a.tube(x, 0.74, z, x, 0.99, z, 0.012, b, 0.012, 5); s.solid(0, 0, 0, s.w, 1, 0.55); };
-    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.55, 1, 0.8, SIDES); if (s) { glass(s); if (k.rng.chance(0.5)) s.person(0.85, 0.95, 'guest', true); } }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.55, 1, 0.8, SIDES) ?? k.against(1.1, 0.55, 1, 0.8, SIDES); if (s) { glass(s); if (k.rng.chance(0.5)) s.person(s.w / 2, 0.95, 'guest', true); } }
     const m = k.middle(1.5, 0.55, 0.8); if (m) glass(m);
     for (let i = 0; i < 2; i++) k.hang(0.9, 1.3, 1.9, k.paint('jewels', 0xffffff, undefined, 1), SIDES);
     k.lamp(k.w / 2, k.d * 0.35, 1.6, 0.12, 0xffe8b0);
