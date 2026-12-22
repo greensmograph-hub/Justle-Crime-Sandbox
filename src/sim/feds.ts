@@ -1,7 +1,8 @@
+import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { onLot } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
-import { FEDS, FURN, ITEMS, ITEM_KEYS, money, type FurnKind, type Item } from './data';
+import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import type { Biz, Person, Result, Sim } from './sim';
 
@@ -45,9 +46,9 @@ function add(sim: Sim, n: number) {
   const n2 = stageOf(sim); if (n2 > f.told) { f.told = n2; f.known = true; if (NEWS[n2]) sim.say(NEWS[n2], 'bad'); } else if (n2 < f.told - 1 || (n2 === 0 && f.file < FEDS.stages[0] - 10)) f.told = n2;
 }
 
-/** Whether a machine would be seized: it makes something you could not explain. */
-export const shady = (k: FurnKind) => { const r = FURN[k].recipe; return !!r && (r.cash > 0 || (Object.keys(r.out) as Item[]).some(i => ITEMS[i].illegal)); };
-const running = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && shady(f.kind) && (f.left > 0 || f.done > 0)).length;
+/** Whether a machine would be seized: it makes something you could not explain, or people gamble at it. */
+export const shady = (k: FurnKind) => { const r = FURN[k].recipe; return !!FURN[k].game || !!r && (r.cash > 0 || (Object.keys(r.out) as Item[]).some(i => ITEMS[i].illegal)); };
+const running = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && shady(f.kind) && (f.left > 0 || f.done > 0 || (!!FURN[f.kind].game && !!sim.state.x.gambling.dens[lot]?.open))).length;
 const mine = (sim: Sim) => sim.state.biz.filter(b => b.faction === 0 && b.status === 'owned');
 const cratesIn = (sim: Sim, lot: number) => { const l = sim.city.lots[lot % 1000], n = placeLevel(sim.city, lot); return sim.state.crates.filter(c => c.item && ITEMS[c.item].illegal && onLot(l, c.x, c.z) && levelAt(c.y) === n); };
 /** What a search of a place would turn up right now. */

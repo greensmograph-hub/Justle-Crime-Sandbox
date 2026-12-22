@@ -7,6 +7,7 @@ import { META } from '../render/carData';
 import type { Game, Input, Near, Target } from './game';
 import { SlimJim, WireUp } from './theft';
 import type { Car } from './traffic';
+import { dexterity } from '../sim/needs';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
 export function enterCar(g: Game, c: Car) {
@@ -25,12 +26,12 @@ function sitIn(g: Game, c: Car) {
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
 export function breakIn(g: Game, c: Car) {
   if (c.open) { sitIn(g, c); hotWire(g, c); return; }
-  g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock), n => g.sfx(n)), o => {
+  g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
     if (o === 'won') { c.open = true; g.commit(7); sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
   });
 }
 function hotWire(g: Game, c: Car) {
-  g.startMini(new HotWire(new WireUp(SPECS[c.kind].lock), n => g.sfx(n)), o => {
+  g.startMini(new HotWire(new WireUp(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
     if (o === 'won') { takeCar(g, c); g.hooks.toast(`The ${SPECS[c.kind].name} is running`, 'good'); return; }
     if (o === 'lost') alarm(g, c);
     if (g.driving === c) leaveCar(g);

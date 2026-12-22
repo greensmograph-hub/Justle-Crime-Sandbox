@@ -1,6 +1,7 @@
+import { money } from '../core/money';
 import { onLot, type City, type Lot } from '../world/city';
 import { strongboxes, strongroom } from '../world/interior';
-import { HEIST, ITEMS, money } from './data';
+import { HEIST, ITEMS } from './data';
 import type { Feature } from './features';
 import { evidence } from './feds';
 import type { Biz, Person, Result, Sim } from './sim';

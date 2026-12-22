@@ -23,8 +23,8 @@ export abstract class Job {
 export class SlimJim extends Job {
   /** 0 to 1 along the door. */ rod = 0.5; readonly link: number; readonly tight: number; /** 0 to 1, how far the link has lifted. */ lift = 0; /** 0 to 1, how close the rod feels. */ feel = 0;
   private dir = 0; private caught = false; private rub = 0;
-  constructor(lock: number, rand: () => number = Math.random) {
-    super(); this.tight = 0.034 - lock * 0.016;
+  constructor(lock: number, rand: () => number = Math.random, steady = 1) {
+    super(); this.tight = (0.034 - lock * 0.016) * steady;
     const x = 0.06 + rand() * 0.6; this.link = x > 0.36 ? x + 0.22 : x; // never where the rod starts
   }
   slide(dx: number) { if (!this.held) this.shift(dx * 0.0011); }
@@ -53,10 +53,10 @@ export class WireUp extends Job {
   /** ends[i] is the lead that comes out at place i along the bottom. */ readonly ends: number[]; at = 0; /** Places already joined. */ joined: number[] = []; /** The place just got wrong. */ wrong = -1;
   /** 0 to 1 on the rev gauge. */ revs = 0; readonly zone: [number, number];
   private pull = 0; private turn = 0;
-  constructor(lock: number, rand: () => number = Math.random) {
+  constructor(lock: number, rand: () => number = Math.random, steady = 1) {
     super(); this.ends = LEADS.slice(0, lock < 0.5 ? 5 : 6).map((_, i) => i);
     do for (let i = this.ends.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [this.ends[i], this.ends[j]] = [this.ends[j], this.ends[i]]; } while (this.ends[0] === 0 && this.ends[1] === 1);
-    const from = 0.52 + rand() * 0.18; this.zone = [from, from + 0.2 - lock * 0.09];
+    const from = 0.52 + rand() * 0.18; this.zone = [from, from + (0.2 - lock * 0.09) * steady];
   }
   get cranking() { return this.joined.length > 1; }
   get turning() { return this.held && this.cranking; }

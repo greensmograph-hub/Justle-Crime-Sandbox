@@ -3,11 +3,12 @@ import { groundHeight } from '../world/city';
 import { KINDS, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import type { Game } from './game';
+import type { Ride } from '../sim/needs';
 
 export interface Car extends Motion {
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean }
@@ -36,6 +37,7 @@ export class Traffic {
       c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
       this.cars.push(c);
     }
+    const own = g.sim.state.x.needs.ride; if (own) this.mine(own, own);
     const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0 }));
   }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
@@ -44,6 +46,22 @@ export class Traffic {
   }
   /** Puts a car at the kerb, or null when another one is in the way. */
   park(x: number, z: number, yaw: number, kind: CarKind, color = 0): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && dist2(o.x, o.z, x, z) < 23)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
+  /** The car the player paid for, if there is one. */
+  bought() { return this.cars.find(c => c.bought); }
+  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage }); this.cars.push(c); return c; }
+  /** The nearest parked car whose place at the kerb the player's own could take. */
+  kerb(kind: string): Car | undefined {
+    const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
+    return this.cars.filter(c => c.mode === 'parked' && !c.stolen && !c.open && !c.knocked && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
+  }
+  /** Parks the player's own car in that place. */
+  bring(r: Ride, spot: Car): Car { const old = this.bought(); this.cars = this.cars.filter(c => c !== spot && c !== old); return this.mine(r, spot); }
+  /** Leaves a car by the kerb with its key in it, in the first gap from here along the street. */
+  leave(x: number, z: number, yaw: number, kind: CarKind): Car {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), room = SPECS[kind].len + 1; let at = 0;
+    for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
+    const c = Object.assign(this.make(x + fx * at, z + fz * at, yaw, Math.floor(x + z) & 7, kind), { stolen: true, open: true }); this.cars.push(c); return c;
+  }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];

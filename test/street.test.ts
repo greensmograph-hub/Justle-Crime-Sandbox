@@ -52,6 +52,8 @@ describe('what people carry', () => {
     const rel = p.rel; expect(owedTo(s, p)).toHaveLength(3); expect(handBack(s, p).ok).toBe(true); expect(p.rel).toBeGreaterThan(rel); expect(x.loot).toHaveLength(2);
     const q = pawnQuote(s, b), cash = s.state.dirty; expect(q.n).toBe(1); expect(pawn(s, b).ok).toBe(true); expect(s.state.dirty).toBe(cash + q.pay); expect(x.loot.map(l => l.kind)).toEqual(['keys']);
     expect(s.busted()).toContain('1 stolen thing'); expect(x.loot.length + s.state.x.street.loot.length).toBeLessThanOrEqual(1); expect(s.state.x.street.loot).toHaveLength(0);
+    // On easy they let the player keep their pockets.
+    const e = new Sim(6); e.state.x.needs.arrest = 'easy'; e.state.x.street.loot.push({ kind: 'ring', from: -1 }); e.busted(); expect(e.state.x.street.loot).toHaveLength(1);
   });
 });
 

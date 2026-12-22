@@ -90,6 +90,34 @@ A feature is three small files that share a name: rules in `src/sim`, the street
 
 `test/features.test.ts` checks the hooks and that old saves load.
 
+## Energy, style and arrests
+
+Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/needs.ts`, and the You page and shop rows in `src/ui/needs.ts`. `test/needs.test.ts` checks them.
+
+- **Energy** drops about 2.6 an hour, and faster with sprinting, climbing and fighting. At 35 the player can't slide and sprints slower; at 15 they can't sprint or climb. Walking and jumping always work, and standing still brings energy back to 20, so nobody gets stuck. `dexterity` shrinks what has to be hit in games of skill, down to 0.6.
+- **Style** runs from 0 to 100 and adds up clothes (less when dirty), jewelry, a haircut and the car nearby. `RANKS` says how far each rank bends trust gained and lost, and what a first meeting is worth. New things to wear go in `PIECES`.
+- **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
+- A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
+
+## Growing and making goods by hand
+
+Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
+
+- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven) and `Fill` (vapes, bottles, jars). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
+- `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
+
+## Gambling houses
+
+After City of Gangsters: the player owns the tables and the bank, never the luck. Rules in `src/sim/gambling.ts`, numbers in `data.ts` (`GAMES`, `TRAITS`, `KNACKS`, `GAMBLING`, `ASKS`), the room in `src/game/gambling.ts`, screens in `src/ui/gambling.ts`, table models in `src/render/gaming.ts`. Checked by `test/gambling.test.ts`.
+
+- **A house** is any place of the player's with a table in it. Tables are furniture (`game: true` in `FURN`). Two run on their own; more need a crew member as manager.
+- **The bank** is cash kept in the house. Winners are paid from it, a dry bank shuts the house for the night, and police and raiders take it. Amounts are whole dollars.
+- **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
+- **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
+- The `gambling` route in `test/players.ts` plays it for the economy check.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).
@@ -106,7 +134,6 @@ Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`
 - A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
 - The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
 - The federal file goes from 0 to 100, reviewed once a day. Other features add to it with `evidence(sim, kind, text)`; big crimes add to it by themselves through `sim.crime`. Agents are officers with the role `agent`, so they use the same chase, cuffs and arrest.
-- `money` lives in `src/sim/data.ts`. Files under `src/sim/` that `sim.ts` imports must not import values back from it.
 
 ## Pickpocketing and mugging
 

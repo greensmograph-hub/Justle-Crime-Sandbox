@@ -90,8 +90,13 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 .at-wheel #cross { display: none; }
 .at-wheel #prompt { left: auto; top: auto; right: 216px; bottom: 21px; transform: none; }
 #body { position: absolute; left: 20px; bottom: 18px; max-width: 560px; padding: 8px; }
-#health { height: 6px; min-width: 200px; background: rgb(255 255 255 / .18); }
-#health i { display: block; height: 100%; background: var(--tone); }
+#vitals { display: grid; grid-template-columns: auto minmax(160px, 1fr); gap: 1px 10px; align-items: center; margin: 0 2px; }
+#vitals > span { color: var(--ink-2); }
+#health, #energy { height: 8px; background: rgb(255 255 255 / .18); }
+#health i, #energy i { display: block; height: 100%; background: var(--tone); }
+/* Energy is in steps, so it never reads as a second health bar. */
+#energy i { background: repeating-linear-gradient(90deg, var(--tone) 0 6px, transparent 6px 8px); }
+#style { color: var(--tone); }
 #slots { display: flex; gap: 4px; margin-top: 8px; }
 #slots .slot { width: 48px; }
 #slots hr { width: 1px; margin: 4px 3px; border: 0; background: var(--line); }
@@ -183,14 +188,39 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #seed { width: 150px; padding: 11px 10px 12px; margin-left: 6px; background: var(--glass); border: 1px solid var(--line); }
 #menu #keys, #menu #small { margin-top: 16px; color: var(--ink-2); }
 #menu #small { display: none; }
+#menu.setting > :is(h1, p, #start) { visibility: hidden; }
+#setup { width: min(580px, 94vw); max-height: 94vh; overflow-y: auto; }
+#setup fieldset { margin: 14px 0 0; padding: 0; border: 0; }
+#setup legend { padding: 0; margin-bottom: 8px; color: var(--goal); }
+#menu #setup p { margin: 8px 0 0; color: var(--ink-2); }
+#menu #setup #overwrite { padding-left: 9px; border-left: 4px solid var(--bad); }
+#arrests { display: grid; gap: 4px; }
+#arrests label { display: flex; gap: 12px; align-items: center; padding: 7px 10px 8px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; }
+#arrests label:hover { background: rgb(255 255 255 / .16); }
+#arrests label:has(:checked) { border-color: var(--goal); box-shadow: inset 4px 0 var(--goal); }
+#arrests label:has(:focus-visible) { outline: 2px solid var(--ink); }
+#arrests input { flex: none; appearance: none; width: 14px; height: 14px; margin: 0 0 0 4px; border: 1px solid var(--ink-3); }
+#arrests input:checked { background: var(--goal); border-color: var(--goal); box-shadow: inset 0 0 0 2px #0a0a0a; }
+#arrests b, #arrests small { display: block; font-size: 20px; line-height: 1.05; }
+#arrests small { color: var(--ink-2); }
+#setup button { padding: 9px 18px 10px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; text-transform: uppercase; }
+#setup button:hover { background: var(--ink); color: var(--on-ink); }
+#reroll { margin-left: 8px; }
+#setup .go { display: flex; justify-content: space-between; margin-top: 16px; }
+#setup #begin { background: var(--goal); border-color: var(--goal); color: var(--on-ink); font-size: 30px; line-height: 1; padding: 6px 30px 9px; }
+#minigame .shaky { margin: 8px 0 0; padding-left: 9px; border-left: 4px solid var(--bad); }
 @media (hover: none) { #menu #small { display: block; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* Stealing a car */
-#minigame:has(.theft) { top: auto; bottom: 28px; transform: translateX(-50%); width: min(560px, 92vw); }
+#minigame:has(.theft), #minigame:has(.craft) { top: auto; bottom: 28px; transform: translateX(-50%); width: min(560px, 92vw); }
 .theft { position: relative; }
 .theft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 8px 0; }
 .theft .slips { position: absolute; right: 0; top: 4px; display: flex; gap: 5px; }
 .theft .slips i { width: 16px; height: 6px; background: var(--cash); }
 .theft .slips .gone { background: none; box-shadow: inset 0 0 0 1px var(--bad); }
+.craft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 0 0 8px; border: 1px solid var(--line); }
+.craft .ui-hint { margin-bottom: 8px; }
+.craft .keys { margin: 0; }
+.craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }

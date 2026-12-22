@@ -1,20 +1,22 @@
+import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { fieldOffice, stageOf } from './feds';
-import { arrestTerms, charm } from './needs';
+import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
+import { lastTable, loseBank } from './gambling';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
-  money,
 } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 export type Faction = 0 | 1 | 2; // 0 is the player
-export type Role = 'idle' | 'guard' | 'runner' | 'operator';
+export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
 export type Bag = Record<Item, number>;
 export interface Memory { day: number; text: string; delta: number }
 export interface Person {
@@ -26,7 +28,8 @@ export interface Person {
 export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number }
 export type Held = Pick<Crate, 'item' | 'furn' | 'n'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
-export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number }
+export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
+  /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
@@ -221,9 +224,12 @@ export class Sim {
   bump(k: string, n = 1) { this.state.stats[k] = (this.state.stats[k] ?? 0) + n; }
 
   // ---------- trust ----------
-  /** Change how someone feels, and let it reach the people one step away from them. */
+  /** Change how someone feels, and let it reach the people one step away from them. Looking good softens the blows and sweetens the rest. */
   feel(p: Person, delta: number, text: string, spread = true) {
-    p.met = true; if (delta > 0) delta = Math.max(1, Math.round(delta * charm(this)));
+    p.met = true;
+    // Trust stays in whole points. A fraction left over counts as a point now and then.
+    const real = delta * (delta > 0 ? charm(this) : offence(this)), whole = Math.trunc(real);
+    if (real !== delta) delta = whole + (this.rng.chance(Math.abs(real - whole)) ? Math.sign(real) : 0);
     p.rel = clamp(p.rel + delta, -50, 50);
     p.memory.unshift({ day: this.state.day, text, delta });
     p.memory.length = Math.min(p.memory.length, 6);
@@ -356,6 +362,8 @@ export class Sim {
     b.status = status; b.faction = 0; b.since = this.state.day; b.protect = false; b.closedUntil = 0;
     const v = this.state.influence[this.lot(b).corner]; v[0] = Math.max(v[0], 3);
   }
+  /** A shopkeeper hands their business over, to settle what they owe. */
+  signOver(b: Biz, status: 'front' | 'owned') { this.claim(b, status); }
   /** Seize a rival front once its guards are down. */
   takeOver(b: Biz): Result {
     const g = b.faction;
@@ -411,7 +419,7 @@ export class Sim {
   /** What you can hand over right now: pockets plus the crate in your arms. */
   carrying(k: Item) { const h = this.state.hand; return this.state.bag[k] + (h?.item === k ? h.n : 0); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + this.state.bag[k], 0); }
-  private spend(k: Item, n: number) {
+  spend(k: Item, n: number) {
     const h = this.state.hand;
     if (h?.item === k) { const a = Math.min(h.n, n); h.n -= a; n -= a; if (!h.n) this.state.hand = null; }
     this.state.bag[k] -= n;
@@ -447,7 +455,7 @@ export class Sim {
   }
   eat(): Result {
     if (this.carrying('snacks') < 1) return no('Nothing to eat.');
-    this.spend('snacks', 1); this.state.health = Math.min(100, this.state.health + 12);
+    this.spend('snacks', 1); this.state.health = Math.min(100, this.state.health + 12); perk(this, ENERGY.snack, 0.3);
     return ok('That helps.');
   }
   furnIn(lot: number) { return this.state.furn.filter(f => f.lot === lot); }
@@ -479,6 +487,7 @@ export class Sim {
     if (!f) return no('Gone.');
     if (s.hand) return no('Your hands are full.');
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
+    if (lastTable(this, f)) return no('Take the money out of the bank first.');
     if (f.kind === 'shelf' && this.storeRoom(this.bizAt(f.lot)!) < SHELF_ROOM) return no('Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1 };
     return ok(`${FURN[f.kind].name} boxed up.`);
@@ -503,17 +512,19 @@ export class Sim {
     this.bump('started'); this.work(f, 0);
     return ok(f.left > 0 ? `${r.verb}. Ready in ${Math.ceil(f.left)} hours.` : 'Loaded. It still needs the rest.');
   }
-  collect(f: Furn, at: { x: number; y: number; z: number }): Result {
+  /** `trim` is how well a harvest was trimmed, 0 to 1. */
+  collect(f: Furn, at: { x: number; y: number; z: number }, trim = 0): Result {
     const r = FURN[f.kind].recipe;
     if (!r || !f.done) return no('Nothing ready.');
-    const cash = r.cash * f.done, got: string[] = [];
-    for (const k of Object.keys(r.out) as Item[]) {
-      let n = r.out[k]! * f.done; const a = ITEMS[k].pocket ? Math.min(n, POCKET - this.pocketUsed()) : 0;
+    if (trim) f.extra = (f.extra ?? 0) + trimmed(f, trim);
+    const cash = r.cash * f.done, got: string[] = [], out = yieldOf(f);
+    for (const k of Object.keys(out) as Item[]) {
+      let n = out[k]!; const a = ITEMS[k].pocket ? Math.min(n, POCKET - this.pocketUsed()) : 0;
       this.state.bag[k] += a; got.push(`${n} ${ITEMS[k].name.toLowerCase()}`); n -= a;
       while (n > 0) { const c = Math.min(n, ITEMS[k].crate); this.give({ item: k, furn: null, n: c }, at); n -= c; }
     }
     if (cash) { this.state.dirty += cash; got.push(money(cash)); }
-    f.done = 0; this.work(f, 0);
+    f.done = 0; f.extra = 0; this.work(f, 0);
     return ok(`Collected ${got.join(' and ')}.`);
   }
   takeFromStore(b: Biz, k: Item, at: { x: number; y: number; z: number }): Result {
@@ -527,9 +538,9 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r) return;
     if (f.left > 0) {
-      f.left -= h;
+      f.left -= progress(this, f, h);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; this.state.online.clicks += r.clicks; }
-      else if (f.left <= 1e-6) { f.left = 0; f.done++; this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
+      else if (f.left <= 1e-6) { f.left = 0; f.done++; finishBatch(f); this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
     }
     // Machines stop when three batches are waiting to be emptied.
     if (f.left <= 0 && f.done < 3 && !this.clicksFull(f) && (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!)) {
@@ -636,13 +647,14 @@ export class Sim {
     return ok(`The precinct in ${this.city.districts[district].name} looks away for three days.`);
   }
   busted(): string {
-    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine);
+    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine), all = terms.takes === 'all', took = (k: Item) => all || (terms.takes === 'illegal' && ITEMS[k].illegal);
     let n = 0;
-    for (const k of ITEM_KEYS) if (ITEMS[k].illegal) { n += s.bag[k]; s.bag[k] = 0; }
-    if (s.hand?.item && ITEMS[s.hand.item].illegal) { n += s.hand.n; s.hand = null; }
-    s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
+    for (const k of ITEM_KEYS) if (took(k)) { n += s.bag[k]; s.bag[k] = 0; }
+    if (s.hand && (s.hand.item ? took(s.hand.item) : all)) { n += s.hand.n; s.hand = null; }
+    if (all) s.weapons = { bat: false, pistol: false, ammo: 0 };
+    if (took('parcel')) s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
     s.dirty -= fine; this.advance(terms.hours);
-    return `Busted. You lost ${money(fine)}${n ? ` and ${n} illegal items` : ''}.${onLoss(this, 'busted')}`;
+    return `Busted. You lost ${money(fine)}${all ? ' and everything you were carrying' : n ? ` and ${n} illegal items` : ''}.${onLoss(this, 'busted')}`;
   }
   downed(): string {
     const fine = Math.round(this.state.dirty * 0.2);
@@ -771,8 +783,8 @@ export class Sim {
     for (const f of this.furnIn(b.lot)) {
       const r = FURN[f.kind].recipe; if (!r) continue;
       if (f.done) {
-        const n = Object.values(r.out).reduce((a, c) => a + c, 0) * f.done;
-        if (n <= this.storeRoom(b)) { for (const k of Object.keys(r.out) as Item[]) b.store[k] += r.out[k]! * f.done; s.dirty += r.cash * f.done; f.done = 0; }
+        const out = yieldOf(f), n = Object.values(out).reduce((a, c) => a + c, 0);
+        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; s.dirty += r.cash * f.done; f.done = 0; f.extra = 0; }
       }
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[];
@@ -904,8 +916,8 @@ export class Sim {
       this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
       return;
     }
-    b.store = emptyBag(); b.wash = 0;
-    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; }
+    b.store = emptyBag(); b.wash = 0; loseBank(this, b.lot);
+    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; }
     b.closedUntil = this.now() + 48;
     if (b.status === 'front' && this.rng.chance(0.4)) { b.status = 'gang'; b.faction = r.gang; this.say(`You lost ${this.lotName(b.lot)} to the ${this.factionName(r.gang)}`, 'bad'); }
     else this.say(`${this.lotName(b.lot)} was smashed up. Closed for two days.`, 'bad');

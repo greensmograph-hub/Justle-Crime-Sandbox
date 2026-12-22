@@ -8,6 +8,8 @@ import type { Game, Near, Target } from './game';
 import { fieldOffice } from '../sim/feds';
 import { officeOpened } from './feds';
 import { bankDoor, bankLocked, lockGrade } from './heist';
+import { dexterity } from '../sim/needs';
+import { shaky } from './lockpick';
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
@@ -24,7 +26,7 @@ export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind ==
 export function pickLock(g: Game, door: Door) {
   const lock = door.lock; if (!lock || g.mini) return;
   const grade = lockGrade(g, door); g.lockAt = door; g.lockSeen = 0;
-  g.startMini(new LockPick(grade, lockName(g, door), n => g.sfx(n)), o => {
+  g.startMini(new LockPick(shaky(grade, dexterity(g.sim)), lockName(g, door), n => g.sfx(n)), o => {
     g.lockAt = null;
     if (o === 'lost') { g.hooks.toast('The pick snapped, and it was loud', 'bad'); if (bankDoor(g, door, false)) return; if (home(g, door)) callPolice(g, door); else g.commit(4); }
     if (o === 'won') breakIn(g, door);

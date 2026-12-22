@@ -19,6 +19,7 @@ import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
 import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
+import { ARRESTS, dexterity, me, piece, type Self, type ArrestLevel } from './sim/needs';
 import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
 import { CityMap } from './ui/map';
@@ -47,7 +48,7 @@ class Session {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
-      mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); },
+      mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass);
     const doors = new Doors(this.game.city, material, this.game.walls, glass);
@@ -86,19 +87,24 @@ class Session {
     cullCity(this.city, eye, far);
     const bodies: Body[] = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
-    if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
+    if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
-    this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
   }
 }
 
+/** The player as others see them, in whatever they have on. */
+function outfit({ worn }: Self): Body['wears'] {
+  const top = piece(worn.top ?? 'tee'), suit = worn.top === 'suit', cut = { tee: 'tee', knockoff: 'tee', hoodie: 'hoodie', track: 'track', leather: 'jacket', puffer: 'puffer', suit: 'suit' } as const;
+  return { top: cut[worn.top as keyof typeof cut] ?? 'tee', topColor: top.color, shoes: piece(worn.shoes ?? 'worn').color, hat: 'none', ...(suit ? { bottom: 'slacks', bottomColor: top.color } : {}) };
+}
 function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
   const box = $('toasts'), d = document.createElement('div'); d.append(rich(text)); d.className = tone; box.append(d);
   while (box.children.length > 5) box.firstElementChild!.remove();
@@ -166,11 +172,23 @@ function frame(now: number) {
 let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
 const words = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
-$<HTMLInputElement>('seed').value = `${words[Math.floor(Math.random() * words.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
+const reroll = () => { $<HTMLInputElement>('seed').value = `${words[Math.floor(Math.random() * words.length)]}-${Math.floor(Math.random() * 900 + 100)}`; };
+reroll();
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed($<HTMLInputElement>('seed').value)));
 $('continue').hidden = !saved;
 $('continue').onclick = () => begin(null);
-$('new').onclick = () => begin(new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle')));
+// The new game wizard: a city, and how hard an arrest hits.
+for (const [k, a] of Object.entries(ARRESTS)) {
+  const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b'), n = document.createElement('small');
+  i.type = 'radio'; i.name = 'arrest'; i.value = k; i.checked = k === 'medium'; b.textContent = a.name; n.textContent = `${a.note} Held for ${a.hours} hours.`; t.append(b, n); l.append(i, t); $('arrests').append(l);
+}
+const wizard = (open: boolean) => { $('setup').hidden = !open; $('menu').classList.toggle('setting', open); $('overwrite').hidden = !saved; $(open ? 'begin' : 'new').focus(); };
+$('new').onclick = () => wizard(true); $('back').onclick = () => wizard(false); $('reroll').onclick = reroll;
+addEventListener('keydown', e => { if (!playing && e.code === 'Escape' && !$('setup').hidden) wizard(false); });
+$('setup').onsubmit = e => {
+  e.preventDefault(); const sim = new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle'));
+  me(sim).arrest = document.querySelector<HTMLInputElement>('#arrests input:checked')!.value as ArrestLevel; wizard(false); begin(sim);
+};
 resize(); requestAnimationFrame(frame);
 // For automated play-tests.
 Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf } });

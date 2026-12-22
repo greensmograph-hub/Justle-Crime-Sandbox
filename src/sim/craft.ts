@@ -1,4 +1,48 @@
+import { FURN, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
+import type { Furn, Sim } from './sim';
 
-/** Growing and making goods by hand. */
+/**
+ * Growing and making goods by hand. Every machine still runs by itself at its usual rate; a batch somebody worked by hand
+ * comes out bigger. So nobody has to do it, and crew can take all of it over.
+ */
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
+
+/** The jobs there are to do by hand. */
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh';
+/** The job a running batch offers on each machine. */
+export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh' };
+export const CRAFT = {
+  /** Most that good work adds to a batch, as a share of it: sowing and trimming for plants, one job for everything else. */ sow: 0.1, trim: 0.2, work: 0.25,
+  /** Soil goes from soaked to dry in this many hours of growing. */ soak: 3, /** How fast plants grow in dry soil. */ dry: 0.6,
+  /** Below this, soil looks dry and wants water. */ thirsty: 0.35,
+};
+/** How wet a planter's soil is, 0 to 1. One nobody has watered yet starts soaked, because kits come moist. */
+export const wetness = (f: Furn) => f.wet ?? 1;
+/** Someone or something else does the watering: a drip pump in the room, or an operator posted there. */
+export const watered = (s: Sim, lot: number) => s.has(lot, 'pump') || s.state.people.some(p => p.crew === 'operator' && p.post === lot);
+/** How many hours of work a machine gets done in h hours. Plants slow down once their soil is dry. */
+export function progress(s: Sim, f: Furn, h: number) {
+  if (f.kind !== 'planter' || h <= 0) return h;
+  if (watered(s, f.lot)) { f.wet = 1; return h; }
+  const wet = Math.min(h, wetness(f) * CRAFT.soak); f.wet = Math.max(0, wetness(f) - h / CRAFT.soak);
+  return wet + (h - wet) * CRAFT.dry;
+}
+const units = (f: Furn) => Object.values(FURN[f.kind].recipe?.out ?? {}).reduce((a, n) => a + n, 0);
+/** Whether the running batch still has its job by hand to do. */
+export const canWork = (f: Furn) => !!TASK[f.kind] && f.left > 0 && f.care === undefined;
+/** Records how well a job went, 0 to 1. The batch pays it back when it is done. */
+export function workByHand(f: Furn, score: number) { if (canWork(f)) f.care = score; }
+/** A batch has just finished: turn the care it got into goods. */
+export function finishBatch(f: Furn) {
+  if (f.care !== undefined) f.extra = (f.extra ?? 0) + Math.round(units(f) * (f.kind === 'planter' ? CRAFT.sow : CRAFT.work) * f.care);
+  f.care = undefined;
+}
+/** Extra goods from trimming the plants that are ready, instead of pulling them up. */
+export const trimmed = (f: Furn, score: number) => Math.round(units(f) * f.done * CRAFT.trim * score);
+/** What emptying a machine gives, with any extra from work by hand. */
+export function yieldOf(f: Furn): Partial<Record<Item, number>> {
+  const out = { ...FURN[f.kind].recipe?.out }; let extra = f.extra ?? 0;
+  for (const k of Object.keys(out) as Item[]) { out[k] = out[k]! * f.done + extra; extra = 0; }
+  return out;
+}

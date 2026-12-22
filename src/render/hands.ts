@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ArmsMesh, bend, blendArm, clipLength, curl, newArm, playClip, type Arm, type Clip } from './arms';
 import type { Stance, Walker } from '../game/walker';
 import type { Held } from '../sim/sim';
-import { cargoShape, weaponShape } from './held';
+import { cargoShape, watchShape, weaponShape } from './held';
+import { piece, type Self } from '../sim/needs';
 import { MeshBuilder } from './mesh';
 
 /** Where a hand is, in front of the eyes, and how it is turned: tipped up, swung to the left, rolled to the left. */
@@ -21,7 +22,7 @@ const GUARD: Pose = [0.2, -0.24, -0.34, 0.5, 0.28, -0.75], CARRY: Pose = [0.262,
 /** Seconds that using each weapon takes. A punch joins the clip as the fist starts forward and is played faster than it was made. */
 const LENGTH = [0.42, 0.52, 0.3], JAB_FROM = 0.33, JAB_SPEED = 1.6, CALM = 5, SKIN = 0xb4815e;
 
-const TURN = new THREE.Euler(0, 0, 0, 'YXZ'), LEAN = new THREE.Quaternion(), OFF = new THREE.Vector3();
+const TURN = new THREE.Euler(0, 0, 0, 'YXZ'), LEAN = new THREE.Quaternion(), OFF = new THREE.Vector3(), AXIS = new THREE.Vector3(), UP = new THREE.Vector3(), SIDE = new THREE.Vector3(), BASIS = new THREE.Matrix4();
 /** The pack's grip was made for a thin knife. Ours has to go round a handle. */
 const slack = newArm();
 function loosen(out: Arm, side: number) { playClip(slack, 'relax', side); out.fingers.forEach((q, i) => q.slerp(slack.fingers[i], 0.2)); }
@@ -31,7 +32,7 @@ function hold(out: Arm, [x, y, z, p, w, r]: Pose, side: number, fingers: Clip, t
 /** What the player sees of themself: arms, and whatever is in them. */
 export class HandsView {
   readonly group = new THREE.Group();
-  private arms = new ArmsMesh(SKIN); private palm = new THREE.Group(); private tool: THREE.Mesh; private cargo: THREE.Mesh;
+  private arms = new ArmsMesh(SKIN); private palm = new THREE.Group(); private tool: THREE.Mesh; private cargo: THREE.Mesh; private watch: THREE.Mesh; private worn = '';
   private shown = ''; private want = ''; private weapon = 0; private held: Held | null = null;
   /** 1 when the hands are up, 0 when they are out of sight to change what they hold. */
   private raise = 0; private hit = 9; private turn = 1; private touch = 9; private push = false; private calm = 0;
@@ -42,9 +43,16 @@ export class HandsView {
     // Hands keep the nearest sliver of depth to themselves, so they never sink into a wall.
     const front = (m: THREE.Mesh) => { m.frustumCulled = false; m.onBeforeRender = r => { (r.getContext() as WebGL2RenderingContext).depthRange(0, 0.05); }; m.onAfterRender = r => { (r.getContext() as WebGL2RenderingContext).depthRange(0, 1); }; return m; };
     this.tool = front(new THREE.Mesh(new THREE.BufferGeometry(), mat)); this.cargo = front(new THREE.Mesh(new THREE.BufferGeometry(), mat));
-    this.group.add(front(this.arms.mesh), this.palm, this.cargo); this.palm.add(this.tool);
+    this.watch = front(new THREE.Mesh(new THREE.BufferGeometry(), mat)); this.watch.visible = false;
+    this.group.add(front(this.arms.mesh), this.palm, this.cargo, this.watch); this.palm.add(this.tool);
     // A weapon sits in the palm: its handle lies across the hand, its barrel along it.
     this.tool.position.set(...PALM); this.tool.rotation.set(0, 0, Math.PI / 2, 'YXZ');
+  }
+  /** Puts on what the player wears: long sleeves for everything but a tee, and the watch. */
+  dress({ worn: { top, watch } }: Self) {
+    const key = `${top} ${watch}`; if (key === this.worn) return; this.worn = key;
+    this.arms.sleeve(top && top !== 'tee' && top !== 'knockoff' ? piece(top).color : null); this.watch.geometry.dispose(); this.watch.visible = !!watch;
+    const m = new MeshBuilder(); if (watch) watchShape(m, piece(watch).color, watch === 'iced'); this.watch.geometry = m.build();
   }
   strike() { this.hit = 0; this.calm = 0; this.turn = this.weapon === 0 ? 1 - this.turn : 0; }
   /** The free hand goes out: flat against a door, or closing round whatever it is. */
@@ -95,6 +103,9 @@ export class HandsView {
       blendArm(a, next[i], k(speed)); const d = this.drawn[i]; blendArm(d, a, 1); d.elbow.sub(a.wrist).applyQuaternion(LEAN).add(a.wrist); d.turn.premultiply(LEAN); OFF.set(x, y, 0); d.wrist.add(OFF); d.elbow.add(OFF);
     });
     this.arms.shown[1] = full || w !== 1 || this.stowed > 0.05 || !!climb || touching; this.arms.pose(this.drawn);
+    const l = this.drawn[1]; this.watch.scale.setScalar(this.arms.shown[1] ? 1 : 0); AXIS.subVectors(l.elbow, l.wrist).normalize(); this.watch.position.copy(l.wrist).addScaledVector(AXIS, 0.004);
+    // Along the forearm, with its face on the back of the wrist.
+    UP.set(0, 1, 0).applyQuaternion(l.turn).addScaledVector(AXIS, -UP.dot(AXIS)).normalize(); SIDE.crossVectors(UP, AXIS); this.watch.quaternion.setFromRotationMatrix(BASIS.makeBasis(SIDE, UP, AXIS));
     this.palm.position.copy(this.drawn[0].wrist); this.palm.quaternion.copy(this.drawn[0].turn);
     if (full) { const [r, l] = this.now.map(a => a.wrist); this.cargo.position.set((r.x + l.x) / 2 + x, (r.y + l.y) / 2 - 0.285 + y, (r.z + l.z) / 2 - 0.14); this.cargo.rotation.set(body.dip * 0.5 - s.y * 0.05, s.x * 0.06, Math.sin(p.bob) * 0.008 * gait); }
   }

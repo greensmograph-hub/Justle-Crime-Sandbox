@@ -27,5 +27,12 @@ export function weaponShape(m: MeshBuilder, weapon: number) {
     a.tube(0, 0.032, -0.046, 0, 0.018, -0.052, 0.004, steel, 0.003, 5); a.tube(0, 0.018, -0.052, 0, 0.006, -0.048, 0.003, steel, 0.0025, 5); a.block(-0.004, 0.05, 0.04, 0.004, 0.076, 0.054, dark, undefined, 0.003);
   }
 }
+/** A watch around the left wrist. The arm runs along z through 0, with the back of the hand up. */
+export function watchShape(m: MeshBuilder, color: number, iced: boolean) {
+  const a = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false), band = a.flat(color, 0.05), face = a.flat(iced ? 0xf4fbff : 0x101418, iced ? 0.35 : 0.1), N = 14;
+  for (let i = 0; i < N; i++) { const t = (i / N) * Math.PI * 2, u = ((i + 1) / N) * Math.PI * 2; a.tube(Math.cos(t) * 0.039, Math.sin(t) * 0.034, 0, Math.cos(u) * 0.039, Math.sin(u) * 0.034, 0, 0.008, band, 0.008, 6); }
+  a.block(-0.019, 0.031, -0.019, 0.019, 0.044, 0.019, band, undefined, 0.004); a.block(-0.0145, 0.043, -0.0145, 0.0145, 0.0455, 0.0145, face, undefined, 0.001);
+  a.box(-0.001, 0.0455, -0.01, 0.001, 0.0462, 0.001, a.flat(iced ? 0x203040 : 0xf0f0e8, 0.3)); a.box(0, 0.0455, -0.001, 0.008, 0.0462, 0.001, a.flat(iced ? 0x203040 : 0xf0f0e8, 0.3));
+}
 /** Something carried in both arms: 44 cm wide, standing on y = 0, middle at x = z = 0. */
 export function cargoShape(m: MeshBuilder, held: Held) { const h = LOAD_W / 2, a = new Shape(m, -h, 0, -h, 1, 0, 0, 1, 0); if (held.item) load(a, held.item); else flatPack(a); m.resize(0.44 / LOAD_W); }

@@ -3,7 +3,7 @@ import { planOf } from '../world/interior';
 import { lotOf } from '../world/city';
 import type { BizKind } from '../world/city';
 import type { Feature } from './features';
-import { charm } from './needs';
+import { arrestTerms, charm } from './needs';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /** Pickpocketing and mugging: what people carry on them, what it is worth, and how they take it. Plain functions over the Sim's state. */
@@ -70,7 +70,7 @@ const bump = (sim: Sim, k: string, n = 1) => { sim.state.stats[k] = (sim.state.s
 export interface Street { /** Small stolen things in the player's pockets. */ loot: Loot[]; /** The day each person was last robbed, by their number. */ picked: Record<number, number> }
 export const street = {
   fresh: (): Street => ({ loot: [], picked: {} }),
-  busted: sim => { const n = mine(sim).loot.length; mine(sim).loot = []; return n ? `They also kept ${n} stolen ${n === 1 ? 'thing' : 'things'}.` : undefined; },
+  busted: sim => { if (arrestTerms(sim).takes === 'nothing') return undefined; const n = mine(sim).loot.length; mine(sim).loot = []; return n ? `They also kept ${n} stolen ${n === 1 ? 'thing' : 'things'}.` : undefined; },
 } satisfies Feature<Street>;
 const mine = (sim: Sim): Street => sim.state.x.street;
 

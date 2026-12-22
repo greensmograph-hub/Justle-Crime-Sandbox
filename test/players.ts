@@ -1,9 +1,12 @@
+import { WASH, me } from '../src/sim/needs';
 import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
 import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, openStrongroom, ring, theBank } from '../src/sim/heist';
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
+import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
+import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
@@ -21,6 +24,8 @@ export const SPEED = 9; // metres a second, a mix of walking and driving
 export const THEFT = 1; // game hours to get a door open and an engine running, about twenty real seconds
 export const FUMBLE = 0.2; // chance of setting a car alarm off on the way
 export const ACT = 0.1; // game hours for one interaction, about two real seconds
+export const HANDS = 0.5; // game hours for one job by hand, about ten real seconds
+export const SKILL = 0.8; // how well those jobs usually go
 export const WAKE = 8, AWAKE = 16; // up at eight, in bed at midnight
 export const CAUGHT = 0.12; // chance of a bust for each crime in a district at full heat
 export const SAFE_HEAT = 35; // below this, police never catch you
@@ -39,6 +44,10 @@ export interface Route {
   fronts?: number;
   /** Buy shops outright, best first. */
   buys?: 'income' | 'laundry';
+  /** Works batches by hand: plants, trims, watches the heat, fills to the line. */
+  hands?: boolean;
+  /** Runs gambling houses: keeps their banks full, hires managers and calls in debts. */
+  house?: boolean;
   /** Most machines to run. */
   machines?: number;
 }
@@ -53,6 +62,8 @@ export const ROUTES: Record<string, Route> = {
   weed: chain({ planter: 1 }),
   edibles: chain({ planter: 1, oven: 1 }),
   vapes: chain({ planter: 1, vaper: 1 }),
+  jars: chain({ planter: 1, dryer: 1 }),
+  handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
   moonshine: chain({ still: 1 }),
   topshelf: chain({ still: 2, bottler: 1 }),
   counterfeit: chain({ printer: 2, cutter: 1 }),
@@ -65,9 +76,10 @@ export const ROUTES: Record<string, Route> = {
   crypto: chain({ rig: 1 }),
   clickfarm: chain({ phonewall: 1 }),
   renderfarm: chain({ node: 1 }),
+  gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'edibles', 'vapes', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
@@ -109,6 +121,7 @@ export class Player {
     let n = state.dirty * 0.9 + state.bank + this.assets + this.stash * ITEMS.loot.price * 0.65;
     for (const b of state.biz) n += b.faction === 0 ? b.wash * 0.9 : 0;
     for (const f of state.furn) n += FURN[f.kind].cost / 2;
+    for (const d of Object.values(state.x.gambling.dens)) n += d.bank * 0.9;
     return n;
   }
 
@@ -140,6 +153,8 @@ export class Player {
   private get spot() { const p = this.point(this.at); return { x: p.x, y: 0.2, z: p.z }; }
 
   private step(bed: number) {
+    if (me(this.s).clean < 0.75 && this.s.state.dirty > 100) { this.s.state.dirty -= WASH; me(this.s).clean = 1; } // some laundromat is always on the way
+
     const s = this.s, moves = this.moves().filter(m => m.value > 0);
     let best: [string, Move] | null = null, top = 0;
     for (const m of moves) {
@@ -286,6 +301,7 @@ export class Player {
     if (route.takeover && st.health > 60 && st.day > 5) for (const b of here) if (b.faction > 0 && st.influence[s.lot(b).corner][0] > 0.5)
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
 
+    if (route.house) this.houseMoves(add);
     this.growth(here, wares, add);
     return out;
   }
@@ -355,8 +371,10 @@ export class Player {
       if (this.did(s.pickUp(c.id)) && !this.did(s.place(b.lot, ...spot))) s.drop(this.spot);
     }
     const mine = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe), rack = s.furnIn(b.lot).find(f => f.kind === 'shelf');
-    if (!manned) for (const f of mine) if (f.done) { this.did(s.collect(f, this.spot)); this.freeHands(); }
+    if (!manned) for (const f of mine) if (f.done) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
     for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if (!manned || ITEMS[k].illegal) this.feed(b, f, k);
+    if (this.route.hands) for (const f of mine) if (canWork(f)) { this.pass(HANDS); workByHand(f, SKILL); }
+    for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.7 && !watered(s, b.lot)) { this.pass(HANDS / 2); f.wet = 0.9; }
     // Load up to sell, and rack the rest where a crew can use it.
     this.freeHands();
     for (const k of wares.sort((x, y) => ITEMS[y].price - ITEMS[x].price)) {
@@ -425,6 +443,30 @@ export class Player {
     if (car < 0) return;
     const get = (near / SPEED / DAY_SECONDS) * 24 + ACT * 2 + THEFT;
     for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, s.freeLift(b) ? 200 : ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (s.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1), get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), this.rng.chance(FUMBLE) ? 11 : 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
+  }
+
+  /** What a house should keep in the bank for the tables it has. */
+  private float(lot: number) { return 400 + running(this.s, lot).reduce((n, f) => n + ({ cardtable: 60, slots: 250, blackjack: 350, roulette: 1800, bookdesk: 450 } as Record<string, number>)[f.kind], 0); }
+  private houseMoves(add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s } = this, st = s.state, G = st.x.gambling;
+    for (const lot of denLots(s)) {
+      const d = denAt(s, lot), want = this.float(lot), lack = want - d.bank, over = d.bank - want; d.float = Math.max(want, 500);
+      if (lack > want * 0.4 && st.dirty > 250) add('house', lot, 300, ACT, () => { this.did(putBank(s, lot, Math.min(lack, st.dirty - 100))); });
+      if (over > 300) add('house', lot, over * 0.5, ACT, () => { this.did(takeBank(s, lot, over)); });
+      if (!managerOf(s, lot) && tablesIn(s, lot).length >= 2 && s.crew().length < s.crewCap() && st.dirty > 500) {
+        const free = s.crew().find(p => p.crew === 'idle');
+        if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
+        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5 && !G.regulars.some(r => r.who === p.id)) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
+      }
+      const due = G.regulars.filter(r => r.den === lot && !r.promise && (r.stuck >= 0 || (r.trait === 'sharp' && r.nights > 2 && r.up > 100)));
+      if (due.length) add('debts', lot, due.reduce((n, r) => n + 100 + r.debt * 0.5, 0), ACT * 2 * due.length, () => { for (const r of due) this.settle(r); });
+    }
+  }
+  private settle(r: Gambler) {
+    const { s } = this; if (r.stuck < 0) { this.did(throwOut(s, r)); return; }
+    const asks = asksFor(s, r), pick = (['shop', 'front', 'cash'] as const).map(k => asks.find(a => a.kind === k)).find(Boolean)!, owner = s.state.people[r.who].job === 'owner';
+    // Somebody with a business is worth more once they owe more.
+    if (owner && r.tier < 2 && asks.length) this.did(forgive(s, r)); else this.did(ask(s, r, pick.kind));
   }
 
   // ---------- growing ----------
