@@ -10,9 +10,10 @@ import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, s
 import { VIAS } from '../src/world/landings';
 import { capacity, clubLots, clubPrice, emptyTill, expand, hallAt, menu, missing } from '../src/sim/clubs';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
+import { conductSearch, drawsAgents, payLawyer, stageOf } from '../src/sim/feds';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
-  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FEDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
   type FurnKind, type Gang, type Item, type Tier,
 } from '../src/sim/data';
 import { crewAt, permit } from '../src/sim/rivals';
@@ -39,6 +40,7 @@ export const HOLDUP = 0.25; // share of victims who are held up instead, for eve
 export const FELT = 0.15; // chance of being caught with a hand in a pocket
 export const PICKUP = 1; // game hours to carry a shipment from the platform or the pier to the car
 export const SPOTTED = 0.5; // chance of being caught when officers are waiting beside the crates
+export const CLEARED = 0.75; // how often a hunted player empties a place before a search
 export const FIGHT = 0.6; // chance of winning a raid or a takeover in person
 
 export interface Route {
@@ -52,6 +54,8 @@ export interface Route {
   buys?: 'income' | 'laundry';
   /** Works batches by hand: plants, trims, watches the heat, fills to the line. */
   hands?: boolean;
+  /** Trades in what federal agents chase: pays the lawyer, lies low while the file is thick, and may be picked up on a warrant. */
+  hunted?: boolean;
   /** Runs gambling houses: keeps their banks full, hires managers and calls in debts. */
   house?: boolean;
   /** Opens the station and the docks, and lives off what comes in and goes out. */
@@ -74,6 +78,8 @@ export const ROUTES: Record<string, Route> = {
   vapes: chain({ planter: 1, vaper: 1 }),
   jars: chain({ planter: 1, dryer: 1 }),
   handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
+  brick: chain({ kneader: 1, kiln: 1 }, { hunted: true, machines: 4 }),
+  sparkle: chain({ trap: 1, dome: 1 }, { hunted: true, machines: 4 }),
   moonshine: chain({ still: 1 }),
   topshelf: chain({ still: 2, bottler: 1 }),
   counterfeit: chain({ printer: 2, cutter: 1 }),
@@ -91,7 +97,7 @@ export const ROUTES: Record<string, Route> = {
   club: chain({ still: 2, bottler: 1, planter: 1 }, { club: true }),
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'brick', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
@@ -104,6 +110,7 @@ export class Player {
   /** Hours of play and count for each kind of move, to see how a route is spent. */
   readonly spent: Record<string, number> = {};
   readonly cash: Record<string, number> = {};
+  /** The federal file each night, and how many searches there were. */ readonly file: number[] = []; searches = 0;
   busts = 0; firstShop = 0;
   private rng: Rng;
   private at: number;
@@ -120,6 +127,7 @@ export class Player {
     for (let d = 0; d < days; d++) {
       const s = this.s, bed = s.state.day * 24 + WAKE + AWAKE;
       for (let guard = 0; s.now() < bed && guard < 400; guard++) this.step(bed);
+      if (this.route.hunted) { const f = s.state.x.feds; if (stageOf(s) >= 2 && s.state.day >= f.lawyer) payLawyer(s); if (f.indicted && this.rng.chance(0.5)) { s.busted(); this.busts++; this.at = s.city.home; } this.file.push(Math.round(f.file)); if (f.searched.n) this.searches = f.searched.n; }
       this.goTo(s.city.home);
       const wake = (Math.floor(s.now() / 24 - 1e-6) + 1) * 24 + WAKE;
       if (wake - s.now() < 24) this.pass(wake - s.now());
@@ -165,7 +173,20 @@ export class Player {
   }
   private get spot() { const p = this.point(this.at); return { x: p.x, y: 0.2, z: p.z }; }
 
+  /** Word of a warrant came. Most of the time the machines and goods are out of the building before the agents are in it. */
+  private clearOut() {
+    const s = this.s, st = s.state, r = st.x.feds.search; if (!r || r.lot === this.warned) return;
+    this.warned = r.lot; if (!this.rng.chance(CLEARED)) return;
+    const b = s.bizAt(r.lot), p = this.point(r.lot); if (!b) return;
+    this.goTo(r.lot); this.pass(1.5); if (st.x.feds.search !== r) return;
+    const near = (c: { x: number; z: number }) => dist2(c.x, c.z, p.x, p.z) < 400, machines = st.furn.filter(f => f.lot === r.lot), crates = st.crates.filter(near), store = { ...b.store };
+    st.furn = st.furn.filter(f => f.lot !== r.lot); st.crates = st.crates.filter(c => !near(c)); for (const k of keys<Item>(b.store)) b.store[k] = 0;
+    conductSearch(s); this.warned = -1;
+    st.furn.push(...machines); st.crates.push(...crates); Object.assign(b.store, store); this.pass(1.5);
+  }
+  private warned = -1;
   private step(bed: number) {
+    if (this.route.hunted) { if (!this.s.state.x.feds.search) this.warned = -1; this.clearOut(); }
     if (me(this.s).clean < 0.75 && this.s.state.dirty > 100) { this.s.state.dirty -= WASH; me(this.s).clean = 1; } // some laundromat is always on the way
 
     const s = this.s, moves = this.moves().filter(m => m.value > 0);
@@ -197,12 +218,15 @@ export class Player {
   }
   private worthOf(k: Item) { return ITEMS[k].price * 0.85; }
   /** What this route has to sell. */
+  private low = false;
+  /** Lying low: sells nothing agents chase from the time they talk to judges until the file has thinned out. */
+  private hiding() { const n = this.s.state.x.feds.file; this.low = !!this.route.hunted && (this.low ? n > 45 : n > 62); return this.low; }
   private wares(): Item[] {
     const r = this.route, out = new Set<Item>();
     for (const f of this.machines()) for (const k of keys<Item>(FURN[f.kind].recipe!.out)) out.add(k);
     if (r.burgle) for (const k of ['hot', 'weed', 'burners'] as Item[]) out.add(k);
     const open = this.s.state.x.smuggling.open; if (r.smuggle && (open.sea || open.rail)) for (const k of ['whisky', 'cigars', 'watches', ...SMUGGLING.imports.rail, ...SMUGGLING.swaps.map(w => w.get)] as Item[]) out.add(k);
-    return [...out];
+    return this.hiding() ? [...out].filter(k => !FEDS.dealt[k]) : [...out];
   }
   private margin(kind: FurnKind) {
     const r = FURN[kind].recipe!;
@@ -377,7 +401,7 @@ export class Player {
     this.greet(b);
   }
   private workAt(b: Biz, wares: Item[]) {
-    const { s } = this, st = s.state, p = this.point(b.lot), manned = this.manned(b.lot), before = this.sign(b);
+    const { s } = this, st = s.state, p = this.point(b.lot), manned = this.manned(b.lot), before = this.sign(b), lying = this.hiding();
     this.freeHands();
     // Leave junk, boxed furniture and, when the trunk is crowded, supplies.
     for (let i = st.trunk.length - 1; i >= 0; i--) {
@@ -391,7 +415,7 @@ export class Player {
     }
     const mine = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe), rack = s.furnIn(b.lot).find(f => f.kind === 'shelf');
     if (!manned) for (const f of mine) if (f.done) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
-    for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if (!manned || ITEMS[k].illegal) this.feed(b, f, k);
+    for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if ((!manned || ITEMS[k].illegal) && !(lying && drawsAgents(f.kind))) this.feed(b, f, k);
     if (this.route.hands) for (const f of mine) if (canWork(f)) { this.pass(HANDS); workByHand(f, SKILL); }
     for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.7 && !watered(s, b.lot)) { this.pass(HANDS / 2); f.wet = 0.9; }
     // Load up to sell, and rack the rest where a crew can use it.

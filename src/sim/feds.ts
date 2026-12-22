@@ -2,7 +2,7 @@ import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { onLot } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
-import { FEDS, FURN, ITEM_KEYS, type FurnKind, type Item } from './data';
+import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import { loseBank, tablesIn } from './gambling';
 import { contraband } from './laws';
@@ -41,6 +41,14 @@ export function evidence(sim: Sim, what: Proof, text: string, times = 1) {
   const f = sim.state.x.feds; f.last = sim.now(); f.known = true; add(sim, FEDS[what] * times);
   if (f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
 }
+/** Goods that agents chase harder than the rest. Call this for every sale, whoever makes it. Returns whether they took an interest. */
+export function dealt(sim: Sim, item: Item, n: number) {
+  const each = FEDS.dealt[item]; if (!each || n < 1) return false;
+  const f = sim.state.x.feds, text = `${ITEMS[item].name} on the street, traced back to you`; f.last = sim.now(); f.known = true; add(sim, each * n);
+  if (!f.proof.includes(text)) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); } return true;
+}
+/** Whether a machine makes goods like that. */
+export const drawsAgents = (k: FurnKind) => (Object.keys(FURN[k].recipe?.out ?? {}) as Item[]).some(i => FEDS.dealt[i]);
 const NEWS = ['', 'Federal agents have opened a file on you. Look at the Feds page on your phone', 'The federal case is growing. The bank now takes half as much cash, and somebody may be talking', 'Agents are going to judges for search warrants. Keep your places clean', ''];
 function add(sim: Sim, n: number) {
   const f = sim.state.x.feds; f.file = clamp(f.file + n, 0, 100);
@@ -78,7 +86,7 @@ export function conductSearch(sim: Sim) {
 /** Once a day the file gains what an operation this size cannot hide, and loses what time wears away. */
 function review(sim: Sim) {
   const s = sim.state, f = s.x.feds, rng = new Rng((s.seed ^ Math.imul(s.day + 11, 0x9e3779b1)) >>> 0), places = mine(sim), heat = s.heat.reduce((a, b) => a + b, 0) / s.heat.length;
-  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty - 5000) * FEDS.cash);
+  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine + sim.state.furn.filter(m => m.lot === b.lot && m.left > 0 && drawsAgents(m.kind)).length * FEDS.hot + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty - 5000) * FEDS.cash);
   let sum = size - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);
   if (f.watch >= 0) { const b = sim.bizAt(f.watch); if (b?.faction === 0) sum += running(sim, f.watch) ? FEDS.watched : -FEDS.idle; }
   if (f.rat >= 0) sum += FEDS.talks;

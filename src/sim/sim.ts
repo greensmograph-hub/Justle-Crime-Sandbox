@@ -9,7 +9,7 @@ import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { QUIRKS, notice } from './persona';
-import { fieldOffice, stageOf } from './feds';
+import { dealt, fieldOffice, stageOf } from './feds';
 import { workplace } from './smuggling';
 import { contraband } from './laws';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
@@ -343,7 +343,7 @@ export class Sim {
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
     b.dealDay = this.state.day;
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5, this.keeper(b));
-    return ok(`Sold ${n} for ${money(total)}.`);
+    return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
   sellStreet(p: Person): Result {
     if (this.carrying('weed') < 1) return no("You're not holding.");
@@ -585,7 +585,7 @@ export class Sim {
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number, free = false): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
-    if (lot === fieldOffice(this) || (!free && isHideout(this, lot))) return no('That one is taken.');
+    if (lot === fieldOffice(this) || isHideout(this, lot)) return no('That one is taken.');
     const cost = free ? 0 : this.unitCost(lot);
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     this.state.bank -= cost;
@@ -723,6 +723,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
+    dealt(this, k, n);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -809,7 +810,7 @@ export class Sim {
       from.store[item] -= n; b.demand[item]! -= n;
       if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
       const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p);
+      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); dealt(this, item, n);
       return;
     }
   }

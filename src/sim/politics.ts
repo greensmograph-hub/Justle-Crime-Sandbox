@@ -8,6 +8,7 @@ import { evidence, fieldOffice } from './feds';
 import type { Feature } from './features';
 import { LAWS, LAW_KEYS, changed, law, lawOf, type LawId } from './laws';
 import { streetPosts } from './precinct';
+import { isHideout } from './rivals';
 import type { Person, Result, Sim } from './sim';
 
 /**
@@ -235,7 +236,7 @@ export function changeLaw(sim: Sim, id: LawId): Result {
 export function vacant(sim: Sim): { place: number; note: string }[] {
   const h = lotPoint(sim.city.lots[sim.city.home], 0), far = (lot: number) => { const p = lotPoint(sim.city.lots[lotOf(lot)], 0); return dist2(p.x, p.z, h.x, h.z); };
   const shops = sim.state.biz.filter(b => b.status === 'shut' && b.faction < 0).sort((a, b) => far(a.lot) - far(b.lot)).slice(0, 3).map(b => ({ place: b.lot, note: `Shut down · worth ${money(sim.buyValue(b))}` }));
-  const units = [...sim.city.lots].sort((a, b) => far(a.id) - far(b.id)).slice(0, 40).flatMap(l => [...planOf(sim.city, l.id).units.values()]).filter(u => !sim.bizAt(u.place) && u.place !== fieldOffice(sim) && UNITS[u.kind].cost <= 3200).sort((a, b) => UNITS[b.kind].cost - UNITS[a.kind].cost);
+  const units = [...sim.city.lots].sort((a, b) => far(a.id) - far(b.id)).slice(0, 40).flatMap(l => [...planOf(sim.city, l.id).units.values()]).filter(u => !sim.bizAt(u.place) && u.place !== fieldOffice(sim) && !isHideout(sim, u.place) && UNITS[u.kind].cost <= 3200).sort((a, b) => UNITS[b.kind].cost - UNITS[a.kind].cost);
   const seen = new Set<string>(), few = units.filter(u => !seen.has(u.kind) && seen.add(u.kind)).slice(0, 3); return [...shops, ...few.map(u => ({ place: u.place, note: `Empty · worth ${money(UNITS[u.kind].cost)}` }))];
 }
 export function claimVacant(sim: Sim, place: number): Result {
