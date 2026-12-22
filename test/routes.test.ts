@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHELF_ROOM } from '../src/sim/data';
+import { FURN } from '../src/sim/data';
 import type { Game } from '../src/game/game';
 import { leaveCar } from '../src/game/drive';
 import { carOf, routesPlay } from '../src/game/routes';
@@ -8,6 +8,8 @@ import { denAt } from '../src/sim/gambling';
 import { FLEET, PICKUPS, ROUTES, STOPS, addStop, buyVan, doing, draft, editStops, forecourt, giveKeys, haul, keepStolen, load, mendCost, newRoute, order, parking, pointOf, respray, sellPrice, sellVan, startRoute, stopRoute, tow, vanOf, way, type Route, type Van } from '../src/sim/routes';
 import { Sim, type Biz } from '../src/sim/sim';
 import { street } from './street';
+
+const RACKS = FURN.shelf.stores! * 3;
 
 /** A city with a driver, a van and plenty of cash, and no police about. */
 function yard(seed = 11, kind = 'van') {
@@ -85,7 +87,7 @@ describe('crew cars and vans', () => {
     v.cargo.weed = 1; expect(sellVan(s, g, v).ok).toBe(false); v.cargo.weed = 0; expect(sellVan(s, g, v).ok).toBe(true); expect(haul(s).vans).toHaveLength(0); expect(keepStolen(s, { kind: 'police', color: 1, damage: 0, x: 0, z: 0, yaw: 0 }).ok).toBe(false);
   });
   it('help a runner carry more', () => {
-    const sold = (car: boolean) => { const { s, p, home } = yard(); p.crew = 'runner'; if (!car) haul(s).vans = []; home.store.weed = SHELF_ROOM * 3; buyer(s).demand.weed = 60; quiet(s, 5); return SHELF_ROOM * 3 - home.store.weed; }; expect(sold(true)).toBeGreaterThan(sold(false) * 1.2);
+    const sold = (car: boolean) => { const { s, p, home } = yard(); p.crew = 'runner'; if (!car) haul(s).vans = []; home.store.weed = RACKS; buyer(s).demand.weed = 60; quiet(s, 5); return RACKS - home.store.weed; }; expect(sold(true)).toBeGreaterThan(sold(false) * 1.2);
   });
 });
 
@@ -108,5 +110,10 @@ describe('vans in the street', () => {
     const { g, s, v } = setUp(); step(g, 0.1); const c = carOf(g, v)!; Object.assign(g.player, { x: c.x + Math.sin(c.yaw) * 3.2, y: 0, z: c.z + Math.cos(c.yaw) * 3.2 }); s.state.hand = { item: 'sugar', furn: null, n: 12 }; const put = g.targets().find(t => t.label.startsWith('Put it in the van'))!; put.act(); expect(v.cargo.sugar).toBe(12); expect(s.state.hand).toBe(null);
     Object.assign(g.player, { x: c.x + Math.cos(c.yaw) * 1.8, z: c.z - Math.sin(c.yaw) * 1.8 }); const drive = g.targets().find(t => t.label === 'Drive')!; expect(drive).toBeDefined(); drive.act(); expect(g.driving).toBe(c); step(g, 0.1); expect(v.taken).toBe(true); c.x += 3; c.damage = 0.4; step(g, 0.1); expect(v.x).toBeCloseTo(c.x); expect(v.wear).toBeCloseTo(0.4);
     leaveCar(g); step(g, 2); v.cargo = {}; sellVan(s, s.state.biz.find(q => s.kind(q) === 'garage')!, v); step(g, 0.1); expect(g.traffic.cars).not.toContain(c);
+  });
+  it('cost less once the levy goes, and keep goods that a law has made legal', () => {
+    const { s } = yard(), garage = s.state.biz.find(b => s.kind(b) === 'garage')!, was = forecourt(s, garage).map(o => o.cost); s.state.x.laws.repealed.levy = 1; forecourt(s, garage).forEach((o, i) => expect(Math.abs(o.cost - was[i] * 0.75)).toBeLessThanOrEqual(5));
+    const lost = (legal: boolean) => { let n = 0; for (let i = 0; i < 8; i++) { const { s, r, home } = yard(20 + i), b = buyer(s); if (legal) s.state.x.laws.passed.weed = 1; home.store.weed = 60; addStop(s, r, home.lot); addStop(s, r, b.lot); go(s, r); for (let k = 0; k < 96; k++) { s.state.heat.fill(100); s.advance(0.5); } if (s.feed.some(f => /The police took \d+ goods/.test(f.text))) n++; } return n; };
+    expect(lost(false)).toBeGreaterThan(2); expect(lost(true)).toBe(0);
   });
 });

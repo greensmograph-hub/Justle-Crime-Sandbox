@@ -128,6 +128,27 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## City Hall, precincts and elections
+
+- **Sergeants** (`src/sim/precinct.ts`): one named sergeant for each district, on the same corner from 7 AM to 11 PM. Trust comes first, by talking, giving, or an introduction from a shopkeeper who owes a favor. A deal lasts 14 to 18 days: `looksAway` keeps small crimes from bringing police, `paidOff` keeps gambling houses from being raided. Killing an officer ends it. The small bribe any officer takes still lasts three days.
+- **Elections** (`src/sim/politics.ts`): every district is a ward. A cycle is 14 days: the council sits on days 1 to 4, candidates are named on day 8, campaigning runs from day 10, and votes are counted on day 14 at 8 PM. Winning with somebody you backed brings influence. The dates and sizes are in `ELECTION`.
+- **Laws** (`src/sim/laws.ts`): changed with influence at City Hall, which is the clock tower, or the lobby of the tallest office block in the few cities without one. Prices, bribes and heat go through the shared `bend` hook. Read the rest with `law(sim)`: `vehicles`, `nightlife`, `patrols`, `donation`, `deal`, `gaming`. Ask `contraband(sim, item)`, not `ITEMS[item].illegal`, wherever police or agents care about goods.
+- **In the street** (`src/game/politics.ts`): sergeants, candidates, rallies and the clerk are placed near the player from `spots`. Posters and the rally stage are one mesh in `src/render/campaign.ts`.
+- **People of your own:** an `Actor` can have a `title` and a `use`, and a screen can answer `meet` to replace the usual conversation.
+
+## Clubs
+
+After City of Gangsters' speakeasies: a room of the player's own that sells their goods for about twice the street price, for as long as it is stocked. Rules in `src/sim/clubs.ts`, numbers in `data.ts` (`CLUB`, `CLUB_SIZES`, `VENUES`, `DOOR_PRICES`), the room in `src/game/clubs.ts`, screens in `src/ui/clubs.ts`, models in `src/render/club.ts`. Checked by `test/clubs.test.ts`.
+
+- **A club** is any place of the player's with a club bar in it. Cellar clubs that belong to the city can be bought at their door; their place id is 99000 plus the lot.
+- **Stock** is what is on the place's racks. A bar stores 40 units (`stores` in `FURN`, which any furniture may have). A manager fetches more from the player's other racks and sends the till over at closing. Running dry costs reputation.
+- **The crowd** depends on the homes nearby, wealth, heat, music, comfort, reputation and prices. Furniture and size limit how many fit, and without a manager twelve is the most.
+- **Growing** takes furniture, cash and days of building: back-room bar, lounge, nightclub, then a dance hall, music hall or supper club. Bigger ones sell more kinds of goods.
+- **Respect** from last night goes through the `turf` hook to the club's corner and those around it.
+- **Tables** in the same room get a quarter of the crowd, and share its manager. **Police** raid where heat passes 45, with two hours' warning if somebody is on watch. Closed doors mean they find nothing.
+- `src/game/seating.ts` puts people at furniture, for clubs and gambling houses alike, up to 16 on a floor. Places are in `CLUB_PLACES`.
+- The `club` route in `test/players.ts` plays it for the economy check.
+
 ## Delivery routes and crew vehicles
 
 After City of Gangsters: the crew drive rounds the player plans stop by stop. Rules and every number are in `src/sim/routes.ts` (`FLEET`, `ROUTES`), the street in `src/game/routes.ts`, the planner in `src/ui/routes.ts`. `test/routes.test.ts` checks them.

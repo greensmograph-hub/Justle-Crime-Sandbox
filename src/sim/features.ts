@@ -3,7 +3,10 @@ import { craft } from './craft';
 import { feds } from './feds';
 import { gambling } from './gambling';
 import { heist } from './heist';
+import { laws } from './laws';
 import { needs } from './needs';
+import { politics } from './politics';
+import { precinct } from './precinct';
 import { street } from './street';
 import { persona } from './persona';
 import { missions } from './missions';
@@ -69,6 +72,7 @@ export const FEATURES = {
   schemes,
   upgrades,
   story,
+  laws, precinct, politics,
 };
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
 const all = Object.values(FEATURES) as Feature<object>[], bends = all.filter(f => f.bend);

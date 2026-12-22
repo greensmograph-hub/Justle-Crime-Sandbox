@@ -1,54 +1,32 @@
 import { dist2 } from '../core/rng';
 import { FURN, GAMBLING, GAMES, type GameKind } from '../sim/data';
 import { denAt, denLots, inRoom, running, whyShut } from '../sim/gambling';
-import type { Furn } from '../sim/sim';
-import { PLACES, type Place } from '../render/gaming';
-import { SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
-import { placeLevel, placeY } from '../world/interior';
-import type { Actor } from './actors';
+import { PLACES } from '../render/gaming';
+import { SIDEWALK, lotOf, lotPoint, outwardYaw } from '../world/city';
+import { placeY } from '../world/interior';
 import type { CarKind } from './carPhysics';
 import type { Play } from './features';
 import type { Game } from './game';
+import { floorOf, seat, seated, type Seat, type Seated } from './seating';
 import type { Car } from './traffic';
 
 /** What debtors drive, from the smallest debt to the largest. */
 const HANDED: CarKind[] = ['hatch', 'cruiser', 'coupe'];
-/** Most people drawn on one floor, matching test/budget.test.ts, and seconds before somebody turns up in plain view. */
-const FULL = 16, WAIT = 5;
-interface House { people: Map<string, Actor>; waited: Map<string, number>; cars: Map<object, Car>; /** Houses whose floor was loaded at the last look. */ loaded: Set<number>; clock: number }
+interface House extends Seated { cars: Map<object, Car>; clock: number }
 const houses = new WeakMap<Game, House>();
-const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { people: new Map(), waited: new Map(), cars: new Map(), loaded: new Set(), clock: 0 })); return h; };
-
-/** A spot at a table in the world, and the way somebody there faces. Matches how RoomView turns furniture. */
-export function spotAt(g: Game, f: Furn, s: Place) {
-  const { w, d } = FURN[f.kind], fr = lotFrame(g.city.lots[lotOf(f.lot)]), turn = (a: number, b: number) => { for (let i = 0; i < f.rot; i++) [a, b] = [-b, a]; return fr.at(f.u + a, f.v + b); };
-  const [x, z] = turn(s.x - w / 2, d / 2 - s.z), [fx, fz] = turn(s.x + s.dx - w / 2, d / 2 - s.z - s.dz); return { x, y: placeY(g.city, f.lot), z, yaw: Math.atan2(-(fx - x), -(fz - z)) };
-}
-const inView = (g: Game, x: number, y: number, z: number) => { const p = g.player, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < 14 && Math.abs(y - p.y) < 2 && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / (d || 1) > 0.3 && g.walls.clear(p.x, p.z, x, z, y); };
+const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { ...seated(), cars: new Map(), clock: 0 })); return h; };
 
 /** Seats the people the simulation says are playing, wherever their floor is loaded. */
 function seatPeople(g: Game, h: House, passed: number) {
-  const { sim } = g, wanted = new Map<string, { f: Furn; s: Place; who: number; dealer: boolean; nest: string; fresh: boolean }>(), loaded = new Set<number>();
+  const { sim } = g, wanted = new Map<string, Seat>(), loaded = new Set<number>();
   for (const lot of denLots(sim)) {
-    const b = lotOf(lot), n = placeLevel(g.city, lot); if (!g.interiors.active.get(b)?.floors.has(n)) continue;
-    // Whoever was already playing is there from the first look. Only newcomers wait to be out of sight.
-    loaded.add(lot); const fresh = !h.loaded.has(lot); if (whyShut(sim, lot)) continue;
-    const nest = `${b}:${n}`, mine = new Set(h.people.values()); let room = FULL - g.crowd.list.filter(a => a.nest === nest && !mine.has(a)).length, left = denAt(sim, lot).crowd; const regulars = inRoom(sim, lot).map(r => r.who), tables = running(sim, lot);
-    for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, dealer: true, nest, fresh }); room--; } }
-    for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, dealer: false, nest, fresh }); });
+    const on = floorOf(g, h, lot); if (!on) continue;
+    loaded.add(lot); if (whyShut(sim, lot)) continue;
+    const { nest, fresh } = on, regulars = inRoom(sim, lot).map(r => r.who), tables = running(sim, lot); let { room } = on, left = denAt(sim, lot).crowd;
+    for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, role: 'dealer', nest, fresh }); room--; } }
+    for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, role: 'gambler', nest, fresh }); });
   }
-  h.loaded = loaded; const list = new Set(g.crowd.list);
-  for (const [k, a] of h.people) {
-    if (!list.has(a) || (a.mode !== 'stand' && a.mode !== 'walk')) { h.people.delete(k); continue; } // gone with their floor, hurt, or running
-    const w = wanted.get(k), same = w && Math.abs(spotAt(g, w.f, w.s).x - a.x) + Math.abs(spotAt(g, w.f, w.s).z - a.z) < 0.05 && (w.who < 0 || w.who === (a.person?.id ?? -1) || g.crowd.list.some(o => o.person?.id === w.who));
-    if (!same && (!inView(g, a.x, a.y, a.z) || (w && !same && a.greet <= 0 && a.person === null))) { g.crowd.list = g.crowd.list.filter(o => o !== a); h.people.delete(k); }
-  }
-  for (const [k, w] of wanted) {
-    if (h.people.has(k)) continue;
-    const q = spotAt(g, w.f, w.s), t = (h.waited.get(k) ?? 0) + passed; if (!w.fresh && inView(g, q.x, q.y, q.z) && t < WAIT) { h.waited.set(k, t); continue; }
-    h.waited.delete(k); const who = w.who >= 0 && !g.crowd.list.some(a => a.person?.id === w.who) ? sim.state.people[w.who] : null, a = g.crowd.make('resident', q.x, q.z, who, lotOf(w.f.lot));
-    Object.assign(a, { y: q.y, floor: q.y, nest: w.nest, role: w.dealer ? 'dealer' : 'gambler', yaw: q.yaw, rest: q.yaw, seat: w.s.seat, place: w.f.lot }); h.people.set(k, a);
-  }
+  seat(g, h, wanted, loaded, passed);
 }
 /** Cars people signed over wait at the kerb until they are driven away. */
 function leaveCars(g: Game, h: House) {

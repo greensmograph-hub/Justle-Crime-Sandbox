@@ -35,6 +35,7 @@ export function lookFor({ seed, kind, role = '', gang = 0, first }: Who): Look {
   else if (role === 'worker') { const q = r(); if (q < 0.4) suit(); else if (q < 0.8) { top = 'shirt'; topColor = pick([0xe4e0d6, 0xb8c8d8, 0xd8c8b0, 0xc4b4c8]); bottom = 'slacks'; } else { top = 'vest'; topColor = 0xd8772a; under = 0x54555c; hat = 'cap'; hatColor = 0xd8a82a; } }
   else if (role === 'staff') { top = 'vest'; topColor = 0x1c1b1d; under = 0xe8e6e0; bottom = 'slacks'; bottomColor = 0x1c1b1d; hat = 'none'; }
   else if (role === 'dancer') { top = female ? 'tank' : 'shirt'; topColor = pick([0xb02a4a, 0x2a2a30, 0xc8a040, 0x5a3a8a, 0x2a8a8a]); bottom = female ? pick<Bottom>(['skirt', 'leggings', 'leggings']) : 'slacks'; bottomColor = pick([0x1c1b1d, 0x3a2a50, 0x6a1f34]); hat = 'none'; shades = 0; }
+  else if (role === 'politician') suit();
   else if (role === 'guest' && chance(0.35)) suit();
   if (bottom === 'dress') { top = pick<Top>(['tank', 'tee']); bottomColor = topColor; hat = 'none'; }
   if (hat !== 'none' && hairKind === 'afro') hairKind = 'buzz';

@@ -4,6 +4,8 @@ import { ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type
 import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, PRODUCTS, TIERS, type Item } from './data';
 import type { Feature } from './features';
 import { denAt, denLots, putBank, takeBank } from './gambling';
+import { contraband, law } from './laws';
+import { looksAway } from './precinct';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -92,7 +94,7 @@ export function forecourt(sim: Sim, b: Biz): Offer[] {
   const used = sim.kind(b) === 'chop', kinds = Object.keys(FLEET), spell = Math.floor(sim.state.day / 3), h = (n: number) => hashSeed(`${sim.state.seed}/${b.lot}/${spell}/${n}`);
   if (!used && sim.kind(b) !== 'garage') return [];
   const picked = kinds.filter((_, i) => h(i) % 100 < 55); if (!picked.some(k => FLEET[k].big)) picked.push(['pickup', 'van'][h(20) % 2]);
-  return picked.map((kind, i) => ({ kind, cost: Math.round((FLEET[kind].cost * (used ? ROUTES.used : 1)) / 10) * 10, wear: used ? 0.4 + (h(40 + i) % 25) / 100 : 0 }));
+  return picked.map((kind, i) => ({ kind, cost: Math.round((FLEET[kind].cost * (used ? ROUTES.used : 1) * law(sim).vehicles) / 10) * 10, wear: used ? 0.4 + (h(40 + i) % 25) / 100 : 0 }));
 }
 const add = (sim: Sim, v: Omit<Van, 'id' | 'driver' | 'cargo' | 'cash' | 'run'>): Van => { const H = haul(sim), van: Van = { id: H.next++, driver: -1, cargo: {}, cash: 0, run: null, ...v }; H.vans.push(van); return van; };
 /** Paid in cash, and left outside the shop. */
@@ -111,7 +113,7 @@ export function keepStolen(sim: Sim, c: { kind: string; color: number; damage: n
   add(sim, { kind: c.kind, color: c.color, wear: clamp(c.damage, 0, 0.95), stolen: true, hot: true, x: c.x, z: c.z, yaw: c.yaw });
   return ok('The crew can use it. A respray would stop the police looking for it.');
 }
-export function sellPrice(sim: Sim, b: Biz, v: Van) { const n = Math.round(FLEET[v.kind].cost * (sim.kind(b) === 'chop' ? ROUTES.scrap : ROUTES.dealer) * (1 - v.wear * 0.7)); return v.stolen ? Math.min(ROUTES.stolenCap, n) : n; }
+export function sellPrice(sim: Sim, b: Biz, v: Van) { const n = Math.round(FLEET[v.kind].cost * (sim.kind(b) === 'chop' ? ROUTES.scrap : ROUTES.dealer) * (1 - v.wear * 0.7) * law(sim).vehicles); return v.stolen ? Math.min(ROUTES.stolenCap, n) : n; }
 export function sellVan(sim: Sim, b: Biz, v: Van): Result {
   if (v.run || v.taken) return no('It is out on the road.');
   if (load(v) || v.cash >= 1) return no('Empty it first.');
@@ -319,8 +321,8 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
 }
 /** Police at the kerb. Contraband, stolen plates and a wreck of a car all give them a reason. Returns the hours lost, or 0. */
 function pulledOver(sim: Sim, r: Route, v: Van, p: Person, d: number): number {
-  const s = sim.state, bad = ITEM_KEYS.filter(k => ITEMS[k].illegal && (v.cargo[k] ?? 0) > 0), why = (bad.length ? 1 : 0.25) * (v.hot ? ROUTES.hot : 1) * (v.wear > ROUTES.worn ? 1.5 : 1);
-  if (!sim.rng.chance((s.heat[d] / 100) * ROUTES.police * why * sim.bend('heat', p) * (s.bribedUntil[d] > sim.now() ? ROUTES.bribed : 1))) return 0;
+  const s = sim.state, bad = ITEM_KEYS.filter(k => contraband(sim, k) && (v.cargo[k] ?? 0) > 0), why = (bad.length ? 1 : 0.25) * (v.hot ? ROUTES.hot : 1) * (v.wear > ROUTES.worn ? 1.5 : 1);
+  if (!sim.rng.chance((s.heat[d] / 100) * ROUTES.police * why * sim.bend('heat', p) * (s.bribedUntil[d] > sim.now() || looksAway(sim, d) ? ROUTES.bribed : 1))) return 0;
   const where = sim.city.districts[d].name, taken = bad.reduce((n, k) => n + v.cargo[k]!, 0), cash = Math.floor(v.cash);
   if (v.hot) { sim.say(`${p.first} was pulled over in ${where}. The police took the stolen ${v.kind} and everything in it`, 'bad'); drop(sim, v); v.run = null; return ROUTES.held; }
   if (!taken) { const f = Math.min(ROUTES.fine$, cash); v.cash -= f; sim.say(`${p.first} was pulled over in ${where} and fined ${money(f)}`, 'bad'); return ROUTES.halt * 4; }
