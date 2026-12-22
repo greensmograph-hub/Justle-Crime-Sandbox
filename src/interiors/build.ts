@@ -28,8 +28,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...windowsOf(city, l, level.n, true).map(p => ({ ...p, v0: 1, v1: 1 }))];
 
   for (const r of level.rooms) {
-    // A list of skins gives each building its own look, the same on every floor.
-    const found = SKINS[r.kind] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
+    // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
+    const found = SKINS[r.kind] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
     // Four walls, each cut into strips around its openings. Side: which edge, where it sits, and which way it faces.
     for (const [axis, at, a, b, dir] of [['u', r.v0, r.u0, r.u1, -1], ['u', r.v1, r.u0, r.u1, 1], ['v', r.u0, r.v0, r.v1, -1], ['v', r.u1, r.v0, r.v1, 1]] as const) {
