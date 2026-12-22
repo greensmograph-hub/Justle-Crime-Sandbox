@@ -20,11 +20,11 @@ import { walkStep } from './move';
 import { Walker } from './walker';
 
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean }
-export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
+export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number; /** Something to push rather than take. */ door?: boolean }
 /** Whether a point is within r metres of the player. */
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
-  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something. */ reach(): void;
+  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
@@ -217,7 +217,7 @@ export class Game {
     const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100;
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
-  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(); this.target.act(); } }
+  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
   useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
