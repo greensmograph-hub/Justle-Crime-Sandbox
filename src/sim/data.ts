@@ -172,6 +172,7 @@ export const LAUNDER_CUT = 0.1;
 export const TRUST_TO_DEAL = 8;
 export const TRUST_TO_FRONT = 15;
 export const TRUST_TO_SELL_UP = 22;
+export const TRUST_TO_HIRE = 10;
 export const FAVOR_STEP = 12;
 export const FRONT_COST = 400;
 export const PROTECTION = 35;
