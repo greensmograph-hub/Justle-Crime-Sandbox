@@ -1,5 +1,6 @@
 import { lotOf, lotPoint, onLot, type City } from '../world/city';
 import { BIZ } from '../sim/data';
+import { errands } from '../sim/missions';
 import { TONES, sideTone } from './tone';
 import type { Game } from '../game/game';
 
@@ -79,6 +80,7 @@ export class CityMap {
       if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
     for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
+    for (const lot of errands(sim)) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
