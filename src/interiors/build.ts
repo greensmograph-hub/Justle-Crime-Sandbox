@@ -16,7 +16,7 @@ const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
 export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; triangles: number }
-const HALF = 0.06, STEPS = 16, TREAD = 0.28;
+const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean): Built {
@@ -89,7 +89,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       const b = mid - (i + 1) * TREAD, g = y + (9 + i) * rise; box(1.6, g - 0.24, b, r.u1, g, b + TREAD, edge, tread);
     }
     box(r.u0, y + 8 * rise - 0.24, mid, r.u1, y + 8 * rise, r.v1, edge, tread);
-    box(1.5, y + 0.1, k.s1, 1.6, y + H - 0.3, mid, { tex: 'plaster', glow: 0.7, scale: 3 });
+    // The wall between the flights starts at the underside of the stairs beside it. Any lower and it hangs in the face of somebody turning on the landing a floor below.
+    for (let i = 0; i < 7; i++) box(1.5, y + (i + 1) * rise - 0.24, k.s1 + i * TREAD, 1.6, y + H - 0.3, k.s1 + (i + 1) * TREAD, { tex: 'plaster', glow: 0.7, scale: 3 });
     m.quad(P(1.2, y + level.ceil + 0.2, r.v1 - 0.02), [f.rx * 0.7, 0, f.rz * 0.7], [0, 0.12, 0], 1, 1, { tex: 'white', color: 0xe8f0ff, glow: 1 });
     // The walls of the shaft carry on through the thickness of the floor above.
     const wall: Paint = { tex: 'plaster', glow: 0.6 }, g = H - level.ceil; if (g > 0.01) {
@@ -100,7 +101,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   /** The top of the stairs: a landing with a rail on the open side, and the roof itself as something to stand on. */
   function hut(r: Room) {
     const grey: Paint = { tex: 'panel', color: 0xb0a89c, glow: 0.7 };
-    box(r.u0, y - 0.24, k.s1, 1.5, y, k.s1 + 1.35, grey); box(r.u0, y, k.s1 + 1.3, 1.5, y + 0.95, k.s1 + 1.35, grey); box(1.5, y, k.s1, 1.6, y + 0.95, k.s1 + 1.35, grey);
+    // The landing stops short of the half landing below it: anybody walking down there needs the headroom.
+    const end = k.s1 + LANDING;
+    box(r.u0, y - 0.24, k.s1, 1.5, y, end, grey); box(r.u0, y, end - 0.05, 1.5, y + 0.95, end, grey); box(1.5, y, k.s1, 1.6, y + 0.95, end, grey);
     const h = lotHeight(l); solid(0, h - 0.3, 0, f.w, h, r.v0 - HALF); solid(r.u1 + HALF, h - 0.3, r.v0 - HALF, f.w, h, f.d); solid(0, h - 0.3, r.v0 - HALF, r.u0 - HALF, h, f.d); solid(0, h - 0.3, r.v1 + HALF, f.w, h, f.d);
   }
 }

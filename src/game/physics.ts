@@ -73,6 +73,14 @@ export class Colliders {
     this.grid.get(cell(Math.floor(x / CELL), Math.floor(z / CELL)))?.forEach(see); this.extra.forEach(see);
     return h;
   }
+  /** Lowest underside above `y` that a body of this radius would hit its head on. */
+  ceiling(x: number, z: number, r: number, y: number): number {
+    let h = Infinity;
+    const see = (b: Box) => { if (b.y1 <= b.y0 || b.y0 < y || b.y0 >= h) return; const dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1); if (dx * dx + dz * dz < r * r) h = b.y0; };
+    for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++) for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) this.grid.get(cell(cx, cz))?.forEach(see);
+    this.extra.forEach(see);
+    return h;
+  }
   /** Whether two people at this height could see each other. */
   clear(ax: number, az: number, bx: number, bz: number, y = 0) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
