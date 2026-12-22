@@ -39,12 +39,12 @@ describe('getting through doors', () => {
     }
     expect(bad.slice(0, 10)).toEqual([]);
   });
-  it('locks both doors of a back room, and none of the halls', () => {
+  it('locks both doors of a back room and the one to a strongroom, and none of the halls', () => {
     const count = (l: Lot, c: (typeof CITIES)[number], kind: string) => planOf(c, l.id).levels.flatMap(v => v.openings).filter(o => lockOn(c, l.id, o)?.kind === kind).length;
     let stock = 0;
     for (const c of CITIES) for (const l of c.lots) for (const kind of ['stock', 'vault'] as const) {
       const has = planOf(c, l.id).levels.some(v => v.rooms.some(r => r.kind === kind)); if (has) stock++;
-      expect(count(l, c, kind), `${c.seed}/${l.id} ${kind}`).toBe(has ? 2 : 0);
+      expect(count(l, c, kind), `${c.seed}/${l.id} ${kind}`).toBe(!has ? 0 : kind === 'stock' ? 2 : 1);
     }
     expect(stock).toBeGreaterThan(20);
   });

@@ -105,7 +105,11 @@ function plan(city: City, l: Lot): Plan {
     open(-1, 2.7);
     const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && rng.chance(0.08);
     if (club) { intoHall(room('club', WALL, WALL, R, front), 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff'); }
-    else {
+    else if (l.biz === 'bank') {
+      // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
+      const cages = Math.max(1, Math.floor((R - WALL + 0.12) / 3.4)) - 1 - (use === 'homes' && l.floors > 2 ? 1 : 0); units += Math.max(0, cages);
+      intoHall(room('boiler', WALL, WALL, WALL + 2.6, front), 'staff'); intoHall(room('vault', WALL + 2.72, WALL, R, front), 'staff'); intoHall(room('electrical', 2.87, k.s0, R, k.back), 'staff');
+    } else {
       const cells: RoomKind[] = ['boiler', ...(use === 'homes' && l.floors > 2 ? ['laundry'] as const : []), 'lockup', 'lockup', 'lockup'];
       split(WALL, R, 3.4, (a, b, i) => { const kind = cells[Math.min(i, cells.length - 1)], id = kind === 'lockup' ? unit('lockup') : -1; intoHall(room(kind, a, WALL, b, front, id), id < 0 ? kind === 'boiler' ? 'staff' : 'inner' : 'unit', id); });
       intoHall(room('electrical', 2.87, k.s0, R, k.back), 'staff');
@@ -116,7 +120,7 @@ function plan(city: City, l: Lot): Plan {
   if (l.biz) {
     const D = shopDepth(l), shop = room('shop', PASSAGE, 0, R, D, l.id); door(null, shopCentre(l), 0, 'u', R - PASSAGE);
     door('staff', R - 0.9, D + 0.06, 'u');
-    if (k.c0 - D > 1) intoHall(room(l.biz === 'bank' ? 'vault' : 'stock', shop.u0, D + 0.12, R, front, l.id), 'staff', -1, shop.u0 + 1);
+    if (k.c0 - D > 1) intoHall(room('stock', shop.u0, D + 0.12, R, front, l.id), 'staff', -1, shop.u0 + 1);
   }
   if (hasLobby(l)) { const r = room('lobby', WALL, WALL, R, k.c0); merge(r, level.rooms[1]); door('street', w / 2, WALL / 2, 'u', 1.2); }
   else {
@@ -235,9 +239,17 @@ export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   if (o.type === 'unit') return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
-  const level = planOf(city, lot).levels.find(l => l.n === 0)!, back = level.openings.includes(o) && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));
-  return back ? { id: 100000 + lot, kind: back.kind as 'stock' | 'vault', place: lot } : null;
+  const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));
+  return back ? { id: (back.kind === 'vault' ? 300000 : 100000) + lot, kind: back.kind as 'stock' | 'vault', place: lot } : null;
 }
+// ---------- the bank ----------
+/** The strongroom under a bank, or undefined for any other building. */
+export const strongroom = (city: City, lot: number): Room | undefined => (city.lots[lot].biz === 'bank' ? planOf(city, lot).levels.find(l => l.n === -1)?.rooms.find(r => r.kind === 'vault') : undefined);
+/** Where the steel boxes stand along the strongroom's front wall: the left edge of each, in room metres. */
+export const BOX_W = 1.15, BOX_D = 0.6;
+export function strongboxes(r: Rect): number[] { const n = Math.min(6, Math.floor((r.u1 - r.u0 - 0.3) / (BOX_W + 0.1))), gap = (r.u1 - r.u0 - n * BOX_W) / (n + 1); return Array.from({ length: n }, (_, i) => gap + i * (BOX_W + gap)); }
+/** The alarm cabinet, on the wall beside the door of the electrical room: its left edge and width in room metres. */
+export const ALARM = { u: 0.12, w: 0.6, y0: 1, y1: 1.75 };
 type At = { u: number; v: number };
 /**
  * Where to walk next to get from one point on a floor to another, going through doors. Null stands for the street.

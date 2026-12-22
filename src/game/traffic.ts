@@ -42,6 +42,8 @@ export class Traffic {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
+  /** Puts a car at the kerb, or null when another one is in the way. */
+  park(x: number, z: number, yaw: number, kind: CarKind, color = 0): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && dist2(o.x, o.z, x, z) < 23)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];

@@ -7,6 +7,7 @@ import type { Thing } from '../sim/street';
 import { Paths } from './paths';
 import type { Box } from './physics';
 import type { Game } from './game';
+import { fallen, isAgent } from './feds';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { levelAt, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
@@ -154,7 +155,7 @@ export class Crowd {
         const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = 90;
       });
     }
-    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop').length;
+    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !isAgent(a)).length;
     for (let i = civs; i < (night ? 12 : 28) && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
@@ -172,6 +173,7 @@ export class Crowd {
     if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
     else if (a.kind !== 'guard' && !(a.temper && a.hp > 20)) { a.mode = 'flee'; a.hold = 8; }
     if (a.hp <= 0) {
+      if (byPlayer && a.kind === 'cop') fallen(g, a);
       a.mode = 'down'; a.timer = 25; a.swing = 0; a.armed = false;
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
     }
