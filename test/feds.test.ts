@@ -16,6 +16,11 @@ describe('the federal case', () => {
     const s = new Sim(23), seen: number[] = []; for (let i = 0; i < 4; i++) { evidence(s, 'robbery', `Job ${i}`); seen.push(stageOf(s)); } expect(seen).toEqual([1, 2, 3, 4]); expect(s.state.x.feds.indicted).toBe(true); expect(s.feed.length).toBeGreaterThanOrEqual(4); expect(s.depositCap()).toBe(500);
   });
   it('fades when the player lies low', () => { const s = at(60); s.state.dirty = 0; s.state.x.feds.last = -99; days(s, 25); expect(stageOf(s)).toBeLessThan(2); });
+  it('comes quickly for Brick and Sparkle, and not for weed', () => {
+    const sold = (k: 'weed' | 'brick' | 'sparkle') => { const s = new Sim(23), b = s.state.biz.find(x => x.owner >= 0 && s.state.people[x.owner].rel === 20)!; for (let i = 0; i < 6; i++) { s.state.bag[k] = 8; b.demand[k] = 8; expect(s.sell(b, k).ok).toBe(true); } return s.state.x.feds; };
+    expect(sold('weed').file).toBeLessThan(1); expect(sold('weed').known).toBe(false);
+    for (const [k, least] of [['brick', 10], ['sparkle', 5]] as const) { const f = sold(k); expect(f.file).toBeGreaterThan(least); expect(f.known).toBe(true); expect(f.proof).toHaveLength(1); }
+  });
   it('ends in warrants when nothing changes, and warns before one is used', () => {
     const s = at(95); let warned = 0; for (let i = 0; i < 40 && !warned; i++) { s.state.x.feds.file = 95; s.state.day++; feds.day(s); if (s.state.x.feds.search) warned = s.state.x.feds.search.eta; } expect(warned).toBe(FEDS.notice); feds.flow(s, FEDS.notice + 1); expect(s.state.x.feds.search).toBeNull(); expect(s.state.x.feds.searched.n).toBe(1);
   });
