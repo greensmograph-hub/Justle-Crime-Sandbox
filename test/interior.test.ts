@@ -33,7 +33,7 @@ describe('floor plans', () => {
   it('covers every kind of room somewhere in every city', () => {
     for (const c of CITIES) {
       const kinds = new Set(c.lots.flatMap(l => planOf(c, l.id).levels.flatMap(v => v.rooms.map(r => r.kind))));
-      for (const k of ['shop', 'lobby', 'passage', 'staff', 'living', 'studio', 'bath', 'bedroom', 'loft', 'penthouse', 'office', 'warehouse', 'club', 'boiler', 'electrical', 'lockup'] as const) expect(kinds, `${c.seed} ${k}`).toContain(k);
+      for (const k of ['shop', 'lobby', 'passage', 'staff', 'living', 'studio', 'bath', 'bedroom', 'loft', 'penthouse', 'office', 'executive', 'meeting', 'breakroom', 'warehouse', 'club', 'boiler', 'electrical', 'lockup'] as const) expect(kinds, `${c.seed} ${k}`).toContain(k);
     }
   });
 });

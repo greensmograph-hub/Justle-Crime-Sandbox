@@ -123,7 +123,7 @@ function plan(city: City, l: Lot): Plan {
 
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
-    const top = n === l.floors - 1 && n > 1, smart = top && (style === 'downtown' || (l.floors > 4 && rng.chance(0.5)));
+    const top = n === l.floors - 1 && n > 1, smart = top && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5)));
     if (smart) home('penthouse', WALL, R);
     else if (use === 'offices') split(WALL, R, 9, (a, b, i) => {
       const id = unit('office'), wide = b - a > 8.6, m = wide ? b - 3.6 : b;
