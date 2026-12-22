@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.10.1
+
+- Test tour: new checks for everything that came from GitHub, in groups marked "New" at the top of the list. Marks and notes you already made stay.
+
 ## 0.10.0
 
 The work from GitHub and the 0.9.0 work are now one game.
