@@ -83,8 +83,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const w = Math.min(step, X1 - x), d = Math.min(step, Z1 - z);
     ground.quad([x, 0, z + d], [w, 0, 0], [0, 0, -d], w / 5, d / 5, { tex: 'asphalt', color: 0xc4c4c8, tint: GROUND_CUT });
   }
-  for (let x = X0 - 160; x < X1 + 160; x += 40) for (let z = Z0 - 160; z < Z1 + 160; z += 40)
-    if (x < X0 || x + 40 > X1 || z < Z0 || z + 40 > Z1) ground.quad([x, -1.6, z + 40], [40, 0, 0], [0, 0, -40], 5, 5, { tex: 'water' });
+  // The sea stops at the city's edge, or it would show inside basements.
+  for (const [x0, z0, x1, z1] of [[X0 - 160, Z0 - 160, X1 + 160, Z0], [X0 - 160, Z1, X1 + 160, Z1 + 160], [X0 - 160, Z0, X0, Z1], [X1, Z0, X1 + 160, Z1]])
+    for (let x = x0; x < x1 - 0.01; x += 40) for (let z = z0; z < z1 - 0.01; z += 40) { const w = Math.min(40, x1 - x), d = Math.min(40, z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
   const wall: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
   const { dock } = city, seawall = (s: Strip, y: number) => { ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
   for (const side of [0, 1, 2, 3] as const) {
