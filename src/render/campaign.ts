@@ -18,7 +18,7 @@ export function poster(a: Shape, x: number, y: number, z: number, w: number, h: 
   P(0, 0, 1, 1, 0, paper); P(0.05, 0.36, 0.95, 0.96, 1, ink); P(0.2, 0.36, 0.8, 0.5, 2, a.flat(0x24262c)); P(0.43, 0.42, 0.57, 0.56, 3, skin); P(0.32, 0.54, 0.68, 0.9, 2, hair); P(0.35, 0.52, 0.65, 0.82, 3, skin);
   P(0.41, 0.68, 0.46, 0.71, 4, hair); P(0.54, 0.68, 0.59, 0.71, 4, hair); P(0.43, 0.58, 0.57, 0.605, 4, a.flat(0x9a3a34)); P(0.05, 0.19, 0.95, 0.31, 1, ink); P(0.18, 0.07, 0.82, 0.13, 1, a.flat(0x24262c));
 }
-const frameOf = (m: MeshBuilder, l: Lot, x: number, z: number) => { const f = lotFrame(l); return new Shape(m, x, CURB, z, f.rx, f.rz, -f.nx, -f.nz, 0.12); };
+const frameOf = (m: MeshBuilder, l: Lot, x: number, z: number) => { const f = lotFrame(l); return new Shape(m, x, CURB, z, f.rx, f.rz, -f.nx, -f.nz, 0); };
 
 /** Posters on walls and the boards beside candidates, in one draw call that is only rebuilt when something changes. */
 export class CampaignView {
