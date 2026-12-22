@@ -3,7 +3,7 @@ import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
 import { BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DRONE_COST, FURN, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, POCKET, PROTECTION, TIERS, TRUCE, UNITS, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
-import { GOALS, money, type Biz, type Furn, type Person, type Result, type Role } from '../sim/sim';
+import { GOALS, money, type Biz, type Furn, type Person, type Role } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig } from '../sim/online';
 import type { Actor } from '../game/actors';
@@ -18,6 +18,7 @@ import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
 import { openHouse } from './gambling';
 import { knackOf } from '../sim/gambling';
+import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { sideTone, type Tone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -104,8 +105,9 @@ export class Screens {
     return rows;
   }
   private weapons(): Action[] {
-    const { sim } = this.g, w = sim.state.weapons, buy = (cost: number, f: () => void, text: string): Result => { if (sim.state.dirty < cost) return { ok: false, text: `You need ${money(cost)}.` }; sim.state.dirty -= cost; f(); return { ok: true, text }; };
-    return [{ label: w.bat ? 'Baseball bat: owned' : 'Baseball bat', note: '$80', off: w.bat, run: () => buy(80, () => { w.bat = true; this.g.weapon = 1; }, 'Press 2 to hold it.') }, { label: w.pistol ? 'Pistol: owned' : 'Pistol', note: '$600', off: w.pistol, run: () => buy(600, () => { w.pistol = true; w.ammo += 12; this.g.weapon = 2; }, 'Press 3 to hold it.') }, { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !w.pistol, run: () => buy(60, () => { w.ammo += 24; }, 'Loaded.') }];
+    const { sim } = this.g, w = sim.state.weapons;
+    return [...WEAPON_KEYS.filter(k => WEAPONS[k].price).map(k => ({ icon: k, label: hasWeapon(sim, k) ? `${WEAPONS[k].name}: owned` : WEAPONS[k].name, note: `${money(WEAPONS[k].price)} · ${WEAPONS[k].note}`, off: hasWeapon(sim, k), run: () => { const r = buyWeapon(sim, k); if (r.ok) this.g.weapon = slotOf(k); return r; } })),
+      { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !weaponsOwned(sim, 'gun').length, run: () => { if (sim.state.dirty < 60) return { ok: false, text: 'You need $60.' }; sim.state.dirty -= 60; w.ammo += 24; return { ok: true, text: 'Loaded.' }; } }];
   }
   private bank(): View {
     const s = this.g.sim.state;
@@ -196,10 +198,10 @@ export class Screens {
   }
   /** What you have on you. */
   private bag(): Row[] {
-    const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0), hold = (n: 0 | 1 | 2) => () => { this.g.weapon = n; };
+    const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [{ h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
       { slots: held.map(k => ({ icon: k, tone: risk(k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(k)}, ${s.bag[k]}`, run: k === 'snacks' ? () => sim.eat() : undefined })), room: 12 },
-      ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: hold(0) }, ...(w.bat ? [{ icon: 'bat' as const, key: '2', label: 'Baseball bat', on: this.g.weapon === 1, run: hold(1) }] : []), ...(w.pistol ? [{ icon: 'pistol' as const, key: '3', n: w.ammo, label: `Pistol, ${w.ammo} rounds`, on: this.g.weapon === 2, run: hold(2) }] : [])] },
+      ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       { h: 'In your hands', tone: 'plain' }, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' },
       { h: 'Trunk', n: `${s.trunk.length} / 8` }, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(c.item) })), room: 8 }];
   }
@@ -251,7 +253,7 @@ export class Screens {
       { h: 'Gadgets', tone: 'net' }, { label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, note: 'Scout ahead and tag guards', off: sim.state.drone || sim.state.dirty < DRONE_COST, run: () => sim.buyDrone() }];
   }
   private help(): Row[] {
-    const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, bat, pistol'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
+    const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, something to swing, a gun. Press 2 or 3 again to change to the next one'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
     return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains', tone: 'cash' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
       { p: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
       { p: 'Mining rigs make coin and render nodes finish contracts. Both need only power and cooling. Shops run the machine of their own trade 25% faster.' },
