@@ -26,13 +26,16 @@ const CREAM = 0xf0f0ec, DARK = 0x26262a, BLACK = 0x18181c;
 /** Share of the floor's triangles each kind of room may use, and the most any one room may have. */
 const WEIGHT: Partial<Record<RoomKind, number>> = { living: 5, studio: 5, bedroom: 3.5, study: 3, kitchen: 3.5, bath: 2.5, loft: 9, penthouse: 9 }, FLOOR_TRIANGLES = 5400, SHELL = 100, ROOM_TRIANGLES = 850;
 
+/** Half the width of a person, and the spacing of the points checked when making sure they can get about. */
+const BODY = 0.36, CELL = 0.2, SCRATCH = new Uint8Array(20000), QUEUE = new Uint16Array(20000);
 const clampTo = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** One room of a home while it is being furnished. Pieces go in by importance, and stop when the room's share of triangles is spent. */
 class Home {
-  readonly look: Look; readonly unit: UnitKind; readonly limit: number; private from: number; private solid: Rect[] = []; private door = { u: 0, v: 0 };
+  readonly look: Look; readonly unit: UnitKind; readonly limit: number; private from: number; private nx: number; private ny: number; private grid: Uint8Array; private door = { u: 0, v: 0 };
   constructor(readonly k: Kit) {
     const { room, level, plan } = k, l = plan.lot;
+    this.nx = Math.max(1, Math.floor((k.w - BODY * 2) / CELL) + 1); this.ny = Math.max(1, Math.floor((k.d - BODY * 2) / CELL) + 1); this.grid = new Uint8Array(this.nx * this.ny);
     this.unit = plan.units.get(room.place)?.kind ?? 'flat';
     // The same for every room of one home, and different between homes and cities.
     const r = new Rng((Math.imul(room.place + 1, 0x9e3779b1) ^ Math.imul(Math.round((l.x1 - l.x0) * 977 + (l.z1 - l.z0) * 7919), 0x85ebca6b)) >>> 0), rich = this.unit === 'penthouse';
@@ -62,22 +65,28 @@ class Home {
       for (const t of tries) {
         const a = Math.round(t * spare * 20) / 20, r = k['strip'](s, a, 0, a + w, d + gap); if (!k.free(r.u0, r.v0, r.u1, r.v1) || (h > 0.8 && k['glazed'](s, a, w))) continue;
         const solid = (bulk ?? [[0, 0, w, d]]).map(([x0, z0, x1, z1]) => k['strip'](s, a + x0, z0, a + x1, z1)); if (!this.walkable(solid)) continue;
-        const c = k['strip'](s, a, 0, a + w, d); k.claim(c.u0, c.v0, c.u1, c.v1); this.solid.push(...solid); return k.frame(s, a, 0, w, d);
+        const c = k['strip'](s, a, 0, a + w, d); k.claim(c.u0, c.v0, c.u1, c.v1); this.settle(solid); return k.frame(s, a, 0, w, d);
       }
     }
     return null;
   }
+  /** Marks what a person can't stand on because of these, in a grid over the room. */
+  private mark(grid: Uint8Array, rects: Rect[]) {
+    for (const o of rects) {
+      const i0 = Math.max(0, Math.ceil((o.u0 - BODY * 2 + 0.001) / CELL)), i1 = Math.min(this.nx - 1, Math.floor((o.u1 - 0.001) / CELL)), j1 = Math.min(this.ny - 1, Math.floor((o.v1 - 0.001) / CELL));
+      if (i1 >= i0) for (let j = Math.max(0, Math.ceil((o.v0 - BODY * 2 + 0.001) / CELL)); j <= j1; j++) grid.fill(1, j * this.nx + i0, j * this.nx + i1 + 1);
+    }
+  }
+  private settle(rects: Rect[]) { this.mark(this.grid, rects); }
   /** Whether nearly all the empty floor can still be walked to from the door once these are in place, with enough of it left to move about. */
   private walkable(more: Rect[]) {
-    const { k } = this, G = 0.2, R = 0.36, nx = Math.max(1, Math.floor((k.w - R * 2) / G) + 1), ny = Math.max(1, Math.floor((k.d - R * 2) / G) + 1), grid = new Uint8Array(nx * ny);
-    for (const o of [...this.solid, ...more]) {
-      const i1 = Math.min(nx - 1, Math.floor((o.u1 - 0.001) / G)), j1 = Math.min(ny - 1, Math.floor((o.v1 - 0.001) / G));
-      for (let j = Math.max(0, Math.ceil((o.v0 - R * 2 + 0.001) / G)); j <= j1; j++) grid.fill(1, j * nx + Math.max(0, Math.ceil((o.u0 - R * 2 + 0.001) / G)), j * nx + Math.max(0, i1 + 1));
-    }
-    const at = Math.round(clampTo((this.door.v - R) / G, 0, ny - 1)) * nx + Math.round(clampTo((this.door.u - R) / G, 0, nx - 1)); if (grid[at]) return false;
-    const queue = [at]; grid[at] = 2;
-    for (let q = 0; q < queue.length; q++) { const c = queue[q], x = c % nx; for (const n of [x ? c - 1 : -1, x < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (n >= 0 && n < grid.length && !grid[n]) { grid[n] = 2; queue.push(n); } }
-    let lost = 0; for (const c of grid) if (!c) lost++; return lost * G * G < 0.7 && queue.length > grid.length * (k.room.kind === 'bath' || k.room.kind === 'kitchen' ? 0.1 : 0.3);
+    const { k, nx, ny } = this, n = nx * ny, grid = SCRATCH.subarray(0, n); grid.set(this.grid); this.mark(grid, more);
+    const at = Math.round(clampTo((this.door.v - BODY) / CELL, 0, ny - 1)) * nx + Math.round(clampTo((this.door.u - BODY) / CELL, 0, nx - 1)); if (grid[at]) return false;
+    let end = 1; QUEUE[0] = at; grid[at] = 2;
+    const visit = (c: number) => { if (!grid[c]) { grid[c] = 2; QUEUE[end++] = c; } };
+    for (let q = 0; q < end; q++) { const c = QUEUE[q], x = c % nx; if (x) visit(c - 1); if (x < nx - 1) visit(c + 1); if (c >= nx) visit(c - nx); if (c + nx < n) visit(c + nx); }
+    let lost = 0; for (let c = 0; c < n; c++) if (!grid[c]) lost++;
+    return lost * CELL * CELL < 0.7 && end > n * (k.room.kind === 'bath' || k.room.kind === 'kitchen' ? 0.1 : 0.3);
   }
   corner(cost: number, w: number, d: number, h = 1, gap = 0, sides?: Side[]) { return this.put(cost, w, d, h, gap, sides, 'corner') ?? this.put(cost, w, d, h, gap, sides); }
   /** Space away from the walls, with a way round it that nothing later may block. */
@@ -85,7 +94,7 @@ class Home {
     const { k } = this, g = 0.75; if (!this.can(cost)) return null;
     for (let i = 0; i < 16; i++) {
       const u = g + k.rng.next() * (k.w - w - g * 2), v = g + k.rng.next() * (k.d - d - g * 2), r = { u0: u, v0: v, u1: u + w, v1: v + d }; if (u < g || v < g || !k.free(u, v, u + w, v + d) || !this.walkable([r])) continue;
-      k.claim(u - g, v - g, u + w + g, v + d + g); this.solid.push(r); return k.frame('back', u, k.d - v - d, w, d);
+      k.claim(u - g, v - g, u + w + g, v + d + g); this.settle([r]); return k.frame('back', u, k.d - v - d, w, d);
     }
     return null;
   }
@@ -276,7 +285,7 @@ export const HOMES: Partial<Record<RoomKind, Decorator>> = {
     const { k } = h, whole = !k.level.rooms.some(r => r.place === k.room.place && r.kind === 'kitchen');
     bed(h, k.rng.chance(0.4) ? 1.4 : 1);
     // One-room homes at the back of the building cook and wash in the same space.
-    if (whole) { units(h, [2, 1.7, 1.4], true); shower(h); }
+    if (whole) { units(h, [2, 1.7, 1.4], true); shower(h); toilet(h); }
     if (k.w > 4.6 && k.d > 5) seating(h); else { const t = h.put(40, 1.2, 0.46, 1, 0.4); if (t) tv(h, t, 0.6); }
     h.resident('main'); belongings(h); h.art(2); wardrobe(h); dining(h);
   }),
