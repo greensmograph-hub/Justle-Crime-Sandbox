@@ -70,3 +70,10 @@ Limits, enforced by `test/budget.test.ts`: 6,000 triangles, 500 solid boxes and 
 - A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
 - `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
 - `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.
+
+## Cars
+
+- `src/game/carPhysics.ts` holds the five kinds of car and how they drive. Grip is worked out for each axle, in fixed 1/120 second steps, so handling does not depend on the frame rate. `test/driving.test.ts` pins down the handbrake turn, the power slide and the recovery.
+- `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, and the chase camera.
+- `src/render/carModels.ts` shapes the bodies and `src/render/cars.ts` draws them: at most one call for each kind nearby, plus one each for wheels, distant cars, and lamps with shadows and smoke. A near car is about 1,150 triangles with its wheels, a distant one 40.
+- `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.

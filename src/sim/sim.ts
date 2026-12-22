@@ -36,7 +36,7 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: [number, number, number]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
 }
 export type Tone = 'info' | 'good' | 'bad';

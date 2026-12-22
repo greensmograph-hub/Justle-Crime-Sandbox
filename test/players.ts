@@ -16,6 +16,8 @@ import {
  * the extra heat for each crime matches src/game, but how fast you cross town, how long a deal takes, how often police catch you, and how often you win a fight.
  */
 export const SPEED = 9; // metres a second, a mix of walking and driving
+export const THEFT = 1; // game hours to get a door open and an engine running, about twenty real seconds
+export const FUMBLE = 0.2; // chance of setting a car alarm off on the way
 export const ACT = 0.1; // game hours for one interaction, about two real seconds
 export const WAKE = 8, AWAKE = 16; // up at eight, in bed at midnight
 export const CAUGHT = 0.12; // chance of a bust for each crime in a district at full heat
@@ -389,8 +391,8 @@ export class Player {
     let car = -1, near = 1e9;
     s.city.parked.forEach((c, i) => { const d = Math.abs(c.x - p.x) + Math.abs(c.z - p.z); if (d < near && (this.taken.get(i) ?? -9) < s.state.day - 3) { near = d; car = i; } });
     if (car < 0) return;
-    const get = (near / SPEED / DAY_SECONDS) * 24 + ACT * 2;
-    for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, s.freeLift(b) ? 200 : ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (s.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1), get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
+    const get = (near / SPEED / DAY_SECONDS) * 24 + ACT * 2 + THEFT;
+    for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, s.freeLift(b) ? 200 : ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (s.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1), get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), this.rng.chance(FUMBLE) ? 11 : 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
   }
 
   // ---------- growing ----------

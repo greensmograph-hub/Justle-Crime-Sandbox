@@ -51,7 +51,7 @@ class Session {
     this.screens.toggleSound = () => { audio.muted = !audio.muted; };
     this.ghostRoom = new RoomView(this.ghostMat);
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -61,7 +61,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i);
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: this.game.driving?.skid ?? 0, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
   draw(dt: number, menu: number | null) {
@@ -79,7 +79,7 @@ class Session {
     const bodies: Body[] = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
-    this.people.update(bodies, camera, dt); this.cars.update(g.traffic.cars, eye.x, eye.z, far);
+    this.people.update(bodies, camera, dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }

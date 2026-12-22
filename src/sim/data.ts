@@ -122,7 +122,7 @@ export const PROTECTION = 35;
 export const WAGE = 60;
 export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */
-export const CHOP_PAY: [number, number] = [110, 200];
+export const CHOP_PAY: [number, number] = [150, 260];
 export const TRUCE = 800;
 /** Chop shops pay better than garages. */
 export const CHOP_SHOP_BONUS = 1.25;

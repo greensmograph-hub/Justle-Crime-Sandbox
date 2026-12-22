@@ -12,6 +12,7 @@ import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
+import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
@@ -216,7 +217,7 @@ export class Game {
     const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100;
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
-  use() { if (this.driving) leaveCar(this); else if (!this.drone.on) if (this.target) { this.hooks.reach(); this.target.act(); } }
+  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(); this.target.act(); } }
   useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
@@ -328,7 +329,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: KINDS.indexOf(c.kind), damage: c.damage } : null;
     return this.sim.snapshot();
   }
 }
