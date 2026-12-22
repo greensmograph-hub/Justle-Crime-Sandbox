@@ -4,7 +4,7 @@ import { lotOf, lotPoint, nearestCornerId } from '../world/city';
 import { landingOf, type Via, VIAS } from '../world/landings';
 import { makeNamer } from '../world/names';
 import { giveWeapon, hasWeapon, WEAPONS, type WeaponId } from './arms';
-import { ITEMS, SMUGGLING, TRUST_TO_DEAL, type Item } from './data';
+import { ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
 import { evidence, stageOf } from './feds';
 import type { Biz, Person, Result, Sim } from './sim';
@@ -76,14 +76,14 @@ function arrive(sim: Sim) {
 export const paidOff = (sim: Sim, via: Via) => sim.state.bribedUntil[districtOf(sim, via)] > sim.now();
 /** What still stands between the player and a contact. */
 export const steps = (sim: Sim, via: Via) => [
-  { text: `Get ${contact(sim, via).first} to trust you`, done: contact(sim, via).rel >= TRUST_TO_DEAL },
+  { text: `Get ${contact(sim, via).first} to trust you`, done: contact(sim, via).rel >= sim.trustFor('deal', contact(sim, via)) },
   { text: `Pay an officer in ${sim.city.districts[districtOf(sim, via)].name} to look away`, done: paidOff(sim, via) },
   { text: `Hand over ${money(SMUGGLING.entry)} for the transit police`, done: sim.state.x.smuggling.open[via] },
 ];
 export function openUp(sim: Sim, via: Via): Result {
   const s = sim.state, x = s.x.smuggling, p = contact(sim, via);
   if (x.open[via]) return no('You are already in business.');
-  if (p.rel < TRUST_TO_DEAL) return no(`${p.first} doesn't know you well enough to talk about that.`);
+  if (p.rel < sim.trustFor('deal', p)) return no(`${p.first} doesn't know you well enough to talk about that.`);
   if (!paidOff(sim, via)) return no(`"Not while the precinct in ${sim.city.districts[districtOf(sim, via)].name} is watching. Pay them first."`);
   if (s.dirty < SMUGGLING.entry) return no(`It takes ${money(SMUGGLING.entry)} to keep the transit police quiet.`);
   s.dirty -= SMUGGLING.entry; x.open[via] = true; sim.bump('smuggling'); sim.feel(p, 5, 'You paid the transit police together');
@@ -125,7 +125,7 @@ const busy = (sim: Sim, via: Via) => (coming(sim, via) ? 'One shipment at a time
 export interface Offer { item: Item; n: number; cost: number }
 /** What can be sent for today. The railway only in its season, the docks one kind a day once you have shown you can trade. */
 export function imports(sim: Sim, via: Via): Offer[] {
-  const I = SMUGGLING.imports, { season } = seasonOf(sim.state.day), offer = (item: Item, budget: number, share: number): Offer => { const n = Math.round(budget / (ITEMS[item].price * share)); return { item, n, cost: Math.round((n * ITEMS[item].price * share * toll(sim, via)) / 10) * 10 }; };
+  const I = SMUGGLING.imports, { season } = seasonOf(sim.state.day), offer = (item: Item, budget: number, share: number): Offer => { const n = Math.round(budget / (ITEMS[item].price * share)); return { item, n, cost: Math.round((n * ITEMS[item].price * share * toll(sim, via) * sim.bend('cost', contact(sim, via))) / 10) * 10 }; };
   if (via === 'rail') return season === 'imports' ? I.rail.map(k => offer(k, I.railCost, I.railShare)) : [];
   return sim.state.x.smuggling.swaps ? [offer(cargo(sim.state.day), I.seaCost, I.seaShare[season])] : [];
 }
@@ -138,7 +138,7 @@ export function sendFor(sim: Sim, via: Via, item: Item, to = -1): Result {
   s.dirty -= cost; sim.feel(contact(sim, via), 2, 'You had a shipment sent in'); return ok(send(sim, via, item, o.n, to));
 }
 /** At the docks: a load of something plain, and some cash, for a load of something better. */
-export const swapCost = (sim: Sim) => Math.round((SMUGGLING.swapCost * toll(sim, 'sea')) / 10) * 10;
+export const swapCost = (sim: Sim) => Math.round((SMUGGLING.swapCost * toll(sim, 'sea') * sim.bend('cost', contact(sim, 'sea'))) / 10) * 10;
 export function swap(sim: Sim, i: number, src: Source, to = -1): Result {
   const why = closed(sim, 'sea') || busy(sim, 'sea'); if (why) return no(why);
   const w = SMUGGLING.swaps[i], s = sim.state, cost = swapCost(sim) + fare(src) + fare({ to });
@@ -151,7 +151,7 @@ export function swap(sim: Sim, i: number, src: Source, to = -1): Result {
 export function exports(sim: Sim): { item: Item; price: number; left: number }[] {
   const s = sim.state, E = SMUGGLING.exports, x = s.x.smuggling; if (seasonOf(s.day).season !== 'exports') return [];
   const rng = new Rng((s.seed ^ Math.imul(s.day + 5, 0x9e3779b1)) >>> 0);
-  return rng.shuffle([...E.goods]).slice(0, E.kinds).map(item => ({ item, price: Math.round((ITEMS[item].price * E.pays) / toll(sim, 'rail')), left: Math.max(0, Math.round(E.worth / ITEMS[item].price) - (x.soldDay === s.day ? x.sold[item] ?? 0 : 0)) }));
+  return rng.shuffle([...E.goods]).slice(0, E.kinds).map(item => ({ item, price: Math.round((ITEMS[item].price * E.pays * sim.bend('price', contact(sim, 'rail'))) / toll(sim, 'rail')), left: Math.max(0, Math.round(E.worth / ITEMS[item].price) - (x.soldDay === s.day ? x.sold[item] ?? 0 : 0)) }));
 }
 export function sendOut(sim: Sim, item: Item, src: Source): Result {
   const why = closed(sim, 'rail'); if (why) return no(why);
@@ -219,7 +219,7 @@ export function loot(sim: Sim, r: Rack, at: { x: number; y: number; z: number })
 
 export const smuggling = {
   fresh: (): Smuggling => ({ who: { rail: -1, sea: -1 }, open: { rail: false, sea: false }, ships: [], next: 1, landed: { rail: -99, sea: -99 }, swaps: 0, raided: -9, sold: {}, soldDay: -1 }),
-  ready: arrive,
+  ready: arrive, crewRoom: stationCrew,
   flow(sim) {
     const x = sim.state.x.smuggling, now = sim.now(); if (!x.ships.length) return;
     for (const h of [...x.ships]) {

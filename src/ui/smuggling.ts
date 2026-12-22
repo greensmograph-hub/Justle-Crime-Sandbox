@@ -1,6 +1,6 @@
 import { armoryClock, atHand, atPost, startVisit } from '../game/smuggling';
 import type { Game } from '../game/game';
-import { ITEMS, SMUGGLING, TRUST_TO_DEAL, type Item } from '../sim/data';
+import { ITEMS, SMUGGLING, type Item } from '../sim/data';
 import { money, type Person } from '../sim/sim';
 import { ARMORY, SEASON_NAMES, VIA, armoryShut, cargo, closed, coming, contact, depots, exports, have, holder, imports, openUp, payPatrol, risk, runs, seasonOf, sendFor, sendOut, steps, swap, swapCost, type Shipment } from '../sim/smuggling';
 import { hasWeapon, WEAPONS } from '../sim/arms';
@@ -62,7 +62,7 @@ export const smugglingScreen: Screen = {
       for (const via of VIAS) {
         const x = sim.state.x.smuggling, p = contact(sim, via), h = coming(sim, via), who = holder(sim, via), open = x.open[via];
         rows.push({ h: via === 'rail' ? 'The station' : 'The docks', tone: open ? 'cash' : 'plain', n: open ? 'open' : 'closed' });
-        if (!open) rows.push({ p: `${sim.name(p)}, ${VIA[via].title.toLowerCase()}, can let you in.` }, ...stepRows(g, via), ...(p.rel < TRUST_TO_DEAL ? [{ p: `Who can vouch for you: ${p.links.filter(l => l.good).slice(0, 4).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)} (${sim.lotName(q.lot)})`; }).join(', ')}.` }] : []));
+        if (!open) rows.push({ p: `${sim.name(p)}, ${VIA[via].title.toLowerCase()}, can let you in.` }, ...stepRows(g, via), ...(p.rel < sim.trustFor('deal', p) ? [{ p: `Who can vouch for you: ${p.links.filter(l => l.good).slice(0, 4).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)} (${sim.lotName(q.lot)})`; }).join(', ')}.` }] : []));
         else rows.push({ p: h ? `${status(g, h)}.` : 'Nothing on the way.' }, { p: `Chance that police take an interest: ${Math.round(risk(sim, via) * 100)}%. Low heat and a paid officer bring it down.` }, ...(via === 'sea' ? [{ p: `Boats bring ${lower(cargo(day))} today and ${lower(cargo(day + 1))} tomorrow.` }] : []));
         rows.push({ p: who === 0 ? `On your turf: ${Math.round((1 - S.mine) * 100)}% better prices${via === 'rail' ? ', and room for one more in your crew' : ''}.` : who > 0 ? `${sim.factionName(who as 1 | 2)} turf: they take ${Math.round((S.theirs - 1) * 100)}% on top.` : `Nobody's turf. Hold this corner for better prices${via === 'rail' ? ' and one more in your crew' : ''}.` }, find(g, via));
       }

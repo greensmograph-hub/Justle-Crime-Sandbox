@@ -153,7 +153,7 @@ export class Crowd {
       }
       if (b.faction === 0) sim.guards(b).forEach((w, i) => {
         if (this.list.some(a => a.person === w)) return;
-        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = 90;
+        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w));
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !isAgent(a)).length;

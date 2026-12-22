@@ -6,12 +6,12 @@ import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
 import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, openStrongroom, ring, theBank } from '../src/sim/heist';
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
-import { coming, contact, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
+import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
 import { VIAS } from '../src/world/landings';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
-  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
   type FurnKind, type Item, type Tier,
 } from '../src/sim/data';
 
@@ -83,7 +83,7 @@ export const ROUTES: Record<string, Route> = {
   clickfarm: chain({ phonewall: 1 }),
   renderfarm: chain({ node: 1 }),
   gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
-  smuggler: { build: { planter: 1 }, machines: 3, jobs: true, fronts: 3, buys: 'income', smuggle: true },
+  smuggler: { build: { planter: 1 }, machines: 8, jobs: true, fronts: 3, buys: 'income', smuggle: true },
 };
 /** Production routes, whose machines are what set them apart. */
 export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
@@ -105,7 +105,7 @@ export class Player {
   private assets = 0;
   private stuck = new Map<number, number>();
   private taken = new Map<number, number>();
-  private scared = new Map<number, number>();
+  private scared = new Map<number, number>(); /** Owners who will never pay for protection. */ private never = new Set<number>();
 
   constructor(seed: number, readonly route: Route) {
     this.s = new Sim(seed); this.rng = new Rng(seed ^ 0x51ed270b); this.at = this.s.city.home;
@@ -195,7 +195,7 @@ export class Player {
     const r = this.route, out = new Set<Item>();
     for (const f of this.machines()) for (const k of keys<Item>(FURN[f.kind].recipe!.out)) out.add(k);
     if (r.burgle) for (const k of ['hot', 'weed', 'burners'] as Item[]) out.add(k);
-    if (r.smuggle) for (const k of ['whisky', 'cigars', 'watches', ...SMUGGLING.imports.rail, ...SMUGGLING.swaps.map(w => w.get)] as Item[]) out.add(k);
+    const open = this.s.state.x.smuggling.open; if (r.smuggle && (open.sea || open.rail)) for (const k of ['whisky', 'cigars', 'watches', ...SMUGGLING.imports.rail, ...SMUGGLING.swaps.map(w => w.get)] as Item[]) out.add(k);
     return [...out];
   }
   private margin(kind: FurnKind) {
@@ -267,7 +267,7 @@ export class Player {
       let v = 0, n = 0;
       if (st.trunk.length < 7 && (b.faction <= 0)) for (const k of BIZ[s.kind(b)].sells) if (wants[k] && b.stock[k] && st.dirty > s.shelfPrice(b, k)) { v += wants[k]!.value * Math.min(1, (b.stock[k]! + 0.01) / wants[k]!.n); n++; }
       if (n) add('supplies', b.lot, v * 0.8, ACT * 2 * n, () => {
-        for (const k of BIZ[s.kind(b)].sells) for (let i = 0; i < 3 && (this.supplies()[k]?.n ?? 0) > 0; i++) { this.freeHands(); if (!this.did(s.buyGoods(b, k, this.supplies()[k]!.n, this.spot))) break; }
+        for (const k of BIZ[s.kind(b)].sells) for (let i = 0; i < 3 && (this.supplies()[k]?.n ?? 0) > 0; i++) { this.freeHands(); const n = this.supplies()[k]?.n ?? 0; if (n <= 0 || !this.did(s.buyGoods(b, k, n, this.spot))) break; }
         this.freeHands(); this.greet(b);
       });
     }
@@ -296,7 +296,7 @@ export class Player {
     if (route.chop) this.chopMoves(here, add);
     if (route.threaten) for (const b of here) {
       const p = st.people[b.owner];
-      if (b.faction !== -1 || !p || p.rel >= TRUST_TO_DEAL || (this.scared.get(p.id) ?? -9) > st.day - 3 || st.heat[s.district(b.lot)] > 60) continue;
+      if (b.faction !== -1 || !p || p.rel >= s.trustFor('deal', p) || (this.scared.get(p.id) ?? -9) > st.day - 3 || st.heat[s.district(b.lot)] > 60) continue;
       add('threaten', b.lot, 65, ACT, () => { this.scared.set(p.id, st.day); s.crime(s.district(b.lot), 10); this.risky(b.lot, s.threaten(p)); });
     }
     if (route.pockets) {
@@ -306,7 +306,7 @@ export class Player {
     }
     if (route.protect) for (const b of here) {
       const p = st.people[b.owner];
-      if (b.faction === -1 && p && !b.protect && p.rel >= -5 && s.control(s.lot(b).corner) === 0) add('protect', b.lot, PROTECTION * 5, ACT, () => { this.did(s.askProtection(b)); });
+      if (b.faction === -1 && p && !b.protect && !this.never.has(p.id) && p.rel >= s.trustFor('protect', p) && s.control(s.lot(b).corner) === 0) add('protect', b.lot, PROTECTION * 5, ACT, () => { if (!this.did(s.askProtection(b))) this.never.add(p.id); });
     }
     if (route.takeover && st.health > 60 && st.day > 5) for (const b of here) if (b.faction > 0 && st.influence[s.lot(b).corner][0] > 0.5)
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
@@ -347,7 +347,7 @@ export class Player {
     if (p.chatDay !== s.state.day) this.did(s.chat(p));
     // Favors buy introductions to people who would trade.
     const wares = this.wares();
-    while (p.favors > (this.route.fronts && p.rel >= TRUST_TO_FRONT && b.status === 'free' ? 1 : 0)) {
+    while (p.favors > (this.route.fronts && p.rel >= s.trustFor('front', p) && b.status === 'free' ? 1 : 0)) {
       const q = s.introductions(p).map(x => ({ x, v: x.job === 'owner' && x.rel > -5 ? this.appeal(s.bizAt(x.lot), wares) : 0 })).sort((a, c) => c.v - a.v)[0];
       if (!q || q.v <= 0) break;
       this.did(s.introduce(p, q.x));
@@ -468,7 +468,7 @@ export class Player {
       if (!managerOf(s, lot) && tablesIn(s, lot).length >= 2 && s.crew().length < s.crewCap() && st.dirty > 500) {
         const free = s.crew().find(p => p.crew === 'idle');
         if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
-        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5 && !G.regulars.some(r => r.who === p.id)) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
+        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5 && !G.regulars.some(r => r.who === p.id)) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
       }
       const due = G.regulars.filter(r => r.den === lot && !r.promise && (r.stuck >= 0 || (r.trait === 'sharp' && r.nights > 2 && r.up > 100)));
       if (due.length) add('debts', lot, due.reduce((n, r) => n + 100 + r.debt * 0.5, 0), ACT * 2 * due.length, () => { for (const r of due) this.settle(r); });
@@ -480,7 +480,7 @@ export class Player {
     for (const via of VIAS) {
       const p = contact(s, via), h = coming(s, via), d = steps(s, via);
       if (!x.open[via]) {
-        if (st.dirty > SMUGGLING.entry * 1.3) add('smuggle', p.lot, 900, ACT * 6, () => { for (let i = 0; i < 9 && p.rel < TRUST_TO_DEAL; i++) if (!this.did(s.gift(p))) return; if (!d[1].done && !this.did(s.bribe(s.district(p.lot)))) return; this.did(openUp(s, via)); });
+        if (st.dirty > SMUGGLING.entry * 1.3) add('smuggle', p.lot, 900, ACT * 6, () => { for (let i = 0; i < 9 && p.rel < s.trustFor('deal', p); i++) if (!this.did(s.gift(p))) return; if (!d[1].done && !this.did(s.bribe(districtOf(s, via)))) return; if (this.did(openUp(s, via))) this.assets += SMUGGLING.entry; }); // counted at what it cost, like a shop
         continue;
       }
       if (h?.until && st.trunk.length < 6) add('fetch', p.lot, h.n * this.worthOf(h.item), PICKUP, () => {
@@ -532,7 +532,7 @@ export class Player {
     const kinds = keys<FurnKind>(route.build), total = kinds.reduce((n, k) => n + made(k), 0);
     const stock = wares.reduce((n, k) => n + ITEMS[k].price * Math.max(0, this.onMe(k) + this.rooms().reduce((q, b) => q + this.loose(k, b), 0) - this.keep(k)), 0);
     const resting = this.machines().filter(f => !f.left && !f.done).length;
-    const flow = Math.max(300, total * 160), glut = stock > flow * 2, crew = s.crew(), wages = crew.length * WAGE * 2;
+    const flow = Math.max(300, total * 160), glut = stock > flow * 2, crew = s.crew(), wages = s.payroll() * 2;
 
     // Machines come by phone, so ordering takes no travel.
     if (kinds.length && total < (route.machines ?? 0) && !glut && resting < 3 && st.orders.length < 3) {
@@ -550,7 +550,7 @@ export class Player {
       if (shelves && roles.length && st.dirty > 400 + wages && crew.length < s.crewCap()) for (const p of st.people) {
         if (p.job !== 'street' || p.crew || p.rel < -5) continue;
         add('crew', p.lot, 500, ACT * 4, () => {
-          for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return;
+          for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return;
           if (this.did(s.recruit(p))) s.assign(p, roles[0], b.lot);
         });
       }
@@ -558,7 +558,7 @@ export class Player {
     // Two guards at most, once there is something to lose.
     if (route.protect && crew.length < Math.min(2, s.crewCap()) && st.dirty > 700) {
       const b = s.owned().find(x => s.kind(x) !== 'home');
-      if (b) for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 150, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'guard', b.lot); });
+      if (b) for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 150, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'guard', b.lot); });
     }
 
     const fronts = s.owned().filter(b => b.status === 'front').length, target = this.target(here);
@@ -567,17 +567,17 @@ export class Player {
       if (!p || b.faction > 0) continue;
       if (b.faction === -1) {
         // Win over people who would buy, one or two gifts at a time.
-        const v = p.rel < TRUST_TO_DEAL && p.rel > -12 ? this.appeal(b, wares) + (route.chop && s.kind(b) === 'garage' ? 250 : 0) : 0;
-        if (v > 40 && st.dirty > 110) add('trust', b.lot, Math.min(250, v) * (glut ? 2 : 1), ACT * 3, () => { this.greet(b); for (let i = 0; i < 2 && p.rel < TRUST_TO_DEAL && st.dirty > 60; i++) this.did(s.gift(p)); });
+        const v = p.rel < s.trustFor('deal', p) && p.rel > -12 ? this.appeal(b, wares) + (route.chop && s.kind(b) === 'garage' ? 250 : 0) : 0;
+        if (v > 40 && st.dirty > 110) add('trust', b.lot, Math.min(250, v) * (glut ? 2 : 1), ACT * 3, () => { this.greet(b); for (let i = 0; i < 2 && p.rel < s.trustFor('deal', p) && st.dirty > 60; i++) this.did(s.gift(p)); });
         if ((route.fronts ?? 0) > fronts && p.rel > -5) {
           const cost = s.frontCost();
-          if (p.rel >= TRUST_TO_FRONT && p.favors > 0) { if (st.dirty > cost + 150 + wages) add('fronts', b.lot, 350, ACT, () => { this.did(s.makeFront(b)); }); }
-          else if (st.dirty > cost + 450 + wages && s.control(s.lot(b).corner) !== 0) add('fronts', b.lot, 90 + Math.max(0, p.rel) * 6, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && (p.rel < TRUST_TO_FRONT || p.favors < 1) && st.dirty > 60; i++) this.did(s.gift(p)); });
+          if (p.rel >= s.trustFor('front', p) && p.favors > 0) { if (st.dirty > cost + 150 + wages) add('fronts', b.lot, 350, ACT, () => { this.did(s.makeFront(b)); }); }
+          else if (st.dirty > cost + 450 + wages && s.control(s.lot(b).corner) !== 0) add('fronts', b.lot, 90 + Math.max(0, p.rel) * 6, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && (p.rel < s.trustFor('front', p) || p.favors < 1) && st.dirty > 60; i++) this.did(s.gift(p)); });
         }
       }
       if (b === target) {
-        if (p.rel >= TRUST_TO_SELL_UP) { if (st.bank >= s.buyValue(b)) add('shops', b.lot, 1500, ACT, () => { const v = s.buyValue(b); if (this.did(s.buyOut(b))) { this.assets += v; this.firstShop ||= st.day; } }); }
-        else if (st.dirty > 350 + wages) add('shops', b.lot, 200, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && p.rel < TRUST_TO_SELL_UP && st.dirty > 60; i++) this.did(s.gift(p)); });
+        if (p.rel >= s.trustFor('sellup', p)) { if (st.bank >= s.buyValue(b)) add('shops', b.lot, 1500, ACT, () => { const v = s.buyValue(b); if (this.did(s.buyOut(b))) { this.assets += v; this.firstShop ||= st.day; } }); }
+        else if (st.dirty > 350 + wages) add('shops', b.lot, 200, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && p.rel < s.trustFor('sellup', p) && st.dirty > 60; i++) this.did(s.gift(p)); });
       }
     }
 
