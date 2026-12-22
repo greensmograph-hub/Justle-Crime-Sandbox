@@ -37,6 +37,18 @@ Slightly transparent dark panels with bold colours that each mean one thing: gre
 - The picture is drawn at 540 lines and scaled up; players can change this.
 - Only people near the player exist as characters. Everyone else lives in the simulation.
 
+## Light
+
+- `src/render/light.ts` has all of it: the colours of the day (`KEYS`), the sun, and `LIGHT`, the piece of shader that every material includes. Surfaces ask `lightAt` for their light and `haze` for what is behind them, so that distant things fade into the sky.
+- The sun has one 1536 pixel shadow map of buildings, trees and street furniture within 80 m. The city stands still, so it is only redrawn when the player has gone 12 m or the sun has moved a step, about once a second. That one frame costs about 25 more draw calls. People and cars receive these shadows and have a soft spot of their own instead of casting them. Players can turn the shadows off under Picture.
+- Street lamps light everything near them, not only the ground. `lampMap` stores the nearest lamp for every spot in a small picture, so this costs one look however many lamps there are.
+- Rooms are lit by their paint's `glow`, not by the sky. In the building the player is in, the ten nearest ceiling lamps shape it. `Kit.lamp` reports them, so always hang lamps with that.
+
+## Dirt and litter
+
+- `src/world/litter.ts` decides where marks and heaps go, with random numbers of its own, so cities and saves stay the same. `DIRT` sets how neglected each kind of district is: downtown is swept, the projects and the works are not.
+- `src/render/decals.ts` draws the marks on a sheet of their own, not on the shared tiles. All marks within 56 m are one draw call. To add one, name it in `MARKS`, give it a size, and draw it in `draw`.
+
 ## Models
 
 Everything is drawn in code at start-up, so there are almost no files to load.
