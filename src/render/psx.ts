@@ -73,7 +73,7 @@ export class PsxRenderer {
   readonly gl: THREE.WebGLRenderer;
   readonly target: THREE.WebGLRenderTarget;
   private quad: THREE.Mesh; private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private post = new THREE.Scene();
-  lines = 270;
+  lines = 540;
   constructor(canvas: HTMLCanvasElement) {
     THREE.ColorManagement.enabled = false;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });

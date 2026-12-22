@@ -1,5 +1,5 @@
 import { dist2, wrapAngle } from '../core/rng';
-import { CAR_COLORS, type Pose } from '../render/dynamic';
+import { CAR_COLORS, type Pose } from '../render/cars';
 import type { Game } from './game';
 
 export interface Car extends Pose { speed: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number; stolen: boolean }

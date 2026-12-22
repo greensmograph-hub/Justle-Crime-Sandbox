@@ -1,86 +1,9 @@
 import * as THREE from 'three';
 import { FURN, ITEMS, type FurnKind } from '../sim/data';
-import type { Crate, Furn, Held } from '../sim/sim';
+import type { Crate, Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
 import { MeshBuilder, type Paint } from './mesh';
-
-export interface Look { skin: number; hair: number; top: number; legs: number }
-export interface Body { x: number; y: number; z: number; yaw: number; look: Look; walk: number; swing: number; down: number }
-
-const SKIN = [0xf0c8a0, 0xd8a47c, 0xb07850, 0x8a5a3a, 0x6a4428], HAIR = [0x1c1814, 0x3a2618, 0x6a4a28, 0x8a8078, 0x2a2a30, 0x9a3a28];
-const TOPS = [0x8a2f2a, 0x2f4a6a, 0x3f5a3a, 0xb8a060, 0x5a5a60, 0xc8c4b8, 0x6a3f5a, 0x2a2a2e, 0xc07038], LEGS = [0x2c3446, 0x3a3630, 0x1e1e22, 0x5a5648, 0x44546a];
-export function lookFor(seed: number): Look {
-  const n = (k: number, m: number) => Math.floor(Math.abs(Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % m);
-  return { skin: SKIN[n(1, SKIN.length)], hair: HAIR[n(2, HAIR.length)], top: TOPS[n(3, TOPS.length)], legs: LEGS[n(4, LEGS.length)] };
-}
-
-const MAX = 72;
-type Part = 'torso' | 'head' | 'hair' | 'armL' | 'armR' | 'legL' | 'legR';
-const JOINT: Record<Part, [number, number, number]> = { torso: [0, 0.82, 0], head: [0, 1.46, 0], hair: [0, 1.46, 0], armL: [-0.29, 1.42, 0], armR: [0.29, 1.42, 0], legL: [-0.12, 0.84, 0], legR: [0.12, 0.84, 0] };
-
-/** Every person on screen, in seven draw calls. */
-export class PeopleView {
-  readonly group = new THREE.Group();
-  private parts = {} as Record<Part, THREE.InstancedMesh>;
-  constructor(mat: THREE.Material) {
-    const geo = (f: (m: MeshBuilder) => void) => { const m = new MeshBuilder(); f(m); return m.build(); }, cloth: Paint = { tex: 'cloth', tint: 1 }, plain: Paint = { tex: 'white', tint: 1 };
-    const G: Record<Part, THREE.BufferGeometry> = {
-      torso: geo(m => m.box(-0.22, 0, -0.13, 0.22, 0.63, 0.13, cloth)),
-      head: geo(m => m.box(-0.13, 0.02, -0.14, 0.13, 0.3, 0.13, plain, plain, { tex: 'face', tint: 1 })),
-      hair: geo(m => { m.box(-0.145, 0.25, -0.15, 0.145, 0.36, 0.15, plain); m.box(-0.145, 0.1, 0.06, 0.145, 0.25, 0.15, plain); }),
-      armL: geo(m => m.box(-0.07, -0.6, -0.08, 0.07, 0, 0.08, cloth)), armR: geo(m => m.box(-0.07, -0.6, -0.08, 0.07, 0, 0.08, cloth)),
-      legL: geo(m => m.box(-0.09, -0.84, -0.1, 0.09, 0, 0.1, cloth)), legR: geo(m => m.box(-0.09, -0.84, -0.1, 0.09, 0, 0.1, cloth)),
-    };
-    for (const k of Object.keys(G) as Part[]) {
-      const m = new THREE.InstancedMesh(G[k], mat, MAX);
-      m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0;
-      this.parts[k] = m; this.group.add(m);
-    }
-  }
-  private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private T = new THREE.Matrix4(); private C = new THREE.Color();
-  update(list: Body[]) {
-    const n = Math.min(list.length, MAX);
-    for (let i = 0; i < n; i++) {
-      const b = list[i], s = Math.sin(b.walk) * 0.65 * Math.min(1, b.swing);
-      this.B.makeRotationY(b.yaw).setPosition(b.x, b.y + b.down * 0.15, b.z);
-      if (b.down) this.B.multiply(this.T.makeRotationX((-Math.PI / 2) * b.down));
-      const punch = b.swing > 1 ? -1.5 : 0;
-      for (const k in this.parts) {
-        const p = k as Part, j = JOINT[p], rot = p === 'legL' || p === 'armR' ? (p === 'armR' && punch ? punch : s) : p === 'legR' || p === 'armL' ? -s : 0;
-        this.M.makeRotationX(rot).setPosition(j[0], j[1], j[2]).premultiply(this.B);
-        const m = this.parts[p];
-        m.setMatrixAt(i, this.M);
-        m.setColorAt(i, this.C.setHex(p === 'head' ? b.look.skin : p === 'hair' ? b.look.hair : p[0] === 'l' ? b.look.legs : b.look.top));
-      }
-    }
-    for (const k in this.parts) { const m = this.parts[k as Part]; m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
-  }
-}
-
-export interface Pose { x: number; z: number; yaw: number; color: number }
-export const CAR_COLORS = [0x8a2a22, 0x24405e, 0xc8c4b4, 0x2a2a2c, 0x4a6a4c, 0xb08a3a, 0x7a7c80, 0x5a3048];
-export class CarView {
-  readonly mesh: THREE.InstancedMesh;
-  constructor(mat: THREE.Material) {
-    const m = new MeshBuilder(), side: Paint = { tex: 'carSide', tint: 1 }, end: Paint = { tex: 'carFront', tint: 1 }, top: Paint = { tex: 'carTop', tint: 1 }, glass: Paint = { tex: 'white', color: 0x2c343c }, tyre: Paint = { tex: 'white', color: 0x18181a };
-    m.box(-0.9, 0.32, -2.1, 0.9, 0.88, 2.1, side, top, end);
-    m.box(-0.78, 0.88, -0.7, 0.78, 1.42, 1.45, glass, top, glass);
-    for (const x of [-0.92, 0.72]) for (const z of [-1.65, 1.05]) m.box(x, 0, z, x + 0.2, 0.62, z + 0.62, tyre);
-    for (const x of [-0.8, 0.5]) m.box(x, 0.6, 2.08, x + 0.3, 0.75, 2.13, { tex: 'white', color: 0xd03020, glow: 0.8 });
-    this.mesh = new THREE.InstancedMesh(m.build(), mat, 130);
-    this.mesh.setColorAt(0, new THREE.Color()); this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  }
-  private M = new THREE.Matrix4(); private C = new THREE.Color();
-  update(list: Pose[], x: number, z: number, far: number) {
-    let n = 0;
-    for (const c of list) {
-      if (n >= 130 || (c.x - x) ** 2 + (c.z - z) ** 2 > far * far) continue;
-      this.mesh.setMatrixAt(n, this.M.makeRotationY(c.yaw).setPosition(c.x, 0, c.z)); this.mesh.setColorAt(n++, this.C.setHex(c.color));
-    }
-    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
-  }
-}
 
 export function furniture(m: MeshBuilder, kind: FurnKind, box: (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, side: Paint, top?: Paint) => void, state: { growing: number; done: number }, glow = 0.95) {
   void m;
@@ -157,38 +80,4 @@ export class CrateView {
     list.slice(0, 90).forEach((c, i) => { const s = c.furn ? 1.35 : 1; this.mesh.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); this.mesh.setColorAt(i, this.C.setHex(c.furn ? 0xffffff : ITEMS[c.item!].color)); });
     this.mesh.count = Math.min(90, list.length); this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
   }
-}
-
-/** What the player sees of themself: fists, a weapon, or the crate in their arms. */
-export class HandsView {
-  readonly group = new THREE.Group(); private kick = 0; private shown = ''; private mats: THREE.Material;
-  constructor(mat: THREE.Material) { this.mats = mat; }
-  strike() { this.kick = 1; }
-  update(dt: number, held: Held | null, weapon: number, bob: number, hidden: boolean) {
-    this.group.visible = !hidden;
-    this.kick = Math.max(0, this.kick - dt * 5);
-    const key = held ? `h${held.item ?? held.furn}` : `w${weapon}`;
-    if (key !== this.shown) {
-      this.shown = key; this.group.clear();
-      const m = new MeshBuilder(), skin: Paint = { tex: 'white', color: 0xc89068 }, sleeve: Paint = { tex: 'cloth', color: 0x3a4a5c };
-      if (held) { m.box(-0.22, -0.68, -1, 0.22, -0.4, -0.62, { tex: 'crate', color: held.item ? ITEMS[held.item!].color : 0xffffff }); for (const x of [-0.29, 0.22]) m.box(x, -0.6, -0.9, x + 0.07, -0.5, -0.66, skin); }
-      else {
-        m.box(0.23, -0.4, -0.66, 0.31, -0.31, -0.55, skin); m.box(0.225, -0.42, -0.55, 0.32, -0.32, -0.3, sleeve);
-        if (weapon === 0) { m.box(-0.31, -0.42, -0.62, -0.23, -0.33, -0.51, skin); m.box(-0.32, -0.44, -0.51, -0.225, -0.34, -0.3, sleeve); }
-        if (weapon === 1) m.box(0.245, -0.36, -0.64, 0.295, 0.22, -0.59, { tex: 'wood' });
-        if (weapon === 2) { m.box(0.245, -0.3, -0.86, 0.295, -0.235, -0.58, { tex: 'white', color: 0x2c2e32 }); m.box(0.25, -0.38, -0.64, 0.29, -0.3, -0.58, { tex: 'white', color: 0x3a3026 }); }
-      }
-      const mesh = new THREE.Mesh(m.build(), this.mats); mesh.frustumCulled = false; this.group.add(mesh);
-    }
-    const k = this.kick;
-    this.group.position.set(Math.sin(bob) * 0.012, Math.abs(Math.cos(bob)) * 0.012 + (weapon === 2 ? k * 0.03 : 0), weapon === 2 ? k * 0.08 : held ? 0 : -k * 0.25);
-    this.group.rotation.x = weapon === 1 && !held ? -k * 0.9 : weapon === 2 ? k * 0.15 : 0;
-  }
-}
-export function droneMesh(mat: THREE.Material, police: boolean) {
-  const m = new MeshBuilder(), body: Paint = { tex: 'white', color: police ? 0x24344e : 0xc8c8cc };
-  m.box(-0.18, 0.32, -0.25, 0.18, 0.48, 0.25, body);
-  for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) { m.box(x - 0.03, 0.4, z - 0.03, x + 0.03, 0.52, z + 0.03, body); m.box(x - 0.22, 0.52, z - 0.03, x + 0.22, 0.54, z + 0.03, { tex: 'white', color: 0x3a3a3c }); }
-  m.box(-0.06, 0.34, -0.29, 0.06, 0.42, -0.25, { tex: 'white', color: police ? 0xff3040 : 0x40c0ff, glow: 1 });
-  const mesh = new THREE.Mesh(m.build(), mat); mesh.visible = false; return mesh;
 }

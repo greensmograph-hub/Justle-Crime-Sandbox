@@ -1,26 +1,31 @@
 import { clamp, dist2 } from '../core/rng';
-import { CURB, blockAt, groundHeight, lotFrame, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
-import { levelAt, placeLevel, placeY, planOf, unitOf, type RoomKind } from '../world/interior';
+import { CURB, groundHeight, lotFrame, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
+import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
-import { CRATE_HALF } from '../render/dynamic';
+import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
-import { Colliders, STEP } from './physics';
+import { Colliders } from './physics';
 import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
+import { carTargets, driveStep, leaveCar } from './drive';
+import { doorTargets, lockStep } from './locks';
+import type { MiniGame, Outcome, Running } from './minigame';
+import { walkStep } from './move';
 
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number }
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
+/** Whether a point is within r metres of the player. */
+export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
-const HEAVY = (k: { n: number } | null) => (k ? 0.82 : 1);
 
-const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse']);
 
 /** The street-level game: what the player does with their body. Rules and money stay in Sim. */
 export class Game {
@@ -36,7 +41,10 @@ export class Game {
   unlocked = new Set<number>();
   waypoint: { x: number; z: number; label: string } | null = null;
   private flying = new Map<number, { vx: number; vy: number; vz: number }>();
-  private furnKey = ''; private stepAt = 0; private home = { x: 0, z: 0, yaw: 0 };
+  private furnKey = ''; private home = { x: 0, z: 0, yaw: 0 };
+
+  /** The mini game being played, if any. */
+  mini: Running | null = null;
 
   constructor(readonly sim: Sim, readonly hooks: Hooks) {
     this.city = sim.city; this.crowd = new Crowd(this);
@@ -54,6 +62,9 @@ export class Game {
   sfx(n: Sfx, v = 1) { this.hooks.sfx(n, v); }
   say(r: Result) { this.hooks.toast(r.text, r.ok ? 'good' : 'bad'); this.sfx(r.ok ? 'pickup' : 'deny'); return r.ok; }
 
+  startMini(game: MiniGame, done: (o: Outcome) => void) { this.endMini('quit'); this.mini = { game, done }; this.hooks.mini(game); }
+  endMini(o: Outcome) { const m = this.mini; if (!m) return; this.mini = null; this.hooks.mini(null); m.done(o); }
+
   // ---------- where am I ----------
   corner() { return this.city.corners[nearestCornerId(this.city, this.player.x, this.player.z)]; }
   localHeat() { return this.sim.state.heat[this.corner().district]; }
@@ -65,16 +76,8 @@ export class Game {
     }
     return null;
   }
-  private surface(): Surface {
-    const p = this.player, r = this.roomAt(p.x, p.z, p.y);
-    if (r) return HARD.has(r.kind) ? 'concrete' : TILED.has(r.kind) || (r.kind === 'shop' && !['home', 'bar'].includes(this.city.lots[r.building].biz!)) ? 'tile' : 'wood';
-    if (p.y > 1) return 'concrete';
-    const b = blockAt(this.city, p.x, p.z); if (!b) return groundHeight(this.city, p.x, p.z) ? 'concrete' : 'asphalt';
-    const inner = p.x > b.x0 + 2.5 && p.x < b.x1 - 2.5 && p.z > b.z0 + 2.5 && p.z < b.z1 - 2.5;
-    return inner && b.kind === 'park' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
-  }
   sheltered() { const p = this.player, r = this.roomAt(p.x, p.z, p.y); return !!r && this.sim.bizAt(r.lot)?.faction === 0; }
-  private ahead(d: number) {
+  ahead(d: number) {
     const p = this.player, r = { x: p.x, z: p.z }, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), k = Math.max(0.2, this.walls.ray(p.x, p.y + 0.8, p.z, dx, 0, dz, d + CRATE_HALF) - CRATE_HALF - 0.05);
     return { x: r.x + dx * k, y: p.y + 0.7, z: r.z + dz * k };
   }
@@ -90,13 +93,13 @@ export class Game {
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
   }
   hurtPlayer(n: number) {
-    const s = this.sim.state; s.health -= n; this.sfx('hurt'); this.hooks.flash();
+    const s = this.sim.state; s.health -= n; this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
     if (s.health <= 0) this.respawn(this.sim.downed());
   }
-  cuff(dt: number) { this.cuffing += dt * 1.6; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
+  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
   private respawn(text: string) {
     if (this.sim.state.raid?.active) this.endRaid(false);
-    this.leaveCar(); this.drone.on = false; this.picking = null; this.wanted = 0; this.cuffing = 0;
+    leaveCar(this); this.drone.on = false; this.picking = null; this.wanted = 0; this.cuffing = 0;
     Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
     this.crowd.list = []; this.hooks.fade(text); this.hooks.save();
   }
@@ -104,7 +107,7 @@ export class Game {
 
   // ---------- hands ----------
   attack() {
-    if (this.drone.on || this.driving) return;
+    if (this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
     if (s.hand) {
       if (s.hand.furn && this.ghost) {
@@ -184,16 +187,10 @@ export class Game {
       else if (spec.runs) out.push({ ...t, label: `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
     }
-    for (const d of this.doors.all.values()) {
-      if (Math.abs(d.y - p.y) > 1.5) continue;
-      const q = this.doors.point(d); if (!near(q.x, q.z, 2.2)) continue;
-      const { place, type } = d.o, mine = place >= 0 && !!this.sim.bizAt(place), locked = type === 'unit' && !mine && !this.unlocked.has(place);
-      out.push({ ...q, label: d.open ? 'Close the door' : locked ? `Try ${unitOf(this.city, place)!.name}` : mine ? 'Open your door' : { street: 'Go in', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) this.hooks.door(d); else { this.doors.set(d, !d.open); this.sfx('door'); } } });
-    }
+    doorTargets(this, near, out);
     const here = this.interiors.at(p.x, p.z);
     if (here?.plan.lift && levelAt(p.y) < here.plan.lot.floors) { const q = this.interiors.landing(here.plan.lot.id, levelAt(p.y)); if (near(q.x, q.z, 1.8)) { const f = lotFrame(here.plan.lot); out.push({ x: q.x + f.nx * 0.6, y: p.y + 1.15, z: q.z + f.nz * 0.6, label: 'Call the lift', act: () => this.hooks.lift(here.plan.lot.id) }); } }
-    if (!s.hand) for (const c of this.traffic.cars) if (near(c.x, c.z, 3)) out.push({ x: c.x, y: 0.9, z: c.z, reach: 3.2, label: c === this.lastCar ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : 'Steal the car', act: () => this.enterCar(c), alt: c === this.lastCar ? { label: 'Open the trunk', act: () => this.hooks.trunk() } : undefined });
-    if (s.hand && this.lastCar && near(this.lastCar.x, this.lastCar.z, 3)) out.push({ x: this.lastCar.x, y: 0.9, z: this.lastCar.z, reach: 3.2, label: 'Put it in the trunk', act: () => this.say(this.sim.toTrunk()) });
+    carTargets(this, near, out);
     return out;
   }
   private aim() {
@@ -212,23 +209,10 @@ export class Game {
     const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100;
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
-  use() { if (this.driving) this.leaveCar(); else if (!this.drone.on) this.target?.act(); }
+  use() { if (this.driving) leaveCar(this); else if (!this.drone.on) this.target?.act(); }
   useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
-  pickLock(door: Door) { this.picking = { door, t: 0 }; }
-  private lockStep(dt: number) {
-    const k = this.picking; if (!k) return;
-    const { door } = k, place = door.o.place, q = this.doors.point(door);
-    if (dist2(q.x, q.z, this.player.x, this.player.z) > 9) { this.picking = null; return; }
-    if ((k.t += dt) < 3) return;
-    this.picking = null;
-    const r = this.sim.burgle(place); this.say(r); if (!r.ok) return;
-    this.unlocked.add(place); this.doors.set(door, true); this.sfx('door');
-    const a = this.crowd.list.find(b => b.place === place && b.mode !== 'down');
-    if (a) { this.hooks.toast('Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down') this.setWanted(1); }, 5000); }
-    this.commit(9);
-  }
   buyUnit(door: Door): Result {
     const r = this.sim.buyFlat(door.o.place);
     if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
@@ -237,16 +221,6 @@ export class Game {
   /** Floors the lift stops at, top first. */
   stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`).slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
-  private enterCar(c: Car) {
-    if (c.mode === 'traffic') { const a = this.crowd.make('civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = 'flee'; a.hold = 10; }
-    if (!c.stolen) { c.stolen = true; this.commit(7); this.sim.state.trunk = c === this.lastCar ? this.sim.state.trunk : []; }
-    c.mode = 'player'; this.driving = c; this.lastCar = c; this.player.yaw = c.yaw; this.player.pitch = 0; this.sfx('door');
-  }
-  private leaveCar() {
-    const c = this.driving; if (!c) return;
-    const side = { x: c.x - Math.cos(c.yaw) * 1.7, z: c.z + Math.sin(c.yaw) * 1.7 };
-    this.walls.resolve(side, 0.35, 0); Object.assign(this.player, side); c.mode = 'parked'; c.speed = 0; this.driving = null; this.sfx('door');
-  }
   toggleDrone() {
     const d = this.drone, p = this.player;
     if (d.on) { d.on = false; return; }
@@ -323,43 +297,22 @@ export class Game {
 
   // ---------- frame ----------
   update(dt: number, i: Input) {
-    const p = this.player, s = this.sim.state;
+    const p = this.player;
+    if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0 }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
     this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
-      if (this.driving) {
-        const c = this.driving; this.traffic.drive(c, -i.z, i.x, i.brake, dt); p.yaw += c.yaw - (this.carYaw ?? c.yaw); this.carYaw = c.yaw;
-        p.x = c.x; p.z = c.z; p.y = 0; p.lag = 0;
-      } else {
-        this.carYaw = null;
-        const l = Math.hypot(i.x, i.z) || 1, sp = (i.run ? 6.6 : 4) * HEAVY(s.hand) * (Math.hypot(i.x, i.z) > 0 ? 1 : 0), vx = (Math.cos(p.yaw) * i.x + Math.sin(p.yaw) * i.z) / l, vz = (-Math.sin(p.yaw) * i.x + Math.cos(p.yaw) * i.z) / l;
-        p.x += vx * sp * dt; p.z += vz * sp * dt;
-        this.walls.resolve(p, 0.35, p.y, STEP); for (const c of this.traffic.cars) { const d2 = dist2(p.x, p.z, c.x, c.z); if (d2 < 9 && p.y > -1) this.carPush(c); }
-        const floor = this.walls.top(p.x, p.z, p.y, this.ground(p.x, p.z), STEP), was = p.y, ground = p.vy > -2.5 && (p.y <= floor + 0.02 || (p.vy <= 0 && p.y - floor < STEP * 0.8));
-        if (i.jump && ground) p.vy = 5; else if (ground) { p.y = floor; p.vy = 0; p.lag += was - floor; }
-        if (!ground || p.vy > 0) {
-          p.vy -= 15 * dt; p.y += p.vy * dt;
-          if (p.y <= floor && p.vy <= 0) { p.y = floor; if (p.vy < -11.5) { this.hurtPlayer((-p.vy - 11) * 11); this.sfx('drop'); } p.vy = 0; }
-        }
-        p.lag *= Math.exp(-dt * 14); if (Math.abs(p.lag) > 0.6) p.lag = 0;
-        if (sp && ground) { p.bob += sp * dt * 1.9; if (p.bob > this.stepAt) { this.stepAt = p.bob + Math.PI; this.hooks.sfx('step', 1, this.surface()); } }
-      }
+      if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); this.lockStep(dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();
-    if (this.driving || this.drone.on || this.ghost) this.target = null; else this.aim();
+    this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();
+    if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     if (this.wanted && (this.unseen += dt) > 14) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
     if (this.waypoint && dist2(this.waypoint.x, this.waypoint.z, p.x, p.z) < 25) this.waypoint = null;
     for (const m of this.sim.feed.splice(0)) this.hooks.toast(m.text, m.tone);
   }
-  private carYaw: number | null = null;
-  private carPush(c: Car) {
-    // The car as a turned box: work in its own frame, then push the player out of the nearest side.
-    const p = this.player, dx = p.x - c.x, dz = p.z - c.z, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, W = 1.25, L = 2.45;
-    if (Math.abs(lx) >= W || Math.abs(lz) >= L || p.y > 1.4) return;
-    let nx = lx, nz = lz; if (W - Math.abs(lx) < L - Math.abs(lz)) nx = Math.sign(lx || 1) * W; else nz = Math.sign(lz || 1) * L;
-    p.x = c.x + nx * cs + nz * sn; p.z = c.z - nx * sn + nz * cs;
-  }
+  /** Which way the car faced last frame, so the view turns with it. */
+  carYaw: number | null = null; stepAt = 0;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
     s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color } : null;

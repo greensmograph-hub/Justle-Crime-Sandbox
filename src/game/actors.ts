@@ -1,7 +1,7 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
-import { lookFor, type Body, type Look } from '../render/dynamic';
+import { lookFor, type Body, type Look } from '../render/people';
 import type { Person } from '../sim/sim';
 import type { Game } from './game';
 
