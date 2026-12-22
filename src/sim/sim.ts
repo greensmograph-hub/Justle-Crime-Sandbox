@@ -582,7 +582,7 @@ export class Sim {
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number, free = false): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
-    if (lot === fieldOffice(this) || (!free && isHideout(this, lot))) return no('That one is taken.');
+    if (lot === fieldOffice(this) || isHideout(this, lot)) return no('That one is taken.');
     const cost = free ? 0 : this.unitCost(lot);
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     this.state.bank -= cost;
