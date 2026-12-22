@@ -108,6 +108,16 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
 
+## Gambling houses
+
+After City of Gangsters: the player owns the tables and the bank, never the luck. Rules in `src/sim/gambling.ts`, numbers in `data.ts` (`GAMES`, `TRAITS`, `KNACKS`, `GAMBLING`, `ASKS`), the room in `src/game/gambling.ts`, screens in `src/ui/gambling.ts`, table models in `src/render/gaming.ts`. Checked by `test/gambling.test.ts`.
+
+- **A house** is any place of the player's with a table in it. Tables are furniture (`game: true` in `FURN`). Two run on their own; more need a crew member as manager.
+- **The bank** is cash kept in the house. Winners are paid from it, a dry bank shuts the house for the night, and police and raiders take it. Amounts are whole dollars.
+- **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
+- **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
+- The `gambling` route in `test/players.ts` plays it for the economy check.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).

@@ -68,9 +68,9 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server';
+export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | GameKind;
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number } }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean }
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out. Water it, or it grows slowly', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
@@ -101,11 +101,59 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early and helps hold them off' },
   server: { name: 'Ledger AI', cost: 1400, w: 0.7, d: 0.8, h: 1.7, note: 'Launders spare cash here every day by itself' },
+  cardtable: { name: 'Card table', cost: 350, w: 2.1, d: 2.1, h: 0.78, note: 'Seats 4. They play each other and you keep a cut, so the house never loses', game: true },
+  slots: { name: 'Slot machine', cost: 420, w: 0.75, d: 1.25, h: 1.7, note: 'Seats 1. Small bets, slow and steady', game: true },
+  blackjack: { name: 'Blackjack table', cost: 900, w: 2.2, d: 1.9, h: 0.95, note: 'Seats 4. Good money with some bad nights. Watch for card counters', game: true },
+  roulette: { name: 'Roulette table', cost: 1500, w: 2.5, d: 2.1, h: 0.95, note: 'Seats 5. The best earner, until somebody hits 60 to 1. Keep the bank full', game: true },
+  bookdesk: { name: 'Betting desk', cost: 650, w: 1.7, d: 1.4, h: 1.15, note: 'Takes bets on the evening game. One result settles them all at 11 pm', game: true },
 };
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
 export const SHELF_ROOM = 60;
 export const POCKET = 24;
 export const DRONE_COST = 500;
+/**
+ * Gambling houses. Any place you own becomes one once a table stands in it, and it pays winners from its own bank.
+ * `win` is a player's chance on each hourly bet and `pays` what they get on top of their stake. At cards they play each other and the house keeps `cut`.
+ */
+export type GameKind = 'cardtable' | 'slots' | 'blackjack' | 'roulette' | 'bookdesk';
+export interface GameSpec { seats: number; bet: [number, number]; win: number; pays: number; cut?: number; /** What running it costs each night. */ upkeep: number }
+export const GAMES: Record<GameKind, GameSpec> = {
+  cardtable: { seats: 4, bet: [15, 45], win: 0.5, pays: 1, cut: 0.08, upkeep: 6 },
+  slots: { seats: 1, bet: [10, 40], win: 0.04, pays: 18, upkeep: 8 },
+  blackjack: { seats: 4, bet: [15, 65], win: 0.42, pays: 1.1, upkeep: 25 },
+  roulette: { seats: 5, bet: [10, 45], win: 0.012, pays: 60, upkeep: 40 },
+  bookdesk: { seats: 0, bet: [20, 70], win: 0.42, pays: 1, upkeep: 15 },
+};
+export const GAME_KEYS = Object.keys(GAMES) as GameKind[];
+export type Trait = 'careless' | 'confident' | 'cautious' | 'sharp' | 'rough';
+/** bet: how high they go. win: how their luck bends at cards and blackjack. borrow: whether they will play on your money. */
+export const TRAITS: Record<Trait, { label: string; note: string; bet: number; win: number; borrow: boolean }> = {
+  careless: { label: 'Careless', note: 'Bets big and borrows without blinking', bet: 1.5, win: 0.95, borrow: true },
+  confident: { label: 'Confident', note: 'Sure the next hand is theirs', bet: 1.2, win: 1, borrow: true },
+  cautious: { label: 'Cautious', note: 'Small bets, and never on credit', bet: 0.7, win: 1, borrow: false },
+  sharp: { label: 'Card counter', note: 'Wins more than they should at cards and blackjack', bet: 1.2, win: 1.3, borrow: false },
+  rough: { label: 'Rough', note: 'Scares other customers away', bet: 1.1, win: 1, borrow: true },
+};
+/** What a manager is good at. It grows with every week on the job. */
+export type Knack = 'eye' | 'host' | 'quiet';
+export const KNACKS: Record<Knack, { label: string; note: string }> = {
+  eye: { label: 'Sharp eyes', note: 'Players win less often' }, host: { label: 'Good host', note: 'Brings in more players' }, quiet: { label: 'Discreet', note: 'Draws less police heat' },
+};
+export const GAMBLING = {
+  /** Open from this hour until this one the next morning. */ opens: 18, closes: 4, /** When the evening game is settled. */ settles: 23,
+  /** Tables you can run in one place without a manager, and with one. */ alone: 2, managed: 10,
+  /** How far players come from, in metres, and how many come for each storey in reach. */ reach: 90, draw: 0.13,
+  /** What a house lends before somebody has to settle up: small, large and serious. */ credit: [400, 900, 2000] as [number, number, number],
+  regulars: 10, /** Days before somebody thrown out may come back. */ barred: 12, /** Days a debt can sit before they might run. */ patience: 9, runs: 0.06,
+  heat: 0.055, /** Heat at which police start planning raids on houses. */ raidHeat: 40, warning: 2, leanBonus: 0.15,
+  startFloat: 1000,
+};
+/** What somebody in debt can offer instead of cash. tier: how deep they must be in, 0 to 2. chance: whether they come through. days: how long it takes. */
+export type AskKind = 'cash' | 'intro' | 'goods' | 'protect' | 'car' | 'crew' | 'front' | 'shop';
+export const ASKS: Record<AskKind, { tier: number; chance: number; days: number }> = {
+  cash: { tier: 0, chance: 0.85, days: 1 }, intro: { tier: 0, chance: 0.8, days: 1 }, goods: { tier: 0, chance: 0.75, days: 2 }, protect: { tier: 0, chance: 0.8, days: 1 },
+  car: { tier: 0, chance: 0.65, days: 2 }, crew: { tier: 1, chance: 0.7, days: 1 }, front: { tier: 1, chance: 0.6, days: 3 }, shop: { tier: 2, chance: 0.6, days: 4 },
+};
 /** What it costs to buy each kind of unit, in clean money, and to keep it running each day. */
 export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: number }> = {
   lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Flat', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },

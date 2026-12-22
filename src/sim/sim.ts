@@ -6,6 +6,7 @@ import { makeNamer } from '../world/names';
 import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
+import { lastTable, loseBank } from './gambling';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -14,7 +15,7 @@ import {
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 export type Faction = 0 | 1 | 2; // 0 is the player
-export type Role = 'idle' | 'guard' | 'runner' | 'operator';
+export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
 export type Bag = Record<Item, number>;
 export interface Memory { day: number; text: string; delta: number }
 export interface Person {
@@ -355,6 +356,8 @@ export class Sim {
     b.status = status; b.faction = 0; b.since = this.state.day; b.protect = false; b.closedUntil = 0;
     const v = this.state.influence[this.lot(b).corner]; v[0] = Math.max(v[0], 3);
   }
+  /** A shopkeeper hands their business over, to settle what they owe. */
+  signOver(b: Biz, status: 'front' | 'owned') { this.claim(b, status); }
   /** Seize a rival front once its guards are down. */
   takeOver(b: Biz): Result {
     const g = b.faction;
@@ -476,6 +479,7 @@ export class Sim {
     if (!f) return no('Gone.');
     if (s.hand) return no('Your hands are full.');
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
+    if (lastTable(this, f)) return no('Take the money out of the bank first.');
     if (f.kind === 'shelf' && this.storeRoom(this.bizAt(f.lot)!) < SHELF_ROOM) return no('Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1 };
     return ok(`${FURN[f.kind].name} boxed up.`);
@@ -812,7 +816,7 @@ export class Sim {
   private glut(d: number, k: Item, n: number) {
     const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * 0.0004);
   }
-  private report(text: string, about: Person[] = []) {
+  report(text: string, about: Person[] = []) {
     this.state.news.unshift(`Day ${this.state.day}: ${text}`); this.state.news.length = Math.min(this.state.news.length, 14);
     if (about.some(p => p.met)) this.say(text);
   }
@@ -903,7 +907,7 @@ export class Sim {
       this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
       return;
     }
-    b.store = emptyBag(); b.wash = 0;
+    b.store = emptyBag(); b.wash = 0; loseBank(this, b.lot);
     for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; }
     b.closedUntil = this.now() + 48;
     if (b.status === 'front' && this.rng.chance(0.4)) { b.status = 'gang'; b.faction = r.gang; this.say(`You lost ${this.lotName(b.lot)} to the ${this.factionName(r.gang)}`, 'bad'); }
