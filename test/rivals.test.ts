@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasWeapon } from '../src/sim/arms';
 import { GANGS, RIVALS } from '../src/sim/data';
+import { vacant } from '../src/sim/politics';
 import { agree, askTalk, atHome, atPeace, bossOf, breakDeals, buyLead, crewAt, crewBars, dealWith, die, emptyLair, emptyStash, fell, hireCrew, isHideout, learnLair, orderHit, outfitOf, permit, person, pinch, sendOff, shopsOf, startWar, terms, whereIs, type Deal } from '../src/sim/rivals';
 import { Sim, type Gang, type State } from '../src/sim/sim';
 import { hideoutOpened, rivalsPlay } from '../src/game/rivals';
@@ -24,6 +25,10 @@ describe('rival gangs', () => {
       expect(new Set(r.outfits.map(o => o.lair)).size).toBe(4); expect(new Set(s.city.gangs).size).toBe(4); expect(r.crews.length).toBeGreaterThanOrEqual(3);
       for (const c of r.crews) expect(isHideout(s, c.stash)).toBe(true);
     }
+  });
+  it('keep their safehouse off the list of empty properties the city gives away', () => {
+    const s = new Sim(7920), home = vacant(s).find(v => !s.bizAt(v.place))!.place, o = outfitOf(s, 1), was = o.lair; o.lair = home;
+    expect(vacant(s).some(v => v.place === home)).toBe(false); expect(s.buyFlat(home, true).ok).toBe(false); o.lair = was; expect(vacant(s).some(v => v.place === home)).toBe(true);
   });
   it('move into a save with two gangs without touching the player', () => {
     const s = new Sim(7920), old = copy(s) as unknown as { x: Record<string, unknown>; influence: number[][]; hostility: number[]; gangCash: number[]; biz: { faction: number; status: string; lot: number; owner: number }[]; people: { id: number; job: string; met: boolean }[] };
