@@ -8,7 +8,7 @@ import { money, type Biz, type Faction, type Furn, type Person, type Role, type 
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
-import { unprotected } from '../sim/hacking';
+import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { swatch, type CityMap, type Mark, SIGNS } from './map';
@@ -48,6 +48,13 @@ const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const list = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' and ');
 import { crewThere, crowdNote, workRows } from './posts';
 import { doing, jobLabel } from '../game/posts';
+
+/** Each kind of small thing in your pockets, to put on the rack a few at a time. */
+function pocketRows(sim: Sim, b: Biz): Row[] {
+  const mine = ITEM_KEYS.filter(k => sim.state.bag[k] > 0 && ITEMS[k].pocket && !['parcel', 'jammer', 'file'].includes(k));
+  if (!mine.length) return [];
+  return [{ h: 'Put away from your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...mine.flatMap(k => [{ p: `${ITEMS[k].name}: ${sim.state.bag[k]} on you` }, { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Put all' : `Put ${n}`, run: () => sim.storeFromPocket(b, k, n) })) }])];
+}
 
 export class Screens {
   private tab = 'Map'; private shopFor = -1;
@@ -158,8 +165,8 @@ export class Screens {
   }
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.${crowdNote(sim, p.post)}`; } });
-    const jobs: Record<Role, string> = { idle: 'Day off. Away from your places, so nobody is watching them come and go.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs their machines from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
-    return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
+    const jobs: Record<Role, string> = { hacker: `Cyber security. Watches the computers where they are posted, which makes hackers ${Math.round((1 - HACK.hacker.cut) * 100)}% less likely to get in. A second one helps again, a third adds nothing.`, idle: 'Day off. Away from your places, so nobody is watching them come and go.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs their machines from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
+    return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('hacker', 'Cyber'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
@@ -171,7 +178,7 @@ export class Screens {
     this.panel.open(() => {
       const held = ITEM_KEYS.filter(k => b.store[k] > 0);
       return { title: 'Storage rack', sub: `${sim.lotName(f.lot)} · room for ${sim.storeRoom(b)} more`, rows: [
-        ...rackCashRows(this.g, f.lot), { label: 'Empty my pockets onto the rack', run: () => sim.load(f) }, { h: 'Take a crate', n: held.reduce((n, k) => n + b.store[k], 0) },
+        ...rackCashRows(this.g, f.lot), { label: 'Empty my pockets onto the rack', run: () => sim.load(f) }, ...pocketRows(sim, b), { h: 'Take a crate', n: held.reduce((n, k) => n + b.store[k], 0) },
         { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: b.store[k], label: `${ITEMS[k].name}${banned(sim, k)}, ${b.store[k]} stored. Click to take a crate.`, run: () => sim.takeFromStore(b, k, this.at()) })), room: 12 },
         ...(held.some(k => ITEMS[k].pocket) ? [{ h: 'Take some into your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...held.filter(k => ITEMS[k].pocket).flatMap(k => [{ p: `${ITEMS[k].name}: ${b.store[k]} stored` }, { row: [1, 5, POCKET].map(n => ({ label: n === POCKET ? 'Fill up' : `Take ${n}`, run: () => sim.pocketFromStore(b, k, n) })) }])] : []),
         { p: 'Runners sell from these racks and operators feed machines from them.' }] };
@@ -232,15 +239,15 @@ export class Screens {
   }
   /** A quick view of the online account. The same pages are on every computer's desktop. */
   private online(): Row[] {
-    const bare = unprotected(this.g.sim).length, last = this.g.sim.state.x.hacking.log[0];
+    const { sim } = this.g, last = sim.state.x.hacking.log[0];
     return [...warningRows(this.g.sim),
-      ...(bare ? [{ p: `${bare} of your computers ${bare === 1 ? 'has' : 'have'} no anti-virus. Install it at the computer.` }] : []),
+      ...computers(sim).map(c => ({ p: `${sim.lotName(c.lot)}: ${riskText(hackRisk(sim, c))} chance of a hack each day, anti-virus level ${avLevel(c)}` })),
       ...(last ? [{ p: `Day ${last.day}: ${last.text}` }] : []),
       ...coinRows(this.g.sim), ...clickRows(this.g), ...gigRows(this.g.sim)];
   }
   private desktop = { app: 'coin' as App };
   /** Sitting down at one of your computers. */
-  computer(f: Furn) { this.desktop.app = this.g.sim.state.x.hacking.unseen[f.id] ? 'virus' : 'coin'; this.panel.open(() => computerView(this.g, f.id, this.desktop)); }
+  computer(f: Furn) { const alert = this.g.sim.state.x.hacking.unseen[f.id]; this.g.sfx(alert ? 'alert' : 'boot'); this.desktop.app = alert ? 'virus' : 'coin'; this.panel.open(() => computerView(this.g, f.id, this.desktop)); }
   private empire(): Row[] {
     const { sim } = this.g, s = sim.state, payers = s.biz.filter(b => b.protect && b.faction === -1), paying = [...sim.owned().filter(b => b.status === 'front'), ...payers];
     const footer = (b: Biz) => {
@@ -281,7 +288,7 @@ export class Screens {
     const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, something to swing, a gun. Press 2 or 3 again to change to the next one'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
     return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains', tone: 'cash' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
       { p: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
-      { p: 'Mining rigs make coin, phone walls make clicks, render nodes finish contracts and disc towers burn discs. Each computer has 12 slots of its own for them, and nodes also need a server rack and hard drives. Sit down at a computer (E) to trade, take contracts and see its machines. Computers without anti-virus can be hacked. Rigs and nodes also take power and cooling. Shops run the machine of their own trade 25% faster.' },
+      { p: 'Mining rigs make coin, phone walls make clicks, render nodes finish contracts and disc towers burn discs. Each computer has 12 slots of its own for them, and nodes also need a server rack and hard drives. Sit down at a computer (E) to trade, take contracts and see its machines. Every computer can be hacked, the more its machines make the likelier. Anti-virus levels cost money each day and crew on Cyber help. Rigs and nodes also take power and cooling. Shops run the machine of their own trade 25% faster.' },
       { h: 'What can go wrong', tone: 'bad' }, ...HAZARDS.map(h => ({ p: `${h.machines.map(k => FURN[k].name).join(', ')}: ${h.risk}. Protect with: ${h.guard.map(spoken).join(' or ')}.` })),
       { p: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
       { p: 'Every place supplies only so much power. The Order page shows what is free.' },

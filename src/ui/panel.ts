@@ -17,19 +17,20 @@ const tall = (r: Row) => ('h' in r ? 56 : 'p' in r ? 12 + 22 * Math.ceil(r.p.len
 /** One reusable screen for every conversation and phone page. It redraws after each action. */
 export class Panel {
   private make: (() => View) | null = null; private msg = ''; private wide = false; private split = '';
-  constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void) {}
+  constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}) {}
+  private pc = false;
   get isOpen() { return !!this.make; }
   /** What is open now, for coming back to it. */
   get view() { return this.make; }
   open(make: () => View, msg = '') { this.make = make; this.msg = msg; this.draw(true); }
   close() { if (!this.make) return; this.make = null; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  private act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; this.onAct(r.ok); } this.draw(); }
+  private act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone);
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
     text.append(h('b', '', a.label)); if (a.note) text.append(h('small', '', a.note)); b.append(text);
     if (a.on !== undefined) { b.setAttribute('aria-pressed', String(a.on)); b.append(h('i', 'switch')); }
-    b.onclick = () => this.act(a.run); return b;
+    b.onclick = () => { if (this.pc) this.onClick(); this.act(a.run); }; return b;
   }
   private grid(slots: Slot[], room = 0) {
     const box = h('div', 'slots'), says = h('p', 'says', slots.length ? 'Point at a square to see what it is.' : 'Nothing here.'), out = document.createDocumentFragment();
@@ -44,10 +45,11 @@ export class Panel {
   }
   private draw(fresh = false) {
     if (!this.make) return;
-    const v = this.make(), old = this.el.querySelector('.scroll')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const v = this.make(); this.pc = v.skin === 'pc';
+    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
-    x.onclick = () => this.close(); const msg = this.msg || v.msg || ''; foot.append(h('p', 'msg', msg), x);
+    x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', 'msg', msg), x);
     if (v.leave) { const b = h('button', 'leave', v.leave.label); b.onclick = v.leave.run; x.before(b); }
     // Every heading starts a box of its own.
     const parts: Row[][] = [];
@@ -74,7 +76,7 @@ export class Panel {
       }
     });
     const screen: HTMLElement[] = [head];
-    if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
+    if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { if (this.pc) this.onClick(); this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
     screen.push(body, foot);
     this.el.className = `${v.tone ?? 'goal'}${this.wide ? ' wide' : ''}${v.skin ? ` ${v.skin}` : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
     if (!fresh) { body.scrollTop = old; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }

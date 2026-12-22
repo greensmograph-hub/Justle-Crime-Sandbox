@@ -11,7 +11,7 @@ import { held, walks } from './posts';
 /** Most crew to show in one place, so a full house stays light. */
 const SHOWN = 4;
 /** The machine an operator likes to stand by, or a manager's table, and otherwise anywhere free. */
-const by = (g: Game, p: Person) => g.sim.furnIn(p.post).filter(f => (p.crew === 'manager' ? FURN[f.kind].game : p.crew === 'operator' ? FURN[f.kind].recipe : f.kind === 'shelf'));
+const by = (g: Game, p: Person) => g.sim.furnIn(p.post).filter(f => (p.crew === 'manager' ? FURN[f.kind].game : p.crew === 'operator' ? FURN[f.kind].recipe : p.crew === 'hacker' ? f.kind === 'computer' : f.kind === 'shelf'));
 const STAND: FurnKind = 'cooler';
 
 /** Somewhere to stand at their post with nothing in the way, facing the room. */

@@ -3,7 +3,7 @@ import { unitOf } from '../world/interior';
 import { onFloor, onRacks, safeCash, safesIn } from './cash';
 import { BIZ, CASH, FRONTS, FURN, ITEM_KEYS, UNITS } from './data';
 import { cornerCost, frontAt, tillOf } from './fronts';
-import { unprotected } from './hacking';
+import { avBill, hackRisk, riskText, unprotected } from './hacking';
 import { onDuty, roomForCrew } from './posts';
 import { drawOf, powerCap, powerUsed } from './power';
 import { threats, type Threat } from './risks';
@@ -20,8 +20,9 @@ export interface PlaceStats {
 export function placeStats(sim: Sim, b: Biz): PlaceStats {
   const here = sim.state.furn.filter(f => f.lot === b.lot), draws = new Map<string, number>();
   for (const f of here) if (drawOf(f.kind)) draws.set(FURN[f.kind].name, (draws.get(FURN[f.kind].name) ?? 0) + drawOf(f.kind));
-  const open = threats(sim, b), bare = unprotected(sim).filter(f => f.lot === b.lot).length;
-  if (here.some(f => f.kind === 'computer')) open.push({ risk: 'hacking', covered: !bare, fix: `${bare} ${bare === 1 ? 'computer has' : 'computers have'} no anti-virus` });
+  const open = threats(sim, b), pcs = here.filter(f => f.kind === 'computer'), bare = unprotected(sim).filter(f => f.lot === b.lot).length;
+  // Anti-virus never makes a computer completely safe, so covered means every one here has some.
+  if (pcs.length) open.push({ risk: 'hacking', covered: !bare, fix: `${bare} ${bare === 1 ? 'computer has' : 'computers have'} no anti-virus, up to ${riskText(Math.max(...pcs.map(f => hackRisk(sim, f))))} a day` });
   return {
     power: { used: powerUsed(sim, b.lot), cap: powerCap(sim, b.lot), draws: [...draws].map(([name, kw]) => ({ name, kw })).sort((x, y) => y.kw - x.kw) },
     racks: { held: ITEM_KEYS.reduce((n, k) => n + b.store[k], 0), room: Math.floor(here.reduce((n, f) => n + (FURN[f.kind].stores ?? 0), 0) * rackRoom(sim, b.lot)) },
@@ -45,7 +46,7 @@ export function dailyFlows(sim: Sim): { in: Flow[]; out: Flow[]; washing: number
   }
   return {
     in: [{ label: 'Shop trade', n: trade, note: 'to the bank' }, { label: 'Protection', n: envelopes, note: 'envelopes to pick up' }],
-    out: [{ label: 'Wages', n: sim.payroll(), note: 'cash' }, { label: 'Upkeep', n: upkeep, note: 'bank' }, { label: 'Front corners', n: corners, note: 'from envelopes' }],
+    out: [{ label: 'Wages', n: sim.payroll(), note: 'cash' }, { label: 'Upkeep', n: upkeep, note: 'bank' }, { label: 'Anti-virus', n: avBill(sim), note: 'bank, then cash' }, { label: 'Front corners', n: corners, note: 'from envelopes' }],
     washing, washPace,
   };
 }

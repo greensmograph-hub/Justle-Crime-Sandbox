@@ -13,7 +13,7 @@ import { pocketCash, pocketRoom } from '../sim/cash';
 import { contraband } from '../sim/laws';
 import { looksAway } from '../sim/precinct';
 import { WEAPONS, cycle, inSlot } from '../sim/arms';
-import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
+import { onStill, Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
@@ -253,7 +253,7 @@ export class Game {
       else if (r) {
         const wants = s.hand?.item && r.needs[s.hand.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
         const lack = Object.keys(r.needs).filter(k => !f.load[k as keyof typeof ITEMS]).map(k => ITEMS[k as keyof typeof ITEMS].name.toLowerCase()).join(', ');
-        const tank = f.kind === 'press' ? ` · ink ${f.load.dtgink ?? 0}/${INK_TANK}` : '';
+        const ink = f.load.dtgink ?? 0, tank = f.kind === 'press' ? ` · ink ${ink}/${INK_TANK}${ink === 0 ? ', empty' : ink === 1 ? ', running low' : ''}` : '';
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
         const idle = isMachine(f.kind) && !f.done ? lacking(this.sim, f) : '';
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
@@ -266,6 +266,7 @@ export class Game {
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
       else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer', act: () => this.hooks.computer(f), alt: box(f) });
       else if (spec.runs) out.push({ ...t, label: lacking(this.sim, f) ? `${spec.name} ${lacking(this.sim, f)}` : `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
+      else if (onStill(s.furn, f)) out.push({ ...t, y: q.y + 1.6, label: `${spec.name} on the still`, act: box(f).act, alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
     }
     doorTargets(this, near, out);
@@ -368,8 +369,13 @@ export class Game {
     this.ghost = null; if (!h?.furn || this.driving) return;
     const down = Math.tan(Math.max(0.12, -p.pitch)), d = clamp(1.45 / down, 0.9, 3.6), r = this.roomAt(p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d, p.y);
     if (!r || this.sim.bizAt(r.lot)?.status !== 'owned') return;
-    const u = Math.round(r.u * 5) / 5, v = Math.round(r.v * 5) / 5;
-    this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot: this.turn, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, this.turn) && !powerShort(this.sim, r.lot, h.furn);
+    let u = Math.round(r.u * 5) / 5, v = Math.round(r.v * 5) / 5, rot = this.turn;
+    // A vent hood held near a still snaps into place over it.
+    if (h.furn === 'vent') {
+      const near = (f: Furn) => Math.hypot(f.u - u, f.v - v), still = this.sim.furnIn(r.lot).filter(f => f.kind === 'still' && near(f) < 1.1 && !this.sim.furnIn(r.lot).some(q => q.kind === 'vent' && Math.hypot(q.u - f.u, q.v - f.v) < 0.01)).sort((a, b) => near(a) - near(b))[0];
+      if (still) ({ u, v, rot } = still);
+    }
+    this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, rot) && !powerShort(this.sim, r.lot, h.furn);
   }
 
   // ---------- frame ----------
