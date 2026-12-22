@@ -385,6 +385,7 @@ function hour(sim: Sim) {
 export const rivals = {
   fresh: (): Rivals => ({ outfits: [], crews: [], word: RIVALS.word, talk: null, feuds: {}, boxes: [], drops: [] }),
   ready, day, hour, claimed,
+  refuses: (sim, ask, p) => { const b = p.job === 'owner' && ask !== 'hire' ? sim.bizAt(p.lot) : undefined, c = b && b.faction === -1 && crewAt(sim, sim.lot(b).corner); return c && (ask !== 'deal' || !c.paid) ? `${cap(crewName(sim, c))} runs this corner. Deal with them first.` : null; },
 } satisfies Feature<Rivals>;
 /** Whether they have a gun rather than something to swing. */
 export const armedWith = (m: Member) => !!m.gun && WEAPONS[m.gun].slot === 'gun';

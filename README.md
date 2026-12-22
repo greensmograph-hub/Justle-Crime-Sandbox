@@ -88,7 +88,17 @@ A feature is three small files that share a name: rules in `src/sim`, the street
 - **Shared numbers:** `src/sim/needs.ts` answers how the player is doing. Games of skill use `dexterity`, sprinting and climbing ask `athletic`, trust is scaled by `charm`, and every arrest goes through `sim.busted()`, which uses `arrestTerms`.
 - **Mini games** implement `MiniGame` and start with `game.startMini`.
 
-`test/features.test.ts` checks the hooks and that old saves load.
+- **Numbers that several features change** go through `sim.bend(what, person?, lot?)`, the product of every feature's `bend` hook. Traits, laws, captains and upgrades scale wages, prices, heat, fights and so on this way, without editing `sim.ts` or knowing about each other. The list is `Bend` in `src/sim/features.ts`; add to it when a new number is shared.
+- **Agreeing to things:** `sim.trustFor(ask, person)` is the trust somebody wants, moved by `wants` hooks. A `refuses` hook is a flat no. Never compare `rel` with a `TRUST_TO_` constant.
+- **Other shared hooks:** `ready` runs once a game is made or loaded and may add people. `turf` adds respect to corners. `shift` takes over a crew member's hour, for somebody in hospital, in jail or driving. `crewRoom` adds places on the payroll.
+- **Phone:** put rows on an existing page with `page` before adding a tab. Crew cards have `crew`, and `about` adds to what is known about anybody.
+- **Imports:** a file in `src/sim` may import running code from `data.ts` and from other features, but only types from `sim.ts` and `features.ts`. Those two load the features, so anything else goes round in a circle.
+
+`test/features.test.ts` checks that old saves load, and `test/persona.test.ts` checks the shared hooks.
+
+## Personalities
+
+Everybody has two traits from `QUIRKS` in `src/sim/persona.ts`, worked out from their id and looks. Nothing about them is saved except how many the player has noticed, by talking to them. Traits come in opposite pairs that cancel out over a city, and the test checks that. `quirksOf(person)` and `is(person, quirk)` answer for code; `seenOf` is what the player knows.
 
 ## Energy, style and arrests
 

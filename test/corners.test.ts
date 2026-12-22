@@ -50,7 +50,7 @@ describe('corner buildings', () => {
     const s = new Sim(7920), corner = (q: Sim) => q.city.lots.filter(l => l.slant && l.biz), old = JSON.parse(JSON.stringify(s.snapshot())), ids = new Set(corner(s).map(l => l.id));
     for (const l of corner(s)) { const b = s.bizAt(l.id)!; expect(s.state.people[b.owner].lot).toBe(l.id); expect(s.state.people[b.owner].links.length).toBe(2); }
     const first = Math.min(...old.biz.filter((b: { lot: number }) => ids.has(b.lot)).map((b: { owner: number }) => b.owner));
-    old.biz = old.biz.filter((b: { lot: number }) => !ids.has(b.lot)); old.people = old.people.slice(0, first); for (const p of old.people) p.links = p.links.filter((k: { id: number }) => k.id < first);
+    old.biz = old.biz.filter((b: { lot: number }) => !ids.has(b.lot)); old.people = old.people.slice(0, first); delete old.x.rivals; for (const p of old.people) p.links = p.links.filter((k: { id: number }) => k.id < first);
     const back = new Sim(old); expect(back.state.people.length).toBe(s.state.people.length); for (const l of corner(back)) expect(back.bizAt(l.id)).toEqual(s.bizAt(l.id));
     const again = new Sim(JSON.parse(JSON.stringify(back.snapshot()))); expect(again.state.biz.length).toBe(back.state.biz.length); expect(again.state.people.length).toBe(back.state.people.length);
   });
