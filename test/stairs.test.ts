@@ -30,4 +30,4 @@ it('lets a player walk every staircase to the roof and back with room over their
   }
   expect(walks).toBeGreaterThan(500);
   expect([...bad].slice(0, 12)).toEqual([]);
-}, 30000);
+});

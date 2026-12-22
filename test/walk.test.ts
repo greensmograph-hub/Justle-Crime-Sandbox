@@ -32,4 +32,4 @@ it('leaves a way to every door on a furnished floor', () => {
     }
   }
   expect(bad.slice(0, 10)).toEqual([]);
-}, 20000);
+});

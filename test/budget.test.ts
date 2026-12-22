@@ -20,4 +20,4 @@ it('keeps every floor and the texture set within budget', () => {
   }
   expect(bad.slice(0, 10)).toEqual([]);
   expect(LAYERS.length).toBeLessThanOrEqual(MAX_LAYERS);
-}, 30000);
+});
