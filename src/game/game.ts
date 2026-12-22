@@ -97,11 +97,11 @@ export class Game {
   setWanted(n: number) { if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
-  /** A crime at the player's feet. It only brings police if somebody saw it. */
-  commit(severity: number) {
+  /** A crime at the player's feet. It only brings police if somebody saw it, not counting the victim if one is given. */
+  commit(severity: number, victim?: Actor) {
     const p = this.player;
     this.sim.crime(this.corner().district, severity);
-    const eyes = this.crowd.list.some(a => a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
+    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
   }
   hurtPlayer(n: number) {
@@ -177,7 +177,7 @@ export class Game {
   private furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
   targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
-    for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
+    for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
       out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;

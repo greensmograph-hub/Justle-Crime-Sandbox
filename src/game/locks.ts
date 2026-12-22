@@ -1,6 +1,7 @@
 import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
 import { UNITS } from '../sim/data';
+import { hasKey } from '../sim/street';
 import { LockPick } from '../ui/lockpick';
 import { unitOf } from '../world/interior';
 import type { Game, Near, Target } from './game';
@@ -33,10 +34,11 @@ function callPolice(g: Game, door: Door) {
   const a = home(g, door); if (!a) return;
   g.hooks.toast(a.kind === 'clerk' ? 'The shopkeeper heard you and is calling the police' : 'Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down' && g.crowd.list.includes(a)) g.setWanted(1); }, 5000);
 }
-function breakIn(g: Game, door: Door) {
+/** `quiet` for somebody who has the key: nobody in the hall thinks twice. */
+function breakIn(g: Game, door: Door, quiet = false) {
   const k = door.lock!; g.unlocked.add(k.id); g.doors.set(door, true, g.player); g.sfx('latch');
   const r = g.sim.burgle(k.place, k.kind); if (r.ok) g.say(r); else g.hooks.toast(r.text);
-  callPolice(g, door); g.commit(9);
+  callPolice(g, door); if (!quiet) g.commit(9);
 }
 /** Police who see somebody at a lock come over. */
 export function lockStep(g: Game, dt: number) {
@@ -59,6 +61,6 @@ export function doorTargets(g: Game, near: Near, out: Target[]) {
     if (Math.abs(d.y - p.y) > 1.5 || !near(d.x, d.z, 2.2)) continue;
     const { type } = d.o, k = d.lock, locked = isLocked(g, d); if (type === 'shop' && !locked) continue; // these push open
     const mine = !!k && !locked && g.sim.bizAt(k.place)?.faction === 0;
-    out.push({ ...g.doors.point(d), door: true, label: locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? 'the front door' : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : { street: 'Go in', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } } });
+    out.push({ ...g.doors.point(d), door: true, label: locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? 'the front door' : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : { street: 'Go in', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
   }
 }

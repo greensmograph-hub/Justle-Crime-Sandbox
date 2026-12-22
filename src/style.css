@@ -69,6 +69,7 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud span { display: block; }
+#hud .worth { display: inline; }
 #where, #goal { position: absolute; left: 20px; width: 300px; padding: 8px 12px 9px; }
 #where { top: 18px; }
 #turf { color: var(--tone); }
