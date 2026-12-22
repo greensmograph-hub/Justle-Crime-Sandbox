@@ -130,6 +130,17 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## Trust, favors and bigger jobs
+
+After City of Gangsters. State in `state.x.missions`, screens in `src/ui/missions.ts`, the street in `src/game/missions.ts`. Checked by `test/missions.test.ts`, and played by the `fixer` route in `test/players.ts`.
+
+- **Memories fade** (`src/sim/trust.ts`). Every change of trust goes through `sim.feel` and becomes a memory that holds that trust. Doing the same thing again renews it. After 3 to 20 days, longer for bigger things, it wears off a little each morning. Loyal people keep the good longer and grudge holders the bad. The crew and the owners of fronts never forget, and trust from before this feature stays.
+- **Favors** (`src/sim/favors.ts`) also buy the best buyer or seller of anything, somebody ready to work, a good word with a friend, an invitation, weapons, and a cheaper shop or room for four days. The owner of a front can find a busy spot for gambling tables, for two favors.
+- **Bigger jobs** (`src/sim/missions.ts`) come from shopkeepers with 12 trust: a large order, a loan, parcels against the clock, a shop to protect at 8 pm, a corner to take, or a certain car. When it is done the player picks one thank-you: cash, two favors, a skill, or sometimes a car, a room or a pistol. Pay is in `BIG`.
+- **Skills** (`src/sim/skills.ts`) make something better and never lock anything. Ask `knows(sim, 'still')` before offering a better version. `skillPace` speeds machines up and `skillBend` goes through the `bend` hook. To add one, add a line to `SKILLS` and say who teaches it.
+- **Evenings out** (`src/sim/parties.ts`): dinner parties, lunch clubs and poker nights, in a real flat, diner or bar with the guests in it. The player pays the host, and style decides how many people will talk. The host teaches a skill or owes a favor afterwards.
+- **Hotels** (`src/sim/hotels.ts`, `src/world/hotels.ts`): two apartment buildings in each city, worked out from the city and never saved. With 15 trust the manager signs a standing order for one product every three days, handed over at the service door behind the stairs or brought by runners. Two missed orders in a row end it.
+
 ## City Hall, precincts and elections
 
 - **Sergeants** (`src/sim/precinct.ts`): one named sergeant for each district, on the same corner from 7 AM to 11 PM. Trust comes first, by talking, giving, or an introduction from a shopkeeper who owes a favor. A deal lasts 14 to 18 days: `looksAway` keeps small crimes from bringing police, `paidOff` keeps gambling houses from being raided. Killing an officer ends it. The small bribe any officer takes still lasts three days.

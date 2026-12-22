@@ -1,5 +1,6 @@
 import { lotOf, lotPoint, onLot, type City } from '../world/city';
 import { BIZ, GANGS } from '../sim/data';
+import { errands } from '../sim/missions';
 import type { Faction } from '../sim/sim';
 import { TONES, sideTone } from './tone';
 import type { Game } from '../game/game';
@@ -84,6 +85,7 @@ export class CityMap {
     for (const c of sim.state.x.rivals.crews) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
     for (const o of sim.state.x.rivals.outfits) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
     for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
+    for (const lot of errands(sim)) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);

@@ -19,6 +19,8 @@ import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
+import { favorRows, jobRows } from './missions';
+import { memoryText } from '../sim/trust';
 import { openHouse } from './gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
@@ -53,24 +55,13 @@ export class Screens {
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = SCREENS.flatMap(f => f.about?.(this.g, p) ?? []);
-    if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), `${m.text}, day ${m.day}`] as [string, string] })));
+    if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
     const ties = p.links.slice(0, 6).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)}${q.job === 'owner' ? ` (${sim.lotName(q.lot)})` : ''}: ${q.family === p.family ? 'family' : l.good ? 'friend' : 'bad blood'}`; });
     if (ties.length) rows.push({ h: 'Who they know', tone: 'you' }, ...ties.map(t => ({ p: t })));
     return rows;
   }
-  private favorRows(p: Person, district: number): Row[] {
-    const { sim } = this.g; if (p.favors < 1) return [];
-    return [{ h: 'Call in a favor', tone: 'you', n: `${p.first} owes ${p.favors}` },
-      ...sim.introductions(p).slice(0, 5).map(q => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? sim.lotName(q.lot) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'owner') this.mark(q.lot); return r; } })),
-      { label: 'Get the precinct off my back', note: `Heat here is ${Math.round(sim.state.heat[district])}`, off: sim.state.heat[district] < 5, run: () => sim.coolHeat(p, district) }];
-  }
-  private jobRows(p: Person, lot: number): Row[] {
-    const { sim } = this.g, rows: Row[] = [], mine = sim.jobFrom(p);
-    for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
-    if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
-    else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') this.mark(j.target); return r; } });
-    return rows;
-  }
+  private favorRows(p: Person, district: number): Row[] { return favorRows(this.g, this.panel, p, district); }
+  private jobRows(p: Person, lot: number): Row[] { return jobRows(this.g, this.panel, p, lot); }
   mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lotOf(lot)], 0), label: this.g.sim.lotName(lot) }; }
 
   private shop(b: Biz, p: Person): View {
