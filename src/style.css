@@ -2,8 +2,8 @@
 @font-face { font-family: "Jersey 10"; src: url("./ui/fonts/jersey-10.woff2") format("woff2"); }
 /*
  * Dark glass with bold colours that each mean one thing: green for cash and gains, gold for the bank, red for danger, police and contraband,
- * orange for goals and what you can do next, blue for you and your people, pink and teal for the two rival gangs, purple for online work.
- * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1, .gang2, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
+ * orange for goals and what you can do next, blue for you and your people, pink, teal, lime and tan for the four rival gangs, purple for online work.
+ * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1 to .gang4, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
  * Never rely on hue alone: keep a shape, pattern, sign or word beside it.
  * Near-black glass, thin grey frames, corner brackets around whatever is active, a short bar before each heading.
  * Shared pieces for anything new, such as mini games (#minigame is already a panel): .ui-panel, .ui-title, .ui-hint, .ui-bar, .ui-track, kbd.
@@ -13,7 +13,7 @@
   --ink: #fff; --ink-2: #c4c4c4; --ink-3: #8f8f8f; --on-ink: #0a0a0a;
   --glass: rgb(8 8 8 / .82); --glass-deep: rgb(8 8 8 / .86); --fill: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .26);
   --font: "Jersey 10", "Arial Narrow", Arial, sans-serif;
-  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --net: #a97bff; --tone: #fff;
+  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --gang3: #d6ee4a; --gang4: #d2a070; --net: #a97bff; --tone: #fff;
 }
 * { box-sizing: border-box; }
 .cash { --tone: var(--cash); }
@@ -23,6 +23,8 @@
 .you { --tone: var(--you); }
 .gang1 { --tone: var(--gang1); }
 .gang2 { --tone: var(--gang2); }
+.gang3 { --tone: var(--gang3); }
+.gang4 { --tone: var(--gang4); }
 .net { --tone: var(--net); }
 .plain { --tone: #fff; }
 .worth { color: var(--tone); }

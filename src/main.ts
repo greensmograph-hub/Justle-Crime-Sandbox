@@ -20,6 +20,7 @@ import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
 import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
+import { inSlot } from './sim/arms';
 import { ARRESTS, dexterity, me, piece, type Self, type ArrestLevel } from './sim/needs';
 import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
@@ -71,7 +72,7 @@ class Session {
   step(dt: number) {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
-    this.game.update(dt, i);
+    this.game.update(dt, i); if (held.has('Mouse0')) this.game.hold();
     audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: this.game.driving?.skid ?? 0, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
@@ -95,7 +96,7 @@ class Session {
     this.crates.update(s.crates); this.campaign.update(g.sim, eye);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || menu !== null);
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
@@ -140,7 +141,7 @@ canvas.addEventListener('mousedown', e => {
   if (!playing || session.panel.isOpen) return;
   audio.unlock();
   if (document.pointerLockElement !== canvas) { grab(); if (!free) return; }
-  if (e.button === 0) { if (session.game.mini) session.game.mini.game.key('Mouse0', true); else session.game.attack(); }
+  if (e.button === 0) { if (session.game.mini) session.game.mini.game.key('Mouse0', true); else { session.game.attack(); held.add('Mouse0'); } }
 });
 addEventListener('keydown', e => {
   if (!playing) return;
@@ -153,14 +154,14 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
     case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': g.say(g.sim.eat()); break;
-    case 'Digit1': g.weapon = 0; break; case 'Digit2': if (g.sim.state.weapons.bat) g.weapon = 1; break; case 'Digit3': if (g.sim.state.weapons.pistol) g.weapon = 2; break;
+    case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
     case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
     default: for (const f of PLAYS) if (f.key?.(g, e.code)) break;
   }
 });
 addEventListener('keyup', e => { held.delete(e.code); if (playing) session.game.mini?.game.key(e.code, false); });
-addEventListener('mouseup', e => { if (playing && e.button === 0) session.game.mini?.game.key('Mouse0', false); });
+addEventListener('mouseup', e => { if (e.button === 0) held.delete('Mouse0'); if (playing && e.button === 0) session.game.mini?.game.key('Mouse0', false); });
 addEventListener('blur', () => held.clear());
 addEventListener('pagehide', () => { if (playing) session.save(); });
 

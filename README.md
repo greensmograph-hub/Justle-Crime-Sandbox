@@ -217,3 +217,16 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, the trunk, and the chase camera.
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
+
+## Rival gangs, deals and corner crews
+Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screens in `src/ui/rivals.ts`, and every number in `RIVALS` in `src/sim/data.ts`. Checked by `test/rivals.test.ts`.
+- **Four gangs**, listed in `GANGS`. `Faction` is 0 for the player and 1 to 4 for them, and `influence`, `hostility` and `gangCash` have one entry for each. Saves with two gangs get the other two on loading, in shops whose owners the player never met.
+- **People:** a gang is a boss and up to seven others, all real people with the job `gang`. `whereIs` says who is at a shop, the safehouse, a sit-down or in a cell. They die for good, the next in line takes over, and a gang only ends once its safehouse has been emptied. Left alone for 20 days, somebody picks the name up again.
+- **Safehouses** are ordinary flats, lofts and warehouses. `isHideout` keeps them off the market. The player learns the address from a favor, a corner crew, a body, a stolen key or by hovering a drone. At night everybody is in; by day few are, but the survivors move and start a war. The savings are in `strongbox` crates.
+- **Deals** (`DEALS`) are made at a sit-down outside a neutral place: keep apart, no attacks, or war together. `terms` sets prices from anger, temper, the player's word and how a war is going. Anything that hurts a gang goes through `crossed`, and any shop that becomes the player's through the `claimed` hook, which is where deals get broken.
+- **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
+- An officer who picks up a gang member calls `pinch`.
+- People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
+
+## Weapons
+`WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

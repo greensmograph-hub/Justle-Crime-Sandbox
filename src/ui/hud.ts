@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { ITEMS, ITEM_KEYS } from '../sim/data';
 import { GOALS, money } from '../sim/sim';
 import { lotOf } from '../world/city';
+import { WEAPONS, inSlot } from '../sim/arms';
 import { icon, type Icon } from './icons';
 import { SCREENS } from './features';
 import { fatigue, me, rank, style } from '../sim/needs';
@@ -27,9 +28,9 @@ export class Hud {
     const self = me(g.sim), worn = fatigue(g.sim), look = rank(g.sim); ($('energy').firstElementChild as HTMLElement).style.width = `${self.energy}%`; this.tone('energy', ['you', 'goal', 'bad'][worn]);
     this.set('tired', ['Energy', 'Tired', 'Worn out'][worn]); this.set('style', `${style(g.sim)} · ${look.name}`); this.tone('style', look.gain > 1 ? 'cash' : look.gain < 1 ? 'bad' : 'plain');
     // Three weapon squares, then whatever is in the pockets.
-    const cell = (k: Icon, corner: string, label: string, on = false, hot = false) => `<div class="slot${on ? ' on' : ''}${hot ? ' bad' : ''}" title="${label}"><img src="${icon(k)}" alt="${label}">${corner}</div>`, arms = s.weapons;
+    const cell = (k: Icon, corner: string, label: string, on = false, hot = false) => `<div class="slot${on ? ' on' : ''}${hot ? ' bad' : ''}" title="${label}"><img src="${icon(k)}" alt="${label}">${corner}</div>`, one = inSlot(g.sim, 1), two = inSlot(g.sim, 2);
     const loose = ITEM_KEYS.filter(k => s.bag[k] > 0), shown = loose.length > 6 ? loose.slice(0, 5) : loose;
-    const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (arms.bat ? cell('bat', '<small>2</small>', 'Bat', g.weapon === 1) : '') + (arms.pistol ? cell('pistol', `<small>3</small><b>${arms.ammo}</b>`, 'Pistol', g.weapon === 2) : '')
+    const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (one ? cell(one, '<small>2</small>', WEAPONS[one].name, g.weapon === 1) : '') + (two ? cell(two, `<small>3</small><b>${s.weapons.ammo}</b>`, WEAPONS[two].name, g.weapon === 2) : '')
       + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, ITEMS[k].name, false, ITEMS[k].illegal)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
     if (slots !== this.slots) $('slots').innerHTML = this.slots = slots;
     this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : '');
