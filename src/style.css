@@ -1,0 +1,71 @@
+:root { --lcd: #c3cf9c; --lcd-dim: #a9b683; --ink: #1c2616; --paper: #efe6cf; --rust: #c4512d; --cash: #a9d07c; --font: "Arial Narrow", "Helvetica Neue Condensed", "Liberation Sans Narrow", Arial, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14161b; color: var(--paper); font: 16px/1.4 var(--font); }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 1px 1px 0 #000, 2px 2px 0 rgb(0 0 0 / .5); }
+#hud span { display: block; }
+#hud b { font-size: 21px; line-height: 1.15; }
+#where { position: absolute; left: 20px; top: 16px; }
+#turf { font-size: 14px; }
+#goal { position: absolute; left: 20px; top: 104px; max-width: 300px; }
+#goal b { font-size: 17px; display: block; }
+#goalHint { font-size: 14px; color: #cfc6ad; }
+#cash { position: absolute; right: 20px; top: 16px; text-align: right; }
+#cash b { font-size: 28px; color: var(--cash); font-variant-numeric: tabular-nums; }
+#cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: var(--paper); box-shadow: 0 0 0 1px #000; }
+#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); text-align: center; font-size: 18px; white-space: nowrap; }
+kbd { font: 700 14px var(--font); background: var(--paper); color: #1b1b1b; padding: 1px 6px; margin-right: 6px; text-shadow: none; }
+#prompt small { display: block; margin-top: 6px; font-size: 14px; }
+#body { position: absolute; left: 20px; bottom: 18px; }
+#health { width: 180px; height: 10px; background: rgb(0 0 0 / .55); border: 1px solid #000; }
+#health i { display: block; height: 100%; background: var(--rust); }
+#law { color: #ff8d6b; font-weight: 700; }
+#mini { position: absolute; right: 20px; bottom: 18px; width: 168px; height: 168px; border: 2px solid #000; image-rendering: pixelated; }
+#way { position: absolute; right: 20px; bottom: 194px; font-size: 15px; text-align: right; }
+#toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: min(460px, 60vw); text-align: center; }
+#toasts div { padding: 5px 12px; margin-bottom: 5px; background: rgb(16 17 20 / .82); font-size: 16px; animation: drop .18s ease-out; }
+#toasts .good { color: var(--cash); } #toasts .bad { color: #ff9a7a; }
+@keyframes drop { from { transform: translateY(-8px); opacity: 0; } }
+#flash { position: absolute; inset: 0; background: #b3200f; opacity: 0; transition: opacity .35s; }
+#lock { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); font-size: 18px; }
+#fade { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0c0f; font-size: 24px; opacity: 0; pointer-events: none; transition: opacity .3s; text-align: center; padding: 20px; }
+
+/* Dialogs and the phone share one early-2000s handset screen. */
+#panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); height: min(620px, 92vh); display: flex; flex-direction: column; background: var(--lcd); color: var(--ink); border: 12px solid #2c3038; border-radius: 18px; box-shadow: 0 0 0 2px #0e1013, 0 18px 50px rgb(0 0 0 / .6); }
+#panel header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 16px 8px; border-bottom: 2px solid var(--ink); }
+#panel h2 { margin: 0; font-size: 23px; line-height: 1.1; }
+#panel header button { border: 0; background: none; font-weight: 700; cursor: pointer; padding: 6px; }
+#panel .sub { margin: 0; font-size: 15px; }
+#panel nav { display: flex; flex-wrap: wrap; border-bottom: 2px solid var(--ink); }
+#panel nav button { flex: 1; border: 0; background: none; padding: 9px 6px; cursor: pointer; }
+#panel nav button[aria-current=true] { background: var(--ink); color: var(--lcd); }
+#panel .scroll { overflow-y: auto; padding: 12px 16px 16px; flex: 1; scrollbar-color: var(--ink) transparent; }
+#panel h3 { margin: 16px 0 6px; font-size: 16px; }
+#panel h3:first-child { margin-top: 0; }
+#panel p { margin: 0 0 6px; }
+#panel .msg { padding: 8px 16px; background: var(--ink); color: var(--lcd); min-height: 38px; }
+#panel .act { display: flex; justify-content: space-between; gap: 14px; width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 4px; border: 0; background: var(--lcd-dim); cursor: pointer; }
+#panel .act:hover:not(:disabled), #panel .act:focus-visible { background: var(--ink); color: var(--lcd); }
+#panel .act:disabled { background: none; box-shadow: inset 0 0 0 1px var(--lcd-dim); cursor: default; color: #48533a; }
+#panel .act span:last-child { text-align: right; flex: none; max-width: 55%; }
+#panel .row { display: flex; gap: 4px; } #panel .row .act { justify-content: center; text-align: center; }
+#panel canvas { width: 100%; display: block; image-rendering: pixelated; cursor: crosshair; }
+#panel .mem { display: flex; gap: 10px; font-size: 15px; } #panel .mem b { width: 34px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+
+#menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 clamp(20px, 6vw, 90px) clamp(24px, 7vh, 70px); text-shadow: 2px 2px 0 #000; background: linear-gradient(to top, rgb(12 13 17 / .85), transparent 65%); }
+#menu h1 { margin: 0; font: 900 clamp(84px, 17vw, 210px)/.8 Impact, "Arial Black", var(--font); letter-spacing: -.02em; color: var(--paper); text-shadow: 6px 6px 0 var(--rust); }
+#menu p { margin: 22px 0 0; font-size: 19px; }
+#start { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 22px; }
+#start button { background: var(--rust); border: 0; padding: 12px 26px; font-size: 21px; font-weight: 700; cursor: pointer; color: #fff; }
+#start button:hover { background: #dd6239; }
+#start #new:not(:only-of-type) { background: #2c3038; }
+#start label { font-size: 16px; }
+#seed { width: 150px; padding: 11px 10px; margin-left: 6px; background: rgb(0 0 0 / .55); border: 1px solid var(--paper); }
+#menu #keys, #menu #small { font-size: 15px; margin-top: 16px; }
+#menu #small { display: none; }
+@media (hover: none) { #menu #small { display: block; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
