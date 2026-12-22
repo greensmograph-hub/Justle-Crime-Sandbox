@@ -1,8 +1,10 @@
-import { clamp, dist2, wrapAngle } from '../core/rng';
+import { dist2, wrapAngle } from '../core/rng';
 import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
-import type { Person } from '../sim/sim';
+import { WEAPONS, type WeaponId } from '../sim/arms';
+import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
+import type { Faction, Gang, Person } from '../sim/sim';
 import type { Thing } from '../sim/street';
 import { Paths } from './paths';
 import type { Box } from './physics';
@@ -17,7 +19,7 @@ import { SHOP_KEY, STREET_KEY } from '../render/doors';
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
 export interface Actor extends Body {
   kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down' | /** Hands up, being mugged. */ 'held';
-  tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
+  tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: Faction; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
   /** Height of the floor they are on inside a building, or null at street level. */
   floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
   /** Going into a shop and out again: where to walk, how far along they are, and how long to stay at the farthest point. */
@@ -28,6 +30,7 @@ export interface Actor extends Body {
   /** Whether they can see the player, and when they look again. */ sees: boolean; glimpse: number; /** Seconds of getting nowhere, and of beating on a locked door. */ still: number; bash: number; last: { x: number; z: number } | null;
   /** What to call somebody who isn't one of the city's people, as in "Talk to ...", and what using them does instead of talking. */ title?: string; use?: () => void;
   /** What is in their pockets, once anybody has felt inside. */ purse?: Thing[]; /** Seconds an ordinary person keeps fighting back. */ temper?: number; /** Seconds of standing still on the way somewhere. */ halt?: number;
+  /** What a gang member fights with. */ arms?: WeaponId; /** Brought in by a feature, which also takes them away. */ kept?: string; /** Somebody has been through their pockets. */ searched?: boolean;
 }
 interface Spot3 { x: number; y: number; z: number }
 
@@ -62,11 +65,13 @@ export class Crowd {
     this.list.push(a);
     return a;
   }
-  goon(x: number, z: number, gang: 1 | 2, lot: number, raider = false) {
+  goon(x: number, z: number, gang: Faction, lot: number, raider = false) {
     const a = this.make('goon', x, z, null, lot); a.gang = gang; a.raider = raider; a.speed = 3.9;
     if (raider) a.mode = 'fight';
     return a;
   }
+  /** Makes somebody the simulation knows out of a gang member. */
+  name(a: Actor, who: number, arms: WeaponId | null, boss: boolean) { a.person = this.g.sim.state.people[who]; a.look = a.person.look; a.arms = arms ?? undefined; if (boss) { a.role = 'boss'; a.hp = 110; } else a.hp = 90; return a; }
   private cornerPoint(b: Block, c: number): [number, number] {
     const m = SIDEWALK / 2;
     return [c === 0 || c === 3 ? b.x0 + m : b.x1 - m, c < 2 ? b.z0 + m : b.z1 - m];
@@ -132,13 +137,14 @@ export class Crowd {
     this.list = this.list.filter(a => {
       const d = dist2(a.x, a.z, p.x, p.z);
       if (a.mode === 'down' && a.timer <= 0) return false;
-      if (a.nest) return true;
+      if (a.nest || a.kept) return true;
       if (a.kind === 'clerk' || a.kind === 'guard' || (a.kind === 'goon' && !a.raider)) {
         const b = sim.bizAt(a.lot);
         if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
         if (a.kind === 'clerk') return b.owner === a.person?.id;
         if (a.kind === 'guard') return a.person?.crew === 'guard' && a.person.post === a.lot;
-        return b.faction === a.gang;
+        // Named members go home when their hours are up, once nobody is looking.
+        return b.faction === a.gang && (!a.person || a.mode === 'down' || a.mode === 'fight' || d < 400 || postedAt(sim, b).some(m => m.who === a.person!.id));
       }
       return d < 100 ** 2;
     });
@@ -149,8 +155,9 @@ export class Crowd {
       if (b.owner >= 0 && !has(b.lot, 'clerk')) {
         const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l);
       }
-      if ((b.faction === 1 || b.faction === 2) && (this.cleared.get(b.lot) ?? 0) < now && !has(b.lot, 'goon')) for (const side of [-1, 1]) {
-        const o = lotPoint(l, -1.3), y = outwardYaw(l), a = this.goon(o.x + Math.cos(y) * side * 2.6, o.z - Math.sin(y) * side * 2.6, b.faction, b.lot); a.yaw = y; a.home = b.lot;
+      if (b.faction > 0 && !outfitOf(sim, b.faction as Gang).gone && (this.cleared.get(b.lot) ?? 0) < now && !has(b.lot, 'goon')) for (const [i, side] of [-1, 1, -1.7].entries()) {
+        const m = postedAt(sim, b)[i]; if (i > 1 && !m) break;
+        const o = lotPoint(l, -1.3), y = outwardYaw(l), a = this.goon(o.x + Math.cos(y) * side * 2.6, o.z - Math.sin(y) * side * 2.6, b.faction as Gang, b.lot); a.yaw = y; a.home = b.lot; if (m) this.name(a, m.who, m.gun, m.boss);
       }
       if (b.faction === 0) sim.guards(b).forEach((w, i) => {
         if (this.list.some(a => a.person === w)) return;
@@ -168,15 +175,16 @@ export class Crowd {
     a.hp -= dmg; g.sfx('hit');
     if (byPlayer) {
       if (a.person && !a.person.crew && a.timer <= 0) { g.sim.feel(a.person, -12, 'You attacked them'); a.timer = 30; }
-      if (a.kind === 'goon') { const h = g.sim.state.hostility; h[a.gang] = clamp(h[a.gang] + 4, 0, 100); }
+      if (a.kind === 'goon' && a.gang) crossed(g.sim, a.gang, 4);
       if (a.kind === 'cop') g.setWanted(2);
       else if (a.kind !== 'goon' || !a.raider) g.commit(a.kind === 'goon' ? 4 : 10);
     }
-    if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
+    if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.gang === a.gang && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400 && Math.abs(a.y - b.y) < 5) b.mode = 'fight'; }
     else if (a.kind !== 'guard' && !(a.temper && a.hp > 20)) { a.mode = 'flee'; a.hold = 8; }
     if (a.hp <= 0) {
       if (byPlayer && a.kind === 'cop') fallen(g, a);
-      a.mode = 'down'; a.timer = 25; a.swing = 0; a.armed = false;
+      a.mode = 'down'; a.timer = a.kind === 'goon' ? 60 : 25; a.swing = 0; a.armed = false;
+      if (a.person?.job === 'gang') fell(g.sim, a.person.id);
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
     }
   }
@@ -277,7 +285,7 @@ export class Crowd {
           if (Number.isNaN(a.rest)) a.rest = a.yaw;
           if (a.greet > 0 || (a.kind === 'goon' && d2 < 20 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 40)) this.face(a, dt); else a.yaw += wrapAngle(a.rest - a.yaw) * Math.min(1, dt * 3);
         }
-        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
+        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && a.kept !== 'talk' && !atPeace(g.sim, a.gang as Gang) && !g.sheltered()) a.mode = 'fight';
       }
       if (a.kind === 'cop' && g.wanted > 0 && a.mode !== 'fight') { a.mode = 'fight'; a.via = null; a.hunt = null; }
       if (a.kind === 'cop' && (a.mode === 'fight' || a.back)) { const q = this.shutOut(a); if (q) { a.x = q.x; a.z = q.z; a.floor = a.stairs = a.via = null; } }
@@ -343,6 +351,8 @@ export class Crowd {
     if (a.still > 0.7) { a.still = 0; const t = Math.random() * Math.PI * 2; a.via = { x: a.x + Math.cos(t), z: a.z + Math.sin(t), t: 0.35 }; a.climb = 0.35; }
     return true;
   }
+  /** Runs to somebody, around whatever is in the way. */
+  go(a: Actor, to: { x: number; z: number }, speed: number, dt: number) { if (this.chase(a, to.x, to.z, speed, dt)) this.g.walls.resolve(a, 0.3, a.y); }
   /** Go somewhere that may be on another floor: to the stairs of the building, up or down them, and on from there. */
   private seek(a: Actor, to: Spot3, speed: number, dt: number): boolean {
     const g = this.g;
@@ -390,18 +400,18 @@ export class Crowd {
     if (a.temper !== undefined && ((a.temper -= dt) <= 0 || d > 14)) { a.temper = undefined; a.mode = 'flee'; a.hold = 8; return false; }
     a.hold -= dt; const level = Math.abs(a.y - p.y) < 1.6, sees = this.spot(a, d, dt), k = this.known;
     if (cop && sees) { g.seen(); a.hunt = null; }
-    const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, armed = cop ? g.wanted >= 3 : a.raider;
+    const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, gun = a.arms && WEAPONS[a.arms].slot === 'gun' ? WEAPONS[a.arms] : null, armed = cop ? g.wanted >= 3 : a.raider || !!gun;
     a.armed = armed && (sees || (sure && d < 30));
     if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
-      a.hold = 1.3 + Math.random(); a.swing = 2; g.sfx('shot', 0.5);
-      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(cop ? 9 : 7);
+      a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.5);
+      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
     }
     // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
     const car = g.driving, slow = !!car && cop && g.wanted < 3 && Math.hypot(car.vx, car.vz) < 2;
     if (d < (slow ? 2.7 : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)); a.via = null;
       if (cop && g.wanted < 3) { g.cuff(dt); return false; }
-      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(cop ? 12 : 8); }
+      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(cop ? 12 : a.arms && !gun ? 11 : 8); }
       return false;
     }
     if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }

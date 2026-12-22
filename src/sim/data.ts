@@ -7,6 +7,7 @@ export type Item =
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
   | 'whisky' | 'cigars' | 'watches' | 'guns' // only from out of town: see smuggling.ts
+  | 'strongbox' // a gang's savings, locked
   | 'loot' | 'drill' | 'jammer' | 'file'; // bank jobs: bundles of $100, the tools, and a federal case file
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
@@ -23,11 +24,12 @@ export const ITEMS: Record<Item, ItemSpec> = {
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
   whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
+  strongbox: it('Strongbox', 0, true, 1, false, 0x5a6270),
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Illegal to hold, but not something shops and runners trade in. */
-const UNTRADED: Item[] = ['parcel', 'ride', 'loot', 'jammer', 'file'];
+const UNTRADED: Item[] = ['parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file'];
 /** Everything with a street price that moves with local supply and demand. */
 export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 
@@ -226,6 +228,22 @@ export const ONLINE = {
   coinPrice: 42, coinRange: [8, 180] as [number, number], coinsPerDay: 2, exchangeFee: 0.03, kioskFee: 0.12, kioskCap: 500,
   clickPay: 5, clickWear: 0.0004, /** Phone walls pause here, so they never burn SIM cards for nothing. */ clickCap: 900, hypeCost: 60, hypeDays: 3, hypeBoost: 1.5, buryCost: 60, buryHeat: 25,
   framesPerDay: 240, framePay: 0.45, maxGigs: 3, roomCooling: 4, coolerCooling: 6,
+};
+/** Every rival gang, by its number. The player is 0. */
+export const GANGS = [1, 2, 3, 4] as const;
+export type Gang = (typeof GANGS)[number];
+/** Rival gangs, treaties, wars and corner crews. Hours and days are in-game. */
+export const RIVALS = {
+  /** People each gang starts with besides its boss, and the most it ever has. */ start: [4, 4, 3, 3], most: 8,
+  /** Chance each morning to open somewhere new, and to hire, and what those cost. */ grow: 0.24, growCost: 600, hire: 0.18, hireCost: 400,
+  /** Chance each morning to go for another gang's shop, and to push a corner crew out. */ clash: 0.14, oust: 0.05,
+  /** Anger that can start a war, the chance each morning that it does, and the raid chance while one is on. */ warAt: 90, warOdds: 0.35, warRaid: 0.32, /** Days after which a war burns out. */ warDays: 12,
+  /** Days a treaty lasts, and what each costs before anger, temper and reputation. */ days: 20, turf: 600, peace: 1100, pact: 2000,
+  /** Hours until a sit-down starts, and how long they wait there. */ wait: 5, stay: 7,
+  /** Your word, 0 to 100: where it starts, what keeping and breaking a deal does, and what they want to see before a pact. */ word: 60, kept: 10, broke: 35, stoodUp: 6, trusted: 45, worthless: 15,
+  /** Days before somebody picks up the name of a gang whose safehouse was never emptied. */ revive: 20,
+  /** Share of a gang's cash in its safehouse, and the most one strongbox holds. */ share: 0.6, box: 2200,
+  /** Corner crews: how many, what working their corner costs, a tip, a hit, sending them off, and joining you. */ crews: 5, permit: 100, calm: 150, tip: 200, lead: 140, hit: 1000, leave: 1000, join: [450, 800] as [number, number],
 };
 /** Bank jobs. Times are real seconds, because they are played out on the spot. */
 export const HEIST = {

@@ -5,9 +5,9 @@ import { clamp, dist2 } from '../core/rng';
 import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
-import { WEAPONS, cycle, inSlot } from '../sim/arms';
 import { contraband } from '../sim/laws';
 import { looksAway } from '../sim/precinct';
+import { WEAPONS, cycle, inSlot } from '../sim/arms';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -21,6 +21,7 @@ import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
 import { patience } from './heist';
+import { crackBox } from './rivals';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
@@ -196,10 +197,10 @@ export class Game {
   targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
-      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.title ?? (a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout')}`, act: () => { a.greet = 2.5; if (a.use) a.use(); else this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
+      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.title ?? (a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : a.gang || a.kind !== 'goon' ? 'the lookout' : 'one of the crew')}`, act: () => { a.greet = 2.5; if (a.use) a.use(); else this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;
-      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); } });
+      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); }, alt: c.item === 'strongbox' ? { label: 'Crack it open', act: () => crackBox(this, c) } : undefined });
     }
     const box = (f: Furn) => ({ label: 'Box it up', act: () => { const q = this.furnPoint(f); if (this.say(this.sim.unplace(f.id))) this.settle(q.x, q.z); } });
     for (const f of s.furn) {

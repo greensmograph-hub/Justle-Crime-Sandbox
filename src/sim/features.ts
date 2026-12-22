@@ -1,4 +1,4 @@
-import type { Person, State, Sim } from './sim';
+import type { Biz, Faction, Person, State, Sim } from './sim';
 import { arms } from './arms';
 import { craft } from './craft';
 import { feds } from './feds';
@@ -57,6 +57,8 @@ export interface Feature<T extends object> {
   turf?(sim: Sim, target: number[][]): void;
   /** One hour of somebody on the payroll. True if they are spoken for, and their usual work is skipped: in hospital, in jail, out driving. */
   shift?(sim: Sim, p: Person): boolean;
+  /** After a shop became the player's, however that happened. `from` is the gang that had it, or -1. */
+  claimed?(sim: Sim, b: Biz, from: Faction | -1): void;
   /** After an arrest, and after being knocked out. A returned sentence is added to what the player reads. */
   busted?(sim: Sim): string | void; downed?(sim: Sim): string | void;
 }
@@ -83,6 +85,7 @@ export function fillExtras(s: State) {
   const x = (s.x ??= {} as Extras) as Record<string, object>;
   for (const [k, f] of Object.entries(FEATURES)) x[k] = { ...(f as Feature<object>).fresh(s), ...x[k] };
 }
+export const onClaim = (sim: Sim, b: Biz, from: Faction | -1) => { for (const f of all) f.claimed?.(sim, b, from); };
 export const eachHour = (sim: Sim) => { for (const f of all) f.hour?.(sim); };
 export const eachDay = (sim: Sim) => { for (const f of all) f.day?.(sim); };
 export const asTimePasses = (sim: Sim, hours: number) => { for (const f of all) f.flow?.(sim, hours); };

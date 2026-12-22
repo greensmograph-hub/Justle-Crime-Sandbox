@@ -4,7 +4,7 @@ import { lotOf, lotPoint, nearestCornerId } from '../world/city';
 import { landingOf, type Via, VIAS } from '../world/landings';
 import { makeNamer } from '../world/names';
 import { giveWeapon, hasWeapon, WEAPONS, type WeaponId } from './arms';
-import { ITEMS, SMUGGLING, type Item } from './data';
+import { FURN, ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
 import { evidence, stageOf } from './feds';
 import { contraband, law } from './laws';
@@ -109,7 +109,7 @@ function take(sim: Sim, k: Item, n: number, src: Source) {
   s.trunk = s.trunk.filter(c => c.furn || c.n > 0);
 }
 /** Places a driver can go to: yours, with a rack in the room. */
-export const depots = (sim: Sim) => sim.owned().filter(b => b.status === 'owned' && sim.has(b.lot, 'shelf'));
+export const depots = (sim: Sim) => sim.owned().filter(b => b.status === 'owned' && sim.furnIn(b.lot).some(f => FURN[f.kind].stores));
 const fare = (o: { to?: number } | Source) => (('from' in o) || ('to' in o && (o.to ?? -1) >= 0) ? SMUGGLING.driver : 0);
 
 // ---------- shipments ----------
