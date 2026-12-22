@@ -128,6 +128,8 @@ export class Kit {
     }
     return false;
   }
+  /** Light from something that isn't a ceiling lamp, such as a hanging lamp in a hall, at a height above the floor. */
+  light(u: number, v: number, y: number, size = 1.1) { const r = this.room; this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + y, size }); }
   /** A lit panel on the ceiling. Two triangles. */
   lamp(u = this.w / 2, v = this.d / 2, w = 0.5, d = 0.5, color = 0xfff4dc) {
     // In a corner building, a light that would hang past the slanted wall moves in toward the stairs.

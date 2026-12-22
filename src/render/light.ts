@@ -97,7 +97,7 @@ export function lampMap(city: City) {
 export interface CeilingLamp { x: number; y: number; z: number; size: number }
 /** Picks the ceiling lamps that matter to somebody standing at `p`. Lamps fade in with distance, so none of them pops. */
 export function lightRooms(lamps: readonly CeilingLamp[], p: { x: number; y: number; z: number }, inside: boolean, high: number, tall: number, dt: number) {
-  const u = lightUniforms, near = lamps.map(l => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) + Math.abs(l.y - 2.4 - p.y) * 2 })).sort((q, r) => q.d - r.d), last = near[ROOM_LAMPS]?.d ?? Infinity;
+  const u = lightUniforms, near = lamps.map(l => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) + Math.max(0, Math.abs(l.y - 2.4 - p.y) - Math.max(0, tall - 3)) * 2 })).sort((q, r) => q.d - r.d), last = near[ROOM_LAMPS]?.d ?? Infinity;
   u.uRoom.value.forEach((v, i) => { const n = near[i]; if (n) v.set(n.l.x, n.l.y, n.l.z, n.l.size * Math.min(1, Math.max(0, (Math.min(20, last) - n.d) / 3))); else v.set(0, -99, 0, 0); });
   u.uRoomOn.value = THREE.MathUtils.clamp(u.uRoomOn.value + (inside && lamps.length ? dt : -dt) * 2.5, 0, 1); u.uRoofY.value = high - 0.05; u.uTall.value = tall + 0.7;
 }
