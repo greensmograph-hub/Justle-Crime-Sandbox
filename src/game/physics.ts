@@ -23,10 +23,10 @@ export class Colliders {
     for (const k of keys) { const list = this.grid.get(k); if (list) this.grid.set(k, list.filter(b => !gone.has(b))); }
   }
   /** Push a circle out of every box it touches, ignoring anything low enough to step onto. Returns true if it hit something. */
-  resolve(p: { x: number; z: number }, r: number, y = 0, step = 0.05): boolean {
+  resolve(p: { x: number; z: number }, r: number, y = 0, step = 0.05, tall = 1.7): boolean {
     let hit = false;
     const push = (b: Box) => {
-      if (b.y1 <= y + step || b.y0 >= y + 1.7) return;
+      if (b.y1 <= y + step || b.y0 >= y + tall) return;
       const nx = p.x < b.x0 ? b.x0 : p.x > b.x1 ? b.x1 : p.x, nz = p.z < b.z0 ? b.z0 : p.z > b.z1 ? b.z1 : p.z, dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
       if (d2 >= r * r) return;
       hit = true;

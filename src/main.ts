@@ -5,7 +5,7 @@ import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
 import { Game, type Input } from './game/game';
 import { Interiors } from './game/interiors';
-import { walkCamera } from './game/move';
+import { plainLens, walkCamera } from './game/move';
 import { buildCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
@@ -36,7 +36,7 @@ class Session {
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
-      sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(),
+      sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: () => this.hands.reach(),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); },
@@ -58,7 +58,7 @@ class Session {
 
   step(dt: number) {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
-    const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC') };
+    const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i);
     audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
@@ -66,7 +66,7 @@ class Session {
   draw(dt: number, menu: number | null) {
     const g = this.game, p = g.player, s = g.sim.state, d = g.drone;
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
-    camera.rotation.order = 'YXZ';
+    camera.rotation.order = 'YXZ'; if (menu !== null || d.on || g.driving) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
     else if (g.driving) driveCamera(g, camera, dt);
@@ -82,7 +82,7 @@ class Session {
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
-    this.hands.update(dt, s.hand, g.weapon, p.bob, !!g.driving || d.on || menu !== null);
+    this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
     psx.render(this.scene, camera);
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
   }
