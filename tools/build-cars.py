@@ -1,0 +1,343 @@
+"""
+Turns the PSX Style Cars pack (GGBot, CC0, https://ggbot.itch.io/psx-style-cars) into src/render/carData.ts.
+
+    python3 tools/build-cars.py <folder of the unpacked zip>     needs numpy and Pillow
+
+Wheels are lifted out, doors and trunks are cut along the seams painted on the skins, brand badges are painted over, and new
+vehicles are kitbashed from the parts. Work is in the pack's own units: +z is the nose, +y is up, wheels stand on 0.
+"""
+import base64, json, math, os, sys, zlib
+import numpy as np
+from PIL import Image
+
+PACK, HERE = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
+K = 0.73  # pack units to metres
+EPS = 1e-5
+
+# ---------- faces: lists of corners (x, y, z, u, v) ----------
+def load(path):
+    V, U, faces, ids = [], [], [], []
+    for line in open(os.path.join(PACK, path)):
+        p = line.split()
+        if not p: continue
+        if p[0] == 'v': V.append([float(x) for x in p[1:4]])
+        elif p[0] == 'vt': U.append([float(x) for x in p[1:3]])
+        elif p[0] == 'f': ids.append([tuple(int(y) - 1 for y in q.split('/')[:2]) for q in p[1:]])
+    weld, par = {}, []
+    at = [weld.setdefault(tuple(round(c, 3) for c in v), len(weld)) for v in V]; par = list(range(len(weld)))
+    def root(a):
+        while par[a] != a: a = par[a]
+        return a
+    for f in ids:
+        for i, _ in f[1:]: par[root(at[i])] = root(at[f[0][0]])
+    parts = {}
+    for f in ids: parts.setdefault(root(at[f[0][0]]), []).append([np.array([*V[i], U[j][0], 1 - U[j][1]]) for i, j in f])
+    return list(parts.values())
+def normal(f):
+    n = np.zeros(3)
+    for a, b in zip(f, f[1:] + f[:1]): n += [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])]
+    l = np.linalg.norm(n); return n / l if l else n
+def bounds(faces): P = np.array([p[:3] for f in faces for p in f]); return P.min(0), P.max(0)
+def cut(f, d):
+    """Splits a convex face where d(corner) changes sign: (the part at or above 0, the part below)."""
+    s = [d(p) for p in f]
+    if min(s) >= -EPS: return f, None
+    if max(s) <= EPS: return None, f
+    a, b = [], []
+    for i, p in enumerate(f):
+        q, sp, sq = f[(i + 1) % len(f)], s[i], s[(i + 1) % len(f)]
+        if sp >= -EPS: a.append(p)
+        if sp <= EPS: b.append(p)
+        if (sp > EPS and sq < -EPS) or (sp < -EPS and sq > EPS): m = p + (q - p) * (sp / (sp - sq)); a.append(m); b.append(m)
+    return a if len(a) > 2 else None, b if len(b) > 2 else None
+def stamp(faces, axes, outline, want):
+    """Cuts a convex outline, given on two axes, out of the faces that `want` accepts. Returns (inside, the rest)."""
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1])); pts = outline if area > 0 else outline[::-1]; i, j = axes
+    inside, rest = [], []
+    for f in faces:
+        if not want(f, normal(f)): rest.append(f); continue
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            if f is None: break
+            f, off = cut(f, lambda p: ((b[0] - a[0]) * (p[j] - a[1]) - (b[1] - a[1]) * (p[i] - a[0])) / math.hypot(b[0] - a[0], b[1] - a[1]))
+            if off: rest.append(off)
+        if f: inside.append(f)
+    return inside, rest
+def split(faces, axis, at):
+    up, down = [], []
+    for f in faces:
+        a, b = cut(f, lambda p: p[axis] - at)
+        if a: up.append(a)
+        if b: down.append(b)
+    return up, down
+def move(faces, x=0, y=0, z=0): return [[p + [x, y, z, 0, 0] for p in f] for f in faces]
+def scale(faces, x=1, y=1, z=1): return [[p * [x, y, z, 1, 1] for p in f] for f in faces]
+def flat(corners, uv): return [np.array([*c, *uv]) for c in corners]
+def box(x0, y0, z0, x1, y1, z1, uv):
+    return [flat(c, uv) for c in ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], [(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], [(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)],
+                                  [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)])]
+def px(x, y): return ((x + 0.5) / 128, (y + 0.5) / 128)
+
+# ---------- skins ----------
+def skin(path): return np.array(Image.open(os.path.join(PACK, path)).convert('RGB'))
+def fill(a, x0, y0, x1, y1, src):
+    """Paints pixels x0..x1, y0..y1 with the ones `src` pixels to the right."""
+    a[y0:y1 + 1, x0:x1 + 1] = a[y0:y1 + 1, x0 + src:x1 + src + 1]
+def clean(base, a):
+    a = a.copy()
+    if base == 1: fill(a, 38, 9, 42, 13, 6)
+    if base == 2: a[31:35, 123:128] = a[31:35, 118:119]; a[116:120, 0:3] = a[116:120, 5:8]
+    if base == 3: a[37:41, 24:29] = a[37:41, 30:31]; a[55:61, 125:128] = a[55:61, 122:123]
+    if base == 4: a[30:35, 62:67] = a[30:35, 68:69]
+    if base == 7: a[104:109, 5:11] = a[109:110, 5:11]
+    return a
+def repaint(n, one, two, color):
+    """Paints skin `one` of a car another colour. Whatever changes between skins `one` and `two` is paintwork; glass, tyres and chrome are the same in both."""
+    a, b = (SKINS[PAINT[n][i]].astype(float) for i in (one, two)); m = np.abs(a - b).max(2) > 9; g = a.mean(2); lum = g / np.median(g[m]); m &= lum < 1.9
+    return np.clip(np.where(m[..., None], np.array(color, float) * lum[..., None], a), 0, 255).astype(np.uint8)
+def body(a, box): x0, y0, x1, y1 = box; return np.median(a[y0:y1, x0:x1].reshape(-1, 3), 0)
+SKINS, LAYER = [], {}
+def add(name, a): LAYER[name] = len(SKINS); SKINS.append(a); return LAYER[name]
+
+# Swatches and a cardboard box, for seats, trunk carpet and whatever is in the trunk.
+extra = np.zeros((128, 128, 3), np.uint8); SW = {}
+for i, (n, c) in enumerate({'seat': (74, 66, 58), 'dark': (26, 26, 28), 'carpet': (46, 44, 46), 'steel': (120, 124, 128), 'wood': (120, 92, 62)}.items()): extra[0:16, i * 16:i * 16 + 16] = c; SW[n] = px(i * 16 + 8, 8)
+extra[64:128, 0:64] = (196, 158, 108); extra[90:98, 0:64] = (222, 204, 160); extra[64:66, 0:64] = extra[126:128, 0:64] = extra[64:128, 0:2] = extra[64:128, 62:64] = (150, 116, 74); extra[108:118, 40:56] = (236, 232, 220)
+add('extra', extra)
+
+# ---------- the pack's cars ----------
+# Doors are outlined as (z, y) seen from the side; trunks as (x, y) from behind, or (x, z) from above for a lid.
+CARS = {
+    1: dict(obj='Car 01/Car.obj', skins=['Car 01/car.png', 'Car 01/car_blue.png', 'Car 01/car_gray.png', 'Car 01/car_red.png'], head=(.83, .92, .28, .28), tail=(.92, 1.0, .13, .3),
+            doors=[[(0, .42), (1.42, .42), (1.42, 1.42), (.93, 2.0), (0, 2.0)], [(-.98, .42), (0, .42), (0, 2.0), (-1.28, 2.0), (-1.42, 1.2)]], gate=dict(kind='hatch', x=.8, y0=.72, y1=2.0)),
+    2: dict(obj='Car 02/Car2.obj', skins=['Car 02/car2.png', 'Car 02/car2_black.png', 'Car 02/car2_red.png'], head=(.8, .98, .6, .2), tail=(.85, 1.16, .55, .24),
+            doors=[[(-.42, .42), (1.12, .42), (1.12, 1.38), (.36, 2.03), (-.42, 2.03)], [(-1.28, .42), (-.42, .42), (-.42, 2.03), (-1.28, 2.03), (-1.52, 1.3)]], gate=dict(kind='lid', x=.98, z=-2.52, rear=(.6, .95))),
+    3: dict(obj='Car 03/Car3.obj', skins=['Car 03/car3.png', 'Car 03/car3_red.png', 'Car 03/car3_yellow.png'], head=(.77, .95, .26, .26), tail=(.68, 1.02, .5, .2),
+            doors=[[(-.7, .42), (1.1, .42), (1.1, 1.4), (.5, 2.0), (-.7, 2.0)]], gate=dict(kind='hatch', x=.88, y0=1.16, y1=2.0)),
+    4: dict(obj='Car 04/Car4.obj', skins=['Car 04/car4.png', 'Car 04/car4_grey.png', 'Car 04/car4_lightgrey.png', 'Car 04/car4_lightorange.png'], head=(.92, 1.18, .28, .18), tail=(1.27, 1.4, .1, .4),
+            doors=[[(.22, .5), (1.6, .5), (1.72, 1.8), (1.12, 2.6), (.22, 2.6)], [(-1.42, .5), (.22, .5), (.22, 2.6), (-1.42, 2.6)]], slide=[1], gate=dict(kind='pair', x=1.12, y0=.95, y1=2.6)),
+    5: dict(obj='Car 05/Car5.obj', skins=['Car 05/car5.png', 'Car 05/car5_green.png', 'Car 05/car5_grey.png'], head=(.85, .98, .5, .14), tail=(.75, 1.0, .8, .16),
+            doors=[[(-.27, .52), (1.32, .52), (1.32, 1.42), (.5, 1.97), (-.27, 1.97)], [(-1.18, .52), (-.27, .52), (-.27, 1.97), (-1.22, 1.97), (-1.42, 1.4)]], gate=dict(kind='lid', x=.95, z=-2.06, rear=(.95, 1.17))),
+    7: dict(obj='Car 07/Car7.obj', skins=['Car 07/car7.png', 'Car 07/car7_black.png', 'Car 07/car7_red.png'], head=(.57, 1.45, .3, .3), tail=(1.0, 1.3, .16, .16), doors=[[(-.68, .8), (.58, .8), (.58, 2.66), (-.68, 2.66)]], gate=None),
+    8: dict(obj='Car 08/Car8.obj', skins=['Car 08/Car8.png', 'Car 08/Car8_grey.png', 'Car 08/Car8_mail.png', 'Car 08/Car8_purple.png'], head=(1.0, 1.0, .26, .26), tail=(1.15, .8, .2, .2),
+            doors=[[(.38, .55), (1.25, .55), (1.42, .95), (1.42, 2.9), (.38, 2.9)]], slide=[0], gate=dict(kind='pair', x=.7, y0=.98, y1=2.9)),
+}
+class Base:
+    def __init__(self, n, obj=None):
+        c = CARS[n]; self.n, self.c, self.faces, self.wheels = n, c, [], []
+        for part in load(obj or c['obj']):
+            lo, hi = bounds(part)
+            if len(part) == 16 and lo[1] < 0.05: self.wheels.append(part)
+            else: self.faces += part
+        self.wheels.sort(key=lambda w: (-bounds(w)[0][2], bounds(w)[0][0]))
+        lo, hi = bounds(self.wheels[1]); mid = (lo + hi) / 2; self.r = (hi[1] - lo[1]) / 2; self.half = (hi[0] - lo[0]) / 2
+        self.wheel = scale(move(self.wheels[1], *-mid), 1 / self.r, 1 / self.r, 1 / self.r)  # the one on +x, one unit in radius
+        self.track = [mid[0], (bounds(self.wheels[3])[0][0] + bounds(self.wheels[3])[1][0]) / 2]; self.axles = [mid[2], sum(b[2] for b in bounds(self.wheels[3])) / 2]
+        if n not in WHEEL: WHEEL[n] = self.wheel
+WHEEL = {}
+def paints(n): return [add(p, clean(n, skin(p))) for p in CARS[n]['skins']]
+PAINT = {n: paints(n) for n in CARS}
+
+# ---------- cutting out the moving parts ----------
+OUT = {}
+def finish(name, b, faces, skins, axles=None, doors=None, slide=None, gate='same', head=None, tail=None, wheel=None, r=None, track=None, more=(), bar=None, carry=None):
+    c = b.c; doors = c['doors'] if doors is None else doors; slide = c.get('slide', []) if slide is None else slide; gate = c['gate'] if gate == 'same' else gate; axles = axles or b.axles; r = r or b.r
+    lo, hi = bounds(faces); widest = max(abs(p[0]) for f in faces for p in f if len(f) and p[1] < 1.1); parts = []
+    for k, line in enumerate(doors):
+        for side in (1, -1):
+            inside, faces = stamp(faces, (2, 1), line, lambda f, n: all(p[0] * side > widest * 0.5 for p in f) and (n[0] * side > 0.3 or max(p[0] * side for p in f) > widest))
+            front = max(z for z, _ in line); x = max(p[0] * side for f in inside for p in f if p[1] < 1.2) * side
+            # Mirrors ride along with the door they are bolted to.
+            m = [f for f in faces if side * min(f, key=lambda p: p[0] * side)[0] > widest * 0.8 and all(line[0][0] - .1 < p[2] < front + .5 and 1.1 < p[1] < 2.9 for p in f) and max(p[0] * side for p in f) > widest + .02] if k == 0 else []
+            faces = [f for f in faces if not any(f is q for q in m)]
+            parts.append(dict(f=inside + m, at=(x, 0, front), kind='slide' if k in slide else 'door', side=side, travel=(front - min(z for z, _ in line)) * .92, row=k, z=(front + min(z for z, _ in line)) / 2))
+    if gate:
+        back = lambda f, n: n[2] < -0.18 and all(p[2] < axles[1] for p in f)
+        if gate['kind'] == 'hatch':
+            inside, faces = stamp(faces, (0, 1), [(-gate['x'], gate['y0']), (gate['x'], gate['y0']), (gate['x'], gate['y1']), (-gate['x'], gate['y1'])], back); top = max((p for f in inside for p in f), key=lambda p: p[1]); parts.append(dict(f=inside, at=(0, top[1], top[2]), kind='up', side=0))
+        elif gate['kind'] == 'drop':
+            inside, faces = stamp(faces, (0, 1), [(-gate['x'], gate['y0']), (gate['x'], gate['y0']), (gate['x'], gate['y1']), (-gate['x'], gate['y1'])], back); low = min((p for f in inside for p in f), key=lambda p: p[1]); parts.append(dict(f=inside, at=(0, low[1], low[2]), kind='drop', side=0))
+        elif gate['kind'] == 'pair':
+            for side in (1, -1):
+                inside, faces = stamp(faces, (0, 1), [(0, gate['y0']), (gate['x'] * side, gate['y0']), (gate['x'] * side, gate['y1']), (0, gate['y1'])], back); parts.append(dict(f=inside, at=(gate['x'] * side, 0, min(p[2] for f in inside for p in f)), kind='leaf', side=side))
+        else:
+            top, faces = stamp(faces, (0, 2), [(-gate['x'], -9), (gate['x'], -9), (gate['x'], gate['z']), (-gate['x'], gate['z'])], lambda f, n: n[1] > 0.5 and min(p[1] for p in f) > 1.05)
+            x, y = gate['rear']; rear, faces = stamp(faces, (0, 1), [(-x, y), (x, y), (x, 3), (-x, 3)], back); hinge = max((p for f in top for p in f), key=lambda p: p[2]); parts.append(dict(f=top + rear, at=(0, hinge[1], hinge[2]), kind='up', side=0))
+    lamp = lambda q, end: [q[0], q[1], end * z_at(faces + [f for p in parts for f in p['f']], q[0], q[1], end), q[2], q[3]]
+    whole = faces + [f for p in parts for f in p['f']] + list(more)
+    OUT[name] = dict(faces=faces + list(more), parts=parts, axles=axles, r=r, half=b.half / b.r * r, track=track or b.track, wheel=wheel or b.n, skins=skins, lo=lo, hi=hi, wide=widest, head=lamp(head or c['head'], 1), tail=lamp(tail or c['tail'], -1), bar=bar, inside=cabin(b, doors, gate, whole, axles), carry=carry, cargo=hold(b, doors, whole) if gate and gate['kind'] != 'drop' else (carry['y'], carry['z0'], carry['z1']) if carry else None)
+def z_at(faces, x, y, end):
+    best = None
+    for f in faces:
+        if normal(f)[2] * end < 0.2: continue
+        for i in range(1, len(f) - 1):
+            a, b, c = f[0], f[i], f[i + 1]; d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d) < 1e-9: continue
+            u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d; v = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d
+            if u > -.02 and v > -.02 and u + v < 1.02: z = end * (a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2])); best = z if best is None else max(best, z)
+    assert best is not None, 'no bodywork behind that lamp'
+    return best
+def hold(b, doors, faces):
+    """The trunk: its floor, and where it starts and ends along the car."""
+    return .81 if b.n == 8 else .64 + min(y for _, y in doors[0]) - .42, min(p[2] for q in faces for p in q) + .25, min(z for d in doors for z, _ in d) - .35
+def cabin(b, doors, gate, faces, axles):
+    """Seats, dashboard and a floor, only drawn while something is open."""
+    f, w = [], max(abs(p[0]) for q in faces for p in q if .6 < p[1] < 1.1) - .16; z0, z1 = min(z for z, _ in doors[0]), max(z for z, _ in doors[0]); floor = min(y for _, y in doors[0]) + .04; back = min(z for d in doors for z, _ in d)
+    lift = floor - .46; f += box(-w, floor - .04, back - .25, w, floor, z1 + .1, SW['carpet']); f += box(-w, floor + .55, z1 - .18, w, floor + .92, z1 + .12, SW['dark'])  # floor, dashboard
+    for z, row in [(z0 + .35, 0)] + ([(min(z for z, _ in doors[1]) + .1, 1)] if len(doors) > 1 else []):
+        for x0, x1 in ([(-w * .85, -w * .12), (w * .12, w * .85)] if not row else [(-w * .85, w * .85)]): f += box(x0, floor, z, x1, floor + .42, z + .55, SW['seat']); f += box(x0, floor + .42, z - .12, x1, floor + 1.02 + lift * .3, z + .06, SW['seat'])
+    x = w * .48; f += [flat([(x + math.cos(a) * r0 * .2, floor + 1.0 + math.sin(a) * r0 * .2, z1 - .28 - math.sin(a) * r0 * .06) for a, r0 in ((t, 1) for t in np.arange(8) * math.pi / 4)][::-1], SW['dark'])]
+    if gate and gate['kind'] != 'drop': y, z0, z1 = hold(b, doors, faces); f += box(-w, y - .06, z0, w, y, z1 + .05, SW['carpet'])
+    return f
+
+b1, b2, b3, b4, b5, b8 = (Base(n) for n in (1, 2, 3, 4, 5, 8)); b7 = Base(7)
+finish('sedan', b2, b2.faces, PAINT[2]); finish('hatch', b3, b3.faces, PAINT[3]); finish('wagon', b1, b1.faces, PAINT[1])
+
+# Panel vans are the same van with the back windows painted over.
+vans = list(PAINT[4])
+for i in (2, 1):
+    a = SKINS[PAINT[4][i]].copy(); c = body(a, (70, 98, 100, 104)); 
+    for x0, x1 in ((59, 91), (95, 123)): a[78:98, x0:x1] = c; a[79:80, x0 + 1:x1 - 1] = c * .82; a[96:97, x0 + 1:x1 - 1] = c * .82; a[79:97, x0 + 1:x0 + 2] = c * .86; a[79:97, x1 - 2:x1 - 1] = c * .86
+    vans.append(add(f'panel{i}', a))
+finish('van', b4, b4.faces, vans)
+finish('cruiser', b5, b5.faces, PAINT[5])
+taxi = Base(5, 'Car 05/Car5_Taxi.obj'); finish('taxi', taxi, taxi.faces, [add('taxi', skin('Car 05/car5_taxi.png'))])
+cop = Base(5, 'Car 05/Car5_Police.obj'); finish('police', cop, cop.faces, [add('police', skin('Car 05/car5_police.png')), add('police_la', skin('Car 05/car5_police_la.png'))], bar=(.6, 2.16, -.28))
+finish('truck', b8, b8.faces, PAINT[8]); finish('vintage', b7, b7.faces, PAINT[7])
+
+# ---------- kitbashes ----------
+# Short two-door: the back doors come out of the big saloon, and the halves are pushed together.
+CUT0, CUT1 = -1.2, -.29; GAP = CUT1 - CUT0
+def shorten(faces): f, rest = split(faces, 2, CUT1); _, r = split(rest, 2, CUT0); return f + move(r, z=GAP)
+black5, white5, orange5 = (add(n, repaint(5, 2, 0, c)) for n, c in (('black5', (30, 30, 34)), ('white5', (206, 204, 196)), ('orange5', (196, 92, 30))))
+short = shorten(b5.faces); axle2 = [b5.axles[0], b5.axles[1] + GAP]
+low = [[np.array([*p[:1], p[1] if p[1] < 1.42 else 1.42 + (p[1] - 1.42) * .82, *p[2:]]) for p in f] for f in short]  # chopped roof
+DARK5 = px(92, 118); CHROME5 = px(50, 4)
+scoop = box(-.3, 1.36, 1.75, .3, 1.5, 2.45, px(70, 45)); spoiler = box(-1.0, 1.52, -2.72, 1.0, 1.57, -2.4, px(70, 45)) + box(-.8, 1.22, -2.62, -.72, 1.53, -2.5, px(70, 45)) + box(.72, 1.22, -2.62, .8, 1.53, -2.5, px(70, 45))
+pipes = box(-.75, .4, -2.72, -.6, .52, -2.3, CHROME5) + box(.6, .4, -2.72, .75, .52, -2.3, CHROME5)
+finish('coupe', b5, low, [PAINT[5][0], black5, orange5, PAINT[5][1], white5], axles=axle2, doors=[[(z, min(y, 1.42 + (y - 1.42) * .82) if y > 1.42 else y) for z, y in b5.c['doors'][0]]], gate=dict(kind='lid', x=.95, z=-2.06 + GAP, rear=(.95, 1.17)), more=scoop + pipes + spoiler)
+
+# Pickup: the same short car with the roof gone behind the seats and a bed let into the back.
+BACK = -.36; keep, rear = split(short, 2, BACK)
+def rail(z): return 1.44 if z > -1.15 else 1.44 - (-1.15 - z) * .1
+_, rear = split(rear, 1, 1.44); rear = [f for f in rear if not (normal(f)[1] > .5 and min(p[1] for p in f) > 1.05)]
+end = min(p[2] for f in rear for p in f if p[1] > 1.0); xs = lambda z: 1.1 if z > -1.2 else 1.1 - (-1.2 - z) * .06; P5 = px(70, 45); bed = []
+FLOOR, IN = .86, .97
+for za, zb in ((BACK, -1.15), (-1.15, end + .04)):
+    for s in (1, -1):
+        q = [(s * IN, rail(za), za), (s * xs(za), rail(za), za), (s * xs(zb), rail(zb), zb), (s * IN, rail(zb), zb)]; bed.append(flat(q[::-1] if s < 0 else q, P5))
+        q = [(s * IN, FLOOR, za), (s * IN, rail(za), za), (s * IN, rail(zb), zb), (s * IN, FLOOR, zb)]; bed.append(flat(q[::-1] if s < 0 else q, px(100, 120)))
+bed = [f if (normal(f)[1] > .3 or normal(f)[0] * f[0][0] < 0) else f[::-1] for f in bed]
+bed += [flat([(-IN, FLOOR, BACK), (-IN, FLOOR, end + .04), (IN, FLOOR, end + .04), (IN, FLOOR, BACK)], px(100, 120))]
+if normal(bed[-1])[1] < 0: bed[-1] = bed[-1][::-1]
+WIN = [px(88, 78), px(88, 93)]  # back window glass on the skin
+def wall(x0, x1, y0, y1, w0, w1, uv, z=BACK): f = flat([(-w0, y0, z), (w0, y0, z), (w1, y1, z), (-w1, y1, z)], uv); return f if normal(f)[2] < 0 else f[::-1]
+cab = [wall(0, 0, .5, 1.44, 1.12, 1.12, P5), wall(0, 0, 1.44, 2.0, 1.1, .88, P5), wall(0, 0, 1.5, 1.92, .92, .78, px(92, 88), BACK - .012)]
+finish('pickup', b5, keep + rear, [white5, PAINT[5][1], PAINT[5][0], black5], axles=axle2, doors=[b5.c['doors'][0]], gate=dict(kind='drop', x=1.0, y0=.88, y1=1.5), more=bed + cab, carry=dict(y=FLOOR, z0=end + .1, z1=BACK - .1))
+
+# Limousine: the saloon pulled apart at the pillar between its doors.
+LONG = 1.55; S0, S1 = -.36, -.24
+f, rest = split(b5.faces, 2, S1); m, r = split(rest, 2, S0)
+mid = [[np.array([p[0], p[1], S1 - (S1 - p[2]) * (LONG + S1 - S0) / (S1 - S0), p[3], p[4]]) for p in q] for q in m]; panes = []
+def side_x(y): return 1.13 if y < 1.42 else 1.13 - (y - 1.42) * .42
+for s in (1, -1):
+    for a, b_ in ((S0 - .72, S1 - .06), (S0 - LONG + .06, S0 - .84)):
+        q = flat([(s * (side_x(1.5) + .015), 1.5, b_), (s * (side_x(1.5) + .015), 1.5, a), (s * (side_x(1.88) + .015), 1.88, a), (s * (side_x(1.88) + .015), 1.88, b_)], px(92, 88)); panes.append(q if normal(q)[0] * s > 0 else q[::-1])
+finish('limo', b5, f + mid + move(r, z=-LONG), [black5, white5], axles=[b5.axles[0], b5.axles[1] - LONG], doors=[b5.c['doors'][0], [(z - LONG, y) for z, y in b5.c['doors'][1]]], gate=dict(kind='lid', x=.95, z=-2.06 - LONG, rear=(.95, 1.17)), more=panes)
+
+# Off-roader: the estate on tall springs and truck wheels, with a bull bar, steps and a loaded roof rack.
+LIFT = .34; up = move(b1.faces, y=LIFT); BK = px(47, 50); raised = [[(z, y + LIFT) for z, y in d] for d in b1.c['doors']]
+kit = box(-.95, .55, 3.02, .95, .68, 3.14, BK) + box(-.7, 1.32, 3.02, .7, 1.42, 3.12, BK) + sum((box(s * .6 - .05, .55, 3.0, s * .6 + .05, 1.42, 3.1, BK) for s in (1, -1)), []) + sum((box(min(s * 1.1, s * 1.3), .5, -.85, max(s * 1.1, s * 1.3), .58, 1.5, BK) for s in (1, -1)), [])
+kit += sum((box(s * .8 - .03, 2.46, -1.9, s * .8 + .03, 2.6, .7, BK) for s in (1, -1)), []) + sum((box(-.8, 2.54, z - .03, .8, 2.6, z + .03, BK) for z in (-1.8, -1.0, -.2, .6)), []) + box(1.12, 1.4, 1.2, 1.2, 2.45, 1.32, BK)
+spare = move([[np.array([p[1] * .5, p[0] * .5, p[2] * .5, p[3], p[4]]) for p in q[::-1]] for q in b1.wheel], y=2.72, z=-1.25)
+finish('offroad', b1, up, [PAINT[1][0], PAINT[1][2], PAINT[1][3]], doors=raised, gate=dict(kind='hatch', x=.8, y0=.72 + LIFT, y1=2.0 + LIFT), head=(.83, .92 + LIFT, .28, .28), tail=(.92, 1.0 + LIFT, .13, .3), wheel=8, r=.58, track=[1.06, 1.06], more=kit + spare)
+
+# Riot van and ice cream truck: the step van in other clothes.
+white8 = SKINS[PAINT[8][0]]; paint8 = body(white8, (10, 70, 60, 84)); riot = repaint(8, 0, 3, (34, 38, 46)); riot[98:104, 10:120] = (188, 190, 194); riot[72:76, 0:4] = (210, 24, 20); riot[72:76, 4:8] = (30, 60, 200)
+bars = box(-.95, 3.2, 1.0, -.1, 3.4, 1.35, px(1, 73)) + box(.1, 3.2, 1.0, .95, 3.4, 1.35, px(6, 73)) + box(-.1, 3.2, 1.02, .1, 3.36, 1.33, px(120, 101)) + box(-1.2, .5, 3.1, 1.2, .95, 3.24, px(55, 40))
+finish('riot', b8, b8.faces, [add('riot', riot)], more=bars, bar=(.55, 3.31, 1.18))
+ice = white8.copy(); lum = white8.mean(2) / paint8.mean(); top = np.array([246, 238, 222.]); pink = np.array([236, 142, 160.])
+for y in range(76, 126):
+    for x in range(9, 76):
+        if lum[y, x] > .6 and np.ptp(white8[y, x]) < 12: ice[y, x] = np.clip((pink if y > 104 or (y < 82 and (x // 5) % 2) else top) * lum[y, x], 0, 255)
+ice[84:98, 26:58] = (58, 44, 44); ice[84:86, 26:58] = (240, 240, 236); ice[96:98, 24:60] = (150, 104, 66)
+for x, c in ((32, (250, 236, 200)), (39, (236, 130, 150)), (46, (140, 92, 60)), (52, (150, 214, 190))): ice[88:92, x:x + 4] = c; ice[92:96, x + 1:x + 3] = (212, 160, 92)
+ice[72:76, 0:4] = (212, 160, 92); ice[72:76, 4:8] = (250, 214, 222)
+def ring(y0, r0, y1, r1, uv, z=-.9, n=8): return [flat([(math.sin(a) * r0, y0, z + math.cos(a) * r0), (math.sin(b_) * r0, y0, z + math.cos(b_) * r0), (math.sin(b_) * r1, y1, z + math.cos(b_) * r1), (math.sin(a) * r1, y1, z + math.cos(a) * r1)], uv) for a, b_ in ((i * 2 * math.pi / n, (i + 1) * 2 * math.pi / n) for i in range(n))]
+cone = ring(3.15, .06, 3.9, .38, px(1, 73)) + ring(3.9, .46, 4.15, .46, px(6, 73)) + ring(4.15, .46, 4.45, .28, px(6, 73)) + ring(4.45, .28, 4.65, .03, px(6, 73))
+finish('icecream', b8, b8.faces, [add('icecream', ice)], more=cone)
+
+# A stripped shell, for the kerb.
+shell = [f for part in load('Car 06/Car6.obj') for f in part]; add('wreck', skin('Car 06/car6.png')); lo, hi = bounds(shell)
+OUT['wreck'] = dict(faces=shell, parts=[], axles=[1.9, -1.8], r=.46, half=.14, track=[1, 1], wheel=0, skins=[LAYER['wreck']], lo=lo, hi=hi, wide=hi[0], head=[0] * 5, tail=[0] * 5, bar=None, inside=[], carry=None)
+
+# ---------- packing ----------
+blob, meta = bytearray(), {}
+def pack(faces, at=(0, 0, 0)):
+    """Position in 1/8 mm... kept in 1/2000 m, texture place in 1/65535, and light baked from the way a face points. The game faces -z."""
+    seen, vert, idx = {}, [], []
+    for f in faces:
+        n = normal(f); light = 1 if n[1] > .5 else .9 + .1 * n[1] if n[1] > -.4 else .55; light -= .06 * abs(n[2]) if abs(n[1]) < .5 else 0; ids = []
+        for p in f:
+            q = (round(-(p[0] - at[0]) * K * 2000), round((p[1] - at[1]) * K * 2000), round(-(p[2] - at[2]) * K * 2000), min(65535, max(0, round(p[3] * 65535))), min(65535, max(0, round(p[4] * 65535))), round(light * 255)); ids.append(seen.setdefault(q, len(seen)))
+        for i in range(1, len(ids) - 1):
+            if len({ids[0], ids[i], ids[i + 1]}) == 3: idx += [ids[0], ids[i], ids[i + 1]]
+    V = np.array(list(seen), np.int64).reshape(-1, 6); start = len(blob)
+    # Column by column, each as the step from the one before: it squeezes far better.
+    for c in range(5): blob.extend(np.diff(V[:, c], prepend=0).astype('<i4').astype('<i2').tobytes())
+    blob.extend(V[:, 5].astype(np.uint8).tobytes()); 
+    if len(blob) % 2: blob.append(0)
+    blob.extend(np.diff(np.array(idx), prepend=0).astype('<i2').tobytes())
+    return [start, len(V), len(idx)]
+m = lambda v: round(float(v) * K, 3)
+for name, o in OUT.items():
+    lo, hi = o['lo'], o['hi']; zc = (lo[2] + hi[2]) / 2 if name in ('limo', 'coupe', 'pickup') else 0; at = (0, 0, zc)
+    whole = o['faces'] + [f for p in o['parts'] for f in p['f']]
+    meta[name] = dict(body=pack(o['faces'], at), inside=pack(o['inside'], at) if o['inside'] else None, skins=o['skins'], wheel=o['wheel'],
+        len=m(hi[2] - lo[2]), wide=m(o['wide'] * 2), tall=m(bounds(whole)[1][1]), front=m(o['axles'][0] - zc), back=m(-(o['axles'][1] - zc)), r=m(o['r']), track=[m(t) for t in o['track']], thick=round(o['half'] / o['r'], 3),
+        head=[m(o['head'][0]), m(o['head'][1]), m(-(o['head'][2] - zc)), m(o['head'][3]), m(o['head'][4])], tail=[m(o['tail'][0]), m(o['tail'][1]), m(-(o['tail'][2] - zc)), m(o['tail'][3]), m(o['tail'][4])],
+        bar=[m(o['bar'][0]), m(o['bar'][1]), m(-(o['bar'][2] - zc))] if o['bar'] else None, rear=m(-(lo[2] - zc)), bed=bool(o['carry']), cargo=[m(o['cargo'][0]), m(-(o['cargo'][2] - zc)), m(-(o['cargo'][1] - zc))] if o.get('cargo') else None,
+        parts=[dict(mesh=pack(p['f'], p['at']), at=[m(-p['at'][0]), m(p['at'][1]), m(-(p['at'][2] - zc))], kind=p['kind'], side=-p['side'], **({'travel': m(p['travel']), 'row': p['row'], 'z': m(-(p['z'] - zc))} if 'travel' in p else {})) for p in o['parts']])
+    print(f"{name:9} {(meta[name]['body'][2] + sum(p['mesh'][2] for p in meta[name]['parts'])) // 3:4} triangles, {meta[name]['len']:.2f} x {meta[name]['wide']:.2f} x {meta[name]['tall']:.2f} m, axles {meta[name]['front']} {meta[name]['back']}, wheel {meta[name]['r']}, parts {[(p['kind'], p['mesh'][2] // 3) for p in meta[name]['parts']]}")
+wheels = {n: pack([[np.array([p[0] / K, p[1] / K, p[2] / K, p[3], p[4]]) for p in f] for f in w]) for n, w in WHEEL.items()}
+crate = [[np.array([*p[:3], (0.5 + 62 * u) / 128, (64.5 + 62 * v) / 128]) for p, (u, v) in zip(f, ((0, 1), (1, 1), (1, 0), (0, 0)))] for f in box(-.3, 0, -.3, .3, .5, .3, (0, 0))]
+
+TYPES = '''/** Where a mesh starts in the data, how many corners it has and how many indices. */
+type Mesh = [number, number, number];
+type Spot = [number, number, number];
+/** A door, tailgate or lid. It turns about `at`, or slides back by `travel` metres. */
+export interface Part { mesh: Mesh; at: Spot; kind: 'door' | 'slide' | 'up' | 'drop' | 'leaf'; /** -1 on the left. */ side: number; travel?: number; /** 0 for the front doors. */ row?: number; /** Its middle along the car. */ z?: number }
+export interface Kind {
+  body: Mesh; inside: Mesh | null; skins: number[]; wheel: number; len: number; wide: number; tall: number; front: number; back: number; r: number; /** How far out the wheels sit, front and back. */ track: [number, number]; thick: number;
+  /** Side, height, end, width and height of the lamps. */ head: number[]; tail: number[]; /** Police lights. */ bar: Spot | null; rear: number; /** The cargo space is an open bed. */ bed: boolean; /** Floor, front and back of the cargo space. */ cargo: Spot | null; parts: Part[];
+}
+interface Meta { kinds: Record<string, Kind>; wheels: Record<string, Mesh>; crate: Mesh; /** Which picture and which palette each skin uses. */ layers: [number, number][]; pictures: number; palettes: number }
+'''
+# Skins that share a drawing are kept as one picture of palette numbers and a palette each, so a new colour costs 144 bytes.
+def squeeze(layers, k=48):
+    A = np.concatenate([SKINS[l].reshape(-1, 3) for l in layers], 1).astype(np.float32); P, count = np.unique(A, axis=0, return_counts=True); rng = np.random.default_rng(1)
+    if len(P) > k:
+        C = P[[count.argmax()]]; d = ((P - C[0]) ** 2).sum(1)
+        for _ in range(k - 1): C = np.concatenate([C, P[[(d * np.sqrt(count)).argmax()]]]); d = np.minimum(d, ((P - C[-1]) ** 2).sum(1))
+        for _ in range(12):
+            near = ((P[:, None] - C[None]) ** 2).sum(2).argmin(1)
+            for c in range(k):
+                if (near == c).any(): C[c] = np.average(P[near == c], 0, count[near == c])
+    else: C = P
+    C = C[np.argsort(C[:, :3].sum(1))]; at = np.concatenate([((A[i:i + 4096, None] - C[None]) ** 2).sum(2).argmin(1) for i in range(0, len(A), 4096)]); pal = np.zeros((k, C.shape[1]), np.uint8); pal[:len(C)] = np.round(C)
+    for n, l in enumerate(layers): SKINS[l] = pal[at, n * 3:n * 3 + 3].reshape(128, 128, 3)
+    return at.astype(np.uint8).tobytes(), [pal[:, n * 3:n * 3 + 3].tobytes() for n in range(len(layers))]
+groups = [[LAYER['extra']], PAINT[1], PAINT[2], PAINT[3], PAINT[4], *[[v] for v in vans if v not in PAINT[4]], [*PAINT[5], black5, white5, orange5], *[[LAYER[n]] for n in ('taxi', 'police', 'police_la')], PAINT[7],
+          [PAINT[8][0], PAINT[8][1], PAINT[8][3]], [PAINT[8][2]], [LAYER['riot']], [LAYER['icecream']], [LAYER['wreck']]]
+assert sorted(sum(groups, [])) == list(range(len(SKINS)))
+pal_at, pics, pals = [0] * len(SKINS), b'', b''
+for g, layers in enumerate(groups):
+    pic, own = squeeze(layers); pics += pic
+    for l, q in zip(layers, own): pal_at[l] = [g, len(pals)]; pals += q
+skins_at = len(blob); blob.extend(pics + pals)
+meta_all = dict(kinds=meta, wheels=wheels, crate=pack(crate), layers=pal_at, pictures=skins_at, palettes=skins_at + len(pics))
+z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(bytes(blob)) + z.flush()
+with open(os.path.join(HERE, '../src/render/carData.ts'), 'w') as out:
+    out.write('// Made by tools/build-cars.py from PSX Style Cars by GGBot (CC0, https://ggbot.itch.io/psx-style-cars). Do not edit by hand.\n')
+    out.write(TYPES + f'export const META: Meta = {json.dumps(meta_all, separators=(",", ":"))};\n/** Every shape and skin, deflated. */\nexport const DATA = \'{base64.b64encode(shapes).decode()}\';\n')
+print(len(SKINS), 'skins;', len(blob), '->', len(shapes), 'bytes; file', os.path.getsize(os.path.join(HERE, '../src/render/carData.ts')))
+Image.fromarray(np.concatenate([np.concatenate(SKINS[i:i + 8] + [np.zeros((128, 128, 3), np.uint8)] * (8 - len(SKINS[i:i + 8])), 1) for i in range(0, len(SKINS), 8)])).save('/tmp/w/skins.png') if os.path.isdir('/tmp/w') else None
