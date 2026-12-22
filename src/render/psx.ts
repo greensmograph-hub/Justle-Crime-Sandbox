@@ -11,6 +11,8 @@ export const uniforms = {
   uNight: { value: 0 },
   /** x0, z0, x1, z1 of the building the player is in, and of its stairwell. Ground and roof are cut away there. */
   uLot: { value: new THREE.Vector4(0, 0, -1, -1) }, uShaft: { value: new THREE.Vector4(0, 0, -1, -1) },
+  /** The slanted wall of a corner building: x, z and distance. Ground on the far side of it stays. */
+  uSlant: { value: new THREE.Vector3(0, 0, 1) },
 };
 const SNAP = /* glsl */ `
   vec4 snapped(vec4 p) { if (p.w > 0.0) { p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; } return p; }`;
@@ -39,11 +41,11 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uTex; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; uniform float uNight; uniform vec4 uLot; uniform vec4 uShaft;
+      uniform sampler2DArray uTex; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; uniform float uNight; uniform vec4 uLot; uniform vec4 uShaft; uniform vec3 uSlant;
       in vec2 vUv; in vec3 vCol; in float vGlow; in float vDist; flat in float vLayer; flat in float vCut; in vec2 vGround;
       out vec4 frag;
       void main() {
-        if (vCut > 1.5 && vCut < 3.5) { vec4 r = vCut > 2.5 ? uShaft : uLot; if (all(greaterThan(vGround, r.xy)) && all(lessThan(vGround, r.zw))) discard; }
+        if (vCut > 1.5 && vCut < 3.5) { vec4 r = vCut > 2.5 ? uShaft : uLot; if (all(greaterThan(vGround, r.xy)) && all(lessThan(vGround, r.zw)) && dot(vGround, uSlant.xy) < uSlant.z) discard; }
         vec4 t = texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
         if (vCut > 3.5) { // leaves or wire, with nothing between them
           vec2 d = mod(floor(gl_FragCoord.xy), 2.0); if (t.a < (vCut > 4.5 ? 0.15 + 0.2 * d.x + 0.4 * abs(d.x - d.y) : 0.5)) discard; t.a = 1.0;

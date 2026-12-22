@@ -21,7 +21,7 @@ const BASE = [
   'white', 'asphalt', 'sidewalk', 'grass', 'brick', 'brickWin', 'panel', 'panelWin', 'tower', 'siding', 'sidingWin', 'metal', 'metalWin',
   'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'cloth', 'bed', 'crate', 'line', 'paving',
   'fabric', 'grain', 'carton', 'steel', 'bark', 'keys', 'dumpster', 'drumRust', 'kit', 'trees0', 'trees1', 'trees2', 'trees3', 'trees4', 'mesh',
-  'pale', 'paleWin', 'tripleWin', 'loftWin', 'gridWin', 'painted', 'paintedWin', 'shingle', 'rollup', 'garage', 'front0', 'front1', 'front2', 'front3', 'front4', 'front5', 'front6', 'front7',
+  'pale', 'paleWin', 'tripleWin', 'loftWin', 'gridWin', 'painted', 'paintedWin', 'shingle', 'rollup', 'garage',
 ] as const;
 const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES, ...TRADE_TILES };
 export type Layer = (typeof BASE)[number] | keyof typeof EXTRA;

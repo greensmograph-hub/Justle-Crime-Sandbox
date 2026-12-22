@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRADES, LockRules, TRIES } from '../src/game/lockpick';
 import { storefront } from '../src/render/storefront';
-import { PASSAGE, WALL, generateCity, lotFrame, type Lot } from '../src/world/city';
+import { generateCity, shopSpan, type Lot } from '../src/world/city';
 import { shopDoor } from '../src/world/fixtures';
 import { lockOn, planOf, wayThrough } from '../src/world/interior';
 
@@ -13,7 +13,7 @@ describe('shop fronts', () => {
       let here = 0;
       for (const l of c.lots) {
         if (!l.biz) continue;
-        const W = lotFrame(l).w - WALL - PASSAGE, d = shopDoor(l), door = d.u - PASSAGE, solid: [number, number][] = []; let tris = d.pair ? 150 : 75;
+        const [from, to] = shopSpan(l), W = to - from, d = shopDoor(l), door = d.u - from, solid: [number, number][] = []; let tris = d.pair ? 150 : 75;
         storefront(l, {
           slab: (u0, y0, u1, y1, v0, v1, _o, _i, e) => { tris += 4 + e.length * 2; if (u1 <= u0 || y1 <= y0 || v1 <= v0 || u0 < -0.15 || u1 > W + 0.15) bad.push(`${c.seed}/${l.id} ${l.biz} slab ${[u0, y0, u1, y1]}`); },
           glass: () => { here++; tris += 2; }, solid: (u0, y0, u1) => { if (y0 < 0.1) solid.push([u0, u1]); },

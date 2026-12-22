@@ -2,7 +2,7 @@ import type { Rng } from '../core/rng';
 import type { MeshBuilder, Paint } from '../render/mesh';
 import { picture } from '../render/models';
 import { Shape } from '../render/shape';
-import type { lotFrame } from '../world/city';
+import { SIDE, WALL, depthAt, fromCore, within, type Slant, type lotFrame } from '../world/city';
 import { clearance, hits, type Level, type Opening, type Plan, type Rect, type Room } from '../world/interior';
 
 export type Side = 'front' | 'back' | 'left' | 'right';
@@ -35,12 +35,14 @@ export class Kit {
   readonly w: number; readonly d: number; people: PersonSpot[] = [];
   /** How brightly the room is lit, 0 to 1. Use it as the glow of every paint. */
   glow = 0.9;
-  private taken: Rect[] = [];
+  private taken: Rect[] = []; private slant?: Slant;
   /** Once the floor's mesh has this many triangles, what follows is drawn more simply. */
   limit = Infinity;
   constructor(readonly room: Room, readonly level: Level, readonly plan: Plan, readonly rng: Rng, private m: MeshBuilder, private f: ReturnType<typeof lotFrame>, private solid: BoxSink, /** The glass in this floor's outer walls, in lot metres. v0 is 0 for the front wall and 1 for the back. */ readonly windows: Rect[], /** The player owns it: fittings only, no movable furniture. */ readonly bare: boolean) {
-    this.w = room.u1 - room.u0; this.d = room.v1 - room.v0;
-    for (const o of level.openings) { const c = clearance(o, o.type ? 0.95 : 0.4); if (hits(c, room)) this.taken.push(c); }
+    this.slant = plan.lot.slant; this.w = room.u1 - room.u0; this.d = room.v1 - room.v0;
+    for (const o of level.openings) { const c = clearance(o, o.type ? 0.95 : 0.4); if (!o.type && this.slant && o.along === 'v') { c.u0 -= 0.6; c.u1 += 0.6; } if (hits(c, room)) this.taken.push(c); }
+    // Corner buildings are tight round the stairs: the hall stays empty, and the big rooms keep an aisle along the wall between their doors.
+    if (this.slant) { if (room.kind === 'corridor') this.taken.push(room); else { const u = fromCore(plan.lot, SIDE, SIDE + 0.95); if (room.u0 < u[1] && room.u1 > u[0]) this.taken.push({ u0: u[0], u1: u[1], v0: 0, v1: depthAt(plan.lot, u[0] < room.u0 + 0.1 ? u[0] : u[1], WALL + 0.8) }); } }
   }
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
@@ -68,6 +70,7 @@ export class Kit {
     if (u0 < -0.001 || v0 < -0.001 || u1 > this.w + 0.001 || v1 > this.d + 0.001) return false;
     // This runs thousands of times a floor, so it stays free of closures and allocation.
     const a = this.room.u0, b = this.room.v0, list = this.taken; u0 += a; u1 += a; v0 += b; v1 += b;
+    const s = this.slant; if (s && s.a * (s.a > 0 ? u1 : u0) + s.b * v1 > s.c - WALL) return false;
     for (let i = 0; i < list.length; i++) { const t = list[i]; if (t.u0 < u1 && t.u1 > u0 && t.v0 < v1 && t.v1 > v0) return false; }
     return true;
   }
@@ -115,7 +118,7 @@ export class Kit {
       const len = s === 'front' || s === 'back' ? this.w : this.d;
       for (let k = 0; k < 6; k++) {
         const a = 0.1 + this.rng.next() * (len - w - 0.2), r = this.strip(s, a, 0, a + w, 0.04);
-        if (a < 0.1 || this.taken.some(t => hits(t, { u0: r.u0 + this.room.u0, u1: r.u1 + this.room.u0, v0: r.v0 + this.room.v0, v1: r.v1 + this.room.v0 })) || this.glazed(s, a, w)) continue;
+        if (a < 0.1 || (this.slant && !this.free(r.u0, r.v0, r.u1, r.v1)) || this.taken.some(t => hits(t, { u0: r.u0 + this.room.u0, u1: r.u1 + this.room.u0, v0: r.v0 + this.room.v0, v1: r.v1 + this.room.v0 })) || this.glazed(s, a, w)) continue;
         const f = this.frame(s, a, 0, w, 0.04); if (frame) picture(f.art, 0, y0, w, y1 - y0, frame, p); else f.face(0, y0, w, y1, 0.03, p); return true;
       }
     }
@@ -123,6 +126,8 @@ export class Kit {
   }
   /** A lit panel on the ceiling. Two triangles. */
   lamp(u = this.w / 2, v = this.d / 2, w = 0.5, d = 0.5, color = 0xfff4dc) {
+    // In a corner building, a light that would hang past the slanted wall moves in toward the stairs.
+    if (this.slant) { const l = this.plan.lot, r = this.room, in0 = this.slant.a > 0 ? 0 : this.w; for (let i = 0; i < 12 && !(within(l, r.u0 + u - w / 2, r.v0 + v + d / 2, WALL) && within(l, r.u0 + u + w / 2, r.v0 + v + d / 2, WALL)); i++) { u += (in0 - u) * 0.15; v *= 0.85; } }
     const { f, room: r } = this, [x, z] = f.at(r.u0 + u - w / 2, r.v0 + v + d / 2);
     this.m.quad([x, this.level.y + this.ceil - 0.03, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
   }

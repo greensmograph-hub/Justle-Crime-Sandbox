@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { CURB, FLOOR, GROUND_FLOOR, PASSAGE, WALL, entryU, hasLobby, lotFrame, lotHeight, lotOf, shopCentre, shopDepth, skeleton, type City, type Lot } from './city';
+import { CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, shopCentre, shopDepth, skeleton, tipRoom, type City, type Lot } from './city';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -32,7 +32,7 @@ export const levelAt = (y: number) => (y < -0.6 ? -1 : y < 2.9 ? 0 : Math.floor(
 const cache = new WeakMap<City, Map<number, Plan>>();
 export function planOf(city: City, lotId: number): Plan {
   let m = cache.get(city); if (!m) cache.set(city, (m = new Map()));
-  let p = m.get(lotId); if (!p) m.set(lotId, (p = plan(city, city.lots[lotId])));
+  let p = m.get(lotId); if (!p) m.set(lotId, (p = city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId])));
   return p;
 }
 export const unitOf = (city: City, place: number): Unit | undefined => planOf(city, lotOf(place)).units.get(place);
@@ -46,7 +46,7 @@ const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
 /** Whether a rectangle of floor in a place is clear of walls, counters, built-in fittings and doorways. */
 export function floorFree(city: City, place: number, r: Rect): boolean {
   const p = planOf(city, lotOf(place)), level = p.levels.find(l => l.n === placeLevel(city, place))!, room = level.rooms.find(q => q.place === place && r.u0 > q.u0 + 0.02 && r.u1 < q.u1 - 0.02 && r.v0 > q.v0 + 0.02 && r.v1 < q.v1 - 0.02);
-  if (!room || FITTED.includes(room.kind)) return false;
+  if (!room || FITTED.includes(room.kind) || !within(p.lot, r.u0, r.v1, WALL + 0.05) || !within(p.lot, r.u1, r.v1, WALL + 0.05)) return false;
   if (room.kind === 'shop' && (r.v0 < 0.7 || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
   return level.openings.every(o => !o.type || !hits(clearance(o), r));
 }
@@ -55,6 +55,12 @@ export const hits = (a: Rect, b: Rect) => a.u0 < b.u1 && a.u1 > b.u0 && a.v0 < b
 export function clearance(o: Opening, deep = 0.85): Rect {
   const h = o.w / 2, s = o.type ? deep : 0.35;
   return o.along === 'u' ? { u0: o.u - h, u1: o.u + h, v0: o.v - s, v1: o.v + s } : { u0: o.u - s, u1: o.u + s, v0: o.v - h, v1: o.v + h };
+}
+
+/** Where the lift is: a point on its doors, the way they face, and where it lets you out. */
+export function liftOf(l: Lot) {
+  const k = skeleton(l); if (!l.slant) return { u: 3.61, v: k.c1, du: 0, dv: -1, outU: 3.6, outV: k.c1 - 0.6 };
+  const left = !k.u, u = left ? WALL : k.u + 2.75, s = left ? 1 : -1; return { u, v: 1.06, du: s, dv: 0, outU: u + s * 0.6, outV: 1.06 };
 }
 
 function plan(city: City, l: Lot): Plan {
@@ -142,9 +148,62 @@ function plan(city: City, l: Lot): Plan {
   level = { n: l.floors, y: lotHeight(l), ceil: 2.4, rooms: [], openings: [] }; p.levels.push(level);
   room('hut', WALL, k.s0, 2.75, k.back); door('roof', 1.55, k.s0 - 0.06, 'u', 1.05);
 
+  name(p); return p;
+}
+function name(p: Plan) {
   const letter = new Map<number, number>();
   for (const u of p.units.values()) { const i = letter.get(u.level) ?? 0; letter.set(u.level, i + 1); u.name = `${u.level < 0 ? 'B' : u.level + 1}${String.fromCharCode(65 + i)}`; }
-  return p;
+}
+
+/**
+ * A building on a sharp corner. The street door opens on a small hall with the stairs right behind it, and one place takes
+ * up the rest of each floor: a big room out to the tip, and two small ones behind the stairs. Rooms are planned as
+ * rectangles that run past the slanted wall, and everything that uses them stops at the wall.
+ */
+function slanted(city: City, l: Lot): Plan {
+  const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), style = styleOf(city, l), k = skeleton(l), c = k.u;
+  const use: Use = style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.4) ? 'lofts' : 'homes';
+  const p: Plan = { lot: l, use, levels: [], units: new Map(), basement: true, lift: l.floors >= 5, low: -1 };
+  let level!: Level, units = 0;
+  const room = (kind: RoomKind, t0: number, v0: number, t1: number, v1: number, place = -1): Room => { const [u0, u1] = fromCore(l, t0, t1), r = { kind, u0, v0, u1, v1, place }; level.rooms.push(r); return r; };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', w = 0.95, place = -1) => { level.openings.push({ u, v, along, w, h: type ? DOOR_H : OPEN, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
+  const at = (t: number) => fromCore(l, t, t)[0], deep = (t: number) => depthAt(l, at(t), WALL), behind = k.back + 0.12, tip = reachOf(l, WALL + 0.4);
+  const open = (n: number, ceil: number) => {
+    level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level);
+    level.rooms.push({ kind: 'stairs', u0: c + WALL, v0: k.s0, u1: c + 2.75, v1: k.back, place: -1 }, { kind: 'corridor', u0: c + WALL, v0: k.c0, u1: c + 2.75, v1: k.c1, place: -1 }); door(null, c + 1.55, k.s0 - 0.06, 'u', 2.4);
+  };
+  /** The big room, and what fits behind the stairs. */
+  const fill = (main: RoomKind, place: number, extra: RoomKind[], type: DoorType, v0 = WALL) => {
+    const back = Math.min(deep(SIDE), lotFrame(l).d - WALL), big = room(main, SIDE, v0, tip, back, place), end = Math.min(deep(WALL), lotFrame(l).d - WALL);
+    if (type !== 'staff' || v0 === WALL) door(type, at(2.81), (WALL + k.c1) / 2, 'v', type === 'unit' ? 1.05 : 0.95, place);
+    // How far down the shared wall there is room to walk through.
+    const edge = deep(3.3) - 0.3; let v = behind;
+    for (const kind of extra) {
+      const last = kind === extra[extra.length - 1], v1 = last ? end : Math.min(end, v + 2); if (v1 - v < 1.5 || edge - v < 1.15) break;
+      room(kind, WALL, v, 2.75, v1, place); const top = Math.min(v1, edge); door(kind === 'bath' ? 'inner' : null, at(2.81), kind === 'bath' ? v + 0.6 : (v + top) / 2, 'v', kind === 'bath' ? 0.8 : top - v); v = v1 + 0.12;
+    }
+    return big;
+  };
+  const unit = (kind: UnitKind, place = 0) => { const id = place || l.id + 1000 * ++units; p.units.set(id, { place: id, kind, level: level.n, name: '' }); return id; };
+
+  open(-1, 2.7); fill('boiler', -1, ['electrical'], 'staff');
+  open(0, l.biz ? 2.75 : 3.1); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  if (l.biz) {
+    // The shop is square, and its stockroom wraps around behind it and into the tip.
+    const [a, b] = shopSpan(l), wide = b - a, D = TIP_SHOP; level.rooms.push({ kind: 'shop', u0: a, v0: 0, u1: b, v1: D, place: l.id }); door(null, (a + b) / 2, 0, 'u', wide); door('staff', b - 0.9, D + 0.06, 'u');
+    room('passage', SIDE, WALL, SHOP_SIDE - 0.12, D); door(null, at(2.81), (WALL + k.c1) / 2, 'v', 1.1); door('staff', at((SIDE + SHOP_SIDE - 0.12) / 2), D + 0.06, 'u');
+    fill('stock', l.id, ['stock'], 'staff', D + 0.12);
+    const more = tipRoom(l); if (more) { room('stock', more[0], WALL, tip, D, l.id); const [u0, u1] = fromCore(l, ...more); door(null, (u0 + u1) / 2, D + 0.06, 'u', u1 - u0); }
+  } else if (use === 'lofts') fill('warehouse', unit('warehouse', l.id), ['warehouse'], 'unit');
+  else fill(tip > 10 ? 'loft' : 'studio', unit(tip > 10 ? 'loft' : 'studio', l.id), ['bath', 'bedroom'], 'unit');
+  for (let n = 1; n < l.floors; n++) {
+    open(n, 2.9); const top = n === l.floors - 1 && n > 1, big = tip > 10;
+    if (use === 'offices' && !(top && rng.chance(0.5))) fill(top ? 'executive' : 'office', unit('office'), ['breakroom'], 'unit');
+    else { const kind: UnitKind = !big ? 'studio' : top && style === 'downtown' ? 'penthouse' : 'loft'; fill(kind as RoomKind, unit(kind), ['bath', 'bedroom'], 'unit'); }
+  }
+  level = { n: l.floors, y: lotHeight(l), ceil: 2.4, rooms: [], openings: [] }; p.levels.push(level);
+  level.rooms.push({ kind: 'hut', u0: c + WALL, v0: k.s0, u1: c + 2.75, v1: k.back, place: -1 }); door('roof', c + 1.55, k.s0 - 0.06, 'u', 1.05);
+  name(p); return p;
 }
 
 // ---------- locks and ways through ----------

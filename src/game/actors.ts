@@ -215,6 +215,18 @@ export class Crowd {
     const q = wayThrough(g.city, lot, n, uv(from), uv(to), shut); if (!q) return null;
     const [x, z] = f.at(q.u, q.v); return { x, z };
   }
+  /** Where to go first when a counter or a table stands between somebody and the way out of a room. Searches the floor close around them. */
+  private round(a: Actor, to: { x: number; z: number }) {
+    const N = 25, S = 0.4, mid = N >> 1, from = new Int16Array(N * N).fill(-1), at = (i: number) => ({ x: a.x + ((i % N) - mid) * S, z: a.z + (Math.floor(i / N) - mid) * S }), start = mid * N + mid, todo = [start]; from[start] = start;
+    for (let k = 0; k < todo.length; k++) {
+      const c = todo[k], p = at(c);
+      if (dist2(p.x, p.z, to.x, to.z) < 6.5 && this.paths.open(p, to, a.y)) { // back along the way there, to the last spot in plain reach
+        let n = c; while (n !== start && from[n] !== start && !this.paths.open(a, at(n), a.y)) n = from[n]; return n === start ? null : at(n);
+      }
+      for (const n of [c % N ? c - 1 : -1, c % N < N - 1 ? c + 1 : -1, c - N, c + N]) if (n >= 0 && n < N * N && from[n] === -1) { const q = at(n); if (this.g.walls.resolve(q, 0.29, a.y)) from[n] = -2; else { from[n] = c; todo.push(n); } }
+    }
+    return null;
+  }
   /** Whether a body, and not only a look, fits along a straight line. Only matters close by, around door frames. */
   private fits(a: Actor, x: number, z: number) {
     const dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz); if (d < 0.8 || d > 12) return true;
@@ -231,7 +243,7 @@ export class Crowd {
       if (around) a.via = { ...around, t: 1.5 };
       else if (!g.walls.clear(a.x, a.z, x, z, a.y, 'gate') || !this.fits(a, x, z)) {
         const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), to = { x, z };
-        if (own) { const q = this.door(own.building, a.y, a, room?.building === own.building ? to : null); if (q) a.via = { ...q, t: 1.2 }; }
+        if (own) { const q = this.door(own.building, a.y, a, room?.building === own.building ? to : null); const n = q ?? to; a.via = { ...(this.paths.open(a, n, a.y) ? n : this.round(a, n) ?? n), t: 1.2 }; }
         else {
           const out = (room && this.door(room.building, a.y, null, to)) ?? to, near = dist2(a.x, a.z, out.x, out.z);
           // At the door, or in the doorway already: go through it.
@@ -253,7 +265,7 @@ export class Crowd {
     if ((a.climb += dt) < 4 + Math.abs(a.y - p.y) * 0.5 || a.swing > 1) return;
     a.climb = 0;
     if (!b) { if (a.floor !== null) { const q = lotPoint(g.city.lots[g.roomAt(a.x, a.z, a.y)?.building ?? 0], -1); if (dist2(q.x, q.z, a.x, a.z) < 900) { a.x = q.x; a.z = q.z; } a.floor = null; } return; }
-    const l = b.plan.lot, k = skeleton(l), [x, z] = lotFrame(l).at(1.5, k.c1 - 0.5), level = b.plan.levels.find(v => Math.abs(v.y - p.y) < 1); if (!level) return;
+    const l = b.plan.lot, k = skeleton(l), [x, z] = lotFrame(l).at(k.u + 1.5, k.c1 - 0.5), level = b.plan.levels.find(v => Math.abs(v.y - p.y) < 1); if (!level) return;
     a.x = x; a.z = z; a.floor = level.n ? level.y : null; a.via = null; g.sfx('step');
   }
   private fight(a: Actor, d: number, dt: number): boolean {

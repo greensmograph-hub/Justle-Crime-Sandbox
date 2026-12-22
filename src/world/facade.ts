@@ -1,5 +1,5 @@
 import type { Layer } from '../render/textures';
-import { FLOOR, GROUND_FLOOR, PASSAGE, WALL, hasLobby, lotFrame, type City, type Lot } from './city';
+import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, clip, fromCore, hasLobby, lotFrame, reachOf, tipRoom, type City, type Lot } from './city';
 
 /** Wall and window textures for each district, by building style. */
 export const FACADE: Record<string, [Layer, Layer][]> = {
@@ -40,6 +40,9 @@ function panes(tex: Layer, u0: number, u1: number, reps: number, y0: number, y1:
 }
 /** Stretches of windowed wall beside the street door on ground floors that are not shops. */
 export function groundWalls(l: Lot): { u0: number; u1: number; reps: number }[] {
+  if (l.slant) { // the shop, if there is one, is at the square end, and its stockroom looks out of the tip
+    const t0 = l.biz ? tipRoom(l)?.[0] ?? 99 : SIDE, [u0, u1] = fromCore(l, t0, reachOf(l, WALL + 0.4)); return u1 - u0 < 1.2 ? [] : [{ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }];
+  }
   if (l.biz) return [];
   const { w } = lotFrame(l), runs = hasLobby(l) ? [[WALL, w / 2 - 0.6], [w / 2 + 0.6, w - WALL]] : [[PASSAGE, w - WALL]];
   return runs.map(([u0, u1]) => ({ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }));
@@ -52,4 +55,15 @@ export function windowsOf(city: City, l: Lot, level: number, back: boolean): Pan
   if (level < 0 || level >= l.floors) return [];
   const y = GROUND_FLOOR + (level - 1) * FLOOR;
   return panes(tex, 0, w, baysOf(l), y, y + FLOOR);
+}
+
+/** The slanted wall of a corner building, as seen from the avenue: it starts at (u, v), runs `len` metres along (du, dv), and has this many windows a floor. */
+export function slantOf(l: Lot) {
+  const { a, b, c } = l.slant!, { w, d } = lotFrame(l), on = clip([[0, 0], [w, 0], [w, d], [0, d]], -a, -b, -c).filter(([u, v]) => Math.abs(a * u + b * v - c) < 0.01).sort((p, q) => q[0] - p[0]);
+  const [p, q] = [on[0], on[on.length - 1]], len = Math.hypot(q[0] - p[0], q[1] - p[1]); return { u: p[0], v: p[1], du: -b, dv: a, len, bays: Math.max(1, Math.round(len / 3.4)) };
+}
+/** The glass in the slanted wall on one floor. u0 and u1 are metres along the wall. */
+export function slantPanes(city: City, l: Lot, level: number): Pane[] {
+  if (level < 0 || level >= l.floors) return [];
+  const { len, bays } = slantOf(l), y = GROUND_FLOOR + (level - 1) * FLOOR; return panes(facadeOf(city, l)[1], 0, len, bays, level ? y : 0, level ? y + FLOOR : GROUND_TOP);
 }

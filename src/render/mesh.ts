@@ -45,6 +45,23 @@ export class MeshBuilder {
   }
   /** Shrinks or grows everything drawn so far about the origin. */
   resize(k: number) { for (let i = 0; i < this.nv * 3; i++) this.pos[i] *= k; }
+  /** A place to crop from. */
+  get mark() { return this.ni; }
+  /** Cuts off whatever was drawn since a mark on the far side of an upright plane: what stays has a * x + b * z <= c. */
+  crop(from: number, a: number, b: number, c: number) {
+    const old = this.idx.slice(from, this.ni), off = (n: number) => c - a * this.pos[n * 3] - b * this.pos[n * 3 + 2]; this.ni = from;
+    for (let i = 0; i < old.length; i += 3) {
+      const t = [old[i], old[i + 1], old[i + 2]], d = t.map(off); if (d[0] >= 0 && d[1] >= 0 && d[2] >= 0) { this.tri(t[0], t[1], t[2]); continue; }
+      const kept: number[] = [];
+      for (let k = 0; k < 3; k++) { const n = (k + 1) % 3; if (d[k] >= 0) kept.push(t[k]); if (d[k] >= 0 !== d[n] >= 0) kept.push(this.between(t[k], t[n], d[k] / (d[k] - d[n]))); }
+      for (let k = 2; k < kept.length; k++) this.tri(kept[0], kept[k - 1], kept[k]);
+    }
+  }
+  /** A new corner part of the way from one to another. */
+  private between(p: number, q: number, t: number): number {
+    const mix = (a: ArrayLike<number>, w: number, k: number) => a[p * w + k] + (a[q * w + k] - a[p * w + k]) * t, n = this.vert(mix(this.pos, 3, 0), mix(this.pos, 3, 1), mix(this.pos, 3, 2), mix(this.uv, 2, 0), mix(this.uv, 2, 1), 1);
+    for (let k = 0; k < 3; k++) { this.col[n * 3 + k] = mix(this.col, 3, k); this.dat[n * 3 + k] = this.dat[p * 3 + k]; } return n;
+  }
   get triangles() { return this.ni / 3; }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = this.nv;

@@ -5,15 +5,15 @@ import type { PersonSpot } from '../interiors/kit';
 import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import { uniforms } from '../render/psx';
-import { GROUND_FLOOR, PASSAGE, WALL, entryU, lotFrame, lotHeight, shopCentre, shopDepth, skeleton, type City, type Lot } from '../world/city';
-import { GROUND_TOP } from '../world/facade';
-import { levelAt, levelY, planOf, type Level, type Plan, type Room } from '../world/interior';
+import { GROUND_FLOOR, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, type City, type Lot } from '../world/city';
+import { GROUND_TOP, slantOf } from '../world/facade';
+import { levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
 interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number; /** Which rooms were the player's when it was built. */ mine: string }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
-const NEAR = 8, SHOP_NEAR = 13, FAR = 18;
+const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
 export interface Host {
   owned(place: number): boolean;
   /** People belong to a floor and leave with it. */
@@ -29,21 +29,28 @@ export class Interiors {
   /** Counters for performance checks. */
   stats = { built: 0, worst: 0, peak: 0 };
   private shells = new Map<number, Box[]>(); private cap: THREE.Mesh; private capKey = '';
-  constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) this.shells.set(l.id, this.shell(l)); this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
+  constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) { this.shells.set(l.id, this.shell(l)); if (l.slant) this.slope(l); } this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
 
   private box(l: Lot, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) { const f = lotFrame(l), [a, b] = f.at(u0, v0), [c, d] = f.at(u1, v1); return this.walls.add(a, b, c, d, y0, y1); }
   /** A building nobody is in: solid, apart from the shop behind its windows. */
   private shell(l: Lot): Box[] {
-    const { w, d } = lotFrame(l), H = lotHeight(l), D = shopDepth(l);
-    return l.biz ? [this.box(l, 0, 0, PASSAGE, D, 0, H), this.box(l, w - WALL, 0, w, D, 0, H), this.box(l, 0, D, w, d, 0, H), this.box(l, PASSAGE, 0, w - WALL, D, GROUND_TOP, H)] : [this.box(l, 0, 0, w, d, 0, H)];
+    const { w, d } = lotFrame(l), H = lotHeight(l), D = shopDepth(l), [a, b] = shopSpan(l), out: Box[] = [], put = (u0: number, v0: number, u1: number, v1: number, y0 = 0) => slice(l, u0, v0, u1, v1, (p, q, r, s) => out.push(this.box(l, p, q, r, s, y0, H)));
+    if (l.biz) { put(0, 0, a, D); put(b, 0, w, D); put(0, D, w, d); put(a, 0, b, D, GROUND_TOP); } else put(0, 0, w, d);
+    return out;
+  }
+  /** The slanted wall, as many thin posts in a row. Close together they feel smooth to walk along, and they stay whether or not the building is loaded. */
+  private slope(l: Lot) {
+    const { u, v, du, dv, len } = slantOf(l), H = lotHeight(l) + PARAPET, n = Math.ceil(len / 0.2), T = 0.18;
+    for (let i = 0; i < n; i++) { const p = (len * i) / n, q = (len * (i + 1)) / n, right = l.slant!.a > 0, e = right ? Math.min(u + du * p, u + du * q) : Math.max(u + du * p, u + du * q), top = Math.min(v + dv * p, v + dv * q); this.box(l, right ? e - T : e, top - T, right ? e : e + T, top, -4, H); }
   }
   private ring(l: Lot): Box[] {
     const { w, d } = lotFrame(l), H = lotHeight(l), e = WALL - 0.02;
+    if (l.slant) { const s = skeleton(l).u ? w - e : 0, h = H + PARAPET; return [this.box(l, s, 0, s + e, d - 1, -4, h), this.box(l, 0, 0, w, e, GROUND_FLOOR, h)]; }
     return [this.box(l, 0, 0, e, d, -4, H), this.box(l, w - e, 0, w, d, -4, H), this.box(l, 0, d - e, w, d, -4, H), this.box(l, 0, 0, w, e, GROUND_FLOOR, H)];
   }
 
   /** The loaded building over this point, if any. */
-  at(x: number, z: number): Active | null { for (const a of this.active.values()) { const l = a.plan.lot; if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) return a; } return null; }
+  at(x: number, z: number): Active | null { for (const a of this.active.values()) { if (onLot(a.plan.lot, x, z)) return a; } return null; }
   room(lot: number, x: number, y: number, z: number): { room: Room; level: Level; u: number; v: number } | null {
     const l = this.city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), u = (x - ox) * f.rx + (z - oz) * f.rz, v = (x - ox) * f.nx + (z - oz) * f.nz, n = levelAt(y), level = planOf(this.city, lot).levels.find(k => k.n === n);
     const room = level?.rooms.find(r => u > r.u0 - 0.1 && u < r.u1 + 0.1 && v > r.v0 - 0.1 && v < r.v1 + 0.1);
@@ -61,7 +68,7 @@ export class Interiors {
     }
     let budget = 1, here: Active | null = null;
     for (const a of this.active.values()) {
-      const l = a.plan.lot, inside = p.x > l.x0 && p.x < l.x1 && p.z > l.z0 && p.z < l.z1, top = l.floors, n = inside ? Math.max(a.plan.low, Math.min(top, levelAt(p.y))) : 0;
+      const l = a.plan.lot, inside = onLot(l, p.x, p.z), top = l.floors, n = inside ? Math.max(a.plan.low, Math.min(top, levelAt(p.y))) : 0;
       if (inside) here = a;
       for (const k of [...a.floors.keys()]) if (Math.abs(k - n) > 1) this.unload(a, k);
       // A place that changed hands is refitted: the old owner's things go.
@@ -71,7 +78,8 @@ export class Interiors {
     }
     const cut = here ?? this.nearest(p); this.capStairs(cut);
     if (cut) {
-      const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(WALL, s.s0 - 0.1), [c, d] = f.at(2.75, s.back);
+      const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
+      if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
       uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
     } else { uniforms.uLot.value.set(0, 0, -1, -1); uniforms.uShaft.value.set(0, 0, -1, -1); }
   }
@@ -81,7 +89,7 @@ export class Interiors {
     if (key === this.capKey) return;
     this.capKey = key; this.cap.geometry.dispose(); const m = new MeshBuilder();
     if (a && key) {
-      const l = a.plan.lot, f = lotFrame(l), s = skeleton(l), dark = { tex: 'white', color: 0x2a2824, glow: 0.4 } as const, [x, z] = f.at(WALL, s.back), [p, q] = f.at(WALL, s.s0 - 0.1), n = s.back - s.s0 + 0.1;
+      const l = a.plan.lot, f = lotFrame(l), s = skeleton(l), dark = { tex: 'white', color: 0x2a2824, glow: 0.4 } as const, [x, z] = f.at(s.u + WALL, s.back), [p, q] = f.at(s.u + WALL, s.s0 - 0.1), n = s.back - s.s0 + 0.1;
       if (hi < l.floors) m.quad([x, levelY(hi + 1) - 0.02, z], [f.rx * 2.4, 0, f.rz * 2.4], [-f.nx * n, 0, -f.nz * n], 1, 1, dark);
       if (lo > a.plan.low) m.quad([p, levelY(lo) - 1.7, q], [f.rx * 2.4, 0, f.rz * 2.4], [f.nx * n, 0, f.nz * n], 1, 1, dark);
     }
@@ -118,6 +126,6 @@ export class Interiors {
     this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true, undefined, true); }
   }
   /** Where the lift lets you out on a floor. */
-  landing(lot: number, n: number) { const l = this.city.lots[lot], [x, z] = lotFrame(l).at(3.6, skeleton(l).c1 - 0.6); return { x, y: levelY(n), z }; }
+  landing(lot: number, n: number) { const l = this.city.lots[lot], f = lotFrame(l), q = liftOf(l), [x, z] = f.at(q.outU, q.outV), [bx, bz] = f.at(q.u, q.v); return { x, y: levelY(n), z, /** The call button. */ button: { x: bx, z: bz } }; }
   clear() { for (const id of [...this.active.keys()]) this.drop(id); }
 }

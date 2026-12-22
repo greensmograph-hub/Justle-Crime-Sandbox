@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CURB, ROAD_HALF, SIDEWALK, generateCity, groundHeight, lotPoint, offCut, rectPoly, stationStairs, type City } from '../src/world/city';
+import { CURB, ROAD_HALF, SIDEWALK, generateCity, groundHeight, lotPoint, offCut, onLot, rectPoly, stationStairs, type City } from '../src/world/city';
 
 const CITIES = Array.from({ length: 40 }, (_, i) => generateCity(i * 7919 + 1));
 const each = (f: (c: City) => void) => CITIES.forEach(f);
@@ -22,7 +22,7 @@ describe('city variety', () => {
       for (const v of c.avenues) {
         const b = c.blocks[v.block], cut = b.cut!;
         for (const l of c.lots) if (l.block === b.id) {
-          const o = rectPoly(l).map(([x, z]) => offCut(cut, x, z));
+          const o = (l.slant ? c.wedges.find(w => w.lot === l.id)!.poly : rectPoly(l)).map(([x, z]) => offCut(cut, x, z));
           expect(Math.min(...o) > ROAD_HALF + SIDEWALK - 0.01 || Math.max(...o) < -ROAD_HALF - SIDEWALK + 0.01).toBe(true);
         }
         for (const p of c.props) if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) expect(Math.abs(offCut(cut, p.x, p.z))).toBeGreaterThan(ROAD_HALF);
@@ -39,7 +39,7 @@ describe('city variety', () => {
         const p = lotPoint(l, -0.9);
         for (const q of c.props) if (q.kind !== 'cone') if (Math.hypot(q.x - p.x, q.z - p.z) < 0.6) bad.push(`${c.seed} ${q.kind} at door ${l.id}`);
         if (p.x > st.x0 && p.x < st.x1 && p.z > st.z0 && p.z < st.z1) bad.push(`${c.seed} stairs at door ${l.id}`);
-        for (const w of c.wedges) if (w.block === l.block) for (const [x, z] of w.poly) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) bad.push(`${c.seed} flatiron in lot ${l.id}`);
+        for (const w of c.wedges) if (w.block === l.block) for (const [x, z] of w.poly) if (l.id !== w.lot && onLot(l, x * 0.99 + (w.poly[0][0] + w.poly[1][0] + w.poly[2][0]) / 300, z * 0.99 + (w.poly[0][1] + w.poly[1][1] + w.poly[2][1]) / 300)) bad.push(`${c.seed} flatiron in lot ${l.id}`);
       }
     });
     expect(bad).toEqual([]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildLevel } from '../src/interiors/build';
 import { shopFixtures } from '../src/interiors/rooms/shopfront';
 import { storefront } from '../src/render/storefront';
-import { PASSAGE, generateCity, shopCentre, shopDepth, type City, type Lot } from '../src/world/city';
+import { generateCity, shopCentre, shopDepth, shopSpan, type City, type Lot } from '../src/world/city';
 import { shopBlocked } from '../src/world/fixtures';
 import { DOOR_H, planOf, type Level, type Rect } from '../src/world/interior';
 
@@ -30,7 +30,7 @@ describe('shops and clubs', () => {
         face: (_a, va, _b, vb, y0, y1) => { n += 2; if (y1 <= y0 || Math.max(va, vb) > D) bad.push(`${at} face`); },
         box: (u0, v0, u1, v1, y0, y1, _s, _t, solid) => {
           n += y0 > 0.15 ? 12 : 10; if (u1 <= u0 || v1 <= v0 || y1 <= y0 || v1 > D + 0.01) bad.push(`${at} box ${[u0, v0, u1, v1]}`);
-          if (solid && v0 < D - 2.5 && !known.some(k => PASSAGE + u0 > k.u0 - 0.01 && PASSAGE + u1 < k.u1 + 0.01 && v0 > k.v0 - 0.01 && v1 < k.v1 + 0.01)) bad.push(`${at} fixture missing from shopBlocked`);
+          if (solid && v0 < D - 2.5 && !known.some(k => shopSpan(l)[0] + u0 > k.u0 - 0.01 && shopSpan(l)[0] + u1 < k.u1 + 0.01 && v0 > k.v0 - 0.01 && v1 < k.v1 + 0.01)) bad.push(`${at} fixture missing from shopBlocked`);
         },
       });
       if (n > 150) bad.push(`${at} ${n} triangles`);

@@ -1,5 +1,5 @@
 import { clamp, dist2 } from '../core/rng';
-import { CURB, groundHeight, lotFrame, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
+import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
@@ -78,7 +78,7 @@ export class Game {
   localHeat() { return this.sim.state.heat[this.corner().district]; }
   /** The room at a point. `lot` is the place id when it belongs to a shop or unit, and -1 in shared halls. */
   roomAt(x: number, z: number, y = CURB) {
-    for (const l of this.city.lots) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) {
+    for (const l of this.city.lots) if (onLot(l, x, z)) {
       const r = this.interiors.room(l.id, x, y, z);
       return r && { lot: r.room.place, building: l.id, kind: r.room.kind, u: r.u, v: r.v };
     }
@@ -197,7 +197,7 @@ export class Game {
     }
     doorTargets(this, near, out);
     const here = this.interiors.at(p.x, p.z);
-    if (here?.plan.lift && levelAt(p.y) < here.plan.lot.floors) { const q = this.interiors.landing(here.plan.lot.id, levelAt(p.y)); if (near(q.x, q.z, 1.8)) { const f = lotFrame(here.plan.lot); out.push({ x: q.x + f.nx * 0.6, y: p.y + 1.15, z: q.z + f.nz * 0.6, label: 'Call the lift', act: () => this.hooks.lift(here.plan.lot.id) }); } }
+    if (here?.plan.lift && levelAt(p.y) < here.plan.lot.floors) { const q = this.interiors.landing(here.plan.lot.id, levelAt(p.y)); if (near(q.x, q.z, 1.8)) { out.push({ x: q.button.x, y: p.y + 1.15, z: q.button.z, label: 'Call the lift', act: () => this.hooks.lift(here.plan.lot.id) }); } }
     carTargets(this, near, out);
     return out;
   }

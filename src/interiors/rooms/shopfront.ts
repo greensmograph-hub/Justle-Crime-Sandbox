@@ -1,6 +1,6 @@
 import { Rng } from '../../core/rng';
 import type { Paint } from '../../render/mesh';
-import { PASSAGE, WALL, lotFrame, shopDepth, type BizKind, type Lot } from '../../world/city';
+import { shopDepth, shopSpan, type BizKind, type Lot } from '../../world/city';
 import { shopBlocked, washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
 import type { Zone } from './props';
@@ -59,7 +59,7 @@ export interface Fixtures {
 const STAFF = 1.5;
 /** From the front of the counter to the back wall. */
 export const COUNTER = 2.4;
-const room = (l: Lot) => ({ W: lotFrame(l).w - WALL - PASSAGE, D: shopDepth(l) });
+const room = (l: Lot) => ({ W: shopSpan(l)[1] - shopSpan(l)[0], D: shopDepth(l) });
 
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
@@ -150,7 +150,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
 export interface Floor { all: Zone; left: Zone; right: Zone; s: Style }
 /** Claims the fixtures and the ways through, then hands over what is left. */
 export function plan(k: Kit, wide = 1.1): Floor {
-  const l = k.plan.lot, s = shopStyle(l), W = k.w, end = k.d - COUNTER - (l.biz === 'bar' || l.biz === 'diner' ? 1.3 : 0.85), m = W / 2, taken = shopBlocked(l).map(r => ({ u0: r.u0 - PASSAGE, u1: r.u1 - PASSAGE, v0: r.v0, v1: r.v1 })).filter(r => r.v0 < end - 0.05);
+  const l = k.plan.lot, s = shopStyle(l), W = k.w, end = k.d - COUNTER - (l.biz === 'bar' || l.biz === 'diner' ? 1.3 : 0.85), m = W / 2, taken = shopBlocked(l).map(r => ({ u0: r.u0 - shopSpan(l)[0], u1: r.u1 - shopSpan(l)[0], v0: r.v0, v1: r.v1 })).filter(r => r.v0 < end - 0.05);
   k.glow = shopLook(l).glow; s.rng = k.rng;
   let u0 = 0, u1 = W; for (const r of taken) { k.claim(r.u0, r.v0, r.u1, r.v1); if (r.u0 < 0.1) u0 = Math.max(u0, r.u1 + 0.85); else if (r.u1 > W - 0.15) u1 = Math.min(u1, r.u0 - 0.85); }
   k.claim(0, end, W, k.d); k.claim(m - wide / 2, 0, m + wide / 2, k.d);

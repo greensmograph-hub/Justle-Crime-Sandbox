@@ -1,4 +1,4 @@
-import { lotOf, lotPoint, type City } from '../world/city';
+import { lotOf, lotPoint, onLot, type City } from '../world/city';
 import { BIZ } from '../sim/data';
 import { TONES, sideTone } from './tone';
 import type { Game } from '../game/game';
@@ -61,10 +61,9 @@ export class CityMap {
     for (const p of city.dock.piers) r(PAL.block, p.x0, p.z0, p.x1, p.z1);
     g.strokeStyle = PAL.road; g.lineWidth = 10 * this.k;
     for (const v of city.avenues) { const A = city.corners[v.a], B = city.corners[v.b]; g.beginPath(); g.moveTo(...this.px(A.x, A.z)); g.lineTo(...this.px(B.x, B.z)); g.stroke(); }
-    g.fillStyle = PAL.lot;
-    for (const q of city.wedges) { g.beginPath(); q.poly.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); }
+    for (const q of city.wedges) { g.fillStyle = city.lots[q.lot].biz ? PAL.shop : PAL.lot; g.beginPath(); q.poly.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); }
     for (const a of city.alleys) r(PAL.block, a.x0, a.z0, a.x1, a.z1);
-    for (const l of city.lots) r(l.biz ? PAL.shop : PAL.lot, l.x0 + 0.3, l.z0 + 0.3, l.x1 - 0.3, l.z1 - 0.3);
+    for (const l of city.lots) if (!l.slant) r(l.biz ? PAL.shop : PAL.lot, l.x0 + 0.3, l.z0 + 0.3, l.x1 - 0.3, l.z1 - 0.3);
   }
   px(x: number, z: number): [number, number] { return [(x - this.x0) * this.k, (z - this.z0) * this.k]; }
   /** Turf, your places, the raid and tagged threats, in base-map pixels. */
@@ -102,7 +101,7 @@ export class CityMap {
   }
   /** What is at this point of the full map? */
   pick(px: number, py: number) {
-    const x = px / this.k + this.x0, z = py / this.k + this.z0, l = this.city.lots.find(q => q.biz && x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    const x = px / this.k + this.x0, z = py / this.k + this.z0, l = this.city.lots.find(q => q.biz && onLot(q, x, z));
     if (!l) return { x, z, label: 'Marked spot' };
     return { ...lotPoint(l, 0), label: l.biz === 'home' ? 'Home' : `${l.name} (${BIZ[l.biz!].label.toLowerCase()})` };
   }

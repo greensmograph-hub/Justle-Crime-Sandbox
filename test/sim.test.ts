@@ -23,7 +23,7 @@ describe('city generation', () => {
   it('does not overlap buildings', () => {
     for (const seed of SEEDS.slice(0, 10)) {
       const { lots } = generateCity(seed);
-      for (const a of lots) for (const b of lots) if (a.id < b.id && a.block === b.block)
+      for (const a of lots) for (const b of lots) if (a.id < b.id && a.block === b.block && !(a.slant && b.slant))
         expect(a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.z0 < b.z1 - 0.01 && b.z0 < a.z1 - 0.01).toBe(false);
     }
   });

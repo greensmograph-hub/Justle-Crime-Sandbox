@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, PASSAGE, WALL, entryU, shopCentre, shopDepth, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip, type Wedge } from '../world/city';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
-import { GROUND_TOP, baysOf, facadeOf, frontOf, groundWalls } from '../world/facade';
+import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
 import { Colliders } from '../game/physics';
-import { CityBuilder, FACE, flatPaint, polyWalls, upward } from './cityKit';
+import { CityBuilder, FACE, flatPaint, upward } from './cityKit';
 import { billboard, landmark, quay } from './landmarks';
-import { MeshBuilder, type Paint } from './mesh';
+import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { glowMaterial, uniforms } from './psx';
 import { disc } from './models';
 import { dressFront, roofGear } from './rooftops';
@@ -91,7 +91,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   mesh(ground).frustumCulled = false;
 
   /** Is there open space beside this building, rather than a neighbour? */
-  const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
+  const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   // One mesh per block, so off-screen blocks cost nothing.
@@ -107,7 +107,6 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
     for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
-    for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, frontOf(kind, w.style, w.block), TINTS[kind], walls);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -118,29 +117,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
+      for (const l of lots) if (!l.slant) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (d.triangles) show(mesh(d), b, lite ? [NEAR, Infinity] : [0, NEAR]);
     }
   }
 
   group.add(signs(city), lampPools(city), train(city, material));
   return group;
-}
-
-const FRONTS: Layer[] = ['front0', 'front1', 'front2', 'front3', 'front4', 'front5', 'front6', 'front7'];
-function flatiron(m: CityBuilder, w: Wedge, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders) {
-  const color = tints[Math.floor(w.tint * tints.length)], H = GROUND_FLOOR + (w.floors - 1) * FLOOR, bays = (l: number) => Math.max(1, Math.round(l / 3.4));
-  // A row of small shops at street level, with windows on the sides too short for one.
-  const pts = upward(w.poly); let shop = w.block * 3;
-  pts.forEach(([x, z], j) => {
-    const [a, b] = pts[(j + 1) % pts.length], dx = a - x, dz = b - z, len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 4)), shade = 0.86 + 0.08 * (dx / len) - 0.06 * (dz / len); if (len < 0.01) return;
-    for (let i = 0; i < n; i++) m.quad([x + (dx * i) / n, 0, z + (dz * i) / n], [dx / n, 0, dz / n], [0, GROUND_FLOOR, 0], 1, 1, len < 3 ? { tex: plain, color } : { tex: FRONTS[shop++ % FRONTS.length] }, shade);
-  });
-  m.prism(w.poly, GROUND_FLOOR, H, { tex: win, color }, { tex: 'roof' }, l => [bays(l), w.floors - 1]);
-  // Cornice.
-  const cx = w.poly.reduce((n, p) => n + p[0], 0) / w.poly.length, cz = w.poly.reduce((n, p) => n + p[1], 0) / w.poly.length, wide = w.poly.map(([x, z]): Pt => [cx + (x - cx) * 1.04, cz + (z - cz) * 1.04]);
-  m.prism(wide, H, H + 0.6, { tex: plain, color, scale: 3 }, { tex: 'roof' });
-  polyWalls(walls, w.poly, H);
 }
 
 const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
@@ -220,6 +203,25 @@ function train(city: City, material: THREE.Material): THREE.Mesh {
   return mesh;
 }
 
+/** The avenue side of a corner building, its roof, and a parapet round the three edges. */
+function slantedEnd(m: CityBuilder, l: Lot, base: Paint, upper: Paint, H: number) {
+  const f = lotFrame(l), s = slantOf(l), G = GROUND_FLOOR, at = (u: number, v: number): Pt => { const [x, z] = f.at(u, v); return [x, z]; };
+  const p = at(s.u, s.v), q = at(s.u + s.du * s.len, s.v + s.dv * s.len), e: [number, number, number] = [q[0] - p[0], 0, q[1] - p[1]], k = shadeOf(-e[2] / s.len, 0, e[0] / s.len);
+  m.quad([p[0], 0, p[1]], e, [0, GROUND_TOP, 0], s.bays, 1, upper, k); m.quad([p[0], GROUND_TOP, p[1]], e, [0, G - GROUND_TOP, 0], s.bays, 0.2, base, k);
+  if (l.floors > 1) m.quad([p[0], G, p[1]], e, [0, H - G, 0], s.bays, l.floors - 1, upper, k);
+  // Moving every edge of a triangle in or out by the same distance is the same as scaling it about the middle of its inscribed circle.
+  const tri = upward([at(skeleton(l).u ? f.w : 0, 0), p, q]), side = tri.map((_, i) => Math.hypot(tri[(i + 1) % 3][0] - tri[(i + 2) % 3][0], tri[(i + 1) % 3][1] - tri[(i + 2) % 3][1])), sum = side[0] + side[1] + side[2];
+  const cx = tri.reduce((n, t, i) => n + (t[0] * side[i]) / sum, 0), cz = tri.reduce((n, t, i) => n + (t[1] * side[i]) / sum, 0), r = Math.abs((tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[2][0] - tri[0][0]) * (tri[1][1] - tri[0][1])) / sum;
+  const grown = (n: number) => tri.map(([x, z]): Pt => [cx + (x - cx) * (1 + n / r), cz + (z - cz) * (1 + n / r)]), brick: Paint = { ...base, scale: 3 }, stone: Paint = { tex: 'panel', color: 0xc8c0b0, scale: 3 };
+  m.flat(tri, H, { tex: 'roof', tint: ROOF_CUT }, 0.9);
+  const rim = (a: Pt[], ya: number, b: Pt[], yb: number, paint: Paint, shade?: number) => a.forEach((s0, i) => {
+    const j = (i + 1) % 3, s1 = a[j], t0 = b[i], t1 = b[j], w = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) / 3; m.pen(paint); const h = shade ?? shadeOf(-(s1[1] - s0[1]) / (w * 3), 0, (s1[0] - s0[0]) / (w * 3));
+    const n = m.vert(s0[0], ya, s0[1], 0, 0, h); m.vert(s1[0], ya, s1[1], w, 0, h); m.vert(t1[0], yb, t1[1], w, 0.2, h); m.vert(t0[0], yb, t0[1], 0, 0.2, h); m.tri(n, n + 1, n + 2); m.tri(n, n + 2, n + 3);
+  });
+  const o = grown(0.18), i = grown(-0.28), Y = H + 0.55;
+  rim(tri, H - 0.3, o, H - 0.1, stone, 0.55); rim(o, H - 0.1, o, Y, stone); rim(o, Y, i, Y, stone, 1); const back = [...i].reverse(); rim(back, H, back, Y, brick);
+  if (l.floors > 2) { const b = grown(0.08); rim(tri, G - 0.12, b, G - 0.08, stone, 0.5); rim(b, G - 0.08, b, G + 0.14, stone); rim(b, G + 0.14, tri, G + 0.18, stone, 1); }
+}
 const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
 function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean]) {
   const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
@@ -232,19 +234,21 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   // Upper floors, blank side walls and roof.
   if (l.floors > 1) {
     m.quad(P(0, G, 0), S(R, f.w), up(H - G), bays, l.floors - 1, upper, shade);
-    m.quad(P(f.w, G, f.d), S(R, -f.w), up(H - G), bays, l.floors - 1, upper, shade * 0.85);
+    if (!l.slant) m.quad(P(f.w, G, f.d), S(R, -f.w), up(H - G), bays, l.floors - 1, upper, shade * 0.85);
   }
   // A side wall has windows where it looks out over a street or a yard.
   for (const [i, p, e, k] of [[0, P(0, 0, f.d), S(N, -f.d), 0.74], [1, P(f.w, 0, 0), S(N, f.d), 0.84]] as const) {
+    if (l.slant && i === (sk.u ? 0 : 1)) continue;
     if (!open[i] || l.floors < 2) { m.quad(p, e, up(H), sideBays, H / FLOOR, base, k); continue; }
     m.quad(p, e, up(G), sideBays, 1, base, k); m.quad([p[0], G, p[2]], e, up(H - G), sideBays, l.floors - 1, upper, k);
   }
-  m.quad(P(f.w, 0, f.d), S(R, -f.w), up(G), bays, 1, base, 0.7);
-  m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
+  if (l.slant) slantedEnd(m, l, base, upper, H);
+  else m.quad(P(f.w, 0, f.d), S(R, -f.w), up(G), bays, 1, base, 0.7);
+  if (!l.slant) m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
 
   // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one.
   {
-    const u0 = 0.2, u1 = 2.9, v0 = sk.s0 - 0.12, v1 = f.d - 0.2, h = H + 2.5, brick: Paint = { tex: plain, color, scale: 3 }, c = 1.55, e = 0.525;
+    const u0 = sk.u + 0.2, u1 = sk.u + 2.9, v0 = sk.s0 - 0.12, v1 = sk.back + 0.15, h = H + 2.5, brick: Paint = { tex: plain, color, scale: 3 }, c = sk.u + 1.55, e = 0.525;
     m.quad(P(u0, H, v0), S(R, c - e - u0), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c + e, H, v0), S(R, u1 - c - e), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c - e, H + DOOR_H, v0), S(R, e * 2), up(2.5 - DOOR_H), 0.4, 0.1, brick, shade);
     m.quad(P(c - e, H, sk.s0 - 0.03), S(R, e * 2), up(DOOR_H), 1, 1, { tex: 'door', color: 0x9aa4a0, tint: ROOF_CUT }, shade);
     m.quad(P(u1, H, v1), S(R, u0 - u1), up(2.5), 0.9, 0.8, brick, shade * 0.85); m.quad(P(u0, H, v1), S(N, v0 - v1), up(2.5), 1.2, 0.8, brick, 0.74); m.quad(P(u1, H, v0), S(N, v1 - v0), up(2.5), 1.2, 0.8, brick, 0.84); m.quad(P(u0, h, v0), S(R, u1 - u0), S(N, v1 - v0), 0.7, 0.9, { tex: 'roof' }, 0.9);
@@ -253,13 +257,17 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   // Ground floor front: a street door to the stairs, and either a shop front with its own door or a wall with windows.
   const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow };
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
-  strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); strip(door - 0.6, door + 0.6, y + DOOR_H, top);
+  if (l.slant) { // whatever is not a door, a window or a shop is plain wall
+    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(l.biz ? [shopSpan(l)] : []), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
+    strip(0, f.w, top, G);
+  } else { strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); }
+  strip(door - 0.6, door + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
-  if (door < 2) { strip(WALL, door - 0.6, 0, top); strip(door + 0.6, PASSAGE, 0, top); }
+  if (door < 2 && !l.slant) { strip(WALL, door - 0.6, 0, top); strip(door + 0.6, PASSAGE, 0, top); }
   if (!l.biz) return;
 
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
-  const a = PASSAGE, b = f.w - WALL, e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
+  const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
   const lined = (p: readonly [number, number, number], e: [number, number, number], len: number, y0: number, y1: number, m: Paint, k: number) => m.scale ? { p, e, u: len / m.scale, v: (y1 - y0) / m.scale, y0, y1, m, k } : { p, e, u: len / 3, v: (y1 - y0) / (top - y), y0, y1, m, k };
   for (const q of [
     lined(P(a, y, 0), S(N, D), D, y, top, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, top, inside, 0.9),
@@ -335,7 +343,7 @@ function signs(city: City): THREE.Mesh {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
     g.fillStyle = ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
     g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase(), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
-    const w = Math.min(f.w - 0.8, 7), u0 = (f.w - w) / 2, n = pos.length / 3;
+    const [a, b] = shopSpan(l), w = l.slant ? Math.min(b - a, 7) : Math.min(f.w - 0.8, 7), u0 = l.slant ? (a + b - w) / 2 : (f.w - w) / 2, n = pos.length / 3;
     for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);

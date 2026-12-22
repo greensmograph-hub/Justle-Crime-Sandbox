@@ -77,6 +77,7 @@ export class Sim {
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
+    this.openCorners();
     for (const b of this.state.biz) this.bizByLot.set(b.lot, b);
   }
   snapshot(): State { this.state.rng = this.rng.state; return this.state; }
@@ -92,9 +93,9 @@ export class Sim {
       people.push(p);
       return p;
     };
-    const homes = city.lots.filter(l => !l.biz);
+    const homes = city.lots.filter(l => !l.biz && !l.slant);
     for (const l of city.lots) {
-      if (!l.biz) continue;
+      if (!l.biz || l.slant) continue;
       const spec = BIZ[l.biz], owner = l.biz === 'home' ? -1 : person('owner', l.id).id;
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
@@ -158,6 +159,21 @@ export class Sim {
     this.state = s;
     for (let k = 0; k < 6; k++) this.spreadInfluence();
     return s;
+  }
+
+  /** Gives the shops in corner buildings an owner. They came later than the rest of the city, so a save from before them gets them when it loads. */
+  private openCorners() {
+    const { city, state: s } = this, known = new Set(s.biz.map(b => b.lot)), rng = new Rng(s.seed ^ 0x3c1fa7d), names = makeNamer(rng), at = (lot: number) => lotPoint(city.lots[lotOf(lot)], 0);
+    const old = s.people.filter(p => p.job === 'owner');
+    for (const l of city.lots) {
+      if (!l.slant || !l.biz || known.has(l.id)) continue;
+      const spec = BIZ[l.biz], a = at(l.id), id = s.people.length, p: Person = { id, first: names.first(), last: names.surname(), family: 10000 + l.id, job: 'owner', lot: l.id, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
+      s.people.push(p);
+      // They know the two nearest shopkeepers, so somebody can vouch for you here too.
+      for (const q of [...old].sort((q, r) => { const b = at(q.lot), c = at(r.lot); return dist2(a.x, a.z, b.x, b.z) - dist2(a.x, a.z, c.x, c.z); }).slice(0, 2)) { const good = rng.chance(0.82); p.links.push({ id: q.id, good }); q.links.push({ id, good }); }
+      const demand: Biz['demand'] = {}; for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * rng.range(0.6, 1));
+      s.biz.push({ lot: l.id, owner: id, status: 'free', faction: -1, since: s.day, demand, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0 });
+    }
   }
 
   // ---------- lookups ----------

@@ -19,7 +19,11 @@ export interface Lot {
   id: number; block: number; x0: number; z0: number; x1: number; z1: number;
   face: Facing; floors: number; style: number; tint: number; corner: number;
   biz: BizKind | null; name: string;
+  /** Set on the buildings beside an avenue: the lot is only the part of its rectangle on the near side of this line. */
+  slant?: Slant;
 }
+/** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
+export interface Slant { a: number; b: number; c: number }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
 export interface Spot { x: number; z: number; yaw: number }
 export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence';
@@ -35,8 +39,8 @@ export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | '
 export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
 export interface Billboard { x: number; z: number; y: number; w: number; h: number; face: Facing; ad: number; block: number }
-/** A building with a free-form footprint, filling the sharp corners beside an avenue. It has no interior. */
-export interface Wedge { block: number; poly: Pt[]; floors: number; style: number; tint: number }
+/** The outline of a building in a sharp corner beside an avenue. `lot` is the building itself. */
+export interface Wedge { block: number; poly: Pt[]; floors: number; style: number; tint: number; lot: number }
 export type Pt = [number, number];
 /** Quay on one side of the city, spanning t0 to t1 along that side. */
 export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { block: number })[] }
@@ -90,16 +94,51 @@ export function lotPoint(l: Lot, v: number): { x: number; z: number } {
 /** Walls are this thick on the street side, and a service passage this wide runs beside every shop to the stairs. */
 export const WALL = 0.35, PASSAGE = 2.6;
 /** Depths of the shared skeleton at the back of every building: the corridor from c0 to c1, then stairs, lift and back rooms from s0. */
-export function skeleton(l: Lot) { const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL }; }
+export function skeleton(l: Lot) {
+  // Slanted buildings have their stairs right behind the street door instead, where they are deepest.
+  if (l.slant) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
+  const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL, u: 0 };
+}
+/** How far along the front the stairs start. They keep to the square end of a slanted building, which may be on the right. */
+export const core = (l: Lot) => (l.slant && l.slant.a < 0 ? lotFrame(l).w - 3.1 : 0);
+/** How far back a lot goes at u, leaving `gap` before the slanted wall. */
+export const depthAt = (l: Lot, u: number, gap = 0) => { const { d } = lotFrame(l); return l.slant ? Math.min(d, (l.slant.c - gap - l.slant.a * u) / l.slant.b) : d; };
+/** Whether a point in a lot's u and v is on the near side of its slanted wall. */
+export const within = (l: Lot, u: number, v: number, gap = 0) => !l.slant || l.slant.a * u + l.slant.b * v <= l.slant.c - gap;
+/** Whether a point in the city is in a building. */
+export function onLot(l: Lot, x: number, z: number) {
+  if (!(x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return false;
+  if (!l.slant) return true;
+  const f = lotFrame(l), [ox, oz] = f.at(0, 0); return within(l, (x - ox) * f.rx + (z - oz) * f.rz, (x - ox) * f.nx + (z - oz) * f.nz);
+}
+/** Cuts a box in a lot's u and v into strips that stop inside the thickness of the slanted wall. Buildings without one get their box back whole. */
+export function slice(l: Lot, u0: number, v0: number, u1: number, v1: number, put: (u0: number, v0: number, u1: number, v1: number) => void) {
+  const s = l.slant; if (!s || s.a * (s.a > 0 ? u1 : u0) + s.b * v1 <= s.c) { put(u0, v0, u1, v1); return; }
+  const step = WALL / Math.abs(s.a), on = (s.c - s.b * v1) / s.a, k = Math.sign(s.a), far = k > 0 ? u1 : u0; let t = k > 0 ? u0 : u1;
+  if ((on - t) * k > 0) { put(Math.min(t, on), v0, Math.max(t, on), v1); t = on; }
+  while ((far - t) * k > 1e-6) { const n = k > 0 ? Math.min(far, t + step) : Math.max(far, t - step), end = (s.c - s.a * n) / s.b; if (end <= v0) return; put(Math.min(t, n), v0, Math.max(t, n), Math.min(v1, end)); t = n; }
+}
+/** Slanted buildings are measured from their square end: this turns a stretch t0 to t1 from there into u. */
+export const fromCore = (l: Lot, t0: number, t1: number): [number, number] => (core(l) ? [lotFrame(l).w - t1, lotFrame(l).w - t0] : [t0, t1]);
+/** Where the side room of a slanted building starts, past the stairs, and the shops that fit in one. */
+export const SIDE = 2.87, TIP_SHOP = 5.5, TIP_BACK = 1.6;
+/** A corner shop starts past a passage that leads from the hall to its back rooms. */
+export const SHOP_SIDE = 4.3;
+/** How far from the square end a slanted building is still this deep inside. */
+export const reachOf = (l: Lot, deep: number) => { const s = l.slant!, { w } = lotFrame(l); return Math.min(w - WALL, core(l) ? w - (s.c - WALL - s.b * deep) / s.a : (s.c - WALL - s.b * deep) / s.a); };
+/** The stretch of the front that a shop takes up. */
+export const shopSpan = (l: Lot): [number, number] => (l.slant ? fromCore(l, SHOP_SIDE, Math.min(SHOP_SIDE + 9.5, reachOf(l, TIP_SHOP + TIP_BACK))) : [PASSAGE, lotFrame(l).w - WALL]);
 /** Shops run back to the corridor, or leave a stockroom behind them where there is room for one. */
-export const shopDepth = (l: Lot) => { const D = skeleton(l).c0 - 0.12; return D > 9 ? SHOP_DEPTH : D; };
-export const shopCentre = (l: Lot) => (PASSAGE + lotFrame(l).w - WALL) / 2;
+/** The room in the tip past a corner shop: where it starts and how far its way in reaches, from the square end. Null when nobody could squeeze through. */
+export function tipRoom(l: Lot): [number, number] | null { const [a, b] = shopSpan(l), t0 = SHOP_SIDE + b - a + 0.12, far = reachOf(l, TIP_SHOP + 0.12) - 0.3; return far - t0 > 1.4 ? [t0, far] : null; }
+export const shopDepth = (l: Lot) => { if (l.slant) return TIP_SHOP; const D = skeleton(l).c0 - 0.12; return D > 9 ? SHOP_DEPTH : D; };
+export const shopCentre = (l: Lot) => { const [a, b] = shopSpan(l); return (a + b) / 2; };
 /** Anything that can be owned has a place id: the lot's own id for its main ground-floor room, plus 1000 for each further unit. */
 export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
-export const hasLobby = (l: Lot) => !l.biz && l.floors >= 5;
+export const hasLobby = (l: Lot) => !l.biz && !l.slant && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
-export const entryU = (l: Lot) => (hasLobby(l) ? lotFrame(l).w / 2 : 1.4);
+export const entryU = (l: Lot) => (hasLobby(l) ? lotFrame(l).w / 2 : core(l) + 1.4);
 
 const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
@@ -388,6 +427,17 @@ export function generateCity(seed: number): City {
   });
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
 
+  // The corner buildings join the list last and draw their own random numbers, so everybody else's address stays the same.
+  const tip = new Rng(seed ^ 0x2f6e2b1), tipNames = makeNamer(tip);
+  for (const w of wedges) for (const o of wedges) if (w !== o && w.block === o.block) apart(w, o);
+  for (const w of wedges.splice(0)) {
+    const l = slanted(w, blocks[w.block], cuts.get(w.block)!); if (!l) continue; // a few are too thin for stairs, and stay open pavement
+    wedges.push(w);
+    l.id = w.lot = lots.length; const p = lotPoint(l, 0); l.corner = nearestCorner(p.x, p.z);
+    const [a, c] = shopSpan(l); if (c - a > 5.2) { l.biz = tip.weighted(MIX[districts[blocks[w.block].district].kind]); l.name = `${tip.chance(0.5) ? tipNames.first() + "'s" : sx[corners[l.corner].i]} ${tip.pick(SUFFIX[l.biz])}`; }
+    lots.push(l);
+  }
+
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock };
@@ -407,6 +457,26 @@ function trim(r: Strip, face: Facing, cut: Cut): Strip | null {
   return best;
 }
 
+/** Two corner buildings on one side of an avenue can meet at their tips. The one that loses less steps back from the avenue, so that they don't run into each other. */
+function apart(w: Wedge, o: Wedge) {
+  const box = (p: Pt[]) => { const x = p.map(q => q[0]), z = p.map(q => q[1]); return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)]; }, [a0, a1, a2, a3] = box(w.poly), [b0, b1, b2, b3] = box(o.poly);
+  const ox = Math.min(a1, b1) - Math.max(a0, b0) + 0.2, oz = Math.min(a3, b3) - Math.max(a2, b2) + 0.2; if (ox <= 0 || oz <= 0 || w.poly.length !== 3 || o.poly.length !== 3) return;
+  const keep = (x: number, z: number) => Math.max(1 - ox / x, 1 - oz / z), kw = keep(a1 - a0, a3 - a2), ko = keep(b1 - b0, b3 - b2), [t, k] = kw >= ko ? [w, kw] : [o, ko];
+  const at = t.poly.find(p => t.poly.some(q => q !== p && Math.abs(q[0] - p[0]) < 0.01) && t.poly.some(q => q !== p && Math.abs(q[1] - p[1]) < 0.01)); if (at) t.poly = t.poly.map(([x, z]): Pt => [at[0] + (x - at[0]) * k, at[1] + (z - at[1]) * k]);
+}
+
+/** The building on a sharp corner: the rectangle around it, facing the street its square end stands on, cut by the avenue. Null if the stairs don't fit. */
+function slanted(w: Wedge, b: Block, cut: Cut): Lot | null {
+  if (w.poly.length !== 3) return null;
+  const xs = w.poly.map(p => p[0]), zs = w.poly.map(p => p[1]), box = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, on = (p: number, q: number) => Math.abs(p - q) < 0.01;
+  const face: Facing = on(box.z0, b.z0 + SIDEWALK) ? 0 : on(box.z1, b.z1 - SIDEWALK) ? 1 : on(box.x0, b.x0 + SIDEWALK) ? 2 : 3;
+  const l: Lot = { id: 0, block: w.block, ...box, face, floors: w.floors, style: w.style, tint: w.tint, corner: 0, biz: null, name: '' }, f = lotFrame(l), side = Math.sign(offCut(cut, xs.reduce((n, x) => n + x, 0) / xs.length, zs.reduce((n, z) => n + z, 0) / zs.length));
+  const nx = -cut.nx * side, nz = -cut.nz * side, [ox, oz] = f.at(0, 0), a = nx * f.rx + nz * f.rz, bv = nx * f.nx + nz * f.nz;
+  l.slant = { a, b: bv, c: Math.max(...w.poly.map(([x, z]) => Math.min(nx * (x - ox) + nz * (z - oz), nx * (cut.x - ox) + nz * (cut.z - oz) - ROAD_HALF - SIDEWALK))) };
+  const inner = a < 0 ? f.w - 2.81 : 2.81;
+  return bv > 0.05 && Math.abs(a) > 0.05 && depthAt(l, inner, WALL) >= 5.5 && reachOf(l, WALL + 1.6) > SIDE + 1.6 ? l : null;
+}
+
 /** Flatiron buildings in the sharp corners an avenue leaves at both ends of a block. */
 function fillTips(b: Block, cut: Cut, lots: Lot[], rng: Rng, [f0, f1]: [number, number]): Wedge[] {
   const out: Wedge[] = [], inner = { x0: b.x0 + SIDEWALK, x1: b.x1 - SIDEWALK, z0: b.z0 + SIDEWALK, z1: b.z1 - SIDEWALK };
@@ -423,7 +493,7 @@ function fillTips(b: Block, cut: Cut, lots: Lot[], rng: Rng, [f0, f1]: [number, 
     ];
     for (const poly of tips) {
       let area = 0; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; area += p[0] * q[1] - q[0] * p[1]; });
-      if (poly.length >= 3 && Math.abs(area) / 2 > 32) out.push({ block: b.id, poly, floors: rng.int(Math.max(3, f0), Math.max(4, f1 + 1)), style: rng.int(0, 2), tint: rng.next() });
+      if (poly.length >= 3 && Math.abs(area) / 2 > 32) out.push({ block: b.id, poly, floors: rng.int(Math.max(3, f0), Math.max(4, f1 + 1)), style: rng.int(0, 2), tint: rng.next(), lot: -1 });
     }
   }
   return out;

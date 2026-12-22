@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { PASSAGE, WALL, lotFrame, type Lot } from '../world/city';
+import { shopSpan, type Lot } from '../world/city';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H } from '../world/interior';
 import type { Paint } from './mesh';
@@ -22,7 +22,7 @@ export const FRONT_V0 = -0.03, FRONT_V1 = 0.15, FRONT_TOP = 2.75;
 
 /** The wall between a shop and the pavement: windows with something in them, a frame, and a gap for the door. At most 400 triangles. */
 export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
-  const W = lotFrame(l).w - WALL - PASSAGE, d = shopDoor(l), c = d.u - PASSAGE, kind = frontKind(l), rng = new Rng(Math.imul(l.id + 3, 0x9e3779b1) >>> 0), A = FRONT_V0, B = FRONT_V1, H = FRONT_TOP;
+  const [a0, a1] = shopSpan(l), W = a1 - a0, d = shopDoor(l), c = d.u - a0, kind = frontKind(l), rng = new Rng(Math.imul(l.id + 3, 0x9e3779b1) >>> 0), A = FRONT_V0, B = FRONT_V1, H = FRONT_TOP;
   const P = (tex: Paint['tex'], color = 0xffffff, scale?: number, g = 0): Paint => ({ tex, color, scale, glow: g }), F = (color: number, g = 0): Paint => ({ tex: 'white', color, glow: g });
   const inn: Paint = { ...wall, glow }, g0 = c - d.w / 2, g1 = c + d.w / 2, J = 0.08;
   const frame = rng.pick(kind === 'pub' ? [0x8a5440, 0x4a7058, 0x744464] : kind === 'stone' ? [0x6a5a30] : kind === 'glass' ? [0x2a2c30, 0x8a9094, 0x5a3a28, 0x2f4a40, 0xc8c4b8] : [0x3a3e42, 0x5a5048]), trim = F(frame), trimIn = F(frame, glow * 0.8);
