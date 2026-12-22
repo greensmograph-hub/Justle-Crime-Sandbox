@@ -28,7 +28,7 @@ npm test         # city generation and economy tests
 
 ## Interface style
 
-Black and white, on slightly transparent dark panels. Colours are CSS variables at the top of `src/style.css`. The one font, Jersey 10, is embedded (13 KB). Goods are drawn as 16 by 16 grey pictures in `src/ui/icons.ts`, shown in square `.slot` cells. State is shown by inverting (white panel, black text), by shape or by pattern, never by hue. Mini games draw into `#minigame`, which is already a panel with white corner brackets, and can use `.ui-title`, `.ui-hint`, `.ui-bar`, `.ui-track` and `kbd`.
+Slightly transparent dark panels with bold colours that each mean one thing: green is cash and gains, gold the bank, red danger, police and contraband, orange goals and next steps, blue you, pink and teal the rival gangs, purple online work. They live at the top of `src/style.css` and in `src/ui/tone.ts`. The one font, Jersey 10, is embedded (13 KB). Goods are drawn as 16 by 16 pictures, in shades of their own colour, in `src/ui/icons.ts`, shown in square `.slot` cells. Never show anything by hue alone: keep a shape, pattern, sign or word beside it. Mini games draw into `#minigame`, which is already a panel with corner brackets, and can use `.ui-title`, `.ui-hint`, `.ui-bar`, `.ui-track` and `kbd`.
 
 ## Performance rules
 

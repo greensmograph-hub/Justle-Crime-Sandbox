@@ -1,15 +1,16 @@
 import { lotOf, lotPoint, type City } from '../world/city';
 import { BIZ } from '../sim/data';
+import { TONES, sideTone } from './tone';
 import type { Game } from '../game/game';
 
-const PAL = { water: '#0b0b0b', road: '#484848', block: '#262626', lot: '#333333', shop: '#6e6e6e', park: '#1b1b1b' };
+const PAL = { water: '#0c2f4d', road: '#4a4a4e', block: '#242427', lot: '#333338', shop: '#74747c', park: '#1f4a2a' };
 
-/** How each faction's turf is drawn: yours is a plain white wash, rivals are stripes and dots. */
+/** How each faction's turf is drawn: yours is a plain wash, rivals are stripes and dots, so it reads without colour too. */
 let washes: (string | CanvasPattern)[] | null = null;
 function wash(f: number) {
   washes ??= [0, 1, 2].map(n => {
-    if (!n) return 'rgb(255 255 255 / .42)';
-    const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 12; g.fillStyle = g.strokeStyle = 'rgb(255 255 255 / .75)'; g.lineWidth = 2.5;
+    const ink = TONES[sideTone(n)]; if (!n) return `${ink}80`;
+    const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 12; g.fillStyle = g.strokeStyle = `${ink}d0`; g.lineWidth = 2.5;
     if (n === 1) for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, 14); g.lineTo(o + 14, -2); g.stroke(); } else for (const [x, y] of [[3, 3], [9, 9]]) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
     return g.createPattern(c, 'repeat')!;
   });
@@ -17,21 +18,22 @@ function wash(f: number) {
 }
 
 export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'goal' | 'car' | 'goon' | 'cop';
-/** Map markers differ by shape, so they read without colour. White on a black edge. */
-export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: number, r: number) {
+/** Map markers differ by shape, so they read without colour. On a black edge. */
+const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad };
+export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: number, r: number, ink = INK[kind]) {
   const path = (...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(x + p[i] * r, y + p[i + 1] * r); g.closePath(); };
   const ring = (k: number) => { g.beginPath(); g.arc(x, y, r * k, 0, 7); };
   const draw = (fill: string, line: string, w: number) => { g.lineWidth = w + 3; g.strokeStyle = '#000'; g.stroke(); g.fillStyle = fill; g.fill(); g.lineWidth = w; g.strokeStyle = line; if (w) g.stroke(); };
-  const cross = (a: number, b: number) => { g.beginPath(); g.moveTo(x - a * r, y - b * r); g.lineTo(x + a * r, y + b * r); g.moveTo(x - b * r, y + a * r); g.lineTo(x + b * r, y - a * r); g.lineWidth = r * 0.5 + 3; g.strokeStyle = '#000'; g.stroke(); g.lineWidth = r * 0.5; g.strokeStyle = '#fff'; g.stroke(); };
+  const cross = (a: number, b: number) => { g.beginPath(); g.moveTo(x - a * r, y - b * r); g.lineTo(x + a * r, y + b * r); g.moveTo(x - b * r, y + a * r); g.lineTo(x + b * r, y - a * r); g.lineWidth = r * 0.5 + 3; g.strokeStyle = '#000'; g.stroke(); g.lineWidth = r * 0.5; g.strokeStyle = ink; g.stroke(); };
   g.save(); g.lineJoin = 'miter';
-  if (kind === 'yours') { path(-1, -1, 1, -1, 1, 1, -1, 1); draw('#fff', '#fff', 0); }
-  else if (kind === 'rival') { path(-0.8, -0.8, 0.8, -0.8, 0.8, 0.8, -0.8, 0.8); draw('#000', '#fff', 2.5); }
-  else if (kind === 'known') { ring(1); draw('#fff', '#fff', 0); }
-  else if (kind === 'shut') { ring(0.9); draw('#000', '#999', 2); }
-  else if (kind === 'job') { path(0, -1.3, 1.3, 0, 0, 1.3, -1.3, 0); draw('#fff', '#fff', 0); }
-  else if (kind === 'raid') { path(0, -1.3, 1.25, 1, -1.25, 1); draw('#fff', '#fff', 0); g.fillStyle = '#000'; g.fillRect(x - r * 0.15, y - r * 0.5, r * 0.3, r * 0.8); g.fillRect(x - r * 0.15, y + r * 0.5, r * 0.3, r * 0.3); }
-  else if (kind === 'goal') { ring(1.1); draw('#000', '#fff', 3); ring(0.4); g.fillStyle = '#fff'; g.fill(); }
-  else if (kind === 'car') { path(-1.3, -0.6, 1.3, -0.6, 1.3, 0.6, -1.3, 0.6); draw('#fff', '#fff', 0); }
+  if (kind === 'yours') { path(-1, -1, 1, -1, 1, 1, -1, 1); draw(ink, ink, 0); }
+  else if (kind === 'rival') { path(-0.8, -0.8, 0.8, -0.8, 0.8, 0.8, -0.8, 0.8); draw('#000', ink, 2.5); }
+  else if (kind === 'known') { ring(1); draw(ink, ink, 0); }
+  else if (kind === 'shut') { ring(0.9); draw('#000', ink, 2); }
+  else if (kind === 'job') { path(0, -1.3, 1.3, 0, 0, 1.3, -1.3, 0); draw(ink, ink, 0); }
+  else if (kind === 'raid') { path(0, -1.3, 1.25, 1, -1.25, 1); draw(ink, ink, 0); g.fillStyle = '#000'; g.fillRect(x - r * 0.15, y - r * 0.5, r * 0.3, r * 0.8); g.fillRect(x - r * 0.15, y + r * 0.5, r * 0.3, r * 0.3); }
+  else if (kind === 'goal') { ring(1.1); draw('#000', ink, 3); ring(0.4); g.fillStyle = ink; g.fill(); }
+  else if (kind === 'car') { path(-1.3, -0.6, 1.3, -0.6, 1.3, 0.6, -1.3, 0.6); draw(ink, ink, 0); }
   else if (kind === 'goon') cross(1, 1);
   else cross(1.3, 0);
   g.restore();
@@ -72,16 +74,16 @@ export class CityMap {
       const f = sim.control(c.id); if (f < 0) continue;
       const [x, y] = this.px(c.x, c.z); g.fillStyle = wash(f); g.fillRect(x - 52, y - 52, 104, 104);
     }
-    const dot = (x: number, z: number, k: Mark, r: number) => { const [a, b] = this.px(x, z); mark(g, k, a, b, r / Math.sqrt(scale)); };
+    const dot = (x: number, z: number, k: Mark, r: number, ink?: string) => { const [a, b] = this.px(x, z); mark(g, k, a, b, r / Math.sqrt(scale), ink); };
     for (const b of sim.state.biz) {
       const p = lotPoint(this.city.lots[lotOf(b.lot)], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
-      if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
+      if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
     for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
-    for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down') dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4);
+    for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down') dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);
   }
   mini(cv: HTMLCanvasElement, game: Game) {
     const g = cv.getContext('2d')!, p = game.drone.on ? game.drone : game.player, [x, y] = this.px(p.x, p.z), s = game.driving ? 0.5 : 0.75, W = cv.width;

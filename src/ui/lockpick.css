@@ -1,4 +1,5 @@
 /* The lock game. Panel, text and keys come from the shared styles in src/style.css. */
 #minigame .lock-view { display: block; width: 100%; aspect-ratio: 336 / 150; image-rendering: pixelated; margin: 8px 0; }
 #minigame .lock-tries { display: inline-block; margin: 0 0 8px; padding: 2px 8px; margin-left: -8px; }
-#minigame .lock-tries.done { background: #fff; color: #0a0a0a; }
+#minigame .lock-tries.done { background: var(--tone); color: var(--on-ink); }
+#minigame .lock-tries.bad:not(.done) { color: var(--tone); }

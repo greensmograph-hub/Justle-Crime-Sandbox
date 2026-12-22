@@ -1,4 +1,5 @@
 import './lockpick.css';
+import { TONES } from './tone';
 import type { MiniGame, Outcome } from '../game/minigame';
 import { LockRules, TRIES, type Grade, type LockSound } from '../game/lockpick';
 
@@ -44,16 +45,16 @@ export class LockPick implements MiniGame {
       const gap = LINE + p.line * REACH - lift; // where the two halves of the pin meet
       box('#0c0c0c', x - 2, TOP, 18, KEYWAY - 16 - TOP);
       const top = gap - 22; g.strokeStyle = '#9a9a9a'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k <= 8; k++) { const y = TOP + ((top - TOP) * k) / 8; if (k) g.lineTo(x + (k % 2 ? 13 : 1), y); else g.moveTo(x + 7, y); } g.stroke();
-      box('#8a8a8a', x + tremble, top, 14, 20); box(p.set || on ? '#ffffff' : '#c4c4c4', x + tremble, gap, 14, KEYWAY - 12 - lift - gap); // driver above, key pin below
-      if (p.set) { box('#ffffff', x + 3, 1, 8, 5); box('#ffffff', x - 2, LINE - 1, 18, 2); }
+      box('#8a8a8a', x + tremble, top, 14, 20); box(p.set ? TONES.cash : on ? TONES.goal : '#c99a2a', x + tremble, gap, 14, KEYWAY - 12 - lift - gap); // driver above, key pin below
+      if (p.set) { box(TONES.cash, x + 3, 1, 8, 5); box(TONES.cash, x - 2, LINE - 1, 18, 2); }
     });
     // The line. It brightens when a pin catches.
-    for (let x = L - 14; x < R + 14; x += 6) box(this.flash || won ? '#ffffff' : '#d8d8d8', x, LINE - (this.flash ? 1 : 0), 4, this.flash ? 3 : 1);
-    if (won) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect(L - 3, LINE - 1, R - L + 6, KEYWAY - LINE + 15); }
+    for (let x = L - 14; x < R + 14; x += 6) box(this.flash || won ? TONES.cash : TONES.bad, x, LINE - (this.flash ? 1 : 0), 4, this.flash ? 3 : 1);
+    if (won) { g.strokeStyle = TONES.cash; g.lineWidth = 2; g.strokeRect(L - 3, LINE - 1, R - L + 6, KEYWAY - LINE + 15); }
     // The pick, which bends in once it has snapped.
     const lift = r.pins[r.at].set ? 0 : r.pins[r.at].rise * REACH * (r.push ? 1 : 0), y = KEYWAY - 9, px = this.x, lost = r.state === 'lost';
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, y + 14); g.lineTo(L - 12, y + 2); if (lost) { g.lineTo(px - 40, y + 1); g.moveTo(px - 26, y + 7); g.lineTo(px - 8, y + 3); } else { g.lineTo(px - 12, y + 1); g.lineTo(px, y - 3 - lift); } g.stroke();
+    g.strokeStyle = lost ? TONES.bad : '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, y + 14); g.lineTo(L - 12, y + 2); if (lost) { g.lineTo(px - 40, y + 1); g.moveTo(px - 26, y + 7); g.lineTo(px - 8, y + 3); } else { g.lineTo(px - 12, y + 1); g.lineTo(px, y - 3 - lift); } g.stroke();
     g.restore();
-    const left = TRIES - r.slips, text = won ? 'Open' : lost ? 'The pick snapped' : `${left} ${left === 1 ? 'try' : 'tries'} left · ${this.grade.name}`; if (this.tries.textContent !== text) { this.tries.textContent = text; this.tries.classList.toggle('done', won || lost); }
+    const left = TRIES - r.slips, text = won ? 'Open' : lost ? 'The pick snapped' : `${left} ${left === 1 ? 'try' : 'tries'} left · ${this.grade.name}`; if (this.tries.textContent !== text) { this.tries.textContent = text; this.tries.classList.toggle('done', won || lost); this.tries.classList.toggle('cash', won); this.tries.classList.toggle('bad', lost || left === 1); }
   }
 }

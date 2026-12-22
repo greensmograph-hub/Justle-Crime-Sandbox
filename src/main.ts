@@ -21,6 +21,7 @@ import { Hud } from './ui/hud';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
 import { Screens } from './ui/screens';
+import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE = 'justle-save-4', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
@@ -91,7 +92,7 @@ class Session {
 }
 
 function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
-  const box = $('toasts'), d = document.createElement('div'); d.textContent = text; d.className = tone; box.append(d);
+  const box = $('toasts'), d = document.createElement('div'); d.append(rich(text)); d.className = tone; box.append(d);
   while (box.children.length > 5) box.firstElementChild!.remove();
   setTimeout(() => d.remove(), 3500 + text.length * 35);
 }
