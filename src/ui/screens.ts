@@ -190,7 +190,7 @@ export class Screens {
     cv.className = 'map'; this.map.full(cv, this.g);
     cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
     return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
-      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
+      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car, and in blue the crew\'s'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
       { h: 'Turf', tone: 'you', n: `${this.g.city.corners.length} corners` }, { el: key(([0, 1, 2] as const).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
       { h: 'Districts', tone: 'goal' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
   }

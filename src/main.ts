@@ -24,6 +24,7 @@ import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
+import { openVan } from './ui/routes';
 import { Screens } from './ui/screens';
 import { rich } from './ui/tone';
 
@@ -46,7 +47,7 @@ class Session {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
-      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
+      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });

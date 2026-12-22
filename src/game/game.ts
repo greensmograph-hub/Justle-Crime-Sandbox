@@ -29,7 +29,7 @@ export interface Target { x: number; y: number; z: number; label: string; act: (
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
 

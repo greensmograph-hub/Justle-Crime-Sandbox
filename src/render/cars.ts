@@ -43,7 +43,7 @@ export class CarView {
       // The body leans about a point near the road while the wheels stay down.
       B.makeRotationFromEuler(E.set(c.pitch, c.yaw, c.roll)).setPosition(c.x, c.y, c.z);
       if (c.hinges) { this.put(id.open, B, skin); this.put(id.inside, B, 0); k.parts.forEach((p, i) => this.put(id.parts[i], hinge(M.copy(B), T, p, c.hinges![i].at), skin)); } else this.put(id.whole, B, skin);
-      if (c === loaded && cargo && k.cargo && (c.hinges || k.bed)) this.crates(k.cargo, s.wide, cargo);
+      const boxes = c === loaded ? cargo : c.boxes; if (boxes && k.cargo && (c.hinges || k.bed)) this.crates(k.cargo, s.wide, boxes);
       for (const w of wheelSpots(c.kind)) {
         // Right wheels are the same mesh turned round, so they roll the other way.
         const right = w.x > 0, a = w.front ? c.turnF : c.turnR; M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z));

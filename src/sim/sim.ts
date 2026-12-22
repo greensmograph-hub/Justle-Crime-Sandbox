@@ -7,6 +7,7 @@ import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras, bend, crewRoom, makeReady, onShift, onTurf, refusal, wants, type Ask, type Bend } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
+import { ROUTES, vanOf } from './routes';
 import { QUIRKS, notice } from './persona';
 import { fieldOffice, stageOf } from './feds';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
@@ -793,13 +794,18 @@ export class Sim {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
-      const n = Math.min(Math.round(5 * this.bend('work', p, p.post)), spare, b.demand[item]!), d = this.district(b.lot);
-      from.store[item] -= n; b.demand[item]! -= n;
-      if (this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
-      const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); this.crime(d, 1, p);
+      const car = vanOf(this, p), n = Math.min(Math.round(5 * this.bend('work', p, p.post) * (car && car.wear < 1 ? ROUTES.runner : 1)), spare, b.demand[item]!), d = this.district(b.lot);
+      from.store[item] -= n; if (car) car.wear = Math.min(1, car.wear + 0.003);
+      if (this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { b.demand[item]! -= n; this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
+      s.dirty += this.handOver(p, b, item, n, 0.85);
       return;
     }
+  }
+  /** Somebody on the payroll sells to a shop. Returns what they bring back, which is `share` of the price. */
+  handOver(p: Person, b: Biz, item: Item, n: number, share: number) {
+    const d = this.district(b.lot), total = Math.round(n * this.price(b, item) * share);
+    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); this.crime(d, 1, p);
+    return total;
   }
   /** Operators run every machine at their post from the racks, so chains feed themselves, and they buy supplies that run out. */
   private tend(p: Person) {

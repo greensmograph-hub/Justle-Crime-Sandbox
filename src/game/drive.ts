@@ -21,7 +21,7 @@ export function enterCar(g: Game, c: Car) {
 function takeCar(g: Game, c: Car) { c.stolen = true; c.alarm = 0; if (c !== g.lastCar) g.sim.state.trunk = []; g.lastCar = c; }
 function sitIn(g: Game, c: Car) {
   swing(c, () => true, false); swing(c, frontDoor(-1), true, 0.35, 0.8); // the door you came in by falls shut behind you
-  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx('door');
+  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx('door');
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
 export function breakIn(g: Game, c: Car) {
@@ -62,9 +62,10 @@ export function driveStep(g: Game, i: Input, dt: number) {
 export function carTargets(g: Game, near: Near, out: Target[]) {
   const s = g.sim.state, p = g.player;
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
+    if (c.crew !== undefined && (s.hand || along > spec.len / 2 - 0.35)) continue; // see routes.ts
     // Behind the car: the trunk.
     if (along > spec.len / 2 - 0.35 && along < spec.len / 2 + 2.6 && Math.abs(across) < spec.wide / 2 + 0.8 && c.mode === 'parked' && free) {
       const at = { ...spot(0, 0.95, META.kinds[c.kind].rear - 0.15), reach: 2.9 }, lid = hasTrunk(c.kind), open = isOpen(c, trunk);
