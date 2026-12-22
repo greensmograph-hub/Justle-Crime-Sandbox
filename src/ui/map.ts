@@ -47,7 +47,7 @@ export class CityMap {
     cv.width = this.base.width; cv.height = this.base.height;
     const g = cv.getContext('2d')!; g.drawImage(this.base, 0, 0); this.overlay(g, game, 1);
     g.font = '700 26px Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
-    for (const d of this.city.districts) { const [x, y] = this.px(d.x, d.z); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
+    for (const d of this.city.districts) { const [px, y] = this.px(d.x, d.z), half = g.measureText(d.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
     const [x, y] = this.px(game.player.x, game.player.z); g.save(); g.translate(x, y); g.rotate(-game.player.yaw); g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
   /** What is at this point of the full map? */

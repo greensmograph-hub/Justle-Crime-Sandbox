@@ -159,12 +159,12 @@ export class HandsView {
     if (key !== this.shown) {
       this.shown = key; this.group.clear();
       const m = new MeshBuilder(), skin: Paint = { tex: 'white', color: 0xc89068 }, sleeve: Paint = { tex: 'cloth', color: 0x3a4a5c };
-      if (held) { m.box(-0.24, -0.5, -0.85, 0.24, -0.16, -0.45, { tex: 'crate', color: held.item ? ITEMS[held.item!].color : 0xffffff }); for (const x of [-0.31, 0.24]) m.box(x, -0.42, -0.75, x + 0.07, -0.3, -0.5, skin); }
+      if (held) { m.box(-0.22, -0.68, -1, 0.22, -0.4, -0.62, { tex: 'crate', color: held.item ? ITEMS[held.item!].color : 0xffffff }); for (const x of [-0.29, 0.22]) m.box(x, -0.6, -0.9, x + 0.07, -0.5, -0.66, skin); }
       else {
-        m.box(0.2, -0.34, -0.62, 0.3, -0.24, -0.5, skin); m.box(0.19, -0.36, -0.5, 0.31, -0.24, -0.1, sleeve);
-        if (weapon === 0) { m.box(-0.3, -0.34, -0.6, -0.2, -0.24, -0.48, skin); m.box(-0.31, -0.36, -0.48, -0.19, -0.24, -0.1, sleeve); }
-        if (weapon === 1) m.box(0.225, -0.3, -0.62, 0.275, 0.3, -0.57, { tex: 'wood' });
-        if (weapon === 2) { m.box(0.225, -0.24, -0.82, 0.275, -0.17, -0.54, { tex: 'white', color: 0x2c2e32 }); m.box(0.23, -0.33, -0.6, 0.27, -0.24, -0.54, { tex: 'white', color: 0x3a3026 }); }
+        m.box(0.23, -0.4, -0.66, 0.31, -0.31, -0.55, skin); m.box(0.225, -0.42, -0.55, 0.32, -0.32, -0.3, sleeve);
+        if (weapon === 0) { m.box(-0.31, -0.42, -0.62, -0.23, -0.33, -0.51, skin); m.box(-0.32, -0.44, -0.51, -0.225, -0.34, -0.3, sleeve); }
+        if (weapon === 1) m.box(0.245, -0.36, -0.64, 0.295, 0.22, -0.59, { tex: 'wood' });
+        if (weapon === 2) { m.box(0.245, -0.3, -0.86, 0.295, -0.235, -0.58, { tex: 'white', color: 0x2c2e32 }); m.box(0.25, -0.38, -0.64, 0.29, -0.3, -0.58, { tex: 'white', color: 0x3a3026 }); }
       }
       const mesh = new THREE.Mesh(m.build(), this.mats); mesh.frustumCulled = false; this.group.add(mesh);
     }

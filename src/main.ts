@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { createAudio } from './audio';
+import { RADIO_STATIONS, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { Game, type Input } from './game/game';
 import { Doors, buildCity } from './render/cityMesh';
@@ -27,7 +27,7 @@ class Session {
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
-      sfx: (n, v) => audio.play(n, v), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(),
+      sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: l => this.show(() => this.screens.door(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
     });
@@ -49,7 +49,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC') };
     this.game.update(dt, i);
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
   draw(dt: number, menu: number | null) {
@@ -107,7 +107,11 @@ function grab() { held.clear(); if (!playing || document.pointerLockElement === 
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
 function begin(sim: Sim | null) {
-  if (sim) { session.dispose(); session = new Session(sim); }
+  if (sim) {
+    session.dispose(); session = new Session(sim);
+    const cousin = sim.state.biz.find(b => b.owner >= 0 && sim.state.people[b.owner].met)!;
+    session.screens.mark(cousin.lot); toast(`Your cousin ${sim.state.people[cousin.owner].first} runs ${sim.lotName(cousin.lot)}. It's marked on your map.`);
+  }
   playing = true; $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save();
 }
 
@@ -137,6 +141,7 @@ addEventListener('keydown', e => {
     case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
     case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': g.say(g.sim.eat()); break;
     case 'Digit1': g.weapon = 0; break; case 'Digit2': if (g.sim.state.weapons.bat) g.weapon = 1; break; case 'Digit3': if (g.sim.state.weapons.pistol) g.weapon = 2; break;
+    case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
   }
 });
