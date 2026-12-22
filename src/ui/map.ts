@@ -92,6 +92,7 @@ export class CityMap {
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
+    for (const v of sim.state.x.routes.vans) dot(v.x, v.z, 'car', v.run ? 5 : 3.5, TONES.you);
     for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down') dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);
   }
   mini(cv: HTMLCanvasElement, game: Game) {

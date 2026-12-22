@@ -6,9 +6,9 @@ import type { Game } from './game';
 import type { Ride } from '../sim/needs';
 
 export interface Car extends Motion {
-  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
+  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** One of the crew is driving a route. */ 'crew'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean }
@@ -81,11 +81,7 @@ export class Traffic {
       const tx = c.leg ? B.x - ux * 6 + ox : A.x + ux * 6 + ox, tz = c.leg ? B.z - uz * 6 + oz : A.z + uz * 6 + oz, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
       if (d < 1.2 || (c.leg && dx * ux + dz * uz < 0)) { if (c.leg) { c.from = c.to; c.to = c.next; c.leg = 0; this.choose(c); } else c.leg = 1; continue; }
       let want = c.leg ? 8.5 : 5;
-      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90;
-      if (close) {
-        const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
-        if (blocked(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && blocked(a.x, a.z, 1.2))) want = 0;
-      }
+      const s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90; if (close && this.blocked(c)) want = 0;
       c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 6) want = 3;
       const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
       c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5)); c.braking = want < c.speed - 0.5;
@@ -97,6 +93,30 @@ export class Traffic {
     }
     for (const q of this.puffs) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
     if (this.puffs.length && this.puffs[0].age > this.puffs[0].life) this.puffs = this.puffs.filter(q => q.age < q.life);
+  }
+  /** Somebody or something is right in front of this car. */
+  blocked(c: Car) {
+    const p = this.g.player, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), ahead = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
+    return ahead(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && ahead(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && ahead(a.x, a.z, 1.2));
+  }
+  /** A car of the crew's, wherever it is. */
+  crewCar(id: number, x: number, z: number, yaw: number, kind: CarKind, color: number): Car { const c = Object.assign(this.make(x, z, yaw, color, kind), { stolen: true, open: true, crew: id }); this.cars.push(c); return c; }
+  /** Eases a crew car towards where the simulation has it. Returns how far off it still is. */
+  follow(c: Car, x: number, z: number, dt: number): number {
+    const s = SPECS[c.kind], dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 2.6), was = c.speed;
+    if (d > 30) { Object.assign(c, { x, z, speed: 0, vx: 0, vz: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0 }); return 0; } // time was skipped
+    // Rolling back a little is fine; otherwise the nose points where it goes.
+    const v = (d * k) / Math.max(dt, 1e-3), turn = v > 0.5 ? wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 5) : 0;
+    c.x += dx * k; c.z += dz * k; c.vx = (dx * k) / Math.max(dt, 1e-3); c.vz = (dz * k) / Math.max(dt, 1e-3); c.speed = v; c.yaw = wrapAngle(c.yaw + turn); c.spin = turn / Math.max(dt, 1e-3); c.braking = v < was - 0.03;
+    c.steer += (clamp((-c.spin * (s.front + s.back)) / Math.max(2, v), -0.5, 0.5) - c.steer) * Math.min(1, dt * 8); c.turnF += (v / s.wheel) * dt; c.turnR = c.turnF;
+    if (dist2(c.x, c.z, this.g.player.x, this.g.player.z) < 8100) { this.wheels(c); sway(c, s, clamp((v - was) / Math.max(dt, 1e-3), -6, 6), -c.spin * v, dt); if (c.damage > 0.55) this.trail(c, dt); }
+    return d;
+  }
+  /** The first free place at the kerb, from here along the street. */
+  gap(c: Car, x: number, z: number, yaw: number) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), own = SPECS[c.kind].len / 2;
+    for (const t of [0, 6, -6, 12, -12, 18, -18, 24, -24]) { const at = { x: x + fx * t, z: z + fz * t }; if (!this.cars.some(o => o !== c && o.mode !== 'traffic' && dist2(o.x, o.z, at.x, at.z) < (own + SPECS[o.kind].len / 2 + 0.5) ** 2)) return at; }
+    return { x, z };
   }
   /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
   hinges(dt: number) {

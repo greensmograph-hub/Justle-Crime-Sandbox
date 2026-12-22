@@ -9,6 +9,7 @@ import { asTimePasses, eachDay, eachHour, fillExtras, onClaim, onCrime, onLoss, 
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
+import { ROUTES, vanOf } from './routes';
 import { QUIRKS, notice } from './persona';
 import { agreed, askingPrice, opened, payDay, refused } from './fronts';
 import { dealt, fieldOffice, stageOf } from './feds';
@@ -805,14 +806,18 @@ export class Sim {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
-      const n = Math.min(Math.floor(5 * this.bend('work', p, p.post) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
-      from.store[item] -= n; if (ambushed(this, p, this.lot(b).corner)) return;
-      b.demand[item]! -= n;
-      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
-      const total = Math.round(n * this.price(b, item) * cutOf(this, p)); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); learn(this, p, CREW.learn.sale, 'sales'); dealt(this, item, n);
+      const car = vanOf(this, p), n = Math.min(Math.floor(5 * this.bend('work', p, p.post) * (car && car.wear < 1 ? ROUTES.runner : 1) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
+      from.store[item] -= n; if (car) car.wear = Math.min(1, car.wear + 0.003); if (ambushed(this, p, this.lot(b).corner)) return;
+      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { b.demand[item]! -= n; this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
+      s.dirty += this.handOver(p, b, item, n, cutOf(this, p)); learn(this, p, CREW.learn.sale, 'sales');
       return;
     }
+  }
+  /** Somebody on the payroll sells to a shop. Returns what they bring back, which is `share` of the price. */
+  handOver(p: Person, b: Biz, item: Item, n: number, share: number) {
+    const d = this.district(b.lot), total = Math.round(n * this.price(b, item) * share);
+    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); dealt(this, item, n);
+    return total;
   }
   /** Operators run every machine at their post from the racks, so chains feed themselves, and they buy supplies that run out. */
   private tend(p: Person) {

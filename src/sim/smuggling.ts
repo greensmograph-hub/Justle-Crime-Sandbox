@@ -100,10 +100,10 @@ export function closed(sim: Sim, via: Via): string {
 
 // ---------- goods, wherever they are ----------
 /** Goods come from your hands and pockets, and the car if it stands close by, or from the racks of a place of yours by driver. */
-export type Source = { car: boolean } | { from: Biz };
-export function have(sim: Sim, k: Item, src: Source) { return 'from' in src ? Math.floor(src.from.store[k]) : sim.carrying(k) + (src.car ? sim.state.trunk.reduce((n, c) => n + (c.item === k ? c.n : 0), 0) : 0); }
+export type Source = { car: boolean } | { from: Biz } | { van: Partial<Record<Item, number>> };
+export function have(sim: Sim, k: Item, src: Source) { return 'van' in src ? src.van[k] ?? 0 : 'from' in src ? Math.floor(src.from.store[k]) : sim.carrying(k) + (src.car ? sim.state.trunk.reduce((n, c) => n + (c.item === k ? c.n : 0), 0) : 0); }
 function take(sim: Sim, k: Item, n: number, src: Source) {
-  const s = sim.state; if ('from' in src) { src.from.store[k] -= n; return; }
+  const s = sim.state; if ('from' in src) { src.from.store[k] -= n; return; } if ('van' in src) { src.van[k] = (src.van[k] ?? 0) - n; return; }
   const me = Math.min(n, sim.carrying(k)); sim.spend(k, me); n -= me;
   for (const c of s.trunk) if (c.item === k && n > 0) { const a = Math.min(n, c.n); c.n -= a; n -= a; }
   s.trunk = s.trunk.filter(c => c.furn || c.n > 0);
@@ -182,9 +182,17 @@ function land(sim: Sim, h: Shipment) {
   // A contact who likes you passes on what they see.
   if (caught && contact(sim, h.via).rel >= SMUGGLING.warns) sim.say(`${contact(sim, h.via).first} calls: "Two officers are hanging around your crates. Watch yourself."`, 'bad');
 }
+/** Crates of a shipment that nobody has carried off yet. */
+function untouched(sim: Sim, h: Shipment) { const { zone: k, y } = landingOf(sim.city, h.via); return sim.state.crates.filter(c => h.crates.includes(c.id) && Math.abs(c.y - y) < 2.5 && c.x > k.x0 && c.x < k.x1 && c.z > k.z0 && c.z < k.z1); }
+/** One of the crew takes what has landed into a van, as far as it fits. They leave crates alone that somebody is watching. Returns how many goods, or -1 for those. */
+export function pickUpLanded(sim: Sim, via: Via, cargo: Partial<Record<Item, number>>, room: number): number {
+  const h = sim.state.x.smuggling.ships.find(q => q.via === via && q.until > sim.now()), crates = h ? untouched(sim, h) : []; if (!crates.length) return 0; if (h!.watched) return -1;
+  let got = 0; for (const c of crates) { const n = Math.min(c.n, room - got); if (n < 1) break; c.n -= n; got += n; cargo[h!.item] = (cargo[h!.item] ?? 0) + n; }
+  sim.state.crates = sim.state.crates.filter(c => c.n > 0 || !crates.includes(c)); return got;
+}
 /** What is left when the time is up goes to the lost property of the transit police. */
 function clear(sim: Sim, h: Shipment) {
-  const s = sim.state, { zone: k, y } = landingOf(sim.city, h.via), left = s.crates.filter(c => h.crates.includes(c.id) && Math.abs(c.y - y) < 2.5 && c.x > k.x0 && c.x < k.x1 && c.z > k.z0 && c.z < k.z1);
+  const s = sim.state, left = untouched(sim, h);
   s.crates = s.crates.filter(c => !left.includes(c)); s.x.smuggling.ships = s.x.smuggling.ships.filter(o => o !== h);
   if (left.length) sim.say(`The transit police cleared away ${left.length} of your crates ${VIA[h.via].at}`, 'bad');
 }

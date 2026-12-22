@@ -186,6 +186,18 @@ After City of Gangsters' speakeasies: a room of the player's own that sells thei
 - `src/game/seating.ts` puts people at furniture, for clubs and gambling houses alike, up to 16 on a floor. Places are in `CLUB_PLACES`.
 - The `club` route in `test/players.ts` plays it for the economy check.
 
+## Delivery routes and crew vehicles
+
+After City of Gangsters: the crew drive rounds the player plans stop by stop. Rules and every number are in `src/sim/routes.ts` (`FLEET`, `ROUTES`), the street in `src/game/routes.ts`, the planner in `src/ui/routes.ts`. `test/routes.test.ts` checks them.
+
+- **A route** is a list of stops, each with orders: load, unload, sell, buy, hand over takings, pay in, keep a gambling bank topped up, pick up money, repair. Amounts are `all`, `upto` (until the van or the place has that many) or `leave` (all but that many). A round starts and ends at the first stop.
+- **A van's place in the city is part of the simulation** and moves in `flow`. `Traffic.follow` eases a real car after it. The street can hold a van up through `blocked`, for six seconds at most, and never moves it otherwise.
+- **Drivers** come through the `shift` hook. If another feature's `shift` answers first (hospital, jail), the van waits where it is. `onRoad(sim, person)` says whether somebody is out driving.
+- **Parking:** one car for each of the crew. Vans need spaces, from garages, chop shops, lock-ups, warehouses and the corner by the rail station (`parking`).
+- **Trouble:** wear slows a van from half way and stops it at the end. Rival turf slows it too, unless you have a truce or a pact with that gang. At each stop police may pull it over, by the heat there, contraband, stolen plates and wear. They take contraband, cash and stolen vans.
+- **Adding stops:** other features push a `Hub` onto `STOPS` for places that are not shops, and a `Pickup` onto `PICKUPS` for money waiting somewhere. Protection envelopes are the first one. While a pickup or any cash order runs, `state.dirty` holds the driver's cash.
+- The `haulier` route in `test/players.ts` plays it for the economy check.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).
