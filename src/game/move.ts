@@ -4,11 +4,9 @@ import { dist2 } from '../core/rng';
 import { blockAt, groundHeight } from '../world/city';
 import type { RoomKind } from '../world/interior';
 import type { Game, Input } from './game';
-import { STEP } from './physics';
 import type { Car } from './traffic';
 
 /** The player on foot: how they move and what they see. */
-const HEAVY = (k: { n: number } | null) => (k ? 0.82 : 1);
 const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse']);
 /** What the player is walking on, for footsteps. */
 function surface(g: Game): Surface {
@@ -19,21 +17,14 @@ function surface(g: Game): Surface {
   const inner = p.x > b.x0 + 2.5 && p.x < b.x1 - 2.5 && p.z > b.z0 + 2.5 && p.z < b.z1 - 2.5;
   return inner && b.kind === 'park' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
 }
-/** One frame on foot: walking, stairs, jumping, falling, and the bob and lag the camera reads. */
+/** One frame on foot. */
 export function walkStep(g: Game, i: Input, dt: number) {
-  const p = g.player, s = g.sim.state;
   g.carYaw = null;
-  const l = Math.hypot(i.x, i.z) || 1, sp = (i.run ? 6.6 : 4) * HEAVY(s.hand) * (Math.hypot(i.x, i.z) > 0 ? 1 : 0), vx = (Math.cos(p.yaw) * i.x + Math.sin(p.yaw) * i.z) / l, vz = (-Math.sin(p.yaw) * i.x + Math.cos(p.yaw) * i.z) / l;
-  p.x += vx * sp * dt; p.z += vz * sp * dt;
-  g.walls.resolve(p, 0.35, p.y, STEP); for (const c of g.traffic.cars) { const d2 = dist2(p.x, p.z, c.x, c.z); if (d2 < 9 && p.y > -1) carPush(g, c); }
-  const floor = g.walls.top(p.x, p.z, p.y, g.ground(p.x, p.z), STEP), was = p.y, ground = p.vy > -2.5 && (p.y <= floor + 0.02 || (p.vy <= 0 && p.y - floor < STEP * 0.8));
-  if (i.jump && ground) p.vy = 5; else if (ground) { p.y = floor; p.vy = 0; p.lag += was - floor; }
-  if (!ground || p.vy > 0) {
-    p.vy -= 15 * dt; p.y += p.vy * dt;
-    if (p.y <= floor && p.vy <= 0) { p.y = floor; if (p.vy < -11.5) { g.hurtPlayer((-p.vy - 11) * 11); g.sfx('drop'); } p.vy = 0; }
-  }
-  p.lag *= Math.exp(-dt * 14); if (Math.abs(p.lag) > 0.6) p.lag = 0;
-  if (sp && ground) { p.bob += sp * dt * 1.9; if (p.bob > g.stepAt) { g.stepAt = p.bob + Math.PI; g.hooks.sfx('step', 1, surface(g)); } }
+  g.body.step(g.player, i, dt, {
+    walls: g.walls, laden: !!g.sim.state.hand, ground: (x, z) => g.ground(x, z),
+    push: p => { for (const c of g.traffic.cars) if (p.y > -1 && dist2(p.x, p.z, c.x, c.z) < 9) carPush(g, c); },
+    foot: v => g.hooks.sfx('step', v, surface(g)), hurt: n => { g.hurtPlayer(n); g.sfx('drop'); },
+  });
 }
 function carPush(g: Game, c: Car) {
   // The car as a turned box: work in its own frame, then push the player out of the nearest side.
@@ -42,7 +33,15 @@ function carPush(g: Game, c: Car) {
   let nx = lx, nz = lz; if (W - Math.abs(lx) < L - Math.abs(lz)) nx = Math.sign(lx || 1) * W; else nz = Math.sign(lz || 1) * L;
   p.x = c.x + nx * cs + nz * sn; p.z = c.z - nx * sn + nz * cs;
 }
-/** The view on foot. */
+const LENS = 72, CALM = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const lens = (camera: PerspectiveCamera, fov: number) => { if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); } };
+/** The lens for every view that is not on foot. */
+export const plainLens = (camera: PerspectiveCamera) => lens(camera, LENS);
+/** The view on foot: the eyes, moved by the stride, landings, leaning into turns and recoil. The aim itself never moves. */
 export function walkCamera(g: Game, camera: PerspectiveCamera) {
-  const p = g.player; camera.position.set(p.x, p.y + p.lag + 1.6 + Math.sin(p.bob * 2) * 0.025, p.z); camera.rotation.set(p.pitch, p.yaw, 0);
+  const p = g.player, b = g.body, k = CALM ? 0 : 1, gait = b.gait * k, side = Math.sin(p.bob) * (0.006 + 0.012 * gait) * Math.min(1, gait * 2);
+  const up = Math.min(p.y + p.lag + b.eye - (1 + Math.cos(p.bob * 2)) * 0.018 * gait + b.dip * (CALM ? 0.4 : 1), b.roof - 0.1);
+  camera.position.set(p.x + Math.cos(p.yaw) * side, up, p.z - Math.sin(p.yaw) * side);
+  camera.rotation.set(p.pitch + k * (b.dip * 0.22 + b.nod) + b.recoil, p.yaw, k * (b.lean + Math.sin(p.bob) * 0.0035 * gait));
+  lens(camera, LENS + k * b.rush * 8);
 }

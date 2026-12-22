@@ -5,6 +5,8 @@ import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF
 import { DOOR_H } from '../world/interior';
 import { FACADE, GROUND_TOP, baysOf, facadeOf, groundWalls } from '../world/facade';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
+import type { Glass } from './glass';
+import { hasAwning, storefront } from './storefront';
 import type { Colliders } from '../game/physics';
 import { MeshBuilder, type Paint } from './mesh';
 import { glowMaterial, uniforms } from './psx';
@@ -71,7 +73,7 @@ export function shopLayout(l: Lot) {
   return { clerk: at(shopCentre(l), D - 1.1), counter: at(shopCentre(l), D - 2.6), door: at(shopCentre(l), 0), depth: D };
 }
 
-export function buildCity(city: City, material: THREE.Material, walls: Colliders): THREE.Group {
+export function buildCity(city: City, material: THREE.Material, walls: Colliders, glass: Glass): THREE.Group {
   const group = new THREE.Group(), rng = new Rng(city.seed + 77);
   const mesh = (b: MeshBuilder) => { const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[NX] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[NZ] + ROAD_HALF;
@@ -133,7 +135,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
-    for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, rng);
+    for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, rng, glass);
     for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, FACADE[kind][w.style], TINTS[kind], walls);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
@@ -358,7 +360,7 @@ function train(city: City, material: THREE.Material): THREE.Mesh {
   return mesh;
 }
 
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, rng: Rng) {
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, rng: Rng, glass: Glass) {
   const f = lotFrame(l), color = tints[Math.floor(l.tint * tints.length)], G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
@@ -396,7 +398,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     m.quad(P(u1, H, v1), S(R, u0 - u1), up(2.5), 0.9, 0.8, brick, shade * 0.85); m.quad(P(u0, H, v1), S(N, v0 - v1), up(2.5), 1.2, 0.8, brick, 0.74); m.quad(P(u1, H, v0), S(N, v1 - v0), up(2.5), 1.2, 0.8, brick, 0.84); m.quad(P(u0, h, v0), S(R, u1 - u0), S(N, v1 - v0), 0.7, 0.9, { tex: 'roof' }, 0.9);
   }
 
-  // Ground floor front: a street door to the stairs, and either a shop open to the pavement or a wall with windows.
+  // Ground floor front: a street door to the stairs, and either a shop front with its own door or a wall with windows.
   const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow };
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
   strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); strip(door - 0.6, door + 0.6, y + DOOR_H, top);
@@ -414,7 +416,18 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
   m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
-  m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: AWNING[l.id % AWNING.length] }, 0.95);
+  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: AWNING[l.id % AWNING.length] }, 0.95);
+  const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
+  storefront(l, {
+    slab: (u0, y0, u1, y1, v0, v1, out, inn, edges) => {
+      const w = u1 - u0, h = y1 - y0, d = v1 - v0, r = (n: number, p: Paint) => (p.scale ? n / p.scale : 1);
+      m.quad(P(a + u0, y + y0, v0), S(R, w), up(h), r(w, out), r(h, out), out, shade); m.quad(P(a + u1, y + y0, v1), S(R, -w), up(h), r(w, inn), r(h, inn), inn, 0.92);
+      if (edges.includes('l')) m.quad(P(a + u0, y + y0, v1), S(N, -d), up(h), r(d, out), r(h, out), out, 0.74); if (edges.includes('r')) m.quad(P(a + u1, y + y0, v0), S(N, d), up(h), r(d, out), r(h, out), out, 0.84);
+      if (edges.includes('t')) m.quad(P(a + u0, y + y1, v0), S(R, w), S(N, d), r(w, out), r(d, out), out, 1); if (edges.includes('b')) m.quad(P(a + u0, y + y0, v1), S(R, w), S(N, -d), r(w, out), r(d, out), out, 0.5);
+    },
+    glass: (u0, y0, u1, y1, v, tone, alpha) => { const [x, z] = f.at(a + u0, v), w = u1 - u0; glass.add(tone, alpha, M.set(f.rx * w, 0, -f.nx, x, 0, y1 - y0, 0, y + y0, f.rz * w, 0, -f.nz, z, 0, 0, 0, 1), l.id); },
+    solid: (u0, y0, u1, y1, v0, v1, clear) => { const box = walls.add(...solids(u0, v0, u1, v1), y + y0 - (y0 ? 0 : y), y + y1); if (clear) box.clear = true; },
+  }, glow, look.wall);
   shopFixtures(l, {
     box: (u0, v0, u1, v1, y0, y1, side, topP = side, solid = false) => {
       const [x0, z0] = f.at(a + u0, v0), [x1, z1] = f.at(a + u1, v1);

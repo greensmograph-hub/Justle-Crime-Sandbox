@@ -1,9 +1,13 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
+import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, shopDepth, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
 import type { Game } from './game';
+import { isLocked } from './locks';
+import { shopDoor } from '../world/fixtures';
+import { levelAt, wayThrough, type Opening } from '../world/interior';
+import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
 export interface Actor extends Body {
@@ -11,7 +15,12 @@ export interface Actor extends Body {
   tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
   /** Height of the floor they are on inside a building, or null at street level. */
   floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
+  /** Going into a shop and out again: where to walk, how far along they are, and how long to stay at the farthest point. */
+  visit: { lot: number; path: { x: number; z: number }[]; i: number; stay: number } | null;
 }
+
+/** The two pavement corners at either end of each side of a block. */
+const SIDES = [[0, 1], [2, 3], [0, 3], [1, 2]];
 
 /** Everyone near the player. People further off exist only in the simulation. */
 export class Crowd {
@@ -27,7 +36,7 @@ export class Crowd {
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
       kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
-      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: 0, climb: 0,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: 0, climb: 0, visit: null,
     };
     this.list.push(a);
     return a;
@@ -44,6 +53,7 @@ export class Crowd {
   /** Walk round the block, or cross to the next one. Corners run clockwise from the north-west. */
   private wander(a: Actor) {
     const { blocks } = this.g.city, b = blocks[a.block];
+    if (a.kind === 'civ' && Math.random() < 0.3 && this.shop(a)) return;
     if (Math.random() < 0.3) {
       const di = a.corner === 0 || a.corner === 3 ? -1 : 1, dj = a.corner < 2 ? -1 : 1, across = Math.random() < 0.5;
       const n = blocks.find(q => q.i === b.i + (across ? di : 0) && q.j === b.j + (across ? 0 : dj));
@@ -51,6 +61,30 @@ export class Crowd {
     }
     a.corner = (a.corner + (Math.random() < 0.5 ? 1 : 3)) % 4;
     [a.tx, a.tz] = this.cornerPoint(b, a.corner);
+  }
+  /** Drop in at a shop on this side of the block: along the pavement, through the door, and up to the counter. */
+  private shop(a: Actor): boolean {
+    const g = this.g, open = g.city.lots.filter(l => l.block === a.block && l.biz && l.biz !== 'home' && SIDES[l.face].includes(a.corner) && !this.list.some(b => b.visit?.lot === l.id)).filter(l => { const b = g.sim.bizAt(l.id); return !!b && (b.status === 'free' || b.status === 'front') && !g.sim.isClosed(b); });
+    if (!open.length) return false;
+    const l = open[Math.floor(Math.random() * open.length)], f = lotFrame(l), u = shopDoor(l).u, at = (v: number) => { const [x, z] = f.at(u, v); return { x, z }; }, d = at(1), deep = 1 + g.walls.ray(d.x, 0.65, d.z, f.nx, 0, f.nz, shopDepth(l) - 4.2) - 0.5;
+    a.visit = { lot: l.id, path: [at(-SIDEWALK / 2), at(Math.max(1.2, deep)), at(-SIDEWALK / 2)], i: 0, stay: 5 + Math.random() * 12 };
+    return true;
+  }
+  private browse(a: Actor, dt: number): boolean {
+    const v = a.visit!, q = v.path[v.i];
+    if (dist2(a.x, a.z, q.x, q.z) > 0.03) { this.step(a, q.x, q.z, a.speed, dt); return true; }
+    if (v.i === 1 && (v.stay -= dt) > 0) return false;
+    if (++v.i >= v.path.length) {
+      // Carry on to either end of this side of the block, never across it.
+      a.visit = null; a.corner = SIDES[this.g.city.lots[v.lot].face][Math.random() < 0.5 ? 0 : 1]; [a.tx, a.tz] = this.cornerPoint(this.g.city.blocks[a.block], a.corner);
+    }
+    return true;
+  }
+  /** Somebody who ran indoors walks out again by the door, instead of through a wall. */
+  private leaveShop(a: Actor) {
+    const r = this.g.roomAt(a.x, a.z, a.y), l = r && this.g.city.lots[r.building]; if (!l?.biz || r!.kind !== 'shop') return;
+    const f = lotFrame(l), at = (v: number) => { const [x, z] = f.at(shopDoor(l).u, v); return { x, z }; };
+    a.visit = { lot: l.id, path: [at(1), at(-SIDEWALK / 2)], i: 0, stay: 0 };
   }
   private spawnWalker(kind: 'civ' | 'cop', near: number, far: number) {
     const { city, player: p, sim } = this.g;
@@ -140,16 +174,17 @@ export class Crowd {
     for (const a of this.list) {
       a.timer = Math.max(0, a.timer - dt);
       if (a.mode === 'down') { a.down = Math.min(1, a.down + dt * 4); continue; }
+      if (a.mode !== 'walk') a.visit = null;
       const d2 = dist2(a.x, a.z, p.x, p.z), far = d2 > 50 * 50;
       if (a.mode !== 'fight') a.armed = false;
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
       let moved = false;
       if (a.mode === 'walk') {
         // Give way to the player instead of walking through them.
-        if (d2 > 1.4 || Math.abs(a.y - p.y) > 1.5) { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; }
+        if (d2 > 1.4 || Math.abs(a.y - p.y) > 1.5) { if (a.visit) moved = this.browse(a, dt); else { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; } }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
-        if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); } else a.mode = 'stand'; }
+        if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); a.visit = null; this.leaveShop(a); } else a.mode = 'stand'; }
       } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
         if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
@@ -169,20 +204,39 @@ export class Crowd {
       if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); } }
     }
   }
-  /** Head straight for a target in view, otherwise go by way of a street corner or the door of the room it is in. */
+  /** The next doorway on the way from a to b in one building, where null is the street outside it. Locked doors are no use. */
+  private door(lot: number, y: number, from: { x: number; z: number } | null, to: { x: number; z: number } | null) {
+    const g = this.g, l = g.city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), n = levelAt(y);
+    const uv = (p: { x: number; z: number } | null) => p && { u: (p.x - ox) * f.rx + (p.z - oz) * f.rz, v: (p.x - ox) * f.nx + (p.z - oz) * f.nz };
+    const shut = (o: Opening) => { const d = g.doors.all.get(o.type === 'street' ? STREET_KEY(lot) : n === 0 && o.v === 0 ? SHOP_KEY(lot) : o.key); return !!d && isLocked(g, d); };
+    const q = wayThrough(g.city, lot, n, uv(from), uv(to), shut); if (!q) return null;
+    const [x, z] = f.at(q.u, q.v); return { x, z };
+  }
+  /** Whether a body, and not only a look, fits along a straight line. Only matters close by, around door frames. */
+  private fits(a: Actor, x: number, z: number) {
+    const dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz); if (d < 0.8 || d > 12) return true;
+    const px = (-dz / d) * 0.26, pz = (dx / d) * 0.26, w = this.g.walls;
+    return w.clear(a.x + px, a.z + pz, x + px, z + pz, a.y, 'gate') && w.clear(a.x - px, a.z - pz, x - px, z - pz, a.y, 'gate');
+  }
+  /** Head straight for a target in view, otherwise go by way of a street corner or the doors between here and there. */
   private chase(a: Actor, x: number, z: number, speed: number, dt: number) {
     const g = this.g;
-    if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.8)) a.via = null;
+    if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.06)) a.via = null;
     if (!a.via) {
       a.via = { x, z, t: 0.4 };
-      if (!g.walls.clear(a.x, a.z, x, z, a.y)) {
-        const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), out = room ? lotPoint(g.city.lots[room.building], -1.3) : { x, z };
-        if (own && own.building !== room?.building) a.via = { ...lotPoint(g.city.lots[own.building], -1.3), t: 2 };
-        else if (room && g.walls.clear(a.x, a.z, out.x, out.z)) a.via = { ...out, t: 3 };
+      if (!g.walls.clear(a.x, a.z, x, z, a.y, 'gate') || !this.fits(a, x, z)) {
+        const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), to = { x, z };
+        if (own) { const q = this.door(own.building, a.y, a, room?.building === own.building ? to : null); if (q) a.via = { ...q, t: 1.2 }; }
         else {
-          const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
-          const near = this.nodes.filter(n => { const d = dist2(a.x, a.z, n.x, n.z); return d > 6 && d < 6400; }).sort((p, q) => score(p) - score(q)).slice(0, 12);
-          const n = near.find(q => g.walls.clear(a.x, a.z, q.x, q.z)); if (n) a.via = { ...n, t: 6 };
+          const out = (room && this.door(room.building, a.y, null, to)) ?? to, near = dist2(a.x, a.z, out.x, out.z);
+          // At the door, or in the doorway already: go through it.
+          if (room && near < 1.5) a.via = { ...(this.door(room.building, a.y, a, to) ?? to), t: 1.2 };
+          else if (room && g.walls.clear(a.x, a.z, out.x, out.z, a.y, 'gate')) a.via = { ...out, t: 3 };
+          else {
+            const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
+            const spots = this.nodes.filter(n => { const d = dist2(a.x, a.z, n.x, n.z); return d > 6 && d < 6400; }).sort((p, q) => score(p) - score(q)).slice(0, 12);
+            const n = spots.find(q => g.walls.clear(a.x, a.z, q.x, q.z, a.y, 'gate')); if (n) a.via = { ...n, t: 6 };
+          }
         }
       }
     }

@@ -7,7 +7,7 @@ import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; floor?: number | null; nest?: string;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean;
 }
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
@@ -100,7 +100,7 @@ export class PeopleView {
     for (const s of near) {
       const b = s.body!, slot = this.slots.indexOf(s), at = slot * ROW * 4, r = Math.sqrt(far(s)), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at);
-      const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.floor != null || b.nest || (b.kind === 'clerk') ? 0.88 : 0; d[x + 2] = s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
+      const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
       if (r < 40) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }
