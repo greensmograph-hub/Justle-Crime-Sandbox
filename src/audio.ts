@@ -2,7 +2,8 @@
  * All of the game's sound. Nothing is loaded: every effect, ambience bed and radio track is computed into a
  * buffer once, in small slices between frames, and playing it afterwards only costs a buffer read.
  */
-export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt' | 'crash' | 'horn' | 'crank';
+export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
   /** m/s, 0 when not driving. */
@@ -164,6 +165,22 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
       return f(rnd()) * 2.4 * (decay(t, 0.007) + 0.7 * decay(t - 0.045, 0.006)) + creak * 0.5 + (shut < 0 ? 0 : Math.sin(TAU * 78 * shut) * decay(shut, 0.06)) + g(rnd()) * 2 * decay(shut, 0.03);
     })));
   } },
+  // A handle and a hinge as a door starts to move, and the frame when it shuts.
+  latch: { level: 0.22, variants: 2, bend: 0.06, wave: () => {
+    const f = band(2100, 2), c = band(760, 5), pitch = 80 + rnd() * 14;
+    return close(normal(make(0.34, t => f(rnd()) * 2.4 * (decay(t, 0.007) + 0.6 * decay(t - 0.045, 0.006)) + (t > 0.06 ? c((t * (pitch + 60 * t)) % 1 < 0.12 ? 1 : -0.1) * Math.sin(Math.PI * (t - 0.06) / 0.28) * 0.45 : 0))));
+  } },
+  shut: { level: 0.26, variants: 2, bend: 0.06, wave: () => {
+    const f = band(1700, 2), g = low(700);
+    return close(normal(make(0.24, t => Math.sin(TAU * 78 * t) * decay(t, 0.06) + g(rnd()) * 2 * decay(t, 0.03) + f(rnd()) * decay(t - 0.03, 0.006))));
+  } },
+  // The bell over a shop door.
+  chime: { level: 0.1, variants: 2, bend: 0.02, gap: 0.4, wave: () => close(normal(make(0.7, t => bell(t, 2090, 0.16) + 0.8 * bell(t - 0.09, 2480, 0.2) + 0.35 * bell(t - 0.19, 2090, 0.14)))) },
+  tick: { level: 0.09, variants: 3, bend: 0.1, wave: () => { const f = band(3200, 3); return close(normal(make(0.05, t => f(rnd()) * decay(t, 0.006)))); } },
+  pin: { level: 0.2, variants: 2, bend: 0.05, wave: () => { const f = band(2700, 3); return close(normal(make(0.16, t => f(rnd()) * decay(t, 0.006) + 0.5 * bell(t, 1650, 0.03)))); } },
+  slip: { level: 0.18, variants: 2, bend: 0.08, wave: () => { const f = band(1500, 4); return close(normal(make(0.18, t => f(rnd()) * (decay(t, 0.012) + 0.7 * decay(t - 0.05, 0.01) + 0.5 * decay(t - 0.09, 0.012))))); } },
+  snap: { level: 0.4, variants: 1, bend: 0.04, wave: () => { const f = band(3400, 1.5); return close(normal(make(0.35, t => f(rnd()) * 2 * decay(t, 0.01) + bell(t - 0.02, 2300, 0.07) + 0.6 * bell(t - 0.13, 3100, 0.05)))); } },
+  unlock: { level: 0.3, variants: 1, bend: 0.02, wave: () => { const f = band(1300, 2), g = low(500); return close(normal(make(0.3, t => f(rnd()) * decay(t, 0.012) + (f(rnd()) * 1.6 + g(rnd()) * 3) * decay(t - 0.12, 0.02) + Math.sin(TAU * 140 * t) * decay(t - 0.12, 0.03)))); } },
   deny: { level: 0.1, variants: 1, bend: 0, gap: 0.1, wave: () => {
     const f = low(1500);
     return close(normal(make(0.26, t => f((t * 165) % 1 < 0.5 ? 1 : -1) * (t < 0.08 || (t > 0.12 && t < 0.24) ? 1 : 0))));

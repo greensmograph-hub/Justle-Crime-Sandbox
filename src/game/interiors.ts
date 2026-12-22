@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dist2 } from '../core/rng';
 import { buildLevel } from '../interiors/build';
 import type { PersonSpot } from '../interiors/kit';
-import type { Doors } from '../render/doors';
+import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import { uniforms } from '../render/psx';
 import { GROUND_FLOOR, PASSAGE, WALL, entryU, lotFrame, lotHeight, shopCentre, shopDepth, skeleton, type City, type Lot } from '../world/city';
@@ -12,7 +12,7 @@ import type { Box, Colliders } from './physics';
 
 interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number; /** Which rooms were the player's when it was built. */ mine: string }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
-/** Buildings load when their street door is this close, shops a little sooner because they stand open, and go when the player is this far from their walls. */
+/** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const NEAR = 8, SHOP_NEAR = 13, FAR = 18;
 export interface Host {
   owned(place: number): boolean;
@@ -32,7 +32,7 @@ export class Interiors {
   constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) this.shells.set(l.id, this.shell(l)); this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
 
   private box(l: Lot, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) { const f = lotFrame(l), [a, b] = f.at(u0, v0), [c, d] = f.at(u1, v1); return this.walls.add(a, b, c, d, y0, y1); }
-  /** A building nobody is in: solid, apart from an open shop. */
+  /** A building nobody is in: solid, apart from the shop behind its windows. */
   private shell(l: Lot): Box[] {
     const { w, d } = lotFrame(l), H = lotHeight(l), D = shopDepth(l);
     return l.biz ? [this.box(l, 0, 0, PASSAGE, D, 0, H), this.box(l, w - WALL, 0, w, D, 0, H), this.box(l, 0, D, w, d, 0, H), this.box(l, PASSAGE, 0, w - WALL, D, GROUND_TOP, H)] : [this.box(l, 0, 0, w, d, 0, H)];
@@ -109,13 +109,13 @@ export class Interiors {
   private drop(id: number) {
     const a = this.active.get(id)!; for (const n of [...a.floors.keys()]) this.unload(a, n);
     this.walls.remove(a.ring); this.active.delete(id); this.shells.set(id, this.shell(a.plan.lot));
-    const street = this.doors.all.get(id * 10000 + 9999); if (street) this.doors.set(street, false);
+    for (const k of [STREET_KEY(id), SHOP_KEY(id)]) { const d = this.doors.all.get(k); if (d) this.doors.set(d, false, undefined, true); }
   }
   /** Rebuild a floor after something about it changed, such as who owns a room. */
   private refresh(lot: number, n: number) {
     const a = this.active.get(lot); if (!a?.floors.has(n)) return;
     const open = a.floors.get(n)!.doors.filter(k => this.doors.all.get(k)?.open);
-    this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true); }
+    this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true, undefined, true); }
   }
   /** Where the lift lets you out on a floor. */
   landing(lot: number, n: number) { const l = this.city.lots[lot], [x, z] = lotFrame(l).at(3.6, skeleton(l).c1 - 0.6); return { x, y: levelY(n), z }; }

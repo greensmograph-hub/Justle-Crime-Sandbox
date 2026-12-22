@@ -1,4 +1,4 @@
-import { PASSAGE, WALL, lotFrame, shopDepth, type Lot } from './city';
+import { PASSAGE, WALL, lotFrame, shopCentre, shopDepth, type Lot } from './city';
 import type { Rect } from './interior';
 
 /** The front machines in a laundromat, one every 0.9 m. */
@@ -19,4 +19,15 @@ export function shopBlocked(l: Lot): Rect[] {
     case 'garage': return right(0.75, Math.min(D - 3.25, 3.15));
     default: return [];
   }
+}
+
+/** How a business meets the street: plate glass, a dark pub front, a roller door, dressed stone, a wall with slit windows, or a house front. */
+export type FrontKind = 'glass' | 'pub' | 'roller' | 'stone' | 'blank' | 'house';
+export const frontKind = (l: Lot): FrontKind => {
+  switch (l.biz) { case 'bar': return 'pub'; case 'garage': case 'chop': return 'roller'; case 'bank': return 'stone'; case 'miner': case 'clicks': case 'render': return 'blank'; case 'home': return 'house'; default: return 'glass'; }
+};
+/** The way in from the pavement, in the middle of the shop. Wide shops have a pair of doors. */
+export function shopDoor(l: Lot) {
+  const kind = frontKind(l), glazed = kind === 'glass' || kind === 'stone', wide = lotFrame(l).w - WALL - PASSAGE > 8 && glazed;
+  return { u: shopCentre(l), w: wide ? 1.9 : 1.15, pair: wide, glazed };
 }

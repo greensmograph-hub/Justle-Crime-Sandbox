@@ -44,7 +44,7 @@ export function leaveCar(g: Game, asked = false) {
   // The driver's side, or the other one when that is against a wall.
   for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) break; }
   g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = g.ground(g.player.x, g.player.z);
-  c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; g.sfx('door');
+  c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx('door');
 }
 /** One frame at the wheel. */
 export function driveStep(g: Game, i: Input, dt: number) {
@@ -94,9 +94,5 @@ export function driveCamera(g: Game, camera: PerspectiveCamera, dt: number) {
   const shake = cam.shake * 0.25, r = () => (Math.random() - 0.5) * shake;
   camera.position.set(hx + bx * cam.dist + r(), Math.max(0.35, hy + by * cam.dist + r()), hz + bz * cam.dist + r());
   camera.rotation.set(cam.pitch, yaw, 0);
-  lens(camera, WIDE + Math.min(12, v * 0.38));
+  camera.fov = WIDE + Math.min(12, v * 0.38); camera.updateProjectionMatrix();
 }
-let base = 0;
-function lens(camera: PerspectiveCamera, fov: number) { base ||= camera.fov; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); } }
-/** Hands the camera back once the player is on foot. */
-export function restoreLens(camera: PerspectiveCamera) { cam.car = null; if (base) { lens(camera, base); base = 0; } }

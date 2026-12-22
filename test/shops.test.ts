@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLevel } from '../src/interiors/build';
 import { shopFixtures } from '../src/interiors/rooms/shopfront';
+import { storefront } from '../src/render/storefront';
 import { PASSAGE, generateCity, shopCentre, shopDepth, type City, type Lot } from '../src/world/city';
 import { shopBlocked } from '../src/world/fixtures';
 import { DOOR_H, planOf, type Level, type Rect } from '../src/world/interior';
@@ -42,6 +43,7 @@ describe('shops and clubs', () => {
       if (!l.biz || l.biz === 'home') return;
       const level = planOf(c, l.id).levels.find(v => v.n === 0)!, r = level.rooms.find(q => q.kind === 'shop')!, D = r.v1, solid: Rect[] = [];
       shopFixtures(l, { face: () => {}, box: (u0, v0, u1, v1, y0, _y1, _s, _t, hard) => { if (hard && y0 < 1.7) solid.push({ u0: r.u0 + u0, u1: r.u0 + u1, v0, v1 }); } });
+      storefront(l, { slab: () => {}, glass: () => {}, solid: (u0, y0, u1, _y1, v0, v1) => { if (y0 < 1.7) solid.push({ u0: r.u0 + u0, u1: r.u0 + u1, v0, v1 }); } }, 1, { tex: 'plaster' });
       const w = walk(c, l, level, r, shopCentre(l), 0.5, solid);
       if (!w.near(shopCentre(l), D - 2.6, 1.3)) bad.push(`${at} counter`);
       if (!w.near(r.u1 - 0.9, D - 0.5, 0.6)) bad.push(`${at} staff door`);

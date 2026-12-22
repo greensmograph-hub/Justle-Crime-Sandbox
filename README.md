@@ -20,9 +20,15 @@ npm test         # city generation and economy tests
 | `src/sim/online.ts` | Coin mining, clicks and render contracts: money that needs power and a phone instead of deliveries |
 | `src/sim/sim.ts` | The empire: trust, trade, turf, crew, rivals, police, time. No rendering, so it can be tested and simulated |
 | `src/game/` | What happens on the street: movement, combat, crowd, traffic, crates, drones |
+| `src/game/walker.ts` | The player's body on foot: speeds, jumping, crouching, sliding, climbing, and the numbers the camera and hands move by. Testable without a screen |
+| `src/render/hands.ts` | First-person hands and their animation. `held.ts` has the shapes they hold |
 | `src/render/` | Texture painting, the PSX shader, city and character meshes |
 | `src/ui/` | Phone, dialogs, map |
 | `src/audio.ts` | All sound, synthesised |
+
+## Interface style
+
+Black and white, on slightly transparent dark panels. Colours are CSS variables at the top of `src/style.css`. State is shown by inverting (white panel, black text), by shape or by pattern, never by hue. Mini games draw into `#minigame`, which is already a panel, and can use `.ui-title`, `.ui-hint`, `.ui-bar`, `.ui-track` and `kbd`.
 
 ## Performance rules
 
@@ -43,3 +49,19 @@ Every building can be entered and explored from basement to roof. Nothing is sto
 - A place id is the lot id for the main ground-floor room, plus 1000 for each further unit. Any unit can be owned, furnished and used for production. `lotOf(place)` gives the building.
 
 Limits, enforced by `test/budget.test.ts`: 6,000 triangles, 500 solid boxes and 16 people a floor, and 72 texture tiles in the whole game. Everything shares one material and one texture array. Prefer tinting an existing tile, and `face` over `box` for detail.
+
+## Doors, locks and shop fronts
+
+- `src/render/storefront.ts` draws the wall between a shop and the pavement, by `frontKind` in `src/world/fixtures.ts`: plate glass, pub, roller door, bank, blank wall or house. At most 400 triangles each with its door.
+- `src/render/glass.ts` holds every pane in the city in one draw call. Windows of a business that went under are papered over.
+- `src/render/doors.ts` swings the doors. Shop doors push open and close themselves. Other people open any door in their way that isn't locked.
+- A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
+- `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
+- `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.
+
+## Cars
+
+- `src/game/carPhysics.ts` holds the five kinds of car and how they drive. Grip is worked out for each axle, in fixed 1/120 second steps, so handling does not depend on the frame rate. `test/driving.test.ts` pins down the handbrake turn, the power slide and the recovery.
+- `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, and the chase camera.
+- `src/render/carModels.ts` shapes the bodies and `src/render/cars.ts` draws them: at most one call for each kind nearby, plus one each for wheels, distant cars, and lamps with shadows and smoke. A near car is about 1,150 triangles with its wheels, a distant one 40.
+- `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.

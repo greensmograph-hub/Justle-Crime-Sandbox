@@ -7,22 +7,24 @@ import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
 import { Colliders } from './physics';
+import type { Glass } from '../render/glass';
 import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
-import { doorTargets, lockStep } from './locks';
+import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
+import { Walker } from './walker';
 
-export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number }
+export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean }
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
 /** Whether a point is within r metres of the player. */
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
-  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
+  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something. */ reach(): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
@@ -32,18 +34,23 @@ export interface Hooks {
 export class Game {
   readonly city: City; readonly walls = new Colliders(); crowd: Crowd; traffic!: Traffic; doors!: Doors; interiors!: Interiors;
   player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0, /** Camera lag after a step up or down, so stairs feel smooth. */ lag: 0 };
+  /** How the player's body moves on foot. */
+  readonly body = new Walker();
   driving: Car | null = null; lastCar: Car | null = null;
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0 };
-  picking: { door: Door; t: number } | null = null;
-  /** Units whose locks were picked. They lock again once their floor unloads. */
+  /** The door whose lock is being picked, and the time since anybody looked. */
+  lockAt: Door | null = null; lockSeen = 0;
+  /** Locks that were picked, by lock id. They lock again once their floor unloads. */
   unlocked = new Set<number>();
   waypoint: { x: number; z: number; label: string } | null = null;
   private flying = new Map<number, { vx: number; vy: number; vz: number }>();
   private furnKey = ''; private home = { x: 0, z: 0, yaw: 0 };
 
+  /** Shop windows, papered over when a business goes. */
+  glass: Glass | null = null; private papered = '';
   /** The mini game being played, if any. */
   mini: Running | null = null;
 
@@ -100,7 +107,7 @@ export class Game {
   cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
   private respawn(text: string) {
     if (this.sim.state.raid?.active) this.endRaid(false);
-    leaveCar(this); this.drone.on = false; this.picking = null; this.wanted = 0; this.cuffing = 0;
+    leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
     this.crowd.list = []; this.hooks.fade(text); this.hooks.save();
   }
@@ -118,11 +125,11 @@ export class Game {
       return;
     }
     if (this.cool > 0) return;
-    const p = this.player, dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch), ey = p.y + 1.6;
+    const p = this.player, dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch), ey = p.y + this.body.eye;
     const gun = this.weapon === 2;
     if (gun && s.weapons.ammo < 1) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
-    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); this.sfx(gun ? 'shot' : 'punch');
-    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70) : 2;
+    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); if (gun) this.body.kick(0.035); this.sfx(gun ? 'shot' : 'punch');
+    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70, 'clear') : 2;
     if (gun) { s.weapons.ammo--; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < 625) { a.mode = 'flee'; a.hold = 7; } }
     let best: Actor | null = null, bd = reach;
     for (const a of this.crowd.list) {
@@ -198,7 +205,7 @@ export class Game {
     const p = this.player, fx = -Math.sin(p.yaw) * Math.cos(p.pitch), fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * Math.cos(p.pitch);
     let best: Target | null = null, score = 0.72;
     for (const t of this.targets()) {
-      const dx = t.x - p.x, dy = t.y - p.y - 1.6, dz = t.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+      const dx = t.x - p.x, dy = t.y - p.y - this.body.eye, dz = t.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
       if (d > (t.reach ?? 2.5) + 0.6) continue;
       const v = (dx * fx + dy * fy + dz * fz) / d - d * 0.03;
       if (v > score) { score = v; best = t; }
@@ -210,13 +217,13 @@ export class Game {
     const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100;
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
-  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) this.target?.act(); }
+  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(); this.target.act(); } }
   useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
     const r = this.sim.buyFlat(door.o.place);
-    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
+    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true, this.player); }
     return r;
   }
   /** Floors the lift stops at, top first. */
@@ -299,21 +306,27 @@ export class Game {
   // ---------- frame ----------
   update(dt: number, i: Input) {
     const p = this.player;
-    if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0 }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
+    if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
     this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();
+    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.windowStep(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     if (this.wanted && (this.unseen += dt) > 14) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
     if (this.waypoint && dist2(this.waypoint.x, this.waypoint.z, p.x, p.z) < 25) this.waypoint = null;
     for (const m of this.sim.feed.splice(0)) this.hooks.toast(m.text, m.tone);
   }
+  /** Shops that went under have paper in the windows until somebody takes them on. */
+  private windowStep() {
+    const shut = this.sim.state.biz.filter(b => b.status === 'shut').map(b => b.lot), key = shut.join(); if (!this.glass || key === this.papered) return;
+    const was = this.papered ? this.papered.split(',').map(Number) : []; this.papered = key;
+    for (const l of was) if (!shut.includes(l)) this.glass.paper(l, false); for (const l of shut) if (!was.includes(l)) this.glass.paper(l, true);
+  }
   /** Which way the car faced last frame, so the view turns with it. */
-  carYaw: number | null = null; stepAt = 0;
+  carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
     s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: KINDS.indexOf(c.kind), damage: c.damage } : null;
