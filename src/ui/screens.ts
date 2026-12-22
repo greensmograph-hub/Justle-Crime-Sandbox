@@ -1,5 +1,6 @@
 import type { Door } from '../render/doors';
-import { pickLock } from '../game/locks';
+import { gradeOf } from '../game/lockpick';
+import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
 import { BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DEPOSIT_CAP, DRONE_COST, FURN, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, PROTECTION, TIERS, TRUCE, UNITS, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
 import { GOALS, money, type Biz, type Furn, type Person, type Result, type Role } from '../sim/sim';
@@ -137,10 +138,12 @@ export class Screens {
     });
   }
   door(d: Door) {
-    const { sim } = this.g, u = unitOf(this.g.city, d.o.place)!, spec = UNITS[u.kind];
+    const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', note: gradeOf(k, k.kind === 'unit' ? unitOf(this.g.city, k.place)!.kind : '').name, run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    if (k.kind !== 'unit') { this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? 'Out of business' : `Locked · ${sim.lotName(k.place)}`, rows: [pick, warn] })); return; }
+    const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind];
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: 'Locked', rows: [
-      { label: 'Pick the lock', note: 'Three seconds. Watch for witnesses', run: () => { pickLock(this.g, d); this.panel.close(); } },
-      { label: 'Buy it', note: `${money(spec.cost)} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < spec.cost, run: () => this.g.buyUnit(d) }] }));
+      pick,
+      { label: 'Buy it', note: `${money(spec.cost)} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < spec.cost, run: () => this.g.buyUnit(d) }, warn] }));
   }
   lift(lot: number) { this.panel.open(() => ({ title: 'Lift', sub: this.g.city.corners[this.g.city.lots[lot].corner].name, rows: this.g.stops(lot).map(s => ({ label: s.label, note: s.note, run: () => { this.panel.close(); this.g.ride(lot, s.n); } })) })); }
   trunk() {

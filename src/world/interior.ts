@@ -15,7 +15,7 @@ export type RoomKind =
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup';
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number }
-export type DoorType = 'street' | 'inner' | 'staff' | 'unit' | 'roof';
+export type DoorType = 'street' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
@@ -145,4 +145,46 @@ function plan(city: City, l: Lot): Plan {
   const letter = new Map<number, number>();
   for (const u of p.units.values()) { const i = letter.get(u.level) ?? 0; letter.set(u.level, i + 1); u.name = `${u.level < 0 ? 'B' : u.level + 1}${String.fromCharCode(65 + i)}`; }
   return p;
+}
+
+// ---------- locks and ways through ----------
+/** What a locked door keeps you out of. `id` is unique to the place, and `lotOf(id)` still gives the building. */
+export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop'; place: number }
+/** The lock on a door, or null if it never has one. Shop doors have one, though it is only used when the business is gone. */
+export function lockOn(city: City, lot: number, o: Opening): Lock | null {
+  if (o.type === 'unit') return { id: o.place, kind: 'unit', place: o.place };
+  if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
+  if (o.type !== 'staff') return null;
+  const level = planOf(city, lot).levels.find(l => l.n === 0)!, back = level.openings.includes(o) && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));
+  return back ? { id: 100000 + lot, kind: back.kind as 'stock' | 'vault', place: lot } : null;
+}
+type At = { u: number; v: number };
+/**
+ * Where to walk next to get from one point on a floor to another, going through doors. Null stands for the street.
+ * `shut` says which openings can't be used. Returns null when there is no way, or none is needed.
+ */
+export function wayThrough(city: City, lot: number, n: number, from: At | null, to: At | null, shut: (o: Opening) => boolean): At | null {
+  const level = planOf(city, lot).levels.find(l => l.n === n); if (!level) return null;
+  const { rooms } = level, away = (r: Rect, p: At) => Math.hypot(Math.max(r.u0 - p.u, 0, p.u - r.u1), Math.max(r.v0 - p.v, 0, p.v - r.v1)), OUT = rooms.length;
+  const room = (p: At | null) => { if (!p || p.v < 0) return OUT; let b = 0; for (let i = 1; i < rooms.length; i++) if (away(rooms[i], p) < away(rooms[b], p)) b = i; return b; };
+  const a = room(from), b = room(to); if (a === b) return null;
+  // Search back from the goal, so that the first link reached from the start is the next opening.
+  const seen = new Set([b]), todo = [b], front = (o: Opening) => n === 0 && (o.type === 'street' || o.v === 0);
+  while (todo.length) {
+    const c = todo.shift()!;
+    for (const o of level.openings) {
+      const box = clearance(o, 0.3), ends = rooms.flatMap((r, i) => (hits(r, box) ? [i] : [])); if (front(o)) ends.push(OUT);
+      if (!ends.includes(c) || shut(o)) continue;
+      for (const e of ends) if (!seen.has(e)) {
+        if (e !== a) { seen.add(e); todo.push(e); continue; }
+        const u = o.u, v = o.v === 0 ? 0.06 : o.v, r = rooms[c];
+        const s = c !== OUT && (o.along === 'u' ? (r.v0 + r.v1) / 2 > v : (r.u0 + r.u1) / 2 > u) ? 1 : -1, step = (k: number): At => (o.along === 'u' ? { u, v: v + k * s } : { u: u + k * s, v }), before = step(-0.8);
+        if (!from) return before;
+        // Line up with the doorway first, then go through it.
+        const off = o.along === 'u' ? Math.abs(from.u - u) : Math.abs(from.v - v), far = o.along === 'u' ? (v - from.v) * s : (u - from.u) * s;
+        return off < 0.3 || far < 0.3 || (!o.type && off < o.w / 2 - 0.4) ? step(0.9) : before;
+      }
+    }
+  }
+  return null;
 }

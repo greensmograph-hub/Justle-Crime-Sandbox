@@ -43,3 +43,12 @@ Every building can be entered and explored from basement to roof. Nothing is sto
 - A place id is the lot id for the main ground-floor room, plus 1000 for each further unit. Any unit can be owned, furnished and used for production. `lotOf(place)` gives the building.
 
 Limits, enforced by `test/budget.test.ts`: 6,000 triangles, 500 solid boxes and 16 people a floor, and 72 texture tiles in the whole game. Everything shares one material and one texture array. Prefer tinting an existing tile, and `face` over `box` for detail.
+
+## Doors, locks and shop fronts
+
+- `src/render/storefront.ts` draws the wall between a shop and the pavement, by `frontKind` in `src/world/fixtures.ts`: plate glass, pub, roller door, bank, blank wall or house. At most 400 triangles each with its door.
+- `src/render/glass.ts` holds every pane in the city in one draw call. Windows of a business that went under are papered over.
+- `src/render/doors.ts` swings the doors. Shop doors push open and close themselves. Other people open any door in their way that isn't locked.
+- A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
+- `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
+- `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.

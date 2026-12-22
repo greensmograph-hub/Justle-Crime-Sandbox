@@ -1,4 +1,4 @@
-export interface Box { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number }
+export interface Box { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; /** Glass: stops people, but not bullets or looks. */ clear?: boolean; /** A door that opens when somebody walks up to it. */ gate?: boolean }
 const CELL = 8;
 const cell = (cx: number, cz: number) => (cx + 500) * 1000 + cz + 500;
 /** How high a person can step up without jumping: two stairs, since a body is wider than one. */
@@ -43,11 +43,11 @@ export class Colliders {
     }
     return hit;
   }
-  /** Distance along a ray to the first wall, or max. Walks the grid, so its cost follows its length and not the size of the city. */
-  ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
+  /** Distance along a ray to the first wall, or max. `skip` leaves out glass (for looks and bullets) or doors that would open (for people on their way). Walks the grid, so its cost follows its length and not the size of the city. */
+  ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, skip?: 'clear' | 'gate'): number {
     let best = max;
     const test = (b: Box) => {
-      if (b.y1 <= b.y0) return;
+      if (b.y1 <= b.y0 || (skip && b[skip])) return;
       let t0 = 0, t1 = best;
       const slab = (o: number, d: number, lo: number, hi: number) => {
         if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
@@ -82,8 +82,8 @@ export class Colliders {
     return h;
   }
   /** Whether two people at this height could see each other. */
-  clear(ax: number, az: number, bx: number, bz: number, y = 0) {
+  clear(ax: number, az: number, bx: number, bz: number, y = 0, skip: 'clear' | 'gate' = 'clear') {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
-    return d < 0.01 || this.ray(ax, y + 1.4, az, dx / d, 0, dz / d, d) >= d - 0.01;
+    return d < 0.01 || this.ray(ax, y + 1.4, az, dx / d, 0, dz / d, d, skip) >= d - 0.01;
   }
 }

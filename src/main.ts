@@ -10,6 +10,7 @@ import { buildCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
 import { CarView } from './render/cars';
+import { Glass } from './render/glass';
 import { droneMesh } from './render/drones';
 import { CrateView, RoomView } from './render/furniture';
 import { HandsView } from './render/hands';
@@ -41,16 +42,16 @@ class Session {
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); },
     });
-    this.city = buildCity(this.game.city, material, this.game.walls);
-    const doors = new Doors(this.game.city, material, this.game.walls);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass);
+    const doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
-    this.game.start(doors, this.interiors); this.game.syncRooms(true);
+    this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
     this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; };
     this.ghostRoom = new RoomView(this.ghostMat);
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.mesh, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }

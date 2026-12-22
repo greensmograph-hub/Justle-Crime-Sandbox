@@ -1,6 +1,6 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
-import { floorFree, mainRoom, placeY, unitOf } from '../world/interior';
+import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
@@ -613,19 +613,19 @@ export class Sim {
     this.state.dirty -= fine; this.state.health = 70; this.advance(5);
     return `You wake up patched up at home, ${money(fine)} lighter.`;
   }
-  /** Break into a unit. What is worth taking is left lying in the room. */
-  burgle(lot: number): Result {
+  /** Break into a unit, a shop's back room or an empty shop. What is worth taking is left lying in the room. */
+  burgle(lot: number, from: 'unit' | 'stock' | 'vault' | 'shop' = 'unit'): Result {
     const s = this.state;
     if ((s.robbed[lot] ?? -9) > s.day - 4) return no('You were here a few days ago. Nothing left worth taking.');
     s.robbed[lot] = s.day;
-    const f = lotFrame(this.city.lots[lotOf(lot)]), r = mainRoom(this.city, lot), floor = placeY(this.city, lot) + 0.05;
+    const f = lotFrame(this.city.lots[lotOf(lot)]), r = (from === 'stock' || from === 'vault') && roomsOf(this.city, lot).find(q => q.kind === from) || mainRoom(this.city, lot), sells = from === 'stock' ? BIZ[this.lot(this.bizAt(lot)!).biz!].sells : [], floor = placeY(this.city, lot) + 0.05;
     for (let k = this.rng.int(1, 3); k > 0; k--) {
-      const [x, z] = f.at(this.rng.range(r.u0 + 0.8, r.u1 - 0.8), this.rng.range(r.v0 + 0.8, r.v1 - 0.8)), item = this.rng.weighted<Item>([['hot', 5], ['burners', 1], ['weed', 2], ['discs', 1]]);
+      const [x, z] = f.at(this.rng.range(r.u0 + 0.8, r.u1 - 0.8), this.rng.range(r.v0 + 0.8, r.v1 - 0.8)), item = sells.length && this.rng.chance(0.65) ? this.rng.pick(sells) : this.rng.weighted<Item>([['hot', 5], ['burners', 1], ['weed', 2], ['discs', 1]]);
       s.crates.push({ id: s.nextId++, item, furn: null, n: item === 'hot' ? this.rng.int(1, 3) : this.rng.int(2, 6), x, y: floor, z });
     }
-    const cash = this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
-    const victim = s.people.find(p => p.lot === lot);
-    if (victim && this.rng.chance(0.5)) this.feel(victim, -20, 'You broke into their home');
+    const cash = from === 'vault' ? this.rng.int(180, 420) : this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
+    const victim = from === 'shop' ? undefined : s.people.find(p => p.lot === lot);
+    if (victim && this.rng.chance(0.5)) this.feel(victim, -20, from === 'unit' ? 'You broke into their home' : 'You broke into their back room');
     return ok(`You're in. ${money(cash)} was by the door.`);
   }
   sitDown(g: 1 | 2): Result {

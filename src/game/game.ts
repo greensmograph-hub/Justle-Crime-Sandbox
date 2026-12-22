@@ -7,12 +7,13 @@ import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
 import { Colliders } from './physics';
+import type { Glass } from '../render/glass';
 import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
 import { carTargets, driveStep, leaveCar } from './drive';
-import { doorTargets, lockStep } from './locks';
+import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
 
@@ -36,13 +37,16 @@ export class Game {
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0 };
-  picking: { door: Door; t: number } | null = null;
-  /** Units whose locks were picked. They lock again once their floor unloads. */
+  /** The door whose lock is being picked, and the time since anybody looked. */
+  lockAt: Door | null = null; lockSeen = 0;
+  /** Locks that were picked, by lock id. They lock again once their floor unloads. */
   unlocked = new Set<number>();
   waypoint: { x: number; z: number; label: string } | null = null;
   private flying = new Map<number, { vx: number; vy: number; vz: number }>();
   private furnKey = ''; private home = { x: 0, z: 0, yaw: 0 };
 
+  /** Shop windows, papered over when a business goes. */
+  glass: Glass | null = null; private papered = '';
   /** The mini game being played, if any. */
   mini: Running | null = null;
 
@@ -99,7 +103,7 @@ export class Game {
   cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
   private respawn(text: string) {
     if (this.sim.state.raid?.active) this.endRaid(false);
-    leaveCar(this); this.drone.on = false; this.picking = null; this.wanted = 0; this.cuffing = 0;
+    leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
     this.crowd.list = []; this.hooks.fade(text); this.hooks.save();
   }
@@ -121,7 +125,7 @@ export class Game {
     const gun = this.weapon === 2;
     if (gun && s.weapons.ammo < 1) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
     this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); this.sfx(gun ? 'shot' : 'punch');
-    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70) : 2;
+    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70, 'clear') : 2;
     if (gun) { s.weapons.ammo--; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < 625) { a.mode = 'flee'; a.hold = 7; } }
     let best: Actor | null = null, bd = reach;
     for (const a of this.crowd.list) {
@@ -215,7 +219,7 @@ export class Game {
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
     const r = this.sim.buyFlat(door.o.place);
-    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
+    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true, this.player); }
     return r;
   }
   /** Floors the lift stops at, top first. */
@@ -305,11 +309,17 @@ export class Game {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();
+    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.windowStep(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     if (this.wanted && (this.unseen += dt) > 14) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
     if (this.waypoint && dist2(this.waypoint.x, this.waypoint.z, p.x, p.z) < 25) this.waypoint = null;
     for (const m of this.sim.feed.splice(0)) this.hooks.toast(m.text, m.tone);
+  }
+  /** Shops that went under have paper in the windows until somebody takes them on. */
+  private windowStep() {
+    const shut = this.sim.state.biz.filter(b => b.status === 'shut').map(b => b.lot), key = shut.join(); if (!this.glass || key === this.papered) return;
+    const was = this.papered ? this.papered.split(',').map(Number) : []; this.papered = key;
+    for (const l of was) if (!shut.includes(l)) this.glass.paper(l, false); for (const l of shut) if (!was.includes(l)) this.glass.paper(l, true);
   }
   /** Which way the car faced last frame, so the view turns with it. */
   carYaw: number | null = null; stepAt = 0;
