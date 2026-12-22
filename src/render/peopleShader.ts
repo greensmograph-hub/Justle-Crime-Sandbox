@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BONES, FACE, KIND, WIDE } from './peopleBody';
+import { LIGHT } from './light';
 import { uniforms } from './psx';
 
 export const ROW = BONES * 3 + 11;
@@ -25,7 +26,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uPose, uFace; uniform vec3 uAmbient, uFog; uniform float uFogFar;
+      uniform sampler2D uPose, uFace; uniform float uFogFar; ${LIGHT}
       in vec3 vRef; in vec3 vInfo; in vec3 vN; in vec3 vPos; flat in int vSlot; flat in int vKind; out vec4 frag;
       vec4 row(int i) { return texelFetch(uPose, ivec2(${BONES * 3} + i, vSlot), 0); }
       float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -120,8 +121,8 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         vec3 lit = vec3(0.40 + 0.20 * sky + 0.62 * wrap + 0.14 * max(0.0, dot(n, fill)));
         lit += isSkin * vec3(0.055, 0.008, 0.0) * smoothstep(-0.5, 0.15, k) * smoothstep(0.75, 0.1, k); // light bleeding through skin at the edge of shadow
         float ndv = max(0.0, dot(n, view)); vec3 h1 = normalize(sun + view); float gloss = spec * (pow(max(0.0, dot(n, h1)), tight) + 0.35 * pow(1.0 - ndv, 4.0));
-        vec3 light = max(uAmbient, vec3(1.0, 0.93, 0.78) * glow); vec3 c = (col * lit * mix(0.35, 1.0, ao) + gloss) * light;
-        float f = clamp(dist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, uFog, f * f), 1.0);
+        vec3 light = lightAt(vPos, normalize(n + vec3(0.0, 0.6, 0.0)), glow); vec3 c = (col * lit * mix(0.35, 1.0, ao) + gloss) * light;
+        float f = clamp(dist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, haze(-view), f * f), 1.0);
       }`,
   });
 }

@@ -42,7 +42,7 @@ const nave: Decorator = k => {
   for (const v of [0.2, 3.1, 6, 8.9, 11.8]) for (const u of [0, k.w - 0.3]) k.box(u, 0, v, u + 0.3, k.ceil, v + 0.4, stone, stone, true);
   for (const v of [3.3, 6.2, 9.1, 12]) k.box(0, k.ceil - 0.45, v - 0.12, k.w, k.ceil - 0.15, v + 0.12, k.paint('wood', 0x6a4a34, 2));
   let n = 0; for (const v of [1.7, 4.7, 7.6, 10.5]) { stained(k, 'left', v, 2.6, 1, 3.4, n++); stained(k, 'right', v, 2.6, 1, 3.4, n++); }
-  for (const v of [4.7, 10.5]) for (const u of [mid - 2.2, mid + 2.2]) { s.tube(u, 4.3, v, u, k.ceil, v, 0.012, k.flat(0x2a2624), 0.012, 3); s.lathe(u, v, [[0.05, 3.85], [0.3, 3.95], [0.34, 4.15], [0.06, 4.3]], k.flat(0xffe0a0, 1), 8); }
+  for (const v of [4.7, 10.5]) for (const u of [mid - 2.2, mid + 2.2]) { k.light(u, v, k.ceil - 0.05, 1.3); s.tube(u, 4.3, v, u, k.ceil, v, 0.012, k.flat(0x2a2624), 0.012, 3); s.lathe(u, v, [[0.05, 3.85], [0.3, 3.95], [0.34, 4.15], [0.06, 4.3]], k.flat(0xffe0a0, 1), 8); }
   { const a = k.frame('front', mid - 1.4, 0, 2.8, 0.1).art; M.disc(a, 1.4, 6.2, 0.02, 1.4, 1.2, 0.1, stone, 16); for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2, q = ((i + 1) / 8) * Math.PI * 2; a.quad([1.4 + Math.cos(t) * 1.2, 6.2 + Math.sin(t) * 1.2, 0.05], [1.4 + Math.cos(q) * 1.2, 6.2 + Math.sin(q) * 1.2, 0.05], [1.4, 6.2, 0.05], [1.4, 6.2, 0.05], a.flat(GLASS[i % 5], 1)); } }
 };
 
@@ -60,7 +60,7 @@ const turbine: Decorator = k => {
   // An overhead crane on rails, gauges on the wall, tall windows and hanging lamps.
   for (const v of [0.35, k.d - 0.6]) k.box(0, 8.8, v, k.w, 9.1, v + 0.25, dark); k.box(6.9, 9.1, 0.35, 7.6, 9.6, k.d - 0.35, yellow); s.tube(7.25, 5.4, 5, 7.25, 9.1, 5, 0.02, dark, 0.02, 4); s.block(7.1, 5, 4.85, 7.4, 5.4, 5.15, yellow);
   for (let i = 0; i < 4; i++) { const u = 1.8 + i * 3.9, a = k.frame('back', u, 0, 1.6, 0.1).art; a.face(-0.1, 3.4, 1.7, 7.7, 0.02, k.flat(0x3c4044)); for (let p = 0; p < 3; p++) for (let q = 0; q < 6; q++) a.face(p * 0.54, 3.5 + q * 0.69, p * 0.54 + 0.5, 4.13 + q * 0.69, 0.04, k.flat((i + p + q) % 5 ? 0xb8ccd4 : 0x8aa0ac, 1)); }
-  for (const u of [3, 7.2, 11.4]) for (const v of [2.6, 8.2]) if (u < k.w - 1) { s.tube(u, 7.4, v, u, k.ceil, v, 0.015, dark, 0.015, 3); s.lathe(u, v, [[0.42, 6.9], [0.1, 7.3], [0.05, 7.4]], dark, 8); k.box(u - 0.2, 6.92, v - 0.2, u + 0.2, 6.96, v + 0.2, k.flat(0xfff0c8, 1)); }
+  for (const u of [3, 7.2, 11.4]) for (const v of [2.6, 8.2]) if (u < k.w - 0.5) { k.light(u, v, k.ceil - 0.05, 1.3); s.tube(u, 7.4, v, u, k.ceil, v, 0.015, dark, 0.015, 3); s.lathe(u, v, [[0.42, 6.9], [0.1, 7.3], [0.05, 7.4]], dark, 8); k.box(u - 0.2, 6.92, v - 0.2, u + 0.2, 6.96, v + 0.2, k.flat(0xfff0c8, 1)); }
   const desk = k.against(2.4, 0.8, 2, 0.7, ['left', 'front']); if (desk) { desk.box(0, 0, 0, 2.4, 2, 0.45, k.paint('steel', 0x6c8078, 1.4)); for (let i = 0; i < 6; i++) { M.disc(desk.art, 0.25 + i * 0.38, 1.6, 0.46, 0.13, 0, 0.46, k.flat(0xf0ecd8, 1), 10); desk.face(0.16 + i * 0.38, 1.05, 0.34 + i * 0.38, 1.2, 0.46, k.flat(i % 3 ? 0x60d070 : 0xe05040, 1)); } desk.person(1.2, 0.8, 'worker', true); }
   for (let i = 0; i < 4; i++) { const b = k.against(0.6, 0.6, 0.9, 0.3); if (b) { M.drum(b.art, 0.3, 0.3, k.rng.pick([0x3a6a9a, 0xb84030, 0x606468])); b.solid(0.02, 0, 0.02, 0.58, 0.88, 0.58); } }
   const w = k.middle(0.6, 0.6, 0.8); if (w) w.person(0.3, 0.3, 'worker');
@@ -69,7 +69,7 @@ const turbine: Decorator = k => {
 const clockroom: Decorator = k => {
   // The four faces glow through from the street side. Only the ones on a wall of this room are seen.
   const face = (side: Side, x: number) => { const a = k.frame(side, x - 2, 0, 4, 0.1).art, c = k.flat(0x2a2624); M.disc(a, 2, 4.4, 0.02, 1.95, 0, 0.02, k.flat(0xfff2c8, 1), 24); M.disc(a, 2, 4.4, 0.02, 2.1, 1.92, 0.12, c, 24); for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; a.tube(2 + Math.sin(t) * 1.45, 4.4 + Math.cos(t) * 1.45, 0.06, 2 + Math.sin(t) * 1.8, 4.4 + Math.cos(t) * 1.8, 0.06, 0.05, c, 0.05, 3); } a.tube(2, 4.4, 0.08, 1.75, 5.9, 0.08, 0.06, c, 0.03, 4); a.tube(2, 4.4, 0.08, 1.05, 4.8, 0.08, 0.08, c, 0.04, 4); a.tube(2, 4.4, 0, 2, 4.4, 0.9, 0.06, k.flat(0xc09040), 0.06, 6); };
-  if (k.room.v0 < 1) { face('front', k.w / 2); return; }
+  k.light(k.w / 2, k.d / 2, k.ceil - 0.05, 1.3); if (k.room.v0 < 1) { face('front', k.w / 2); return; }
   face('right', k.d / 2); face('back', k.w / 2);
   const s = k.shape(), iron = k.flat(0x34383c), brass = k.flat(0xd0a04c), oak = k.paint('wood', 0x7a5a40), u = k.w / 2, v = 2.5;
   // The movement on its frame: toothed wheels, a drum for the weight, and the pendulum.
