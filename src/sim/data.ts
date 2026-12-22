@@ -22,7 +22,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
   clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Dead neon', 10, false, 12, false, 0x9ad0e8),
-  slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 90, true, 8, false, 0xe8402a), shimmer: it('Shimmer', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle', 58, true, 16, true, 0xff80e8),
+  slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 110, true, 8, false, 0xe8402a), shimmer: it('Shimmer', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle', 58, true, 16, true, 0xff80e8),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
 };
