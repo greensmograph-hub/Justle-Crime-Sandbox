@@ -134,7 +134,6 @@ Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`
 - A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
 - The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
 - The federal file goes from 0 to 100, reviewed once a day. Other features add to it with `evidence(sim, kind, text)`; big crimes add to it by themselves through `sim.crime`. Agents are officers with the role `agent`, so they use the same chase, cuffs and arrest.
-- `money` lives in `src/sim/data.ts`. Files under `src/sim/` that `sim.ts` imports must not import values back from it.
 
 ## Pickpocketing and mugging
 
