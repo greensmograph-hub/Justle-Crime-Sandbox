@@ -1,6 +1,6 @@
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
-import { lotOf, lotPoint, type Lot } from '../world/city';
+import { hasLobby, lotOf, lotPoint, type City, type Lot } from '../world/city';
 import { makeNamer } from '../world/names';
 import { planOf } from '../world/interior';
 import { UNITS } from './data';
@@ -90,8 +90,13 @@ export function worth(sim: Sim, district: number, who: Politician) { const shops
 /** Where a candidate stands in the street: the seat holder's office first, then the others. */
 export const standOf = (sim: Sim, district: number, i: number): Lot => { const p = streetPosts(sim, district); return p[(1 + i) % p.length]; };
 export const rallyAt = (sim: Sim, district: number): Lot => { const p = streetPosts(sim, district); return p[4 % p.length]; };
-/** The council meets in the clock tower. */
-export const cityHall = (sim: Sim): Lot | undefined => sim.city.lots.find(l => l.mark === 'clocktower');
+const halls = new WeakMap<City, Lot | undefined>();
+/** The council meets in the clock tower. The few cities without one use the lobby of their tallest office building. */
+export function cityHall(sim: Sim): Lot | undefined {
+  const c = sim.city; if (!halls.has(c)) halls.set(c, c.lots.find(l => l.mark === 'clocktower') ?? c.lots.filter(l => hasLobby(l) && planOf(c, l.id).use === 'offices').sort((a, b) => b.floors - a.floors || a.id - b.id)[0]);
+  return halls.get(c);
+}
+export const hallName = (sim: Sim) => { const l = cityHall(sim); return !l ? 'City Hall' : l.mark ? 'the clock tower' : `the lobby of ${sim.lotName(l.id)}`; };
 /** Where an opponent lives: a home in the ward that isn't the player's. */
 export function homeOf(sim: Sim, district: number, who: Politician): number {
   const lots = sim.city.lots.filter(l => !l.mark && l.id !== sim.city.home && sim.district(l.id) === district); if (!lots.length) return -1;
@@ -249,6 +254,6 @@ export const politics = {
     if (d === E.nominate) { wards(sim); sim.report('Candidates are named for every ward'); sim.say('Candidates are out in every ward. Open the City page on your phone to back somebody'); }
     if (d === E.campaign && p.wards.some(w => w.back >= 0)) sim.say('Campaigning has started. Hold one event a day in each ward you back');
     if (d === E.vote && p.wards.some(w => w.back >= 0)) sim.say('Election day. The votes are counted at 8 PM');
-    if (d === E.quiet - 1 && p.influence >= 8) sim.say(`The council's last day. You have ${p.influence} influence to spend at the clock tower`, 'bad');
+    if (d === E.quiet - 1 && p.influence >= 8) sim.say(`The council's last day. You have ${p.influence} influence to spend at ${hallName(sim)}`, 'bad');
   },
 } satisfies Feature<Politics>;

@@ -65,7 +65,7 @@ export function streetPosts(sim: Sim, district: number): Lot[] {
 export const paidOff = (sim: Sim, district: number) => { const o = sim.state.x.precinct.officers[district]; return !!o && o.until + PRECINCT.grace > sim.now(); };
 /** Whether officers here overlook small crimes. Not while the whole ward is up in arms. */
 export const looksAway = (sim: Sim, district: number) => paidOff(sim, district) && sim.state.heat[district] < PRECINCT.limit;
-export function dealCost(sim: Sim, o: Officer) { const n = PRECINCT.base + PRECINCT.place * Math.max(0, sim.owned().length - 1) + PRECINCT.corner * sim.corners(0); return Math.round((n * TEMPERS[o.temper].cost * law(sim).bribe) / 10) * 10; }
+export function dealCost(sim: Sim, o: Officer) { const n = PRECINCT.base + PRECINCT.place * Math.max(0, sim.owned().length - 1) + PRECINCT.corner * sim.corners(0); return Math.round((n * TEMPERS[o.temper].cost * sim.bend('bribe')) / 10) * 10; }
 export const dealDays = (sim: Sim, o: Officer) => TEMPERS[o.temper].days * law(sim).deal;
 
 // ---------- getting to know them ----------

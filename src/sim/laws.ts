@@ -1,5 +1,5 @@
 import { ITEMS, type Item } from './data';
-import type { Feature } from './features';
+import type { Bend, Feature } from './features';
 import type { Sim } from './sim';
 
 /**
@@ -48,7 +48,12 @@ export const LAW_KEYS = Object.keys(LAWS) as LawId[];
 export const lawOf = (id: LawId): Law => LAWS[id];
 
 export interface Laws { /** Laws you had passed, by the day they were. */ passed: Partial<Record<LawId, number>>; /** Standing laws you had repealed. */ repealed: Partial<Record<LawId, number>>; /** Empty properties you may still claim. */ claims: number }
-export const laws = { fresh: (): Laws => ({ passed: {}, repealed: {}, claims: 0 }) } satisfies Feature<Laws>;
+/** The numbers sim.ts already asks every feature to scale. The rest is read with `law(sim)`. */
+const BENT = { cost: 'supplies', property: 'property', bribe: 'bribe', heat: 'heat' } as const;
+export const laws = {
+  fresh: (): Laws => ({ passed: {}, repealed: {}, claims: 0 }),
+  bend: (sim: Sim, what: Bend) => (what in BENT ? law(sim)[BENT[what as keyof typeof BENT]] : 1),
+} satisfies Feature<Laws>;
 
 const cache = new WeakMap<Laws, { key: string; rules: Rules }>();
 /** What the laws in force do, all together. Cheap to ask as often as you like. */

@@ -8,6 +8,16 @@ import { heistPlay } from './heist';
 import { needsPlay } from './needs';
 import { politicsPlay } from './politics';
 import { streetPlay } from './street';
+import { missionsPlay } from './missions';
+import { crewPlay } from './crew';
+import { frontsPlay } from './fronts';
+import { rivalsPlay } from './rivals';
+import { clubsPlay } from './clubs';
+import { routesPlay } from './routes';
+import { smugglingPlay } from './smuggling';
+import { schemesPlay } from './schemes';
+import { upgradesPlay } from './upgrades';
+import { storyPlay } from './story';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -24,4 +34,16 @@ export interface Play {
   /** The player has just been arrested or knocked out, and is home again. */
   home?(g: Game): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay, politicsPlay];
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay,
+  missionsPlay,
+  crewPlay,
+  frontsPlay,
+  rivalsPlay,
+  clubsPlay,
+  routesPlay,
+  smugglingPlay,
+  schemesPlay,
+  upgradesPlay,
+  storyPlay,
+  politicsPlay,
+];

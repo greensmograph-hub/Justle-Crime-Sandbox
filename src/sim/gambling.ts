@@ -1,6 +1,6 @@
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
-import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, TRUST_TO_DEAL, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import type { Feature } from './features';
 import { law } from './laws';
 import { paidOff } from './precinct';
@@ -288,7 +288,7 @@ export function asksFor(sim: Sim, r: Gambler): Ask[] {
   return out;
 }
 /** The most useful shopkeeper they could put in a word with. */
-function vouch(sim: Sim, p: Person) { return p.links.filter(l => l.good).map(l => sim.state.people[l.id]).filter(q => q.job === 'owner' && !q.crew && q.rel < TRUST_TO_DEAL + 4 && (sim.bizAt(q.lot)?.faction ?? 1) === -1).sort((a, b) => value(sim, b) - value(sim, a))[0]; }
+function vouch(sim: Sim, p: Person) { return p.links.filter(l => l.good).map(l => sim.state.people[l.id]).filter(q => q.job === 'owner' && !q.crew && q.rel < sim.trustFor('deal', q) + 4 && (sim.bizAt(q.lot)?.faction ?? 1) === -1).sort((a, b) => value(sim, b) - value(sim, a))[0]; }
 const value = (sim: Sim, p: Person) => { const b = sim.bizAt(p.lot); return b ? BIZ[sim.kind(b)].value : 0; };
 
 export function ask(sim: Sim, r: Gambler, kind: AskKind): Result {

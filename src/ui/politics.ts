@@ -2,7 +2,7 @@ import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { postOf } from '../game/politics';
 import { LAWS, changed, lawOf, type LawId } from '../sim/laws';
-import { ACTS, ACT_KEYS, ELECTION, STYLES, askSeat, blocked, campaign, canAct, changeLaw, cityHall, claimVacant, dayOf, donate, frontsIn, homeOf, lawBlock, lawList, nameOf, phase, postersLeft, rallyAt, running, seats, speakUp, standOf, until, useFront, vacant, wards, worth, type ActKind, type Ward } from '../sim/politics';
+import { ACTS, ACT_KEYS, ELECTION, STYLES, askSeat, blocked, campaign, canAct, changeLaw, cityHall, claimVacant, dayOf, donate, frontsIn, hallName, homeOf, lawBlock, lawList, nameOf, phase, postersLeft, rallyAt, running, seats, speakUp, standOf, until, useFront, vacant, wards, worth, type ActKind, type Ward } from '../sim/politics';
 import { PRECINCT, TEMPERS, callOff, chatWith, dealCost, dealDays, giftTo, introduceTo, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../sim/precinct';
 import { money } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -21,7 +21,7 @@ const shown = new WeakMap<Game, number>();
 function season(g: Game): string {
   const { sim } = g, E = ELECTION;
   switch (phase(sim)) {
-    case 'council': return `The council sits until day ${sim.state.day + E.quiet - 1 - dayOf(sim.state.day)}. Laws can be changed at the clock tower. Candidates are named ${days(until(sim, E.nominate))}.`;
+    case 'council': return `The council sits until day ${sim.state.day + E.quiet - 1 - dayOf(sim.state.day)}. Laws can be changed at ${hallName(sim)}. Candidates are named ${days(until(sim, E.nominate))}.`;
     case 'quiet': return `Nothing to vote on. Candidates are named ${days(until(sim, E.nominate))}, and the council meets ${days(until(sim, 1))}.`;
     case 'nominate': return `Candidates are out. Donate to pick your side. Campaigning starts ${days(until(sim, E.campaign))}.`;
     case 'campaign': return `Hold one event a day in each ward you back. The city votes ${days(until(sim, E.vote))} at 8 PM.`;
@@ -100,7 +100,7 @@ export const politicsScreen: Screen = {
     name: 'City', tone: 'you',
     rows(g) {
       const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g) }];
-      if (hall) rows.push({ label: 'Mark City Hall', note: 'The clerk is on the ground floor of the clock tower, 6 AM to 10 PM', run: () => go(g, hall.id, 'City Hall') });
+      if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is on the ground floor of ${hallName(sim)}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
       rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0]; return { label: q.name, on: q.id === d, note: running(sim) ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
       rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...precinctRows(g), ...lawRows(g, false)); return rows;
     },

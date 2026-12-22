@@ -39,7 +39,7 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number) => b
       const [px, pz] = f.at(mid - 1.5 - (i % 5) * 0.75 - (i > 4 ? 0.35 : 0), -0.8 - (i > 4 ? 0.85 : 0)), [cx, cz] = f.at(mid, -0.75); if (dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key: `r${d}:${i}`, post: { kind: 'crowd', district: d, i }, x: px, z: pz, yaw: Math.atan2(-(cx - px), -(cz - pz)), y: null, nest: '' });
     }
   });
-  const hall = cityHall(sim); if (hall && loaded(hall.id) && open(h, HOURS.clerk)) { const f = lotFrame(hall), [px, pz] = f.at(4.6, 4.4); out.push({ key: 'hall', post: { kind: 'clerk', district: -1, i: 0 }, x: px, z: pz, yaw: outwardYaw(hall), y: CURB, nest: `${hall.id}:0` }); }
+  const hall = cityHall(sim); if (hall && loaded(hall.id) && open(h, HOURS.clerk)) { const f = lotFrame(hall), [px, pz] = hall.mark ? f.at(4.6, 4.4) : f.at(f.w / 2 + 2, 5); out.push({ key: 'hall', post: { kind: 'clerk', district: -1, i: 0 }, x: px, z: pz, yaw: outwardYaw(hall), y: CURB, nest: `${hall.id}:0` }); }
   return out;
 }
 /** Identity of whoever holds a spot, so that a new candidate never inherits the last one's body. */
@@ -50,7 +50,7 @@ function fill(g: Game, s: Live) {
     if (a.mode === 'down') { s.gone.set(k, now + AWAY); s.people.delete(k); continue; }
     if (!here.has(a)) { s.people.delete(k); continue; }
     const q = want.get(k), d2 = dist2(a.x, a.z, p.x, p.z), same = q && idOf(sim, q.post) === a.look;
-    if (same && a.mode === 'stand' && dist2(a.x, a.z, q.x, q.z) < 1) continue;
+    if (same && a.mode === 'stand' && dist2(a.x, a.z, q.x, q.z) < 4) continue;
     // Off duty, or shaken off their spot: they go once nobody is looking closely.
     if (d2 > (q ? 20 : 12) ** 2 ) { s.people.delete(k); out.add(a); }
   }
@@ -58,7 +58,7 @@ function fill(g: Game, s: Live) {
   for (const [k, q] of want) {
     if (s.people.has(k) || (s.gone.get(k) ?? 0) > now) continue; s.gone.delete(k); const { post } = q, look = idOf(sim, post);
     const a = g.crowd.make(post.kind === 'sergeant' ? 'cop' : q.nest ? 'resident' : 'civ', q.x, q.z, null); Object.assign(a, { look, yaw: q.yaw, rest: q.yaw }); posts.set(a, post); s.people.set(k, a);
-    if (q.y !== null) Object.assign(a, { y: q.y, floor: q.y, nest: q.nest });
+    if (q.y !== null) { Object.assign(a, { y: q.y, floor: q.y, nest: q.nest }); g.walls.resolve(a, 0.35, q.y); }
     if (post.kind === 'sergeant') { const o = officerOf(sim, post.district); a.role = 'sergeant'; a.title = rankName(o); a.first = o.first; }
     else if (post.kind === 'candidate') { const w = wards(sim)[post.district].field[post.i]; a.role = 'politician'; a.title = nameOf(w); a.first = w.first; }
     else if (post.kind === 'clerk') { a.role = 'politician'; a.title = 'the council clerk'; }
