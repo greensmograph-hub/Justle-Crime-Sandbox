@@ -3,6 +3,7 @@ import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Car, Traffic } from '../game/traffic';
 import { META, type Part } from './carData';
 import { SKIN, UNIT, wheelSpots, type CarModels } from './carModels';
+import { LIGHT } from './light';
 import { uniforms } from './psx';
 
 /** Closer than this a car has turning wheels and working doors. */
@@ -93,18 +94,18 @@ function carMaterial(models: CarModels) {
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex } },
     vertexShader: /* glsl */ `
       #include <batching_pars_vertex>
-      in float shade; uniform vec2 uGrid; out vec2 vUv; out float vLight; out float vDist; flat out float vSkin;
+      in float shade; uniform vec2 uGrid; out vec3 vWorld; out vec2 vUv; out float vLight; out float vDist; flat out float vSkin;
       void main() {
-        float id = getIndirectIndex(gl_DrawID); vec4 mv = modelViewMatrix * getBatchingMatrix(id) * vec4(position.xyz, 1.0);
+        float id = getIndirectIndex(gl_DrawID); vec4 w = modelMatrix * getBatchingMatrix(id) * vec4(position.xyz, 1.0), mv = viewMatrix * w; vWorld = w.xyz;
         vSkin = getBatchingColor(id).r; vUv = uv; vLight = shade; vDist = length(mv.xyz);
         vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p;
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uSkins; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; in vec2 vUv; in float vLight; in float vDist; flat in float vSkin; out vec4 frag;
+      uniform sampler2DArray uSkins; uniform float uFogFar; ${LIGHT} in vec3 vWorld; in vec2 vUv; in float vLight; in float vDist; flat in float vSkin; out vec4 frag;
       void main() {
-        vec3 c = texture(uSkins, vec3(vUv, vSkin)).rgb * vLight * uAmbient; if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
-        float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, uFog, f * f), 1.0);
+        vec3 c = texture(uSkins, vec3(vUv, vSkin)).rgb * vLight * lightAt(vWorld, facing(vWorld), 0.0); if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
+        float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, haze((vWorld - cameraPosition) / vDist), f * f), 1.0);
       }`,
   });
 }
@@ -118,11 +119,11 @@ class Sprites {
       glslVersion: THREE.GLSL3, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `in vec3 aLook; out vec2 vUv; out vec3 vCol; out vec3 vLook; out float vDist;
         void main() { vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vUv = uv * 2.0 - 1.0; vCol = instanceColor; vLook = aLook; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */ `uniform vec3 uAmbient; uniform float uFogFar; in vec2 vUv; in vec3 vCol; in vec3 vLook; in float vDist; out vec4 frag;
+      fragmentShader: /* glsl */ `uniform vec3 uDay; uniform float uFogFar; in vec2 vUv; in vec3 vCol; in vec3 vLook; in float vDist; out vec4 frag;
         void main() {
           float a = vLook.x;
           if (vLook.y > 1.5) { vec2 e = smoothstep(1.0, 0.62, abs(vUv)); a *= e.x * e.y; } else if (vLook.y > 0.5) { float d = max(0.0, 1.0 - dot(vUv, vUv)); a *= d * d; }
-          float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(vLook.z > 0.5 ? vCol * uAmbient : vCol, a * (1.0 - f * f));
+          float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(vLook.z > 0.5 ? vCol * uDay : vCol, a * (1.0 - f * f));
         }`,
     }), SPRITES);
     this.mesh.setColorAt(0, new THREE.Color()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
