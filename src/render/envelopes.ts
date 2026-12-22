@@ -10,7 +10,7 @@ const MOST = 48;
 export class EnvelopeView {
   readonly group = new THREE.Group(); private envelope: THREE.InstancedMesh; private pile: THREE.InstancedMesh; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private UP = new THREE.Vector3(0, 1, 0); private ONE = new THREE.Vector3(1, 1, 1); private P = new THREE.Vector3();
   constructor(mat: THREE.Material) {
-    const make = (draw: (a: Shape) => void) => { const m = new MeshBuilder(); draw(new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0.35)); const i = new THREE.InstancedMesh(m.build(), mat, MOST); i.frustumCulled = false; i.count = 0; this.group.add(i); return i; };
+    const make = (draw: (a: Shape) => void) => { const m = new MeshBuilder(); draw(new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0.8, false, false)); const i = new THREE.InstancedMesh(m.build(), mat, MOST); i.frustumCulled = false; i.count = 0; this.group.add(i); return i; };
     // A fat brown envelope with the notes showing at the open end.
     this.envelope = make(a => {
       const paper = a.flat(0xf0cc90), fold = a.flat(0xb88c50), cash = a.flat(0x8ed47c);
