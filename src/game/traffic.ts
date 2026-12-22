@@ -42,6 +42,12 @@ export class Traffic {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
+  /** Leaves a car by the kerb with its key in it, in the first gap from here along the street. */
+  leave(x: number, z: number, yaw: number, kind: CarKind): Car {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), room = SPECS[kind].len + 1; let at = 0;
+    for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
+    const c = Object.assign(this.make(x + fx * at, z + fz * at, yaw, Math.floor(x + z) & 7, kind), { stolen: true, open: true }); this.cars.push(c); return c;
+  }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];

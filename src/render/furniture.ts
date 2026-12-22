@@ -4,6 +4,7 @@ import type { Crate, Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
 import { baked } from './baked';
+import { gaming } from './gaming';
 import { LOAD_W, flatPack, load } from './goods';
 import { MeshBuilder } from './mesh';
 import * as M from './models';
@@ -91,6 +92,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'lamp': { const s = a.flat(0xb8bcc4), r = 0.15; a.lathe(r, r, [[0.13, 0], [0.13, 0.02], [0.06, 0.16], [0.11, 0.36]], s, 12); a.lathe(r, r, [[0.11, 0.36], [0.115, 0.5], [0.065, 1.04]], a.flat(0x7a2ab0, 1), 12); a.lathe(r, r, [[0.065, 1.04], [0.045, h], [0, h]], s, 12); for (const [y, q, e] of [[0.46, 0.121, 0], [0.62, 0.1, 1], [0.78, 0.09, 0], [0.9, 0.072, 1]]) a.blob(r + (e ? 0.018 : -0.014), y, r + 0.012, q * 0.88, q * (e ? 0.7 : 0.95), q * 0.96, a.flat(e ? 0xff9a50 : 0xff5a6a, 1), y * 9, 0.08, 8, 5); break; }
     case 'tv': a.block(0, 0.05, 0.06, w, 0.4, d, a.tex('grain', 0x7a5438, 1), undefined, 0.012); for (const x of [0.05, w - 0.05]) for (const z of [0.12, d - 0.06]) a.tube(x, 0, z, x, 0.06, z, 0.018, dark, 0.022, 6); a.face(0.05, 0.1, w - 0.05, 0.34, d + 0.003, dark); a.block(0.1, 0.12, d - 0.12, 0.48, 0.2, d + 0.012, a.flat(0x34363a), undefined, 0.008); a.face(0.32, 0.145, 0.42, 0.17, d + 0.016, a.flat(0x50e0c0, 1)); M.tubeTv(a, 0.08, 0.4, 0.1, 0.74, a.tex('screen', 0x9ad0f0, 0, 1)); for (const s of [-1, 1]) a.tube(c, 0.96, 0.3, c + s * 0.2, 1.3, 0.24, 0.006, chrome, 0.004, 4); break;
     case 'camera': { const k = 0.15, s = a.flat(0xd8d8dc); a.lathe(k, k, [[0.14, 0], [0.13, 0.025], [0.025, 0.04]], dark, 10); a.tube(k, 0.03, k, k, h - 0.24, k, 0.022, steel, 0.018, 7); a.lathe(k, k, [[0.045, h - 0.25], [0.05, h - 0.2], [0, h - 0.19]], dark, 8); a.block(k - 0.06, h - 0.19, 0, k + 0.06, h - 0.06, 0.3, s, undefined, 0.02); a.box(k - 0.07, h - 0.06, 0, k + 0.07, h - 0.045, 0.34, s); M.disc(a, k, h - 0.125, 0.302, 0.05, 0.036, 0.315, dark, 10); M.disc(a, k, h - 0.125, 0.306, 0.036, 0, 0.314, a.flat(0x284060), 10); a.face(k + 0.03, h - 0.085, k + 0.045, h - 0.07, 0.306, a.flat(0xff3030, 1)); break; }
+    case 'cardtable': case 'slots': case 'blackjack': case 'roulette': case 'bookdesk': gaming(a, kind); break;
   }
 }
 
