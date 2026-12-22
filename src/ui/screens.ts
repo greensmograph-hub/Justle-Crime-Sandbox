@@ -8,7 +8,7 @@ import { lotOf, lotPoint } from '../world/city';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig } from '../sim/online';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
-import type { CityMap } from './map';
+import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -161,9 +161,12 @@ export class Screens {
     });
   }
   private mapPage(): Row[] {
-    const cv = document.createElement('canvas'), { sim } = this.g; this.map.full(cv, this.g);
+    const cv = document.createElement('canvas'), { sim } = this.g, key = (items: [Mark | 0 | 1 | 2, string][]) => { const d = document.createElement('div'); d.className = 'legend'; for (const [k, t] of items) { const s = document.createElement('span'); s.append(swatch(k), t); d.append(s); } return d; };
+    cv.className = 'map'; this.map.full(cv, this.g);
     cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
-    return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv }, { h: 'Turf' }, ...([0, 1, 2] as const).map(f => ({ p: `${sim.factionName(f)} (${['blue', 'red', 'green'][f]}): ${sim.corners(f)} of ${this.g.city.corners.length} corners` })),
+    return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
+      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
+      { h: `Turf, out of ${this.g.city.corners.length} corners` }, { el: key(([0, 1, 2] as const).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
       { h: 'Districts' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
   }
   /** Mining, clicks and render contracts, wherever the machines are. */

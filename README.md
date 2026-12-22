@@ -26,6 +26,10 @@ npm test         # city generation and economy tests
 | `src/ui/` | Phone, dialogs, map |
 | `src/audio.ts` | All sound, synthesised |
 
+## Interface style
+
+Black and white, on slightly transparent dark panels. Colours are CSS variables at the top of `src/style.css`. State is shown by inverting (white panel, black text), by shape or by pattern, never by hue. Mini games draw into `#minigame`, which is already a panel, and can use `.ui-title`, `.ui-hint`, `.ui-bar`, `.ui-track` and `kbd`.
+
 ## Performance rules
 
 - The city shares one material and one texture array, with one mesh per block.
