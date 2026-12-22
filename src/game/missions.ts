@@ -64,7 +64,7 @@ function siegeStep(g: Game, s: Street) {
   const { sim } = g, p = g.player;
   if (s.siege) {
     const { job, crew } = s.siege, q = lotPoint(g.city.lots[sim.state.people[job.giver].lot], -1), gone = !sim.state.x.missions.jobs.includes(job);
-    const won = crew.every(a => a.mode === 'down' || !g.crowd.list.includes(a)), lost = dist2(p.x, p.z, q.x, q.z) > LOST * LOST; if (!gone && !won && !lost) return;
+    const won = crew.every(a => a.mode === 'down' || !g.crowd.list.includes(a)), lost = dist2(p.x, p.z, q.x, q.z) > LOST * LOST; if (!gone && !won && !lost) { job.due = Math.max(job.due, sim.now() - BIG.siege + 1); return; } // it isn't over while the player is still standing there
     s.siege = null; for (const a of crew) if (a.mode !== 'down') { a.raider = false; a.mode = 'flee'; a.hold = 20; } if (!gone) guardEnd(sim, job, !lost); return;
   }
   if (sim.state.raid?.active || g.driving) return; const now = sim.now();
