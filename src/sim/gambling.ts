@@ -1,6 +1,6 @@
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
-import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, TRUST_TO_DEAL, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { ASKS, BIZ, CHOP_PAY, CLUB, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, TRUST_TO_DEAL, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import type { Feature } from './features';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
@@ -70,7 +70,7 @@ export const nameWord = (n: number) => (n < 15 ? 'Nobody trusts it' : n < 40 ? '
 
 const reach = new WeakMap<City, Map<number, number>>();
 /** Storeys of housing and work within walking distance. */
-function around(city: City, lot: number) {
+export function around(city: City, lot: number) {
   let m = reach.get(city); if (!m) reach.set(city, (m = new Map())); let n = m.get(lot);
   if (n === undefined) { const a = lotPoint(city.lots[lotOf(lot)], 0); n = 0; for (const l of city.lots) { const b = lotPoint(l, 0); if (dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2) n += l.floors; } m.set(lot, n); }
   return n;
@@ -84,7 +84,8 @@ export function pull(sim: Sim, lot: number) {
   // Houses close together split the same players.
   const rivals = denLots(sim).filter(l => { const b = lotPoint(sim.city.lots[lotOf(l)], 0); return l !== lot && dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2; }).length;
   const rough = inRoom(sim, lot).filter(r => r.trait === 'rough').length;
-  return Math.max(0, around(sim.city, lot) * GAMBLING.draw * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + denAt(sim, lot).name / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
+  // Some of a club's guests try their luck too.
+  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + denAt(sim, lot).name / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
 }
 
 // ---------- money in and out ----------
@@ -97,7 +98,7 @@ export function takeBank(sim: Sim, lot: number, n: number): Result {
   d.bank -= n; sim.state.dirty += n; return ok(`Took ${cash(n)}.`);
 }
 /** Everything in the house is taken, by raiders or by police. */
-export function loseBank(sim: Sim, lot: number) { const d = sim.state.x.gambling.dens[lot]; if (!d) return 0; const n = d.bank; d.bank = 0; d.book = 0; return n; }
+export function loseBank(sim: Sim, lot: number) { const club = sim.state.x.clubs.halls[lot], till = club?.till ?? 0; if (club) club.till = 0; const d = sim.state.x.gambling.dens[lot]; if (!d) return till; const n = d.bank + till; d.bank = 0; d.book = 0; return n; }
 
 /** Whether this is the only table left in a house that still has money in it. */
 export function lastTable(sim: Sim, f: Furn) { return isGame(f.kind) && (sim.state.x.gambling.dens[f.lot]?.bank ?? 0) >= 1 && tablesIn(sim, f.lot).length === 1; }
@@ -257,7 +258,7 @@ function flowGambling(sim: Sim, h: number) {
   sim.state.heat[sim.district(r.lot)] = Math.max(0, sim.state.heat[sim.district(r.lot)] - 25);
   if (!d.open) { sim.say(`Police searched ${sim.lotName(r.lot)} and found a quiet room.`, 'good'); return; }
   G.raided = r.lot; const lost = loseBank(sim, r.lot), t = tablesIn(sim, r.lot).sort((x, y) => FURN[y.kind].cost - FURN[x.kind].cost)[0];
-  sim.state.furn = sim.state.furn.filter(f => f !== t); d.shutUntil = sim.now() + 48; d.crowd = 0; d.name = Math.max(0, d.name - 15); for (const g of inRoom(sim, r.lot)) g.here = false;
+  sim.state.furn = sim.state.furn.filter(f => f !== t); d.shutUntil = sim.now() + 48; d.crowd = 0; const club = sim.state.x.clubs.halls[r.lot]; if (club) { club.shutUntil = d.shutUntil; club.crowd = 0; } d.name = Math.max(0, d.name - 15); for (const g of inRoom(sim, r.lot)) g.here = false;
   sim.bump('denRaids');
   sim.say(`Police raided ${sim.lotName(r.lot)}. They took ${cash(lost)} and the ${FURN[t.kind].name.toLowerCase()}. Shut for two days.`, 'bad');
 }

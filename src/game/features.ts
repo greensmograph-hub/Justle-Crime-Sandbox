@@ -1,6 +1,7 @@
 import type { Actor } from './actors';
 import type { Furn } from '../sim/sim';
 import type { Game, Near, Target } from './game';
+import { clubsPlay } from './clubs';
 import { craftPlay } from './craft';
 import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
@@ -23,4 +24,4 @@ export interface Play {
   /** The player has just been arrested or knocked out, and is home again. */
   home?(g: Game): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay];
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, clubsPlay, gamblingPlay];

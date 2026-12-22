@@ -10,7 +10,7 @@ import { lastTable, loseBank } from './gambling';
 import { fieldOffice, stageOf } from './feds';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
+  BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
 } from './data';
 
@@ -460,7 +460,7 @@ export class Sim {
   }
   furnIn(lot: number) { return this.state.furn.filter(f => f.lot === lot); }
   has(lot: number, kind: FurnKind) { return this.state.furn.some(f => f.lot === lot && f.kind === kind); }
-  storeRoom(b: Biz) { return SHELF_ROOM * this.state.furn.filter(f => f.lot === b.lot && f.kind === 'shelf').length - ITEM_KEYS.reduce((n, k) => n + b.store[k], 0); }
+  storeRoom(b: Biz) { return this.state.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].stores ?? 0 : 0), 0) - ITEM_KEYS.reduce((n, k) => n + b.store[k], 0); }
   /** Can this piece stand here? Rooms have walls, a counter and other furniture. */
   fits(lotId: number, kind: FurnKind, u: number, v: number, rot: number, ignore = -1): boolean {
     const b = this.bizAt(lotId);
@@ -488,14 +488,14 @@ export class Sim {
     if (s.hand) return no('Your hands are full.');
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
     if (lastTable(this, f)) return no('Take the money out of the bank first.');
-    if (f.kind === 'shelf' && this.storeRoom(this.bizAt(f.lot)!) < SHELF_ROOM) return no('Clear some stock off the racks first.');
+    if (this.storeRoom(this.bizAt(f.lot)!) < (FURN[f.kind].stores ?? 0)) return no('Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1 };
     return ok(`${FURN[f.kind].name} boxed up.`);
   }
   /** Put what you are holding into a machine or onto a rack. */
   load(f: Furn): Result {
     const b = this.bizAt(f.lot)!, h = this.state.hand, r = FURN[f.kind].recipe;
-    if (f.kind === 'shelf') {
+    if (FURN[f.kind].stores) {
       let n = 0;
       const put = (k: Item, want: number) => { const a = Math.min(want, this.storeRoom(b)); b.store[k] += a; n += a; return a; };
       if (h?.item && h.item !== 'parcel') { h.n -= put(h.item, h.n); if (!h.n) this.state.hand = null; }

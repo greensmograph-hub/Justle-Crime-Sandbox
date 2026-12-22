@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import type { Biz, Person } from '../sim/sim';
 import type { Panel, Row } from './panel';
 import type { Tone } from './tone';
+import { clubsScreen } from './clubs';
 import { craftScreen } from './craft';
 import { fedsScreen } from './feds';
 import { gamblingScreen } from './gambling';
@@ -23,4 +24,4 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen];
+export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, clubsScreen, gamblingScreen];
