@@ -151,9 +151,9 @@ export const entryU = (l: Lot) => (hasLobby(l) || l.mark ? lotFrame(l).w / 2 : c
 interface Size { w: [number, number]; d: [number, number]; up?: number }
 const ALL = 99, SIZES: Partial<Record<BizKind, Size>> = {
   // Counters with a few customers at a time.
-  jewelry: { w: [4.8, 6.2], d: [5.3, 6.2], up: 0.35 }, barber: { w: [4.8, 6.4], d: [5.4, 7], up: 0.25 }, phones: { w: [4.8, 7], d: [5.4, 7.4], up: 0.3 }, pawn: { w: [5, 6.6], d: [6.6, 9.2] },
+  jewelry: { w: [4.8, 6], d: [6.3, 7.2], up: 0.35 }, barber: { w: [4.8, 6.4], d: [6.2, 7.4], up: 0.25 }, phones: { w: [4.8, 7], d: [6.2, 7.8], up: 0.3 }, pawn: { w: [5, 6.6], d: [6.6, 9.2] },
   // Shops to walk around in. Launderettes are long and narrow.
-  print: { w: [5.6, 8], d: [5.6, 7.2], up: 0.3 }, laundry: { w: [5.2, 6.8], d: [8.6, 11.4] }, video: { w: [6.2, 9.4], d: [7.4, 9.4] }, streetwear: { w: [5.4, 10], d: [7.4, 11.4], up: 0.2 }, corner: { w: [5.2, 7.4], d: [5.8, 8] },
+  print: { w: [5.6, 8], d: [6.4, 7.8], up: 0.3 }, laundry: { w: [5.2, 6.8], d: [8.6, 11.4] }, video: { w: [6.2, 9.4], d: [7.4, 9.4] }, streetwear: { w: [5.4, 10], d: [7.4, 11.4], up: 0.2 }, corner: { w: [5.2, 7.4], d: [6.4, 8.4] },
   diner: { w: [7.5, 13], d: [6.6, 8.4] }, bar: { w: [5.8, 10.5], d: [8.6, 11.4] },
   // Offices full of machines, and sheds with as much floor as they can get.
   clicks: { w: [7, 12], d: [7, 11.4], up: 1 }, render: { w: [6.5, 10.5], d: [6.5, 9.2], up: 1 }, garden: { w: [10, 17], d: [ALL, ALL] }, garage: { w: [12, 20], d: [ALL, ALL] }, chop: { w: [12, 20], d: [ALL, ALL] }, miner: { w: [9, 18], d: [ALL, ALL] },

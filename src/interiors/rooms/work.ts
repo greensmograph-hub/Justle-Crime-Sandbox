@@ -261,6 +261,8 @@ const dock = (k: Kit) => {
   for (const o of k.level.openings) {
     const u = o.u - k.room.u0, h = o.w / 2; if (o.h !== BAY_H || k.room.v0 > WALL + 0.1 || u < 0 || u > k.w) continue;
     const deep = Math.min(3, k.d * 0.35), p = k.paint('hazard', 0xffffff, 0.6); k.claim(u - h - 0.2, 0, u + h + 0.2, deep); for (const x of [u - h - 0.1, u + h]) k.box(x, 0.021, 0.1, x + 0.1, 0.045, deep, p, p);
+    // And a way from there to the door at the back.
+    for (const q of k.level.openings) { const a = q.u - k.room.u0; if (q.type && q.along === 'u' && Math.abs(q.v - k.room.v1) < 0.2 && a > 0 && a < k.w) { k.claim(a - 0.45, deep - 1, a + 0.45, k.d); k.claim(Math.min(a, u), deep - 1, Math.max(a, u), deep); } }
   }
 };
 /** A lamp on a cord. */

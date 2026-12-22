@@ -8,6 +8,8 @@ import { MeshBuilder, type Paint } from './mesh';
 
 const COLORS: Record<string, number[]> = { street: [0x9cc0b0, 0xd89080, 0x90a0c0, 0xc8b088], unit: [0xc8a080, 0xb0a890, 0xa88878], inner: [0xf0e8d8], staff: [0x9aa8a8], roof: [0x8a9490] };
 const SHOP_COLORS: Record<string, number[]> = { glass: [0x34383e, 0xa8aeb4, 0x7a5038, 0x3a6054, 0xe0dcd0], stone: [0xb89850], pub: [0x9a5a48, 0x5a7a64, 0x80506a], roller: [0x9aa4ac], blank: [0x8a949c], house: [0xb06050] };
+/** Warehouse doors. */
+const STEEL = [0x9aaab4, 0x8a9a7c, 0xb0705c, 0xa8a498];
 export const STREET_KEY = (lot: number) => lot * 10000 + 9999, SHOP_KEY = (lot: number) => lot * 10000 + 9998;
 
 interface Leaf { batch: Batch; slot: number; /** The pane in it, or -1. */ pane: number; /** 1 hangs from the high end of the opening, -1 from the low end. */ end: 1 | -1 }
@@ -69,7 +71,7 @@ export class Doors {
   }
   add(lot: number, o: Opening, y: number) {
     const l = this.city.lots[lot], f = lotFrame(l), h = o.w / 2, [a, b] = o.along === 'u' ? [f.at(o.u - h, o.v - 0.05), f.at(o.u + h, o.v + 0.05)] : [f.at(o.u - 0.05, o.v - h), f.at(o.u + 0.05, o.v + h)];
-    const shop = o.type === 'shop' ? shopDoor(l) : null, c = shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], big = o.h === BAY_H, batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
+    const shop = o.type === 'shop' ? shopDoor(l) : null, big = o.h === BAY_H, c = big ? STEEL : shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
     for (const end of shop?.pair || big ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
     if (!leaves.length) return;
     const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop, hold: 0 };

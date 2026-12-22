@@ -44,7 +44,7 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
   },
   clicks: k => {
     for (let i = 0; i < many(k, 3); i++) { const s = k.against(1.4, 0.5, 1.95, 0.8, SIDES); if (s) { rack(k, 'phoneGrid')(s); if (i < 2) s.person(0.7, 0.95, 'worker', true); } }
-    const d = k.middle(1.2, 0.65, 0.3); if (d) desk(k, 0xf0a0b0)(d);
+    k.rows(1.2, 0.65, 0.9, 1, (s, i) => { desk(k, [0xf0a0b0, 0x90d0a0][i % 2])(s); if (i % 2) s.person(0.6, 0.95, 'worker', true); }, many(k, 2)); for (let v = 1.5; v < k.d - 2.5; v += 3) k.lamp(k.w / 2, v, 1.4, 0.2, 0xe8f4ff);
     k.hang(1.1, 1.2, 1.8, k.flat(0x40d070, 1), SIDES);
   },
   render: k => {
