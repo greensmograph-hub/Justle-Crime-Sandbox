@@ -54,7 +54,7 @@ export function rob(g: Game): Result {
   if (h.open || h.police !== null || h.stormed) return { ok: false, text: 'They already have their hands up.' };
   const [lo, hi] = HEIST.drawers, take = sim.rng.int(lo, hi); sim.state.dirty += take; sim.bump('earned', take); openStrongroom(sim); if (!h.cut) alarm(g);
   sim.feel(sim.state.people[b.owner], -40, 'You robbed the bank');
-  const p = g.player; for (const a of g.crowd.list) if (a.mode !== 'down' && a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < 196) { a.mode = 'flee'; a.hold = 9; }
+  const p = g.player; for (const a of g.crowd.list) if (a.mode !== 'down' && a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < 196) { a.mode = 'flee'; a.hold = 9; }
   return { ok: true, text: `${money(take)} from the drawers, and the strongroom downstairs is unlocked.` };
 }
 

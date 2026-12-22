@@ -1,4 +1,5 @@
 import { FURN, type FurnKind, type Item } from './data';
+import { away } from './crew';
 import type { Feature } from './features';
 import type { Furn, Sim } from './sim';
 
@@ -20,7 +21,7 @@ export const CRAFT = {
 /** How wet a planter's soil is, 0 to 1. One nobody has watered yet starts soaked, because kits come moist. */
 export const wetness = (f: Furn) => f.wet ?? 1;
 /** Someone or something else does the watering: a drip pump in the room, or an operator posted there. */
-export const watered = (s: Sim, lot: number) => s.has(lot, 'pump') || s.state.people.some(p => p.crew === 'operator' && p.post === lot);
+export const watered = (s: Sim, lot: number) => s.has(lot, 'pump') || s.state.people.some(p => p.crew === 'operator' && p.post === lot && !away(s, p));
 /** How many hours of work a machine gets done in h hours. Plants slow down once their soil is dry. */
 export function progress(s: Sim, f: Furn, h: number) {
   if (f.kind !== 'planter' || h <= 0) return h;

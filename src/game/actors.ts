@@ -3,6 +3,7 @@ import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, 
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
+import { away, memberOf, wound } from '../sim/crew';
 import type { Thing } from '../sim/street';
 import { Paths } from './paths';
 import type { Box } from './physics';
@@ -33,6 +34,8 @@ interface Spot3 { x: number; y: number; z: number }
 const SIDES = [[0, 1], [2, 3], [0, 3], [1, 2]];
 /** How far officers see ahead of them, and all round. They still know which way somebody went for a moment after losing sight of them. */
 const SIGHT = 26, AROUND = 9, TRACK = 2.5;
+/** What a raider does to a guard with each blow. */
+const HITBACK = 9;
 /** Seconds it takes the police to break a locked door down. */
 const FORCE = 2.4;
 /** Within this many metres along each axis a way through rooms and doors is worked out in full. */
@@ -135,7 +138,7 @@ export class Crowd {
         const b = sim.bizAt(a.lot);
         if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
         if (a.kind === 'clerk') return b.owner === a.person?.id;
-        if (a.kind === 'guard') return a.person?.crew === 'guard' && a.person.post === a.lot;
+        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && !away(sim, a.person));
         return b.faction === a.gang;
       }
       return d < 100 ** 2;
@@ -152,7 +155,7 @@ export class Crowd {
       }
       if (b.faction === 0) sim.guards(b).forEach((w, i) => {
         if (this.list.some(a => a.person === w)) return;
-        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w));
+        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w) * (memberOf(sim, w).health / 100));
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !isAgent(a)).length;
@@ -164,8 +167,10 @@ export class Crowd {
     const g = this.g;
     if (a.mode === 'down') return;
     a.hp -= dmg; g.sfx('hit');
+    // Whatever happens to somebody on the payroll stays with them. They go down before it kills them outright, most of the time.
+    if (a.person?.crew) { const p = a.person; if (byPlayer && a.timer <= 0) g.sim.feel(p, -15, 'You attacked them'); wound(g.sim, p, dmg / (0.9 * g.sim.bend('fight', p)), byPlayer ? 'by your own hand' : `defending ${g.sim.lotName(p.post)}`); if (byPlayer) a.timer = 30; if (!p.crew || away(g.sim, p)) a.hp = 0; }
     if (byPlayer) {
-      if (a.person && !a.person.crew && a.timer <= 0) { g.sim.feel(a.person, -12, 'You attacked them'); a.timer = 30; }
+      if (a.person && !a.person.crew && a.person.job !== 'gone' && a.timer <= 0) { g.sim.feel(a.person, -12, 'You attacked them'); a.timer = 30; }
       if (a.kind === 'goon') { const h = g.sim.state.hostility; h[a.gang] = clamp(h[a.gang] + 4, 0, 100); }
       if (a.kind === 'cop') g.setWanted(2);
       else if (a.kind !== 'goon' || !a.raider) g.commit(a.kind === 'goon' ? 4 : 10);
@@ -287,7 +292,7 @@ export class Crowd {
     // Your guards take on anyone attacking nearby.
     for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
       const foe = this.list.find(a => a.kind === 'goon' && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
-      if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); } }
+      if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); if (foe.mode !== 'down' && Math.random() < 0.6) { foe.swing = 2; this.hurt(w, HITBACK, false); } } }
     }
   }
   /** The next doorway on the way from a to b in one building, where null is the street outside it. Locked doors are no use. */
