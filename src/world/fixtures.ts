@@ -1,4 +1,4 @@
-import { shopCentre, shopDepth, shopSpan, type Lot } from './city';
+import { shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, type Lot } from './city';
 import type { Rect } from './interior';
 
 /** The front machines in a laundromat, one every 0.9 m. */
@@ -8,7 +8,7 @@ export const washers = (l: Lot) => Math.max(1, Math.floor((shopDepth(l) - 4.05) 
  * furniture can't go there. The fixtures themselves are in src/interiors/rooms/shopfront.ts, and a test keeps the two in step.
  */
 export function shopBlocked(l: Lot): Rect[] {
-  const [a, b] = shopSpan(l), D = shopDepth(l), right = (d: number, v1 = D - 3.25): Rect[] => [{ u0: b - d, u1: b, v0: 0.8, v1 }];
+  const [a, b] = shopSpan(l), z = shopFrom(l), D = z + shopDepth(l), right = (d: number, v1 = D - 3.25): Rect[] => [{ u0: b - d, u1: b, v0: z + 0.8, v1 }];
   switch (l.biz) {
     case 'bar': case 'diner': return [{ u0: a + 1.5, u1: b, v0: D - 3, v1: D - 2.6 }];
     case 'laundry': return [{ u0: a, u1: a + 0.8, v0: 0.8, v1: 0.8 + washers(l) * 0.9 }];
@@ -28,6 +28,6 @@ export const frontKind = (l: Lot): FrontKind => {
 };
 /** The way in from the pavement, in the middle of the shop. Wide shops have a pair of doors. */
 export function shopDoor(l: Lot) {
-  const kind = frontKind(l), glazed = kind === 'glass' || kind === 'stone', [a, b] = shopSpan(l), wide = b - a > 8 && glazed;
+  const kind = frontKind(l), glazed = kind === 'glass' || kind === 'stone', [a, b] = shopSpan(l), wide = b - a > 8 && glazed && !shopLevel(l);
   return { u: shopCentre(l), w: wide ? 1.9 : 1.15, pair: wide, glazed };
 }

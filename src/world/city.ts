@@ -133,18 +133,80 @@ export const SHOP_SIDE = 4.3;
 /** How far from the square end a slanted building is still this deep inside. */
 export const reachOf = (l: Lot, deep: number) => { const s = l.slant!, { w } = lotFrame(l); return Math.min(w - WALL, core(l) ? w - (s.c - WALL - s.b * deep) / s.a : (s.c - WALL - s.b * deep) / s.a); };
 /** The stretch of the front that a shop takes up. */
-export const shopSpan = (l: Lot): [number, number] => (l.slant ? fromCore(l, SHOP_SIDE, Math.min(SHOP_SIDE + 9.5, reachOf(l, TIP_SHOP + TIP_BACK))) : [PASSAGE, lotFrame(l).w - WALL]);
-/** Shops run back to the corridor, or leave a stockroom behind them where there is room for one. */
+export const shopSpan = (l: Lot): [number, number] => (l.slant ? fromCore(l, SHOP_SIDE, Math.min(SHOP_SIDE + 9.5, reachOf(l, TIP_SHOP + TIP_BACK))) : [layout(l).a, layout(l).b]);
 /** The room in the tip past a corner shop: where it starts and how far its way in reaches, from the square end. Null when nobody could squeeze through. */
 export function tipRoom(l: Lot): [number, number] | null { const [a, b] = shopSpan(l), t0 = SHOP_SIDE + b - a + 0.12, far = reachOf(l, TIP_SHOP + 0.12) - 0.3; return far - t0 > 1.4 ? [t0, far] : null; }
-export const shopDepth = (l: Lot) => { if (l.slant) return TIP_SHOP; const D = skeleton(l).c0 - 0.12; return D > 9 ? SHOP_DEPTH : D; };
+/** From the front of the shop floor to its back wall. */
+export const shopDepth = (l: Lot) => (l.slant ? TIP_SHOP : layout(l).deep);
 export const shopCentre = (l: Lot) => { const [a, b] = shopSpan(l); return (a + b) / 2; };
 /** Anything that can be owned has a place id: the lot's own id for its main ground-floor room, plus 1000 for each further unit. */
 export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
-export const hasLobby = (l: Lot) => !l.biz && !l.slant && !l.mark && l.floors >= 5;
+export const hasLobby = (l: Lot) => !streetShop(l) && !l.slant && !l.mark && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
 export const entryU = (l: Lot) => (hasLobby(l) || l.mark ? lotFrame(l).w / 2 : core(l) + 1.4);
+
+// ---------- how much room a business takes ----------
+/** What a business wants: how wide and how deep its shop floor is, in metres, and how often it is up a floor in an office suite instead of on the street. */
+interface Size { w: [number, number]; d: [number, number]; up?: number }
+const ALL = 99, SIZES: Partial<Record<BizKind, Size>> = {
+  // Counters with a few customers at a time.
+  jewelry: { w: [4.8, 6.2], d: [5.3, 6.2], up: 0.35 }, barber: { w: [4.8, 6.4], d: [5.4, 7], up: 0.25 }, phones: { w: [4.8, 7], d: [5.4, 7.4], up: 0.3 }, pawn: { w: [5, 6.6], d: [6.6, 9.2] },
+  // Shops to walk around in. Launderettes are long and narrow.
+  print: { w: [5.6, 8], d: [5.6, 7.2], up: 0.3 }, laundry: { w: [5.2, 6.8], d: [8.6, 11.4] }, video: { w: [6.2, 9.4], d: [7.4, 9.4] }, streetwear: { w: [5.4, 10], d: [7.4, 11.4], up: 0.2 }, corner: { w: [5.2, 7.4], d: [5.8, 8] },
+  diner: { w: [7.5, 13], d: [6.6, 8.4] }, bar: { w: [5.8, 10.5], d: [8.6, 11.4] },
+  // Offices full of machines, and sheds with as much floor as they can get.
+  clicks: { w: [7, 12], d: [7, 11.4], up: 1 }, render: { w: [6.5, 10.5], d: [6.5, 9.2], up: 1 }, garden: { w: [10, 17], d: [ALL, ALL] }, garage: { w: [12, 20], d: [ALL, ALL] }, chop: { w: [12, 20], d: [ALL, ALL] }, miner: { w: [9, 18], d: [ALL, ALL] },
+};
+/** Grocers are supermarkets, and mini marts lie in between. The rest of the corner stores are small. */
+const sizeOf = (l: Lot): Size | undefined => (l.biz !== 'corner' ? SIZES[l.biz!] : /Grocery/.test(l.name) ? { w: [11, 18], d: [ALL, ALL] } : /Mart/.test(l.name) ? { w: [7.4, 10], d: [7.4, 9.4] } : SIZES.corner);
+/** Buildings a save from before sizes differed holds on to, because the player has things in them. And those in the industrial parts of town. Both are kept beside the city, not in it, so a city is still what its seed makes it. */
+const settled = new WeakSet<Lot>(), sheds = new WeakSet<Lot>();
+export const settle = (l: Lot) => { settled.add(l); };
+export const isSettled = (l: Lot) => settled.has(l);
+/** A number from 0 to 1 that belongs to this building, for each `n`. Doesn't touch the city's own random numbers. */
+const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
+/** The floor a business is on: 0 for the street, 1 for an office suite one floor up. */
+export const shopLevel = (l: Lot): 0 | 1 => (l.biz && !l.slant && !l.mark && l.floors > 1 && !settled.has(l) && own(l, 0) < (SIZES[l.biz]?.up ?? 0) ? 1 : 0);
+/** Whether there is a shop with a front of its own on the street. */
+export const streetShop = (l: Lot) => !!l.biz && !shopLevel(l);
+/** Narrowest room worth letting, and narrowest worth having at all. */
+const LET = 4, NOOK = 1.8, BACK = 2;
+interface Layout { /** The shop floor, along the front. */ a: number; b: number; /** Where it starts, from the street, and how deep it is. */ from: number; deep: number; /** What is left beside it, and whether that is the shop's own storeroom or space for somebody else. */ rest: [number, number] | null; store: boolean }
+function layout(l: Lot): Layout {
+  const end = lotFrame(l).w - WALL, up = shopLevel(l) > 0, start = up ? WALL : PASSAGE, front = up ? WALL : 0, full = skeleton(l).c0 - 0.12 - front, size = l.biz && !settled.has(l) ? sizeOf(l) : undefined;
+  if (!size) return { a: PASSAGE, b: end, from: 0, deep: full > 9 ? SHOP_DEPTH : full, rest: null, store: false };
+  const pick = ([p, q]: [number, number], n: number) => p + (q - p) * own(l, n), room = end - start;
+  // The width first. What is left over is let to somebody else, or is the shop's own storeroom if it is too narrow for that.
+  let W = pick(size.w, 1), deep = Math.min(full, pick(size.d, 2)), rest = room - W - 0.12;
+  if (rest < LET && room - LET - 0.12 >= size.w[0]) { W = room - LET - 0.12; rest = LET; }
+  const store = rest < LET && rest >= NOOK && !up && full >= 5.3 + BACK + 0.12; if (rest < LET && !store) { W = room; rest = 0; }
+  if (full - deep < BACK + 0.12) deep = store || (size.d[0] < full - BACK - 0.12 && own(l, 3) < 0.5) ? full - BACK - 0.12 : full;
+  // Shops keep to the end by the stairs or to the far one.
+  const far = rest > 0 && own(l, 4) < 0.4, a = far ? end - W : start;
+  return { a, b: a + W, from: front + (up ? full - deep : 0), deep, rest: rest > 0 ? (far ? [start, a - 0.12] : [a + W + 0.12, end]) : null, store };
+}
+/** How far from the street wall the shop floor starts. Only suites upstairs start further in, behind a workroom with the windows. */
+export const shopFrom = (l: Lot) => (l.slant ? 0 : layout(l).from);
+/** What is left of the floor beside a shop. */
+export const besideShop = (l: Lot) => (l.biz && !l.slant ? layout(l) : null);
+/** Rooms that came with these sizes have numbers of their own, so everything that was there before keeps its own. */
+export const besideId = (l: Lot, n: number) => 80000 + n * 1000 + l.id;
+
+/** How an industrial building without a shop uses its ground floor: one hall two floors high, a row of small units, or one open floor. */
+export type Shed = 'hall' | 'row' | 'floor';
+export const shedOf = (l: Lot): Shed | null => { if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
+/** The units in the row, along the front. Halls and open floors are one. A long hall has an office above its far end, over a lower part. */
+export function shedUnits(l: Lot): [number, number][] {
+  const end = lotFrame(l).w - WALL, W = end - PASSAGE, n = shedOf(l) === 'row' ? Math.min(4, Math.floor((W + 0.12) / 5.2)) : 1, w = (W - (n - 1) * 0.12) / n; return Array.from({ length: n }, (_, i) => [PASSAGE + i * (w + 0.12), PASSAGE + i * (w + 0.12) + w]);
+}
+export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w - WALL; return shedOf(l) === 'hall' && end - PASSAGE >= 14 ? end - 5 : null; };
+export const BAY_H = 2.6;
+/** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
+export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
+  if (!shedOf(l)) return []; const office = shedOffice(l);
+  return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
+}
 
 const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
@@ -451,6 +513,7 @@ export function generateCity(seed: number, type: CityType = 'metro', homeKind: D
     const mark = m.kind as Marked, k = MARKS[mark]; lots.push({ id: lots.length, block: m.block, x0: m.x - k.half, x1: m.x + k.half, z0: m.z - k.front, z1: m.z + k.back, face: 0, floors: k.floors, style: 0, tint: 0.5, corner: nearestCorner(m.x, m.z), biz: null, name: m.name, mark });
   }
 
+  for (const l of lots) if (blocks[l.block].kind === 'dock' || districts[blocks[l.block].district].kind === 'industrial') sheds.add(l);
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang(), names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock };

@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, shopCentre, shopDepth, skeleton, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -17,14 +17,14 @@ export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'wa
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
-export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number }
+export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
 export type DoorType = 'street' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
 export interface Unit { place: number; kind: UnitKind; level: number; name: string }
 export type Use = 'homes' | 'offices' | 'lofts';
-export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, Unit>; basement: boolean; lift: boolean; low: number }
+export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, Unit>; basement: boolean; lift: boolean; low: number; /** Units there would be if shops and warehouses did not take up their floor, for saves from before they did. */ gone: Map<number, UnitKind> }
 
 export const DOOR_H = 2.15, OPEN = 9;
 /** Rooms where the player's own furniture never goes, because the fittings are built in. */
@@ -38,8 +38,10 @@ export function planOf(city: City, lotId: number): Plan {
   let p = m.get(lotId); if (!p) m.set(lotId, (p = city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId])));
   return p;
 }
+/** Works a building out again, after `settle`. */
+export const replan = (city: City, lotId: number) => { cache.get(city)?.delete(lotId); };
 export const unitOf = (city: City, place: number): Unit | undefined => planOf(city, lotOf(place)).units.get(place);
-export const placeLevel = (city: City, place: number) => unitOf(city, place)?.level ?? 0;
+export const placeLevel = (city: City, place: number) => unitOf(city, place)?.level ?? (place < 1000 ? shopLevel(city.lots[place]) : 0);
 export const placeY = (city: City, place: number) => levelY(placeLevel(city, place));
 export const roomsOf = (city: City, place: number) => planOf(city, lotOf(place)).levels.find(l => l.n === placeLevel(city, place))!.rooms.filter(r => r.place === place);
 /** The biggest room of a place: where people stand, loot lies and deliveries make sense. */
@@ -50,7 +52,7 @@ const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
 export function floorFree(city: City, place: number, r: Rect): boolean {
   const p = planOf(city, lotOf(place)), level = p.levels.find(l => l.n === placeLevel(city, place))!, room = level.rooms.find(q => q.place === place && r.u0 > q.u0 + 0.02 && r.u1 < q.u1 - 0.02 && r.v0 > q.v0 + 0.02 && r.v1 < q.v1 - 0.02);
   if (!room || FITTED.includes(room.kind) || !within(p.lot, r.u0, r.v1, WALL + 0.05) || !within(p.lot, r.u1, r.v1, WALL + 0.05)) return false;
-  if (room.kind === 'shop' && (r.v0 < 0.7 || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
+  if (room.kind === 'shop' && ((!level.n && r.v0 < 0.7) || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
   return level.openings.every(o => !o.type || !hits(clearance(o), r));
 }
 export const hits = (a: Rect, b: Rect) => a.u0 < b.u1 && a.u1 > b.u0 && a.v0 < b.v1 && a.v1 > b.v0;
@@ -70,11 +72,13 @@ function plan(city: City, l: Lot): Plan {
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), { w } = lotFrame(l), style = styleOf(city, l), k = skeleton(l), R = w - WALL;
   const basement = city.blocks[l.block].kind !== 'dock', lift = l.floors >= 5;
   const use: Use = style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
-  const p: Plan = { lot: l, use, levels: [], units: new Map(), basement, lift, low: basement ? -1 : 0 };
-  let units = 0, level!: Level;
-  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; level.rooms.push(r); return r; };
-  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = type === 'unit' ? 1.05 : 0.95, h = type ? DOOR_H : OPEN, place = -1) => { level.openings.push({ u, v, along, w: wide, h, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  const unit = (kind: UnitKind, place = 0) => { const id = place || l.id + 1000 * ++units; p.units.set(id, { place: id, kind, level: level.n, name: '' }); return id; };
+  const p: Plan = { lot: l, use, levels: [], units: new Map(), basement, lift, low: basement ? -1 : 0, gone: new Map() };
+  let units = 0, level!: Level, ghost = false;
+  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; if (!ghost) level.rooms.push(r); return r; };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = type === 'unit' ? 1.05 : 0.95, h = type ? DOOR_H : OPEN, place = -1) => { if (!ghost) level.openings.push({ u, v, along, w: wide, h, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
+  const unit = (kind: UnitKind, place = 0) => { const id = place || l.id + 1000 * ++units; if (ghost) p.gone.set(id, kind); else p.units.set(id, { place: id, kind, level: level.n, name: '' }); return id; };
+  /** Goes through the motions of planning something that is not there any more, so that everything after it keeps its number. */
+  const skip = (f: () => void) => { ghost = true; f(); ghost = false; };
   /** Joins two rooms that share an edge into one open space. */
   const merge = (a: Room, b: Room) => {
     if (Math.abs(a.v1 - b.v0) < 0.01) { const lo = Math.max(a.u0, b.u0), hi = Math.min(a.u1, b.u1); door(null, (lo + hi) / 2, a.v1, 'u', hi - lo); }
@@ -118,16 +122,35 @@ function plan(city: City, l: Lot): Plan {
     }
   }
 
-  open(0, l.biz ? 2.75 : 3.1);
-  if (l.biz) {
-    const D = shopDepth(l), shop = room('shop', PASSAGE, 0, R, D, l.id); door(null, shopCentre(l), 0, 'u', R - PASSAGE);
-    door('staff', R - 0.9, D + 0.06, 'u');
-    if (k.c0 - D > 1) intoHall(room('stock', shop.u0, D + 0.12, R, front, l.id), 'staff', -1, shop.u0 + 1);
+  const shed = shedOf(l), shop = streetShop(l), beside = besideShop(l), rest = beside?.rest, up = shopLevel(l);
+  /** Space to let beside a business: homes, offices or a workshop, as in the rest of the building. */
+  const lease = (u0: number, u1: number, kind = use) => split(u0, u1, kind === 'homes' ? 5.4 : kind === 'offices' ? 6 : 7, (a, b, i) => {
+    const id = besideId(l, i); if (kind === 'homes') home(b - a < 6.6 ? 'studio' : 'flat', a, b, id); else intoHall(room(kind === 'offices' ? 'office' : 'warehouse', a, WALL, b, front, unit(kind === 'offices' ? 'office' : 'warehouse', id)), 'unit', id);
+  });
+  open(0, shop ? 2.75 : 3.1);
+  if (shop) {
+    const D = shopDepth(l), [a, b] = shopSpan(l); room('shop', a, 0, b, D, l.id); door(null, shopCentre(l), 0, 'u', b - a);
+    door('staff', b - 0.9, D + 0.06, 'u');
+    if (k.c0 - D > 1) {
+      const back = room('stock', a, D + 0.12, b, front, l.id); intoHall(back, 'staff', -1, a + 1);
+      // A strip too narrow to let is the shop's own storeroom, open to the one behind.
+      if (rest && beside!.store) { const side = room('stock', rest[0], WALL, rest[1], front, l.id), v0 = back.v0, w = back.v1 - v0; door(null, rest[0] < a ? side.u1 + 0.06 : b + 0.06, v0 + w / 2, 'v', w); }
+    }
+    if (rest && !beside!.store) lease(...rest);
   }
   if (hasLobby(l)) { const r = room('lobby', WALL, WALL, R, k.c0); merge(r, level.rooms[1]); door('street', w / 2, WALL / 2, 'u', 1.2); }
   else {
     const r = room('passage', WALL, WALL, PASSAGE - 0.15, k.c0); merge(r, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
-    if (!l.biz) {
+    if (up) lease(PASSAGE, R);
+    else if (shed) {
+      const units = shedUnits(l), office = shedOffice(l);
+      units.forEach(([a, b], i) => {
+        const id = unit('warehouse', i ? besideId(l, i) : l.id), main = room('warehouse', a, WALL, office ? office - 0.12 : b, front, id); intoHall(main, 'unit', id, i ? undefined : a + 1.2);
+        if (shed === 'hall') main.high = levelY(1) + 2.9 - level.y;
+        if (office) { room('warehouse', office, WALL, b, front, id); door(null, office - 0.06, (WALL + front) / 2, 'v', front - WALL - 1, level.ceil - 0.25); }
+      });
+      for (const b of baysIn(l)) level.openings.push({ u: b.u, v: WALL / 2, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key });
+    } else if (!l.biz) {
       if (use === 'lofts') intoHall(room('warehouse', PASSAGE, WALL, R, front, unit('warehouse', l.id)), 'unit', l.id);
       else home(R - PASSAGE < 5 ? 'studio' : 'flat', PASSAGE, R, l.id);
     }
@@ -137,14 +160,24 @@ function plan(city: City, l: Lot): Plan {
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
     const top = n === l.floors - 1 && n > 1, smart = top && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5)));
-    if (smart) home('penthouse', WALL, R);
-    else if (use === 'offices') split(WALL, R, 9, (a, b, i) => {
-      const id = unit('office'), wide = b - a > 8.6, m = wide ? b - 3.6 : b;
-      const r = room(top ? 'executive' : 'office', a, WALL, m, front, id); intoHall(r, 'unit', id); void i;
-      if (wide) { room('meeting', m + 0.12, WALL, b, front, id); door('inner', m + 0.06, front - 1.1, 'v'); }
-    });
-    else if (use === 'lofts' || (top && style === 'oldtown' && rng.chance(0.4))) split(WALL, R, 12, (a, b) => home('loft', a, b));
-    else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b));
+    // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
+    const taken = n === 1 && (up > 0 || shed === 'hall'), rooms = () => {
+      if (smart) home('penthouse', WALL, R);
+      else if (use === 'offices') split(WALL, R, 9, (a, b, i) => {
+        const id = unit('office'), wide = b - a > 8.6, m = wide ? b - 3.6 : b;
+        const r = room(top ? 'executive' : 'office', a, WALL, m, front, id); intoHall(r, 'unit', id); void i;
+        if (wide) { room('meeting', m + 0.12, WALL, b, front, id); door('inner', m + 0.06, front - 1.1, 'v'); }
+      });
+      else if (use === 'lofts' || (top && style === 'oldtown' && rng.chance(0.4))) split(WALL, R, 12, (a, b) => home('loft', a, b));
+      else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b));
+    };
+    if (taken) skip(rooms); else rooms();
+    if (taken && up) {
+      const [a, b] = shopSpan(l), v0 = shopFrom(l); room('shop', a, v0, b, front, l.id); door('shop', a + 0.62, k.c0 - 0.06, 'u', 1.02, DOOR_H, l.id);
+      if (v0 > WALL + 0.1) { room('stock', a, WALL, b, v0 - 0.12, l.id); door('staff', b - 0.9, v0 - 0.06, 'u'); }
+      if (rest) lease(...rest, 'offices');
+    }
+    if (taken && shed && shedOffice(l)) { const id = besideId(l, 9); intoHall(room('office', shedOffice(l)!, WALL, R, front, unit('office', id)), 'unit', id); }
     // Behind the stairs: small studios in homes, a kitchen for office workers, a plant room anywhere too narrow.
     if (use === 'offices') intoHall(room('breakroom', bx, k.s0, R, k.back));
     else if (R - bx < 4) intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
@@ -164,7 +197,7 @@ function name(p: Plan) {
 
 /** The landmarks you can go inside. Each is one big room, except for the clock tower, which has a stair up past its keepers' rooms to the back of the clock. */
 function marked(l: Lot): Plan {
-  const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0 }; let level!: Level;
+  const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
   open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
@@ -190,7 +223,7 @@ function marked(l: Lot): Plan {
 function slanted(city: City, l: Lot): Plan {
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), style = styleOf(city, l), k = skeleton(l), c = k.u;
   const use: Use = style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.4) ? 'lofts' : 'homes';
-  const p: Plan = { lot: l, use, levels: [], units: new Map(), basement: true, lift: l.floors >= 5, low: -1 };
+  const p: Plan = { lot: l, use, levels: [], units: new Map(), basement: true, lift: l.floors >= 5, low: -1, gone: new Map() };
   let level!: Level, units = 0;
   const room = (kind: RoomKind, t0: number, v0: number, t1: number, v1: number, place = -1): Room => { const [u0, u1] = fromCore(l, t0, t1), r = { kind, u0, v0, u1, v1, place }; level.rooms.push(r); return r; };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', w = 0.95, place = -1) => { level.openings.push({ u, v, along, w, h: type ? DOOR_H : OPEN, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
@@ -263,7 +296,7 @@ export function wayThrough(city: City, lot: number, n: number, from: At | null, 
   const room = (p: At | null) => { if (!p || p.v < 0) return OUT; let b = 0; for (let i = 1; i < rooms.length; i++) if (away(rooms[i], p) < away(rooms[b], p)) b = i; return b; };
   const a = room(from), b = room(to); if (a === b) return null;
   // Search back from the goal, so that the first link reached from the start is the next opening.
-  const seen = new Set([b]), todo = [b], front = (o: Opening) => n === 0 && (o.type === 'street' || o.v === 0);
+  const seen = new Set([b]), todo = [b], front = (o: Opening) => n === 0 && o.along === 'u' && o.v < WALL;
   while (todo.length) {
     const c = todo.shift()!;
     for (const o of level.openings) {

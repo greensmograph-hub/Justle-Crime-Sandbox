@@ -1,5 +1,5 @@
 import type { Layer } from '../render/textures';
-import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, clip, fromCore, hasLobby, lotFrame, reachOf, tipRoom, type City, type Lot } from './city';
+import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, fromCore, hasLobby, lotFrame, reachOf, streetShop, tipRoom, type City, type Lot } from './city';
 
 /** Wall and window textures for each district, by building style. */
 export const FACADE: Record<string, [Layer, Layer][]> = {
@@ -43,8 +43,10 @@ export function groundWalls(l: Lot): { u0: number; u1: number; reps: number }[] 
   if (l.slant) { // the shop, if there is one, is at the square end, and its stockroom looks out of the tip
     const t0 = l.biz ? tipRoom(l)?.[0] ?? 99 : SIDE, [u0, u1] = fromCore(l, t0, reachOf(l, WALL + 0.4)); return u1 - u0 < 1.2 ? [] : [{ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }];
   }
-  if (l.biz || l.mark) return [];
-  const { w } = lotFrame(l), runs = hasLobby(l) ? [[WALL, w / 2 - 0.6], [w / 2 + 0.6, w - WALL]] : [[PASSAGE, w - WALL]];
+  if (l.mark) return [];
+  const { w } = lotFrame(l), bays = baysIn(l), rest = streetShop(l) ? besideShop(l)?.rest : null; let runs: number[][] = hasLobby(l) ? [[WALL, w / 2 - 0.6], [w / 2 + 0.6, w - WALL]] : streetShop(l) ? (rest ? [rest] : []) : [[PASSAGE, w - WALL]];
+  // Next to a big door there is only a window where there is room for one.
+  for (const b of bays) runs = runs.flatMap(([p, q]) => (b.u > p && b.u < q ? [[p, b.u - b.w / 2 - 0.3], [b.u + b.w / 2 + 0.3, q]] : [[p, q]])); if (bays.length) runs = runs.filter(([p, q]) => q - p > 1.6);
   return runs.map(([u0, u1]) => ({ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }));
 }
 export const GROUND_TOP = 2.9;
