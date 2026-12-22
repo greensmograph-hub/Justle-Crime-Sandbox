@@ -38,12 +38,12 @@ describe('rooms and crates', () => {
     expect(s.pickUp(999).ok).toBe(false);
     expect(s.load(planter).ok).toBe(true);
     expect(s.state.hand).toBeNull();
-    s.advance(2.5); planter.wet = 1; // watered once along the way
-    s.advance(2.6);
+    s.advance(8); planter.wet = 1; // watered once along the way
+    s.advance(8.1);
     expect(planter.done).toBe(1);
     const had = s.carrying('weed');
     s.collect(planter, at);
-    expect(s.carrying('weed')).toBe(had + 10);
+    expect(s.carrying('weed')).toBe(had + 20);
   });
   it('only places furniture where it fits, in rooms you own', () => {
     const s = new Sim(22), home = s.city.home, bed = s.state.furn.find(f => f.kind === 'bed')!;

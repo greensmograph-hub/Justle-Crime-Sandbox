@@ -2,9 +2,11 @@ import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { onLot } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
+import { crowded } from './crew';
 import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import { loseBank, tablesIn } from './gambling';
+import { keptAt, loseCash, onFloor, onRacks } from './cash';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -12,7 +14,7 @@ import type { Biz, Person, Result, Sim } from './sim';
  * the everyday signs of a large operation, it empties slowly, and as it fills they do more: watch your places, turn
  * people close to you, choke your bank, search and seize, and in the end come for you.
  */
-export type Proof = 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found';
+export type Proof = 'parcel' | 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found';
 export interface Feds {
   /** 0 to 100. */ file: number; /** The most stages they ever reached, so the player hears of each once. */ told: number; /** They have looked into you before. */ known: boolean;
   /** What is in the file, newest first. */ proof: string[]; /** Hour of the last serious crime. */ last: number;
@@ -53,32 +55,35 @@ export const shady = (k: FurnKind) => { const r = FURN[k].recipe; return !!r && 
 const games = (sim: Sim, lot: number) => (sim.state.x.gambling.dens[lot]?.open ? tablesIn(sim, lot) : []);
 const running = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && shady(f.kind) && (f.left > 0 || f.done > 0)).length + games(sim, lot).length;
 const mine = (sim: Sim) => sim.state.biz.filter(b => b.faction === 0 && b.status === 'owned');
-const cratesIn = (sim: Sim, lot: number) => { const l = sim.city.lots[lot % 1000], n = placeLevel(sim.city, lot); return sim.state.crates.filter(c => c.item && ITEMS[c.item].illegal && onLot(l, c.x, c.z) && levelAt(c.y) === n); };
+const cratesIn = (sim: Sim, lot: number) => { const l = sim.city.lots[lot % 1000], n = placeLevel(sim.city, lot); return sim.state.crates.filter(c => c.item && c.item !== 'cash' && ITEMS[c.item].illegal && onLot(l, c.x, c.z) && levelAt(c.y) === n); };
 /** What a search of a place would turn up right now. */
 export function evidenceAt(sim: Sim, b: Biz) {
   const goods = ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] : 0), 0) + cratesIn(sim, b.lot).reduce((n, c) => n + c.n, 0), here = sim.state.furn.filter(f => f.lot === b.lot);
   const inside = here.reduce((n, f) => n + (Object.keys(f.load) as Item[]).reduce((m, k) => m + (ITEMS[k].illegal ? f.load[k]! : 0), 0), 0);
-  return { goods: goods + inside, machines: [...here.filter(f => shady(f.kind)), ...games(sim, b.lot)] };
+  return { goods: goods + inside, cash: keptAt(sim, b.lot), machines: [...here.filter(f => shady(f.kind)), ...games(sim, b.lot)] };
 }
 /** The warrant is used. An empty room makes them look foolish, and costs them months. */
 export function conductSearch(sim: Sim) {
   const s = sim.state, f = s.x.feds, r = f.search; if (!r) return; f.search = null;
   const b = sim.bizAt(r.lot); if (!b || b.faction !== 0) return;
-  const { goods, machines } = evidenceAt(sim, b), found = goods + machines.length > 0, name = sim.lotName(b.lot); f.searched = { lot: r.lot, found, n: f.searched.n + 1 };
+  const { goods, machines, cash } = evidenceAt(sim, b), found = goods + machines.length > 0 || cash >= 500, name = sim.lotName(b.lot); f.searched = { lot: r.lot, found, n: f.searched.n + 1 };
   if (!found) { add(sim, -FEDS.clean); sim.report(`Federal agents searched ${name} and left with nothing`); sim.say(`Agents searched ${name} and found nothing. Their case took a beating`, 'good'); return; }
-  const gone = new Set(cratesIn(sim, b.lot)); s.crates = s.crates.filter(c => !gone.has(c)); for (const k of ITEM_KEYS) if (ITEMS[k].illegal) b.store[k] = 0;
-  for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (ITEMS[k].illegal) m.load[k] = 0; if (shady(m.kind)) { m.left = 0; m.done = 0; } }
+  const seized = cash >= 500 ? loseCash(sim, b.lot, true) : 0; const gone = new Set(cratesIn(sim, b.lot)); s.crates = s.crates.filter(c => !gone.has(c)); for (const k of ITEM_KEYS) if (ITEMS[k].illegal) b.store[k] = 0;
+  for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (ITEMS[k].illegal) m.load[k] = 0; if (shady(m.kind)) { m.left = 0; m.done = 0; m.extra = 0; } }
   const den = s.x.gambling.dens[b.lot]; if (den?.open) { loseBank(sim, b.lot); den.crowd = 0; den.shutUntil = Math.max(den.shutUntil, sim.now() + 48); for (const g of s.x.gambling.regulars) if (g.den === b.lot) g.here = false; }
   const taken = machines.slice(0, 3); s.furn = s.furn.filter(m => !taken.includes(m)); b.wash = 0; b.closedUntil = Math.max(b.closedUntil, sim.now() + 24);
   evidence(sim, 'found', `What they carried out of ${name}`); sim.report(`Federal agents raided ${name}`);
-  sim.say(`Agents raided ${name}. They took ${goods ? `${goods} illegal items` : ''}${goods && taken.length ? ' and ' : ''}${taken.length ? `${taken.length} ${taken.length === 1 ? 'machine' : 'machines'}` : ''}`, 'bad');
+  const haul = [seized ? `$${seized.toLocaleString('en-US')} in cash` : '', goods ? `${goods} illegal items` : '', taken.length ? `${taken.length} ${taken.length === 1 ? 'machine' : 'machines'}` : ''].filter(Boolean);
+  sim.say(`Agents raided ${name}. They took ${haul.join(' and ')}`, 'bad');
 }
 
 /** Once a day the file gains what an operation this size cannot hide, and loses what time wears away. */
 function review(sim: Sim) {
   const s = sim.state, f = s.x.feds, rng = new Rng((s.seed ^ Math.imul(s.day + 11, 0x9e3779b1)) >>> 0), places = mine(sim), heat = s.heat.reduce((a, b) => a + b, 0) / s.heat.length;
-  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty - 5000) * FEDS.cash);
-  let sum = size - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);
+  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty + places.reduce((n, b) => n + onFloor(sim, b.lot) + onRacks(sim, b.lot), 0) - 5000) * FEDS.cash);
+  const full = crowded(sim), extra = full.reduce((n, c) => n + c.over, 0);
+  if (extra) { f.known = true; const seen = `Too many people coming and going at ${sim.lotName(full[0].b.lot)}`; if (!f.proof.includes(seen)) { f.proof.unshift(seen); f.proof.length = Math.min(f.proof.length, 6); } }
+  let sum = size + extra * FEDS.crowd - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);
   if (f.watch >= 0) { const b = sim.bizAt(f.watch); if (b?.faction === 0) sum += running(sim, f.watch) ? FEDS.watched : -FEDS.idle; }
   if (f.rat >= 0) sum += FEDS.talks;
   add(sim, sum);

@@ -7,7 +7,7 @@ import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol';
 }
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
@@ -46,15 +46,15 @@ export class PeopleView {
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look);
     Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
-    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0 };
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0 };
     return s;
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
-    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first }, k = s.who = { ...lookFor(who), ...b.wears }, slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first }, k = s.who = { ...lookFor(who), ...b.wears, ...(b.holds ? { prop: b.holds } : {}) }, slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
-    const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
+    const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
     s.stride = walks[Math.floor(h * 97) % walks.length]; s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length]; s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
     if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.4) s.stand = 'talk';
     // Colours and cuts never change, so they are written once, after the bones.
@@ -68,7 +68,7 @@ export class PeopleView {
     s.speed = s.fresh ? step : damp(s.speed, step, 1 - Math.exp(-dt * 10)); if (gone < 2) s.idle += dt;
     const fighting = b.mode === 'fight' && !b.armed && b.kind !== 'cop'; let clip: Clip;
     if (b.down > 0) clip = 'fall'; else if (b.swing > 1 && s.swing <= b.swing - 0.2 && !b.armed) { clip = 'punch'; s.act = length('punch') / 1.7; }
-    else if (s.act > 0 && s.speed < 1.5) clip = 'punch';
+    else if (s.act > 0) clip = 'punch';
     else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else clip = s.stand;
     if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
     s.swing = b.swing; s.act = Math.max(0, s.act - dt);
@@ -84,8 +84,9 @@ export class PeopleView {
     s.glance -= dt; if (near && !watch && s.glance < -GLANCE_REST && hash(b.look + 0.9) < CURIOUS) s.glance = GLANCE;
     const notice = near && (watch || s.glance > 0);
     p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
-    p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' ? 1 : 0, k);
+    p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' || b.holds === 'bat' ? 1 : 0, k);
     p.yield = damp(p.yield, b.mode === 'held' ? 1 : 0, k);
+    p.tend = damp(p.tend, b.working && alive && s.speed < 0.25 ? 1 : 0, k * 0.6); p.time += dt; if (b.working) p.phone = 0;
     if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : s.stand === 'talk' ? 0.35 : 0;
     if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
@@ -97,7 +98,8 @@ export class PeopleView {
     for (const b of list) {
       const s = this.claim(b); if (!s) continue; s.used = this.frame;
       // A room full of people is dressed over a few frames, so opening a door never stutters.
-      if (!s.ready) { if (fresh++ >= 5) continue; this.outfit(s, b, null); }
+      // Somebody who has drawn a weapon is dressed again, with it in their hand.
+      if (!s.ready || (b.holds && s.who.prop !== b.holds)) { if (fresh++ >= 5 && !s.ready) continue; this.outfit(s, b, null); }
       this.animate(s, b, dt, eye);
       this.ball.center.set(b.x, b.y + 0.9, b.z); if (this.view.intersectsSphere(this.ball)) near.push(s);
     }
@@ -106,7 +108,7 @@ export class PeopleView {
     for (const s of near) {
       const b = s.body!, slot = this.slots.indexOf(s), at = slot * ROW * 4, r = Math.sqrt(far(s)), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at);
-      const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
+      const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
       if (r < 40) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }

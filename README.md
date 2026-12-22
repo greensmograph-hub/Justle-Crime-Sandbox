@@ -15,7 +15,7 @@ npm test         # city generation and economy tests
 
 | Path | What it holds |
 | --- | --- |
-| `src/world/` | City generation. Plain data, deterministic per seed |
+| `src/world/` | City generation. Plain data, deterministic per seed. `terrain.ts` holds the map shapes and their names |
 | `src/sim/data.ts` | Every tuning number: goods, shops, machines, costs |
 | `src/sim/online.ts` | Coin mining, clicks and render contracts: money that needs power and a phone instead of deliveries |
 | `src/sim/sim.ts` | The empire: trust, trade, turf, crew, rivals, police, time. No rendering, so it can be tested and simulated |
@@ -80,6 +80,18 @@ Everyone is a blend of measured human shapes (sex, age, build, ancestry and a do
 
 Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
 
+## Test tour
+
+**Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text.
+
+- A tour game is saved under its own key and never touches the real save.
+- The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
+
+## Changelog and version
+
+- Every change adds a line to `CHANGELOG.md`, under `## Unreleased` at the top (add the heading if it isn't there). Write it for the player.
+- Every app update turns `Unreleased` into a new version and raises `version` in `package.json` to match: the middle number for new features, the last for fixes only. The main menu and the desktop app both read it from there, and `test/version.test.ts` checks the two agree.
+
 ## Adding a feature
 
 A feature is three small files that share a name: rules in `src/sim`, the street in `src/game`, screens in `src/ui`. Each folder has a `features.ts` that lists the hooks and calls them, so `sim.ts`, `game.ts` and `screens.ts` rarely need changing.
@@ -99,14 +111,40 @@ Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/n
 - **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
 - A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
 
+## Online hardware, meals, muggers and straight shopkeepers
+
+- `src/sim/hardware.ts`: each computer has 12 slots of its own for rigs, phone walls and render nodes (`HARDWARE` and `SLOTS_PER_COMPUTER` in `data.ts`). Nodes also need a server rack and hard drives, shared by the room. `builtIn` counts the machines a save had before this, which need nothing.
+- `src/sim/hacking.ts` and `src/ui/computer.ts`: break-ins (odds and amounts in `HACK`), anti-virus on each computer, and the desktop that opens when you use one. The desktop is the ordinary panel with `skin: 'pc'`, styled by `computer.css`.
+- Dishes and their boosts are `DISHES` in `src/sim/needs.ts`. One boost at a time.
+- Jewelry off the body is an item (`j_...` in `data.ts`) that takes no pocket room.
+- `src/sim/mugger.ts` has when somebody tries to rob the player, `src/game/mugger.ts` what they do.
+- `src/game/cargo.ts` spills and destroys trunk loads. `carWorth` in `data.ts` prices a stolen car.
+- `src/sim/straight.ts` picks the shopkeepers who never deal. `test/daily.test.ts` checks all of this.
+
+## Risks, protection and power
+
+The framework for anything that produces: it is an object placed in a space the player controls, it has value, some cost something to run (supplies, ink, power), and each has a random risk with a way to protect against it.
+
+- `HAZARDS` in `src/sim/risks.ts` pairs machines with their risk and protective equipment. A new machine that produces something gets an entry there, its odds in `RISK` (`data.ts`) and a `draw` if it is big. Hacking is in `hacking.ts`, table trouble in `crooks.ts`.
+- Rolls use their own dice (`x.risks.n`), so owning a machine changes nothing else that happens. Spoiled goods come off the batch through `Furn.extra`.
+- Power: `FURN[k].draw` against `POWER` supply per unit or shop kind (`src/sim/power.ts`). `Sim.place` refuses what does not fit; `x.risks.allow` lets old saves keep what they had.
+- The shirt press keeps its `press` id and is shown as the DTG printer; its ink tank is `load.dtgink`, up to `INK_TANK`.
+
 ## Growing and making goods by hand
 
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
-- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering.
+- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 16 game hours. Soil stays wet for 10 hours, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
 - `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven) and `Fill` (vapes, bottles, jars). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
+
+## Crew
+
+Who works on what and how many a place can hide are in `src/sim/crew.ts` (numbers in `CREW`), what they do in sight in `src/game/crew.ts`, and their card's rows in `src/ui/crew.ts`. `test/crew.test.ts` checks them.
+
+- The simulation does the earning. An operator only runs the machines `looksAfter` gives them; with nothing chosen that is all of them.
+- To walk anybody somewhere, through doors, in and out of buildings and up stairs, call `crowd.travel(actor, spot, speed, dt)` every frame until it answers true. They have to be in `stand` mode.
 
 ## Gambling houses
 
@@ -117,6 +155,11 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
+
+## Lookouts and raids
+
+- `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with.
+- `src/game/raid.ts` runs a raid: the car, getting out and back in, and driving off (`RAID`). `traffic.send(car, points)` drives any car along a line of points, and `drivingLine` makes one along the streets. `test/raids.test.ts` checks both.
 
 ## Police and passers-by
 
@@ -130,7 +173,9 @@ All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city wi
 
 ## Bank heists and federal agents
 Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`, the screens in `src/ui/`, and every number in `HEIST` and `FEDS` in `src/sim/data.ts`.
-- Every city has one bank, with a strongroom, an alarm cabinet and up to six steel boxes in its basement. `strongroom`, `strongboxes` and `ALARM` in `src/world/interior.ts` say where they are, so the rooms and the game always agree. The bank keeps office hours; its cash machine works all night.
+- Every city has a main bank, with a strongroom, an alarm cabinet and up to six steel boxes in its basement. New games (`options.banks`) also get small branches and check cashers, placed in buildings that had no business so nothing else moves. Teller drawers, cashboxes, safes, gold and guards are in `HEIST`.
+- Arrests and knockouts wake you in the lobby of Central Booking or the clinic (`lot.civic`, two tall buildings near home, whose ground floor nobody can own).
+- Each bank has a strongroom, an alarm cabinet and steel boxes. `strongroom`, `strongboxes` and `ALARM` in `src/world/interior.ts` say where they are, so the rooms and the game always agree. The bank keeps office hours; its cash machine works all night.
 - A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
 - The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
 - The federal file goes from 0 to 100, reviewed once a day. Other features add to it with `evidence(sim, kind, text)`; big crimes add to it by themselves through `sim.crime`. Agents are officers with the role `agent`, so they use the same chase, cuffs and arrest.

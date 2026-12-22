@@ -6,7 +6,7 @@ import { generateCity, shopCentre, shopDepth, shopSpan, type City, type Lot } fr
 import { shopBlocked } from '../src/world/fixtures';
 import { DOOR_H, planOf, type Level, type Rect } from '../src/world/interior';
 
-const CITIES = [1, 7920, 23758].map(generateCity), STEP = 0.1, BODY = 0.3;
+const CITIES = [1, 7920, 23758].map(s => generateCity(s)), STEP = 0.1, BODY = 0.3;
 const each = (f: (c: City, l: Lot, at: string) => void) => { for (const c of CITIES) for (const l of c.lots) f(c, l, `${c.seed}/${l.id} ${l.biz}`); };
 /** Which spots of a room somebody can walk to from a starting point, around everything solid. */
 function walk(c: City, l: Lot, level: Level, r: Rect, u: number, v: number, extra: Rect[] = []) {

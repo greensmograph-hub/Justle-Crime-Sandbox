@@ -1,0 +1,27 @@
+/* A late nineties desktop: teal wallpaper, icons down the side, one window, a taskbar. It is the ordinary panel, dressed up. */
+#panel.pc { width: min(1040px, 96vw); height: min(720px, 94vh); display: grid; grid-template: "icons title" auto "icons window" minmax(0, 1fr) "bar bar" auto / 132px minmax(0, 1fr); background: #008080; backdrop-filter: none; color: #000; border: 4px solid; border-color: #dfdfdf #404040 #404040 #dfdfdf; --tone: #000080; --ink: #000; --ink-2: #222; --ink-3: #6e6e6e; }
+#panel.pc::before { display: none; }
+#panel.pc nav { grid-area: icons; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 12px 8px; overflow-y: auto; }
+#panel.pc nav button { flex: none; display: grid; justify-items: center; gap: 3px; border: 1px solid transparent; box-shadow: none; background: none; color: #fff; text-transform: none; padding: 5px 2px; }
+#panel.pc nav button img { width: 40px; height: 40px; image-rendering: pixelated; }
+#panel.pc nav button:hover { border: 1px dotted #fff; color: #fff; }
+#panel.pc nav button[aria-current=true] { background: #000080; border: 1px dotted #fff; color: #fff; }
+#panel.pc header { grid-area: title; margin: 10px 10px 0 0; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: linear-gradient(90deg, #000080, #1084d0); border: 3px solid #c0c0c0; }
+#panel.pc h2 { font-size: 30px; color: #fff; }
+#panel.pc .sub { margin: 0; color: #fff; }
+#panel.pc .scroll { grid-area: window; display: block; margin: 0 10px 10px 0; padding: 8px; background: #c0c0c0; border: 2px solid; border-color: #dfdfdf #404040 #404040 #dfdfdf; scrollbar-color: #808080 #dfdfdf; scrollbar-width: auto; }
+#panel.pc .col { display: grid; }
+#panel.pc section { background: #fff; border: 2px solid; border-color: #606060 #e8e8e8 #e8e8e8 #606060; }
+#panel.pc h3 { border-left-color: #000080; }
+#panel.pc .worth { color: inherit; }
+#panel.pc .act, #panel.pc footer button { background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff; color: #000; }
+#panel.pc .act small { color: #222; }
+#panel.pc .act:hover:not(:disabled), #panel.pc .act:focus-visible { background: #d6d6d6; outline: 1px dotted #000; outline-offset: -5px; }
+#panel.pc .act:active:not(:disabled), #panel.pc footer button:active { background: #c0c0c0; color: #000; border-color: #404040 #fff #fff #404040; }
+#panel.pc .act:disabled { background: #c0c0c0; border-color: #e8e8e8 #808080 #808080 #e8e8e8; color: #6e6e6e; }
+#panel.pc .act:disabled small { color: #6e6e6e; }
+#panel.pc .chart { width: 100%; display: block; image-rendering: pixelated; border: 2px solid; border-color: #404040 #fff #fff #404040; }
+#panel.pc footer { grid-area: bar; flex-direction: row-reverse; background: #c0c0c0; border-top: 2px solid #fff; min-height: 50px; padding: 5px 6px; }
+#panel.pc footer .msg { color: #000; }
+#panel.pc footer button { font-weight: bold; }
+@media (max-width: 620px) { #panel.pc { grid-template-columns: 92px minmax(0, 1fr); } }

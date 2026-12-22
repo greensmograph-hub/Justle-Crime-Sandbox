@@ -2,6 +2,8 @@ import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
 import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, TRUST_TO_DEAL, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import type { Feature } from './features';
+import { keptAt, loseCash, pocketRoom, stow, takeKept, toFloor } from './cash';
+import { missingReport, rollCrook, troubleHour, type Crook } from './crooks';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
 /**
@@ -14,12 +16,12 @@ export interface Den {
   /** Doors open tonight. */ open: boolean; /** Whether regulars may play on your money. */ credit: boolean; /** Reputation, 0 to 100. */ name: number;
   /** Shut by the police, or by a night it could not pay, until this hour. */ shutUntil: number;
   /** Bets on the evening game: how many, and what they come to. */ book: number; /** What each table made last night and is making tonight, by furniture id. */ last: Record<number, number>; tonight: Record<number, number>;
-  /** People at the tables this hour. */ crowd: number; served: number;
+  /** People at the tables this hour. */ crowd: number; served: number; /** Drinks are poured freely. */ free?: boolean;
 }
 export interface Gambler {
   who: number; den: number; trait: Trait; debt: number; /** How far the house trusts them: an index into GAMBLING.credit. */ tier: number;
   /** What they are up on the house since they first came. */ up: number; purse: number; here: boolean; nights: number; /** The day they hit their limit, or -1. */ stuck: number;
-  leaned: boolean; /** What they have promised, and the hour it is due. */ promise: { ask: AskKind; due: number; chance: number; debt: number } | null;
+  leaned: boolean; /** Secretly a thief or a cheat, whether you have caught them, what they are holding of yours, what has not yet been reported missing, and whether they have had too much tonight. */ crook?: Crook | null; exposed?: boolean; stolen?: number; missing?: number; drunk?: boolean; /** What they have promised, and the hour it is due. */ promise: { ask: AskKind; due: number; chance: number; debt: number } | null;
 }
 export interface Gambling {
   dens: Record<number, Den>; regulars: Gambler[]; /** People thrown out, and the day they may come back. */ barred: Record<number, number>;
@@ -89,12 +91,17 @@ export function pull(sim: Sim, lot: number) {
 
 // ---------- money in and out ----------
 export function putBank(sim: Sim, lot: number, n: number): Result {
-  n = Math.floor(Math.min(n, sim.state.dirty)); if (n < 1) return no('No cash on you.');
-  sim.state.dirty -= n; denAt(sim, lot).bank += n; return ok(`${cash(n)} in the bank.`);
+  const h = sim.state.hand, held = h?.item === 'cash' ? h.n : 0;
+  n = Math.floor(Math.min(n, sim.state.dirty + held)); if (n < 1) return no('No cash on you.');
+  const fromArms = Math.min(n, held); if (fromArms) { h!.n -= fromArms; if (!h!.n) sim.state.hand = null; }
+  // What you put in stays in: only winnings above it are bagged up at closing time.
+  sim.state.dirty -= n - fromArms; const d = denAt(sim, lot); d.bank += n; d.float = Math.max(d.float, Math.floor(d.bank)); return ok(`${cash(n)} in the bank.`);
 }
 export function takeBank(sim: Sim, lot: number, n: number): Result {
   const d = denAt(sim, lot); n = Math.floor(Math.min(n, d.bank)); if (n < 1) return no('The bank is empty.');
-  d.bank -= n; sim.state.dirty += n; return ok(`Took ${cash(n)}.`);
+  const pocket = Math.min(n, pocketRoom(sim)); d.bank -= n; sim.state.dirty += pocket; d.float = Math.min(d.float, Math.max(GAMBLING.startFloat, Math.floor(d.bank)));
+  if (n > pocket) toFloor(sim, lot, n - pocket);
+  return ok(n > pocket ? `Took ${cash(n)}. ${cash(n - pocket)} won't fit your pockets and is crated up on the floor.` : `Took ${cash(n)}.`);
 }
 /** Everything in the house is taken, by raiders or by police. */
 export function loseBank(sim: Sim, lot: number) { const d = sim.state.x.gambling.dens[lot]; if (!d) return 0; const n = d.bank; d.bank = 0; d.book = 0; return n; }
@@ -167,10 +174,11 @@ function playHour(sim: Sim, rng: Rng, lot: number, d: Den, h: number) {
     if (f.kind === 'cardtable') cards(sim, rng, lot, d, f, seats, drunk);
     else for (const r of seats) {
       if (d.shutUntil > sim.now()) break;
-      const t = r && TRAITS[r.trait], bet0 = Math.round(roll(rng, g.bet) * (t?.bet ?? 1) * drunk), bet = r ? stake(sim, d, r, bet0) : bet0; if (bet < 5) { if (r) tapped(sim, r); continue; }
-      if (rng.chance(g.win * edge * (f.kind === 'blackjack' ? t?.win ?? 1 : 1))) win(sim, lot, f, Math.round(bet * g.pays), r); else lose(sim, lot, f, bet, r);
+      const t = r && TRAITS[r.trait], bet0 = Math.round(roll(rng, g.bet) * (t?.bet ?? 1) * drunk * (r?.drunk ? 1.5 : 1)), bet = r ? stake(sim, d, r, bet0) : bet0; if (bet < 5) { if (r) tapped(sim, r); continue; }
+      if (rng.chance(g.win * edge * (f.kind === 'blackjack' ? t?.win ?? 1 : 1) * (r?.crook === 'cheat' ? 1.35 : 1))) win(sim, lot, f, Math.round(bet * g.pays), r); else lose(sim, lot, f, bet, r);
     }
   }
+  troubleHour(sim, rng, lot, d, help(sim, lot, 'eye'));
   d.crowd = playing; d.name = Math.min(100, d.name + playing * 0.03);
   const under = lot > 999 ? 0.75 : 1; // out of sight in a cellar or upstairs, it takes longer for word to reach the police
   sim.crime(sim.district(lot), playing * GAMBLING.heat * under * (1 - help(sim, lot, 'quiet') * 1.5)); sim.bump('bets', playing);
@@ -180,13 +188,13 @@ function cards(sim: Sim, rng: Rng, lot: number, d: Den, f: Furn, seats: (Gambler
   const g = GAMES.cardtable, ante = roll(rng, g.bet) * drunk, bets = seats.map(r => { const n = Math.round(ante * (r ? TRAITS[r.trait].bet : 1)); return r ? stake(sim, d, r, n) : n; });
   seats.forEach((r, i) => { if (r && bets[i] < 5) tapped(sim, r); });
   const live = seats.map((r, i) => ({ r, bet: bets[i] })).filter(x => x.bet >= 5); if (live.length < 2) return;
-  const best = rng.weighted(live.map(x => [x, x.r ? TRAITS[x.r.trait].win ** 2 : 1] as [typeof x, number])), pot = live.reduce((n, x) => n + x.bet, 0);
+  const best = rng.weighted(live.map(x => [x, x.r ? (TRAITS[x.r.trait].win * (x.r.crook === 'cheat' ? 1.35 : 1)) ** 2 : 1] as [typeof x, number])), pot = live.reduce((n, x) => n + x.bet, 0);
   for (const x of live) if (x !== best) lose(sim, lot, f, x.bet, x.r);
   win(sim, lot, f, Math.round(pot - best.bet - pot * g.cut!), best.r);
 }
 function drinks(d: Den, b: Biz, people: number) {
-  d.served += people / 6; const k: Item | null = b.store.topshelf >= 1 ? 'topshelf' : b.store.hooch >= 1 ? 'hooch' : null; if (!k) { d.served = Math.min(d.served, 1); return 1; }
-  while (d.served >= 1 && b.store[k] >= 1) { d.served--; b.store[k]--; } return k === 'topshelf' ? 1.3 : 1.15;
+  d.served += people / (d.free ? 3 : 6); const k: Item | null = b.store.topshelf >= 1 ? 'topshelf' : b.store.hooch >= 1 ? 'hooch' : null; if (!k) { d.served = Math.min(d.served, 1); return 1; }
+  while (d.served >= 1 && b.store[k] >= 1) { d.served--; b.store[k]--; } return (k === 'topshelf' ? 1.3 : 1.15) * (d.free ? 1.15 : 1);
 }
 /** Out of cash. If they owe as much as the house will lend, they have to settle up before they play again. */
 function tapped(sim: Sim, r: Gambler) {
@@ -204,17 +212,22 @@ function settleBook(sim: Sim, rng: Rng, lot: number, d: Den) {
 }
 function closeUp(sim: Sim, lot: number, d: Den) {
   const total = Object.values(d.tonight).reduce((a, b) => a + b, 0), played = Object.keys(d.tonight).length > 0; d.crowd = 0;
-  for (const r of sim.state.x.gambling.regulars) if (r.den === lot) { r.here = false; }
+  for (const r of sim.state.x.gambling.regulars) if (r.den === lot) { r.here = false; r.drunk = false; }
+  missingReport(sim, lot);
   const bill = played ? running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].upkeep, 0) : 0; d.bank = Math.max(0, d.bank - bill);
   d.last = d.tonight; d.tonight = {}; const m = managerOf(sim, lot); let sent = '';
   if (m) {
     sim.state.x.gambling.days[m.id] = (sim.state.x.gambling.days[m.id] ?? 0) + 1;
-    const move = Math.round(d.bank > d.float ? d.bank - d.float : -Math.min(d.float - d.bank, Math.max(0, sim.state.dirty - 200)));
-    if (move) { d.bank -= move; sim.state.dirty += move; sent = move > 0 ? ` ${m.first} sent you ${cash(move)}.` : ` ${m.first} took ${cash(-move)} from you for the bank.`; }
+    // Short of the float, the manager takes from the cash kept here, then from your pockets.
+    const lack = Math.floor(Math.min(d.float - d.bank, keptAt(sim, lot) + Math.max(0, sim.state.dirty - 200)));
+    if (lack > 0) { const kept = takeKept(sim, lot, lack), own = lack - kept; sim.state.dirty -= own; d.bank += lack; if (own > 0) sent = ` ${m.first} took ${cash(own)} from you for the bank.`; }
     // Managers see who is taking the house for a ride.
     const bad = sim.state.x.gambling.regulars.find(r => r.den === lot && !r.promise && ((r.trait === 'sharp' && r.nights > 2 && r.up > 100) || (r.trait === 'rough' && r.nights === 3)));
     if (bad) sim.say(`${m.first} thinks you should throw ${sim.name(sim.state.people[bad.who])} out of ${sim.lotName(lot)}. ${TRAITS[bad.trait].note}.`);
   }
+  // Takings above what stays in the bank are real bundles of bills, sitting in the house until somebody moves them.
+  const over = Math.floor(d.bank - d.float);
+  if (over >= 50) { d.bank -= over; const where = stow(sim, lot, over); sent += ` ${cash(over)} in cash is ${where} there.`; }
   if (played) { sim.bump('gambling', total - bill); sim.say(`${sim.lotName(lot)} ${total - bill >= 0 ? 'made' : 'lost'} ${cash(Math.abs(total - bill))} last night.${sent}`, total - bill >= 0 ? 'good' : 'bad'); }
 }
 
@@ -223,6 +236,8 @@ function dailyGambling(sim: Sim, rng: Rng) {
   const s = sim.state, G = s.x.gambling, lots = denLots(sim); if (!lots.length && !G.regulars.length && !Object.keys(G.dens).length) return;
   for (const k in G.dens) if (!lots.includes(Number(k)) && G.dens[k].bank < 1) delete G.dens[k];
   for (const k in G.barred) if (G.barred[k] <= s.day) delete G.barred[k];
+  // Regulars from before there were thieves turn out to be whoever they are.
+  for (const r of G.regulars) if (r.crook === undefined) r.crook = rollCrook(rng);
   for (const lot of lots) {
     const d = denAt(sim, lot), mine = G.regulars.filter(r => r.den === lot), seats = running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].seats, 0);
     if (d.open && d.bank > 0 && Object.keys(d.tonight).length && mine.length < Math.min(GAMBLING.regulars, Math.ceil(seats * 0.8)) && rng.chance(0.35 + d.name / 200)) join(sim, rng, lot);
@@ -240,7 +255,7 @@ function join(sim: Sim, rng: Rng, lot: number) {
   const near = sim.state.people.filter(p => { if (p.crew || known.has(p.id) || G.barred[p.id] || p.rel < -15) return false; const b = lotPoint(sim.city.lots[lotOf(p.lot)], 0), shop = p.job === 'owner' ? sim.bizAt(p.lot) : null; return dist2(a.x, a.z, b.x, b.z) < 160 ** 2 && (!shop || (shop.faction === -1 && shop.status === 'free' && sim.kind(shop) !== 'bank')); });
   if (!near.length) return;
   const p = rng.weighted(near.map(q => [q, q.job === 'owner' ? 2 : 1] as [Person, number])); p.met = true;
-  G.regulars.push({ who: p.id, den: lot, trait: rng.weighted(TRAIT_ODDS), debt: 0, tier: 0, up: 0, purse: 0, here: false, nights: 0, stuck: -1, leaned: false, promise: null });
+  G.regulars.push({ who: p.id, den: lot, trait: rng.weighted(TRAIT_ODDS), crook: rollCrook(rng), debt: 0, tier: 0, up: 0, purse: 0, here: false, nights: 0, stuck: -1, leaned: false, promise: null });
   sim.say(`${sim.name(p)}${p.job === 'owner' ? `, who runs ${sim.lotName(p.lot)},` : ''} is a regular at ${sim.lotName(lot)} now`);
 }
 
@@ -256,7 +271,7 @@ function flowGambling(sim: Sim, h: number) {
   G.raid = null; const d = denAt(sim, r.lot), b = sim.bizAt(r.lot); if (!b || b.faction !== 0 || !tablesIn(sim, r.lot).length) return;
   sim.state.heat[sim.district(r.lot)] = Math.max(0, sim.state.heat[sim.district(r.lot)] - 25);
   if (!d.open) { sim.say(`Police searched ${sim.lotName(r.lot)} and found a quiet room.`, 'good'); return; }
-  G.raided = r.lot; const lost = loseBank(sim, r.lot), t = tablesIn(sim, r.lot).sort((x, y) => FURN[y.kind].cost - FURN[x.kind].cost)[0];
+  G.raided = r.lot; const lost = loseBank(sim, r.lot) + loseCash(sim, r.lot), t = tablesIn(sim, r.lot).sort((x, y) => FURN[y.kind].cost - FURN[x.kind].cost)[0];
   sim.state.furn = sim.state.furn.filter(f => f !== t); d.shutUntil = sim.now() + 48; d.crowd = 0; d.name = Math.max(0, d.name - 15); for (const g of inRoom(sim, r.lot)) g.here = false;
   sim.bump('denRaids');
   sim.say(`Police raided ${sim.lotName(r.lot)}. They took ${cash(lost)} and the ${FURN[t.kind].name.toLowerCase()}. Shut for two days.`, 'bad');

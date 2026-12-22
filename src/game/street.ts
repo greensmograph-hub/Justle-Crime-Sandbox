@@ -113,7 +113,7 @@ function mugStep(g: Game, dt: number) {
 // ---------- hooks ----------
 export const streetPlay: Play = {
   person(g, a) {
-    if (a.person?.crew || a.kind === 'clerk' || a.kind === 'guard' || g.sim.state.hand || live(g).mug || a.mode === 'flee') return null;
+    if (a.role === 'mugger' || a.person?.crew || a.kind === 'clerk' || a.kind === 'guard' || g.sim.state.hand || live(g).mug || a.mode === 'flee') return null;
     const sly = unseen(g, a);
     if (g.weapon === 0 && sly) { const { bag } = mark(g, a); return { label: bag ? 'Reach into their bag' : 'Pick their pocket', act: () => pickPocket(g, a) }; }
     return a.kind === 'cop' ? null : { label: g.weapon ? 'Stick them up' : 'Shake them down', act: () => mugging(g, a) };

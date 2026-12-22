@@ -5,6 +5,12 @@ import { gambling } from './gambling';
 import { heist } from './heist';
 import { needs } from './needs';
 import { street } from './street';
+import { burglary } from './burglary';
+import { cash } from './cash';
+import { crew } from './crew';
+import { hardware } from './hardware';
+import { hacking } from './hacking';
+import { risks } from './risks';
 
 /**
  * A part of the simulation that lives in its own file and keeps its own part of the save, at `state.x.<name>`.
@@ -23,7 +29,7 @@ export interface Feature<T extends object> {
   busted?(sim: Sim): string | void; downed?(sim: Sim): string | void;
 }
 
-export const FEATURES = { needs, heist, feds, craft, street, gambling };
+export const FEATURES = { needs, heist, feds, craft, street, gambling, burglary, cash, crew, hardware, hacking, risks };
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
 const all = Object.values(FEATURES) as Feature<object>[];
 

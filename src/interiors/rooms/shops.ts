@@ -154,6 +154,11 @@ const video: Decorator = k => {
   const c = put(k, 'back', k.w / 2 + 0.7, 1, 0.6, 0.12); if (c) { c.box(0, 0, 0, 0.6, 0.06, 0.12, k.flat(0x3a3a3a)); c.face(0, 0.06, 0.6, 1.75, 0.06, k.paint('poster', k.rng.pick([0xf0a060, 0x90c0f0]))); }
   posters(k, 1); shopper(k, 1);
 };
+/** A check casher's lobby: a poster or two, chairs, and somebody waiting on their money. */
+const checks: Decorator = k => {
+  plan(k, 1.4); for (let u = k.w / 4; u < k.w; u += k.w / 2) k.lamp(u, k.d * 0.4, 0.7, 0.3, 0xf0f8ff);
+  posters(k, 3); shopper(k, 1); plant(k, put(k, 'right', k.w - 0.5, 1, 0.5, 0.5));
+};
 const bank: Decorator = k => {
   const f = plan(k, 1.4); for (let u = k.w / 6; u < k.w; u += k.w / 3) k.lamp(u, k.d * 0.4, 0.7, 0.7, 0xfff0d0);
   halves(f, (z, i) => {
@@ -168,7 +173,7 @@ const bank: Decorator = k => {
 const other: Decorator = k => { k.hang(0.6, 1.3, 2, k.paint('poster', k.rng.pick([0xf08060, 0x70c0c8, 0xf0c860]))); };
 /** The newer trades place things freely, so keep the way along the counter to the staff door open for them. */
 const trade = (d: Decorator): Decorator => k => { k.claim(0, k.d - COUNTER - 0.85, k.w, k.d); k.glow = shopLook(k.plan.lot).glow; d(k); };
-const BY_BIZ: Partial<Record<BizKind, Decorator>> = { corner, garden, print, diner, laundry, pawn, garage, barber, phones, video, bank, bar: BAR, ...Object.fromEntries(Object.entries(TRADES).map(([k, d]) => [k, trade(d)])) };
+const BY_BIZ: Partial<Record<BizKind, Decorator>> = { corner, garden, print, diner, laundry, pawn, garage, barber, phones, video, bank, checks, bar: BAR, ...Object.fromEntries(Object.entries(TRADES).map(([k, d]) => [k, trade(d)])) };
 
 export const SHOPS: Partial<Record<RoomKind, Decorator>> = {
   shop: k => { const biz = k.plan.lot.biz; if (!k.bare && biz && biz !== 'home') (BY_BIZ[biz] ?? other)(k); },

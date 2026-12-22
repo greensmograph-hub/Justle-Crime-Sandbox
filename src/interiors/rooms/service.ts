@@ -272,8 +272,38 @@ const LOCKUPS: ((k: Kit) => void)[] = [
   k => { for (let i = 0; i < 4; i++) crates(k); bags(k); bags(k); papers(k); papers(k); trolley(k); wardrobe(k); bike(k); },
 ];
 
+/** Central Booking and the clinic, in the lobby of a tall building. The middle stays open from the street door to the back. */
+function station(k: Kit, kind: 'police' | 'clinic') {
+  const mid = k.w / 2, police = kind === 'police', main = police ? 0x1c2c5c : 0xb02828, white = k.flat(0xe8ecec), steel = k.flat(0x70767e), dark = k.flat(0x26282e);
+  for (const u of [k.w * 0.25, k.w * 0.75]) k.lamp(u, k.d / 2, 0.8, 0.3, 0xf0f8ff);
+  k.claim(mid - 0.9, 0, mid + 0.9, k.d); doorways(k, look(k)); band(k, 0.9, 1.05, k.flat(main));
+  // The sign over the way through at the back.
+  k.box(mid - 1.1, k.ceil - 0.55, k.d - 0.12, mid + 1.1, k.ceil - 0.15, k.d - 0.04, k.flat(main, 1));
+  for (let i = 0; i < 7; i++) k.box(mid - 0.85 + i * 0.25, k.ceil - 0.43, k.d - 0.14, mid - 0.7 + i * 0.25, k.ceil - 0.27, k.d - 0.12, k.flat(0xf0f0e8, 1));
+  // A desk on the right, with whoever is on duty behind it.
+  const dv = Math.max(0.6, k.d / 2 - 1.2), dw = Math.min(2.4, k.d - dv - 0.3), x = k.w - 1.5;
+  if (k.w - mid > 2.4) { k.box(x, 0, dv, x + 0.55, 1.08, dv + dw, police ? k.paint('wood', 0x8a6448) : white, police ? dark : k.flat(0x9ab8c0), true); k.claim(x, dv, k.w, dv + dw); k.box(x + 0.1, 1.08, dv + 0.3, x + 0.42, 1.36, dv + 0.72, dark); k.frame('front', x + 0.6, dv + dw / 2 - 0.3, 0.8, 0.6).person(0.3, 0.3, 'staff'); }
+  if (police) {
+    // The holding cell, on the other side from the desk and in full view of anybody coming round, with a bench inside.
+    const u1 = Math.min(mid - 1.1, 2.4), v0 = 0.7, v1 = Math.min(3.6, k.d - 0.6);
+    if (u1 > 1 && v1 - v0 > 1.4) {
+      for (let v = v0; v <= v1; v += 0.2) k.box(u1, 0, v, u1 + 0.05, 2.4, v + 0.05, steel, steel, true);
+      for (const v of [v0, v1]) for (let u = 0.05; u < u1; u += 0.2) k.box(u, 0, v, u + 0.05, 2.4, v + 0.05, steel, steel, true);
+      for (const y of [1.1, 2.4]) { for (const v of [v0, v1]) k.box(0, y, v, u1 + 0.05, y + 0.06, v + 0.06, dark); k.box(u1, y, v0, u1 + 0.06, y + 0.06, v1, dark); }
+      k.box(0.1, 0.35, v0 + 0.15, 0.55, 0.48, v1 - 0.15, k.paint('wood', 0x8a6a48), undefined, true); for (const v of [v0 + 0.2, v1 - 0.25]) k.box(0.15, 0, v, 0.5, 0.35, v + 0.05, dark);
+      k.claim(0, v0, u1 + 0.1, v1);
+    }
+  } else {
+    // Waiting chairs down the left, a cross on the wall and a trolley bed.
+    for (let v = 0.5; v + 0.55 < k.d - 2.2 && v < 3.6; v += 0.7) { k.box(0.1, 0.38, v, 0.6, 0.46, v + 0.5, k.flat(0x3a7a90), undefined, true); k.box(0.05, 0.46, v, 0.12, 0.95, v + 0.5, k.flat(0x3a7a90)); k.claim(0, v, 0.65, v + 0.5); }
+    k.box(0.03, 1.55, k.d / 2 - 0.12, 0.07, 2.25, k.d / 2 + 0.12, k.flat(0xd83030, 1)); k.box(0.03, 1.78, k.d / 2 - 0.35, 0.08, 2.02, k.d / 2 + 0.35, k.flat(0xd83030, 1));
+    const v0 = k.d - 1; if (mid - 1 > 2 && v0 > 0.5) { k.box(0.15, 0.55, v0, 2.05, 0.7, v0 + 0.75, white, k.flat(0xa8d0d8), true); for (const u of [0.2, 1.95]) k.box(u, 0, v0 + 0.05, u + 0.05, 0.55, v0 + 0.1, steel); k.box(0.2, 0.7, v0 + 0.15, 0.6, 0.82, v0 + 0.6, white); k.claim(0.1, v0, 2.1, k.d); }
+  }
+  bin(k); clock(k);
+}
 export const SERVICE: Partial<Record<RoomKind, Decorator>> = {
   lobby: k => {
+    if (k.plan.lot.civic) return station(k, k.plan.lot.civic);
     // The way from the street to the lifts stays open whatever else is here.
     const l = look(k), hall: Hall = k.plan.use === 'offices' ? (l.pick < 0.35 ? marble : l.pick < 0.8 ? corporate : modern) : l.worn ? tenement : l.pick < 0.3 ? marble : l.pick < 0.55 ? hotel : l.pick < 0.8 ? modern : tenement;
     if (hall !== corporate) k.claim(k.w / 2 - 0.9, 0, k.w / 2 + 0.9, k.d); doorways(k, l); k.box(k.w / 2 - 0.7, 0.05, 0.3, k.w / 2 + 0.7, 0.06, 1.2, k.paint('cloth', 0x3c3c40));

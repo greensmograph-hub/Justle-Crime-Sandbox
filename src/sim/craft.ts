@@ -1,3 +1,4 @@
+import { waters } from './crew';
 import { FURN, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import type { Furn, Sim } from './sim';
@@ -14,19 +15,32 @@ export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh';
 export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh' };
 export const CRAFT = {
   /** Most that good work adds to a batch, as a share of it: sowing and trimming for plants, one job for everything else. */ sow: 0.1, trim: 0.2, work: 0.25,
-  /** Soil goes from soaked to dry in this many hours of growing. */ soak: 3, /** How fast plants grow in dry soil. */ dry: 0.6,
-  /** Below this, soil looks dry and wants water. */ thirsty: 0.35,
+  /** Soil goes from soaked to dry in this many hours of growing. */ soak: 10, /** How fast plants grow in dry soil. */ dry: 0.6,
+  /** Below this, soil looks dry and can be watered. */ thirsty: 0.4,
 };
-/** How wet a planter's soil is, 0 to 1. One nobody has watered yet starts soaked, because kits come moist. */
+/** How wet a planter's soil is, 0 to 1. Every planting starts soaked. */
 export const wetness = (f: Furn) => f.wet ?? 1;
 /** Someone or something else does the watering: a drip pump in the room, or an operator posted there. */
-export const watered = (s: Sim, lot: number) => s.has(lot, 'pump') || s.state.people.some(p => p.crew === 'operator' && p.post === lot);
+export const watered = (s: Sim, f: Furn) => s.has(f.lot, 'pump') || waters(s, f);
+/** Water standing on the racks in this place. */
+export const rackWater = (s: Sim, lot: number) => s.bizAt(lot)?.store.water ?? 0;
+/** Uses one water: off the racks for a pump or a crew, from your pockets or hands first when you pour it yourself. */
+export function drawWater(s: Sim, lot: number, byHand = false) {
+  if (byHand && s.carrying('water') > 0) { s.spend('water', 1); return true; }
+  const b = s.bizAt(lot); if (!b || b.store.water < 1) return false;
+  b.store.water--; return true;
+}
 /** How many hours of work a machine gets done in h hours. Plants slow down once their soil is dry. */
 export function progress(s: Sim, f: Furn, h: number) {
   if (f.kind !== 'planter' || h <= 0) return h;
-  if (watered(s, f.lot)) { f.wet = 1; return h; }
-  const wet = Math.min(h, wetness(f) * CRAFT.soak); f.wet = Math.max(0, wetness(f) - h / CRAFT.soak);
-  return wet + (h - wet) * CRAFT.dry;
+  let work = 0;
+  while (h > 1e-9 && work < f.left - 1e-9) {
+    // Once the soil is dry, a pump or a crew pours another water, as long as the racks have some.
+    if (wetness(f) <= 0) { if (!watered(s, f) || !drawWater(s, f.lot)) return work + h * CRAFT.dry; f.wet = 1; }
+    const t = Math.min(h, wetness(f) * CRAFT.soak, f.left - work), wet = wetness(f) - t / CRAFT.soak;
+    f.wet = wet < 1e-6 ? 0 : wet; h -= t; work += t;
+  }
+  return work;
 }
 const units = (f: Furn) => Object.values(FURN[f.kind].recipe?.out ?? {}).reduce((a, n) => a + n, 0);
 /** Whether the running batch still has its job by hand to do. */

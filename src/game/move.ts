@@ -2,10 +2,10 @@ import type { PerspectiveCamera } from 'three';
 import type { Surface } from '../audio';
 import { SPECS } from './carPhysics';
 import { dist2 } from '../core/rng';
-import { blockAt, groundHeight } from '../world/city';
+import { SEA, blockAt, groundHeight, isWater } from '../world/city';
 import type { RoomKind } from '../world/interior';
 import type { Game, Input } from './game';
-import { ENERGY, fatigue, tire } from '../sim/needs';
+import { ENERGY, fatigue, fleet, tire } from '../sim/needs';
 import { tooTired } from './needs';
 import type { Car } from './traffic';
 
@@ -24,7 +24,9 @@ function surface(g: Game): Surface {
 export function walkStep(g: Game, i: Input, dt: number) {
   g.carYaw = null;
   g.body.step(g.player, i, dt, {
-    walls: g.walls, laden: !!g.sim.state.hand, tired: fatigue(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
+    walls: g.walls, laden: !!g.sim.state.hand, tired: fatigue(g.sim), fleet: fleet(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
+    sea: SEA, water: (x, z) => !g.interiors.at(x, z) && isWater(g.city, x, z),
+    splash: () => { g.sfx('drop'); g.hooks.toast('In the water. Jump beside a bank to climb out', 'bad'); },
     push: p => { for (const c of g.traffic.cars) if (p.y > -1 && dist2(p.x, p.z, c.x, c.z) < 9) carPush(g, c); },
     foot: v => g.hooks.sfx('step', v, surface(g)), hurt: n => { g.hurtPlayer(n); g.sfx('drop'); },
   });

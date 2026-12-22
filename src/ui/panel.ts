@@ -7,7 +7,7 @@ export interface Action { label: string; note?: string; off?: boolean; on?: bool
 /** One square of a slot grid. The label shows under the grid when it is pointed at. */
 export interface Slot { icon: Icon; n?: number; label: string; key?: string; on?: boolean; off?: boolean; /** Colour of the bottom edge. */ tone?: Tone; run?: Action['run'] }
 export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | Action;
-export interface View { title: string; sub?: string; tone?: Tone; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void }[]; rows: Row[]; msg?: string }
+export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else, such as a computer's desktop. */ skin?: 'pc'; /** What the button that shuts the screen says. */ close?: string; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
 
 const h = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.append(rich(text)); return e; };
 /** Roughly how tall a row draws, for sharing sections between two columns. */
@@ -42,18 +42,19 @@ export class Panel {
   private draw(fresh = false) {
     if (!this.make) return;
     const v = this.make(), old = this.el.querySelector('.scroll')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', 'Close');
+    const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
     x.onclick = () => this.close(); const msg = this.msg || v.msg || ''; foot.append(h('p', 'msg', msg), x);
+    if (v.leave) { const b = h('button', 'leave', v.leave.label); b.onclick = v.leave.run; x.before(b); }
     // Every heading starts a box of its own.
     const parts: Row[][] = [];
     for (const r of v.rows) { if ('h' in r || !parts.length) parts.push([]); parts[parts.length - 1].push(r); }
     const size = parts.map(p => p.reduce((n, r) => n + tall(r), 36)), all = size.reduce((a, b) => a + b, 0);
     if (fresh) {
-      this.wide = !!v.tabs || (parts.length > 2 && all > 520);
+      this.wide = !!v.tabs || !!v.skin || (parts.length > 2 && all > 520);
       // Two columns, read down the left and then the right, cut where the taller one is shortest. Kept while the screen is open so nothing jumps.
       let best = Infinity, sum = 0; this.split = '';
-      if (this.wide) for (let i = 1; i < parts.length; i++) { sum += size[i - 1]; const t = Math.max(sum, all - sum), first = parts[i][0]; if (t < best && 'h' in first) { best = t; this.split = first.h; } }
+      if (this.wide && !v.skin) for (let i = 1; i < parts.length; i++) { sum += size[i - 1]; const t = Math.max(sum, all - sum), first = parts[i][0]; if (t < best && 'h' in first) { best = t; this.split = first.h; } }
     }
     let col = h('div', 'col'); body.append(col);
     parts.forEach((rows, i) => {
@@ -68,9 +69,9 @@ export class Panel {
       }
     });
     const screen: HTMLElement[] = [head];
-    if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); b.onclick = () => { this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
+    if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
     screen.push(body, foot);
-    this.el.className = `${v.tone ?? 'goal'}${this.wide ? ' wide' : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
+    this.el.className = `${v.tone ?? 'goal'}${this.wide ? ' wide' : ''}${v.skin ? ` ${v.skin}` : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
     if (!fresh) { body.scrollTop = old; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
   }
 }

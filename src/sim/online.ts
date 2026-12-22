@@ -1,5 +1,6 @@
 import { clamp, type Rng } from '../core/rng';
 import { BIZ, FURN, ONLINE, TRADE_PACE } from './data';
+import { wiring } from './hardware';
 import type { Biz, Result, Sim } from './sim';
 
 /** Money made over the wire: mined coin, clicks from phone walls, and contracts for render nodes. Plain functions over the Sim's state. */
@@ -26,9 +27,9 @@ export const workload = (sim: Sim) => sim.state.online.gigs.find(g => g.taken &&
 /** Called as time passes, often in tiny steps. */
 export function runOnline(sim: Sim, hours: number) {
   const s = sim.state, o = s.online, pace = new Map<number, number>(); let coins = 0, frames = 0, bill = 0;
-  const busy = !!workload(sim);
+  const busy = !!workload(sim), on = s.furn.some(f => FURN[f.kind].runs) ? wiring(sim).on : null;
   for (const f of s.furn) {
-    const { runs } = FURN[f.kind]; if (!runs || (f.kind === 'node' && !busy)) continue;
+    const { runs } = FURN[f.kind]; if (!runs || (f.kind === 'node' && !busy) || !on!.has(f.id)) continue;
     const b = sim.bizAt(f.lot); if (!b || sim.isClosed(b)) continue;
     if (!pace.has(f.lot)) pace.set(f.lot, cooling(sim, f.lot).pace);
     const k = pace.get(f.lot)! * (BIZ[sim.kind(b)].works === f.kind ? TRADE_PACE : 1) * (hours / 24);
@@ -116,12 +117,14 @@ export function buryNews(sim: Sim, district: number): Result {
 // ---------- render contracts ----------
 /** Frames your nodes get through in a day, at full tilt. */
 export function renderPower(sim: Sim) {
-  return sim.state.furn.reduce((n, f) => { const b = f.kind === 'node' ? sim.bizAt(f.lot) : undefined; return b && !sim.isClosed(b) ? n + ONLINE.framesPerDay * cooling(sim, f.lot).pace * (BIZ[sim.kind(b)].works === 'node' ? TRADE_PACE : 1) : n; }, 0);
+  const on = wiring(sim).on;
+  return sim.state.furn.reduce((n, f) => { const b = f.kind === 'node' && on.has(f.id) ? sim.bizAt(f.lot) : undefined; return b && !sim.isClosed(b) ? n + ONLINE.framesPerDay * cooling(sim, f.lot).pace * (BIZ[sim.kind(b)].works === 'node' ? TRADE_PACE : 1) : n; }, 0);
 }
 export function takeGig(sim: Sim, id: number): Result {
   const { gigs } = sim.state.online, g = gigs.find(x => x.id === id && !x.taken);
   if (!g) return no('Somebody else took it.');
-  if (!sim.state.furn.some(f => f.kind === 'node')) return no('You need a render node first.');
+  const on = wiring(sim).on;
+  if (!sim.state.furn.some(f => f.kind === 'node' && on.has(f.id))) return no(sim.state.furn.some(f => f.kind === 'node') ? 'Your render nodes need a server rack and hard drives beside them.' : 'You need a render node first.');
   if (gigs.filter(x => x.taken).length >= ONLINE.maxGigs) return no('Finish what you have first.');
   g.taken = true; g.due = sim.now() + g.days * 24;
   return ok(`${g.frames} frames for ${g.client}, due in ${g.days} days.`);

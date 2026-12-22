@@ -58,7 +58,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           if (y > 0.86 && n * 0.14 + 0.86 < y && hair != 8) discard; spec = 0.22; tight = 14.0; if (!gl_FrontFacing) col *= 0.5;
         } else if (vKind == ${KIND.peak}) { col = hat == 3 ? vec3(0.05) : C.rgb * 0.85; spec = hat == 3 ? 0.4 : 0.0; if (!gl_FrontFacing) col *= 0.6; }
         else if (vKind == ${KIND.glasses}) { col = X.y > 1.5 ? vec3(0.09) : vec3(0.03); spec = 0.7; tight = 50.0; if (X.y > 1.5) { vec2 g = fract(vRef.xy); if (fract((vPos.x + vPos.y + vPos.z) * 260.0) > 0.18) discard; } }
-        else if (vKind == ${KIND.prop}) { col = vec3(0.07, 0.07, 0.08); spec = 0.5; }
+        else if (vKind == ${KIND.prop}) { bool wood = X.z > 1.5; col = wood ? vec3(0.62, 0.43, 0.22) : vec3(0.07, 0.07, 0.08); spec = wood ? 0.2 : 0.5; }
         else {
           float ang = atan(ax, ${FACE.z.toFixed(4)} - z + 0.02), up = y - 1.568, sleeve = U.a; bool head = y > 1.43 && arm < 0.0, front = z < -0.02, back = !front, limb = arm > -0.15;
           isSkin = 1.0;

@@ -1,0 +1,32 @@
+/** What a new game lets you choose. Plain data, so the menu, the simulation and the tests agree. */
+import type { MapKind } from '../world/terrain';
+import type { ArrestLevel } from './needs';
+export type Level = 0 | 1 | 2;
+export interface Options {
+  /** The shape of the land. */
+  map: MapKind;
+  /** Set on games whose hills ring the city. Older saves leave it out and keep their streets as they were. */
+  ring?: boolean;
+  /** Set on games that have branch banks and check cashers. Older saves leave it out, for the same reason. */
+  banks?: boolean;
+  /** How hard an arrest hits. */
+  arrest: ArrestLevel;
+  /** Blocks along each side of the city. */
+  size: number;
+  /** Cash in your pocket and money in the bank on day one. */
+  cash: number; bank: number;
+  rivals: Level; police: Level;
+  /** Real seconds of play in one day. */
+  day: number;
+  /** Share of the corners that wins. */
+  win: number;
+}
+export const DEFAULTS: Options = { map: 'classic', arrest: 'medium', size: 7, cash: 180, bank: 0, rivals: 1, police: 1, day: 480, win: 0.5 };
+/** shops: what each gang starts with. push: how fast it grows, angers and raids. */
+export const RIVALS = [
+  { shops: 3, hostility: 10, cash: 800, push: 0.5, raidDay: 8 },
+  { shops: 5, hostility: 25, cash: 1500, push: 1, raidDay: 4 },
+  { shops: 8, hostility: 40, cash: 3000, push: 1.5, raidDay: 3 },
+] as const;
+/** heat: how much each crime draws. cool: how fast it fades. */
+export const POLICE = [{ heat: 0.6, cool: 1.5 }, { heat: 1, cool: 1 }, { heat: 1.5, cool: 0.7 }] as const;

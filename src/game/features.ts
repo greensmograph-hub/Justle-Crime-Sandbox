@@ -2,11 +2,16 @@ import type { Actor } from './actors';
 import type { Furn } from '../sim/sim';
 import type { Game, Near, Target } from './game';
 import { craftPlay } from './craft';
+import { cashPlay } from './cash';
 import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
 import { needsPlay } from './needs';
 import { streetPlay } from './street';
+import { securityPlay } from './security';
+import { crewPlay } from './crew';
+import { guardsPlay } from './guards';
+import { muggerPlay } from './mugger';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -22,5 +27,7 @@ export interface Play {
   key?(g: Game, code: string): boolean;
   /** The player has just been arrested or knocked out, and is home again. */
   home?(g: Game): void;
+  /** The player has just done something against the law where they stand, seen or not. */
+  crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay];
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay, securityPlay, cashPlay, crewPlay, guardsPlay, muggerPlay];

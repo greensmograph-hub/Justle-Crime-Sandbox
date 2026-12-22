@@ -1,7 +1,7 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
-import { BOX_D, BOX_W, strongboxes, type RoomKind } from '../../world/interior';
+import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
 /** Offices, warehouses, stockrooms and the rooms behind shops. */
@@ -296,7 +296,12 @@ const stock: Decorator = k => {
 const vault: Decorator = k => {
   lamps(k, 2.6, 4, 1, 0.3, 0xf8fcff); const brass = k.rng.pick([0xe0c078, 0xd8dce0, 0xc89868]), steel = k.flat(0x8a9098);
   // Under a bank: the row of steel boxes a heist is about, always where the game expects them.
-  if (k.plan.lot.biz === 'bank' && k.level.n === -1) strongboxes(k.room).forEach((x, i) => {
+  if (k.plan.lot.biz === 'bank' && k.level.n === -1) {
+    // The small cashbox drawers, on the right-hand wall.
+    k.claim(k.w - 1.3, 1.5, k.w, 3.4); k.box(k.w - 0.34, 0, 1.55, k.w, 1.6, 3.25, k.paint('steel', 0x8a929a, 1.2), undefined, true);
+    for (const q of cashboxes(k.room)) { k.box(q.u - 0.01, q.y - 0.17, q.v - 0.23, q.u + 0.02, q.y + 0.17, q.v + 0.23, k.paint('steel', 0xc4ccd4, 1)); k.box(q.u - 0.05, q.y - 0.03, q.v - 0.07, q.u - 0.01, q.y + 0.03, q.v + 0.07, k.flat(brass)); }
+  }
+  if (k.plan.lot.biz === 'bank' && k.level.n === -1) strongboxes(k.room, boxLimit(k.plan.lot)).forEach((x, i) => {
     k.claim(x, 0, x + BOX_W, BOX_D + 0.9); const s = k.frame('front', x, 0, BOX_W, BOX_D), dark = k.flat(0x3a4048);
     s.box(0, 0, 0, BOX_W, 1.95, BOX_D - 0.05, k.paint('steel', 0x9aa4ae, 1.2)); s.box(0.07, 0.12, BOX_D - 0.05, BOX_W - 0.07, 1.85, BOX_D, dark, dark, false); s.box(0.12, 0.17, BOX_D, BOX_W - 0.12, 1.8, BOX_D + 0.03, k.paint('steel', 0xc4ccd4, 1), undefined, false);
     s.art.tube(BOX_W / 2, 1.1, BOX_D + 0.03, BOX_W / 2, 1.1, BOX_D + 0.09, 0.13, k.flat(brass), 0.13, 10, true); for (let n = 0; n < 3; n++) { const t = n * 2.094 + i; s.art.tube(BOX_W / 2, 1.1, BOX_D + 0.08, BOX_W / 2 + Math.cos(t) * 0.24, 1.1 + Math.sin(t) * 0.24, BOX_D + 0.08, 0.018, steel, 0.018, 5, true); }

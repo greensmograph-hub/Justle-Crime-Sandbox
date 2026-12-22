@@ -1,6 +1,7 @@
+import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
@@ -50,21 +51,25 @@ export function shopLayout(l: Lot) {
 export function buildCity(city: City, material: THREE.Material, walls: Colliders, glass: Glass): THREE.Group {
   const group = new THREE.Group();
   const mesh = (b: MeshBuilder) => { const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
-  const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[NX] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[NZ] + ROAD_HALF;
+  const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
 
   // Ground, water and sea wall.
   const ground = new CityBuilder();
-  const step = 24;
-  for (let x = X0; x < X1; x += step) for (let z = Z0; z < Z1; z += step) {
+  const step = 24, shaped = city.water.length + city.high.length > 0;
+  const road: Paint = { tex: 'asphalt', color: 0xc4c4c8, tint: GROUND_CUT };
+  if (!shaped) for (let x = X0; x < X1; x += step) for (let z = Z0; z < Z1; z += step) {
     const w = Math.min(step, X1 - x), d = Math.min(step, Z1 - z);
-    ground.quad([x, 0, z + d], [w, 0, 0], [0, 0, -d], w / 5, d / 5, { tex: 'asphalt', color: 0xc4c4c8, tint: GROUND_CUT });
+    ground.quad([x, 0, z + d], [w, 0, 0], [0, 0, -d], w / 5, d / 5, road);
   }
+  else terrain.ground(ground, city, walls, road);
   // The sea stops at the city's edge, or it would show inside basements.
-  for (const [x0, z0, x1, z1] of [[X0 - 160, Z0 - 160, X1 + 160, Z0], [X0 - 160, Z1, X1 + 160, Z1 + 160], [X0 - 160, Z0, X0, Z1], [X1, Z0, X1 + 160, Z1]])
+  // Where hills ring the town there is sea on the quay side only.
+  const past = city.ringed ? 160 : 0;
+  for (const [x0, z0, x1, z1] of [[X0 - 160, Z0 - 160, X1 + 160, Z0], [X0 - 160, Z1, X1 + 160, Z1 + 160], [X0 - 160, Z0 - past, X0, Z1 + past], [X1, Z0 - past, X1 + 160, Z1 + past]].filter((_, side) => !city.ringed || side === city.dock.side))
     for (let x = x0; x < x1 - 0.01; x += 40) for (let z = z0; z < z1 - 0.01; z += 40) { const w = Math.min(40, x1 - x), d = Math.min(40, z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
   const wall: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
   const { dock } = city, seawall = (s: Strip, y: number) => { ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
-  for (const side of [0, 1, 2, 3] as const) {
+  if (!shaped) for (const side of [0, 1, 2, 3] as const) {
     const [a, b] = side < 2 ? [X0 - 1, X1 + 1] : [Z0, Z1];
     for (const [t0, t1] of side === dock.side ? [[a, dock.t0], [dock.t1, b]] : [[a, b]]) if (t1 - t0 > 0.1) seawall(shoreRect(city, side, t0, 0, t1, 1), 1);
   }
@@ -105,10 +110,12 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   // One mesh per block, so off-screen blocks cost nothing.
   for (const b of city.blocks) {
     const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
-    if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
+    if (b.kind === 'hill') terrain.hill(m, city, b);
+    else if (b.kind === 'water') { /* drawn with the ground */ }
+    else if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
     else if (b.kind === 'built' || b.kind === 'dock') m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
     if (b.kind === 'dock') quay(m, city, b);
-    else if (b.kind !== 'built') {
+    else if (b.kind === 'park' || b.kind === 'lot') {
       // Pavement goes around the middle, not under it: vertex snapping makes stacked flat surfaces flicker.
       const w = b.x1 - b.x0 - 5, d = b.z1 - b.z0 - 5, e = 2.5;
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
@@ -118,7 +125,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
-    if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls); }
+    if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls, (x, z) => terrain.floor(city, x, z)); }
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
     const main = mesh(m); show(main, b); main.userData.shade = true;
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
@@ -148,14 +155,14 @@ function track(m: MeshBuilder, r: Rail, q0: number, q1: number) {
   b(-2.7, DECK - 0.5, q0, -2.4, DECK + 0.55, q1, STEEL); b(2.4, DECK - 0.5, q0, 2.7, DECK + 0.55, q1, STEEL); b(-2.4, DECK - 0.1, q0, 2.4, DECK, q1, tie);
   for (const p of [-0.8, 0.7]) b(p, DECK, q0, p + 0.1, DECK + 0.12, q1, steel);
 }
-function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Colliders) {
+function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Colliders, floor: (x: number, z: number) => number) {
   const b = railBox(m, r), P = ROAD_HALF + 0.45;
   track(m, r, q0, q1); { const s = r.axis === 'z' ? { x0: r.at - 2.7, x1: r.at + 2.7, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: r.at - 2.7, z1: r.at + 2.7 }; walls.add(s.x0, s.z0, s.x1, s.z1, DECK - 0.5, DECK); }
   const rows = new Set<number>(), brace = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false);
   for (const c of r.columns) {
     const q = r.axis === 'z' ? c.z : c.x, p = (r.axis === 'z' ? c.x : c.z) - r.at;
     if (q < q0 || q >= q1) continue;
-    const s = b(p - 0.2, 0, q - 0.2, p + 0.2, DECK - 1, q + 0.2, STEEL); walls.add(s.x0, s.z0, s.x1, s.z1, 0, DECK); rows.add(q);
+    const s = b(p - 0.2, floor(c.x, c.z), q - 0.2, p + 0.2, DECK - 1, q + 0.2, STEEL); walls.add(s.x0, s.z0, s.x1, s.z1, 0, DECK); rows.add(q);
     b(p - 0.32, 0, q - 0.32, p + 0.32, 0.3, q + 0.32, STEEL); b(p - 0.3, DECK - 1.25, q - 0.3, p + 0.3, DECK - 1, q + 0.3, STEEL); const X = (u: number, v: number): [number, number] => (r.axis === 'z' ? [r.at + u, v] : [v, r.at + u]), i = Math.sign(-p) * 1.3; for (const [du, dv] of [[i, 0], [0, 1.3], [0, -1.3]]) { const [x0, z0] = X(p, q), [x1, z1] = X(p + du, q + dv); brace.tube(x0, DECK - 2.4, z0, x1, DECK - 0.95, z1, 0.09, STEEL, 0.09, 4); }
   }
   for (const q of rows) b(-P - 0.2, DECK - 1, q - 0.25, P + 0.2, DECK - 0.5, q + 0.25, STEEL);
@@ -344,13 +351,13 @@ function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
 
 /** All shop signs and adverts share one canvas and one draw call. */
 function signs(city: City): THREE.Mesh {
-  const shops = city.lots.filter(l => l.biz), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
+  const shops = city.lots.filter(l => l.biz || l.civic), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
   cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH + Math.ceil(ADS / COLS) * CW / 2);
   const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   g.textAlign = 'center'; g.textBaseline = 'middle';
   shops.forEach((l, i) => {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
-    g.fillStyle = ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
+    g.fillStyle = l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
     g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase(), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
     const [a, b] = shopSpan(l), w = l.slant ? Math.min(b - a, 7) : Math.min(f.w - 0.8, 7), u0 = l.slant ? (a + b - w) / 2 : (f.w - w) / 2, n = pos.length / 3;
     for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }

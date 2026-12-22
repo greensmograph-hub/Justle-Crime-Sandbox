@@ -57,7 +57,7 @@ describe('style', () => {
     const s = new Sim(5), p = s.state.people.find(q => !q.met)!; Object.assign(me(s).worn, { top: 'suit', shoes: 'loafers', chain: 'gold' }); meet(s, p); expect(p.rel).toBe(4); meet(s, p); expect(p.rel).toBe(4);
     expect(RANKS.every(r => r.hello < 8)).toBe(true); // looks alone never earn enough trust to deal
   });
-  it('sells every piece somewhere, or lets the player make it', () => { for (const id of PIECE_KEYS) expect(piece(id).at.length > 0 || !!piece(id).from || ['tee', 'worn'].includes(id), id).toBe(true); });
+  it('sells every piece somewhere, or lets the player make it', () => { for (const id of PIECE_KEYS) expect(piece(id).at.length > 0 || !!piece(id).from || ['tee', 'worn', 'necklace', 'oldwatch'].includes(id), id).toBe(true); });
   it('sells a car, parks it at a kerb and keeps it through a save', () => {
     const g = street(1), s = g.sim, f = g.city.lots.find(l => l.biz === 'garage')!; Object.assign(g.player, { x: f.x0, z: f.z0 }); s.state.bank = 3000; expect(carFromGarage(g, 'coupe').ok).toBe(false); s.state.bank = 20000;
     const n = g.traffic.cars.length; expect(carFromGarage(g, 'coupe').ok).toBe(true); expect(g.traffic.cars.length).toBe(n); expect(g.traffic.bought()?.kind).toBe('coupe'); expect(s.state.bank).toBe(15400); expect(ridePrice(s, 'limo')).toBe(6500);
@@ -67,7 +67,7 @@ describe('style', () => {
 });
 
 describe('arrests', () => {
-  const caught = (level: ArrestLevel) => { const s = new Sim(6); me(s).arrest = level; Object.assign(s.state, { dirty: 1000, bank: 500, weapons: { bat: true, pistol: true, ammo: 9 } }); s.state.bag.weed = 5; s.state.bag.snacks = 3; s.state.hand = { item: 'kit', furn: null, n: 2 }; const h = s.now(), text = s.busted(); return { s: s.state, hours: s.now() - h, text }; };
+  const caught = (level: ArrestLevel) => { const s = new Sim(6); me(s).arrest = level; Object.assign(s.state, { dirty: 1000, bank: 500, weapons: { bat: true, pistol: true, ammo: 9 } }); s.state.bag.weed = 5; s.state.bag.snacks = 3; s.state.hand = { item: 'soil', furn: null, n: 2 }; const h = s.now(), text = s.busted(); return { s: s.state, hours: s.now() - h, text }; };
   it('costs what the player chose', () => {
     const e = caught('easy'), m = caught('medium'), h = caught('hard');
     expect(e.s).toMatchObject({ dirty: 900, bank: 500, weapons: { pistol: true } }); expect(e.s.bag.weed).toBe(5); expect(e.s.hand).not.toBeNull();

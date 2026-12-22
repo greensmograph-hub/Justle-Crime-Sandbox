@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { crewPlay, doing, standAt, wayIn } from '../src/game/crew';
+import { furnish, own, shop } from '../src/tour/stage';
+import { crowded, giveChain, looksAfter, roomForCrew, toggleStation } from '../src/sim/crew';
+import { Sim } from '../src/sim/sim';
+import { lotFrame, lotOf, shopDepth } from '../src/world/city';
+import { planOf, placeLevel } from '../src/world/interior';
+import { put, street, pass } from './street';
+import type { Game } from '../src/game/game';
+
+const hands = (s: Sim, n: number) => s.state.people.filter(p => p.job === 'street').slice(-n);
+/** A shop of the player's with these pieces in it, and the player standing outside its door. */
+function works(seed: number, pieces: Parameters<typeof furnish>[2][]) {
+  const g = street(seed), s = g.sim, b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), made = pieces.map(k => furnish(s, b.lot, k)!);
+  const door = wayIn(g, b.lot); put(g, door.x + 6, door.y, door.z); g.syncRooms(true);
+  return { g, s, b, made };
+}
+const run = (g: Game, seconds: number, each?: () => void) => { const dt = 1 / 30; for (let t = 0; t < seconds; t += dt) { pass(g, dt); crewPlay.step!(g, dt); each?.(); } };
+const actorOf = (g: Game, id: number) => g.crowd.list.find(a => a.person?.id === id);
+
+describe('crew work', () => {
+  it('looks after everything until told otherwise, then only what was chosen', () => {
+    const { s, b, made: [planter, dryer, still] } = works(4, ['planter', 'dryer', 'still']), p = hands(s, 1)[0];
+    s.assign(p, 'operator', b.lot); expect([planter, dryer, still].map(f => looksAfter(s, p, f))).toEqual([true, true, true]);
+    giveChain(s, p, 'jars'); expect([planter, dryer, still].map(f => looksAfter(s, p, f))).toEqual([true, true, false]);
+    toggleStation(s, p, still.id); expect([planter, dryer, still].map(f => looksAfter(s, p, f))).toEqual([true, true, true]);
+    toggleStation(s, p, planter.id); toggleStation(s, p, dryer.id); expect([planter, dryer, still].map(f => looksAfter(s, p, f))).toEqual([false, false, true]);
+    s.assign(p, 'operator', s.city.home); expect(looksAfter(s, p, { ...still, lot: s.city.home })).toBe(true);
+  });
+  it('runs only the machines that are theirs', () => {
+    const { s, b, made: [still, dryer] } = works(4, ['still', 'dryer', 'shelf']), p = hands(s, 1)[0];
+    Object.assign(b.store, { sugar: 8, weed: 16 }); s.state.dirty = 500; s.assign(p, 'operator', b.lot); giveChain(s, p, 'topshelf'); s.advance(1.01);
+    expect(still.left).toBeGreaterThan(0); expect(dryer.left).toBe(0);
+  });
+  it('goes back to the same save without the new field', () => {
+    const { s } = works(4, []), old = JSON.parse(JSON.stringify(s.state)); delete old.x.crew;
+    expect(new Sim(4, old).state.x.crew).toEqual({ jobs: {}, told: [] });
+  });
+});
+
+describe('crew on the floor', () => {
+  for (const seed of [1, 4, 9]) it(`walks in by the door and goes round the machines, city ${seed}`, () => {
+    const { g, s, b, made } = works(seed, ['still', 'dryer', 'shelf']), p = hands(s, 1)[0];
+    for (const f of made) expect(standAt(g, f)).not.toBeNull();
+    run(g, 1); s.assign(p, 'operator', b.lot);
+    run(g, 0.1); const a = actorOf(g, p.id)!; expect(a).toBeDefined();
+    const l = g.city.lots[lotOf(b.lot)], f = lotFrame(l), [ox, oz] = f.at(0, 0), v = () => (a.x - ox) * f.nx + (a.z - oz) * f.nz;
+    expect(v()).toBeLessThan(0);
+    const worked = new Set<string>(); let deepest = -9;
+    run(g, 45, () => { deepest = Math.max(deepest, v()); if (a.working) worked.add(doing(g, p)); });
+    expect(deepest).toBeGreaterThan(1); expect(deepest).toBeLessThan(shopDepth(l) + 0.5);
+    expect([...worked].sort()).toEqual(['At the storage rack', 'Working the drying rack', 'Working the still']);
+    s.assign(p, 'idle', b.lot); run(g, 30); expect(actorOf(g, p.id)).toBeUndefined();
+  });
+  it('sends a runner out of the door and has them come back', () => {
+    const { g, s, b } = works(4, ['shelf']), p = hands(s, 1)[0];
+    s.assign(p, 'runner', b.lot); const seen = new Set<string>(); let outside = false, back = false;
+    run(g, 90, () => { const a = actorOf(g, p.id); seen.add(doing(g, p)); if (!a) outside = true; else if (outside && a.working) back = true; });
+    expect(seen).toContain('Loading up at the storage rack'); expect(seen).toContain('Out selling'); expect(back).toBe(true);
+  });
+  it('works upstairs, coming and going by the landing', () => {
+    const g = street(4), s = g.sim, l = g.city.lots.find(l => !l.biz && !l.mark && !l.slant && [...planOf(g.city, l.id).units.values()].some(u => u.level === 1))!;
+    const unit = [...planOf(g.city, l.id).units.values()].find(u => u.level === 1)!; s.state.bank = 1e6; expect(s.buyFlat(unit.place).ok).toBe(true);
+    const made = furnish(s, unit.place, 'still'); expect(made).not.toBeNull();
+    const door = wayIn(g, unit.place); put(g, door.x, door.y, door.z); g.syncRooms(true); expect(placeLevel(g.city, unit.place)).toBe(1);
+    const p = hands(s, 1)[0]; run(g, 1); s.assign(p, 'operator', unit.place); let at = false; run(g, 45, () => { if (actorOf(g, p.id)?.working) at = true; });
+    expect(at).toBe(true);
+  });
+  it('draws no more than six of them', () => {
+    const { g, s, b } = works(4, ['still']); for (const p of hands(s, 10)) s.assign(p, 'operator', b.lot);
+    run(g, 2); expect(g.crowd.list.filter(a => a.person?.crew).length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('crowding', () => {
+  it('counts only those on duty, and feeds the federal file', () => {
+    const { s, b } = works(4, []), room = roomForCrew(s, b), them = hands(s, room + 3);
+    for (const p of them) s.assign(p, 'idle', b.lot); expect(crowded(s)).toEqual([]);
+    for (const p of them) s.assign(p, 'guard', b.lot); expect(crowded(s)).toEqual([{ b, over: 3 }]);
+    s.state.dirty = 1e5; const file = () => s.state.x.feds.file; s.advance(72); expect(file()).toBeGreaterThan(5); expect(s.state.x.feds.proof[0]).toContain('Too many people'); expect(s.state.x.crew.told).toContain(b.lot);
+    for (const p of them) s.assign(p, 'idle', b.lot); const was = file(); s.advance(72); expect(file()).toBeLessThan(was);
+  });
+});

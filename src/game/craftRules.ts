@@ -103,10 +103,13 @@ export class Heat extends Job {
 export class Fill extends Job {
   readonly level = [0, 0, 0, 0, 0]; at = 0; readonly line: number[]; readonly slack: number; /** Still falling after you let go. */ tail = 0; private flow = 0; private wait = 0; private rest = 0; /** Size of the last lump. */ lump = 0; marks: number[] = [];
   constructor(readonly lumpy: boolean, hand = 1, random: () => number = Math.random) { super(hand, random); this.line = this.level.map(() => 0.62 + random() * 0.24); this.slack = (lumpy ? 0.1 : 0.07) * (0.5 + hand / 2); }
-  protected tap(down: boolean) { if (down) { this.rest = 0; this.wait = 0; } else if (!this.lumpy) this.tail = this.flow * 0.1; }
+  private pouring = 0; static readonly FASTEST = 0.07;
+  protected tap(down: boolean) { if (down) { this.rest = 0; this.wait = 0; this.pouring = 0; } else if (!this.lumpy) this.tail = this.flow * 0.1; }
   protected run(dt: number) {
     const i = this.at; let add = 0;
-    if (this.held && this.lumpy) { if ((this.wait -= dt) <= 0) { this.wait = 0.24; add = this.lump = 0.03 + this.random() * 0.09; this.sounds.push('tick'); } }
+    if (this.held && this.lumpy) { // The longer the hand stays on the scoop the faster they come, so the last ones need watching.
+      this.pouring += dt;
+      if ((this.wait -= dt) <= 0) { this.wait = Math.max(Fill.FASTEST, 0.3 - this.pouring * 0.09); add = this.lump = 0.03 + this.random() * 0.09; this.sounds.push('tick'); } }
     else if (this.held) { this.flow = Math.min(0.62, this.flow + dt * 0.5); add = this.flow * dt; this.sounds.push('pour'); }
     else { add = Math.min(this.tail, dt * 0.25); this.tail -= add; this.flow = 0; }
     this.level[i] = Math.min(1, this.level[i] + add);

@@ -1,4 +1,4 @@
-import { ENERGY, buyRide, carStyle, fatigue, me, rest, tire, valet } from '../sim/needs';
+import { ENERGY, buyRide, carStyle, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
 import type { Result } from '../sim/sim';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -26,7 +26,7 @@ export const callCar = (g: Game): Result => (g.driving?.bought ? { ok: false, te
 export const needsPlay: Play = {
   step(g, dt) {
     const s = me(g.sim), b = g.body, foot = !g.driving && !g.drone.on;
-    if (foot && b.grounded && b.rush > 0.4 && !b.slide) tire(g.sim, ENERGY.sprint * dt);
+    if (foot && b.grounded && b.rush > 0.4 && !b.slide && fleet(g.sim) === 1) tire(g.sim, ENERGY.sprint * dt);
     if ((!foot || b.speed < 0.2) && s.energy < ENERGY.breath) rest(g.sim, Math.min(ENERGY.breathe * dt, ENERGY.breath - s.energy));
     const now = fatigue(g.sim); if (now > was) g.hooks.toast(now > 1 ? "You're worn out. No sprinting or climbing until you rest" : "You're getting tired. Your hands are less steady", 'bad'); was = now;
     if ((look -= dt) > 0) return; look = 0.5;

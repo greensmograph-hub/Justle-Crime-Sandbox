@@ -15,7 +15,7 @@ describe('newer businesses', () => {
   it('each runs its own trade faster', () => {
     const s = new Sim(3);
     for (const k of NEW) expect(BIZ[k].works).toBeDefined();
-    const [press] = put(s, own(s, 'streetwear'), 'press'); s.state.bag.tees = 10; s.state.bag.paper = 1; s.load(press);
+    const [press] = put(s, own(s, 'streetwear'), 'press'); s.state.bag.tees = 10; s.state.bag.dtgink = 1; s.load(press);
     expect(press.left).toBeCloseTo(FURN.press.recipe!.hours / TRADE_PACE);
   });
   it('strips stolen cars on your own lift and pays cash at other people\'s shops', () => {
@@ -29,7 +29,7 @@ describe('newer businesses', () => {
     const before = s.state.dirty; expect(s.chopCar(other).ok).toBe(true); expect(s.state.dirty).toBeGreaterThan(before); expect(s.chopCar(other).ok).toBe(false);
   });
   it('mines coin on paid power, slower when the room overheats', () => {
-    const run = (n: number, coolers = 0, bank = 1000) => { const s = new Sim(5); s.state.bank = bank; if (!bank) s.state.dirty = 0; const b = s.home(); put(s, b, 'rig', n); put(s, b, 'cooler', coolers); s.advance(12); return s; };
+    const run = (n: number, coolers = 0, bank = 1000) => { const s = new Sim(5); s.state.bank = bank; if (!bank) s.state.dirty = 0; const b = s.home(); put(s, b, 'computer', 2); put(s, b, 'rig', n); put(s, b, 'cooler', coolers); s.advance(12); return s; };
     expect(run(2).state.online.coins).toBeCloseTo(2 * ONLINE.coinsPerDay / 2);
     expect(run(2).state.bank).toBeCloseTo(1000 - 16);
     expect(run(8).state.online.coins).toBeCloseTo(run(4).state.online.coins);
@@ -42,7 +42,7 @@ describe('newer businesses', () => {
     own(s, 'miner'); expect(buyCoins(s, 9999).ok).toBe(true); expect(s.state.dirty).toBe(5000 - ONLINE.kioskCap); expect(buyCoins(s, 1).ok).toBe(false);
   });
   it('turns SIM cards into clicks to sell, hype a shop or bury news', () => {
-    const s = new Sim(7), b = own(s, 'clicks'), [wall] = put(s, b, 'phonewall'); s.state.bag.sims = 12; s.load(wall); s.advance(13);
+    const s = new Sim(7), b = own(s, 'clicks'), [wall] = put(s, b, 'phonewall'); put(s, b, 'computer'); s.state.bag.sims = 12; s.load(wall); s.advance(13);
     expect(s.state.online.clicks).toBe(90); expect(wall.done).toBe(0);
     const foot = s.footfall(b); expect(hypeShop(s, b).ok).toBe(true); expect(s.footfall(b)).toBeCloseTo(foot * ONLINE.hypeBoost); expect(hypeShop(s, b).ok).toBe(false);
     s.state.online.clicks = 1000; s.state.heat[0] = 50; expect(buryNews(s, 0).ok).toBe(true); expect(s.state.heat[0]).toBe(25);
@@ -50,7 +50,7 @@ describe('newer businesses', () => {
   });
   it('pays for renders on time and remembers late ones', () => {
     const s = new Sim(8); s.state.bank = 1000; s.advance(24); const g = s.state.online.gigs[0]; expect(takeGig(s, g.id).ok).toBe(false);
-    put(s, s.home(), 'node', 4); const bank = s.state.bank; expect(takeGig(s, g.id).ok).toBe(true); s.advance(24 * g.days - 1);
+    put(s, s.home(), 'computer').forEach(f => { f.av = true; }); put(s, s.home(), 'netrack'); put(s, s.home(), 'drives', 2); put(s, s.home(), 'node', 4); const bank = s.state.bank; expect(takeGig(s, g.id).ok).toBe(true); s.advance(24 * g.days - 1);
     expect(s.state.online.rep).toBe(1); expect(s.state.bank).toBeGreaterThan(bank + g.pay - 200); expect(cooling(s, s.home().lot).pace).toBe(1);
     const late = s.state.online.gigs.find(x => !x.taken)!; takeGig(s, late.id); s.state.furn = s.state.furn.filter(f => f.kind !== 'node'); s.advance(24 * 6);
     expect(s.state.online.rep).toBe(0); expect(s.state.online.gigs.every(x => !x.taken)).toBe(true);

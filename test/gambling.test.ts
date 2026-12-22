@@ -7,12 +7,13 @@ import { MeshBuilder } from '../src/render/mesh';
 import { Shape } from '../src/render/shape';
 import { gamblingPlay, spotAt } from '../src/game/gambling';
 import { lotFrame, lotOf } from '../src/world/city';
+import { keptAt } from '../src/sim/cash';
 import { mainRoom, placeY } from '../src/world/interior';
 import { put as stand, street } from './street';
 
 const table = (s: Sim, lot: number, kind: GameKind, u = 0, v = 0): Furn => { const f: Furn = { id: s.state.nextId++, kind, lot, u, v, rot: 0, load: {}, left: 0, done: 0 }; s.state.furn.push(f); return f; };
 /** A house at home with these tables and this much in the bank. */
-function house(seed: number, kinds: GameKind[], bank = 5000) { const s = new Sim(seed), lot = s.city.home; kinds.forEach(k => table(s, lot, k)); denAt(s, lot).bank = bank; return { s, lot, d: denAt(s, lot) }; }
+function house(seed: number, kinds: GameKind[], bank = 5000) { const s = new Sim(seed), lot = s.city.home; kinds.forEach(k => table(s, lot, k)); denAt(s, lot).bank = bank; denAt(s, lot).float = 1e9; return { s, lot, d: denAt(s, lot) }; }
 const runner = (s: Sim, lot: number, i = 0): Person => { const p = s.state.people.filter(q => q.job === 'street' && !q.crew)[i]; p.crew = 'manager'; p.post = lot; return p; };
 const debtor = (s: Sim, lot: number, job: Person['job'], debt: number, more: Partial<Gambler> = {}): Gambler => {
   const p = s.state.people.find(q => q.job === job && !q.crew && (job === 'street' || (s.bizAt(q.lot)?.faction === -1 && s.kind(s.bizAt(q.lot)!) !== 'bank' && q.rel < 5)))!, r: Gambler = { who: p.id, den: lot, trait: 'careless', debt, tier: 0, up: -debt, purse: 0, here: false, nights: 5, stuck: s.state.day, leaned: false, promise: null, ...more };
@@ -45,7 +46,8 @@ describe('a gambling house', () => {
   it('runs only two tables without a manager, who also moves the money', () => {
     const { s, lot, d } = house(13, ['cardtable', 'slots', 'slots', 'slots']); expect(running(s, lot).length).toBe(GAMBLING.alone);
     const m = runner(s, lot); expect(managerOf(s, lot)).toBe(m); expect(running(s, lot).length).toBe(4); expect(KNACKS[knackOf(m)]).toBeDefined();
-    d.float = 1000; const cash = s.state.dirty; nights(s, 1); expect(d.bank).toBeCloseTo(1000, 0); expect(s.state.dirty).toBeGreaterThan(cash + 3000);
+    // What is over the float is bagged up as cash in the house, not sent to your pockets.
+    d.float = 1000; const cash = s.state.dirty; nights(s, 1); expect(d.bank).toBeCloseTo(1000, 0); expect(keptAt(s, lot)).toBeGreaterThan(3000); expect(s.state.dirty).toBeLessThanOrEqual(cash);
   });
   it('draws more players with comfort and a good name, and fewer when houses sit side by side', () => {
     const { s, lot, d } = house(14, ['slots']), base = pull(s, lot); s.state.furn.push({ ...table(s, lot, 'slots'), id: 9999, kind: 'sofa' }); expect(pull(s, lot)).toBeGreaterThan(base); d.name = 90; expect(pull(s, lot)).toBeGreaterThan(base * 1.5);

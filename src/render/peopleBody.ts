@@ -19,7 +19,7 @@ export type Hat = 'none' | 'cap' | 'beanie' | 'police' | 'bandana';
 export interface Look {
   female: boolean; shape: Partial<Record<Shape, number>>; face: Partial<Record<Feature, number>>; tall: number;
   skin: number; hair: number; eyes: number; lips: number; beard: number;
-  top: Top; topColor: number; under: number; bottom: Bottom; bottomColor: number; shoes: number; hairKind: Hair; hat: Hat; hatColor: number; shades: number; prop: 'none' | 'pistol' | 'phone';
+  top: Top; topColor: number; under: number; bottom: Bottom; bottomColor: number; shoes: number; hairKind: Hair; hat: Hat; hatColor: number; shades: number; prop: 'none' | 'pistol' | 'phone' | 'bat';
 }
 interface Cut { /** Where the sleeve ends, 0 at the shoulder and 1 at the wrist. */ sleeve: number; ease: number; belly: number; /** Height where the garment hangs to. Above the waist means tucked in. */ hem: number; flare: number; /** Height of the neckline at the front. */ neck: number; collar: number }
 const CUT: Record<Top, Cut> = {
@@ -180,7 +180,8 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
   const f = axis(h0, f0), s = axis(i1, i5), n = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]], palm = [0, 1, 2].map(j => (J(h0, j) + J(f0, j)) / 2);
   // Boxes in the hand's own frame: along the fingers, toward the little finger, and out of the palm.
   const box = (at: number, c: number[], h: number[]) => { for (let q = 0; q < 8; q++) { const a = c[0] + (q & 1 ? h[0] : -h[0]), b = c[1] + (q & 2 ? h[1] : -h[1]), d = c[2] + (q & 4 ? h[2] : -h[2]); set3(at + q, ...([0, 1, 2].map(j => palm[j] + f[j] * a + s[j] * b + n[j] * d) as [number, number, number])); } };
-  if (k.prop === 'phone') { box(PROP0, [0.05, 0, 0.026], [0.065, 0.03, 0.007]); box(PROP0 + 8, [0, 0, 0], [0, 0, 0]); } else { box(PROP0, [0.09, -0.045, 0.02], [0.09, 0.016, 0.012]); box(PROP0 + 8, [0.035, 0.0, 0.02], [0.02, 0.05, 0.011]); }
+  // A bat is gripped across the palm and sticks out past the first finger: the barrel, then the handle.
+  if (k.prop === 'bat') { box(PROP0, [0.045, -0.4, 0.02], [0.028, 0.24, 0.028]); box(PROP0 + 8, [0.045, -0.04, 0.02], [0.015, 0.13, 0.015]); } else if (k.prop === 'phone') { box(PROP0, [0.05, 0, 0.026], [0.065, 0.03, 0.007]); box(PROP0 + 8, [0, 0, 0], [0, 0, 0]); } else { box(PROP0, [0.09, -0.045, 0.02], [0.09, 0.016, 0.012]); box(PROP0 + 8, [0.035, 0.0, 0.02], [0.02, 0.05, 0.011]); }
 
   // ---------- smooth normals over the finished figure, packed two to a float
   for (let v = 0; v < VERTS; v++) { Q[v * 3] = X[v * 4]; Q[v * 3 + 1] = X[v * 4 + 1]; Q[v * 3 + 2] = X[v * 4 + 2]; }

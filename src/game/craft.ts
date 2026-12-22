@@ -1,6 +1,7 @@
-import { CRAFT, TASK, canWork, trimmed, watered, wetness, workByHand, type Task } from '../sim/craft';
+import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, type Task } from '../sim/craft';
 import { FURN, ITEMS, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
+import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
 import { VERB, newJob, titleOf } from './craftRules';
@@ -15,11 +16,28 @@ function start(g: Game, f: Furn, task: Task, after: (score: number) => void) {
 }
 const word = (score: number) => (score > 0.85 ? 'Perfect' : score > 0.6 ? 'Good work' : score > 0.3 ? 'Good enough' : 'Sloppy');
 const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); g.hooks.toast(`${word(score)}. ${score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > 0.3 ? 'good' : 'info'); }); };
-const water = (g: Game, f: Furn) => start(g, f, 'water', score => { f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
+const water = (g: Game, f: Furn) => {
+  if (!g.sim.carrying('water') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. The garden supply sells it.' }); return; }
+  start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
+};
 const empty = (g: Game, f: Furn, score: number) => { if (g.say(g.sim.collect(f, g.ahead(0.7), score))) g.sfx('cash'); };
+
+/** When each game last let off smoke. */
+const smoked = new WeakMap<Game, number>();
 
 /** Growing and making goods by hand. */
 export const craftPlay: Play = {
+  step(g, dt) {
+    const wait = (smoked.get(g) ?? 0) - dt;
+    if (wait > 0) { smoked.set(g, wait); return; }
+    smoked.set(g, 0.28);
+    const p = g.player;
+    for (const f of g.sim.state.furn) {
+      if ((f.kind !== 'oven' && f.kind !== 'still') || f.left <= 0) continue;
+      const at = g.furnPoint(f);
+      if (dist2(at.x, at.z, p.x, p.z) < 196 && Math.abs(at.y - p.y) < 3) g.traffic.wisp(at.x, at.y + (f.kind === 'still' ? 1.75 : 1.2), at.z);
+    }
+  },
   furn(g, f) {
     const recipe = FURN[f.kind].recipe, task = TASK[f.kind]; if (!recipe || !task) return null;
     const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
@@ -28,9 +46,12 @@ export const craftPlay: Play = {
     const load = { label: `Load ${name}`, act: () => { const idle = f.left <= 0; if (g.say(sim.load(f)) && plant && idle && canWork(f)) work(g, f); } }, alt = room ? load : undefined;
     if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
     if (f.done && plant) return { label: `Trim and harvest · ${f.done * recipe.out.weed!} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
+    // Loading from your pockets plants by hand too.
+    if (plant && room && !f.done && f.left <= 0) return { ...load, label: `Load ${name} · ${keys.filter(k => (f.load[k] ?? 0) < recipe.needs[k]!).map(k => ITEMS[k].name.toLowerCase()).join(', ')} needed` };
     if (f.done || f.left <= 0) return null;
+    // Dry soil comes before anything else. A pump or a crew sees to it while the racks have water.
+    if (plant && !(watered(sim, f) && rackWater(sim, f.lot)) && wetness(f) < CRAFT.thirsty) return { label: `Water the plants · ${sim.carrying('water') || rackWater(sim, f.lot) ? left : 'You need water'}`, act: () => water(g, f), alt };
     if (canWork(f)) return { label: `${VERB[f.kind]} · ${left}`, act: () => work(g, f), alt };
-    if (plant && !watered(sim, f.lot) && wetness(f) < 0.75) return { label: `Water the plants · ${wetness(f) < CRAFT.thirsty ? 'The soil is dry' : left}`, act: () => water(g, f), alt };
     return null;
   },
 };

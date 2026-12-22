@@ -1,0 +1,113 @@
+# Changelog
+
+What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+
+## 0.9.0
+
+- Every production line now has a random risk and a way to protect against it. Protection is equipment in the same room, ordered on the phone under Protection:
+  - Weed (planter, drying rack, oven, vape bench): smell complaints, stopped by a carbon filter.
+  - Still and bottling table: fire, stopped by a vent hood or a fire extinguisher.
+  - Bills and IDs: a bad batch gets traced, stopped by a UV checker.
+  - Disc towers: some discs fail to burn, stopped by a disc duplicator on the computer running them.
+  - Phone lab: some phones brick on bad SIM cards, far fewer with a SIM checker.
+  - Gold crucible and jeweler's bench: defective pieces, far fewer with a jeweler's scope.
+  - Car lift: a tracker in the car brings police, found by a signal scanner.
+  - Laundering: audits freeze half of what is in the books, passed with an accountant's desk.
+  - Safehouse and backrooms: burglars, made rare by a camera and an assigned guard. Safes keep what is in them.
+- The shirt press is now a DTG printer making knockoff clothes. It runs on garment ink (new, sold by streetwear and print shops) and misprints more as its 4-cartridge tank runs down.
+- Disc towers take 3 slots on a computer. Towers you already had keep working without one.
+- Bigger machines take power, and every place supplies only so much. The Order page and your places show what is free. Places that already held more keep it.
+- Flats are now called backrooms.
+- Mining pays a little more (2.15 coins a day a rig).
+
+## 0.8.0
+
+- Computers can be used. Press E at one for a late-90s desktop: coin with a price chart, clicks, render contracts, the machines hooked to it, and anti-virus. X boxes it up. The phone's Online page is still there as a quick view.
+- Each computer has 12 slots of its own: a mining rig or render node takes 3, a phone wall 4. Render nodes now take slots too, on top of their server rack and drives. Machines you already had before hardware keep working with nothing extra.
+- Computers without anti-virus can be hacked, each about a 10% chance a day. Hackers take some coin (20 to 40%), clicks (25 to 50%) or frames off the render in progress (25 to 50%).
+- Anti-virus costs $150 for each computer and stops it completely. It stays on the computer when you move it.
+- Render contracts pay 20% more, to make up for the computers a render farm now needs.
+
+## 0.7.0
+
+- Online machines now need hardware in the same room: a computer for mining rigs and phone walls, and a server rack and hard drives for render nodes. Order them on the phone. Machines you already had keep working with nothing extra.
+- Diners, bars and corner stores serve dishes, and each gives its own boost for a few hours: harder hits, steadier hands, a faster sprint, less damage or faster trust.
+- Look sharp while alone on foot and away from your corners, and a mugger may come for your jewelry.
+- Jewelry you take off or find goes in your pocket as a real item. It can be stored, worn again or sold.
+- Crates fall out of the trunk of a badly damaged car, and a wreck destroys its load.
+- Garages pay more for stolen cars, less for dents and for cars seen being taken, and nothing while police are after you.
+- Some shopkeepers never deal in anything illegal, however much they trust you. Shops you have already sold to are not among them.
+
+## 0.6.0
+
+- New cities have more places with money: a small branch bank with fewer boxes, and check cashers with cash drawers and a small safe. Games already saved keep their one bank.
+- Cash drawers behind bank counters and check cashers' counters. By day, standing up at one gets you seen.
+- Small cashbox drawers in strongrooms, with loose cash and now and then a ring, watch or necklace.
+- Richer banks sometimes keep gold bars in the strongroom. A jeweler or pawn shop that trusts you buys them.
+- Some banks have an armed guard, more often the rich ones and the main bank.
+- An arrest now leaves you in the lobby of Central Booking, and being knocked out in a clinic waiting room. Both are on the full map, in saved games too.
+
+## 0.5.0
+
+- Gang lookouts come after you if you show a weapon near them or inside their shop, if the shopkeeper is upset enough to call them, or if they see you start trouble.
+- Hang about outside a guarded shop and a lookout walks over, then starts shoving.
+- Attack lookouts and some grab a bat, and now and then a pistol.
+- Rival raids now arrive by car. They get out, hit the shop, and the last one standing runs back and drives off.
+
+## 0.4.0
+
+- Shops have their goods out on shelves, and you can shoplift them one at a time. Fewer odds and ends lie loose.
+- Alarms give you a minute at the keypad, cameras take longer to spot you, and police arrive about 45 seconds after an alarm. Be gone by then and they miss you.
+- Closed businesses have their lights off, and nobody stands about in them until opening time.
+- Give each operator a whole production line, or pick the machines and racks that are theirs.
+- Crew are there to see: operators walk their machines and work at them, runners load up and head out of the door, managers walk the tables.
+- Each place can only hide so many of your people. More on duty than that draws federal attention. Crew with the day off do not count.
+
+## 0.3.0
+
+- Water is water now: you fall in, swim, and climb out with Space beside a bank.
+- On Cutler Heights and Three Forks, wooded hills ring the city instead of standing among the streets. Games saved before this keep their old layout.
+- The police search area shows on both maps, and getting outside it shakes them sooner.
+- Police drones are slower, need a clear view of you, and give up once they have lost you.
+- Punches are thrown where you can see them, can be stepped away from, and shove whoever they land on.
+- The full map marks every business and names it when you point at it.
+- The rail by the rooftop door no longer stands in the way.
+- Stills and ovens give off smoke while they work.
+- Jarring by hand speeds up the longer you hold the button.
+- Fronts and the Empire page show what protection money comes in.
+- Big money is now physical. Gambling house takings pile up as crates of cash in the house, which you carry, drive, stack on racks or lock in a new safe. Pockets take up to $5,000 from crates.
+- Laundering uses cash kept at the shop, carried in or in your pockets. The Ledger AI only washes what is kept in its shop.
+- People who trust you a lot will wash cash through their own books for a 30% cut.
+- Carrying or driving large parcels of cash draws federal attention.
+- Some regulars are thieves or cheats. Cameras and posted guards catch them, and caught ones give you new choices.
+- Regulars can get drunk, especially if you pour freely. Cut them off, call a cab or let them sleep it off.
+
+## 0.2.0
+
+- New main menu with Continue, New game, Options, How to play and Quit.
+- New game setup: map, city size, seed with a preview, starting cash and bank money, rival gangs, police, arrests, day length, and how much turf wins.
+- Six maps: Harbor Grid, Port Ashby, Bellmont, Three Forks, The Narrows and Cutler Heights.
+- Turf goals follow the size of the city and the target you choose.
+- Growing now takes potting soil, a seed packet and water, takes 16 hours and gives 20 weed. Soil stays wet longer. Grow kits in older saves become plantings.
+- The map shows a route along the streets to your marker.
+- Test tour: a checklist of the game's features for playtesting, saved apart from your game.
+- A "Save and go to title" button on the Tab menu.
+- A full-screen Windows app.
+- The version number on the main menu.
+- Businesses keep opening hours and lock up when shut. Bars and chop shops open in the early evening and close in the early morning. Your own places are always open to you.
+- Loose things in shops and homes belong to somebody. Taking one is noticed if a person or a camera sees you.
+- Closed businesses have harder locks, and some have cameras, alarm keypads and laser beams.
+
+## 0.1.0
+
+The game as first built, before versions were tracked.
+
+- A first-person city generated from a seed, with avenues, a waterfront, a rail line and landmarks, lit by sun, sky and street lamps, with dirt and litter by district.
+- Every building can be entered, from basement to roof, including the landmarks.
+- A living economy: shops, trust, favors, fronts, buying businesses, crew, turf, two rival gangs, police and heat.
+- Production chains, with growing and crafting you can do by hand.
+- Online work: coin mining, clicks and render contracts.
+- Gambling houses, bank heists, federal agents, pickpocketing and mugging.
+- Energy, style and a choice of how hard an arrest hits.
+- Cars you can steal, hot-wire and drive, lock picking, climbing and a camera drone.
+- Real human bodies and first-person hands, synthesised sound and car radio.

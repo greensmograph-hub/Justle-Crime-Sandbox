@@ -3,6 +3,8 @@ import type { City } from '../world/city';
 
 /** How many ceiling lamps can shape the light of the rooms round the player at once. */
 export const ROOM_LAMPS = 10;
+/** How many closed businesses can have their lights off at once. */
+export const DARK = 24;
 /** Everything that lights the city. Each material shares these, so they are set once a frame. */
 export const lightUniforms = {
   /** Which way the sun is, and its colour. Black when it is down. */
@@ -15,6 +17,8 @@ export const lightUniforms = {
   /** The street lamp nearest to each spot, seen from above, and the area the picture covers: x, z, 1 / width, 1 / depth. */
   uLamps: { value: null as THREE.DataTexture | null }, uLampArea: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** Ceiling lamps near the player: x, y, z and strength. */
+  /** Businesses with the lights off: the floor they cover as x0, z0, x1, z1, and from how high to how high. */
+  uDark: { value: Array.from({ length: DARK }, () => new THREE.Vector4()) }, uDarkY: { value: Array.from({ length: DARK }, () => new THREE.Vector2()) }, uDarkN: { value: 0 },
   uRoom: { value: Array.from({ length: ROOM_LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRoomOn: { value: 0 }, uRoofY: { value: 0 }, /** How far below itself a ceiling lamp still shines. */ uTall: { value: 3.7 },
 };
 
@@ -29,6 +33,12 @@ export const LIGHT = /* glsl */ `
   precision highp sampler2DShadow;
   uniform vec3 uAmbient; uniform float uNight, uShadeOn, uRoomOn, uRoofY, uTall; uniform mat4 uShadeM; uniform sampler2DShadow uShade; uniform sampler2D uLamps;
   uniform vec4 uLampArea, uLot; uniform vec3 uSlant; uniform vec4 uRoom[${ROOM_LAMPS}];
+  uniform int uDarkN; uniform vec4 uDark[${DARK}]; uniform vec2 uDarkY[${DARK}];
+  /** Whether a point is in a business that has its lights off. */
+  bool unlit(vec3 w) {
+    for (int i = 0; i < ${DARK}; i++) { if (i >= uDarkN) break; vec4 r = uDark[i]; if (w.x > r.x && w.z > r.y && w.x < r.z && w.z < r.w && w.y > uDarkY[i].x && w.y < uDarkY[i].y) return true; }
+    return false;
+  }
   ${HAZE}
   /** The way a flat face looks, from how its position changes across the screen. */
   vec3 facing(vec3 w) { vec3 n = normalize(cross(dFdx(w), dFdy(w))); return dot(n, cameraPosition - w) < 0.0 ? -n : n; }
@@ -59,6 +69,8 @@ export const LIGHT = /* glsl */ `
     vec3 sun = vec3(0.0); float face = dot(n, uSun);
     if (uSunCol.r > 0.0 && face > 0.0) sun = uSunCol * (face * sunlit(w, n, glow > 0.0 ? 0.0 : uShadeOn < 0.5 ? 0.62 : 0.85));
     bool lit = glow > 0.0;
+    // Only what little comes in from the street.
+    if (unlit(w)) return vec3(0.22, 0.26, 0.38) * (0.6 + 0.4 * (lit ? glow : 0.8)) + sun * 0.35;
     if (indoors(w)) { if (!lit) glow = 0.82; if (glow < 0.95) glow *= room(w, n); return WARM * glow + sun * 0.8; }
     return lit ? WARM * glow + sun * 0.5 : uAmbient * (0.82 + 0.18 * n.y) + sun + lamplight(w, n);
   }`;

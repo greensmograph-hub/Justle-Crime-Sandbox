@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { Fill, Heat, PLANTS, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
-import { CRAFT, canWork, wetness, workByHand, type Task } from '../src/sim/craft';
+import { CRAFT, canWork, workByHand, type Task } from '../src/sim/craft';
 import type { FurnKind } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
 
@@ -41,7 +41,7 @@ describe('jobs by hand', () => {
 });
 
 describe('batches', () => {
-  const at = { x: 0, y: 0, z: 0 };
+  const at = { x: 0, y: 0, z: 0 }, SOW = { soil: 1, seeds: 1, water: 1 };
   const machine = (kind: FurnKind, load: object) => { const s = new Sim(21); s.state.furn = [{ id: 900, kind, lot: s.city.home, u: 2, v: 2, rot: 0, load: {}, left: 0, done: 0 }]; Object.assign(s.state.bag, load); const f = s.state.furn[0]; expect(s.load(f).ok).toBe(true); return { s, f }; };
   it('pay back work by hand, and stay as they were without it', () => {
     for (const [score, want] of [[undefined, 8], [0, 8], [1, 10]] as const) {
@@ -50,13 +50,35 @@ describe('batches', () => {
     }
   });
   it('add up sowing and trimming on plants', () => {
-    const { s, f } = machine('planter', { kit: 1 }), had = s.carrying('weed'); workByHand(f, 1); f.wet = 1; s.advance(2.5); f.wet = 1; s.advance(2.6); expect(f.done).toBe(1);
-    s.collect(f, at, 1); expect(s.carrying('weed') - had).toBe(13);
+    const { s, f } = machine('planter', SOW), had = s.carrying('weed'); workByHand(f, 1); s.advance(8); f.wet = 1; s.advance(8.1); expect(f.done).toBe(1);
+    s.collect(f, at, 1); expect(s.carrying('weed') - had).toBe(26);
   });
   it('slow down in dry soil, unless something waters them', () => {
-    const left = (then: (s: Sim) => void) => { const { s, f } = machine('planter', { kit: 1 }); then(s); f.wet = 0; s.advance(4); return { left: f.left, wet: wetness(f) }; };
-    expect(left(() => {}).left).toBeCloseTo(5 - 4 * CRAFT.dry); expect(left(s => { s.state.furn.push({ id: 901, kind: 'pump', lot: s.city.home, u: 4, v: 2, rot: 0, load: {}, left: 0, done: 0 }); }).left).toBeCloseTo(1);
-    const crew = left(s => { const p = s.state.people.find(q => q.job === 'street')!; s.assign(p, 'operator'); }); expect(crew.left).toBeCloseTo(1); expect(crew.wet).toBe(1);
+    const left = (then: (s: Sim) => void) => { const { s, f } = machine('planter', SOW); then(s); f.wet = 0; s.advance(4); return { left: f.left, water: s.bizAt(s.city.home)!.store.water }; };
+    const pump = (s: Sim) => { s.state.furn.push({ id: 901, kind: 'pump', lot: s.city.home, u: 4, v: 2, rot: 0, load: {}, left: 0, done: 0 }); };
+    const stocked = (s: Sim) => { s.bizAt(s.city.home)!.store.water = 3; };
+    expect(left(() => {}).left).toBeCloseTo(16 - 4 * CRAFT.dry);
+    expect(left(pump).left).toBeCloseTo(16 - 4 * CRAFT.dry); // a pump with nothing on the racks does nothing
+    expect(left(s => { pump(s); stocked(s); })).toEqual({ left: expect.closeTo(12), water: 2 });
+    const crew = left(s => { stocked(s); const p = s.state.people.find(q => q.job === 'street')!; s.assign(p, 'operator'); }); expect(crew.left).toBeCloseTo(12); expect(crew.water).toBeLessThan(3);
+  });
+  it('needs soil, seeds and water, and uses them up', () => {
+    const s = new Sim(21), f = s.state.furn.find(q => q.kind === 'planter')!;
+    s.state.bag.seeds = 1; s.state.bag.water = 1; s.state.hand = null; expect(s.load(f).text).toContain('potting soil'); expect(f.left).toBe(0);
+    s.state.hand = { item: 'soil', furn: null, n: 2 }; expect(s.load(f).ok).toBe(true); expect(f.left).toBe(16);
+    expect([s.state.bag.seeds, s.state.bag.water, f.load.soil, s.state.hand]).toEqual([0, 0, 1, null]);
+  });
+  it('turns the grow kits in an older save into soil, seeds and water', () => {
+    const old = new Sim(21), st = JSON.parse(JSON.stringify(old.snapshot()));
+    for (const k of ['soil', 'seeds', 'water']) { delete st.bag[k]; for (const b of st.biz) { delete b.store[k]; delete b.stock[k]; } }
+    st.crates = [{ id: 5000, item: 'kit', furn: null, n: 2, x: 1, y: 0.15, z: 1 }]; st.hand = { item: 'kit', furn: null, n: 1 };
+    const home = st.biz.find((b: { lot: number }) => b.lot === old.city.home); home.store.kit = 3; st.furn[0].load = { kit: 2 };
+    const s = new Sim(st), n = (k: 'soil' | 'seeds' | 'water') => s.state.crates.filter(c => c.item === k).reduce((a, c) => a + c.n, 0);
+    expect([n('soil'), n('seeds'), n('water'), s.state.hand]).toEqual([2, 3, 6, { item: 'soil', furn: null, n: 1 }]);
+    const store = s.bizAt(s.city.home)!.store; expect([store.soil, store.seeds, store.water]).toEqual([3, 3, 6]);
+    expect(s.state.furn[0].load).toEqual({ soil: 2, seeds: 2, water: 2 });
+    expect(JSON.stringify(s.snapshot())).not.toContain('"kit"');
+    expect(s.state.biz.some(b => b.stock.soil! > 0)).toBe(true);
   });
   it('runs weed through the drying rack', () => {
     const { s, f } = machine('dryer', { weed: 8 }); s.advance(4.1); s.collect(f, at); expect(s.carrying('jars')).toBe(8);

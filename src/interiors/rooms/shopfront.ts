@@ -1,6 +1,7 @@
 import { Rng } from '../../core/rng';
 import type { Paint } from '../../render/mesh';
 import { shopDepth, shopSpan, type BizKind, type Lot } from '../../world/city';
+import { COUNTER, casherSafe, tellerDrawers } from '../../world/interior';
 import { shopBlocked, washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
 import type { Zone } from './props';
@@ -40,6 +41,7 @@ const PLAIN = [0xe8dcc0, 0xc8d8cc, 0xd8c0b8, 0xc4ccd8], LOOKS: Partial<Record<Bi
   miner: [{ wall: { tex: 'metal', color: 0x8894a4, scale: 3 }, floor: { tex: 'sidewalk', color: 0x9098a0 }, ceil: 0x30343c, glow: 0.7 }],
   clicks: [{ wall: { tex: 'plaster', color: 0xa8b8c0 }, floor: { tex: 'cloth', color: 0x4a5460, scale: 1.6 }, glow: 0.82 }],
   render: [{ wall: { tex: 'plaster', color: 0x5a6074 }, floor: { tex: 'cloth', color: 0x343a4c, scale: 1.6 }, ceil: 0x282c38, glow: 0.8 }],
+  checks: [{ wall: { tex: 'plaster', color: 0xd8d0a8 }, floor: { tex: 'tiles', color: 0xc8c0b0, scale: 2 }, glow: 0.98 }],
   bank: [{ wall: { tex: 'panel', color: 0xf0e4c8, scale: 2.8 }, floor: { tex: 'tiles', color: 0xf0e8dc, scale: 4 }, glow: 0.98 }],
 };
 /** Walls, floor and brightness of a shop. Costs nothing: the same quads with other surfaces. */
@@ -57,8 +59,7 @@ export interface Fixtures {
 }
 /** The staff door is in the back wall, this far from the right. */
 const STAFF = 1.5;
-/** From the front of the counter to the back wall. */
-export const COUNTER = 2.4;
+export { COUNTER };
 const room = (l: Lot) => ({ W: shopSpan(l)[1] - shopSpan(l)[0], D: shopDepth(l) });
 
 /** The always-drawn part of a shop. */
@@ -72,7 +73,16 @@ export function shopFixtures(l: Lot, o: Fixtures) {
   const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0));
   /** A lit sign over the back wall. */
   const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = 0.7; u < Math.min(E - 0.8, 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
+  // Cash drawers on the staff side of the counter, and a check casher's little safe.
+  for (const q of tellerDrawers(l)) { const u = q.u - shopSpan(l)[0]; o.face(u + 0.27, c1 + 0.02, u - 0.27, c1 + 0.02, 0.68, 0.98, F(0x8a9098)); o.face(u + 0.08, c1 + 0.04, u - 0.08, c1 + 0.04, 0.8, 0.84, F(0xe0c078)); }
+  if (l.biz === 'checks') { const s = casherSafe(l), u = s.u - shopSpan(l)[0]; o.box(u - 0.36, D - 0.56, u + 0.36, D, 0, 0.92, F(0x3a4048), F(0x505862), true); o.box(u - 0.09, D - 0.6, u + 0.09, D - 0.56, 0.45, 0.63, F(0xe0c078, 1)); }
   switch (l.biz) {
+    case 'checks': {
+      counter(P('panel', 0x8aa080, 1.4), F(0xd8d4c8)); sign(0x1f6a3a, 0xf0e070); front(1.2, 0.8, W, 0.9, F(0xf0c840, 1)); back(1.3, 1.2, Math.min(E, 3.6), 2.1, P('menu', 0xffffff, undefined, 1));
+      // Thick glass over the counter, in a steel frame.
+      const n = Math.max(2, Math.min(5, Math.floor((W - 1.2) / 1.2))), step = (W - 1.2) / n; for (let i = 0; i <= n; i++) { const u = Math.min(W - 0.06, 1.2 + i * step); o.box(u, c0 + 0.25, u + 0.06, c0 + 0.31, 1.05, 2.1, F(0x70767c)); }
+      o.box(1.2, c0 + 0.25, W, c0 + 0.31, 2.1, 2.2, F(0x70767c)); break;
+    }
     case 'bar': {
       counter(P('wood', [0xa86a48, 0x6a3a4a, 0xc09068][kind], 1.2), F([0x5a3628, 0x241c28, 0x3a3028][kind])); front(1.3, 0.12, W - 0.1, 0.18, F(0xc8a050));
       o.box(0.2, D - 0.45, E, D, 0, 0.9, P('wood', 0x8a5a40, 1.2), F(0x3a2820), true); back(0.3, 0.95, E - 0.1, 2.25, P('bottles', 0xffffff, 1.3, 0.95)); back(0.2, 2.28, E, 2.33, F(accent, 1), 0.06);

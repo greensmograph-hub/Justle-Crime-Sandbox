@@ -1,12 +1,20 @@
+import { HAZARDS } from '../src/sim/risks';
+import { powerShort } from '../src/sim/power';
 import { WASH, me } from '../src/sim/needs';
 import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
 import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, openStrongroom, ring, theBank } from '../src/sim/heist';
-import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
-import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
+import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn, sellJewelry } from '../src/sim/street';
+import { JEWELRY } from '../src/sim/data';
+import { jewelryPrice } from '../src/sim/needs';
+import { isStraight } from '../src/sim/straight';
+import { canWork, watered, wetness, workByHand, drawWater, rackWater } from '../src/sim/craft';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
+import { cashAway, keptAt, pocketRoom, takeKept } from '../src/sim/cash';
+import { wiring } from '../src/sim/hardware';
+import { HACK, installAntivirus, unprotected } from '../src/sim/hacking';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
@@ -122,6 +130,7 @@ export class Player {
     for (const b of state.biz) n += b.faction === 0 ? b.wash * 0.9 : 0;
     for (const f of state.furn) n += FURN[f.kind].cost / 2;
     for (const d of Object.values(state.x.gambling.dens)) n += d.bank * 0.9;
+    n += cashAway(this.s) * 0.9;
     return n;
   }
 
@@ -292,6 +301,8 @@ export class Player {
     if (route.pockets) {
       const district = s.district(this.at), heat = st.heat[district], b = here.filter(q => pawnQuote(s, q).pay > 40).sort((x, y) => pawnQuote(s, y).pay - pawnQuote(s, x).pay)[0];
       if (b) add('pawn', b.lot, pawnQuote(s, b).pay, ACT, () => { this.did(pawn(s, b)); });
+      // Found jewelry rides in the pockets and sells piece by piece.
+      for (const item of JEWELRY) if (st.bag[item] > 0) { const q = here.find(x => jewelryPrice(s, x, item) > 0 && !isStraight(s, x)); if (q) add('pawn', q.lot, jewelryPrice(s, q, item) * st.bag[item], ACT, () => { while (st.bag[item] > 0 && this.did(sellJewelry(s, q, item))); }); }
       if (heat < 60 && st.x.street.loot.length < LOOT_ROOM) add('pockets', this.at, 30 * (1 - heat / 120), LIFT, () => this.robSomebody(district));
     }
     if (route.protect) for (const b of here) {
@@ -318,7 +329,7 @@ export class Player {
       const r = FURN[f.kind].recipe!;
       for (const k of keys<Item>(r.needs)) if (!ITEMS[k].illegal) {
         const w = (out[k] ??= { n: 0, value: 0 }), lack = 3 * r.needs[k]! - (f.load[k] ?? 0);
-        if (lack > 0) { w.n += lack; w.value += (lack / r.needs[k]! / keys(r.needs).length) * Math.max(0, this.margin(f.kind)); }
+        if (lack > 0) { w.n += lack + (k === 'water' ? 1 : 0); w.value += (lack / r.needs[k]! / keys(r.needs).length) * Math.max(0, this.margin(f.kind)); }
       }
     }
     for (const k of keys<Item>(out)) {
@@ -374,7 +385,7 @@ export class Player {
     if (!manned) for (const f of mine) if (f.done) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
     for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if (!manned || ITEMS[k].illegal) this.feed(b, f, k);
     if (this.route.hands) for (const f of mine) if (canWork(f)) { this.pass(HANDS); workByHand(f, SKILL); }
-    for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.7 && !watered(s, b.lot)) { this.pass(HANDS / 2); f.wet = 0.9; }
+    for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.4 && !(watered(s, f) && rackWater(s, b.lot)) && drawWater(s, b.lot, true)) { this.pass(HANDS / 2); f.wet = 0.9; }
     // Load up to sell, and rack the rest where a crew can use it.
     this.freeHands();
     for (const k of wares.sort((x, y) => ITEMS[y].price - ITEMS[x].price)) {
@@ -453,6 +464,9 @@ export class Player {
       const d = denAt(s, lot), want = this.float(lot), lack = want - d.bank, over = d.bank - want; d.float = Math.max(want, 500);
       if (lack > want * 0.4 && st.dirty > 250) add('house', lot, 300, ACT, () => { this.did(putBank(s, lot, Math.min(lack, st.dirty - 100))); });
       if (over > 300) add('house', lot, over * 0.5, ACT, () => { this.did(takeBank(s, lot, over)); });
+      // Takings lie about the house in crates until somebody pockets them.
+      const loose = Math.min(keptAt(s, lot), pocketRoom(s));
+      if (loose > 200) add('house', lot, loose * 0.5, ACT, () => { s.state.dirty += takeKept(s, lot, Math.min(keptAt(s, lot), pocketRoom(s))); this.pass(ACT); });
       if (!managerOf(s, lot) && tablesIn(s, lot).length >= 2 && s.crew().length < s.crewCap() && st.dirty > 500) {
         const free = s.crew().find(p => p.crew === 'idle');
         if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
@@ -471,6 +485,7 @@ export class Player {
 
   // ---------- growing ----------
   private space(lot: number, kind: FurnKind): [number, number, number] | null {
+    if (powerShort(this.s, lot, kind)) return null;
     const w = lotFrame(this.s.city.lots[lot]).w;
     for (const rot of [0, 1]) for (let v = 0.9; v < 7; v += 0.35) for (let u = 0.7; u < w; u += 0.35) if (this.s.fits(lot, kind, u, v, rot)) return [u, v, rot];
     return null;
@@ -499,6 +514,22 @@ export class Player {
       const k = kinds.sort((a, b) => made(a) / route.build[a]! - made(b) / route.build[b]!)[0], b = st.dirty >= FURN[k].cost + 60 + wages ? this.roomFor(k) : undefined;
       if (b) add('machines', at, 1000, ACT, () => { this.did(s.order(k, b.lot)); });
     }
+    // A sensible player protects each computer once it is worth something.
+    for (const pc of unprotected(s)) if (st.bank + st.dirty > HACK.antivirus * 3) installAntivirus(s, pc.id);
+    // and puts in whatever protects the machines it runs.
+    for (const b of this.rooms()) {
+      const here = s.furnIn(b.lot);
+      for (const h of HAZARDS) {
+        const k = h.guard[0];
+        if (!here.some(f => h.machines.includes(f.kind)) || h.guard.some(g => here.some(f => f.kind === g))) continue;
+        if (st.dirty > FURN[k].cost * 3 && !st.orders.some(q => q.furn === k) && !st.crates.some(q => q.furn === k) && this.space(b.lot, k)) add('machines', at, 1050, ACT, () => { this.did(s.order(k, b.lot)); });
+      }
+    }
+    // Online machines sit idle until their computer, rack or drives are in the room.
+    for (const b of this.rooms()) {
+      const short = wiring(s).short, lack = s.furnIn(b.lot).flatMap(f => short.get(f.id) ?? [])[0];
+      if (lack && st.dirty > FURN[lack].cost + 60 && !st.orders.some(q => q.furn === lack) && !st.crates.some(q => q.furn === lack) && this.space(b.lot, lack)) add('machines', at, 1100, ACT, () => { this.did(s.order(lack, b.lot)); });
+    }
     for (const b of this.rooms()) { const c = cooling(s, b.lot); if (c.hot > c.room && st.dirty > 450 && !st.orders.some(q => q.furn === 'cooler') && !st.crates.some(q => q.furn === 'cooler') && this.space(b.lot, 'cooler')) add('machines', at, 950, ACT, () => { this.did(s.order('cooler', b.lot)); }); }
     // One operator and one runner for each busy room.
     for (const b of this.rooms()) {
@@ -525,7 +556,8 @@ export class Player {
     for (const b of here) {
       const p = st.people[b.owner];
       if (!p || b.faction > 0) continue;
-      if (b.faction === -1) {
+      // Nobody courts a shopkeeper who has said they keep it clean.
+      if (b.faction === -1 && !isStraight(s, b)) {
         // Win over people who would buy, one or two gifts at a time.
         const v = p.rel < TRUST_TO_DEAL && p.rel > -12 ? this.appeal(b, wares) + (route.chop && s.kind(b) === 'garage' ? 250 : 0) : 0;
         if (v > 40 && st.dirty > 110) add('trust', b.lot, Math.min(250, v) * (glut ? 2 : 1), ACT * 3, () => { this.greet(b); for (let i = 0; i < 2 && p.rel < TRUST_TO_DEAL && st.dirty > 60; i++) this.did(s.gift(p)); });

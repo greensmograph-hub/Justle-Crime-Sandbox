@@ -1,0 +1,150 @@
+/**
+ * What can go wrong with each thing you run, and what protects it. A protection is a piece of equipment standing in the
+ * same room. Every roll has its own dice, so that owning a machine changes nothing else that happens in the city.
+ * Hacking (computers, rigs, render nodes, phone walls) is in hacking.ts, and trouble at the tables in crooks.ts.
+ */
+import { hashSeed, Rng } from '../core/rng';
+import { money } from '../core/money';
+import { onLot, lotOf } from '../world/city';
+import { levelAt, placeLevel } from '../world/interior';
+import { guardsAt } from './crooks';
+import { loseCash, onFloor, onRacks } from './cash';
+import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
+import { evidence } from './feds';
+import type { Feature } from './features';
+import { wiring } from './hardware';
+import { drawAt } from './power';
+import type { Biz, Furn, Sim, State } from './sim';
+
+export interface Risks {
+  /** Rolls made so far, so that each batch gets its own. */ n: number;
+  /** Power a place already drew before there was a limit, by lot. */ allow: Record<number, number>;
+}
+export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
+export const HAZARDS: Hazard[] = [
+  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper'] },
+  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler'] },
+  { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
+  { risk: 'bad burns', guard: ['duplicator'], machines: ['burner'] },
+  { risk: 'bricked phones', guard: ['simcheck'], machines: ['lab'] },
+  { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter'] },
+  { risk: 'tracked cars', guard: ['scanner'], machines: ['lift'] },
+  { risk: 'audits', guard: ['books'], machines: ['server'] },
+];
+export const hazardOf = (k: FurnKind) => HAZARDS.find(h => h.machines.includes(k));
+const count = (sim: Sim, lot: number, k: FurnKind) => sim.state.furn.reduce((n, f) => n + (f.lot === lot && f.kind === k ? 1 : 0), 0);
+const has = (sim: Sim, lot: number, k: FurnKind) => count(sim, lot, k) > 0;
+const dice = (sim: Sim, what: string) => new Rng(hashSeed(`${what} ${sim.city.seed} ${sim.state.x.risks.n++}`));
+
+/** Whether this disc tower burns through a duplicator: each computer takes one. */
+export function duplicated(sim: Sim, f: Furn) {
+  const n = count(sim, f.lot, 'duplicator'); if (!n) return false;
+  const host = wiring(sim).host.get(f.id);
+  // A tower from before towers needed computers has none, and any duplicator in the room covers it.
+  if (host === undefined) return true;
+  return sim.state.furn.filter(q => q.lot === f.lot && q.kind === 'computer').slice(0, n).some(q => q.id === host);
+}
+/** How likely a garment is to come out wrong with this many cartridges in the tank. */
+export const inkFlaw = (tank: number) => RISK.ink[Math.max(0, Math.min(RISK.ink.length - 1, tank))];
+/** The chance that each thing in a batch comes out spoiled. */
+export function flawChance(sim: Sim, f: Furn): number {
+  switch (f.kind) {
+    case 'burner': return duplicated(sim, f) ? 0 : RISK.burn;
+    case 'lab': return has(sim, f.lot, 'simcheck') ? RISK.checked : RISK.brick;
+    case 'crucible': case 'setter': return has(sim, f.lot, 'scope') ? RISK.checked : RISK.defect;
+    case 'press': return f.flaw ?? inkFlaw(f.load.ink ?? 0);
+    default: return 0;
+  }
+}
+const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', press: 'came out misprinted' };
+
+/** A batch has just finished. Applies whatever went wrong with it, and says so. Nothing means it all went well. */
+export function finishRisk(sim: Sim, f: Furn): string {
+  const b = sim.bizAt(f.lot), name = spoken(f.kind), at = sim.lotName(f.lot);
+  if (!b) return '';
+  if (f.kind === 'still' || f.kind === 'bottler') {
+    const rng = dice(sim, 'fire'), vent = has(sim, f.lot, 'vent');
+    if (!rng.chance(RISK.fire * (vent ? RISK.vented : 1))) return '';
+    if (has(sim, f.lot, 'extinguisher') && rng.chance(RISK.put_out)) { sim.say(`A small fire at the ${name} at ${at}. The extinguisher put it out.`, 'good'); return ''; }
+    f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined;
+    sim.crime(sim.district(f.lot), 6);
+    return `Fire at ${at}. The ${name} lost its batch and everything loaded in it. A vent hood or an extinguisher would have saved it.`;
+  }
+  if (f.kind === 'printer' || f.kind === 'cutter' || f.kind === 'laminator') {
+    const rng = dice(sim, 'trace');
+    if (has(sim, f.lot, 'uvcheck') || !rng.chance(RISK.trace)) return '';
+    sim.crime(sim.district(f.lot), 14); evidence(sim, 'marked', `A bad batch traced back to ${at}`);
+    return `A bad batch from the ${name} at ${at} was traced. Police are asking around. A UV checker catches them first.`;
+  }
+  const chance = flawChance(sim, f); if (!chance) return '';
+  const out = FURN[f.kind].recipe!.out, units = Object.values(out).reduce((a, n) => a + n, 0), rng = dice(sim, 'flaw');
+  let lost = 0; for (let i = 0; i < units; i++) if (rng.chance(chance)) lost++;
+  if (!lost) return '';
+  f.extra = (f.extra ?? 0) - lost;
+  return `${lost} of ${units} ${ITEMS[Object.keys(out)[0] as Item].name.toLowerCase()} ${SPOILED[f.kind]} at ${at}${f.kind === 'press' && chance >= RISK.ink[1] ? '. The ink is running low' : ''}.`;
+}
+
+/** A stolen car is about to go on a lift. True when a tracker in it brought the police, and the car is gone. */
+export function trackedCar(sim: Sim, lot: number): boolean {
+  if (!dice(sim, 'tracker').chance(RISK.tracker)) return false;
+  if (has(sim, lot, 'scanner')) { sim.say(`The signal scanner found a tracker in that car. Killed before it called home.`, 'good'); return false; }
+  sim.crime(sim.district(lot), 25); return true;
+}
+
+/** Books with money going through them get audited now and then. */
+function audits(sim: Sim) {
+  for (const b of sim.state.biz) {
+    if (b.faction !== 0 || b.status !== 'owned' || b.wash < RISK.auditFloor) continue;
+    if (!dice(sim, 'audit').chance(has(sim, b.lot, 'server') ? RISK.auditServer : RISK.audit)) continue;
+    if (has(sim, b.lot, 'books')) { sim.say(`The tax office audited ${sim.lotName(b.lot)}. Your accountant had the books in order.`, 'good'); continue; }
+    const lost = Math.round(b.wash * RISK.auditTake); b.wash -= lost;
+    sim.crime(sim.district(b.lot), 8);
+    sim.say(`The tax office audited ${sim.lotName(b.lot)} and froze ${money(lost)} of what was going through. An accountant's desk there would pass it.`, 'bad');
+  }
+}
+
+/** Your safehouse and backrooms: the places that are not shop fronts. */
+export const isBackroom = (sim: Sim, b: Biz) => b.faction === 0 && b.status === 'owned' && sim.kind(b) === 'home';
+const stashed = (sim: Sim, lot: number) => {
+  const l = sim.city.lots[lotOf(lot)], n = placeLevel(sim.city, lot);
+  return sim.state.crates.filter(c => c.item && c.item !== 'cash' && ITEMS[c.item].illegal && ITEMS[c.item].price > 0 && onLot(l, c.x, c.z) && levelAt(c.y) === n);
+};
+/** What burglars could carry off right now: anything that is not locked in a safe. */
+export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + onRacks(sim, b.lot) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
+export const burglaryChance = (sim: Sim, lot: number) => RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * RISK.guard ** Math.min(2, guardsAt(sim, lot));
+export function breakInHome(sim: Sim, b: Biz) {
+  const cash = loseCash(sim, b.lot); let goods = 0, room = RISK.haul;
+  for (const k of ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0).sort((x, y) => ITEMS[y].price - ITEMS[x].price)) { const n = Math.min(b.store[k], room); b.store[k] -= n; room -= n; goods += n; }
+  for (const c of stashed(sim, b.lot)) { const n = Math.min(c.n, room); c.n -= n; room -= n; goods += n; }
+  sim.state.crates = sim.state.crates.filter(c => !c.item || c.n > 0);
+  const took = [cash ? money(cash) : '', goods ? `${goods} items` : ''].filter(Boolean).join(' and ');
+  if (took) sim.say(`Somebody broke into ${sim.lotName(b.lot)} and took ${took}. A camera, a safe or a guard would help.`, 'bad');
+}
+
+/** What is unprotected in a place, one line for each kind of trouble. */
+export function exposed(sim: Sim, b: Biz): string[] {
+  const here = sim.state.furn.filter(f => f.lot === b.lot), out: string[] = [];
+  for (const h of HAZARDS) {
+    if (h.guard[0] === 'books' ? !(here.some(f => f.kind === 'server') || b.wash >= RISK.auditFloor) : !here.some(f => h.machines.includes(f.kind))) continue;
+    if (h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k))) continue;
+    out.push(`${h.risk}: no ${h.guard.map(spoken).join(' or ')}`);
+  }
+  for (const f of here) if (f.kind === 'press' && (f.load.ink ?? 0) <= 1) { out.push(`misprints: a DTG printer is low on ink`); break; }
+  if (isBackroom(sim, b) && loot(sim, b) > 0 && !here.some(f => f.kind === 'camera') && !guardsAt(sim, b.lot)) out.push('burglars: no camera or guard');
+  return out;
+}
+
+export const risks = {
+  fresh: (state: State): Risks => ({ n: 0, allow: Object.fromEntries([...new Set(state.furn.map(f => f.lot))].map(lot => [lot, drawAt(state, lot)])) }),
+  day(sim) {
+    audits(sim);
+    for (const b of sim.state.biz) {
+      // A smell only gets out while something is growing or cooking.
+      if (b.faction === 0 && sim.state.furn.some(f => f.lot === b.lot && f.left > 0 && HAZARDS[0].machines.includes(f.kind)) && !has(sim, b.lot, 'filter') && dice(sim, 'smell').chance(RISK.smell)) {
+        sim.crime(sim.district(b.lot), 15);
+        sim.say(`A neighbor complained about the smell at ${sim.lotName(b.lot)}. A carbon filter stops that.`, 'bad');
+      }
+      if (isBackroom(sim, b) && loot(sim, b) > 0 && dice(sim, 'burgle').chance(burglaryChance(sim, b.lot))) breakInHome(sim, b);
+    }
+  },
+} satisfies Feature<Risks>;

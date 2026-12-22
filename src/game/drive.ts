@@ -13,7 +13,7 @@ import { dexterity } from '../sim/needs';
 export function enterCar(g: Game, c: Car) {
   if (c.mode === 'traffic') {
     const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
-    c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); g.commit(7);
+    c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); if (g.commit(7) || law) c.seen = true;
   }
   sitIn(g, c);
 }
@@ -27,7 +27,7 @@ function sitIn(g: Game, c: Car) {
 export function breakIn(g: Game, c: Car) {
   if (c.open) { sitIn(g, c); hotWire(g, c); return; }
   g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
-    if (o === 'won') { c.open = true; g.commit(7); sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
+    if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
   });
 }
 function hotWire(g: Game, c: Car) {
@@ -37,7 +37,7 @@ function hotWire(g: Game, c: Car) {
     if (g.driving === c) leaveCar(g);
   });
 }
-function alarm(g: Game, c: Car) { c.alarm = 12; g.sfx('horn'); g.hooks.toast('You set the alarm off', 'bad'); g.commit(4); }
+function alarm(g: Game, c: Car) { c.alarm = 12; g.sfx('horn'); g.hooks.toast('You set the alarm off', 'bad'); g.commit(4); c.seen = true; }
 
 /** Too fast to step out. */
 const JUMP = 5;
@@ -62,7 +62,7 @@ export function driveStep(g: Game, i: Input, dt: number) {
 export function carTargets(g: Game, near: Near, out: Target[]) {
   const s = g.sim.state, p = g.player;
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     // Behind the car: the trunk.

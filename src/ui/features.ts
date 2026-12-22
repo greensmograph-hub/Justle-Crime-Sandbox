@@ -4,11 +4,13 @@ import type { Biz, Person } from '../sim/sim';
 import type { Panel, Row } from './panel';
 import type { Tone } from './tone';
 import { craftScreen } from './craft';
+import { cashScreen } from './cash';
 import { fedsScreen } from './feds';
 import { gamblingScreen } from './gambling';
 import { heistScreen } from './heist';
 import { needsScreen } from './needs';
 import { streetScreen } from './street';
+import { risksScreen } from './risks';
 
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
 export interface Screen {
@@ -23,4 +25,4 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen];
+export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, cashScreen, risksScreen];

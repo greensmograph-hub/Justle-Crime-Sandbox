@@ -12,6 +12,8 @@ export interface Self {
   worn: Partial<Record<Slot, PieceId>>; closet: PieceId[]; /** 0 filthy, 1 fresh from the laundromat. */ clean: number; /** A haircut looks sharp until this day. */ cut: number;
   /** Style of the car the player is in or standing by. The street keeps it up to date. */ car: number;
   /** The car that was bought, not stolen, and where it stands. */ ride: Ride | null; arrest: ArrestLevel;
+  /** The hour somebody last tried to rob the player in the street. */ jumped?: number;
+  /** What the last good meal is doing for the player, and the hour it wears off. */ fed?: { dish: DishId; until: number } | null;
 }
 export interface Ride { kind: string; color: number; damage: number; x: number; z: number; yaw: number }
 
@@ -24,6 +26,25 @@ export const ENERGY = {
   coffee: 25, meal: 15, snack: 6, sofa: 20, /** How much each cup leaves of what the next would give. */ wear: 0.75,
 };
 export const COFFEE = 5, MEAL = 14, MEAL_HEALTH = 30, WASH = 12, HAIRCUT = 25, VALET = 40;
+
+// ---------- meals ----------
+/** Each dish does one thing for a while. Only the last one counts, so it is worth choosing for what comes next. */
+export interface Dish { name: string; cost: number; health: number; energy: number; /** In-game hours it lasts. */ hours: number; boost: string; does: string; at: ('diner' | 'bar' | 'corner')[] }
+export const DISHES = {
+  burger: { name: 'Burger and fries', cost: MEAL, health: MEAL_HEALTH, energy: ENERGY.meal, hours: 6, boost: 'Heavy hands', does: 'punches and swings hit 35% harder', at: ['diner', 'bar'] },
+  noodles: { name: 'Noodle soup', cost: 12, health: 25, energy: ENERGY.meal, hours: 6, boost: 'Steady hands', does: 'locks, wires and machine work are 20% easier', at: ['diner', 'corner'] },
+  pancakes: { name: 'Pancake stack', cost: 11, health: 15, energy: 22, hours: 5, boost: 'Light feet', does: 'sprint 12% faster without tiring', at: ['diner'] },
+  steak: { name: 'Steak dinner', cost: 28, health: 50, energy: ENERGY.meal, hours: 6, boost: 'Iron gut', does: 'take 30% less damage', at: ['diner', 'bar'] },
+  pie: { name: 'Pie at the counter', cost: 9, health: 10, energy: 8, hours: 6, boost: 'Good mood', does: 'people warm to you 20% faster', at: ['diner'] },
+} satisfies Record<string, Dish>;
+export type DishId = keyof typeof DISHES;
+export const DISH_KEYS = Object.keys(DISHES) as DishId[];
+export const dish = (id: DishId): Dish => DISHES[id];
+/** The dish still working, and the hours it has left. */
+export function fedOn(sim: Sim): { id: DishId; left: number } | null { const f = me(sim).fed, left = f ? f.until - sim.now() : 0; return f && left > 0 ? { id: f.dish, left } : null; }
+const has = (sim: Sim, id: DishId) => fedOn(sim)?.id === id;
+/** What each boost does to the numbers. */
+export const hitPower = (sim: Sim) => (has(sim, 'burger') ? 1.35 : 1), toughness = (sim: Sim) => (has(sim, 'steak') ? 0.7 : 1), fleet = (sim: Sim) => (has(sim, 'pancakes') ? 1.12 : 1);
 /** 0 fit, 1 tired (no sliding, slower sprint), 2 worn out (no sprinting or climbing either). */
 export type Fatigue = 0 | 1 | 2;
 export const fatigueOf = (energy: number): Fatigue => (energy <= ENERGY.spent ? 2 : energy <= ENERGY.tired ? 1 : 0);
@@ -31,14 +52,16 @@ export const fatigueOf = (energy: number): Fatigue => (energy <= ENERGY.spent ? 
 const steady = (energy: number) => 0.6 + 0.4 * clamp(energy / ENERGY.tired, 0, 1);
 
 // ---------- style ----------
-export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it. */ at: ('streetwear' | 'jewelry' | 'pawn')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item }
-const pc = (name: string, slot: Slot, style: number, cost: number, at: Piece['at'], color: number, from?: Item): Piece => ({ name, slot, style, cost, at, color, from });
+export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it. */ at: ('streetwear' | 'jewelry' | 'pawn')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item; /** Jewelry is a thing you can hold: this is what it is in your pocket or on a rack. */ item?: Item }
+const pc = (name: string, slot: Slot, style: number, cost: number, at: Piece['at'], color: number, from?: Item, item?: Item): Piece => ({ name, slot, style, cost, at, color, from, item });
 export const PIECES = {
-  tee: pc('Plain tee', 'top', 10, 0, [], 0x54555c), knockoff: pc('Knockoff tee', 'top', 14, 0, [], 0xe05a7a, 'knockoffs'), hoodie: pc('Heavy hoodie', 'top', 15, 60, ['streetwear'], 0x3b5238), track: pc('Tracksuit', 'top', 19, 160, ['streetwear'], 0x2c425f),
+  tee: pc('Plain tee', 'top', 10, 0, [], 0x54555c), knockoff: pc('Knockoff top', 'top', 14, 0, [], 0xe05a7a, 'knockoffs'), hoodie: pc('Heavy hoodie', 'top', 15, 60, ['streetwear'], 0x3b5238), track: pc('Tracksuit', 'top', 19, 160, ['streetwear'], 0x2c425f),
   leather: pc('Leather jacket', 'top', 23, 380, ['streetwear', 'pawn'], 0x2a211d), puffer: pc('Designer puffer', 'top', 28, 850, ['streetwear'], 0xb0402a), suit: pc('Tailored suit', 'top', 34, 1800, ['streetwear'], 0x24262c),
   worn: pc('Worn trainers', 'shoes', 8, 0, [], 0xb09468), trainers: pc('Fresh trainers', 'shoes', 12, 90, ['streetwear'], 0xe2ded6), limited: pc('Limited trainers', 'shoes', 17, 320, ['streetwear'], 0xd03a34), loafers: pc('Italian loafers', 'shoes', 21, 750, ['streetwear'], 0x3a2218),
-  fake: pc('Fake chain', 'chain', 7, 0, [], 0xe8c860, 'chains'), silver: pc('Silver chain', 'chain', 9, 350, ['jewelry', 'pawn'], 0xc8ccd4), gold: pc('Gold chain', 'chain', 14, 1500, ['jewelry'], 0xf0b830), diamond: pc('Diamond chain', 'chain', 20, 5200, ['jewelry'], 0xd8f0ff),
-  digital: pc('Digital watch', 'watch', 4, 60, ['jewelry', 'pawn'], 0x303438), steel: pc('Steel watch', 'watch', 8, 700, ['jewelry'], 0xb8bcc4), goldwatch: pc('Gold watch', 'watch', 12, 2800, ['jewelry'], 0xf0b830), iced: pc('Iced out watch', 'watch', 16, 7500, ['jewelry'], 0xd8f0ff),
+  fake: pc('Fake chain', 'chain', 7, 0, [], 0xe8c860, 'chains', 'j_fake'), silver: pc('Silver chain', 'chain', 9, 350, ['jewelry', 'pawn'], 0xc8ccd4, undefined, 'j_silver'), gold: pc('Gold chain', 'chain', 14, 1500, ['jewelry'], 0xf0b830, undefined, 'j_gold'), diamond: pc('Diamond chain', 'chain', 20, 5200, ['jewelry'], 0xd8f0ff, undefined, 'j_diamond'),
+  necklace: pc('Found necklace', 'chain', 8, 0, [], 0xf0d060, undefined, 'j_necklace'),
+  digital: pc('Digital watch', 'watch', 4, 60, ['jewelry', 'pawn'], 0x303438, undefined, 'j_digital'), steel: pc('Steel watch', 'watch', 8, 700, ['jewelry'], 0xb8bcc4, undefined, 'j_steel'), goldwatch: pc('Gold watch', 'watch', 12, 2800, ['jewelry'], 0xf0b830, undefined, 'j_goldwatch'), iced: pc('Iced out watch', 'watch', 16, 7500, ['jewelry'], 0xd8f0ff, undefined, 'j_iced'),
+  oldwatch: pc('Found watch', 'watch', 6, 0, [], 0xc8b070, undefined, 'j_watch'),
 } satisfies Record<string, Piece>;
 export type PieceId = keyof typeof PIECES;
 export const PIECE_KEYS = Object.keys(PIECES) as PieceId[];
@@ -89,7 +112,7 @@ export const me = (sim: Sim): Self => sim.state.x.needs;
 
 // ---------- what the rest of the game asks ----------
 /** How steady the player's hands are: 1 is normal, down to 0.6 when worn out. Every game of dexterity multiplies what has to be hit by this. */
-export const dexterity = (sim: Sim): number => steady(me(sim).energy);
+export const dexterity = (sim: Sim): number => steady(me(sim).energy) * (has(sim, 'noodles') ? 1.2 : 1);
 export const fatigue = (sim: Sim): Fatigue => fatigueOf(me(sim).energy);
 /** What the player's body is up to right now. */
 export const athletic = (sim: Sim) => { const f = fatigue(sim); return { sprint: f < 2, jump: true, slide: f < 1, climb: f < 2 }; };
@@ -97,7 +120,7 @@ export const athletic = (sim: Sim) => { const f = fatigue(sim); return { sprint:
 export const style = (sim: Sim) => styleOf(me(sim), sim.state.day, me(sim).car);
 export const rank = (sim: Sim) => rankOf(style(sim));
 /** How well people take to the player: multiplies trust they gain. 1 is normal. */
-export const charm = (sim: Sim): number => rank(sim).gain;
+export const charm = (sim: Sim): number => rank(sim).gain * (has(sim, 'pie') ? 1.2 : 1);
 /** Multiplies trust they lose. */
 export const offence = (sim: Sim): number => rank(sim).loss;
 /** What an arrest costs: the share of cash taken, what is taken off the player, hours held, and how fast the cuffs go on. */
@@ -117,10 +140,11 @@ export function coffee(sim: Sim, b: Biz): Result {
   if (!pay(sim, b, COFFEE)) return no(`You need ${money(COFFEE)}.`);
   perk(sim, ENERGY.coffee, 1); return ok(me(sim).cups > 3 ? 'It barely touches you now. You need to sleep.' : 'That wakes you up.');
 }
-export function meal(sim: Sim, b: Biz): Result {
-  const s = sim.state; if (me(sim).energy > 95 && s.health > 95) return no("You couldn't eat another bite.");
-  if (!pay(sim, b, MEAL)) return no(`You need ${money(MEAL)}.`);
-  s.health = Math.min(100, s.health + MEAL_HEALTH); perk(sim, ENERGY.meal, 0.6); return ok('That hits the spot.');
+export function meal(sim: Sim, b: Biz, id: DishId = 'burger'): Result {
+  const s = sim.state, d = dish(id); if (me(sim).energy > 95 && s.health > 95 && (fedOn(sim)?.left ?? 0) > d.hours - 2 && has(sim, id)) return no("You couldn't eat another bite.");
+  if (!pay(sim, b, d.cost)) return no(`You need ${money(d.cost)}.`);
+  s.health = Math.min(100, s.health + d.health); perk(sim, d.energy, 0.6); me(sim).fed = { dish: id, until: sim.now() + d.hours };
+  return ok(`${d.boost}: ${d.does} for ${d.hours} hours.`);
 }
 
 // ---------- looks ----------
@@ -135,26 +159,46 @@ export function haircut(sim: Sim, b: Biz): Result {
   if (!pay(sim, b, HAIRCUT)) return no(`You need ${money(HAIRCUT)}.`);
   me(sim).cut = sim.state.day + HAIRCUT_DAYS; return ok('Fresh cut. It lasts a few days.');
 }
-export const owns = (sim: Sim, id: PieceId) => me(sim).worn[piece(id).slot] === id || me(sim).closet.includes(id);
-/** Puts on something from the closet, or takes jewelry off. What it replaces goes back in. */
+export const owns = (sim: Sim, id: PieceId) => me(sim).worn[piece(id).slot] === id || me(sim).closet.includes(id) || (!!piece(id).item && sim.carrying(piece(id).item!) > 0);
+/** Puts something on, or takes jewelry off. Clothes go back in the closet; jewelry goes in your pocket. */
 export function wear(sim: Sim, id: PieceId): Result {
-  const f = me(sim), { slot, name } = piece(id), was = f.worn[slot];
-  if (was === id) { if (slot === 'top' || slot === 'shoes') return no("You can't go without."); delete f.worn[slot]; f.closet.push(id); return ok(`${name} put away.`); }
-  if (!f.closet.includes(id)) return no("You don't own that.");
-  f.closet = f.closet.filter(x => x !== id); if (was) f.closet.push(was); f.worn[slot] = id;
+  const f = me(sim), { slot, name, item } = piece(id), was = f.worn[slot];
+  if (was === id) {
+    if (!item) return no("You can't go without.");
+    delete f.worn[slot]; sim.state.bag[item]++; return ok(`${name} in your pocket. You can stash it on a rack or in a safe.`);
+  }
+  if (item ? sim.carrying(item) < 1 : !f.closet.includes(id)) return no("You don't have that on you.");
+  if (item) sim.spend(item, 1); else f.closet = f.closet.filter(x => x !== id);
+  if (was) { const old = piece(was).item; if (old) sim.state.bag[old]++; else f.closet.push(was); }
+  f.worn[slot] = id;
   return ok(`Wearing the ${name.toLowerCase()}. Style ${style(sim)}.`);
 }
 export function buyPiece(sim: Sim, b: Biz, id: PieceId): Result {
   if (owns(sim, id)) return no('You already have one.');
   if (!(piece(id).at as string[]).includes(sim.kind(b))) return no("They don't sell that.");
   if (!pay(sim, b, piece(id).cost)) return no(`You need ${money(piece(id).cost)}.`);
-  me(sim).closet.push(id); return wear(sim, id);
+  const { item } = piece(id); if (item) sim.state.bag[item]++; else me(sim).closet.push(id);
+  return wear(sim, id);
+}
+/** Jewelry used to sit in the closet or among the small finds. Now it is things you carry, so an older save's moves to the pockets. */
+export function pocketOldJewelry(sim: Sim) {
+  const f = me(sim), bag = sim.state.bag, street = sim.state.x.street;
+  for (const id of f.closet) { const { item } = piece(id); if (item) bag[item]++; }
+  f.closet = f.closet.filter(id => !piece(id).item);
+  for (const l of street.loot) if (l.kind === 'ring' || l.kind === 'necklace' || l.kind === 'watch') bag[`j_${l.kind}`]++;
+  street.loot = street.loot.filter(l => l.kind !== 'ring' && l.kind !== 'necklace' && l.kind !== 'watch');
+}
+/** What a jeweler or pawn shop pays for one piece off your pocket. */
+export function jewelryPrice(sim: Sim, b: Biz, item: Item): number {
+  const k = sim.kind(b); if (k !== 'jewelry' && k !== 'pawn') return 0;
+  const found = item === 'j_ring' || item === 'j_necklace' || item === 'j_watch';
+  return Math.round(ITEMS[item].price * (found ? (k === 'jewelry' ? 1.3 : 1) : k === 'jewelry' ? 0.5 : 0.4));
 }
 /** Keeps one of the player's own goods to wear. */
 export function wearGoods(sim: Sim, id: PieceId): Result {
   const { from } = piece(id); if (owns(sim, id)) return no('You already have one.');
   if (!from || sim.carrying(from) < 1) return no(`You have no ${from ? ITEMS[from].name.toLowerCase() : 'such thing'} on you.`);
-  sim.spend(from, 1); me(sim).closet.push(id); return wear(sim, id);
+  sim.spend(from, 1); const { item } = piece(id); if (item) sim.state.bag[item]++; else me(sim).closet.push(id); return wear(sim, id);
 }
 /** The first time somebody lays eyes on the player, looks do the talking. */
 export function meet(sim: Sim, p: Person) {

@@ -1,0 +1,17 @@
+{
+  "name": "justle",
+  "productName": "Justle",
+  "private": true,
+  "version": "0.9.0",
+  "description": "Justle Crime Sandbox as a full-screen desktop app",
+  "main": "main.cjs",
+  "scripts": {
+    "game": "npm --prefix .. run build && node copy-game.cjs",
+    "start": "npm run game && electron .",
+    "pack": "npm run game && electron-packager . Justle --platform=win32 --arch=x64 --out=out --overwrite --asar --ignore=\"^/out($|/)\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}

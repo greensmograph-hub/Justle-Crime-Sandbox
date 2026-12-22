@@ -240,14 +240,31 @@ export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
   const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));
-  return back ? { id: (back.kind === 'vault' ? 300000 : 100000) + lot, kind: back.kind as 'stock' | 'vault', place: lot } : null;
+  if (back) return { id: (back.kind === 'vault' ? 300000 : 100000) + lot, kind: back.kind as 'stock' | 'vault', place: lot };
+  // Where a shop has no stockroom its staff door opens straight onto the floor, so it locks up with the front door.
+  const floor = level && city.lots[lot].biz !== 'home' && level.n === 0 && level.rooms.find(r => r.kind === 'shop' && hits(clearance(o, 0.3), r));
+  return floor ? { id: 200000 + lot, kind: 'shop', place: lot } : null;
 }
 // ---------- the bank ----------
 /** The strongroom under a bank, or undefined for any other building. */
 export const strongroom = (city: City, lot: number): Room | undefined => (city.lots[lot].biz === 'bank' ? planOf(city, lot).levels.find(l => l.n === -1)?.rooms.find(r => r.kind === 'vault') : undefined);
 /** Where the steel boxes stand along the strongroom's front wall: the left edge of each, in room metres. */
 export const BOX_W = 1.15, BOX_D = 0.6;
-export function strongboxes(r: Rect): number[] { const n = Math.min(6, Math.floor((r.u1 - r.u0 - 0.3) / (BOX_W + 0.1))), gap = (r.u1 - r.u0 - n * BOX_W) / (n + 1); return Array.from({ length: n }, (_, i) => gap + i * (BOX_W + gap)); }
+export function strongboxes(r: Rect, most = 6): number[] { const n = Math.min(most, Math.floor((r.u1 - r.u0 - 0.3) / (BOX_W + 0.1))), gap = (r.u1 - r.u0 - n * BOX_W) / (n + 1); return Array.from({ length: n }, (_, i) => gap + i * (BOX_W + gap)); }
+/** A branch keeps fewer boxes than the main bank, and a poor one fewest. */
+export const boxLimit = (l: Lot) => (l.branch ? 2 + (l.wealth ?? 0) : 6);
+/** How far the front of a shop's counter stands from the back wall. */
+export const COUNTER = 2.4;
+/** The cash drawers on the staff side of a counter, in the lot's u and v. */
+export function tellerDrawers(l: Lot): { u: number; v: number }[] {
+  if (l.biz !== 'bank' && l.biz !== 'checks') return [];
+  const [a, b] = shopSpan(l), n = l.biz === 'bank' && !l.branch ? 3 : 2, W = b - a, v = shopDepth(l) - COUNTER + 0.66;
+  return Array.from({ length: n }, (_, i) => ({ u: a + 1.2 + ((W - 1.2) * (i + 0.5)) / n, v }));
+}
+/** A check casher's safe, against the back wall past the end of the counter. */
+export const casherSafe = (l: Lot) => ({ u: shopSpan(l)[0] + 0.45, v: shopDepth(l) - 0.3 });
+/** The cabinet of small cashbox drawers on a strongroom's right-hand wall: where each drawer is, in room metres, and its height off the floor. */
+export const cashboxes = (r: Rect): { u: number; v: number; y: number }[] => Array.from({ length: 6 }, (_, i) => ({ u: r.u1 - r.u0 - 0.36, v: 1.85 + (i % 3) * 0.55, y: 0.75 + Math.floor(i / 3) * 0.45 }));
 /** The alarm cabinet, on the wall beside the door of the electrical room: its left edge and width in room metres. */
 export const ALARM = { u: 0.12, w: 0.6, y0: 1, y1: 1.75 };
 type At = { u: number; v: number };

@@ -46,6 +46,14 @@ export class Paths {
     }
     return best;
   }
+  /** How many cells the walk from a to the target takes, or Infinity if there is none in range. For choosing between spots, not every frame. */
+  steps(a: Spot, to: Spot, y: number, ways: Ways = 'rooms'): number {
+    const S = CELL[ways], q = (this.probe ??= { far: new Int16Array(N * N) } as Field); this.flood(q, to, y, ways);
+    const i = Math.floor((a.x - q.x0) / S), j = Math.floor((a.z - q.z0) / S); let best = Infinity;
+    for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) if (u >= 0 && v >= 0 && u < N && v < N && q.far[u + v * N] > 0) best = Math.min(best, q.far[u + v * N]);
+    return best;
+  }
+  private probe?: Field;
   private spot(q: Field, i: number): Spot { const S = CELL[q.ways]; return { x: q.x0 + ((i % N) + 0.5) * S, z: q.z0 + (Math.floor(i / N) + 0.5) * S }; }
   private field(to: Spot, y: number, now: number, ways: Ways, doors?: () => Set<Box>): Field | null {
     const off = (f: Field) => Math.hypot(to.x - f.goal.x, to.z - f.goal.z); let q: Field | null = null;

@@ -77,6 +77,7 @@ export function litter(city: City): { marks: Mark[]; heaps: Heap[] } {
   }
 
   for (const b of city.blocks) {
+    if (b.kind === 'water' || b.kind === 'hill') continue;
     const area = city.districts[b.district].kind, dirt = b.kind === 'dock' ? 1.1 : DIRT[area], mix = b.kind === 'dock' ? 'industrial' as const : area, W = b.x1 - b.x0, D = b.z1 - b.z0;
     /** A point on the pavement round the block, `q` metres in from the kerb. */
     const kerb = (q: number): [number, number] => { const s = rng.int(0, 3), t = rng.next(); return s < 2 ? [b.x0 + t * W, s ? b.z1 - q : b.z0 + q] : [s === 2 ? b.x0 + q : b.x1 - q, b.z0 + t * D]; };

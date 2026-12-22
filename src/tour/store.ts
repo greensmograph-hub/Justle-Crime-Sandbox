@@ -1,0 +1,18 @@
+/** What the test tour keeps: its own saved game and your marks, apart from the real save. Plain data, so it can be tested. */
+export const REAL_SAVE = 'justle-save-4', TOUR_SAVE = 'justle-tour-save', TOUR_MARKS = 'justle-tour';
+export type Mark = 'works' | 'broken';
+export interface Note { mark?: Mark; note?: string }
+export interface Marks { notes: Record<string, Note>; /** The check being tested now. */ current: string }
+export interface Box { getItem(k: string): string | null; setItem(k: string, v: string): void }
+
+/** localStorage can throw in private windows. The game then plays on without saving. */
+export const box: Box = {
+  getItem: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+export function loadMarks(from: Box): Marks {
+  try { const m = JSON.parse(from.getItem(TOUR_MARKS) ?? '{}') as Partial<Marks>; return { notes: m.notes ?? {}, current: m.current ?? '' }; } catch { return { notes: {}, current: '' }; }
+}
+export const saveMarks = (to: Box, m: Marks) => to.setItem(TOUR_MARKS, JSON.stringify(m));
+/** The key a game is saved under. A tour game can never write over the real one. */
+export const saveSlot = (touring: boolean) => (touring ? TOUR_SAVE : REAL_SAVE);

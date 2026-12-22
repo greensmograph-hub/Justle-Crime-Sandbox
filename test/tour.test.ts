@@ -1,0 +1,86 @@
+import { powerShort } from '../src/sim/power';
+import { describe, expect, it } from 'vitest';
+import type { Game, Input } from '../src/game/game';
+import { CHECKS } from '../src/tour/checks';
+import { report, tally } from '../src/tour/report';
+import { setScene, tourSim } from '../src/tour/run';
+import { loadMarks, REAL_SAVE, saveMarks, saveSlot, TOUR_MARKS, TOUR_SAVE } from '../src/tour/store';
+import { street } from './street';
+import { wiring } from '../src/sim/hardware';
+import { Sim } from '../src/sim/sim';
+
+const still: Input = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
+const scene = (id: string) => { const go = CHECKS.find(c => c.id === id)!.go!, g = street(0, tourSim(go)); setScene(g, go); return g; };
+const run = (g: Game, seconds: number, i: Partial<Input> = {}) => { for (let t = 0; t < seconds; t += 1 / 30) g.update(1 / 30, { ...still, ...i }); };
+
+describe('test tour', () => {
+  it('has one of each check, each with something to do and to expect', () => {
+    expect(new Set(CHECKS.map(c => c.id)).size).toBe(CHECKS.length);
+    for (const c of CHECKS) { expect(c.todo.length, c.id).toBeGreaterThan(20); expect(c.expect.length, c.id).toBeGreaterThan(20); }
+  });
+  it.each(CHECKS.filter(c => c.go).map(c => [c.id, c] as const))('sets up %s and runs it', (_, c) => {
+    const g = street(0, tourSim(c.go!)); setScene(g, c.go!);
+    const p = g.player; expect([p.x, p.y, p.z, p.yaw, p.pitch].every(Number.isFinite)).toBe(true);
+    run(g, 0.5);
+    // It survives a save and a load, which "Resume the tour game" relies on.
+    new Sim(JSON.parse(JSON.stringify(g.snapshot())));
+  });
+  const prompts: [string, RegExp, boolean?][] = [
+    ['heist-quiet', /^Cut the alarm/], ['cashboxes', /^Open the cashbox/], ['teller-drawers', /^Empty the cash drawer/], ['check-cashing', /^(Empty the cash drawer|Pick up)/], ['heist-loud', /^Talk to/], ['cars', /^(Break into|Hot-wire)/], ['locks', /^Try/], ['mugging', /Stick them up|Shake/, true], ['pickpocket', /Pick their pocket|Reach into/, true],
+    ['growing', /^Load planter/], ['handwork', /^Load still/], ['deliveries', /^Talk to/], ['trust', /^Talk to/], ['fronts', /^Talk to/], ['crew', /^Talk to/], ['energy', /^Talk to/], ['clothes', /^Talk to/], ['jewelry', /^Talk to/], ['hours', /^Try the front door/], ['owned-things', /^Take /],
+    ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer$/], ['hacking', /something is wrong/],
+  ];
+  it.each(prompts)('%s shows its prompt', (id, label, second) => {
+    const g = scene(id);
+    if (id === 'bridges') { expect(g.targets().some(t => label.test(t.label))).toBe(true); return; }
+    g['aim'](); const t = g.target!;
+    expect(second ? [t?.label, t?.alt?.label].join() : t?.label).toMatch(label);
+  });
+  it('leaves too little power for the lift in the power check', () => {
+    const g = scene('power'), b = g.sim.owned().find(x => g.sim.furnIn(x.lot).some(f => f.kind === 'press'))!;
+    expect(powerShort(g.sim, b.lot, 'lift')).toBe(true);
+  });
+  it('has a wall to climb in the climbing check, and holding sprint and jump gets over it', () => {
+    const g = scene('parkour'), y = g.player.y; let top = y;
+    for (let t = 0; t < 3; t += 1 / 30) { g.update(1 / 30, { ...still, z: -1, run: true, jump: t > 0.2 }); top = Math.max(top, g.player.y); }
+    expect(top - y).toBeGreaterThan(0.6);
+  });
+  it('stops you at the water', () => {
+    const g = scene('edges'), wet = () => g.city.water.some(s => g.player.x > s.x0 && g.player.x < s.x1 && g.player.z > s.z0 && g.player.z < s.z1);
+    run(g, 4, { z: -1, run: true }); expect(wet()).toBe(false);
+  });
+  it('lets you walk across the bridge', () => {
+    const g = scene('bridges'), { x, z } = g.player;
+    run(g, 8, { z: -1 }); expect(Math.hypot(g.player.x - x, g.player.z - z)).toBeGreaterThan(20);
+  });
+  it('brings the raiders, and the watching agents', () => {
+    const raid = scene('raid'); run(raid, 14); expect(raid.sim.state.raid?.active).toBe(true); expect(raid.crowd.list.filter(a => a.raider).length).toBeGreaterThan(1);
+    const feds = scene('feds'); run(feds, 1.5); expect(feds.crowd.list.filter(a => a.role === 'agent').length).toBe(2);
+  });
+  it('arrests you if you stand still', () => {
+    const g = scene('arrest'), before = g.sim.state.dirty; run(g, 15); expect(g.sim.state.dirty).toBeLessThan(before); expect(g.sim.state.bag.weed).toBe(0);
+  });
+  it('opens a gambling house that evening', () => {
+    const g = scene('gambling'), lot = +Object.keys(g.sim.state.x.gambling.dens)[0]; g.sim.advance(2); expect(g.sim.state.x.gambling.dens[lot].crowd).toBeGreaterThan(0);
+  });
+  it('sends the mugger, and wires up the online machines', () => {
+    const m = scene('mugger'); run(m, 8); expect(m.crowd.list.some(a => a.role === 'mugger')).toBe(true);
+    const o = scene('online'); expect(wiring(o.sim).short.size).toBe(0); expect(o.sim.state.furn.filter(f => ['rig', 'phonewall', 'node'].includes(f.kind))).toHaveLength(3);
+  });
+  it('has lookouts to fight', () => {
+    expect(scene('fighting').crowd.list.filter(a => a.kind === 'goon').length).toBe(2);
+  });
+});
+
+describe('tour saves', () => {
+  const memory = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+  it('never uses the key the real game is saved under', () => {
+    expect(saveSlot(false)).toBe(REAL_SAVE); expect(REAL_SAVE).toBe('justle-save-4'); expect(saveSlot(true)).toBe(TOUR_SAVE); expect([TOUR_SAVE, TOUR_MARKS]).not.toContain(REAL_SAVE);
+  });
+  it('keeps marks and notes, and reports the broken ones first', () => {
+    const box = memory(), m = loadMarks(box); m.notes[CHECKS[0].id] = { mark: 'works' }; m.notes[CHECKS[1].id] = { mark: 'broken', note: 'the sea flickers' }; saveMarks(box, m);
+    const again = loadMarks(box); expect(tally(CHECKS, again)).toEqual({ works: 1, broken: 1, left: CHECKS.length - 2 });
+    const text = report(CHECKS, again); expect(text.indexOf('BROKEN')).toBeLessThan(text.indexOf('WORKS')); expect(text).toContain('the sea flickers');
+    box.setItem(TOUR_MARKS, 'junk'); expect(loadMarks(box)).toEqual({ notes: {}, current: '' });
+  });
+});

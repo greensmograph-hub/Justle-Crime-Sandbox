@@ -6,8 +6,9 @@ export interface Stance { x: number; y: number; z: number; yaw: number; pitch: n
 export interface Steer { x: number; z: number; run: boolean; jump: boolean; crouch: boolean }
 /** What the body moves through, and who hears about it. */
 export interface Footing {
-  walls: Colliders; /** Carrying something in both arms. */ laden: boolean; /** 1 is too tired to slide, 2 too worn out to sprint or climb. */ tired?: 0 | 1 | 2;
+  walls: Colliders; /** Carrying something in both arms. */ laden: boolean; /** 1 is too tired to slide, 2 too worn out to sprint or climb. */ tired?: 0 | 1 | 2; /** Sprint speed, against the usual. */ fleet?: number;
   ground(x: number, z: number): number; push?(p: Stance): void; foot?(volume: number): void; hurt?(damage: number): void;
+  /** Where the water is, and its level. */ water?(x: number, z: number): boolean; sea?: number; splash?(): void;
   /** The body did something that takes energy. */ effort?(what: Effort): void; /** The body was asked for something it is too tired for. */ refuse?(what: 'slide' | 'sprint' | 'climb'): void;
 }
 
@@ -20,11 +21,13 @@ const JUMP = 5.2, RISE = 15, FALL = 19, TERMINAL = 40, SAFE = 13;
 const COYOTE = 0.1, BUFFER = 0.13;
 /** Ledges that can be climbed, measured from the feet. */
 const LEDGE_MIN = STEP + 0.01, LEDGE_MAX = 1.5;
+/** Treading water: feet this far under the surface keeps the eyes just clear of it. */
+const DRAUGHT = 1.25, SWIM = 1.8, STROKE = 2.7, BANK_REACH = 1.5;
 const ease = (k: number, dt: number) => 1 - Math.exp(-k * dt), smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** The player's body on foot: weight, footing and the feelings the camera and hands are drawn from. No rendering, so it can be tested. */
 export class Walker {
-  vx = 0; vz = 0; grounded = true; crouched = false;
+  vx = 0; vz = 0; grounded = true; crouched = false; swimming = false;
   /** Seconds of slide left, and the climb in progress. */
   slide = 0; climb: { t: number; time: number; x: number; y: number; z: number; tx: number; ty: number; tz: number } | null = null;
   /** For the view: eye height, stride size, sprint feel, lean, landing dip, nod, recoil, and the underside overhead. */
@@ -39,7 +42,10 @@ export class Walker {
     if (!(Math.hypot(p.x - this.at.x, p.y - this.at.y, p.z - this.at.z) < 0.5)) { this.vx = this.vz = this.slide = 0; this.climb = null; p.lag = 0; }
     const pressed = i.jump && !this.jumpHeld, ducked = i.crouch && !this.crouchHeld; this.jumpHeld = i.jump; this.crouchHeld = i.crouch;
     this.wantJump = pressed ? BUFFER : Math.max(0, this.wantJump - dt); this.rest = Math.max(0, this.rest - dt);
-    if (this.climb) this.climbStep(p, dt); else this.move(p, i, dt, f, ducked);
+    const wet = !this.climb && !!f.water?.(p.x, p.z) && p.y <= (f.sea ?? 0) + 0.02;
+    if (wet && !this.swimming) f.splash?.();
+    this.swimming = wet;
+    if (this.climb) this.climbStep(p, dt); else if (wet) this.swim(p, i, dt, f); else this.move(p, i, dt, f, ducked);
     this.feel(p, i, dt, f);
     this.at.x = p.x; this.at.y = p.y; this.at.z = p.z;
   }
@@ -55,7 +61,7 @@ export class Walker {
       if (this.speed < 2.6 || !this.grounded) this.slide = 0;
     } else {
       // Backing up and sidestepping are slower than walking ahead.
-      const top = (sprint ? (tired ? TIRED : SPRINT) : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
+      const top = (sprint ? (tired ? TIRED : SPRINT) * (f.fleet ?? 1) : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
       const grip = this.grounded ? (len ? (sprint && this.speed > WALK * 0.8 ? 6 : 12) : 14) : len ? 2.2 : 0.2, k = ease(grip, dt);
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; if (!len && this.speed < 0.05) this.vx = this.vz = 0;
     }
@@ -83,6 +89,34 @@ export class Walker {
       const hit = -p.vy; p.y = floor; p.vy = 0; this.grounded = true; this.sinceGround = 0; this.dipV -= Math.min(2.2, hit * 0.2);
       if (hit > 2) f.foot?.(Math.min(1.5, 0.6 + hit * 0.1));
       if (hit > SAFE) f.hurt?.((hit - SAFE + 0.6) * 10);
+    }
+  }
+
+  /** In the water: slow, no jumping, and out only by hauling up a bank. */
+  private swim(p: Stance, i: Steer, dt: number, f: Footing) {
+    const len = Math.hypot(i.x, i.z), ix = len ? i.x / len : 0, iz = len ? i.z / len : 0, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), water = f.water!;
+    const top = i.run && (f.tired ?? 0) < 2 ? STROKE : SWIM, k = ease(3.5, dt);
+    this.vx += ((cs * ix + sn * iz) * top - this.vx) * k; this.vz += ((-sn * ix + cs * iz) * top - this.vz) * k; this.slide = 0; this.crouched = false; this.grounded = true;
+    const x = p.x, z = p.z; p.x += this.vx * dt; p.z += this.vz * dt;
+    // Land, and whatever is built out over the water, stops a swimmer.
+    if (!water(p.x, p.z)) { if (water(p.x, z)) { p.z = z; this.vz = 0; } else if (water(x, p.z)) { p.x = x; this.vx = 0; } else { p.x = x; p.z = z; this.vx = this.vz = 0; } }
+    // Sink to treading depth, however hard the fall was.
+    const float = (f.sea ?? 0) - DRAUGHT;
+    p.vy = 0; p.y += (float - p.y) * ease(5, dt);
+    if (this.wantJump > 0) this.haulOut(p, f);
+  }
+
+  /** The nearest dry footing within arm's reach, looking ahead first. */
+  private haulOut(p: Stance, f: Footing) {
+    for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const dx = -Math.sin(p.yaw + turn), dz = -Math.cos(p.yaw + turn);
+      for (let d = 0.3; d <= BANK_REACH; d += 0.15) {
+        if (f.water!(p.x + dx * d, p.z + dz * d)) continue;
+        const x = p.x + dx * (d + 0.6), z = p.z + dz * (d + 0.6), y = f.ground(x, z), q = { x, z }; f.walls.resolve(q, RADIUS, y, STEP, LOW);
+        if (f.water!(x, z) || Math.hypot(q.x - x, q.z - z) > 0.25) break;
+        this.climb = { t: 0, time: 1, x: p.x, y: p.y, z: p.z, tx: q.x, ty: y, tz: q.z };
+        this.wantJump = 0; this.swimming = this.grounded = false; f.effort?.('climb'); return;
+      }
     }
   }
 

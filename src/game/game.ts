@@ -1,10 +1,15 @@
+import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
-import { ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
+import { INK_TANK, spoken } from '../sim/data';
+import { powerShort } from '../sim/power';
+import { hitPower, toughness, ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
+import { isMachine, lacking } from '../sim/hardware';
 import { clamp, dist2 } from '../core/rng';
-import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
+import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, skeleton, type City, type Civic } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
+import { pocketCash, pocketRoom } from '../sim/cash';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -21,15 +26,18 @@ import { patience } from './heist';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
+import { abandonRaid, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean }
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number; /** Something to push rather than take. */ door?: boolean }
+/** The police drone: how far off it can pick the player out, how fast it flies, and how long it hunts once it has lost them. */
+const DRONE = { sight: 14, speed: 5, gives: 14 };
 /** Whether a point is within r metres of the player. */
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
 
@@ -44,7 +52,7 @@ export class Game {
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
-  police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0 };
+  police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0, /** Seconds since it last saw the player, and where. */ lost: 0, at: { x: 0, z: 0 } };
   /** The door whose lock is being picked, and the time since anybody looked. */
   lockAt: Door | null = null; lockSeen = 0;
   /** Locks that were picked, by lock id. They lock again once their floor unloads. */
@@ -55,6 +63,8 @@ export class Game {
 
   /** Shop windows, papered over when a business goes. */
   glass: Glass | null = null; private papered = '';
+  /** The car load of raiders on its way, at work or leaving. */
+  convoy: Convoy | null = null;
   /** The mini game being played, if any. */
   mini: Running | null = null;
 
@@ -98,23 +108,35 @@ export class Game {
   setWanted(n: number) { if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
+  /** The ground the police are searching, which the maps draw. Getting clear of it shakes them sooner. */
+  searchZone(): { x: number; z: number; r: number } | null { return this.wanted ? { ...this.crowd.lastSeen, r: 20 + 18 * this.wanted } : null; }
   /** A crime at the player's feet. It only brings police if somebody saw it, not counting the victim if one is given. */
-  commit(severity: number, victim?: Actor) {
+  commit(severity: number, victim?: Actor): boolean {
     const p = this.player;
-    this.sim.crime(this.corner().district, severity);
+    this.sim.crime(this.corner().district, severity); for (const f of PLAYS) f.crime?.(this, severity);
     const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
+    return eyes;
   }
   hurtPlayer(n: number) {
+    n = Math.round(n * toughness(this.sim));
     const s = this.sim.state; s.health -= n; soil(this.sim, n / 400); this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
-    if (s.health <= 0) this.respawn(this.sim.downed());
+    if (s.health <= 0) this.respawn(this.sim.downed(), 'clinic');
   }
-  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
-  private respawn(text: string) {
-    if (this.sim.state.raid?.active) this.endRaid(false);
+  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted(), 'police'); }
+  /** Somewhere to come round: the lobby of Central Booking or of the clinic, facing the way out. Home if the city has neither. */
+  private wake(at: Civic): string {
+    const l = this.city.lots.find(q => q.civic === at);
+    if (!l) { Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 }); return 'You make your way home.'; }
+    const f = lotFrame(l), [x, z] = f.at(f.w / 2, skeleton(l).c0 - 1.3);
+    Object.assign(this.player, { x, y: CURB, z, yaw: outwardYaw(l), vy: 0, pitch: 0, lag: 0 });
+    for (let i = 0; i < 12; i++) this.interiors.update(this.player); this.syncRooms(true);
+    return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
+  }
+  private respawn(text: string, at: Civic) {
+    abandonRaid(this);
     leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
-    Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
-    this.crowd.list = []; for (const f of PLAYS) f.home?.(this); this.hooks.fade(text); this.hooks.save();
+    this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text} ${where}`); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
 
@@ -146,7 +168,7 @@ export class Game {
     }
     const d = this.police;
     if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { d.hp -= 15; this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } return; } }
-    if (best) this.crowd.hurt(best, gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? 90 : 38) : this.weapon === 1 ? 30 : 14, true);
+    if (best) this.crowd.hurt(best, gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? 90 : 38) : (this.weapon === 1 ? 30 : 14) * hitPower(this.sim), true);
   }
   toss(power: number) {
     const p = this.player, c = this.sim.drop(this.ahead(0.7)); if (!c) return;
@@ -175,14 +197,16 @@ export class Game {
   settle(x: number, z: number) { for (const c of this.sim.state.crates) if (dist2(c.x, c.z, x, z) < 9 && !this.flying.has(c.id)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 }); }
 
   // ---------- what can I use ----------
-  private furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
+  furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
   targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
-    for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
+    for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && a.kind !== 'security' && a.role !== 'mugger' && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
       out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
-      const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;
-      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); } });
+      const name = this.sim.heldName(c).toLowerCase();
+      const lift = () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); };
+      // Small change can go straight into your pockets.
+      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${c.furn ? `${FURN[c.furn].name} (boxed)` : name}`, act: lift, ...(c.item === 'cash' && !s.hand && pocketRoom(this.sim) >= 1 ? { alt: { label: 'Pocket it', act: () => { lift(); this.say(pocketCash(this.sim)); this.settle(c.x, c.z); } } } : {}) });
     }
     const box = (f: Furn) => ({ label: 'Box it up', act: () => { const q = this.furnPoint(f); if (this.say(this.sim.unplace(f.id))) this.settle(q.x, q.z); } });
     for (const f of s.furn) {
@@ -192,14 +216,20 @@ export class Game {
       if (own) out.push({ ...t, alt: box(f), ...own });
       else if (r) {
         const wants = s.hand?.item && r.needs[s.hand.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
-        const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}` : 'Empty';
-        if (f.done && !wants) out.push({ ...t, label: `Collect from ${spec.name.toLowerCase()}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) this.sfx('cash'); } });
-        else out.push({ ...t, label: `Load ${spec.name.toLowerCase()} · ${status}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
+        const lack = Object.keys(r.needs).filter(k => !f.load[k as keyof typeof ITEMS]).map(k => ITEMS[k as keyof typeof ITEMS].name.toLowerCase()).join(', ');
+        const tank = f.kind === 'press' ? ` · ink ${f.load.dtgink ?? 0}/${INK_TANK}` : '';
+        const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
+        const idle = isMachine(f.kind) && !f.done ? lacking(this.sim, f) : '';
+        if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
+        else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) this.sfx('cash'); } });
+        else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
+      else if (f.kind === 'safe') out.push({ ...t, label: s.hand ? 'Put in the safe' : 'Open the safe', act: () => (s.hand ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep until morning', act: () => this.sleep(), alt: box(f) });
       else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest for an hour', act: () => { this.sim.advance(1); s.health = Math.min(100, s.health + 25); rest(this.sim, ENERGY.sofa); this.hooks.fade('An hour passes.'); }, alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
-      else if (spec.runs) out.push({ ...t, label: `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
+      else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer', act: () => this.hooks.computer(f), alt: box(f) });
+      else if (spec.runs) out.push({ ...t, label: lacking(this.sim, f) ? `${spec.name} ${lacking(this.sim, f)}` : `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
     }
     doorTargets(this, near, out);
@@ -260,30 +290,21 @@ export class Game {
   /** Police fly a drone over hot districts. Being seen with product in your arms is enough. */
   private policeDrone(dt: number) {
     const d = this.police, p = this.player;
-    if (!d.on) { if ((d.wait -= dt) <= 0) { d.wait = 8; if (this.wanted >= 2 || this.localHeat() > 45) { Object.assign(d, { on: true, x: p.x + 50, z: p.z + 30, y: 11, hp: 30, see: 0 }); this.hooks.toast('A police drone is overhead', 'bad'); } } return; }
-    const dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l > 5 ? 6.5 : 0, l) * dt;
+    if (!d.on) { if ((d.wait -= dt) <= 0) { d.wait = 8; if (this.wanted >= 2 || this.localHeat() > 45) { Object.assign(d, { on: true, x: p.x + 50, z: p.z + 30, y: 11, hp: 30, see: 0, lost: 0, at: { x: p.x, z: p.z } }); this.hooks.toast('A police drone is overhead', 'bad'); } } return; }
+    // It has a camera, not second sight: it needs a clear line down to the player, and roofs, bridges and walls block it.
+    const sx = p.x - d.x, sy = p.y + 1 - d.y, sz = p.z - d.z, far = Math.hypot(sx, sy, sz) || 1;
+    const spotted = Math.hypot(sx, sz) < DRONE.sight && !this.roomAt(p.x, p.z, p.y) && this.walls.ray(d.x, d.y, d.z, sx / far, sy / far, sz / far, far, 'clear') > far - 0.6;
+    if (spotted) { d.at.x = p.x; d.at.z = p.z; d.lost = 0; } else d.lost += dt;
+    // Slower than a sprint, and it only knows where it last had them: after that it circles there.
+    const circling = !spotted && d.lost > 1.5, a = d.lost * 0.9;
+    const dx = d.at.x + (circling ? Math.cos(a) * 9 : 0) - d.x, dz = d.at.z + (circling ? Math.sin(a) * 9 : 0) - d.z, l = Math.hypot(dx, dz) || 1, v = Math.min(spotted && l < 5 ? 0 : DRONE.speed, l / Math.max(dt, 1e-3)) * dt;
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
-    const spotted = l < 15 && !this.roomAt(p.x, p.z, p.y), h = this.sim.state.hand;
+    const h = this.sim.state.hand;
     if (spotted && this.wanted) this.seen();
     if (spotted && h?.item && ITEMS[h.item].illegal) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
-    if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
+    if (d.lost > DRONE.gives) { d.on = false; d.wait = 30; this.hooks.toast('The drone lost you', 'good'); }
+    else if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
   }
-
-  // ---------- raids ----------
-  private raidStep() {
-    const r = this.sim.state.raid; if (!r) return;
-    const q = lotPoint(this.city.lots[lotOf(r.biz)], -1), d = dist2(q.x, q.z, this.player.x, this.player.z);
-    if (!r.active) {
-      if (d < 45 * 45 && r.eta < 1.5) {
-        r.active = true; this.hooks.toast('They are here', 'bad');
-        const from = this.crowd.streetPoint(q.x, q.z, 18), n = 3 + Math.min(2, Math.floor(this.sim.corners(0) / 10));
-        for (let i = 0; i < n; i++) { const s = { x: from.x + (i % 3) * 0.9, z: from.z + Math.floor(i / 3) * 0.9 }; this.walls.resolve(s, 0.4, 0); this.crowd.goon(s.x, s.z, r.gang, r.biz, true); }
-      }
-      return;
-    }
-    if (!this.crowd.list.some(a => a.raider && a.mode !== 'down')) this.endRaid(true); else if (d > 75 * 75) this.endRaid(false);
-  }
-  private endRaid(won: boolean) { this.sim.resolveRaid(won); for (const a of this.crowd.list) if (a.raider && a.mode !== 'down') { a.raider = false; a.mode = 'flee'; a.hold = 20; } }
 
   // ---------- rooms ----------
   /** People who live or work on a floor turn up when it loads. Residents are the same people the simulation knows. */
@@ -312,7 +333,7 @@ export class Game {
     const down = Math.tan(Math.max(0.12, -p.pitch)), d = clamp(1.45 / down, 0.9, 3.6), r = this.roomAt(p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d, p.y);
     if (!r || this.sim.bizAt(r.lot)?.status !== 'owned') return;
     const u = Math.round(r.u * 5) / 5, v = Math.round(r.v * 5) / 5;
-    this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot: this.turn, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, this.turn);
+    this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot: this.turn, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, this.turn) && !powerShort(this.sim, r.lot, h.furn);
   }
 
   // ---------- frame ----------
@@ -325,10 +346,11 @@ export class Game {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
+    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
-    if (this.wanted && (this.unseen += this.crowd.searching ? dt : dt * 0.7) > patience(this)) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
+    const zone = this.searchZone(), clear = !!zone && dist2(zone.x, zone.z, this.player.x, this.player.z) > zone.r * zone.r;
+    if (this.wanted && (this.unseen += clear ? dt * 1.8 : this.crowd.searching ? dt : dt * 0.7) > patience(this)) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
     if (this.waypoint && dist2(this.waypoint.x, this.waypoint.z, p.x, p.z) < 25) this.waypoint = null;
     for (const m of this.sim.feed.splice(0)) this.hooks.toast(m.text, m.tone);
   }
@@ -342,7 +364,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage } : null;
     return this.sim.snapshot();
   }
 }

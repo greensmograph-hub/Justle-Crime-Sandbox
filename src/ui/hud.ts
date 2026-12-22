@@ -1,7 +1,8 @@
+import { powerShort } from '../sim/power';
 import { clamp } from '../core/rng';
 import type { Game } from '../game/game';
 import { ITEMS, ITEM_KEYS } from '../sim/data';
-import { GOALS, money } from '../sim/sim';
+import { money } from '../sim/sim';
 import { lotOf } from '../world/city';
 import { icon, type Icon } from './icons';
 import { SCREENS } from './features';
@@ -22,7 +23,7 @@ export class Hud {
     this.set('clock', `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, ${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`);
     this.set('place', `${c.name}, ${g.city.districts[c.district].name}`); this.set('turf', f === 0 ? 'Your corner' : f < 0 ? 'Open turf' : `${g.sim.factionName(f)} turf`); this.tone('turf', sideTone(f));
     this.set('dirty', money(s.dirty)); this.set('bank', `${money(s.bank)} in the bank`);
-    const goal = GOALS[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
+    const goal = g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${clamp(s.health, 0, 100)}%`; this.tone('health', s.health > 60 ? 'cash' : s.health > 30 ? 'bank' : 'bad');
     const self = me(g.sim), worn = fatigue(g.sim), look = rank(g.sim); ($('energy').firstElementChild as HTMLElement).style.width = `${self.energy}%`; this.tone('energy', ['you', 'goal', 'bad'][worn]);
     this.set('tired', ['Energy', 'Tired', 'Worn out'][worn]); this.set('style', `${style(g.sim)} · ${look.name}`); this.tone('style', look.gain > 1 ? 'cash' : look.gain < 1 ? 'bad' : 'plain');
@@ -32,7 +33,7 @@ export class Hud {
     const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (arms.bat ? cell('bat', '<small>2</small>', 'Bat', g.weapon === 1) : '') + (arms.pistol ? cell('pistol', `<small>3</small><b>${arms.ammo}</b>`, 'Pistol', g.weapon === 2) : '')
       + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, ITEMS[k].name, false, ITEMS[k].illegal)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
     if (slots !== this.slots) $('slots').innerHTML = this.slots = slots;
-    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : '');
+    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}${s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     this.tone('law', g.cuffing > 0.1 || g.wanted ? 'bad' : 'goal');
     const notes = SCREENS.flatMap(f => f.hud?.(g) ?? []).map(n => `<span class="${n.tone ?? 'plain'}">${n.text.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join(''); if (notes !== this.notes) $('notes').innerHTML = this.notes = notes;
@@ -42,7 +43,7 @@ export class Hud {
     document.body.classList.toggle('at-wheel', !!g.driving && !g.drone.on);
     const key = (k: string, t: string) => `<kbd>${k}</kbd>${t.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}`;
     const t = g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', 'Get out') : '')
-      : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
+      : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : powerShort(g.sim, g.ghost.lot, g.ghost.kind) ? 'Not enough power here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
     if ($('prompt').innerHTML !== html) $('prompt').innerHTML = html;
   }
 }

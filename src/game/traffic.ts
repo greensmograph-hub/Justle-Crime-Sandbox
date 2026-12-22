@@ -2,16 +2,17 @@ import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
 import { KINDS, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
+import { joltCargo } from './cargo';
 import type { Game } from './game';
 import type { Ride } from '../sim/needs';
 
 export interface Car extends Motion {
-  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
-  /** Running without its key. */ stolen: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
+  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
+  /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
   /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
-export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean }
+export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number }
 export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
 const LANE = 2, PUFFS = 60, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
@@ -29,7 +30,9 @@ export class Traffic {
       let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
-    for (let i = 0; i < 22; i++) {
+    // 22 drivers in a city of 7 by 7 blocks, and the same crowding at other sizes.
+    const drivers = Math.round((22 * (g.city.roadX.length - 1) * (g.city.roadZ.length - 1)) / 49);
+    for (let i = 0; i < drivers; i++) {
       const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
       Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
       this.choose(c);
@@ -38,7 +41,7 @@ export class Traffic {
       this.cars.push(c);
     }
     const own = g.sim.state.x.needs.ride; if (own) this.mine(own, own);
-    const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0 }));
+    const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen }));
   }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
@@ -75,6 +78,7 @@ export class Traffic {
       if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; const d = Math.sqrt(dist2(c.x, c.z, p.x, p.z)); if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8) && d < 60) this.g.sfx('horn', 1 - d / 62); }
       if (c.mode === 'player') continue;
       if (c.knocked) { this.slide(c, dt); continue; }
+      if (c.mode === 'route') { this.follow(c, dt); continue; }
       if (c.mode !== 'traffic') continue;
       // Leg 1 runs down the block to the stop line; leg 0 crosses the junction into the next lane.
       const A = city.corners[c.from], B = city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
@@ -97,6 +101,26 @@ export class Traffic {
     }
     for (const q of this.puffs) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
     if (this.puffs.length && this.puffs[0].age > this.puffs[0].life) this.puffs = this.puffs.filter(q => q.age < q.life);
+  }
+  /** Somebody drives this car along the streets through these points, and parks at the last one. */
+  send(c: Car, path: { x: number; z: number }[]) { c.mode = 'route'; c.path = path.slice(); c.stuck = 0; c.knocked = false; swing(c, () => true, false); }
+  private follow(c: Car, dt: number) {
+    const path = c.path!, p = this.g.player;
+    while (path.length > 1 && dist2(c.x, c.z, path[0].x, path[0].z) < 6) path.shift();
+    const dx = path[0].x - c.x, dz = path[0].z - c.z, d = Math.hypot(dx, dz);
+    if (path.length === 1 && d < 0.4) { c.mode = 'parked'; c.path = undefined; c.speed = c.vx = c.vz = c.spin = c.steer = 0; c.braking = false; return; }
+    let left = d; for (let i = 1; i < path.length; i++) left += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    // Quick down the street, slow into a corner and gently to a stop.
+    let want = Math.min(12, 1 + Math.sqrt(8 * left), path.length > 1 && d < 10 ? 5 : 12);
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), s = SPECS[c.kind];
+    const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 6 && Math.abs(rx * fz - rz * fx) < half; };
+    if (blocked(p.x, p.z, 1.4) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.4))) want = 0;
+    c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 3) want = 3; // they don't wait long
+    const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 6), m = Math.min(d, c.speed * dt);
+    c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.8)); c.braking = want < was - 0.5;
+    c.yaw += turn; c.spin = turn / Math.max(dt, 1e-3);
+    c.vx = (dx / (d || 1)) * c.speed; c.vz = (dz / (d || 1)) * c.speed; c.x += (dx / (d || 1)) * m; c.z += (dz / (d || 1)) * m; c.y = groundHeight(this.g.city, c.x, c.z);
+    c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
   }
   /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
   hinges(dt: number) {
@@ -153,6 +177,7 @@ export class Traffic {
       c.dent = 0.35; g.sfx('crash', clamp(hit / 13, 0.25, 1)); c.damage = Math.min(1, c.damage + (hit - 3.5) * 0.013 / s.mass);
       for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
       if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
+      joltCargo(g, c, hit);
       if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     this.trail(c, dt); this.runOver(c);
@@ -171,6 +196,8 @@ export class Traffic {
     if (this.puffs.length >= PUFFS) this.puffs.shift();
     this.puffs.push({ x: x + r() * 0.3, y, z: z + r() * 0.3, vx: r() * 0.9, vy: 0.5 + Math.random() * 0.6, vz: r() * 0.9, age: 0, life: life * (0.8 + Math.random() * 0.4), dark });
   }
+  /** A thin wisp off something cooking. */
+  wisp(x: number, y: number, z: number) { this.puff(x, y, z, false, 1.6); const q = this.puffs[this.puffs.length - 1]; q.size = 0.3; q.vx *= 0.15; q.vz *= 0.15; q.vy *= 0.6; }
   /** Tyre smoke, black lines on the road, and steam from a wrecked engine. */
   private trail(c: Car, dt: number) {
     const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), half = s.wide / 2 - 0.15; this.puffAt -= dt;

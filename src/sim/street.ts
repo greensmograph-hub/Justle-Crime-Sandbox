@@ -3,7 +3,9 @@ import { planOf } from '../world/interior';
 import { lotOf } from '../world/city';
 import type { BizKind } from '../world/city';
 import type { Feature } from './features';
-import { arrestTerms, charm } from './needs';
+import { arrestTerms, charm, jewelryPrice } from './needs';
+import { ITEMS, type Item } from './data';
+import { isStraight } from './straight';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /** Pickpocketing and mugging: what people carry on them, what it is worth, and how they take it. Plain functions over the Sim's state. */
@@ -108,11 +110,19 @@ export function keep(sim: Sim, t: Thing, from: Person | null): Result {
   const s = sim.state, { loot, picked } = mine(sim), spec = FINDS[t.kind]; if (from) picked[from.id] = s.day;
   s.dirty += t.cash; bump(sim, 'lifted');
   if (t.kind === 'bills' || t.kind === 'coins') return ok(`${spec.name}, ${cash(t.cash)}`);
+  // Jewelry is a thing of its own: it can be worn, stashed or sold.
+  if (t.kind === 'ring' || t.kind === 'necklace' || t.kind === 'watch') { s.bag[`j_${t.kind}`]++; return ok(`${spec.name}`); }
   const inside = t.cash ? ` with ${cash(t.cash)} in it` : '';
   if (!spec.value && !spec.heal && t.kind !== 'keys') return ok(`${spec.name}. Not worth keeping`);
   if (loot.length >= LOOT_ROOM) return ok(`${spec.name}${inside}. You can't carry any more, so you let it go`);
   loot.push({ kind: t.kind, from: from?.id ?? -1, ...(t.place !== undefined ? { place: t.place } : {}) });
   return ok(`${spec.name}${inside}${t.place !== undefined ? ` for ${sim.lotName(t.place)}` : ''}`);
+}
+/** Sells one piece of jewelry out of the pockets. */
+export function sellJewelry(sim: Sim, b: Biz, item: Item): Result {
+  const pay = jewelryPrice(sim, b, item); if (!pay || sim.state.bag[item] < 1) return no('Nothing they want.');
+  if (isStraight(sim, b) && ['j_ring', 'j_necklace', 'j_watch'].includes(item)) return no("They won't buy without knowing where it came from.");
+  sim.state.bag[item]--; sim.state.dirty += pay; bump(sim, 'earned', pay); return ok(`${ITEMS[item].name} for ${cash(pay)}.`);
 }
 /** Eat, chew or swallow one of these. */
 export function consume(sim: Sim, kind: Find): Result {
@@ -132,7 +142,7 @@ export const hasKey = (sim: Sim, place: number) => mine(sim).loot.find(l => l.pl
 
 /** What a shop would pay for the stolen things it takes. */
 export function pawnQuote(sim: Sim, b: Biz) {
-  const t = TAKES[sim.kind(b)], things = t ? mine(sim).loot.filter(l => FINDS[l.kind].value && (!t.only || t.only.includes(l.kind))) : [];
+  const t = isStraight(sim, b) ? undefined : TAKES[sim.kind(b)], things = t ? mine(sim).loot.filter(l => FINDS[l.kind].value && (!t.only || t.only.includes(l.kind))) : [];
   return { takes: !!t, n: things.length, pay: Math.round(things.reduce((a, l) => a + FINDS[l.kind].value * t!.pay, 0)) };
 }
 export function pawn(sim: Sim, b: Biz): Result {

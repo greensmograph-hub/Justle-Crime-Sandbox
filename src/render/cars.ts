@@ -53,7 +53,7 @@ export class CarView {
       this.lamps(c, B, night, t.clock, true, alert);
     }
     for (const q of t.marks) { if (!q || (q.x - eye.x) ** 2 + (q.z - eye.z) ** 2 > 4900) continue; const a = 0.5 * Math.min(1, (40 - (t.clock - q.t)) / 15); if (a > 0) sprites.add(M.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(0.19, q.len, 1)), 0x080808, a, 0); }
-    for (const q of t.puffs) { const k = q.age / q.life, r = 0.35 + k * 1.5; sprites.add(M.copy(T.extractRotation(camera.matrixWorld)).setPosition(q.x, q.y + r * 0.3, q.z).multiply(T.makeScale(r, r, 1)), q.dark ? 0x4a4a4c : 0xdedede, 0.42 * (1 - k) * Math.min(1, k * 8), 1, true); }
+    for (const q of t.puffs) { const k = q.age / q.life, r = (0.35 + k * 1.5) * (q.size ?? 1); sprites.add(M.copy(T.extractRotation(camera.matrixWorld)).setPosition(q.x, q.y + r * 0.3, q.z).multiply(T.makeScale(r, r, 1)), q.dark ? 0x4a4a4c : 0xdedede, 0.42 * (1 - k) * Math.min(1, k * 8), 1, true); }
     sprites.end();
     for (let i = Math.min(this.used, this.shown); i < Math.max(this.used, this.shown); i++) this.batch.setVisibleAt(i, i < this.used);
     this.shown = this.used; this.batch.visible = this.used > 0;

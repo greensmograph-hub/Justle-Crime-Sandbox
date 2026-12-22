@@ -1,0 +1,250 @@
+/** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
+import { Rng, clamp, wrapAngle } from '../core/rng';
+import { dexterity } from '../sim/needs';
+import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit } from '../sim/burglary';
+import { FINDS, keep } from '../sim/street';
+import type { Biz } from '../sim/sim';
+import { KeypadView } from '../ui/keypad';
+import { lotFrame, lotOf } from '../world/city';
+import { placeY, planOf, type Room } from '../world/interior';
+import type { Actor } from './actors';
+import type { Play } from './features';
+import type { Game } from './game';
+import { KeypadRules } from './keypad';
+
+export const ENTRY_DELAY = 60, SWEEP = 0.85, CONE = 0.4, SEE = 9, PERIOD = 7, SPOT = 2.5;
+/** Beam heights above the floor: one to jump over, one to crouch under. */
+export const LOW_BEAM = 0.35, HIGH_BEAM = 1.35;
+/** How long the police take to reach a shop whose alarm has gone, and how far off the player has to be by then to have got away. */
+export const CALL = 45;
+const GRACE = 8, GONE = 40;
+
+export interface Camera { x: number; y: number; z: number; /** The middle of its sweep. */ yaw: number }
+export interface Beam { x0: number; z0: number; x1: number; z1: number; y: number; /** Where it runs, in the lot's v. */ v: number; high: boolean }
+export interface System { biz: Biz; tier: Tier; floor: number; room: Room; camera: Camera | null; keypad: { x: number; y: number; z: number } | null; beams: Beam[] }
+
+/** Where a business keeps its devices. Null when it has nothing but a lock. */
+export function systemOf(g: Game, b: Biz): System | null {
+  const tier = securityOf(g.city, b.lot), l = g.city.lots[lotOf(b.lot)], kind = g.sim.kind(b); if (!tier || kind === 'bank' || kind === 'home') return null;
+  const room = planOf(g.city, l.id).levels.find(v => v.n === 0)?.rooms.find(r => r.kind === 'shop'); if (!room) return null;
+  const f = lotFrame(l), floor = placeY(g.city, b.lot), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; };
+  const eye = at(room.u1 - 0.3, room.v1 - 0.3), aim = at(room.u0 + (room.u1 - room.u0) * 0.35, room.v0 + 1);
+  const beam = (v: number, high: boolean): Beam => { const a = at(room.u0, v), c = at(room.u1, v); return { x0: a.x, z0: a.z, x1: c.x, z1: c.z, y: floor + (high ? HIGH_BEAM : LOW_BEAM), v, high }; };
+  const deep = room.v1 - room.v0;
+  return {
+    biz: b, tier, floor, room,
+    camera: { x: eye.x, y: floor + 2.35, z: eye.z, yaw: Math.atan2(-(aim.x - eye.x), -(aim.z - eye.z)) },
+    keypad: tier >= 2 ? { ...at(room.u0 + 0.5, room.v1 - 0.08), y: floor + 1.35 } : null,
+    beams: tier >= 3 ? [beam(room.v0 + 1.5, false), beam(room.v0 + Math.max(2.5, deep - 3.6), true)] : [],
+  };
+}
+/** Whether the devices are watching: after hours, in somebody else's business, and not switched off. */
+export const armed = (g: Game, b: Biz) => b.status !== 'shut' && b.faction !== 0 && g.sim.afterHours(b) && !isQuiet(g.sim, b.lot);
+export const cameraYaw = (c: Camera, t: number, lot: number) => c.yaw + Math.sin(((t + lot) / PERIOD) * Math.PI * 2) * SWEEP;
+
+interface Live {
+  t: number; /** The business the player is in. */ lot: number; /** Seconds before the keypad gives up waiting, or null. */ delay: number | null;
+  seen: number; grace: number; wasOpen: boolean; beep: number; /** Police on their way. */ call: number | null; /** Where they are headed. */ at: { x: number; z: number }; ring: number; lamp: number; loose: Loose[]; shelves: Shelf[];
+  /** People sent home from a closed business, who come back when it opens. */ home: { a: Actor; floor: object }[];
+}
+const games = new WeakMap<Game, Live>();
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { t: 0, lot: -1, delay: null, seen: 0, grace: 0, wasOpen: false, beep: 0, call: null, at: { x: 0, z: 0 }, ring: 0, lamp: 0, loose: [], shelves: [], home: [] }); return s; };
+export const clockOf = (g: Game) => live(g).t;
+export const delayOf = (g: Game) => live(g).delay;
+
+/** The shop or stockroom the player is standing in, if it belongs to a business. */
+function inside(g: Game): Biz | null {
+  const p = g.player, r = g.roomAt(p.x, p.z, p.y); if (!r || (r.kind !== 'shop' && r.kind !== 'stock')) return null;
+  return g.sim.bizAt(r.lot) ?? null;
+}
+/** Whether a camera has a clear sight of the player right now. Crouching behind the counter hides you. */
+export function onCamera(g: Game, sys: System): boolean {
+  const c = sys.camera, p = g.player; if (!c) return false;
+  const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > SEE || Math.abs(p.y - sys.floor) > 1.6) return false;
+  if (Math.abs(wrapAngle(Math.atan2(-dx, -dz) - cameraYaw(c, live(g).t, sys.biz.lot))) > CONE) return false;
+  return d < 0.8 || g.walls.clear(c.x, c.z, p.x, p.z, p.y - (g.body.crouched ? 0.65 : 0));
+}
+/** Which beam the player's body is breaking, if any. */
+export function crossing(g: Game, sys: System): Beam | null {
+  const p = g.player, f = lotFrame(g.city.lots[lotOf(sys.biz.lot)]), [ox, oz] = f.at(0, 0), v = (p.x - ox) * f.nx + (p.z - oz) * f.nz;
+  const feet = p.y - sys.floor, head = feet + (g.body.crouched ? 1.15 : 1.7);
+  return sys.beams.find(b => Math.abs(v - b.v) < 0.22 && feet < b.y - sys.floor && head > b.y - sys.floor) ?? null;
+}
+
+function alarm(g: Game, sys: System, why: string) {
+  const s = live(g), b = sys.biz; s.delay = null; s.call = CALL; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
+  if (g.mini?.game instanceof KeypadView) g.endMini('quit');
+  g.sfx('horn'); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${CALL} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
+}
+
+function watch(g: Game, dt: number) {
+  const s = live(g), b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
+  if (s.ring > 0 && (s.ring -= dt) > 0 && Math.floor(s.ring) !== Math.floor(s.ring + dt) && Math.floor(s.ring) % 2 === 0) g.sfx('horn', 0.5);
+  if (s.call !== null && (s.call -= dt) <= 0) {
+    s.call = null;
+    if (Math.hypot(g.player.x - s.at.x, g.player.z - s.at.z) > GONE) g.hooks.toast('The police reached the shop after you had gone', 'good'); else g.setWanted(2);
+  }
+  const lot = b?.lot ?? -1;
+  if (lot !== s.lot) { s.lot = lot; s.delay = null; s.seen = 0; s.grace = 0; s.wasOpen = !!b && !g.sim.afterHours(b); }
+  // Somebody still in the shop at closing time gets a moment to leave.
+  if (b && s.wasOpen && g.sim.afterHours(b) && b.faction !== 0) { s.wasOpen = false; s.grace = GRACE; g.hooks.toast('Closing time. The place is being locked up', 'info'); }
+  if (!sys) { s.delay = null; s.seen = 0; return; }
+  if (s.grace > 0) { s.grace -= dt; return; }
+  if (sys.keypad) {
+    if (s.delay === null) { s.delay = ENTRY_DELAY; g.hooks.toast(`The alarm keypad is beeping. ${ENTRY_DELAY} seconds`, 'bad'); }
+    if ((s.beep -= dt) <= 0) { s.beep = s.delay < 8 ? 0.5 : 1; g.sfx('tick'); }
+    if ((s.delay -= dt) <= 0) { alarm(g, sys, 'Too slow.'); return; }
+  }
+  if (crossing(g, sys)) { alarm(g, sys, 'You broke a beam.'); return; }
+  // Somebody busy at the keypad gets to finish: the camera is what they are switching off.
+  if (g.mini?.game instanceof KeypadView) return;
+  if (onCamera(g, sys)) {
+    if (!s.seen) { g.sfx('tick'); g.hooks.toast('The camera is on you', 'bad'); }
+    if ((s.seen += dt) >= SPOT) { const p = ownerOf(g.sim, sys.biz.lot); if (p) g.sim.feel(p, -10, 'Their camera caught you inside'); alarm(g, sys, 'The camera saw you.'); }
+  } else s.seen = Math.max(0, s.seen - dt);
+}
+
+function disarm(g: Game, sys: System) {
+  const b = sys.biz, pad = new KeypadRules(sys.tier >= 3 ? 4 : 5);
+  if (dexterity(g.sim) < 1) g.hooks.toast('Your hands are shaking', 'info');
+  g.startMini(new KeypadView(pad, () => live(g).delay, n => g.sfx(n)), o => {
+    if (o === 'won') { live(g).delay = null; hush(g.sim, b.lot, g.sim.kind(b)); g.hooks.toast('Disarmed. The cameras and beams are off until opening time', 'good'); }
+    else if (o === 'lost') alarm(g, sys, 'Wrong code.');
+  });
+}
+
+// ---------- loose things ----------
+export interface Loose { x: number; y: number; z: number; place: number; item: Owned }
+/** Where the owned things lie on the floors that are loaded: on a counter or table where there is one, otherwise on the floor. */
+function findLoose(g: Game): Loose[] {
+  const out: Loose[] = [];
+  for (const a of g.interiors.active.values()) for (const n of a.floors.keys()) {
+    const level = a.plan.levels.find(v => v.n === n)!, f = lotFrame(a.plan.lot);
+    for (const place of new Set(level.rooms.map(r => r.place))) {
+      if (place < 0) continue;
+      const rooms = level.rooms.filter(r => r.place === place), main = rooms.find(r => r.kind === 'shop') ?? rooms.reduce((m, r) => ((r.u1 - r.u0) * (r.v1 - r.v0) > (m.u1 - m.u0) * (m.v1 - m.v0) ? r : m));
+      const W = main.u1 - main.u0, D = main.v1 - main.v0, shop = main.kind === 'shop';
+      for (const item of ownedIn(g.sim, place)) {
+        const u = main.u0 + clamp(0.35 + item.u * (W - 0.7), 0.3, W - 0.3);
+        // In a shop most things are on or behind the counter. Try a few places until one is not inside something tall.
+        const wanted = shop && item.v < 0.6 ? D - 2.1 : 0.7 + item.v * (D - 1.4);
+        for (const v of [wanted, D - 2.1, D / 2, 1, D - 0.7]) {
+          const [x, z] = f.at(u, main.v0 + clamp(v, 0.4, D - 0.4)), q = { x, z };
+          if (g.walls.resolve(q, 0.06, level.y + 1.3, 0, 0.5)) continue;
+          out.push({ x, z, y: g.walls.top(x, z, level.y, level.y, 1.25), place, item }); break;
+        }
+      }
+    }
+  }
+  return out;
+}
+export const looseThings = (g: Game) => live(g).loose;
+/** Looks for them again at once, rather than at the next glance. */
+export const lookAround = (g: Game) => { live(g).shelves = findShelves(g); return (live(g).loose = findLoose(g)); };
+
+/** Who sees the player pocket something: somebody looking their way, or a camera. */
+export function witness(g: Game, place: number) {
+  const p = g.player, low = g.body.crouched ? 0.65 : 0;
+  const who = g.crowd.list.find(a => {
+    if (a.mode === 'down' || a.kind === 'goon' || a.kind === 'guard' || Math.abs(a.y - p.y) > 1.5) return false;
+    const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz); if (d > (low ? 6 : 10)) return false;
+    return (d < 0.9 || (dx * -Math.sin(a.yaw) + dz * -Math.cos(a.yaw)) / d > 0.25) && g.walls.clear(a.x, a.z, p.x, p.z, p.y - low);
+  });
+  if (who) return who;
+  const b = g.sim.bizAt(place), sys = b && armed(g, b) ? systemOf(g, b) : null;
+  return sys && onCamera(g, sys) ? 'camera' as const : null;
+}
+export function take(g: Game, q: Loose) {
+  const { sim } = g, owner = ownerOf(sim, q.place), seen = witness(g, q.place), name = FINDS[q.item.thing.kind].name.toLowerCase();
+  markTaken(sim, q.place, q.item.id); const s = live(g); s.loose = s.loose.filter(k => k !== q);
+  g.say(keep(sim, q.item.thing, null)); if (q.item.thing.cash) g.sfx('cash', 0.5);
+  if (seen && owner) sim.feel(owner, -12, `You pocketed their ${name}`);
+  report(g, seen);
+}
+/** What follows from taking something, depending on who saw it. */
+function report(g: Game, seen: ReturnType<typeof witness>) {
+  const district = g.corner().district;
+  if (!seen) { g.sim.crime(district, 0.5); return false; }
+  g.hooks.toast(seen === 'camera' ? 'The camera saw you take it' : '"Hey! That\'s not yours!"', 'bad');
+  g.sim.crime(district, 5); g.setWanted(1); return true;
+}
+
+// ---------- shelves ----------
+export interface Shelf { x: number; y: number; z: number; place: number; index: number }
+const MOST_SHELVES = 7, APART = 1.1;
+const found = new WeakMap<object, Shelf[]>();
+/** The tops of the shop's own fittings that can be reached from the floor: that is where its goods are set out. */
+function shelvesOn(g: Game, floor: object, lot: number): Shelf[] {
+  let out = found.get(floor); if (out) return out;
+  found.set(floor, out = []);
+  const b = g.sim.state.biz.find(k => lotOf(k.lot) === lot), l = g.city.lots[lot]; if (!b) return out;
+  const level = planOf(g.city, lot).levels.find(v => v.n === 0)!, room = level.rooms.find(r => r.kind === 'shop' && r.place === b.lot); if (!room) return out;
+  const f = lotFrame(l), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; }, y = level.y;
+  const open = (x: number, z: number) => !g.walls.resolve({ x, z }, 0.2, y, 0.3, 1.7);
+  const spots: Shelf[] = [];
+  for (let v = room.v0 + 0.7; v < room.v1 - 1.5; v += 0.3) for (let u = room.u0 + 0.25; u < room.u1 - 0.2; u += 0.3) {
+    const q = at(u, v), top = g.walls.top(q.x, q.z, y, y, 1.75); if (top - y < 0.4) continue;
+    // Somewhere to stand next to it.
+    if ([[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([du, dv]) => { const p = at(clamp(u + du, room.u0 + 0.25, room.u1 - 0.25), clamp(v + dv, room.v0 + 0.25, room.v1 - 0.25)); return open(p.x, p.z); }))
+      spots.push({ x: q.x, y: top, z: q.z, place: b.lot, index: 0 });
+  }
+  for (const s of new Rng(b.lot + 1).shuffle(spots)) if (out.length < MOST_SHELVES && out.every(o => Math.hypot(o.x - s.x, o.z - s.z) > APART)) out.push({ ...s, index: out.length });
+  return out;
+}
+function findShelves(g: Game): Shelf[] {
+  const out: Shelf[] = [];
+  for (const a of g.interiors.active.values()) { const floor = a.floors.get(0); if (floor) out.push(...shelvesOn(g, floor, a.plan.lot.id).filter(s => shelfStock(g.sim, s.place, s.index).length)); }
+  return out;
+}
+export const shelvesNear = (g: Game) => live(g).shelves;
+/** Takes one thing off a shelf. Returns what to say, and whether somebody saw. */
+export function takeWare(g: Game, shelf: Shelf, unit: Unit): { ok: boolean; text: string; seen: boolean } {
+  const owner = ownerOf(g.sim, shelf.place), seen = witness(g, shelf.place), r = pocketWare(g.sim, shelf.place, unit);
+  if (!r.ok) return { ...r, seen: false };
+  g.sfx('tick'); lookAround(g);
+  if (seen && owner) g.sim.feel(owner, -12, 'You took goods off their shelves');
+  return { ...r, seen: report(g, seen) };
+}
+
+// ---------- closed for the night ----------
+/** Whether a place is a business that is not serving anybody: nobody stands about in it, and its lights are off. */
+export const closedPlace = (g: Game, place: number) => { const b = g.sim.bizAt(place); return !!b && b.faction !== 0 && (b.status === 'shut' || g.sim.isClosed(b)); };
+const wasOpen = new WeakSet<Actor>();
+/** Sends the people in closed businesses home, and brings them back at opening time. */
+function hours(g: Game) {
+  const s = live(g), here = inside(g)?.lot ?? -1;
+  const floorOf = (nest: string) => { const [lot, n] = nest.split(':').map(Number); return g.interiors.active.get(lot)?.floors.get(n); };
+  g.crowd.list = g.crowd.list.filter(a => {
+    if (a.kind !== 'resident' || !a.nest || a.place < 0 || a.mode === 'down') return true;
+    if (!closedPlace(g, a.place)) { wasOpen.add(a); return true; }
+    // Nobody vanishes in front of the player at closing time.
+    if (a.place === here && wasOpen.has(a)) return true;
+    const floor = floorOf(a.nest); if (floor) s.home.push({ a, floor }); return false;
+  });
+  s.home = s.home.filter(({ a, floor }) => {
+    if (floorOf(a.nest!) !== floor) return false;
+    if (closedPlace(g, a.place)) return true;
+    g.crowd.list.push(a); return false;
+  });
+}
+
+export const securityPlay: Play = {
+  step(g, dt) {
+    const s = live(g); s.t += dt; watch(g, dt); hours(g);
+    if ((s.lamp -= dt) <= 0) { s.lamp = 0.4; lookAround(g); }
+  },
+  targets(g, near, out) {
+    const p = g.player, s = live(g);
+    for (const q of s.loose) {
+      if (Math.abs(q.y - p.y) > 1.7 || !near(q.x, q.z, 1.9)) continue;
+      out.push({ x: q.x, y: q.y + 0.08, z: q.z, reach: 2.2, label: `Take ${FINDS[q.item.thing.kind].name.toLowerCase()} (${whose(g.sim, q.place)})`, act: () => take(g, q) });
+    }
+    for (const q of s.shelves) {
+      if (Math.abs(q.y - p.y) > 2 || !near(q.x, q.z, 1.9)) continue;
+      out.push({ x: q.x, y: q.y + 0.08, z: q.z, reach: 2.2, label: `Take from the shelf (${whose(g.sim, q.place)})`, act: () => g.hooks.shelf(q) });
+    }
+    const b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
+    if (sys?.keypad && near(sys.keypad.x, sys.keypad.z, 2)) out.push({ ...sys.keypad, label: 'Disarm the alarm', act: () => disarm(g, sys) });
+  },
+  home(g) { games.delete(g); },
+};

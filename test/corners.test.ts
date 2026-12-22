@@ -5,7 +5,7 @@ import { WALL, generateCity, lotFrame, onLot, skeleton, slice, within, type City
 import { slantOf } from '../src/world/facade';
 import { liftOf, planOf, type Level } from '../src/world/interior';
 
-const CITIES = [1, 7920, 23758, 55].map(generateCity), STEP = 0.1, BODY = 0.28;
+const CITIES = [1, 7920, 23758, 55].map(s => generateCity(s)), STEP = 0.1, BODY = 0.28;
 const each = (f: (c: City, l: Lot, at: string) => void) => { for (const c of CITIES) for (const l of c.lots) if (l.slant) f(c, l, `${c.seed}/${l.id} ${l.biz ?? ''}`); };
 
 /** Every spot on a floor that somebody can walk to from the hall, with doors taken as open. */

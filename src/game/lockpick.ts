@@ -2,8 +2,8 @@ import type { Lock } from '../world/interior';
 
 /** How hard each lock is: pins, how fast a pin climbs, and how close to the line it has to be let go. */
 export interface Grade { name: string; pins: number; speed: number; slack: number }
-export const GRADES: Record<'easy' | 'plain' | 'good' | 'vault', Grade> = {
-  easy: { name: 'Cheap padlock', pins: 3, speed: 0.5, slack: 0.075 }, plain: { name: 'Door lock', pins: 4, speed: 0.62, slack: 0.065 }, good: { name: 'Deadbolt', pins: 5, speed: 0.74, slack: 0.058 }, vault: { name: 'Vault lock', pins: 6, speed: 0.86, slack: 0.05 },
+export const GRADES: Record<'easy' | 'plain' | 'good' | 'heavy' | 'high' | 'vault', Grade> = {
+  easy: { name: 'Cheap padlock', pins: 3, speed: 0.5, slack: 0.075 }, plain: { name: 'Door lock', pins: 4, speed: 0.62, slack: 0.065 }, good: { name: 'Deadbolt', pins: 5, speed: 0.74, slack: 0.058 }, heavy: { name: 'Reinforced lock', pins: 6, speed: 0.8, slack: 0.054 }, high: { name: 'High security lock', pins: 7, speed: 0.86, slack: 0.048 }, vault: { name: 'Vault lock', pins: 6, speed: 0.86, slack: 0.05 },
 };
 export const gradeOf = (lock: Lock, unit: string): Grade => GRADES[lock.kind === 'vault' ? 'vault' : lock.kind !== 'unit' ? 'plain' : unit === 'lockup' ? 'easy' : ['loft', 'warehouse', 'penthouse', 'office'].includes(unit) ? 'good' : 'plain'];
 /** The same lock under tired hands: the pins jump faster and there is less room to let go. */

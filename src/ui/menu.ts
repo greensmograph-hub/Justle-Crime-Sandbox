@@ -1,0 +1,146 @@
+import { hashSeed } from '../core/rng';
+import { DEFAULTS, type Level, type Options } from '../sim/options';
+import { cornersToWin, money, turf } from '../sim/sim';
+import { MAPS, type MapKind } from '../world/terrain';
+import { ARRESTS, type ArrestLevel } from '../sim/needs';
+import { generateCity, lotPoint, type City } from '../world/city';
+import { CityMap, mark } from './map';
+
+declare const __VERSION__: string;
+
+/** The title screen, the new game steps and the options. It only builds the page; main.ts starts the games. */
+export interface Prefs { lines: number; sound: boolean }
+const PREFS = 'justle-prefs', LINES = [270, 400, 540, 720];
+export function loadPrefs(): Prefs {
+  try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as Partial<Prefs>; return { lines: LINES.includes(p.lines!) ? p.lines! : 540, sound: p.sound !== false }; } catch { return { lines: 540, sound: true }; }
+}
+export function savePrefs(p: Prefs) { try { localStorage.setItem(PREFS, JSON.stringify(p)); } catch { /* private mode: the choice lasts until the page closes */ } }
+
+export interface MenuHooks {
+  saved: { day: number; cash: number; bank: number; corners: number; total: number } | null;
+  resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ start(seed: string, options: Options, forTour: boolean): void; tour(): void;
+  lines(): number; setLines(n: number): void; sound(): boolean; setSound(on: boolean): void;
+}
+
+interface Choice<T> { value: T; name: string; note: string }
+const SIZES: Choice<number>[] = [{ value: 5, name: 'Small', note: 'A short walk anywhere' }, { value: 7, name: 'Medium', note: 'The usual city' }, { value: 9, name: 'Large', note: 'Bring a car' }];
+const MAP: Choice<MapKind>[] = (Object.keys(MAPS) as MapKind[]).map(value => ({ value, ...MAPS[value] }));
+const CASH: Choice<number>[] = [{ value: 180, name: '$180', note: 'Start from nothing' }, { value: 1000, name: '$1,000', note: 'A head start' }, { value: 5000, name: '$5,000', note: 'Machines on day one' }];
+const BANK: Choice<number>[] = [{ value: 0, name: 'Nothing', note: 'Earn it, then deposit it' }, { value: 2500, name: '$2,500', note: 'Enough for a small unit' }, { value: 10000, name: '$10,000', note: 'Buy businesses early' }];
+const RIVAL: Choice<Level>[] = [{ value: 0, name: 'Quiet', note: 'Gangs start small and raid late' }, { value: 1, name: 'Normal', note: 'Two gangs with five fronts each' }, { value: 2, name: 'Ruthless', note: 'Eight fronts each, raids from day 3' }];
+const LAW: Choice<Level>[] = [{ value: 0, name: 'Relaxed', note: 'Heat builds slowly, fades fast' }, { value: 1, name: 'Normal', note: 'The usual precinct' }, { value: 2, name: 'Strict', note: 'Heat builds fast and lingers' }];
+const DAY: Choice<number>[] = [{ value: 300, name: 'Short', note: '5 minutes a day' }, { value: 480, name: 'Normal', note: '8 minutes a day' }, { value: 720, name: 'Long', note: '12 minutes a day' }];
+const WIN: Choice<number>[] = [{ value: 0.25, name: 'Quarter', note: 'A short game' }, { value: 0.5, name: 'Half', note: 'The usual goal' }, { value: 0.75, name: 'Three quarters', note: 'A long war' }];
+const STEPS = ['City', 'Money', 'Challenge', 'Start'];
+const WORDS = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
+const randomSeed = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
+const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
+
+type Child = Node | string;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Child[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
+function button(text: string, cls: string, key: string, run: () => void) { const b = el('button', cls, text); b.type = 'button'; b.dataset.key = key; b.onclick = run; return b; }
+
+export class MainMenu {
+  private view: 'title' | 'setup' | 'options' | 'help' = 'title'; private step = 0; private options: Options = { ...DEFAULTS }; private seed = randomSeed();
+  private city: { of: string; city: City; map: CityMap } | null = null; private busy = false; private forTour = false;
+  constructor(private root: HTMLElement, private hooks: MenuHooks) {
+    addEventListener('keydown', e => {
+      if (e.code !== 'Escape' || !this.root.offsetParent || this.busy || this.view === 'title') return;
+      if (this.view === 'setup' && this.step > 0) this.go('setup', this.step - 1); else this.go('title');
+    });
+    this.draw();
+  }
+  private go(view: MainMenu['view'], step = 0) { if (view === 'title') this.forTour = false; this.view = view; this.step = step; this.draw(); }
+  /** Opens a part of the menu from outside. */
+  show(view: 'options' | 'setup', forTour = false) { this.forTour = forTour; this.go(view); }
+
+  /** Rebuilt on every choice. The button that had the keyboard keeps it. */
+  private draw() {
+    const had = (document.activeElement as HTMLElement | null)?.dataset.key, scroll = this.root.querySelector('.sheet')?.scrollTop ?? 0;
+    this.root.replaceChildren(...(this.view === 'title' ? this.title() : [this.view === 'setup' ? this.setup() : this.view === 'options' ? this.settings() : this.help()]));
+    const sheet = this.root.querySelector('.sheet'); if (sheet) sheet.scrollTop = scroll;
+    (this.root.querySelector<HTMLElement>(had ? `[data-key="${had}"]` : '[data-first]') ?? this.root.querySelector<HTMLElement>('[data-first]'))?.focus();
+  }
+
+  private title(): Node[] {
+    const s = this.hooks.saved, row = el('div', 'title-row'), add = (text: string, key: string, run: () => void, main = false) => { const b = button(text, main ? 'go' : 'plainbtn', key, run); if (main) b.dataset.first = ''; row.append(b); };
+    if (s) add('Continue', 'continue', () => this.hooks.resume(), true);
+    add('New game', 'new', () => this.go('setup'), !s);
+    add('Options', 'options', () => this.go('options'));
+    add('How to play', 'help', () => this.go('help'));
+    add('Test tour', 'tour', () => this.hooks.tour());
+    // Only the desktop app can close itself. A browser tab is closed by its owner.
+    if (navigator.userAgent.includes('Electron')) add('Quit', 'quit', () => window.close());
+    const version = el('p', 'version', `Version ${__VERSION__}`);
+    return s ? [row, el('p', 'saved', `Saved game: day ${s.day}, ${money(s.cash)} cash, ${money(s.bank)} banked, ${s.corners} of ${s.total} corners.`), version] : [row, version];
+  }
+
+  private sheet(title: string, ...kids: Child[]) { return el('section', 'sheet', el('h2', 'ui-title', title), ...kids); }
+  private field<T>(key: string, title: string, choices: Choice<T>[], now: T, pick: (v: T) => void) {
+    const row = el('div', 'choices'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', title);
+    choices.forEach((c, i) => {
+      const b = button('', '', `${key}${i}`, () => { pick(c.value); this.draw(); }); b.append(el('b', '', c.name), el('small', '', c.note));
+      b.setAttribute('aria-pressed', String(c.value === now)); row.append(b);
+    });
+    return el('div', 'field', el('h3', '', title), row);
+  }
+
+  private setup() {
+    const o = this.options, list = el('ol', 'steps', ...STEPS.map((s, i) => { const li = el('li', '', `${i + 1}. ${s}`); if (i === this.step) li.setAttribute('aria-current', 'step'); return li; }));
+    const body = [() => this.cityStep(), () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
+      () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
+        this.field('win', 'Turf needed to win', WIN.map(w => ({ ...w, note: `${cornersToWin(turf(this.preview().city), w.value)} corners` })), o.win, v => { o.win = v; })),
+      () => this.review()][this.step]();
+    const last = this.step === STEPS.length - 1, back = button('Back', 'plainbtn', 'back', () => (this.step ? this.go('setup', this.step - 1) : this.go('title')));
+    const next = button(this.busy ? 'Building the city' : last ? 'Start game' : 'Next', 'go', 'next', () => (last ? this.begin() : this.go('setup', this.step + 1)));
+    next.dataset.first = ''; next.disabled = this.busy;
+    return this.sheet('New game', list, body, el('footer', '', back, next));
+  }
+
+  private preview() {
+    const of = `${this.seed}/${this.options.size}/${this.options.map}`;
+    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), this.options.size, this.options.map); this.city = { of, city, map: new CityMap(city) }; }
+    return this.city;
+  }
+  private cityStep() {
+    const input = el('input'); input.id = 'seed'; input.maxLength = 24; input.autocomplete = 'off'; input.spellcheck = false; input.value = this.seed; input.dataset.key = 'seed'; input.setAttribute('aria-label', 'City seed');
+    const figure = el('figure'), paint = () => {
+      const { city, map } = this.preview(), cv = el('canvas'), side = Math.max(map.base.width, map.base.height);
+      cv.width = cv.height = side;
+      const g = cv.getContext('2d')!, dx = (side - map.base.width) / 2, dy = (side - map.base.height) / 2, home = city.lots[city.home], p = lotPoint(home, 3), [x, y] = map.px(p.x, p.z);
+      g.fillStyle = '#0c2f4d'; g.fillRect(0, 0, side, side); g.drawImage(map.base, dx, dy); mark(g, 'yours', x + dx, y + dy, side / 45);
+      figure.replaceChildren(cv, el('figcaption', '', `${turf(city)} corners, ${city.lots.filter(l => l.biz && l.biz !== 'home').length} businesses. The square is your place.`));
+    };
+    // The map redraws on leaving the box, not on every letter, so typing keeps the cursor.
+    input.onchange = () => { this.seed = input.value.trim() || randomSeed(); input.value = this.seed; paint(); };
+    paint();
+    const reroll = button('New seed', 'plainbtn', 'reroll', () => { this.seed = randomSeed(); this.draw(); });
+    return el('div', 'split', el('div', '', this.field('map', 'Map', MAP, this.options.map, v => { this.options.map = v; }), this.field('size', 'City size', SIZES, this.options.size, v => { this.options.size = v; }),
+      el('div', 'field', el('h3', '', 'City seed'), el('div', 'seedrow', input, reroll), el('p', '', 'The same map, size and seed always build the same city.'))), figure);
+  }
+
+  private review() {
+    const o = this.options, name = <T>(c: Choice<T>[], v: T) => c.find(x => x.value === v)!.name, list = el('dl', 'summary'), corners = turf(this.preview().city);
+    for (const [k, v] of [['City', `${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['Cash', name(CASH, o.cash)], ['Bank', name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
+      ['To win', `Hold ${cornersToWin(corners, o.win)} of ${corners} corners`]]) list.append(el('dt', '', k), el('dd', '', v));
+    const s = this.hooks.saved;
+    return el('div', '', list, ...(this.forTour ? [el('p', 'warn', 'A test tour game. Your saved game is not touched.')] : s ? [el('p', 'warn', `Starting replaces your saved game on day ${s.day}.`)] : []));
+  }
+  private begin() {
+    this.busy = true; this.draw();
+    // A moment for the button to say so before the city is built.
+    setTimeout(() => { this.hooks.start(this.seed.trim() || 'justle', { ...this.options }, this.forTour); this.busy = false; }, 30);
+  }
+
+  private back() { const b = button('Back', 'go', 'back', () => this.go('title')); b.dataset.first = ''; return el('footer', '', b); }
+  private settings() {
+    return this.sheet('Options', el('div', 'field'),
+      this.field('lines', 'Picture', LINES.map(n => ({ value: n, name: `${n} lines`, note: n === 540 ? 'The usual picture' : n < 540 ? 'Chunkier and faster' : 'Sharper' })), this.hooks.lines(), v => this.hooks.setLines(v)),
+      this.field('sound', 'Sound', [{ value: true, name: 'On', note: 'Effects and radio' }, { value: false, name: 'Off', note: 'Silent' }], this.hooks.sound(), v => this.hooks.setSound(v)),
+      this.back());
+  }
+  private help() {
+    return this.sheet('How to play', el('p', '', 'Grow, make and sell. Win people over, take corners, and keep the police and two rival gangs off your back. The goal on screen shows what to do next.'),
+      el('ul', 'keys', ...KEYS.map(([k, t]) => el('li', '', el('kbd', '', k), t))), this.back());
+  }
+}

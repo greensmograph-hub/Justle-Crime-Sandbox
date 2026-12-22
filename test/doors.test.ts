@@ -5,7 +5,7 @@ import { generateCity, shopSpan, type Lot } from '../src/world/city';
 import { shopDoor } from '../src/world/fixtures';
 import { lockOn, planOf, wayThrough } from '../src/world/interior';
 
-const CITIES = [1, 7920, 23758].map(generateCity);
+const CITIES = [1, 7920, 23758].map(s => generateCity(s));
 describe('shop fronts', () => {
   it('stay under 400 triangles, fit the building and leave only the doorway open', () => {
     const bad: string[] = []; let panes = 0;

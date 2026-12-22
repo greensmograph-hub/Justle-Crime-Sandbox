@@ -1,3 +1,5 @@
+import { openShelf } from './ui/shelf';
+import { SecurityView } from './render/security';
 import * as THREE from 'three';
 import './style.css';
 import { RADIO_STATIONS, createAudio } from './audio';
@@ -19,16 +21,23 @@ import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
 import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
-import { ARRESTS, dexterity, me, piece, type Self, type ArrestLevel } from './sim/needs';
-import { Sim, type State } from './sim/sim';
+import { dexterity, me, piece, type Self } from './sim/needs';
+import { Sim, turf, type State } from './sim/sim';
+import type { Check } from './tour/checks';
+import { setScene, tourSim } from './tour/run';
+import { saveSlot, TOUR_SAVE } from './tour/store';
+import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
+import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
 import { Screens } from './ui/screens';
 import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const SAVE = 'justle-save-4', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
+/** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
+let touring = false;
+const store = { get: (key = saveSlot(touring)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -40,13 +49,14 @@ const VIEW = 150;
 class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
-  private crates = new CrateView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
-      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
+      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)),
+      shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
@@ -55,12 +65,12 @@ class Session {
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); } });
-    this.screens.toggleSound = () => { audio.muted = !audio.muted; };
+    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); } });
+    this.screens.toggleSound = () => { audio.muted = !audio.muted; keepPrefs(); };
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -90,7 +100,7 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
-    this.crates.update(s.crates);
+    this.crates.update(s.crates); this.security.update(g);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
@@ -113,23 +123,33 @@ function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
 let session: Session, playing = false, last = performance.now(), menuT = 0, free = false;
 
 function grab() { held.clear(); if (!playing || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
+function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
 function begin(sim: Sim | null) {
   if (sim) {
-    session.dispose(); session = new Session(sim);
+    session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
     const cousin = sim.state.biz.find(b => b.owner >= 0 && sim.state.people[b.owner].met)!;
     session.screens.mark(cousin.lot); toast(`Your cousin ${sim.state.people[cousin.owner].first} runs ${sim.lotName(cousin.lot)}. It's marked on your map.`);
   }
-  playing = true; $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save();
+  enter();
 }
+function enter() { playing = true; $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
+/** Throws the street away and builds another, for the tour. */
+function swap(sim: Sim) {
+  touring = true;
+  session.game.endMini('quit'); session.panel.close(); held.clear(); $('toasts').replaceChildren();
+  session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
+}
+function jump(c: Check) { swap(tourSim(c.go!)); setScene(session.game, c.go!); enter(); }
+function resumeTour() { const t = store.get(TOUR_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
 
 addEventListener('resize', resize);
 document.addEventListener('pointerlockchange', () => { $('lock').hidden = document.pointerLockElement === canvas || !playing; });
 document.addEventListener('pointerlockerror', () => { free = true; });
 addEventListener('mousemove', e => {
   // If the browser refuses to capture the mouse, holding the button and dragging still works.
-  if (!playing || session.panel.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons))) return;
+  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons))) return;
   if (session.game.mini) { session.game.mini.game.move(e.movementX, e.movementY); return; }
   const o = session.game.drone.on ? session.game.drone : session.game.player;
   o.yaw -= clamp(e.movementX, -200, 200) * 0.0023; o.pitch = clamp(o.pitch - clamp(e.movementY, -200, 200) * 0.0023, -1.5, 1.5);
@@ -141,7 +161,7 @@ canvas.addEventListener('mousedown', e => {
   if (e.button === 0) { if (session.game.mini) session.game.mini.game.key('Mouse0', true); else session.game.attack(); }
 });
 addEventListener('keydown', e => {
-  if (!playing) return;
+  if (tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat) return;
@@ -164,31 +184,33 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen) session.step(dt); else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !tour.isOpen) session.step(dt); else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
 
 let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
-const words = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
-const reroll = () => { $<HTMLInputElement>('seed').value = `${words[Math.floor(Math.random() * words.length)]}-${Math.floor(Math.random() * 900 + 100)}`; };
-reroll();
-session = new Session(saved ? new Sim(saved) : new Sim(hashSeed($<HTMLInputElement>('seed').value)));
-$('continue').hidden = !saved;
-$('continue').onclick = () => begin(null);
-// The new game wizard: a city, and how hard an arrest hits.
-for (const [k, a] of Object.entries(ARRESTS)) {
-  const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b'), n = document.createElement('small');
-  i.type = 'radio'; i.name = 'arrest'; i.value = k; i.checked = k === 'medium'; b.textContent = a.name; n.textContent = `${a.note} Held for ${a.hours} hours.`; t.append(b, n); l.append(i, t); $('arrests').append(l);
-}
-const wizard = (open: boolean) => { $('setup').hidden = !open; $('menu').classList.toggle('setting', open); $('overwrite').hidden = !saved; $(open ? 'begin' : 'new').focus(); };
-$('new').onclick = () => wizard(true); $('back').onclick = () => wizard(false); $('reroll').onclick = reroll;
-addEventListener('keydown', e => { if (!playing && e.code === 'Escape' && !$('setup').hidden) wizard(false); });
-$('setup').onsubmit = e => {
-  e.preventDefault(); const sim = new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle'));
-  me(sim).arrest = document.querySelector<HTMLInputElement>('#arrests input:checked')!.value as ArrestLevel; wizard(false); begin(sim);
-};
+const prefs = loadPrefs();
+psx.lines = prefs.lines; audio.muted = !prefs.sound;
+// A city to look at behind the menu: the saved one, or one nobody will play.
+session = new Session(saved ? new Sim(saved) : new Sim(hashSeed(`justle-${Math.floor(Math.random() * 1000)}`)));
+const tour = new Tour({
+  jump, resume: resumeTour, playing: () => playing, touring: () => touring, say: text => toast(text),
+  shown: open => { if (open) release(); else grab(); },
+  // Menu checks need the title screen. From inside a tour game that means saving and reloading.
+  menu: part => { if (!playing) menu.show(part, true); else { session.save(); sessionStorage.setItem('justle-tour-menu', part); location.reload(); } },
+  quit: () => { session.save(); location.reload(); },
+});
+const menu = new MainMenu($('menuBody'), {
+  tour: () => tour.open(),
+  saved: saved && { day: saved.day, cash: saved.dirty, bank: saved.bank, corners: session.game.sim.corners(0), total: turf(session.game.city) },
+  resume: () => begin(null),
+  start: (seed, chosen, forTour) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; if (forTour) touring = true; begin(sim); tour.drawCard(); },
+  lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
+  sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
+});
+const part = sessionStorage.getItem('justle-tour-menu'); if (part) { sessionStorage.removeItem('justle-tour-menu'); menu.show(part as 'options' | 'setup', true); }
 resize(); requestAnimationFrame(frame);
 // For automated play-tests.
 Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf } });

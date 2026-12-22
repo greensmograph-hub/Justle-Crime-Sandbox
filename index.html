@@ -27,25 +27,7 @@
 <main id="menu">
   <h1>Justle</h1>
   <p id="tag">A new city every time. Nobody in it owes you anything yet.</p>
-  <div id="start">
-    <button id="continue" hidden>Continue</button>
-    <button id="new">New game</button>
-  </div>
-  <form id="setup" class="ui-panel" hidden aria-labelledby="setupTitle">
-    <div class="ui-title" id="setupTitle">New game</div>
-    <fieldset>
-      <legend>1. Your city</legend>
-      <label for="seed">City name <input id="seed" maxlength="24" autocomplete="off" spellcheck="false"></label><button type="button" id="reroll">Another</button>
-      <p>The same name always builds the same city.</p>
-    </fieldset>
-    <fieldset>
-      <legend>2. If the police catch you</legend>
-      <div id="arrests"></div>
-    </fieldset>
-    <p id="overwrite" hidden>This replaces your saved game.</p>
-    <div class="go"><button type="button" id="back">Back</button><button type="submit" id="begin">Start</button></div>
-  </form>
-  <p id="keys">Move with WASD, look with the mouse, use things with E. Your phone is on Tab.</p>
+  <div id="menuBody"></div>
   <p id="small">This game needs a keyboard and mouse.</p>
 </main>
 <script type="module" src="/src/main.ts"></script>

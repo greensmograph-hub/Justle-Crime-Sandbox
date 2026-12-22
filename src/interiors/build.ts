@@ -129,7 +129,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     const grey: Paint = { tex: 'panel', color: 0xb0a89c, glow: 0.7 };
     // The landing stops short of the half landing below it: anybody walking down there needs the headroom.
     const end = k.s1 + LANDING;
-    box(r.u0, y - 0.24, k.s1, c0 + 1.5, y, end, grey); box(r.u0, y, end - 0.05, c0 + 1.5, y + 0.95, end, grey); box(c0 + 1.5, y, k.s1, c0 + 1.6, y + 0.95, end, grey);
+    box(r.u0, y - 0.24, k.s1, c0 + 1.5, y, end, grey); box(r.u0, y, end - 0.05, c0 + 1.5, y + 0.95, end, grey); 
+    // Only a corner post on the open side: a rail along it would stand dead in line with the middle of the door.
+    box(c0 + 1.5, y, end - 0.1, c0 + 1.6, y + 0.95, end, grey);
     const h = lotHeight(l); solid(0, h - 0.3, 0, f.w, h, r.v0 - HALF); solid(r.u1 + HALF, h - 0.3, r.v0 - HALF, f.w, h, f.d); solid(0, h - 0.3, r.v0 - HALF, r.u0 - HALF, h, f.d); solid(0, h - 0.3, r.v1 + HALF, f.w, h, f.d);
   }
 }
