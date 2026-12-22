@@ -96,6 +96,8 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 #slots hr { width: 1px; margin: 4px 3px; border: 0; background: var(--line); }
 #held { margin: 0 2px 7px; }
 #law { width: fit-content; margin-bottom: 7px; padding: 1px 8px; background: var(--tone); color: var(--on-ink); }
+#notes { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+#notes span { padding: 1px 8px; margin-bottom: 4px; background: var(--tone); color: var(--on-ink); }
 #held:empty, #law:empty, #way:empty { display: none !important; }
 #radar { position: absolute; right: 23px; bottom: 21px; width: 170px; height: 170px; }
 #mini { display: block; opacity: .92; image-rendering: pixelated; }

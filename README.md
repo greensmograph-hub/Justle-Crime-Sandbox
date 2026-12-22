@@ -68,6 +68,16 @@ Everyone is a blend of measured human shapes (sex, age, build, ancestry and a do
 
 Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
 
+## Adding a feature
+
+A feature is three small files that share a name: rules in `src/sim`, the street in `src/game`, screens in `src/ui`. Each folder has a `features.ts` that lists the hooks and calls them, so `sim.ts`, `game.ts` and `screens.ts` rarely need changing.
+
+- **Saves:** a feature keeps its state in `sim.state.x.<name>`, as plain JSON, and says what a new one looks like in `fresh`. Saves from before it, or before a new field, are filled in on loading. Never bump the save version for this. New goods are filled in too, by `upgrade()`.
+- **Shared numbers:** `src/sim/needs.ts` answers how the player is doing. Games of skill use `dexterity`, sprinting and climbing ask `athletic`, trust is scaled by `charm`, and every arrest goes through `sim.busted()`, which uses `arrestTerms`.
+- **Mini games** implement `MiniGame` and start with `game.startMini`.
+
+`test/features.test.ts` checks the hooks and that old saves load.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).

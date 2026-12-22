@@ -3,6 +3,7 @@ import './style.css';
 import { RADIO_STATIONS, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
+import { PLAYS } from './game/features';
 import { Game, type Input } from './game/game';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
@@ -141,6 +142,7 @@ addEventListener('keydown', e => {
     case 'Digit1': g.weapon = 0; break; case 'Digit2': if (g.sim.state.weapons.bat) g.weapon = 1; break; case 'Digit3': if (g.sim.state.weapons.pistol) g.weapon = 2; break;
     case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
+    default: for (const f of PLAYS) if (f.key?.(g, e.code)) break;
   }
 });
 addEventListener('keyup', e => { held.delete(e.code); if (playing) session.game.mini?.game.key(e.code, false); });

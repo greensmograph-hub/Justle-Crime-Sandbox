@@ -10,6 +10,7 @@ import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
+import { SCREENS } from './features';
 import { sideTone, type Tone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -31,7 +32,7 @@ export class Screens {
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: 'They keep walking.' }] }));
     p.met = true;
     if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
-    this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p)));
+    this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = [];
@@ -83,6 +84,7 @@ export class Screens {
       if (b.till < 150) rows.push({ label: 'Lend them $300 to stay open', note: 'They are struggling', run: () => sim.lend(b) });
       rows.push({ label: b.protect ? 'Paying you protection' : 'Offer protection', note: `${money(PROTECTION)} a day`, off: b.protect, run: () => sim.askProtection(b) }, { label: 'Empty the register', tone: 'bad', note: 'Threaten them', run: () => { const r = sim.threaten(p); this.g.commit(10); return r; } });
     }
+    for (const f of SCREENS) rows.push(...(f.shop?.(this.g, b, p, this.panel) ?? []));
     rows.push(...this.known(p));
     return { title: sim.name(p), tone: b.faction < 0 ? 'goal' : sideTone(b.faction), sub: `${sim.lotName(b.lot)} · ${sim.trustWord(p.rel)} (${signed(p.rel)}) · You have ${money(s.dirty)} cash`, rows };
   }
@@ -102,9 +104,9 @@ export class Screens {
     return { title: 'City Savings Bank', tone: 'bank', sub: `${money(s.bank)} in your account`, rows: [
       { p: `They will take ${money(left)} more today without asking where it came from. Property is paid for from here.` },
       { row: [100, 500, 1e9].map(n => ({ label: n > 1e6 ? 'Deposit the limit' : `Deposit ${money(n)}`, main: n > 1e6, off: left < 1 || s.dirty < 1, run: () => sim.deposit(n) })) },
-      { row: [100, 1000].map(n => ({ label: `Withdraw ${money(n)}`, off: s.bank < 1, run: () => sim.withdraw(n) })) }] };
+      { row: [100, 1000].map(n => ({ label: `Withdraw ${money(n)}`, off: s.bank < 1, run: () => sim.withdraw(n) })) }, ...SCREENS.flatMap(f => f.bank?.(this.g, this.panel) ?? [])] };
   }
-  private street(p: Person): View {
+  private street(p: Person, a: Actor): View {
     const { sim } = this.g, d = this.g.corner().district;
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
@@ -112,7 +114,7 @@ export class Screens {
       { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
       { label: 'Come work for me', note: `10 trust, $100 now, ${money(WAGE)} a day`, run: () => sim.recruit(p) },
       { label: 'Rob them', tone: 'bad', note: 'Trust -18, and word spreads', run: () => { const r = sim.threaten(p); this.g.commit(10); return r; } },
-      ...this.favorRows(p, d), ...this.known(p)] };
+      ...SCREENS.flatMap(f => f.talk?.(this.g, p, a) ?? []), ...this.favorRows(p, d), ...this.known(p)] };
   }
   private cop(): View {
     const { sim } = this.g, d = this.g.corner().district, n = this.g.city.districts[d].name, until = sim.state.bribedUntil[d] - sim.now();
@@ -163,6 +165,8 @@ export class Screens {
     this.panel.open(() => {
       const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
       const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
+      for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
+      if (!pages[this.tab]) this.tab = 'Map';
       return { title: 'Phone', tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: pages[this.tab]() };
     });
   }

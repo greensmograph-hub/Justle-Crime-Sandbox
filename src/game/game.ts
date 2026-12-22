@@ -1,3 +1,5 @@
+import { PLAYS, type Play } from './features';
+import { arrestTerms } from '../sim/needs';
 import { clamp, dist2 } from '../core/rng';
 import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
@@ -105,12 +107,12 @@ export class Game {
     const s = this.sim.state; s.health -= n; this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
     if (s.health <= 0) this.respawn(this.sim.downed());
   }
-  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
+  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
   private respawn(text: string) {
     if (this.sim.state.raid?.active) this.endRaid(false);
     leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
-    this.crowd.list = []; this.hooks.fade(text); this.hooks.save();
+    this.crowd.list = []; for (const f of PLAYS) f.home?.(this); this.hooks.fade(text); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
 
@@ -172,10 +174,10 @@ export class Game {
 
   // ---------- what can I use ----------
   private furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
-  private targets(): Target[] {
+  targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
-      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); } });
+      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;
       out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); } });
@@ -184,7 +186,9 @@ export class Game {
     for (const f of s.furn) {
       const q = this.furnPoint(f); if (!near(q.x, q.z, 2.4)) continue;
       const spec = FURN[f.kind], r = spec.recipe, t = { x: q.x, y: q.y + 0.02 + spec.h * 0.6, z: q.z }, at = () => this.ahead(0.7);
-      if (r) {
+      const own = PLAYS.reduce<ReturnType<NonNullable<Play['furn']>>>((o, k) => o ?? k.furn?.(this, f, t) ?? null, null);
+      if (own) out.push({ ...t, alt: box(f), ...own });
+      else if (r) {
         const wants = s.hand?.item && r.needs[s.hand.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}` : 'Empty';
         if (f.done && !wants) out.push({ ...t, label: `Collect from ${spec.name.toLowerCase()}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) this.sfx('cash'); } });
@@ -204,7 +208,7 @@ export class Game {
       const f = lotFrame(l), up = p.y > 10, [x, z] = f.at(f.w / 2, up ? 0.62 : f.d - 0.5), climb = (u: number, v: number, y: number, yaw: number) => { const [px, pz] = f.at(u, v); Object.assign(this.player, { x: px, y, z: pz, vy: 0, lag: 0, yaw }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); };
       if (up || onLot(l, p.x, p.z)) out.push({ x, y: p.y + 1.1, z, label: up ? 'Climb down' : 'Climb to the light', act: () => (up ? climb(f.w / 2, f.d - 1.15, CURB, 0) : climb(f.w / 2, 0.36, CURB + 13.2, 0)) });
     }
-    carTargets(this, near, out);
+    carTargets(this, near, out); for (const f of PLAYS) f.targets?.(this, near, out);
     return out;
   }
   private aim() {
@@ -319,7 +323,7 @@ export class Game {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.windowStep(); this.aimGhost();
+    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); this.raidStep(); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
     if (this.wanted && (this.unseen += this.crowd.searching ? dt : dt * 0.7) > 14) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }

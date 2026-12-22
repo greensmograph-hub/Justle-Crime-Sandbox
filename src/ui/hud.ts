@@ -4,13 +4,14 @@ import { ITEMS, ITEM_KEYS } from '../sim/data';
 import { GOALS, money } from '../sim/sim';
 import { lotOf } from '../world/city';
 import { icon, type Icon } from './icons';
+import { SCREENS } from './features';
 import { sideTone } from './tone';
 import type { CityMap } from './map';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Everything written over the street view: clock, money, goal, health, prompts and the small map. */
 export class Hud {
-  private slots = '';
+  private slots = ''; private notes = '';
   constructor(private map: CityMap) {}
   private set(id: string, t: string) { const e = $(id); if (e.textContent !== t) e.textContent = t; }
   private tone(id: string, t: string) { const e = $(id); if (e.className !== t) e.className = t; }
@@ -31,6 +32,7 @@ export class Hud {
     this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     this.tone('law', g.cuffing > 0.1 || g.wanted ? 'bad' : 'goal');
+    const notes = SCREENS.flatMap(f => f.hud?.(g) ?? []).map(n => `<span class="${n.tone ?? 'plain'}">${n.text.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join(''); if (notes !== this.notes) $('notes').innerHTML = this.notes = notes;
     const w = s.raid ? { ...g.city.corners[g.city.lots[lotOf(s.raid.biz)].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
     this.set('way', w ? `${w.label}, ${Math.round(Math.hypot(w.x - g.player.x, w.z - g.player.z))} m` : ''); this.tone('way', s.raid ? 'bad' : 'goal');
     this.map.mini($<HTMLCanvasElement>('mini'), g);

@@ -2,6 +2,8 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
+import { arrestTerms, charm } from './needs';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -38,6 +40,7 @@ export interface State {
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: [number, number, number]; news: string[];
   car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
+  /** What each feature keeps for itself. See features.ts. */ x: Extras;
 }
 export type Tone = 'info' | 'good' | 'bad';
 export type Result = { ok: boolean; text: string };
@@ -63,7 +66,7 @@ export class Sim {
   state: State;
   /** Messages for the player since last drained. */
   feed: { text: string; tone: Tone }[] = [];
-  private rng: Rng;
+  readonly rng: Rng;
   private bizByLot = new Map<number, Biz>();
 
   constructor(seedOrState: number | State) {
@@ -77,8 +80,14 @@ export class Sim {
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
-    this.openCorners();
+    this.upgrade(); this.openCorners();
     for (const b of this.state.biz) this.bizByLot.set(b.lot, b);
+  }
+  /** Fills in what an older save does not have: goods and features that came later. New fields never need a new save version. */
+  private upgrade() {
+    const s = this.state; fillExtras(s);
+    for (const bag of [s.bag, ...s.biz.map(b => b.store)]) for (const k of ITEM_KEYS) bag[k] ??= 0;
+    for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
   }
   snapshot(): State { this.state.rng = this.rng.state; return this.state; }
 
@@ -130,7 +139,7 @@ export class Sim {
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
       market: city.districts.map(() => Object.fromEntries(PRODUCTS.map(k => [k, rng.range(0.85, 1.15)]))),
       wealth: city.districts.map(x => ({ downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05 })[x.kind]), gangCash: [0, 1500, 1500],
-      jobs: [], nextJob: 1, raid: null, robbed: {}, weapons: { bat: false, pistol: false, ammo: 0 }, health: 100, stats: {}, goal: 0, won: false,
+      jobs: [], nextJob: 1, raid: null, robbed: {}, weapons: { bat: false, pistol: false, ammo: 0 }, health: 100, stats: {}, goal: 0, won: false, x: {} as Extras,
     };
     s.bag.weed = 4;
     const homeLot = city.lots[city.home], hf = lotFrame(homeLot), hd = shopDepth(homeLot);
@@ -202,12 +211,12 @@ export class Sim {
   now() { return this.state.day * 24 + this.state.hour; }
   isClosed(b: Biz) { return b.closedUntil > this.now(); }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }
-  private bump(k: string, n = 1) { this.state.stats[k] = (this.state.stats[k] ?? 0) + n; }
+  bump(k: string, n = 1) { this.state.stats[k] = (this.state.stats[k] ?? 0) + n; }
 
   // ---------- trust ----------
   /** Change how someone feels, and let it reach the people one step away from them. */
   feel(p: Person, delta: number, text: string, spread = true) {
-    p.met = true;
+    p.met = true; if (delta > 0) delta = Math.max(1, Math.round(delta * charm(this)));
     p.rel = clamp(p.rel + delta, -50, 50);
     p.memory.unshift({ day: this.state.day, text, delta });
     p.memory.length = Math.min(p.memory.length, 6);
@@ -608,6 +617,7 @@ export class Sim {
   crime(district: number, amount: number) {
     const bribed = this.state.bribedUntil[district] > this.now();
     this.state.heat[district] = clamp(this.state.heat[district] + amount * (bribed ? 0.4 : 1), 0, 100);
+    onCrime(this, district, amount);
   }
   bribe(district: number): Result {
     if (this.state.dirty < BRIBE) return no(`It costs ${money(BRIBE)}.`);
@@ -616,18 +626,18 @@ export class Sim {
     return ok(`The precinct in ${this.city.districts[district].name} looks away for three days.`);
   }
   busted(): string {
-    const s = this.state, fine = Math.round(s.dirty * 0.3);
+    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine);
     let n = 0;
     for (const k of ITEM_KEYS) if (ITEMS[k].illegal) { n += s.bag[k]; s.bag[k] = 0; }
     if (s.hand?.item && ITEMS[s.hand.item].illegal) { n += s.hand.n; s.hand = null; }
     s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
-    s.dirty -= fine; this.advance(3);
-    return `Busted. You lost ${money(fine)}${n ? ` and ${n} illegal items` : ''}.`;
+    s.dirty -= fine; this.advance(terms.hours);
+    return `Busted. You lost ${money(fine)}${n ? ` and ${n} illegal items` : ''}.${onLoss(this, 'busted')}`;
   }
   downed(): string {
     const fine = Math.round(this.state.dirty * 0.2);
     this.state.dirty -= fine; this.state.health = 70; this.advance(5);
-    return `You wake up patched up at home, ${money(fine)} lighter.`;
+    return `You wake up patched up at home, ${money(fine)} lighter.${onLoss(this, 'downed')}`;
   }
   /** Break into a unit, a shop's back room or an empty shop. What is worth taking is left lying in the room. */
   burgle(lot: number, from: 'unit' | 'stock' | 'vault' | 'shop' = 'unit'): Result {
@@ -690,9 +700,9 @@ export class Sim {
       const step = Math.min(hours, 1 - (s.hour % 1));
       const before = Math.floor(s.hour + 1e-9);
       s.hour += step; hours -= step;
-      this.flow(step);
-      if (Math.floor(s.hour + 1e-9) !== before) { s.hour = Math.round(s.hour); this.hourly(); }
-      if (s.hour >= 24) { s.hour = 0; s.day++; this.daily(); }
+      this.flow(step); asTimePasses(this, step);
+      if (Math.floor(s.hour + 1e-9) !== before) { s.hour = Math.round(s.hour); this.hourly(); eachHour(this); }
+      if (s.hour >= 24) { s.hour = 0; s.day++; this.daily(); eachDay(this); }
       if (step <= 0) break;
     }
     while (s.goal < GOALS.length && GOALS[s.goal].done(this)) {
