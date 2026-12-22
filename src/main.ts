@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { RADIO_STATIONS, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
-import { driveCamera } from './game/drive';
+import { driveCamera, restoreLens } from './game/drive';
 import { Game, type Input } from './game/game';
 import { Interiors } from './game/interiors';
 import { walkCamera } from './game/move';
@@ -50,7 +50,7 @@ class Session {
     this.screens.toggleSound = () => { audio.muted = !audio.muted; };
     this.ghostRoom = new RoomView(this.ghostMat);
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.mesh, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
+    this.scene.add(this.city, this.interiors.group, doors.mesh, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -60,13 +60,13 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC') };
     this.game.update(dt, i);
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: this.game.driving?.skid ?? 0, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
   draw(dt: number, menu: number | null) {
     const g = this.game, p = g.player, s = g.sim.state, d = g.drone;
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
-    camera.rotation.order = 'YXZ';
+    camera.rotation.order = 'YXZ'; if (!g.driving || menu !== null || d.on) restoreLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
     else if (g.driving) driveCamera(g, camera, dt);
@@ -77,7 +77,7 @@ class Session {
     for (const m of this.city.children) if (m instanceof THREE.Mesh && m.frustumCulled && m.geometry.boundingSphere) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - eye.x, b.center.z - eye.z) - b.radius < far; }
     const bodies = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     if (d.on) bodies.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: { skin: 0xc89068, hair: 0x1c1814, top: 0x3a4a5c, legs: 0x2c3446 }, walk: 0, swing: 0, down: 0 } as (typeof bodies)[number]);
-    this.people.update(bodies); this.cars.update(g.traffic.cars, eye.x, eye.z, far);
+    this.people.update(bodies); this.cars.update(g.traffic, camera, far, uniforms.uNight.value);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }

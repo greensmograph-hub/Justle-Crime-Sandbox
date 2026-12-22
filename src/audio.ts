@@ -2,7 +2,7 @@
  * All of the game's sound. Nothing is loaded: every effect, ambience bed and radio track is computed into a
  * buffer once, in small slices between frames, and playing it afterwards only costs a buffer read.
  */
-export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt';
+export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt' | 'crash' | 'horn' | 'crank';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
   /** m/s, 0 when not driving. */
@@ -13,6 +13,8 @@ export interface AudioState {
   drone: boolean;
   /** In a car, even a stopped one. Left out, a car counts as driven only while it moves. */
   driving?: boolean;
+  /** 0 to 1, how hard the tyres are sliding. */
+  skid?: number;
   /** Muffles the street. */
   indoors?: boolean;
   /** 0 is off, otherwise a station counted from 1. Left out, station 1 plays. Only heard while driving. */
@@ -166,6 +168,21 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const f = low(1500);
     return close(normal(make(0.26, t => f((t * 165) % 1 < 0.5 ? 1 : -1) * (t < 0.08 || (t > 0.12 && t < 0.24) ? 1 : 0))));
   } },
+  // Sheet metal folding, then glass and trim on the road.
+  crash: { level: 0.55, variants: 3, bend: 0.1, gap: 0.12, wave: () => {
+    const thud = sweep(120, 38, 0.05), f = low(t => 5200 * decay(t, 0.06) + 260), a = band(740 + rnd() * 160, 6), b = band(1750 + rnd() * 300, 8), g = band(5200, 3);
+    return close(normal(make(0.85, t => { const n = rnd(), bits = Math.abs(rnd()) > 0.985 ? 1 : 0; return Math.tanh(2 * thud(t) * decay(t, 0.09) + 2.2 * f(n, t) * decay(t, 0.06) + 1.5 * (a(n) + 0.6 * b(n)) * decay(t, 0.13)) + 5 * g(bits * rnd()) * decay(t - 0.08, 0.22) * (t > 0.08 ? 1 : 0); })));
+  } },
+  // Two notes a third apart, as on most cars of the time.
+  horn: { level: 0.2, variants: 1, bend: 0.004, gap: 0.3, wave: () => {
+    const f = low(2600), saw = (t: number, hz: number) => 1 - 2 * ((t * hz) % 1);
+    return close(normal(make(0.42, t => f(saw(t, 415) + saw(t, 523)) * Math.min(1, t * 90) * Math.min(1, (0.42 - t) * 60))));
+  } },
+  // A starter motor turning over without catching.
+  crank: { level: 0.2, variants: 2, bend: 0.05, gap: 0.28, wave: () => {
+    const f = low(1300), g = band(310, 3);
+    return close(normal(make(0.34, t => { const k = 0.5 + 0.5 * Math.sin(TAU * 9 * t); return f(rnd()) * k * 0.8 + g(1 - 2 * ((t * 96) % 1)) * (0.4 + k); })));
+  } },
   siren: { level: 0.16, variants: 1, bend: 0.02, gap: 1.6, wave: () => {
     const f = low(1700);
     let p = 0;
@@ -211,6 +228,11 @@ const BEDS = {
     }, b => normal(b.slice(SR, 2 * SR), 0.9));
   },
   road: () => { const a = low(900), b = low(90); return loop(3, () => { const x = a(rnd()); return x - b(x); }, 0.7); },
+  /** Tyres sliding on tarmac: a wavering howl with grit under it. */
+  skid: () => {
+    const f = band(1150, 9), g = band(1680, 11), h = low(2200);
+    return loop(2, t => { const n = rnd(), wob = 0.75 + 0.25 * Math.sin(TAU * 5 * t) * Math.sin(TAU * 1.5 * t); return (f(n) * 1.3 + g(n) * 0.8) * wob + h(n) * 0.25; }, 0.8);
+  },
   /** Between stations, while the next one is being recorded. */
   static: () => { const f = band(1700, 0.6), g = low(3); return loop(2, () => f(rnd()) * (0.5 + 6 * Math.abs(g(rnd()))), 0.95); },
   /** Four small rotors, never quite in tune. */
@@ -503,7 +525,7 @@ export function createAudio(): AudioOut {
       const b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, (r ? r.level : STEPS[surface].level) * volume, 1 + (Math.random() * 2 - 1) * bend, fx);
     },
-    ambience({ speed, night, drone, driving = speed !== 0, indoors = false, radio = 1 }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, indoors = false, radio = 1 }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -518,6 +540,7 @@ export function createAudio(): AudioOut {
       const revs = v < 0.3 ? 0.6 : 0.8 + (gear ? 0.25 : 0) + 0.95 * Math.max(-0.2, (v - from) / (to - from));
       hold('engine', car ? 0.07 + Math.min(0.05, v * 0.0025) : 0, fx, revs);
       hold('road', car && v > 1 ? Math.min(0.09, v * 0.004) : 0, fx, 0.8 + Math.min(0.6, v * 0.02));
+      hold('skid', car && skid > 0.12 ? skid * 0.13 : 0, fx, 0.86 + skid * 0.2 + Math.min(0.12, v * 0.005), 0.05);
       hold('drone', drone ? 0.05 : 0, fx, 1 + Math.min(0.35, v * 0.02));
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;

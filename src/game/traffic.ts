@@ -1,69 +1,158 @@
-import { dist2, wrapAngle } from '../core/rng';
-import { CAR_COLORS, type Pose } from '../render/cars';
+import { clamp, dist2, wrapAngle } from '../core/rng';
+import { CAR_COLORS } from '../render/cars';
+import { groundHeight } from '../world/city';
+import { KINDS, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import type { Game } from './game';
 
-export interface Car extends Pose { speed: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number; stolen: boolean }
-const LANE = 2;
+export interface Car extends Motion {
+  color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
+  /** Running without its key. */ stolen: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number;
+}
+/** Smoke and tyre marks, kept as plain numbers for the renderer. */
+export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean }
+export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
+const LANE = 2, PUFFS = 60, MARKS = 260;
+/** Sedans and hatchbacks fill the streets; the rest turn up now and then. */
+const MIX: CarKind[] = ['sedan', 'hatch', 'sedan', 'coupe', 'wagon', 'sedan', 'van', 'hatch', 'sedan', 'wagon', 'coupe', 'hatch', 'van'];
 
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
-  cars: Car[] = [];
+  cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; clock = 0;
+  private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
-    g.city.parked.forEach((s, i) => this.cars.push({ ...s, color: CAR_COLORS[(i * 7 + g.city.seed) % CAR_COLORS.length], speed: 0, mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false }));
+    g.city.parked.forEach((s, i) => this.cars.push(this.make(s.x, s.z, s.yaw, CAR_COLORS[(i * 7 + g.city.seed) % CAR_COLORS.length], MIX[(i * 5 + g.city.seed) % MIX.length])));
     for (let i = 0; i < 22; i++) {
-      const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c: Car = { x: 0, z: 0, yaw: 0, color: CAR_COLORS[i % CAR_COLORS.length], speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, next: 0, leg: 1, stuck: 0, stolen: false };
+      const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, CAR_COLORS[i % CAR_COLORS.length], MIX[(i * 3) % MIX.length]);
+      Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
       this.choose(c);
       const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
-      c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z));
+      c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
       this.cars.push(c);
     }
-    const s = g.sim.state.car; if (s) this.cars.push({ ...s, speed: 0, mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: true });
+    const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0 }));
+  }
+  private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
+    return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
+      mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0 };
   }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];
   }
   private choose(c: Car) { const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
+
   update(dt: number) {
-    const { city, player: p } = this.g;
+    const { city, player: p } = this.g; this.clock += dt;
     for (const c of this.cars) {
+      if (c.dent > 0) c.dent -= dt;
+      if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; const d = Math.sqrt(dist2(c.x, c.z, p.x, p.z)); if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8) && d < 60) this.g.sfx('horn', 1 - d / 62); }
+      if (c.mode === 'player') continue;
+      if (c.knocked) { this.slide(c, dt); continue; }
       if (c.mode !== 'traffic') continue;
       // Leg 1 runs down the block to the stop line; leg 0 crosses the junction into the next lane.
       const A = city.corners[c.from], B = city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
       const tx = c.leg ? B.x - ux * 6 + ox : A.x + ux * 6 + ox, tz = c.leg ? B.z - uz * 6 + oz : A.z + uz * 6 + oz, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
       if (d < 1.2 || (c.leg && dx * ux + dz * uz < 0)) { if (c.leg) { c.from = c.to; c.to = c.next; c.leg = 0; this.choose(c); } else c.leg = 1; continue; }
       let want = c.leg ? 8.5 : 5;
-      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-      if (dist2(c.x, c.z, p.x, p.z) < 90 * 90) {
+      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90;
+      if (close) {
         const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
         if (blocked(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && blocked(a.x, a.z, 1.2))) want = 0;
       }
       c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 6) want = 3;
-      c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5));
-      c.yaw += wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
-      c.x += (dx / d) * c.speed * dt; c.z += (dz / d) * c.speed * dt;
+      const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
+      c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5)); c.braking = want < c.speed - 0.5;
+      c.yaw += turn; c.spin = turn / Math.max(dt, 1e-3);
+      c.vx = (dx / d) * c.speed; c.vz = (dz / d) * c.speed; c.x += c.vx * dt; c.z += c.vz * dt;
+      c.steer += (clamp((-c.spin * (s.front + s.back)) / Math.max(2, c.speed), -0.5, 0.5) - c.steer) * Math.min(1, dt * 8);
+      c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
+      if (close) { road.fill(0); sway(c, s, clamp((c.speed - was) / Math.max(dt, 1e-3), -8, 8), -c.spin * c.speed, dt); }
     }
+    for (const q of this.puffs) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
+    if (this.puffs.length && this.puffs[0].age > this.puffs[0].life) this.puffs = this.puffs.filter(q => q.age < q.life);
   }
-  /** Arcade handling: grip fades with speed, the handbrake lets go of it. */
-  drive(c: Car, throttle: number, steer: number, brake: boolean, dt: number) {
-    const g = this.g;
-    c.speed += throttle * (c.speed * throttle < 0 ? 22 : 9) * dt;
-    c.speed *= Math.exp(-dt * (brake ? 2.6 : throttle ? 0.32 : 0.9));
-    c.speed = Math.max(-7, Math.min(24, c.speed));
-    c.yaw -= steer * Math.min(1, Math.abs(c.speed) / 5) * Math.sign(c.speed || 1) * (brake ? 2.5 : 1.75) * dt;
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    c.x += fx * c.speed * dt; c.z += fz * c.speed * dt;
-    let bump = false;
-    for (const o of [1.15, -1.15]) {
-      const q = { x: c.x + fx * o, z: c.z + fz * o }, bx = q.x, bz = q.z;
-      if (g.walls.resolve(q, 0.95, 0)) { c.x += q.x - bx; c.z += q.z - bz; bump = true; }
-      for (const e of this.cars) {
-        if (e === c) continue;
-        const d = Math.hypot(q.x - e.x, q.z - e.z);
-        if (d < 2.1 && d > 0.01) { const k = (2.1 - d) / d; c.x += (q.x - e.x) * k * 0.6; c.z += (q.z - e.z) * k * 0.6; e.x -= (q.x - e.x) * k * 0.4; e.z -= (q.z - e.z) * k * 0.4; bump = true; }
+  /** A car nobody is steering: it slides, spins and stops. */
+  private slide(c: Car, dt: number) {
+    const s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); let u = -c.vx * sn - c.vz * cs, w = c.vx * cs - c.vz * sn;
+    const less = (v: number, by: number) => Math.sign(v) * Math.max(0, Math.abs(v) - by * dt), was = u; u = less(u, 5); w = less(w, 9);
+    c.vx = -u * sn + w * cs; c.vz = -u * cs - w * sn; c.spin = less(c.spin, 4); c.speed = u;
+    c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.spin * dt; c.turnF += (u / s.wheel) * dt; c.turnR = c.turnF;
+    for (const o of ends(c)) this.wall(c, o);
+    this.wheels(c); sway(c, s, (u - was) / Math.max(dt, 1e-3), clamp(w, -8, 8), dt);
+    if (Math.hypot(c.vx, c.vz) < 0.15 && Math.abs(c.spin) < 0.05 && Math.abs(c.vr) + Math.abs(c.vp) + Math.abs(c.vy) < 0.02) { c.knocked = false; c.vx = c.vz = c.spin = c.speed = 0; }
+  }
+  /** Finds the road under each wheel, so kerbs rock the body. */
+  private wheels(c: Car) {
+    const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = -fz, rz = fx, half = s.wide / 2 - 0.15;
+    [[s.front, -half], [s.front, half], [-s.back, -half], [-s.back, half]].forEach(([f, r], i) => { road[i] = groundHeight(this.g.city, c.x + fx * f + rx * r, c.z + fz * f + rz * r); });
+  }
+  /** Keeps one end of a car out of the walls. Returns how hard it hit. */
+  private wall(c: Car, o: number): number {
+    const r = SPECS[c.kind].wide / 2, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), q = { x: c.x + fx * o, z: c.z + fz * o }, bx = q.x, bz = q.z;
+    if (!this.g.walls.resolve(q, r, 0)) return 0;
+    const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d < 1e-6) return 0;
+    c.x += dx; c.z += dz;
+    return bounce(c, o, dx / d, dz / d);
+  }
+  /** One frame of the player's car. */
+  drive(c: Car, pedals: Pedals, dt: number) {
+    const g = this.g, s = SPECS[c.kind], n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
+    let hit = 0;
+    this.wheels(c);
+    for (let i = 0; i < n; i++) {
+      driveCar(c, s, pedals, dt / n);
+      for (const o of ends(c)) {
+        hit = Math.max(hit, this.wall(c, o));
+        for (const e of this.cars) {
+          if (e === c || dist2(e.x, e.z, c.x, c.z) > 36) continue;
+          const reach = s.wide / 2 + SPECS[e.kind].wide / 2;
+          for (const oe of ends(e)) {
+            const qx = c.x - Math.sin(c.yaw) * o, qz = c.z - Math.cos(c.yaw) * o, ex = e.x - Math.sin(e.yaw) * oe, ez = e.z - Math.cos(e.yaw) * oe, dx = qx - ex, dz = qz - ez, d = Math.hypot(dx, dz);
+            if (d >= reach || d < 0.01) continue;
+            const nx = dx / d, nz = dz / d, me = s.mass, it = SPECS[e.kind].mass, k = (reach - d) / (me + it), vx = c.vx, vz = c.vz;
+            c.x += nx * k * it; c.z += nz * k * it; e.x -= nx * k * me; e.z -= nz * k * me;
+            hit = Math.max(hit, bounce(c, o, nx, nz, e.vx, e.vz, it / (me + it))); bounce(e, oe, -nx, -nz, vx, vz, me / (me + it));
+            e.knocked = true; if (!e.stolen && e.mode === 'parked' && hit > 4 && e.alarm <= 0) e.alarm = 9;
+          }
+        }
       }
     }
-    if (bump) { const hit = Math.abs(c.speed); c.speed *= 0.55; if (hit > 9) { g.sfx('hit'); g.hurtPlayer(Math.round((hit - 8) * 0.9)); } }
-    if (Math.abs(c.speed) > 4) for (const a of g.crowd.list) if (a.mode !== 'down' && dist2(a.x, a.z, c.x + fx * 1.4, c.z + fz * 1.4) < 1.7) g.crowd.hurt(a, Math.abs(c.speed) * 6, true);
+    if (hit > 3.5 && c.dent <= 0) {
+      c.dent = 0.35; g.sfx('crash', clamp(hit / 13, 0.25, 1)); c.damage = Math.min(1, c.damage + (hit - 3.5) * 0.013 / s.mass);
+      for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
+      if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
+    }
+    this.trail(c, dt); this.runOver(c);
+  }
+  private runOver(c: Car) {
+    const v = Math.hypot(c.vx, c.vz), s = SPECS[c.kind]; if (v < 3.5) return;
+    const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    for (const a of this.g.crowd.list) {
+      if (a.mode === 'down' || a.y > 1) continue;
+      const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 12 || dx * c.vx + dz * c.vz < 0) continue;
+      if (Math.abs(dx * cs - dz * sn) < s.wide / 2 + 0.2 && Math.abs(dx * sn + dz * cs) < s.len / 2 + 0.25) { this.g.crowd.hurt(a, v * 7, true); c.vx *= 0.93; c.vz *= 0.93; this.g.sfx('hit'); }
+    }
+  }
+  private puff(x: number, y: number, z: number, dark: boolean, life: number) {
+    const r = () => Math.random() - 0.5;
+    if (this.puffs.length >= PUFFS) this.puffs.shift();
+    this.puffs.push({ x: x + r() * 0.3, y, z: z + r() * 0.3, vx: r() * 0.9, vy: 0.5 + Math.random() * 0.6, vz: r() * 0.9, age: 0, life: life * (0.8 + Math.random() * 0.4), dark });
+  }
+  /** Tyre smoke, black lines on the road, and steam from a wrecked engine. */
+  private trail(c: Car, dt: number) {
+    const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), half = s.wide / 2 - 0.15; this.puffAt -= dt;
+    if (c.skid > 0.3) for (const side of [0, 1]) {
+      const k = side ? half : -half, x = c.x - fx * s.back - fz * k, z = c.z - fz * s.back + fx * k, last = this.lastMark[side];
+      if (this.puffAt <= 0 && c.skid > 0.45) this.puff(x, 0.2, z, false, 0.9);
+      if (last) {
+        const dx = x - last.x, dz = z - last.z, d = Math.hypot(dx, dz);
+        if (d > 0.45) { if (d < 3) { this.marks[this.nextMark] = { x: (x + last.x) / 2, y: groundHeight(this.g.city, x, z) + 0.03, z: (z + last.z) / 2, yaw: Math.atan2(-dx, -dz), len: d + 0.08, t: this.clock }; this.nextMark = (this.nextMark + 1) % MARKS; } this.lastMark[side] = { x, z }; }
+      } else this.lastMark[side] = { x, z };
+    } else this.lastMark = [];
+    if (c.damage > 0.55 && this.puffAt <= 0 && Math.random() < c.damage) this.puff(c.x + fx * s.front * 1.2, 0.95, c.z + fz * s.front * 1.2, c.damage > 0.85, 1.4);
+    if (this.puffAt <= 0) this.puffAt = 0.05;
   }
 }
+/** Where a car's two collision circles sit along its length. */
+const ends = (c: Car): [number, number] => { const s = SPECS[c.kind], o = s.len / 2 - s.wide / 2; return [o, -o]; };
