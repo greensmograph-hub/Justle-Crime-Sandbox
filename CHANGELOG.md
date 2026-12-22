@@ -15,6 +15,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - A check casher's safe can be cracked by ear on its dial (quiet) or drilled (quick, sometimes heard). Its door swings open and it works like a rack for 12 hours: take bundles out or put money back.
 - When your health runs out you fall before coming round at the clinic.
 
+## 0.10.1
+
+- Test tour: new checks for everything that came from GitHub, in groups marked "New" at the top of the list. Marks and notes you already made stay.
+
 ## 0.10.0
 
 The work from GitHub and the 0.9.0 work are now one game.

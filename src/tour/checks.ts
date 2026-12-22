@@ -2,7 +2,11 @@ import { Rng } from '../core/rng';
 /** The list of things to test, and for each the scene that "Jump to it" sets up. Words here are what the player reads. */
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
-import { FURN } from '../sim/data';
+import { FURN, type FurnKind } from '../sim/data';
+import { arrest, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
+import { giveWeapon } from '../sim/arms';
+import { landingOf } from '../world/landings';
+import { hotelsOf } from '../world/hotels';
 import { powerFree } from '../sim/power';
 import { banksOf, hasGuard, openStrongroom, theBank } from '../sim/heist';
 import { layGold } from '../game/heist';
@@ -16,7 +20,7 @@ import { me, type ArrestLevel } from '../sim/needs';
 import type { Options } from '../sim/options';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
@@ -184,9 +188,32 @@ const straightShop = (): Jump => {
 };
 
 /** Inside your own shop, looking at one of its machines. */
-function inShop(g: Game, kind: 'burner' | 'press') {
+function inShop(g: Game, kind: FurnKind) {
   const f = g.sim.state.furn.find(x => x.kind === kind)!, l = g.sim.lot(g.sim.bizAt(f.lot)!), q = g.furnPoint(f);
   stand(g, front(l, -1.5)); if (!standBy(g, { ...q, y: q.y + 0.02 + FURN[kind].h * 0.6 }, t => t.label.includes(FURN[kind].name) || t.label.includes(FURN[kind].name.toLowerCase()), q.y)) face(g, q);
+}
+
+// ---------- scenes for what came over from GitHub ----------
+const hands = (sim: Sim, n: number) => sim.state.people.filter(p => p.job === 'street' && !p.crew).slice(0, n);
+/** A shop of your own with these pieces in it and these people on the payroll, seen from just inside the door. */
+const staffed = (pieces: FurnKind[], roles: ('operator' | 'runner' | 'guard')[], more?: (sim: Sim, lot: number) => void, look?: FurnKind): Jump => {
+  let lot = -1;
+  return {
+    sim: s => { const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')); lot = b.lot; cash(s, 3000, 3000); for (const k of pieces) furnish(s, lot, k); hands(s, roles.length).forEach((p, i) => s.assign(p, roles[i], lot)); more?.(s, lot); },
+    place: g => { if (look) inShop(g, look); else { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, -1.4)); face(g, front(l, -6)); } },
+  };
+};
+/** On the pavement at home with this much to spend. */
+const flush = (money: number, more?: (sim: Sim) => void): Jump => ({ sim: s => { cash(s, money, 20000); more?.(s); }, place: g => pavement(g, home(g.sim)) });
+/** On the pavement outside one of these buildings. */
+const before = (pick: (sim: Sim) => Lot, label: string, more?: (sim: Sim) => void): Jump => {
+  let lot = -1;
+  return { sim: s => { cash(s, 3000, 20000); lot = pick(s).id; more?.(s); }, place: g => { const l = g.city.lots[lot]; outside(g, l); mark(g, l, label); } };
+};
+/** Level six and the work behind them, so that they are ready to be made a captain. */
+function season(sim: Sim, p: Parameters<typeof learn>[1]) {
+  while (memberOf(sim, p).level < CREW.captain) learn(sim, p, 10);
+  for (const [deed, n] of POSTS.foreman.needs) for (let i = 0; i < n; i++) learn(sim, p, 0, deed);
 }
 
 // ---------- the list ----------
@@ -195,6 +222,66 @@ const group = (name: string, list: Item[]): Check[] => list.map(c => ({ ...c, gr
 const map = (id: MapKind, expect: string): Item => ({ id: `map-${id}`, title: `${MAPS[id].name} map`, go: roof(id), expect, todo: 'Press M for the map, then F to fly the drone up (Space rises, C sinks) and look over the city. Walk or drive a few streets.' });
 
 export const CHECKS: Check[] = [
+  ...group('New 1: your crew', [
+    { id: 'gh-crew-levels', title: 'Crew who level up', todo: 'Open the phone (Tab), then Empire, and open a worker\u2019s card. Choose a skill for them. Then watch them work for a day and look at their level again.', expect: 'The card shows a level and skills to choose. A chosen skill is listed and counts, and they learn more as they work.',
+      go: staffed(['still', 'shelf'], ['operator', 'runner'], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { sugar: 24 }); for (const p of s.crew()) while (memberOf(s, p).level < 3) learn(s, p, 10); }) },
+    { id: 'gh-crew-trouble', title: 'Crew hurt or in jail', todo: 'One of your people is in jail and another is badly hurt. From Empire on the phone, pay the bail on one card and send a doctor on the other.', expect: 'Neither works until sorted. Bail brings one straight back, and the doctor makes the other heal much faster.',
+      go: staffed(['shelf'], ['operator', 'runner'], s => { const [a, b] = s.crew(); arrest(s, a); wound(s, b, 70, 'in a fight'); }) },
+    { id: 'gh-captain', title: 'Captains', todo: 'Open the worker\u2019s card from Empire on the phone and make them your Foreman.', expect: 'They become a captain for good, want more pay, and the card says what all your crew gain from it.',
+      go: staffed(['still', 'shelf'], ['operator'], s => season(s, s.crew()[0])) },
+    { id: 'gh-schemes', title: 'Schemes', todo: 'You have a Foreman. Open Empire on the phone, find Schemes, start one, then answer the captain\u2019s questions as hours pass.', expect: 'The captain asks what to do at each step, by phone or in the street, each answer has odds and a cost, and the result is reported.',
+      go: staffed(['still', 'shelf'], ['operator'], s => { const p = s.crew()[0]; season(s, p); promote(s, p, 'foreman'); s.state.dirty = 30000; }) },
+  ]),
+  ...group('New 2: gangs and weapons', [
+    { id: 'gh-gangs', title: 'Four rival gangs', todo: 'Open the phone (Tab): look at the Rivals tab and the map (M). Ask a gang for a sit-down, go to it, and try making a deal.', expect: 'There are four gangs, each with a boss and their own places. A sit-down is set outside a neutral shop, and a deal shows what it costs and how long it lasts.', go: flush(8000) },
+    { id: 'gh-corner-crews', title: 'Corner crews', todo: 'Walk up to the two people ahead, who hold this corner, and talk to them. Ask to be let in, buy something, or send them after a gang.', expect: 'You cannot sell there until they allow it or are gone. Each request shows its price.',
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { cash(s, 3000); lot = s.state.x.rivals.crews[0].lot; }, place: (g: Game) => { const l = g.city.lots[lotOf(lot)]; const y = outwardYaw(l), at = (out: number) => { const q = lotPoint(l, -out); return { x: q.x + Math.cos(y) * 4, y: CURB, z: q.z - Math.sin(y) * 4 }; }; stand(g, at(5.5)); face(g, at(1.7)); mark(g, l, 'Corner crew'); } }; })() },
+    { id: 'gh-weapons', title: 'New weapons', todo: 'Press 2 again and again for the things to swing, and 3 for the guns. Try them on the two gang members.', expect: 'Each key steps through what you own. Each weapon looks and hits differently, and the guns share their rounds.',
+      go: (() => { const g = lookouts(); return { ...g, sim: (s: Sim) => { g.sim!(s); for (const id of ['crowbar', 'blade', 'snub', 'shotgun', 'smg', 'rifle'] as const) giveWeapon(s, id, 12); } }; })() },
+  ]),
+  ...group('New 3: fronts and moving goods', [
+    { id: 'gh-fronts', title: 'Fronts that grow', todo: 'Talk to the person in your front, or open the shop from Empire. Grow into the next corner, then ask nearby shopkeepers for protection money.', expect: 'Growing takes hours and costs money each day. Only shops on corners you hold can be asked, and one who refuses can be pushed.',
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = shop(s, 'corner', 'laundry', 'video', 'diner'); s.signOver(b, 'front'); lot = b.lot; openUp(s, b); cash(s, 8000, 8000); }, place: (g: Game) => { counter(g, g.sim.bizAt(lot)!); } }; })() },
+    { id: 'gh-envelopes', title: 'Protection envelopes', todo: 'Some shops near your front pay you. Sleep a few days, then collect the envelopes at your front.', expect: 'The money does not go to the bank by itself. Envelopes pile up at your nearest place until you or a runner take them.',
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = shop(s, 'corner', 'laundry', 'video', 'diner'); s.signOver(b, 'front'); lot = b.lot; for (const o of shops(s, o => o.status === 'free' && o.lot !== lot && s.lot(o).corner === s.lot(b).corner)) o.protect = true; cash(s, 3000); s.advance(48); me(s).energy = 100; }, place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, -1.4)); face(g, front(l, -5)); } }; })() },
+    { id: 'gh-routes', title: 'Delivery routes and vans', todo: 'Talk at this garage and buy a vehicle. Open Empire on the phone, give your worker its keys, plan a route with two stops and start it.', expect: 'The van shows on the map and drives the round, loading and selling as planned. Wear and police checks can stop it.',
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = shop(s, 'garage', 'chop'); lot = b.lot; openUp(s, b); cash(s, 40000, 20000); const h = own(s, shop(s, 'corner', 'video', 'diner')); h.store.weed = 40; s.assign(hands(s, 1)[0], 'runner', h.lot); }, place: (g: Game) => { counter(g, g.sim.bizAt(lot)!); } }; })() },
+    { id: 'gh-smuggling', title: 'Smuggling by rail and river', todo: 'You are by the rail station. Find the station master and talk to them, then look at the Smuggling tab on the phone and follow its steps. The docks work the same way.', expect: 'The tab lists what is needed to get in. Once in, you can sell in bulk, send for goods and collect the crates when they land.',
+      go: (() => ({ sim: (s: Sim) => { cash(s, 8000, 8000); s.state.bag.weed = 20; }, place: (g: Game) => { const q = landingOf(g.city, 'rail').contact; stand(g, { x: q.x - Math.sin(q.yaw) * 2.5, y: q.y, z: q.z - Math.cos(q.yaw) * 2.5 }); face(g, q); g.waypoint = { x: q.x, z: q.z, label: 'Station master' }; } }))() },
+  ]),
+  ...group('New 4: clubs and city hall', [
+    { id: 'gh-club', title: 'Running a club', todo: 'It is evening and your place has a club bar. Press E on it, open the doors, set prices and stock it. Come back after closing.', expect: 'Guests come in, buy your goods for about twice the street price and dance or sit. The till fills and the corner gains respect.',
+      go: staffed(['clubbar', 'booth', 'jukebox'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { hooch: 20, weed: 20 }); s.state.hour = 21; }, 'clubbar') },
+    { id: 'gh-sergeants', title: 'Police sergeants', todo: 'Open the City tab on the phone and find the sergeant for this district. Visit them, talk, give something, and offer a deal once they trust you.', expect: 'With a deal, small crimes there do not bring police and gambling houses are not raided, for about two weeks.', go: flush(5000) },
+    { id: 'gh-elections', title: 'Elections and laws', todo: 'Campaign time has started. On the City tab, back a candidate, run events and put up posters. Visit City Hall to change a law.', expect: 'The poll moves, votes are counted on day 14 at 8 PM, and influence lets you pass or repeal laws that change prices, bribes or heat.',
+      go: flush(12000, s => { s.state.day = 10; s.state.x.politics.influence = 12; }) },
+  ]),
+  ...group('New 5: people and favors', [
+    { id: 'gh-favors', title: 'Favors and asking around', todo: 'Talk to the shopkeeper, who owes you favors. Choose "Ask for something else": ask who is buying, who wants work and what is going on.', expect: 'Each answer costs a favor, points you to a real person or place and marks it. Invitations to dinners and poker nights can come this way.',
+      go: atShop(20, 5, 2000, ['bar', 'diner', 'corner']) },
+    { id: 'gh-big-jobs', title: 'Bigger jobs', todo: 'Talk to the shopkeeper and ask about something bigger. Take the job and see it through.', expect: 'The job says what is wanted and by when. When done you pick one reward, such as cash or favors.', go: atShop(20, 1, 3000, ['bar', 'diner', 'corner']) },
+    { id: 'gh-hotels', title: 'Hotel orders', todo: 'Walk into the marked hotel and find the manager. Sign a standing order, then deliver it at the service door behind the stairs.', expect: 'With enough trust the manager orders one product every three days. Two missed orders end the deal.',
+      go: before(s => s.city.lots[hotelsOf(s.city)[0].lot], 'Hotel', s => { const h = s.state.x.missions.hotels[0]; if (h) { const p = s.state.people[h.who]; p.rel = 20; p.met = true; } s.state.bag.weed = 30; }) },
+  ]),
+  ...group('New 6: places and making', [
+    { id: 'gh-upgrades', title: 'Building upgrades', todo: 'You are in your shop with a workbench and materials in stock. Press E on the bench, plan an upgrade and hand over what it needs.', expect: 'The bench shows the cost, materials and hours. Work goes on by itself, faster with crew or your own hammering, then the upgrade is listed as in place.',
+      go: (() => { const g = staffed(['workbench'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { lumber: 20, bricks: 20, pipes: 20, sheet: 20 }); s.state.dirty = 9000; }, 'workbench'); return g; })() },
+    { id: 'gh-side-goods', title: 'Goods your shops make', todo: 'This shop is yours outright. Sleep about a week, then look on its rack and in the shop under Empire on the phone.', expect: 'Every few days it makes its own line of goods. They go on the rack or wait to be picked up, and stop after two rounds are left waiting.',
+      go: staffed(['shelf', 'bed'], ['guard']) },
+    { id: 'gh-brick', title: 'Making Brick', todo: 'Load the clay kneader with ember clay, then the block kiln with the slabs and bond paper. Try working a batch by hand.', expect: 'The kneader makes raw slabs and the kiln makes Brick. It sells for much more than weed and draws federal attention.',
+      go: staffed(['kneader', 'kiln', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { clay: 24, paper: 4 }); s.state.hand = { item: 'clay', furn: null, n: 6 }; }, 'kneader') },
+    { id: 'gh-sparkle', title: 'Making Sparkle', todo: 'Load the light trap with dead neon, then the singing dome with shimmer and glass stones. Try working a batch by hand.', expect: 'The trap is fast at night and slow by day. The dome turns shimmer and stones into Sparkle.',
+      go: staffed(['trap', 'dome', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { neon: 12, stones: 4, shimmer: 8 }); s.state.hand = { item: 'neon', furn: null, n: 4 }; s.state.hour = 22; }, 'trap') },
+    { id: 'gh-suites', title: 'Upstairs businesses', todo: 'This business is one floor up. Go in at the street door, take the stairs and look round. Visit a few other shops of different sizes.', expect: 'You reach the suite by the stairs, it is furnished and someone is at the counter in opening hours. Shops differ in size and nothing overlaps.',
+      go: before(s => s.city.lots.find(l => shopLevel(l) === 1)!, 'Upstairs business', s => { s.state.hour = 12; }) },
+    { id: 'gh-warehouses', title: 'Warehouse halls', todo: 'Go into this industrial building\u2019s ground floor and walk round the units. Look at the big doors on the street.', expect: 'The hall is two floors high, open or split into units, each with a large street door. You can walk everywhere without getting stuck.',
+      go: before(s => s.city.lots.find(l => !l.biz && !l.mark && !l.slant && [...planOf(s.city, l.id).units.values()].some(u => u.kind === 'warehouse' && u.level === 0))!, 'Warehouse', s => { s.state.hour = 12; }) },
+  ]),
+  ...group('New 7: your story', [
+    { id: 'gh-new-game', title: 'Who you are and what city', todo: 'Open New game. Pick a kind of city, a home neighborhood and a past, or press "Surprise me". Start one and look around.', expect: 'The choices change how the city looks, where you live and what you start with. Each card says what it does.', menu: 'setup' },
+    { id: 'gh-story', title: 'Legacy goals and trophies', todo: 'Open Empire on the phone and then "Legacy goals and trophies". Some goals are within reach: wait an hour and see which are met.', expect: 'Goals show their progress and stay met. A trophy arrives boxed at your place and can be put out.',
+      go: flush(30000, s => { s.state.stats['sold:weed'] = 5000; s.state.stats.earned = 5e6; s.advance(2); }) },
+  ]),
   ...group('Maps', [
     map('classic', 'A full street grid with one quay, the same as before the new maps.'),
     map('coast', 'Sea and bays bite into one side, with the harbour front standing out as a headland. Streets, buildings and the map picture agree.'),
