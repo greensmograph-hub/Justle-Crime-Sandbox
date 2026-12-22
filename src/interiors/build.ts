@@ -34,7 +34,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   let area = level.rooms.reduce((n, r) => n + size(r), 0);
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
-    const found = SKINS[r.kind] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
+    // The council clerk works on the ground floor of the clock tower, so its back room is an office.
+    const look = l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
     // Four walls, each cut into strips around its openings. Side: which edge, where it sits, and which way it faces.
     const sides: ['u' | 'v' | 's', number, number, number, 1 | -1][] = [['u', r.v0, r.u0, r.u1, -1], ['u', r.v1, r.u0, r.u1, 1], ['v', r.u0, r.v0, r.v1, -1], ['v', r.u1, r.v0, r.v1, 1]];
@@ -84,7 +85,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (baked) { kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, FULL - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; DECOR[r.kind]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
+      const from = m.mark; kit.glow = glow; DECOR[look]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }

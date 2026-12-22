@@ -2,14 +2,17 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DRONE_COST, FURN, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, POCKET, TIERS, TRUCE, UNITS, type FurnKind, type Item, type Tier } from '../sim/data';
-import { GOALS, money, type Biz, type Furn, type Person, type Role } from '../sim/sim';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DRONE_COST, FURN, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, POCKET, TIERS, TRUCE, UNITS, type FurnKind, type Item, type Tier } from '../sim/data';
+import { GOALS, money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
+import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig } from '../sim/online';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
+import { clubLots } from '../sim/clubs';
+import { openClub } from './clubs';
 import { SCREENS, type Page } from './features';
 import { meet } from '../sim/needs';
 import { accuseRows, agentView } from './feds';
@@ -18,14 +21,15 @@ import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
 import { openHouse } from './gambling';
+import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { sideTone, type Tone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 /** Contraband is what police take off you, so it is marked wherever goods are shown. */
-const risk = (k: Item | null): Tone | undefined => (k && ITEMS[k].illegal ? 'bad' : undefined);
-const banned = (k: Item | null) => (risk(k) ? ' (contraband)' : '');
+const risk = (sim: Sim, k: Item | null): Tone | undefined => (k && contraband(sim, k) ? 'bad' : undefined);
+const banned = (sim: Sim, k: Item | null) => (risk(sim, k) ? ' (contraband)' : '');
 const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const list = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' and ');
 
@@ -36,10 +40,13 @@ export class Screens {
 
   talk(a: Actor) {
     const { sim } = this.g;
+    for (const f of SCREENS) if (f.meet?.(this.g, a)) return this.panel.open(() => f.meet!(this.g, a)!);
     if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
     if (a.kind === 'cop') return this.panel.open(() => this.cop());
     if (a.kind === 'goon') return this.panel.open(() => this.goon(a.gang as 1 | 2));
-    const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : 'They keep walking.' }] }));
+    // Your own bar staff, wherever the guests leave no way through to the bar.
+    if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
+    const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
     meet(sim, p);
     if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
     this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
@@ -134,7 +141,7 @@ export class Screens {
   }
   private cop(): View {
     const { sim } = this.g, d = this.g.corner().district, n = this.g.city.districts[d].name, until = sim.state.bribedUntil[d] - sim.now();
-    return { title: 'Officer', tone: 'bad', sub: `${n} precinct`, rows: [{ p: `Heat in ${n} is ${Math.round(sim.state.heat[d])} out of 100.` }, { label: 'Make a contribution', note: until > 0 ? `Paid up for ${Math.ceil(until)}h` : money(sim.bribeCost()), off: until > 0, run: () => sim.bribe(d) }] };
+    return { title: 'Officer', tone: 'bad', sub: `${n} precinct`, rows: [{ p: `Heat in ${n} is ${Math.round(sim.state.heat[d])} out of 100.` }, { label: 'Make a contribution', note: until > 0 ? `Paid up for ${Math.ceil(until)}h` : `${money(sim.bribeCost())} · three days`, off: until > 0, run: () => sim.bribe(d) }, askForSergeant(this.g, d)] };
   }
   private gangRows(g: 1 | 2): Row[] {
     const { sim } = this.g, held = ITEM_KEYS.filter(k => ITEMS[k].illegal && ITEMS[k].price > 0 && sim.carrying(k));
@@ -146,18 +153,19 @@ export class Screens {
   }
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.`; } });
-    const jobs: Record<Role, string> = { idle: 'Waiting for something to do.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour.', operator: 'Runs every machine from the racks and buys supplies that run out.', manager: `Runs the gambling tables, keeps the bank topped up and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
+    const jobs: Record<Role, string> = { idle: 'Waiting for something to do.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour.', operator: 'Runs every machine from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
     return { title: sim.name(p), tone: 'you', sub: `Crew · ${money(sim.wage(p))} a day`, rows: [{ row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, { h: 'Posted at' },
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return 'Moved.'; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
+    if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
     if (FURN[f.kind].game) return openHouse(this.g, this.panel, f.lot);
     const { sim } = this.g, b = sim.bizAt(f.lot)!;
     this.panel.open(() => {
       const held = ITEM_KEYS.filter(k => b.store[k] > 0);
       return { title: 'Storage rack', sub: `${sim.lotName(f.lot)} · room for ${sim.storeRoom(b)} more`, rows: [
         { label: 'Empty my pockets onto the rack', run: () => sim.load(f) }, { h: 'Take a crate', n: held.reduce((n, k) => n + b.store[k], 0) },
-        { slots: held.map(k => ({ icon: k, tone: risk(k), n: b.store[k], label: `${ITEMS[k].name}${banned(k)}, ${b.store[k]} stored. Click to take a crate.`, run: () => sim.takeFromStore(b, k, this.at()) })), room: 12 }, { p: 'Runners sell from these racks and operators feed machines from them.' }] };
+        { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: b.store[k], label: `${ITEMS[k].name}${banned(sim, k)}, ${b.store[k]} stored. Click to take a crate.`, run: () => sim.takeFromStore(b, k, this.at()) })), room: 12 }, { p: 'Runners sell from these racks and operators feed machines from them.' }] };
     });
   }
   door(d: Door) {
@@ -169,13 +177,13 @@ export class Screens {
     const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind];
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: 'Locked', rows: [
       pick,
-      { label: 'Buy it', main: true, note: `${money(spec.cost)} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < spec.cost, run: () => this.g.buyUnit(d) }, warn] }));
+      { label: 'Buy it', main: true, note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
   }
   lift(lot: number) { this.panel.open(() => ({ title: 'Lift', sub: this.g.city.corners[this.g.city.lots[lot].corner].name, rows: this.g.stops(lot).map(s => ({ label: s.label, note: s.note, run: () => { this.panel.close(); this.g.ride(lot, s.n); } })) })); }
   trunk() {
     const { sim } = this.g;
     this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` },
-      { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(c.item), n: c.furn ? undefined : c.n, label: `${sim.heldName(c)}${banned(c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
+      { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
   }
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }
@@ -203,10 +211,10 @@ export class Screens {
   private bag(): Row[] {
     const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [{ h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
-      { slots: held.map(k => ({ icon: k, tone: risk(k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(k)}, ${s.bag[k]}`, run: k === 'snacks' ? () => sim.eat() : undefined })), room: 12 },
+      { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}`, run: k === 'snacks' ? () => sim.eat() : undefined })), room: 12 },
       ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       { h: 'In your hands', tone: 'plain' }, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' },
-      { h: 'Trunk', n: `${s.trunk.length} / 8` }, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(c.item) })), room: 8 }];
+      { h: 'Trunk', n: `${s.trunk.length} / 8` }, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 }];
   }
   /** Mining, clicks and render contracts, wherever the machines are. */
   private online(): Row[] {
@@ -251,8 +259,9 @@ export class Screens {
     const buy = (k: FurnKind): Action => ({ label: `${FURN[k].name} · ${money(FURN[k].cost)}`, note: FURN[k].note, off: sim.state.dirty < FURN[k].cost, run: () => sim.order(k, this.shopFor) });
     return [{ p: 'A courier drone drops it outside in about an hour. Carry it in and place it.' }, ...(places.length > 1 ? [{ h: 'Deliver to' }, ...places.map(b => ({ label: sim.lotName(b.lot), on: b.lot === this.shopFor, run: () => { this.shopFor = b.lot; } }))] : []),
       ...(sim.state.orders.length ? [{ p: `On the way: ${sim.state.orders.map(o => FURN[o.furn].name.toLowerCase()).join(', ')}` }] : []),
-      { h: 'Machines' }, ...FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy), { h: 'Room and security', tone: 'you' }, ...FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game).map(buy),
+      { h: 'Machines' }, ...FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy), { h: 'Room and security', tone: 'you' }, ...FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club).map(buy),
       { h: 'Gambling', tone: 'bank' }, { p: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.' }, ...GAME_KEYS.map(buy),
+      { h: 'Clubs', tone: 'you' }, { p: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.' }, ...CLUB_KEYS.map(buy),
       { h: 'Gadgets', tone: 'net' }, { label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, note: 'Scout ahead and tag guards', off: sim.state.drone || sim.state.dirty < DRONE_COST, run: () => sim.buyDrone() }];
   }
   private help(): Row[] {

@@ -8,10 +8,11 @@ import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, paw
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
 import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
 import { VIAS } from '../src/world/landings';
+import { capacity, clubLots, clubPrice, emptyTill, expand, hallAt, menu, missing } from '../src/sim/clubs';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
-  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
   type FurnKind, type Item, type Tier,
 } from '../src/sim/data';
 
@@ -54,6 +55,8 @@ export interface Route {
   house?: boolean;
   /** Opens the station and the docks, and lives off what comes in and goes out. */
   smuggle?: boolean;
+  /** Runs a club: builds it up, keeps it stocked and hires a manager. */
+  club?: boolean;
   /** Most machines to run. */
   machines?: number;
 }
@@ -84,6 +87,7 @@ export const ROUTES: Record<string, Route> = {
   renderfarm: chain({ node: 1 }),
   gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
   smuggler: { build: { planter: 1 }, machines: 8, jobs: true, fronts: 3, buys: 'income', smuggle: true },
+  club: chain({ still: 2, bottler: 1, planter: 1 }, { club: true }),
 };
 /** Production routes, whose machines are what set them apart. */
 export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
@@ -129,6 +133,7 @@ export class Player {
     for (const b of state.biz) n += b.faction === 0 ? b.wash * 0.9 : 0;
     for (const f of state.furn) n += FURN[f.kind].cost / 2;
     for (const d of Object.values(state.x.gambling.dens)) n += d.bank * 0.9;
+    for (const h of Object.values(state.x.clubs.halls)) n += h.till * 0.9;
     return n;
   }
 
@@ -312,6 +317,7 @@ export class Player {
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
 
     if (route.house) this.houseMoves(add);
+    if (route.club) this.clubMoves(wares, add);
     if (route.smuggle) this.smuggleMoves(add);
     // A smuggler saves up for the first way in before putting money into anything else.
     const saving = route.smuggle && !st.x.smuggling.open.sea; this.growth(here, wares, saving ? (label, ...m) => { if (!['fronts', 'shops', 'bank', 'launder'].includes(label)) add(label, ...m); } : add);
@@ -321,7 +327,7 @@ export class Player {
   /** Goods lying in a room or on its racks. */
   private loose(k: Item, b: Biz) {
     const p = this.point(b.lot);
-    return b.store[k] + this.s.state.crates.reduce((n, c) => n + (c.item === k && dist2(c.x, c.z, p.x, p.z) < 400 ? c.n : 0), 0);
+    return (this.pours(b, k) ? 0 : b.store[k]) + this.s.state.crates.reduce((n, c) => n + (c.item === k && dist2(c.x, c.z, p.x, p.z) < 400 ? c.n : 0), 0);
   }
   private supplies() {
     const out: Partial<Record<Item, { n: number; value: number }>> = {};
@@ -500,6 +506,30 @@ export class Player {
         });
       }
       else if (via === 'rail') for (const o of exports(s)) { const n = Math.min(o.left, this.spare(o.item)); if (n > 4) add('export', p.lot, n * o.price, ACT * 2, () => { this.risky(p.lot, sendOut(s, o.item, { car: true })); }); }
+    }
+  }
+  /** Goods on a club's racks are for its guests. */
+  private pours(b: Biz, k: Item) { return clubLots(this.s).includes(b.lot) && menu(this.s, b.lot).includes(k); }
+  private clubMoves(wares: Item[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s } = this, st = s.state, lots = clubLots(s), waiting = [...st.orders.map(o => o.furn), ...st.crates.map(c => c.furn), ...st.trunk.map(c => c.furn)].some(k => k && (CLUB_KEYS as string[]).includes(k));
+    const buy = (k: FurnKind, lot: number) => { if (!waiting && st.dirty > FURN[k].cost + 200) add('club', this.at, 900, ACT, () => { this.did(s.order(k, lot)); }); };
+    if (!lots.length) { if (this.machines().length > 3) { const b = this.rooms().find(r => this.space(r.lot, 'clubbar')); if (b) buy('clubbar', b.lot); } return; }
+    for (const lot of lots) {
+      const h = hallAt(s, lot), b = s.bizAt(lot)!, next = CLUB_SIZES[h.size + 1], last = h.size + 1 === CLUB_SIZES.length - 1;
+      if (h.till > 150) add('club', lot, h.till * 0.8, ACT, () => { this.did(emptyTill(s, lot)); });
+      for (const k of menu(s, lot)) {
+        const n = Math.min(CLUB.par * 1.5 - b.store[k], s.storeRoom(b), wares.includes(k) ? this.onMe(k) : 0);
+        if (n >= 3) add('stock', lot, n * clubPrice(s, lot, k) * 0.7, ACT * 2, () => { let left = Math.floor(n); for (let i = 0; i < 6 && left > 0; i++) { if (s.carrying(k) < 1 && !this.fetch(k)) break; const q = Math.min(left, s.carrying(k)); if (!q) break; s.spend(k, q); b.store[k] += q; left -= q; this.pass(ACT); } this.freeHands(); });
+      }
+      if (!s.crew().some(p => p.crew === 'manager' && p.post === lot) && capacity(s, lot) >= CLUB.alone && s.crew().length < s.crewCap() && st.dirty > 500) {
+        const free = s.crew().find(p => p.crew === 'idle');
+        if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
+        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
+      }
+      if (!next || h.work) continue;
+      if (!missing(s, lot, h.size + 1, last ? 'supper' : null).length) { if (st.dirty > next.cost + 300) add('club', lot, 1500, ACT, () => { this.did(expand(s, lot, last ? 'supper' : null)); }); continue; }
+      const got = (k: FurnKind) => s.furnIn(lot).filter(f => f.kind === k).length, k: FurnKind = next.music && !got('jukebox') ? 'jukebox' : got('booth') < 3 || !this.space(lot, 'dancefloor') ? 'booth' : 'dancefloor';
+      if (this.space(lot, k)) buy(k, lot);
     }
   }
   private settle(r: Gambler) {

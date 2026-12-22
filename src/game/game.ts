@@ -6,6 +6,8 @@ import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, 
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
 import { WEAPONS, cycle, inSlot } from '../sim/arms';
+import { contraband } from '../sim/laws';
+import { looksAway } from '../sim/precinct';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -56,6 +58,7 @@ export class Game {
 
   /** Shop windows, papered over when a business goes. */
   glass: Glass | null = null; private papered = '';
+  /** Hour a paid officer last looked away. */ private quietAt = -9;
   /** The mini game being played, if any. */
   mini: Running | null = null;
 
@@ -96,7 +99,10 @@ export class Game {
   }
 
   // ---------- trouble ----------
-  setWanted(n: number) { if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
+  setWanted(n: number) {
+    // A sergeant on the payroll keeps their officers out of small things.
+    if (n === 1 && !this.wanted && looksAway(this.sim, this.corner().district)) { if (this.quietAt < this.sim.now() - 0.2) this.hooks.toast('The officers here are paid to look the other way'); this.quietAt = this.sim.now(); return; }
+    if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
   /** A crime at the player's feet. It only brings police if somebody saw it, not counting the victim if one is given. */
@@ -190,7 +196,7 @@ export class Game {
   targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
-      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
+      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.title ?? (a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout')}`, act: () => { a.greet = 2.5; if (a.use) a.use(); else this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;
       out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); } });
@@ -276,7 +282,7 @@ export class Game {
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
     const spotted = l < 15 && !this.roomAt(p.x, p.z, p.y), h = this.sim.state.hand;
     if (spotted && this.wanted) this.seen();
-    if (spotted && h?.item && ITEMS[h.item].illegal) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
+    if (spotted && h?.item && contraband(this.sim, h.item)) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
     if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
   }
 
@@ -307,12 +313,12 @@ export class Game {
     });
   }
   leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }
-  /** Keep furniture solid. */
+  /** Keep furniture solid. A dance floor is only a few centimetres high, so people walk over it. */
   syncRooms(force = false) {
     const s = this.sim.state, key = s.furn.map(f => `${f.id}:${f.u}:${f.v}:${f.rot}`).join();
     if (!force && key === this.furnKey) return;
     this.furnKey = key;
-    this.walls.extra = s.furn.map(f => {
+    this.walls.extra = s.furn.filter(f => FURN[f.kind].h > 0.1).map(f => {
       const spec = FURN[f.kind], y = placeY(this.city, f.lot), fr = lotFrame(this.city.lots[lotOf(f.lot)]), [w, d] = f.rot % 2 ? [spec.d, spec.w] : [spec.w, spec.d], [ax, az] = fr.at(f.u - w / 2, f.v - d / 2), [bx, bz] = fr.at(f.u + w / 2, f.v + d / 2);
       return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: y, y1: y + 0.02 + spec.h };
     });

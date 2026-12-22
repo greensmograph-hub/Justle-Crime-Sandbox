@@ -7,6 +7,7 @@ import { giveWeapon, hasWeapon, WEAPONS, type WeaponId } from './arms';
 import { ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
 import { evidence, stageOf } from './feds';
+import { contraband, law } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -115,7 +116,7 @@ const fare = (o: { to?: number } | Source) => (('from' in o) || ('to' in o && (o
 export const coming = (sim: Sim, via: Via) => sim.state.x.smuggling.ships.find(h => h.via === via);
 /** The chance that somebody in uniform takes an interest in a shipment. */
 export function risk(sim: Sim, via: Via) {
-  const R = SMUGGLING.risk; return clamp((R.base + sim.state.heat[districtOf(sim, via)] * R.heat + stageOf(sim) * R.feds) * (paidOff(sim, via) ? R.bribed : 1), 0, R.most);
+  const R = SMUGGLING.risk; return clamp((R.base + sim.state.heat[districtOf(sim, via)] * R.heat + stageOf(sim) * R.feds) * (paidOff(sim, via) ? R.bribed : 1) * law(sim).patrols, 0, R.most);
 }
 function send(sim: Sim, via: Via, item: Item, n: number, to: number) {
   const x = sim.state.x.smuggling; x.ships.push({ id: x.next++, via, item, n, due: sim.now() + SMUGGLING.hours[via], to, crates: [], until: 0, watched: false });
@@ -159,7 +160,7 @@ export function sendOut(sim: Sim, item: Item, src: Source): Result {
   const n = Math.min(o.left, have(sim, item, src)), total = n * o.price - fare(src);
   if (n < 1) return no(o.left ? "You don't have any here." : 'The car is full. Come back tomorrow.'); if (total <= 0) return no('That would not even pay the driver.');
   if (x.soldDay !== s.day) { x.soldDay = s.day; x.sold = {}; }
-  take(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; sim.bump('sales'); sim.bump('earned', total); sim.crime(districtOf(sim, 'rail'), 3);
+  take(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; sim.bump('sales'); sim.bump('earned', total); if (contraband(sim, item)) sim.crime(districtOf(sim, 'rail'), 3);
   sim.feel(contact(sim, 'rail'), 1, `You sent ${n} ${lower(item)} out of town`); return ok(`${n} ${lower(item)} on their way out of town for ${money(total)}.`);
 }
 
