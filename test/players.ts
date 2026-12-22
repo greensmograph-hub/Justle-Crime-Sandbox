@@ -14,8 +14,9 @@ import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tab
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION,
-  type FurnKind, type Item, type Tier,
+  type FurnKind, type Gang, type Item, type Tier,
 } from '../src/sim/data';
+import { crewAt, permit } from '../src/sim/rivals';
 
 /**
  * Simulated players. Each one is a greedy planner limited to the moves its route allows: it lists everything it could
@@ -230,8 +231,8 @@ export class Player {
       if (n) add('sell', b.lot, v, ACT * (n + 1), () => this.sellAt(b, wares));
     }
     if (route.wholesale) for (const b of here) {
-      if (b.faction !== 1 && b.faction !== 2) continue;
-      const g = b.faction, k = wares.sort((x, y) => this.spare(y) * ITEMS[y].price - this.spare(x) * ITEMS[x].price)[0];
+      if (b.faction < 1) continue;
+      const g = b.faction as Gang, k = wares.sort((x, y) => this.spare(y) * ITEMS[y].price - this.spare(x) * ITEMS[x].price)[0];
       if (!k || this.spare(k) < 4) continue;
       const v = this.spare(k) * ITEMS[k].price * 0.65;
       if (v <= st.gangCash[g]) add('wholesale', b.lot, v * 0.8, ACT * 2, () => { for (let i = 0; i < 9 && this.spare(k) > 0; i++) if ((s.carrying(k) < 1 && !this.fetch(k)) || !this.risky(b.lot, s.wholesale(g, k))) break; });
@@ -590,7 +591,8 @@ export class Player {
         // Win over people who would buy, one or two gifts at a time.
         const v = p.rel < s.trustFor('deal', p) && p.rel > -12 ? this.appeal(b, wares) + (route.chop && s.kind(b) === 'garage' ? 250 : 0) : 0;
         if (v > 40 && st.dirty > 110) add('trust', b.lot, Math.min(250, v) * (glut ? 2 : 1), ACT * 3, () => { this.greet(b); for (let i = 0; i < 2 && p.rel < s.trustFor('deal', p) && st.dirty > 60; i++) this.did(s.gift(p)); });
-        if ((route.fronts ?? 0) > fronts && p.rel > -5) {
+        const crew = crewAt(s, s.lot(b).corner); if (crew && !crew.paid && v > 40 && st.dirty > 300) add('permit', b.lot, 150, ACT * 2, () => { this.did(permit(s, crew)); });
+        if ((route.fronts ?? 0) > fronts && p.rel > -5 && !crew) {
           const cost = s.frontCost();
           if (p.rel >= s.trustFor('front', p) && p.favors > 0) { if (st.dirty > cost + 150 + wages) add('fronts', b.lot, 350, ACT, () => { this.did(s.makeFront(b)); }); }
           else if (st.dirty > cost + 450 + wages && s.control(s.lot(b).corner) !== 0) add('fronts', b.lot, 90 + Math.max(0, p.rel) * 6, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && (p.rel < s.trustFor('front', p) || p.favors < 1) && st.dirty > 60; i++) this.did(s.gift(p)); });

@@ -2,8 +2,8 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DRONE_COST, FURN, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, POCKET, TIERS, TRUCE, UNITS, type FurnKind, type Item, type Tier } from '../sim/data';
-import { GOALS, money, type Biz, type Furn, type Person, type Result, type Role, type Sim } from '../sim/sim';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DRONE_COST, FURN, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, POCKET, TIERS, UNITS, GANGS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { GOALS, money, type Biz, type Faction, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig } from '../sim/online';
@@ -24,6 +24,8 @@ import { memoryText } from '../sim/trust';
 import { openHouse } from './gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
+import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
+import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -43,7 +45,7 @@ export class Screens {
     for (const f of SCREENS) if (f.meet?.(this.g, a)) return this.panel.open(() => f.meet!(this.g, a)!);
     if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
     if (a.kind === 'cop') return this.panel.open(() => this.cop());
-    if (a.kind === 'goon') return this.panel.open(() => this.goon(a.gang as 1 | 2));
+    if (a.kind === 'goon') return this.panel.open(() => rivalView(this.g, a));
     // Your own bar staff, wherever the guests leave no way through to the bar.
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
@@ -63,7 +65,7 @@ export class Screens {
   mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lotOf(lot)], 0), label: this.g.sim.lotName(lot) }; }
 
   private shop(b: Biz, p: Person): View {
-    const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction === 1 || b.faction === 2, d = sim.district(b.lot);
+    const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction > 0, d = sim.district(b.lot);
     rows.push({ h: 'Talk' }, { label: 'Catch up', note: 'Trust +2', off: p.chatDay === s.day, run: () => sim.chat(p) }, ...(gang ? [] : this.jobRows(p, b.lot)));
     if (spec.sells.length) rows.push({ h: 'Buy supplies', tone: 'goal' }, ...spec.sells.map(i => {
       const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i);
@@ -83,8 +85,8 @@ export class Screens {
     rows.push({ h: 'Business', tone: 'bank' });
     if (mine) rows.push(...this.manage(b));
     else if (gang) {
-      const g = b.faction as 1 | 2, guarded = this.g.crowd.list.some(a => a.kind === 'goon' && a.home === b.lot && a.mode !== 'down');
-      rows.push({ p: `Runs for the ${sim.factionName(g)}.` }, { label: 'You work for me now', tone: 'bad', note: guarded ? 'Deal with the guards first' : 'Take the front', off: guarded, run: () => { const r = sim.takeOver(b); if (r.ok) { p.rel = Math.max(p.rel, 0); this.g.commit(6); } return r; } }, ...this.gangRows(g));
+      const g = b.faction as Gang, guarded = this.g.crowd.list.some(a => a.kind === 'goon' && a.home === b.lot && a.mode !== 'down');
+      rows.push({ p: `Runs for the ${sim.factionName(g)}.` }, { label: 'You work for me now', tone: 'bad', note: guarded ? 'Deal with the guards first' : 'Take the front', off: guarded, run: () => { const r = sim.takeOver(b); if (r.ok) { p.rel = Math.max(p.rel, 0); this.g.commit(6); } return r; } }, ...gangRows(this.g, g));
     } else {
       rows.push({ label: 'Make this place my front', note: `${sim.trustFor('front', p)} trust, a favor, ${money(sim.frontCost())} cash`, run: () => sim.makeFront(b) }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) });
       if (b.till < 150) rows.push({ label: 'Lend them $300 to stay open', note: 'They are struggling', run: () => sim.lend(b) });
@@ -102,8 +104,9 @@ export class Screens {
     return rows;
   }
   private weapons(): Action[] {
-    const { sim } = this.g, w = sim.state.weapons, buy = (cost: number, f: () => void, text: string): Result => { if (sim.state.dirty < cost) return { ok: false, text: `You need ${money(cost)}.` }; sim.state.dirty -= cost; f(); return { ok: true, text }; };
-    return [{ label: w.bat ? 'Baseball bat: owned' : 'Baseball bat', note: '$80', off: w.bat, run: () => buy(80, () => { w.bat = true; this.g.weapon = 1; }, 'Press 2 to hold it.') }, { label: w.pistol ? 'Pistol: owned' : 'Pistol', note: '$600', off: w.pistol, run: () => buy(600, () => { w.pistol = true; w.ammo += 12; this.g.weapon = 2; }, 'Press 3 to hold it.') }, { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !w.pistol, run: () => buy(60, () => { w.ammo += 24; }, 'Loaded.') }];
+    const { sim } = this.g, w = sim.state.weapons;
+    return [...WEAPON_KEYS.filter(k => WEAPONS[k].price).map(k => ({ icon: k, label: hasWeapon(sim, k) ? `${WEAPONS[k].name}: owned` : WEAPONS[k].name, note: `${money(WEAPONS[k].price)} · ${WEAPONS[k].note}`, off: hasWeapon(sim, k), run: () => { const r = buyWeapon(sim, k); if (r.ok) this.g.weapon = slotOf(k); return r; } })),
+      { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !weaponsOwned(sim, 'gun').length, run: () => { if (sim.state.dirty < 60) return { ok: false, text: 'You need $60.' }; sim.state.dirty -= 60; w.ammo += 24; return { ok: true, text: 'Loaded.' }; } }];
   }
   private bank(): View {
     const s = this.g.sim.state;
@@ -128,14 +131,6 @@ export class Screens {
   private cop(): View {
     const { sim } = this.g, d = this.g.corner().district, n = this.g.city.districts[d].name, until = sim.state.bribedUntil[d] - sim.now();
     return { title: 'Officer', tone: 'bad', sub: `${n} precinct`, rows: [{ p: `Heat in ${n} is ${Math.round(sim.state.heat[d])} out of 100.` }, { label: 'Make a contribution', note: until > 0 ? `Paid up for ${Math.ceil(until)}h` : `${money(sim.bribeCost())} · three days`, off: until > 0, run: () => sim.bribe(d) }, askForSergeant(this.g, d)] };
-  }
-  private gangRows(g: 1 | 2): Row[] {
-    const { sim } = this.g, held = ITEM_KEYS.filter(k => ITEMS[k].illegal && ITEMS[k].price > 0 && sim.carrying(k));
-    return [{ label: 'Sit down and make peace', note: money(TRUCE), run: () => sim.sitDown(g) }, ...held.map(k => ({ icon: k, label: `Sell ${sim.carrying(k)} ${lower(k)} in bulk`, note: `${money(ITEMS[k].price * 0.65)} each`, run: () => sim.wholesale(g, k) }))];
-  }
-  private goon(g: 1 | 2): View {
-    const h = this.g.sim.state.hostility[g];
-    return { title: 'Lookout', tone: sideTone(g), sub: `${this.g.sim.factionName(g)} · ${h > 60 ? 'at war with you' : h > 35 ? 'on edge' : 'relaxed'}`, rows: this.gangRows(g) };
   }
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.`; } });
@@ -185,20 +180,20 @@ export class Screens {
     });
   }
   private mapPage(): Row[] {
-    const cv = document.createElement('canvas'), { sim } = this.g, key = (items: [Mark | 0 | 1 | 2, string][]) => { const d = document.createElement('div'); d.className = 'legend'; for (const [k, t] of items) { const s = document.createElement('span'); s.append(swatch(k), t); d.append(s); } return d; };
+    const cv = document.createElement('canvas'), { sim } = this.g, key = (items: [Mark | Faction, string][]) => { const d = document.createElement('div'); d.className = 'legend'; for (const [k, t] of items) { const s = document.createElement('span'); s.append(swatch(k), t); d.append(s); } return d; };
     cv.className = 'map'; this.map.full(cv, this.g);
     cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
     return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
-      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
-      { h: 'Turf', tone: 'you', n: `${this.g.city.corners.length} corners` }, { el: key(([0, 1, 2] as const).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
+      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['lair', 'Rival safehouse'], ['crew', 'Corner crew'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
+      { h: 'Turf', tone: 'you', n: `${this.g.city.corners.length} corners` }, { el: key(([0, ...GANGS] as Faction[]).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
       { h: 'Districts', tone: 'goal' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
   }
   /** What you have on you. */
   private bag(): Row[] {
-    const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0), hold = (n: 0 | 1 | 2) => () => { this.g.weapon = n; };
+    const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [{ h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
       { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}`, run: k === 'snacks' ? () => sim.eat() : undefined })), room: 12 },
-      ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: hold(0) }, ...(w.bat ? [{ icon: 'bat' as const, key: '2', label: 'Baseball bat', on: this.g.weapon === 1, run: hold(1) }] : []), ...(w.pistol ? [{ icon: 'pistol' as const, key: '3', n: w.ammo, label: `Pistol, ${w.ammo} rounds`, on: this.g.weapon === 2, run: hold(2) }] : [])] },
+      ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       { h: 'In your hands', tone: 'plain' }, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' },
       { h: 'Trunk', n: `${s.trunk.length} / 8` }, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 }];
   }
@@ -236,7 +231,7 @@ export class Screens {
     return rows;
   }
   private people(): Row[] {
-    const { sim } = this.g, met = sim.state.people.filter(p => p.met && !p.crew).sort((a, b) => b.rel - a.rel).slice(0, 40);
+    const { sim } = this.g, met = sim.state.people.filter(p => p.met && !p.crew && p.job !== 'gang').sort((a, b) => b.rel - a.rel).slice(0, 40);
     return met.map(p => ({ label: sim.name(p), note: `${p.job === 'owner' ? sim.lotName(p.lot) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.mark(p.lot); return 'Marked on your map.'; } }));
   }
   private orders(): Row[] {
@@ -251,7 +246,7 @@ export class Screens {
       { h: 'Gadgets', tone: 'net' }, { label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, note: 'Scout ahead and tag guards', off: sim.state.drone || sim.state.dirty < DRONE_COST, run: () => sim.buyDrone() }];
   }
   private help(): Row[] {
-    const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, bat, pistol'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
+    const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, something to swing, a gun. Press 2 or 3 again to change to the next one'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
     return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains', tone: 'cash' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
       { p: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
       { p: 'Mining rigs make coin and render nodes finish contracts. Both need only power and cooling. Shops run the machine of their own trade 25% faster.' },

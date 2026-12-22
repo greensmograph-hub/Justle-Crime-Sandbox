@@ -34,7 +34,7 @@ export function planParty(sim: Sim, rng: Rng, near?: number): boolean {
     const list = kind === 'dinner' ? flats() : shops(kind === 'lunch' ? 'diner' : 'bar'); if (!list.length) continue;
     const { place, host } = rng.pick(list), h = s.people[host];
     // Friends of the host first, then shopkeepers from around there who don't know the player well yet.
-    const fits = (p: Person) => p.id !== host && !p.crew && p.rel > -15 && !taken.includes(p.id) && (p.job !== 'owner' || sim.bizAt(p.lot)?.faction === -1), score = (p: Person) => (h.links.some(l => l.id === p.id && l.good) ? -200 : 0) + (p.job === 'owner' ? 0 : 150) + (p.rel >= sim.trustFor('deal', p) ? 250 : 0) + apart(sim, p.lot, place) + (p.id % 7) * 15;
+    const fits = (p: Person) => p.id !== host && p.job !== 'gang' && !p.crew && p.rel > -15 && !taken.includes(p.id) && (p.job !== 'owner' || sim.bizAt(p.lot)?.faction === -1), score = (p: Person) => (h.links.some(l => l.id === p.id && l.good) ? -200 : 0) + (p.job === 'owner' ? 0 : 150) + (p.rel >= sim.trustFor('deal', p) ? 250 : 0) + apart(sim, p.lot, place) + (p.id % 7) * 15;
     const guests = s.people.filter(p => fits(p) && !h.links.some(l => l.id === p.id && !l.good)).sort((a, b) => score(a) - score(b)).slice(0, PARTY.guests).map(p => p.id); if (guests.length < 3) continue;
     const cost = kind === 'dinner' ? Math.min(PARTY.most, PARTY.dinner + PARTY.perCorner * sim.corners(0)) : PARTY[kind], day = s.hour < PARTIES[kind].hour - 5 ? s.day : s.day + 1;
     m.party = { kind, place, host, at: day * 24 + PARTIES[kind].hour, cost, guests, going: false, inside: false, met: [], talks: 0, taught: false }; h.met = true; return true;

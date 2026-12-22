@@ -1,9 +1,10 @@
 import { dist2 } from '../core/rng';
-import { ITEMS } from '../sim/data';
+import { GANGS, ITEMS, type Gang } from '../sim/data';
 import { supply } from '../sim/hotels';
 import { BIG, guardEnd, type Big } from '../sim/missions';
 import { partyOn, type Party } from '../sim/parties';
-import type { Person } from '../sim/sim';
+import { atPeace, outfitOf } from '../sim/rivals';
+import type { Person, Sim } from '../sim/sim';
 import { hotelsOf, serviceRoom } from '../world/hotels';
 import { lotFrame, lotOf, lotPoint, shopDepth, shopSpan, type Lot } from '../world/city';
 import { hits, clearance, mainRoom, placeLevel, placeY, planOf, type Rect } from '../world/interior';
@@ -59,6 +60,8 @@ function deskStep(g: Game, s: Street) {
     const q = spotsIn(g, l, room, y, 1)[0]; if (!q) continue; const o = lotPoint(l, 0); s.desks.set(h.lot, stand(g, p, h.lot, 0, -1, 'manager', q, y, Math.atan2(-(o.x - q.x), -(o.z - q.z))));
   }
 }
+/** The gang with the most against the player, out of those still around and not bound by a treaty. */
+function attackers(sim: Sim): Gang { const anger = sim.state.hostility, list = GANGS.filter(k => !outfitOf(sim, k).gone && !atPeace(sim, k)); return (list.length ? list : [...GANGS]).reduce((a, b) => (anger[b] > anger[a] ? b : a)); }
 /** Somebody comes for the shop the player promised to look after. */
 function siegeStep(g: Game, s: Street) {
   const { sim } = g, p = g.player;
@@ -70,7 +73,7 @@ function siegeStep(g: Game, s: Street) {
   if (sim.state.raid?.active || g.driving) return; const now = sim.now();
   for (const job of sim.state.x.missions.jobs) {
     if (job.kind !== 'guard' || job.ready || now < job.due || now >= job.due + BIG.siege) continue; const lot = sim.state.people[job.giver].lot, q = lotPoint(g.city.lots[lotOf(lot)], -1); if (dist2(p.x, p.z, q.x, q.z) > BIG.near ** 2) continue;
-    const from = g.crowd.streetPoint(q.x, q.z, 18), gang = sim.state.hostility[1] >= sim.state.hostility[2] ? 1 : 2, crew: Actor[] = [];
+    const from = g.crowd.streetPoint(q.x, q.z, 18), gang = attackers(sim), crew: Actor[] = [];
     for (let i = 0; i < CREW; i++) { const at = { x: from.x + (i % 2) * 0.9, z: from.z + Math.floor(i / 2) * 0.9 }; g.walls.resolve(at, 0.4, 0); crew.push(g.crowd.goon(at.x, at.z, gang, lot, true)); }
     s.siege = { job, crew }; g.hooks.toast('Here they come', 'bad'); return;
   }

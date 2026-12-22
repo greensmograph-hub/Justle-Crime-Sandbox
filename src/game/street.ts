@@ -1,6 +1,7 @@
 import type { Actor } from './actors';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { dexterity } from '../sim/needs';
+import { crossed } from '../sim/rivals';
 import { MUGGED, CAUGHT, keep, mugged, nerveOf, rollPockets, rollWorn, standOff, touchOf, waryOf, type Mark, type Thing } from '../sim/street';
 import { lookFor } from '../render/peopleLooks';
 import { PocketView } from '../ui/pockets';
@@ -53,7 +54,7 @@ function caught(g: Game, a: Actor, m: Mark) {
 }
 /** Somebody goes for the player. Gang members bring their friends; anybody else thinks better of it after a while. */
 function turnOn(g: Game, a: Actor) {
-  if (a.kind === 'goon') { const h = g.sim.state.hostility; h[a.gang] = clamp(h[a.gang] + 8, 0, 100); for (const b of g.crowd.list) if (b.kind === 'goon' && b.gang === a.gang && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
+  if (a.kind === 'goon') { if (a.gang) crossed(g.sim, a.gang, 8); for (const b of g.crowd.list) if (b.kind === 'goon' && b.gang === a.gang && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
   else { a.temper = 9; a.hold = 0.5; } a.mode = 'fight';
 }
 function bolt(a: Actor) { a.mode = 'flee'; a.hold = 9; }

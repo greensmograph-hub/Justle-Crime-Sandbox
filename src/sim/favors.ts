@@ -1,3 +1,4 @@
+import { giveWeapon } from './arms';
 import { UNITS, BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
 import { pull } from './gambling';
 import { BIG, apart, tipped, unitsNear } from './missions';
@@ -64,6 +65,6 @@ export const GEAR: Record<Gear, { label: string; favors: number }> = { bat: { la
 export const gearFrom = (sim: Sim): Gear[] => { const w = sim.state.weapons; return [...(w.bat ? [] : ['bat' as const]), w.pistol ? 'rounds' : 'pistol']; };
 export function askGear(sim: Sim, p: Person, g: Gear): Found {
   const poor = owes(p, GEAR[g].favors); if (poor) return poor; const w = sim.state.weapons; if (!gearFrom(sim).includes(g)) return no('You have one.');
-  p.favors -= GEAR[g].favors; if (g === 'bat') w.bat = true; else { w.pistol = true; w.ammo += g === 'rounds' ? 24 : 12; } return ok(`"You didn't get it from me."`);
+  p.favors -= GEAR[g].favors; if (g === 'rounds') w.ammo += 24; else giveWeapon(sim, g, g === 'pistol' ? 12 : 0); return ok(`"You didn't get it from me."`);
 }
 const cash = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;

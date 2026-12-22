@@ -5,6 +5,8 @@ import { hotelsOf } from '../world/hotels';
 import { planOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { BIZ, ITEMS, type Item } from './data';
+import { giveWeapon } from './arms';
+import { isHideout } from './rivals';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import { hourlyHotels, readyHotels, type HotelDesk } from './hotels';
@@ -69,7 +71,7 @@ export function newcomer(sim: Sim, rng: Rng, lot: number): Person {
 /** Places for sale in a building or near it: nobody lives by the door that the game needs for something else. */
 export function unitsNear(sim: Sim, lot: number, far: number, want: (kind: string) => boolean) {
   const office = fieldOffice(sim), hotels = new Set(hotelsOf(sim.city).map(h => h.lot)), party = sim.state.x.missions.party?.place;
-  return sim.city.lots.filter(l => !l.mark && !hotels.has(l.id) && apart(sim, l.id, lot) < far).flatMap(l => [...planOf(sim.city, l.id).units.values()].filter(u => want(u.kind) && !sim.bizAt(u.place) && u.place !== office && u.place !== party)).sort((a, b) => apart(sim, a.place, lot) - apart(sim, b.place, lot) || Math.abs(a.level) - Math.abs(b.level) || a.place - b.place);
+  return sim.city.lots.filter(l => !l.mark && !hotels.has(l.id) && apart(sim, l.id, lot) < far).flatMap(l => [...planOf(sim.city, l.id).units.values()].filter(u => want(u.kind) && !sim.bizAt(u.place) && u.place !== office && !isHideout(sim, u.place) && u.place !== party)).sort((a, b) => apart(sim, a.place, lot) - apart(sim, b.place, lot) || Math.abs(a.level) - Math.abs(b.level) || a.place - b.place);
 }
 
 // ---------- what they ask ----------
@@ -193,9 +195,9 @@ export function claimBig(sim: Sim, j: Big, r: Reward): Result {
   if (r.kind === 'cash') { const n = Math.round(r.n * sim.bend('job', g)); s.dirty += n; sim.bump('earned', n); text = `${g.first} counts out ${money(n)}.`; }
   else if (r.kind === 'favors') { g.favors = Math.min(3, g.favors + r.n); text = `"Anything you need, just ask."`; }
   else if (r.kind === 'skill') { learnSkill(sim, r.skill, g); text = `${g.first} shows you how it's done. ${skill(r.skill).note}.`; }
-  else if (r.kind === 'gun') { s.weapons.pistol = true; s.weapons.ammo += 24; text = 'Wrapped in a towel. Press 3 to hold it.'; }
+  else if (r.kind === 'gun') text = `Wrapped in a towel. ${giveWeapon(sim, 'pistol', 24).text}`;
   else if (r.kind === 'car') { s.x.gambling.cars.push({ lot: g.lot, kind: 2 }); text = `The keys are in it, outside ${sim.lotName(g.lot)}.`; }
-  else { const u = spareUnit(sim, j); if (!u) return no('Every room nearby is taken. Pick something else.'); sim.addUnit(u.place); text = `${sim.lotName(u.place)[0].toUpperCase()}${sim.lotName(u.place).slice(1)} is yours.`; }
+  else { const u = spareUnit(sim, j); if (!u) return no('Every room nearby is taken. Pick something else.'); sim.buyFlat(u.place, true); text = `${sim.lotName(u.place)[0].toUpperCase()}${sim.lotName(u.place).slice(1)} is yours.`; }
   m.jobs = m.jobs.filter(x => x !== j); m.done[g.id] = (m.done[g.id] ?? 0) + 1; m.rest[g.id] = s.day + BIG.rest; sim.bump('bigJobs'); return ok(text);
 }
 /** Everywhere the player has business because of this feature, for the map. */

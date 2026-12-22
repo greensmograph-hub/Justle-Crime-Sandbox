@@ -1,6 +1,7 @@
 import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
 import { UNITS } from '../sim/data';
+import { lairAt } from '../sim/rivals';
 import { hasKey } from '../sim/street';
 import { LockPick } from '../ui/lockpick';
 import { unitOf } from '../world/interior';
@@ -9,6 +10,7 @@ import { dexterity } from '../sim/needs';
 import { shaky } from './lockpick';
 import { fieldOffice } from '../sim/feds';
 import { officeOpened } from './feds';
+import { hideoutOpened } from './rivals';
 import { bankDoor, bankLocked, lockGrade } from './heist';
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
@@ -20,7 +22,7 @@ export function isLocked(g: Game, d: Door): boolean {
   // Shops keep their back rooms locked. The front is only locked once the business is gone.
   return k.kind !== 'shop' || b?.status === 'shut';
 }
-export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!; return k.place === fieldOffice(g.sim) ? 'Federal field office' : `${UNITS[u.kind].label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };
+export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!, o = lairAt(g.sim, k.place); if (o?.found) return `Safehouse of the ${g.sim.factionName(o.gang)}`; return k.place === fieldOffice(g.sim) ? 'Federal field office' : `${UNITS[u.kind].label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };
 
 /** Starts the lock game on a door. */
 export function pickLock(g: Game, door: Door) {
@@ -41,7 +43,7 @@ function callPolice(g: Game, door: Door) {
 function breakIn(g: Game, door: Door, quiet = false) {
   const k = door.lock!; if (bankDoor(g, door, true) || k.kind === 'vault') return;
   g.unlocked.add(k.id); g.doors.set(door, true, g.player); g.sfx('latch');
-  if (k.place === fieldOffice(g.sim)) officeOpened(g); else { const r = g.sim.burgle(k.place, k.kind); if (r.ok) g.say(r); else g.hooks.toast(r.text); }
+  if (k.place === fieldOffice(g.sim)) officeOpened(g); else if (hideoutOpened(g, k.place)) return; else { const r = g.sim.burgle(k.place, k.kind); if (r.ok) g.say(r); else g.hooks.toast(r.text); }
   callPolice(g, door); if (!quiet) g.commit(9);
 }
 /** Police who see somebody at a lock come over. */
