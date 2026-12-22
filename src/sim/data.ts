@@ -6,6 +6,7 @@ export type Item =
   | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' // supplies
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
+  | 'whisky' | 'cigars' | 'watches' | 'guns' // only from out of town: see smuggling.ts
   | 'loot' | 'drill' | 'jammer' | 'file'; // bank jobs: bundles of $100, the tools, and a federal case file
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
@@ -20,6 +21,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
   tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
+  whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
 };
@@ -31,20 +33,20 @@ export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.incl
 
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
-  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6 }, value: 2600, income: 90, launder: 500 },
+  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8 }, value: 2600, income: 90, launder: 500 },
   garden: { label: 'Garden supply', sells: ['kit', 'sugar'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
-  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3 }, value: 4800, income: 160, launder: 900 },
-  diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5 }, value: 3800, income: 140, launder: 700 },
+  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, whisky: 10 }, value: 4800, income: 160, launder: 900 },
+  diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
   laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10 }, value: 5200, income: 80, launder: 2400 },
-  pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5 }, value: 4200, income: 120, launder: 800 },
+  pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5, watches: 5, guns: 3 }, value: 4200, income: 120, launder: 800 },
   garage: { label: 'Garage', sells: [], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12 }, value: 4600, income: 130, launder: 700 },
-  barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14 }, value: 2400, income: 80, launder: 500 },
+  barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, cigars: 8 }, value: 2400, income: 80, launder: 500 },
   phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6 }, value: 2800, income: 90, launder: 600 },
   streetwear: { label: 'Streetwear shop', sells: ['tees', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6 }, value: 3600, income: 130, launder: 800, works: 'press' },
-  jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, hot: 4, sheets: 3 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
-  chop: { label: 'Chop shop', sells: [], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4 }, value: 5000, income: 140, launder: 900, works: 'lift' },
+  jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, hot: 4, sheets: 3, watches: 7 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
+  chop: { label: 'Chop shop', sells: [], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4, guns: 2 }, value: 5000, income: 140, launder: 900, works: 'lift' },
   miner: { label: 'Crypto mine', sells: ['shells'], buys: { parts: 10, hot: 3, vapes: 6 }, value: 4400, income: 120, launder: 1000, works: 'rig' },
   clicks: { label: 'Click farm', sells: ['sims', 'cards'], buys: { burners: 12, ids: 6, vapes: 5 }, value: 3800, income: 120, launder: 700, works: 'phonewall' },
   render: { label: 'Render farm', sells: ['discs'], buys: { edibles: 8, vapes: 8, bootlegs: 8 }, value: 5200, income: 150, launder: 900, works: 'node' },
@@ -202,4 +204,21 @@ export const FEDS = {
   /** What a day adds: each running illegal machine, each shop owned, average heat, and cash lying about. */ machine: 0.08, shop: 0.2, heat: 0.012, cash: 1 / 25000, /** What a day takes off: always, and more after a day without a serious crime. */ cool: 0.9, quiet: 1.8, serious: 6, perCrime: 0.006,
   watched: 1.6, idle: 1.4, photo: 3, talks: 1.5, robbery: 26, marked: 1.6, officer: 5, agent: 10, bribe: 8, found: 7, clean: 18, notice: 6, caught: 6, wrong: 0,
   lawyer: { cost: 1500, off: 10, days: 3, trialCost: 4000, trialOff: 30 }, file: { off: 24, days: 10 }, /** After doing time for it. */ after: 40, bankShare: 0.3, hours: 20,
+};
+
+/** Smuggling by train and boat, after City of Gangsters' stations. Hours are game hours, shares are of the usual price in the city. */
+export const SMUGGLING = {
+  /** Days in a season. Three make a year. */ season: 4, /** What the transit police want, once for each way in. */ entry: 2000, /** People who can vouch for each contact. */ friends: 4,
+  /** Crew you can take on beyond the usual while the station is in your turf, and what everything costs on your own turf and on a gang's. */ crew: 1, mine: 0.9, theirs: 1.15,
+  /** From paying to landing, and how long crates are safe afterwards. */ hours: { rail: 6, sea: 12 }, waits: 14, /** A driver to or from a place of yours. */ driver: 120,
+  /** Chance of the police taking an interest: always, for each point of heat, for each stage of the federal case, and at most. */ risk: { base: 0.12, heat: 0.004, feds: 0.05, bribed: 0.35, most: 0.7 },
+  heat: 14, /** Part of a full find that a stopped driver adds to the federal file. */ proof: 0.3, /** Trust at which a contact tells you about officers by your crates. */ warns: 15,
+  imports: {
+    rail: ['weed', 'hooch', 'jars', 'topshelf', 'burners'] as Item[], railCost: 500, railShare: 0.6,
+    /** One kind a day, in this order. */ sea: ['whisky', 'cigars', 'watches', 'whisky', 'watches'] as Item[], seaCost: 1000, seaShare: { guns: 0.65, imports: 0.52, exports: 0.58 },
+  },
+  swapCost: 250, /** Plain goods for better ones. */ swaps: [{ give: 'weed', n: 40, get: 'jars', m: 44 }, { give: 'hooch', n: 40, get: 'topshelf', m: 40 }, { give: 'bootlegs', n: 60, get: 'knockoffs', m: 44 }, { give: 'parts', n: 36, get: 'burners', m: 18 }] as { give: Item; n: number; get: Item; m: number }[],
+  /** Kinds asked for each day, dollars' worth of each at city prices, and what they pay. */ exports: { goods: ['weed', 'edibles', 'jars', 'vapes', 'hooch', 'topshelf', 'bootlegs', 'knockoffs', 'carparts', 'ids'] as Item[], kinds: 4, worth: 600, pays: 1.12 },
+  /** What the patrol wants, real seconds before it is back, seconds each locker takes, rounds in a box, rounds in the gun, handguns in a case, and heat for each gun. */
+  armory: { cost: 500, time: 45, each: 7, rounds: 24, loaded: 12, guns: 5, heat: 6 },
 };

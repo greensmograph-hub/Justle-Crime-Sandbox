@@ -32,7 +32,7 @@ export const SEASON_NAMES: Record<Season, { name: string; rail: string }> = {
   imports: { name: 'Import season', rail: 'Freight comes in half checked. The station master can have goods sent in for you' },
   exports: { name: 'Export season', rail: 'Empty freight cars go back out. The station master buys goods in bulk for other cities' },
 };
-/** A year is three seasons of a few days each. It starts in the export season, so that a new player's first weeks end in guns and imports. */
+/** A year is three seasons of a few days each. It starts in the export season. */
 export function seasonOf(day: number): { season: Season; left: number; next: Season } {
   const len = SMUGGLING.season, i = Math.floor((day - 1) / len), k = (i + 2) % 3;
   return { season: SEASONS[k], left: len - ((((day - 1) % len) + len) % len), next: SEASONS[(k + 1) % 3] };

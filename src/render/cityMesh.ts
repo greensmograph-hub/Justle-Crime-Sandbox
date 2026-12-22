@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
@@ -135,7 +136,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 }
 
-const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
+const TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
 /** Boxes along the line: q runs with the track, p across it from the centre. */
 function railBox(m: MeshBuilder, r: Rail) {
   return (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, side: Paint, top: Paint = side): Strip => {
@@ -166,6 +167,17 @@ function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Collide
     b(i, DECK - 0.1, q - L, o, DECK + 0.95, q + L, { tex: 'wood', scale: 2 }, { tex: 'paving', scale: 3 }); b(edge, DECK + 0.95, q - L, edge + 0.15, DECK + 2, q + L, STEEL);
     b(i, DECK + 3.9, q - L * 0.7, o, DECK + 4.1, q + L * 0.7, roof); b(i + 1.3, DECK + 3.7, q - L * 0.6, i + 1.5, DECK + 3.9, q + L * 0.6, flatPaint(0xffe8b0, 1));
     for (let k = -2; k <= 2; k++) b(edge, DECK + 0.95, q + k * 5.6 - 0.1, edge + 0.15, DECK + 3.9, q + k * 5.6 + 0.1, STEEL);
+  }
+  // The platform the stairs lead to can be walked on. Nobody gets down onto the track, or over the railing.
+  {
+    const q = r.station, wall = (p0: number, q0: number, p1: number, q1: number, y0: number, y1: number, clear = false) => { const s = r.axis === 'z' ? { x0: r.at + p0, x1: r.at + p1, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: r.at + p0, z1: r.at + p1 }, k = walls.add(s.x0, s.z0, s.x1, s.z1, y0, y1); if (clear) k.clear = true; }, Y = PLATFORM_Y;
+    wall(PLATFORM_IN, q - L, PLATFORM_OUT, q + L, DECK - 0.1, Y); wall(PLATFORM_IN - 0.1, q - L, PLATFORM_IN, q + L, Y, Y + 3, true); wall(PLATFORM_OUT - 0.15, q - L, PLATFORM_OUT, q + L, Y, Y + 1.05); wall(PLATFORM_OUT - 0.05, q - L, PLATFORM_OUT + 0.05, q + L, Y + 1.05, Y + 3, true);
+    for (const e of [-1, 1]) { const k = q + e * L; wall(PLATFORM_IN, k - 0.06, PLATFORM_OUT, k + 0.06, Y, Y + 3, true); b(PLATFORM_IN, Y, k - 0.06, PLATFORM_OUT, Y + 1.05, k + 0.06, STEEL); }
+    for (const k of [-11.2, -5.6, 0, 5.6, 11.2]) b(PLATFORM_IN + 0.02, Y, q + k - 1.2, PLATFORM_IN + 0.14, Y + 0.012, q + k + 1.2, flatPaint(0xe8c040, 0.7));
+    // The railway police's lockers stand against the railing.
+    const a = q + LOCKERS.q, p1 = PLATFORM_OUT - 0.15, p0 = p1 - LOCKERS.deep, w = LOCKERS.long / 5, T = Y + LOCKERS.tall; wall(p0, a, p1, a + LOCKERS.long, Y, T);
+    b(p0, Y, a, p1, T, a + LOCKERS.long, { tex: 'steel', color: 0x3a5068, scale: 2 }); b(p0 - 0.02, T - 0.28, a + 0.1, p0, T - 0.08, a + LOCKERS.long - 0.1, flatPaint(0xe8e4d8, 0.8));
+    for (let i = 0; i < 5; i++) { b(p0 - 0.025, Y + 0.1, a + i * w + 0.04, p0, T - 0.34, a + (i + 1) * w - 0.04, { tex: 'steel', color: 0x4c6680, scale: 2 }); b(p0 - 0.05, Y + 0.9, a + i * w + 0.1, p0 - 0.02, Y + 1.1, a + i * w + 0.15, flatPaint(0xd0d4d8)); for (const h of [1.3, 1.38, 1.46]) b(p0 - 0.03, Y + h, a + i * w + 0.2, p0 - 0.024, Y + h + 0.03, a + (i + 1) * w - 0.2, flatPaint(0x1c2630)); }
   }
   // Stairs down to the pavement, shut behind a gate.
   const st = stationStairs(r), [p0, p1, a, z] = r.axis === 'z' ? [st.x0 - r.at, st.x1 - r.at, st.z0, st.z1] : [st.z0 - r.at, st.z1 - r.at, st.x0, st.x1], N = 9;

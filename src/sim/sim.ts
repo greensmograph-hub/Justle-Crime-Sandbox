@@ -4,10 +4,11 @@ import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '.
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { finishBatch, progress, trimmed, yieldOf } from './craft';
-import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
+import { asTimePasses, eachDay, eachHour, allReady, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
 import { fieldOffice, stageOf } from './feds';
+import { stationCrew } from './smuggling';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -87,6 +88,7 @@ export class Sim {
     }
     this.upgrade(); this.openCorners();
     for (const b of this.state.biz) this.bizByLot.set(b.lot, b);
+    allReady(this);
   }
   /** Fills in what an older save does not have: goods and features that came later. New fields never need a new save version. */
   private upgrade() {
@@ -205,7 +207,7 @@ export class Sim {
   home() { return this.bizByLot.get(this.city.home)!; }
   owned() { return this.state.biz.filter(b => b.faction === 0); }
   crew() { return this.state.people.filter(p => p.crew); }
-  crewCap() { return 2 + Math.floor(this.corners(0) / 4); }
+  crewCap() { return 2 + Math.floor(this.corners(0) / 4) + stationCrew(this); }
   corners(f: Faction) { let n = 0; for (let c = 0; c < this.city.corners.length; c++) if (this.control(c) === f) n++; return n; }
   control(corner: number): Faction | -1 {
     const v = this.state.influence[corner];
