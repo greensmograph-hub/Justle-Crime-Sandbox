@@ -2,6 +2,14 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.11.0
+
+- Cash drawers slide open, and the bills fly out of them to you.
+- Gold sits on a tray in the strongroom, up to three bars, taken one at a time.
+- A bank guard walks over if you stand behind the counter, and asks you to leave. Say you will, make an excuse, slip them $100 or tell them to make you. No police unless it ends with the guard drawing. Crouching keeps you out of their sight.
+- A check casher's safe can be cracked by ear on its dial (quiet) or drilled (quick, sometimes heard). Its door swings open and it works like a rack for 12 hours: take bundles out or put money back.
+- When your health runs out you fall before coming round at the clinic.
+
 ## 0.10.0
 
 The work from GitHub and the 0.9.0 work are now one game.

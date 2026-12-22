@@ -3,7 +3,8 @@ import { gradeOf, GRADES, type Grade } from './lockpick';
 import type { Door } from '../render/doors';
 import { HEIST } from '../sim/data';
 import { fieldOffice } from '../sim/feds';
-import { CASHBOX, SAFE, bankBiz, banksOf, begin, boxCount, boxesOf, cashboxCount, cutAlarm, drawerFull, emptyBox, emptyDrawer, endHeist, goldIn, guardDown, hasGuard, heistClock, isFull, jobBank, learn, openStrongroom, ring } from '../sim/heist';
+import { CASHBOX, SAFE, crackSafe, openSafeOf, takeBar, bankBiz, banksOf, begin, boxCount, boxesOf, cashboxCount, cutAlarm, drawerFull, emptyBox, emptyDrawer, endHeist, goldIn, guardDown, hasGuard, heistClock, isFull, jobBank, learn, openStrongroom, ring } from '../sim/heist';
+import { confront, talking } from './guard';
 import { keep } from '../sim/street';
 import { lairAt } from '../sim/rivals';
 import { dexterity } from '../sim/needs';
@@ -11,9 +12,8 @@ import { securityOf } from '../sim/burglary';
 import { money, type Result } from '../sim/sim';
 import { BankWork } from '../ui/bankwork';
 import { CURB, SIDEWALK, lotFrame, lotOf, lotPoint, onLot, outwardYaw, type Lot } from '../world/city';
-import { ALARM, BOX_D, BOX_W, casherSafe, cashboxes, levelAt, planOf, strongroom, tellerDrawers, unitOf } from '../world/interior';
-import { toFloor } from '../sim/cash';
-import { AlarmWork, DrillWork } from './bankwork';
+import { ALARM, BOX_D, BOX_W, TRAY, casherSafe, cashboxes, levelAt, planOf, strongroom, tellerDrawers, unitOf } from '../world/interior';
+import { AlarmWork, DrillWork, SafeWork } from './bankwork';
 import type { Play } from './features';
 import type { Game, Near, Target } from './game';
 import type { Car } from './traffic';
@@ -58,12 +58,11 @@ export function bankDoor(g: Game, d: Door, won: boolean): boolean {
   } else g.commit(4);
   if (!(h.cut && h.at === l.id)) alarm(g, l); return true;
 }
-function alarm(g: Game, l = jobBank(g.sim)!) { if (!ring(g.sim, l)) return; g.sfx('horn'); g.sfx('siren'); g.hooks.toast(`The alarm is ringing. Police in ${Math.round(g.sim.state.x.heist.police!)} seconds`, 'bad'); }
-/** The gold is out on its trolley, if this strongroom has any. */
+export function alarm(g: Game, l = jobBank(g.sim)!) { if (!ring(g.sim, l)) return; g.sfx('horn'); g.sfx('siren'); g.hooks.toast(`The alarm is ringing. Police in ${Math.round(g.sim.state.x.heist.police!)} seconds`, 'bad'); }
+/** The gold is out on its tray, if this strongroom has any. */
 export function layGold(g: Game, l: Lot) {
-  const s = g.sim.state, h = s.x.heist, n = goldIn(g.sim, l); if (!n || h.bars) return;
-  const r = strongroom(g.city, l.id)!, [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2 + 0.3, r.v0 + 1.9);
-  h.bars = n; s.crates.push({ id: s.nextId++, item: 'bars', furn: null, n, x, y: planOf(g.city, l.id).levels.find(v => v.n === -1)!.y + 0.05, z });
+  const h = g.sim.state.x.heist, n = goldIn(g.sim, l); if (!n || h.bars) return;
+  h.bars = h.tray = n;
 }
 
 /** The bank the player is at. */
@@ -81,9 +80,9 @@ export function rob(g: Game): Result {
 }
 
 // ---------- the guard ----------
-const guardOf = (g: Game, l: Lot) => g.crowd.list.find(a => a.kind === 'security' && a.lot === l.id);
+export const guardOf = (g: Game, l: Lot) => g.crowd.list.find(a => a.kind === 'security' && a.lot === l.id);
 /** Sets a bank's guard on the player, if there is one and they are still standing. */
-function setOn(g: Game, l: Lot) { const a = guardOf(g, l); if (a && a.mode !== 'down' && a.mode !== 'fight') { a.mode = 'fight'; a.arms = 'pistol'; a.via = null; a.hold = 1.2; g.hooks.toast('The guard is drawing on you', 'bad'); } }
+export function setOn(g: Game, l: Lot) { const a = guardOf(g, l); if (a && a.mode !== 'down' && a.mode !== 'fight') { a.mode = 'fight'; a.arms = 'pistol'; a.via = null; a.hold = 1.2; g.hooks.toast('The guard is drawing on you', 'bad'); } }
 /** How long somebody has had a weapon out in front of a guard. */
 const bared = new WeakMap<Game, number>();
 function guards(g: Game, dt: number) {
@@ -98,6 +97,7 @@ function guards(g: Game, dt: number) {
     }
     if (a.mode === 'down') { guardDown(sim, l); continue; }
     const r = g.roomAt(p.x, p.z, p.y), inside = r?.building === l.id && r.kind === 'shop';
+    confront(g, l, a, dt, inside);
     if (inside && g.weapon && a.mode !== 'fight') { const t = (bared.get(g) ?? 0) + dt; bared.set(g, t); if (t > 0.9) { bared.set(g, 0); setOn(g, l); alarm(g, l); } }
   }
 }
@@ -112,23 +112,40 @@ function noticed(g: Game, l: Lot) {
 /** Takes the cash out of a drawer. By day, at a counter with somebody behind it, that is a risk. */
 function drawer(g: Game, l: Lot, id: number) {
   const { sim } = g, b = sim.bizAt(l.id)!, h = sim.state.x.heist; if (!drawerFull(sim, l, id)) { g.sfx('deny'); return; }
-  const robbing = h.at === l.id && (h.police !== null || h.stormed || h.open), seen = !sim.isClosed(b) && !robbing && id < CASHBOX && !(g.body.crouched && sim.rng.chance(HEIST.sneak));
+  const robbing = h.at === l.id && (h.police !== null || h.stormed || h.open), talk = talking(g), watched = talk?.lot === l.id && !g.body.crouched;
+  const seen = !sim.isClosed(b) && !robbing && id < CASHBOX && !(talk?.lot === l.id && talk.calm > 0) && (watched || !(g.body.crouched && sim.rng.chance(HEIST.sneak)));
   const got = emptyDrawer(sim, l, id)!;
   if (l.biz === 'bank') { begin(sim, l); h.loose += got.cash; } else { sim.crime(sim.district(l.id), 4); sim.bump('tills'); }
   sim.state.dirty += got.cash; sim.bump('earned', got.cash);
   const extra = got.keepsake ? ` ${keep(sim, { kind: got.keepsake, cash: 0 }, null).text}` : '';
-  g.sfx('cash'); g.hooks.toast(`${money(got.cash)} from the drawer.${extra}`, 'good');
+  g.sfx('latch'); g.sfx('cash'); burst(g, l, id, got.cash); g.hooks.toast(`${money(got.cash)} from the drawer.${extra}`, 'good');
   if (seen) noticed(g, l);
 }
-/** A check casher's safe: a core drill gets it open, and the money comes out as a crate. */
-function crack(g: Game, l: Lot) {
-  const { sim } = g, b = sim.bizAt(l.id)!;
-  g.startMini(new BankWork(new DrillWork(false, dexterity(sim)), 'The safe', n => g.sfx(n)), o => {
-    if (o === 'lost') { g.hooks.toast('The bit snapped. Fit a new one and go again', 'bad'); g.commit(4); if (!sim.isClosed(b)) noticed(g, l); }
-    if (o !== 'won') return;
-    const got = emptyDrawer(sim, l, SAFE); if (!got) return;
-    toFloor(sim, l.id, got.cash); sim.crime(sim.district(l.id), 8); sim.bump('tills');
-    g.sfx('cash'); g.hooks.toast(`The safe gives. ${money(got.cash)} in a crate`, 'good'); if (!sim.isClosed(b)) noticed(g, l);
+/** Where a drawer's mouth is, for what comes flying out of it. */
+function mouth(g: Game, l: Lot, id: number) {
+  const f = lotFrame(l);
+  if (id >= SAFE) { const s = casherSafe(l), [x, z] = f.at(s.u, s.v - 0.36); return { x, y: CURB + 0.55, z }; }
+  if (id >= CASHBOX) { const r = strongroom(g.city, l.id)!, q = cashboxes(r)[id - CASHBOX], [x, z] = f.at(r.u0 + q.u - 0.22, r.v0 + q.v); return { x, y: planOf(g.city, l.id).levels.find(v => v.n === -1)!.y + q.y, z }; }
+  const q = tellerDrawers(l)[id], [x, z] = f.at(q.u, q.v + 0.2); return { x, y: CURB + 0.86, z };
+}
+/** Bills sucked out of it and into the player's hands. The picture takes them from this list. */
+export function burst(g: Game, l: Lot, id: number, cash: number) {
+  g.bursts.push({ ...mouth(g, l, id), n: Math.round(Math.min(28, 8 + cash / 40)), wait: 0.18 });
+  if (g.bursts.length > 6) g.bursts.shift();
+}
+/** Somebody at the counter saw the safe being worked. */
+const caughtAtSafe = (g: Game, l: Lot, quiet: boolean) => !g.sim.isClosed(g.sim.bizAt(l.id)!) && !(quiet && g.body.crouched && g.sim.rng.chance(HEIST.sneak));
+/** A check casher's safe, by ear: quiet and fiddly. Or with a core drill: quick, and heard. */
+export function crack(g: Game, l: Lot, drill: boolean) {
+  const { sim } = g, skill = dexterity(sim), work = drill ? new DrillWork(false, skill) : new SafeWork(skill);
+  g.startMini(new BankWork(work, 'The safe', n => g.sfx(n)), o => {
+    if (o === 'quit') return;
+    if (o === 'lost') g.hooks.toast(drill ? 'The bit snapped. Fit a new one and go again' : 'The wheels lock up. Start over', 'bad');
+    let seen = caughtAtSafe(g, l, !drill);
+    if (o === 'won' && crackSafe(sim, l)) { g.sfx('latch'); g.sfx('cash'); g.hooks.toast('The safe swings open', 'good'); }
+    else if (o === 'lost') { g.commit(4); if (!drill) seen = seen && sim.rng.chance(0.5); }
+    if (seen) noticed(g, l);
+    else if (drill && sim.isClosed(sim.bizAt(l.id)!) && sim.rng.chance(HEIST.heard)) { g.hooks.toast('Somebody heard the drill and called it in', 'bad'); g.setWanted(1); }
   });
 }
 /** Drawers behind the counters, and check cashers' safes. */
@@ -143,8 +160,12 @@ function counters(g: Game, near: Near, out: Target[]) {
     out.push({ x, y: CURB + 0.83, z, label: drawerFull(sim, l, i) ? 'Empty the cash drawer' : 'This drawer is empty', act: () => drawer(g, l, i) });
   });
   if (l.biz !== 'checks') return;
-  const s = casherSafe(l), [x, z] = f.at(s.u, s.v - 0.3), drill = sim.state.hand?.item === 'drill', full = drawerFull(sim, l, SAFE);
-  if (near(x, z, 1.7) && v > q0(l)) out.push({ x, y: CURB + 0.55, z, label: !full ? 'The safe is empty' : drill ? 'Drill the safe' : 'Hold a core drill to open the safe', act: () => { if (!full || !drill) g.sfx('deny'); else crack(g, l); } });
+  const s = casherSafe(l), [x, z] = f.at(s.u, s.v - 0.3); if (!near(x, z, 1.7) || v <= q0(l)) return;
+  const at = { x, y: CURB + 0.55, z }, drill = sim.state.hand?.item === 'drill';
+  if (openSafeOf(sim, l)) out.push({ ...at, label: 'Look in the safe', act: () => g.hooks.safe(l.id) });
+  else if (!drawerFull(sim, l, SAFE)) out.push({ ...at, label: 'The safe is empty', act: () => g.sfx('deny') });
+  else if (drill) out.push({ ...at, label: 'Drill the safe (quick, loud)', act: () => crack(g, l, true), alt: { label: 'Work the dial (quiet)', act: () => crack(g, l, false) } });
+  else out.push({ ...at, label: 'Crack the safe by ear', act: () => crack(g, l, false) });
 }
 /** How far back the counter is, so that the safe can't be worked from the shop floor. */
 const q0 = (l: Lot) => tellerDrawers(l)[0].v;
@@ -181,6 +202,8 @@ export const heistPlay: Play = {
     }
     if (!h.open || h.at !== l.id) return;
     const r = strongroom(g.city, l.id)!, drill = sim.state.hand?.item === 'drill';
+    const [tx, tz] = f.at((r.u0 + r.u1) / 2 + TRAY.du, r.v0 + TRAY.v);
+    if (h.tray > 0 && near(tx, tz, 1.9)) out.push({ x: tx, y: level.y + TRAY.y + 0.05, z: tz, label: `Take a gold bar (${h.tray} on the tray)`, act: () => { if (g.say(takeBar(sim))) g.sfx('drop', 0.6); } });
     boxesOf(sim, l).forEach((u, i) => {
       const [x, z] = f.at(r.u0 + u + BOX_W / 2, r.v0 + BOX_D); if (h.drilled.includes(i) || !near(x, z, 1.9)) return; // what came out of it is on the floor
       const empty = !isFull(sim);

@@ -1,7 +1,7 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
 import { BAY_H, WALL, type BizKind } from '../../world/city';
-import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind } from '../../world/interior';
+import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind, TRAY } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
 /** Offices, warehouses, stockrooms and the rooms behind shops. */
@@ -329,6 +329,7 @@ const stock: Decorator = k => {
 const vault: Decorator = k => {
   lamps(k, 2.6, 4, 1, 0.3, 0xf8fcff); const brass = k.rng.pick([0xe0c078, 0xd8dce0, 0xc89868]), steel = k.flat(0x8a9098);
   // Under a bank: the row of steel boxes a heist is about, always where the game expects them.
+  if (k.plan.lot.biz === 'bank' && k.level.n === -1) { const x = k.w / 2 + TRAY.du; k.claim(x - 0.45, TRAY.v - 0.3, x + 0.45, TRAY.v + 0.3); }
   if (k.plan.lot.biz === 'bank' && k.level.n === -1) {
     // The small cashbox drawers, on the right-hand wall.
     k.claim(k.w - 1.3, 1.5, k.w, 3.4); k.box(k.w - 0.34, 0, 1.55, k.w, 1.6, 3.25, k.paint('steel', 0x8a929a, 1.2), undefined, true);
@@ -343,8 +344,15 @@ const vault: Decorator = k => {
   // The great door, standing open against the wall.
   const d = k.against(1.7, 0.34, 2.3, 0.5); if (d) { const a = d.art, p = k.paint('steel', 0xb0b6bc, 1.2), b = k.flat(brass), n = 20; a.tube(0.87, 1.2, 0, 0.87, 1.2, 0.2, 0.85, p, 0.85, n); M.disc(a, 0.87, 1.2, 0.2, 0.85, 0.72, 0.2, p, n); M.disc(a, 0.87, 1.2, 0.2, 0.72, 0.7, 0.25, b, n); M.disc(a, 0.87, 1.2, 0.25, 0.7, 0, 0.25, p, n); M.disc(a, 0.87, 1.2, 0.34, 0.26, 0.21, 0.34, b, n); for (let i = 0; i < 5; i++) { const t = i * 1.257; a.tube(0.87, 1.2, 0.33, 0.87 + Math.cos(t) * 0.33, 1.2 + Math.sin(t) * 0.33, 0.33, 0.016, b, 0.02, 6, true); } a.tube(0.87, 1.2, 0.25, 0.87, 1.2, 0.36, 0.06, b, 0.05, 10, true); for (let i = 0; i < 8; i++) { const t = i * 0.785 + 0.4; a.tube(0.87 + Math.cos(t) * 0.82, 1.2 + Math.sin(t) * 0.82, 0.1, 0.87 + Math.cos(t) * 0.92, 1.2 + Math.sin(t) * 0.92, 0.1, 0.035, steel, 0.035, 7, true); } d.solid(0, 0, 0, 1.7, 2.1, 0.3); }
   for (let i = 0; i < 6; i++) { const w = k.rng.pick([1, 1.4]), s = k.against(w, 0.45, 2.1, 0.6); if (!s) continue; s.box(0, 0, 0, w, 2.1, 0.44, steel); s.face(0.03, 0.05, w - 0.03, 2.05, 0.45, k.paint('deposit', brass)); if (k.rng.chance(0.5)) { const x = 0.03 + (w - 0.06) * 0.25 * k.rng.int(0, 3), y = 0.05 + 0.25 * k.rng.int(2, 6); s.box(x, y, 0.45, x + (w - 0.06) / 4, y + 0.2, 0.68, k.flat(brass), k.flat(0x2a2a2c), false); } }
-  // Money on a trolley, or gold for the lucky ones.
-  const t = k.against(1, 0.6, 0.9, 0.4) ?? k.middle(1, 0.6, 0.4); if (t) { const gold = k.rng.chance(0.4), n = gold ? 3 : 4; t.box(0, 0.5, 0, 1, 0.56, 0.6, steel); t.box(0, 0.12, 0, 1, 0.18, 0.6, steel, undefined, false); for (const x of [0, 0.95]) t.box(x, 0, 0.02, x + 0.05, 0.9, 0.08, k.flat(DARK), undefined, false); for (let i = 0; i < n; i++) { const x = 0.08 + (i * 0.86) / n; t.box(x, 0.56, 0.12, x + 0.18, 0.56 + k.rng.range(0.08, 0.3), 0.5, gold ? k.flat(0xf0c040, 1) : k.flat(k.rng.pick([0x8aa878, 0x7a9a68]), 1), undefined, false); } }
+  // Money on a trolley, or gold for the lucky ones. Under a bank the trolley is a bare tray in its own place: what gold is on it is drawn live.
+  const bank = k.plan.lot.biz === 'bank' && k.level.n === -1;
+  if (bank) {
+    const x = k.w / 2 + TRAY.du, z = TRAY.v, top = TRAY.y;
+    k.box(x - 0.4, top - 0.05, z - 0.26, x + 0.4, top, z + 0.26, steel, undefined, true);
+    for (const a of [x - 0.4, x + 0.36]) for (const b of [z - 0.26, z + 0.22]) k.box(a, 0, b, a + 0.04, top - 0.05, b + 0.04, k.flat(DARK));
+    k.box(x - 0.4, 0.18, z - 0.26, x + 0.4, 0.22, z + 0.26, steel);
+  }
+  const t = bank ? null : k.against(1, 0.6, 0.9, 0.4) ?? k.middle(1, 0.6, 0.4); if (t) { const gold = k.rng.chance(0.4), n = gold ? 3 : 4; t.box(0, 0.5, 0, 1, 0.56, 0.6, steel); t.box(0, 0.12, 0, 1, 0.18, 0.6, steel, undefined, false); for (const x of [0, 0.95]) t.box(x, 0, 0.02, x + 0.05, 0.9, 0.08, k.flat(DARK), undefined, false); for (let i = 0; i < n; i++) { const x = 0.08 + (i * 0.86) / n; t.box(x, 0.56, 0.12, x + 0.18, 0.56 + k.rng.range(0.08, 0.3), 0.5, gold ? k.flat(0xf0c040, 1) : k.flat(k.rng.pick([0x8aa878, 0x7a9a68]), 1), undefined, false); } }
   if (k.w > 6) { const v = k.against(1, 0.55, 0.8, 0.5); if (v) { v.box(0, 0.72, 0, 1, 0.78, 0.55, k.paint('wood', 0xa87858)); for (const x of [0.04, 0.9]) v.box(x, 0, 0.05, x + 0.06, 0.72, 0.5, k.flat(DARK)); v.box(0.3, 0.78, 0.12, 0.7, 0.9, 0.4, k.flat(brass), undefined, false); } }
   const cam = k.against(0.2, 0.04, 2); cam?.box(0, k.ceil - 0.35, 0, 0.2, k.ceil - 0.22, 0.32, k.flat(0xe0e0e0), undefined, false); clock(k);
 };

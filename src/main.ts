@@ -1,4 +1,6 @@
 import { openShelf } from './ui/shelf';
+import { openCasherSafe, openGuard } from './ui/safe';
+import { BankView } from './render/bankfx';
 import { SecurityView } from './render/security';
 import * as THREE from 'three';
 import './style.css';
@@ -56,7 +58,7 @@ const VIEW = 150;
 class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
-  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
@@ -64,6 +66,7 @@ class Session {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
+      safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
@@ -77,7 +80,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.banks.group, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -107,10 +110,10 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot));
-    this.crates.update(s.crates); this.envelopes.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g);
+    this.crates.update(s.crates); this.envelopes.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || menu !== null);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null);
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
@@ -156,7 +159,7 @@ document.addEventListener('pointerlockchange', () => { $('lock').hidden = docume
 document.addEventListener('pointerlockerror', () => { free = true; });
 addEventListener('mousemove', e => {
   // If the browser refuses to capture the mouse, holding the button and dragging still works.
-  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons))) return;
+  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen) return;
   if (session.game.mini) { session.game.mini.game.move(e.movementX, e.movementY); return; }
   const o = session.game.drone.on ? session.game.drone : session.game.player;
   o.yaw -= clamp(e.movementX, -200, 200) * 0.0023; o.pitch = clamp(o.pitch - clamp(e.movementY, -200, 200) * 0.0023, -1.5, 1.5);
@@ -171,7 +174,7 @@ addEventListener('keydown', e => {
   if (tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
-  if (e.repeat) return;
+  if (e.repeat || g.fallen) return;
   if (open) { if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); } return; }
   if (g.mini) { if (e.code === 'Escape') g.endMini('quit'); else g.mini.game.key(e.code, true); return; }
   held.add(e.code);

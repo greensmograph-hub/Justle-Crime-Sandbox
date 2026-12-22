@@ -54,3 +54,41 @@ export class DrillWork extends Work {
     else if (this.heat >= 1) this.jam();
   }
 }
+
+/** Ways round the dial for each of the three numbers: 1 is right, -1 left. */
+export const TURNS = [1, -1, 1] as const;
+/** How far apart two numbers on a 100 dial are, the short way round. */
+export const apart = (a: number, b: number) => { const d = Math.abs(a - b) % 100; return Math.min(d, 100 - d); };
+/**
+ * A safe's dial. Turn it the right way for each number and creep: the wheels click and the needle jumps as the number
+ * comes up. Stop there and set it. A wrong set is a mistake, and nothing here makes a noise anyone outside can hear.
+ */
+export class SafeWork extends Work {
+  pos = 0; stage = 0; /** What the fingers feel, 0 to 1. */ feel = 0; readonly code: number[]; readonly slack: number; readonly reach: number;
+  private way = 0; private held = 0; private dir = 0;
+  constructor(skill = 1, random: () => number = Math.random) {
+    super(); this.slack = 2 * clamp(skill, 0.7, 1.3); this.reach = 13 * clamp(skill, 0.7, 1.3);
+    const code: number[] = []; let at = 0; for (let i = 0; i < 3; i++) { at = (at + TURNS[i] * (22 + Math.floor(random() * 56)) + 100) % 100; code.push(at); } this.code = code;
+  }
+  /** A turning key goes down (1 or -1) or comes up (0). A tap moves one number. */
+  hold(dir: -1 | 0 | 1) { if (this.state !== 'open' || dir === this.dir) return; this.dir = dir; this.held = 0; if (dir) this.turn(dir); }
+  /** Turns by this much. `quick` hands feel very little. */
+  turn(by: number, quick = false) {
+    if (this.state !== 'open' || !by) return; const was = this.pos, want = TURNS[this.stage], target = this.code[this.stage];
+    this.pos = (this.pos + by + 100) % 100; this.way = Math.sign(by);
+    if (this.way !== want) { this.feel = 0; if (Math.floor(was / 4) !== Math.floor(this.pos / 4)) this.sounds.push('tick'); return; }
+    const d = apart(this.pos, target), near = Math.max(0, 1 - d / this.reach) * (quick ? 0.3 : 1); this.feel = Math.max(this.feel, near * near);
+    if (!quick && d <= this.slack && apart(was, target) > this.slack) this.sounds.push('pin'); else if (Math.floor(was / 4) !== Math.floor(this.pos / 4)) this.sounds.push('tick');
+  }
+  set() {
+    if (this.state !== 'open') return;
+    if (apart(this.pos, this.code[this.stage]) > this.slack) { this.strike('slip'); return; }
+    this.feel = 0; if (++this.stage >= this.code.length) { this.stage = this.code.length - 1; this.done = true; this.win(); } else this.sounds.push('latch');
+  }
+  /** All three are in. */
+  done = false;
+  protected tick(dt: number) {
+    this.feel = Math.max(0, this.feel - dt * 0.9);
+    if (this.dir && (this.held += dt) > 0.3) { const fast = this.held > 1.4; this.turn(this.dir * dt * (fast ? 34 : 9), fast); }
+  }
+}

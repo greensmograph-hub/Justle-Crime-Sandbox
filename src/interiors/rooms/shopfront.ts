@@ -75,7 +75,10 @@ export function shopFixtures(l: Lot, o: Fixtures) {
   const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = L + 0.7; u < Math.min(E - 0.8, L + 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
   // Cash drawers on the staff side of the counter, and a check casher's little safe.
   for (const q of tellerDrawers(l)) { const u = q.u - shopSpan(l)[0]; o.face(u + 0.27, c1 + 0.02, u - 0.27, c1 + 0.02, 0.68, 0.98, F(0x8a9098)); o.face(u + 0.08, c1 + 0.04, u - 0.08, c1 + 0.04, 0.8, 0.84, F(0xe0c078)); }
-  if (l.biz === 'checks') { const s = casherSafe(l), u = s.u - shopSpan(l)[0]; o.box(u - 0.36, D - 0.56, u + 0.36, D, 0, 0.92, F(0x3a4048), F(0x505862), true); o.box(u - 0.09, D - 0.6, u + 0.09, D - 0.56, 0.45, 0.63, F(0xe0c078, 1)); }
+  // The safe is a shell with its mouth to the counter. The door, and what is inside, are drawn live.
+  if (l.biz === 'checks') { const s = casherSafe(l), u = s.u - shopSpan(l)[0], steel = F(0x3a4048), top = F(0x505862), dark = F(0x1a1c20);
+    for (const x of [u - 0.36, u + 0.3]) o.box(x, D - 0.56, x + 0.06, D, 0, 0.92, steel, top, true); o.box(u - 0.3, D - 0.56, u + 0.3, D, 0.86, 0.92, steel, top, true); o.box(u - 0.3, D - 0.56, u + 0.3, D, 0, 0.14, steel, dark, true);
+    o.face(u + 0.3, D - 0.04, u - 0.3, D - 0.04, 0.14, 0.86, dark); o.box(u - 0.3, D - 0.52, u + 0.3, D - 0.04, 0.48, 0.5, top, top); }
   switch (l.biz) {
     case 'checks': {
       counter(P('panel', 0x8aa080, 1.4), F(0xd8d4c8)); sign(0x1f6a3a, 0xf0e070); front(1.2, 0.8, W, 0.9, F(0xf0c840, 1)); back(1.3, 1.2, Math.min(E, 3.6), 2.1, P('menu', 0xffffff, undefined, 1));

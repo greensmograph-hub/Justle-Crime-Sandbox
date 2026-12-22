@@ -1,3 +1,4 @@
+import { FALL } from './game';
 import type { PerspectiveCamera } from 'three';
 import type { Surface } from '../audio';
 import { SPECS } from './carPhysics';
@@ -48,5 +49,12 @@ export function walkCamera(g: Game, camera: PerspectiveCamera) {
   const up = Math.min(p.y + p.lag + b.eye - (1 + Math.cos(p.bob * 2)) * 0.018 * gait + b.dip * (CALM ? 0.4 : 1), b.roof - 0.1);
   camera.position.set(p.x + Math.cos(p.yaw) * side, up, p.z - Math.sin(p.yaw) * side);
   camera.rotation.set(p.pitch + k * (b.dip * 0.22 + b.nod) + b.recoil, p.yaw, k * (b.lean + Math.sin(p.bob) * 0.0035 * gait));
+  if (g.fallen) {
+    // Over backwards: slowly as the knees go, then fast, with one small bounce off the floor.
+    const t = Math.min(1, g.fallen.t / FALL.hit), after = Math.max(0, g.fallen.t - FALL.hit), drop = t * t, bounce = after < 0.3 ? Math.sin((after / 0.3) * Math.PI) * 0.06 : 0;
+    const back = Math.max(0, Math.min(0.7, g.walls.ray(p.x, p.y + 0.6, p.z, Math.sin(p.yaw), 0, Math.cos(p.yaw), 1) - 0.25)) * drop;
+    camera.position.set(p.x + Math.sin(p.yaw) * back, up + (p.y + 0.24 - up) * drop + bounce, p.z + Math.cos(p.yaw) * back);
+    camera.rotation.set(p.pitch + (0.55 - p.pitch) * drop, p.yaw, (k ? 1.1 : 0.2) * drop);
+  }
   lens(camera, LENS + k * b.rush * 8);
 }

@@ -2,7 +2,8 @@ import { money } from '../core/money';
 import { Rng } from '../core/rng';
 import { onLot, type City, type Lot } from '../world/city';
 import { boxLimit, strongboxes, strongroom } from '../world/interior';
-import { HEIST, ITEMS } from './data';
+import { CASH, HEIST, ITEMS } from './data';
+import { pocketRoom } from './cash';
 import { CREW, away as unfit, learn as train } from './crew';
 import type { Feature } from './features';
 import { evidence } from './feds';
@@ -20,12 +21,13 @@ export interface Heist {
   /** A job is under way. */ live: boolean; /** The alarm line is dead. */ cut: boolean; /** The strongroom stands open. */ open: boolean;
   /** Seconds until the police arrive, once the alarm is ringing. */ police: number | null; /** Seconds until somebody checks a dead line. */ line: number | null; /** The police came. */ stormed: boolean;
   /** Boxes emptied this job, and bundles taken out of them. */ drilled: number[]; haul: number;
-  /** The bank this job is at, by lot. */ at: number | null; /** Cash taken from drawers this job. */ loose: number; /** Gold bars lying out this job. */ bars: number;
+  /** The bank this job is at, by lot. */ at: number | null; /** Cash taken from drawers this job. */ loose: number; /** Gold bars put out this job. */ bars: number; /** How many of them are still on the tray. */ tray: number;
+  /** Check cashers' safes that have been cracked, by lot: until when each stands open, and what is in it. */ safes: Record<number, { until: number; cash: number }>;
   /** When each branch is full again, when each strongroom's gold is back, what has been taken from drawers and safes, and until when a beaten guard is away. All by lot. */
   branches: Record<number, number>; goldGone: Record<number, number>; drawers: Record<number, Record<number, number>>; guardGone: Record<number, number>;
   /** The hour the strongroom is full again, and the hours until which the money is traced and the police search harder. */ full: number; marked: number; manhunt: number;
 }
-const idle = () => ({ hired: [] as Hand[], live: false, cut: false, open: false, police: null as number | null, line: null as number | null, stormed: false, drilled: [] as number[], haul: 0, at: null as number | null, loose: 0, bars: 0 });
+const idle = () => ({ hired: [] as Hand[], live: false, cut: false, open: false, police: null as number | null, line: null as number | null, stormed: false, drilled: [] as number[], haul: 0, at: null as number | null, loose: 0, bars: 0, tray: 0 });
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
 const banks = new WeakMap<City, Lot[]>();
@@ -78,6 +80,39 @@ export function emptyDrawer(sim: Sim, l: Lot, id: number): { cash: number; keeps
   const keepsake = id >= CASHBOX && id < SAFE && r.chance(HEIST.keepsake) ? r.pick(['ring', 'watch', 'necklace'] as const) : null;
   (h.drawers[l.id] ??= {})[id] = sim.now() + restock(id);
   return { cash, keepsake };
+}
+
+/** One bar off the tray and into your arms. */
+export function takeBar(sim: Sim): Result {
+  const s = sim.state, h = s.x.heist, held = s.hand?.item === 'bars' ? s.hand.n : 0;
+  if (h.tray < 1) return no('The tray is bare.'); if (s.hand && s.hand.item !== 'bars') return no('Your hands are full.'); if (held >= ITEMS.bars.crate) return no('You can\'t carry more than that.');
+  h.tray--; s.hand = { item: 'bars', furn: null, n: held + 1 }; return ok(`${held + 1} gold ${held ? 'bars' : 'bar'} in your arms.`);
+}
+
+// ---------- a check casher's safe ----------
+/** The safe, while it stands cracked. When it is locked again, whatever was left in it is theirs. */
+export const openSafeOf = (sim: Sim, l: Lot) => { const q = sim.state.x.heist.safes[l.id]; return q && sim.now() < q.until ? q : null; };
+/** The door comes open. False if there was nothing to open it for. */
+export function crackSafe(sim: Sim, l: Lot): boolean {
+  if (openSafeOf(sim, l)) return false;
+  const got = emptyDrawer(sim, l, SAFE); if (!got) return false;
+  sim.state.x.heist.safes[l.id] = { until: sim.now() + HEIST.ajar, cash: got.cash }; sim.crime(sim.district(l.id), 8); sim.bump('tills'); return true;
+}
+/** Takes money out: into your pockets if it all fits, and into a crate if not. */
+export function takeFromSafe(sim: Sim, l: Lot, want: number): Result {
+  const s = sim.state, q = openSafeOf(sim, l); if (!q) return no('The safe is shut.');
+  const n = Math.floor(Math.min(want, q.cash)); if (n < 1) return no('Nothing left in it.');
+  if (!s.hand && n <= pocketRoom(sim)) { s.dirty += n; q.cash -= n; sim.bump('earned', n); return ok(`${money(n)} into your pockets.`); }
+  if (s.hand && s.hand.item !== 'cash') return no('Your hands are full, and your pockets won\'t take that much.');
+  const a = Math.min(n, CASH.crate - (s.hand?.n ?? 0)); if (a < 1) return no('That crate is full.');
+  s.hand = { item: 'cash', furn: null, n: (s.hand?.n ?? 0) + a }; q.cash -= a; sim.bump('earned', a); return ok(`${money(a)} into the crate in your arms.`);
+}
+/** Puts money back: the crate in your arms, or some of what is in your pockets. */
+export function putInSafe(sim: Sim, l: Lot, want: number): Result {
+  const s = sim.state, q = openSafeOf(sim, l), h = s.hand?.item === 'cash' ? s.hand : null; if (!q) return no('The safe is shut.');
+  const n = Math.floor(Math.min(want, h ? h.n : s.dirty)); if (n < 1) return no('You have no cash to put in.');
+  if (h) { h.n -= n; if (!h.n) s.hand = null; } else s.dirty -= n;
+  q.cash += n; return ok(`${money(n)} into the safe.`);
 }
 
 // ---------- before ----------
@@ -149,7 +184,7 @@ export function endHeist(sim: Sim, away: boolean): string {
   const loud = h.stormed || h.police !== null, b = sim.bizAt(l.id)!;
   // Whatever is still lying in the bank stays there.
   let left = 0, bars = 0; s.crates = s.crates.filter(c => { const stay = (c.item === 'loot' || c.item === 'bars') && onLot(l, c.x, c.z); if (stay) { if (c.item === 'loot') left += c.n; else bars += c.n; } return !stay; });
-  const gold = Math.max(0, h.bars - bars), boxes = h.haul, loose = h.loose, open = h.open, took = boxes || gold || loose;
+  const gold = Math.max(0, h.bars - bars - h.tray), boxes = h.haul, loose = h.loose, open = h.open, took = boxes || gold || loose;
   if (open || loud) {
     b.closedUntil = sim.now() + HEIST.shut;
     if (boxes) { const full = sim.now() + HEIST.refill * 24; if (l.branch) h.branches[l.id] = full; else h.full = full; }
@@ -183,7 +218,7 @@ export function countOut(sim: Sim): Result {
 }
 
 export const heist = {
-  fresh: (): Heist => ({ cased: [], full: 0, marked: 0, manhunt: 0, branches: {}, goldGone: {}, drawers: {}, guardGone: {}, ...idle() }),
+  fresh: (): Heist => ({ cased: [], full: 0, marked: 0, manhunt: 0, branches: {}, goldGone: {}, drawers: {}, guardGone: {}, safes: {}, ...idle() }),
   busted(sim) {
     const s = sim.state, loot = s.trunk.reduce((n, c) => n + (c.item === 'loot' ? c.n : 0), 0), gold = s.trunk.reduce((n, c) => n + (c.item === 'bars' ? c.n : 0), 0); s.trunk = s.trunk.filter(c => c.item !== 'loot' && c.item !== 'bars'); endHeist(sim, false);
     return loot || gold ? `They found ${[loot && `${money(loot * ITEMS.loot.price)} of the bank's money`, gold && `${gold} gold bars`].filter(Boolean).join(' and ')} in your car.` : undefined;

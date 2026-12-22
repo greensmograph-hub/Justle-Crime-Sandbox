@@ -302,6 +302,8 @@ export function tellerDrawers(l: Lot): { u: number; v: number }[] {
 export const casherSafe = (l: Lot) => ({ u: shopSpan(l)[0] + 0.45, v: shopDepth(l) - 0.3 });
 /** The cabinet of small cashbox drawers on a strongroom's right-hand wall: where each drawer is, in room metres, and its height off the floor. */
 export const cashboxes = (r: Rect): { u: number; v: number; y: number }[] => Array.from({ length: 6 }, (_, i) => ({ u: r.u1 - r.u0 - 0.36, v: 1.85 + (i % 3) * 0.55, y: 0.75 + Math.floor(i / 3) * 0.45 }));
+/** The gold tray in a strongroom: how far right of the middle, how far out from the boxes, and the height of its top. */
+export const TRAY = { du: 0.3, v: 1.9, y: 0.78 };
 /** The alarm cabinet, on the wall beside the door of the electrical room: its left edge and width in room metres. */
 export const ALARM = { u: 0.12, w: 0.6, y0: 1, y1: 1.75 };
 type At = { u: number; v: number };

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Input } from '../src/game/game';
-import { rob } from '../src/game/heist';
+import { FALL } from '../src/game/game';
+import { answer, talking } from '../src/game/guard';
+import { layGold, rob } from '../src/game/heist';
+import { SafeWork, TURNS, apart } from '../src/game/bankwork';
 import { HEIST, ITEMS } from '../src/sim/data';
-import { CASHBOX, banksOf, begin, boxCount, cashboxCount, emptyDrawer, endHeist, goldIn, hasGuard, inBox, openStrongroom, sellBars, theBank } from '../src/sim/heist';
+import { CASHBOX, banksOf, begin, boxCount, cashboxCount, emptyDrawer, endHeist, goldIn, hasGuard, inBox, openStrongroom, sellBars, theBank, crackSafe, openSafeOf, putInSafe, takeBar, takeFromSafe } from '../src/sim/heist';
 import { DEFAULTS } from '../src/sim/options';
 import { Sim } from '../src/sim/sim';
 import { generateCity, lotFrame, lotPoint, onLot } from '../src/world/city';
@@ -94,11 +97,13 @@ describe('banks and check cashers', () => {
     const before = sim.state.dirty; t.act(); expect(sim.state.dirty).toBeGreaterThan(before);
     sim.state.weapons = { bat: true, pistol: false, ammo: 0 }; g.weapon = 1; expect(rob(g).ok).toBe(true); expect(sim.state.x.heist.at).toBe(l.id);
   });
-  it('has a safe at the check casher that needs the drill', () => {
+  it('has a safe at the check casher that opens by ear or with a drill', () => {
     const sim = new Sim(3), l = sim.city.lots.find(o => o.biz === 'checks')!, g = street(0, sim); sim.state.hour = 12;
     const s = casherSafe(l), [x, z] = lotFrame(l).at(s.u + 0.1, s.v - 0.9); expect(onLot(l, x, z)).toBe(true);
     Object.assign(g.player, { x, z, y: 0.15 }); g.syncRooms(true); g.update(1 / 30, still);
-    expect(g.targets().some(t => t.label === 'Hold a core drill to open the safe')).toBe(true);
+    expect(g.targets().some(t => t.label === 'Crack the safe by ear')).toBe(true);
+    sim.state.hand = { item: 'drill', furn: null, n: 1 };
+    const t = g.targets().find(t => t.label === 'Drill the safe (quick, loud)')!; expect(t.alt?.label).toBe('Work the dial (quiet)');
   });
 });
 
@@ -114,5 +119,60 @@ describe('waking up', () => {
     expect(onLot(l, g.player.x, g.player.z)).toBe(false);
   };
   it('is Central Booking after an arrest, and you can walk out', () => where('police', g => { g.setWanted(1); for (let i = 0; i < 100 && g.wanted; i++) g.cuff(0.1); }));
-  it('is the clinic after being knocked out, and you can walk out', () => where('clinic', g => g.hurtPlayer(500)));
+  it('is the clinic after being knocked out, and you can walk out', () => where('clinic', g => { g.hurtPlayer(500); for (let t = 0; t < FALL.length + 0.2; t += 1 / 30) g.update(1 / 30, still); }));
+  it('falls before coming round, and nothing more can be done to somebody on the way down', () => {
+    const g = street(0, new Sim(3)); g.update(1 / 30, still); g.sim.state.dirty = 1000; const { x, z } = g.player; g.hurtPlayer(500);
+    const cash = g.sim.state.dirty, health = g.sim.state.health; expect(g.fallen).not.toBeNull(); g.hurtPlayer(500); g.cuff(5);
+    expect(g.sim.state.dirty).toBe(cash); expect(g.sim.state.health).toBe(health);
+    g.update(1 / 30, { ...still, z: -1 }); expect([g.player.x, g.player.z]).toEqual([x, z]);
+    for (let t = 0; t < FALL.length; t += 1 / 30) g.update(1 / 30, still);
+    expect(g.fallen).toBeNull(); expect([g.player.x, g.player.z]).not.toEqual([x, z]);
+  });
+});
+
+describe('the tray, the safe and the guard', () => {
+  it('hands over the gold one bar at a time, and counts only what left the tray', () => {
+    let seed = 1; while (!goldIn(new Sim(seed), theBank(new Sim(seed).city)!)) seed++;
+    const sim = new Sim(seed), l = theBank(sim.city)!, g = street(0, sim), n = goldIn(sim, l);
+    openStrongroom(sim, l); layGold(g, l); expect(sim.state.x.heist.tray).toBe(n);
+    expect(takeBar(sim).ok).toBe(true); expect(sim.state.hand).toMatchObject({ item: 'bars', n: 1 }); expect(sim.state.x.heist.tray).toBe(n - 1);
+    expect(endHeist(sim, true)).toContain('1 gold bar.');
+  });
+  it('leaves the gold to be had again if none was taken', () => {
+    let seed = 1; while (!goldIn(new Sim(seed), theBank(new Sim(seed).city)!)) seed++;
+    const sim = new Sim(seed), l = theBank(sim.city)!, g = street(0, sim), n = goldIn(sim, l);
+    openStrongroom(sim, l); layGold(g, l); expect(endHeist(sim, true)).toBe(''); expect(goldIn(sim, l)).toBe(n);
+  });
+  it('keeps what is in a cracked safe until it locks itself again', () => {
+    const sim = new Sim(3), l = sim.city.lots.find(o => o.biz === 'checks')!; sim.state.dirty = 0;
+    expect(crackSafe(sim, l)).toBe(true); expect(crackSafe(sim, l)).toBe(false);
+    const inside = openSafeOf(sim, l)!.cash; expect(inside).toBeGreaterThan(0);
+    expect(takeFromSafe(sim, l, 500).ok).toBe(true); expect(sim.state.dirty).toBe(500); expect(openSafeOf(sim, l)!.cash).toBe(inside - 500);
+    expect(putInSafe(sim, l, 200).ok).toBe(true); expect(openSafeOf(sim, l)!.cash).toBe(inside - 300);
+    sim.advance(HEIST.ajar + 1); expect(openSafeOf(sim, l)).toBeNull(); expect(takeFromSafe(sim, l, 100).ok).toBe(false);
+  });
+  it('opens a dial to somebody who turns it the right way and stops on each number', () => {
+    const w = new SafeWork(1, () => 0.4);
+    for (let i = 0; i < 3; i++) { for (let k = 0; k < 400 && apart(w.pos, w.code[i]) > 0.5; k++) w.turn(TURNS[i] * 0.5); expect(w.feel).toBeGreaterThan(0.8); w.set(); }
+    expect(w.state).toBe('won');
+    const bad = new SafeWork(1, () => 0.4); for (let i = 0; i < 3; i++) bad.set(); expect(bad.state).toBe('lost');
+  });
+  it('has the guard ask somebody behind the counter to leave, without calling the police', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const sim = new Sim(seed), l = theBank(sim.city)!; sim.state.hour = 12; if (!hasGuard(sim, l)) continue;
+      const g = street(0, sim), q = tellerDrawers(l)[0], [x, z] = lotFrame(l).at(q.u, q.v + 0.7); let asked = 0; Object.assign(g, { hooks: new Proxy({}, { get: (_, k) => (k === 'guard' ? () => asked++ : () => {}) }) });
+      Object.assign(g.player, { x, z, y: 0.15 }); g.syncRooms(true);
+      for (let t = 0; t < 8 && !asked; t += 1 / 30) g.update(1 / 30, still);
+      expect(asked).toBe(1); expect(g.wanted).toBe(0); expect(sim.state.x.heist.police).toBeNull();
+      expect(answer(g, l, 'leave').ok).toBe(true);
+      const [ox, oz] = lotFrame(l).at(q.u, q.v - 2); Object.assign(g.player, { x: ox, z: oz });
+      for (let t = 0; t < 12; t += 1 / 30) g.update(1 / 30, still);
+      expect(talking(g)).toBeNull(); expect(g.crowd.list.find(a => a.kind === 'security')!.mode).not.toBe('fight');
+      // Come back and stand their ground: the guard draws.
+      Object.assign(g.player, { x, z }); for (let t = 0; t < 8 && asked < 2; t += 1 / 30) g.update(1 / 30, still);
+      answer(g, l, 'refuse'); for (let t = 0; t < 12; t += 1 / 30) { g.sim.state.health = 100; g.update(1 / 30, still); }
+      expect(sim.state.x.heist.police).not.toBeNull(); return;
+    }
+    throw new Error('no guarded bank found');
+  });
 });

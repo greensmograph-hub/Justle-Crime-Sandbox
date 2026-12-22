@@ -41,11 +41,13 @@ const DRONE = { sight: 14, speed: 5, gives: 14 };
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
 
 
+/** Seconds from the last blow to the ground, and to coming round. */
+export const FALL = { hit: 0.75, length: 2.2 };
 /** The street-level game: what the player does with their body. Rules and money stay in Sim. */
 export class Game {
   readonly city: City; readonly walls = new Colliders(); crowd: Crowd; traffic!: Traffic; doors!: Doors; interiors!: Interiors;
@@ -55,6 +57,10 @@ export class Game {
   driving: Car | null = null; lastCar: Car | null = null;
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
+  /** Bills on their way out of a drawer, waiting for the picture to draw them. */
+  bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
+  /** Knocked out and on the way down: seconds since, and what to say on coming round. */
+  fallen: { t: number; text: string } | null = null;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0, /** Seconds since it last saw the player, and where. */ lost: 0, at: { x: 0, z: 0 } };
   /** The door whose lock is being picked, and the time since anybody looked. */
@@ -127,11 +133,23 @@ export class Game {
     return eyes;
   }
   hurtPlayer(n: number) {
+    if (this.fallen) return;
     n = Math.round(n * toughness(this.sim));
     const s = this.sim.state; s.health -= n; soil(this.sim, n / 400); this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
-    if (s.health <= 0) this.respawn(this.sim.downed(), 'clinic');
+    if (s.health <= 0) this.knockOut();
   }
-  cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted(), 'police'); }
+  /** Down they go. The clinic comes once they have hit the ground. */
+  private knockOut() {
+    const text = this.sim.downed(); leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
+    this.fallen = { t: 0, text }; this.sfx('punch');
+  }
+  private fallStep(dt: number) {
+    const f = this.fallen!, was = f.t; f.t += dt;
+    if (was < FALL.hit && f.t >= FALL.hit) this.sfx('drop');
+    this.crowd.update(dt); this.traffic.update(dt); doorStep(this, dt);
+    if (f.t >= FALL.length) { this.fallen = null; this.respawn(f.text, 'clinic'); }
+  }
+  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted(), 'police'); }
   /** Somewhere to come round: the lobby of Central Booking or of the clinic, facing the way out. Home if the city has neither. */
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
@@ -154,7 +172,7 @@ export class Game {
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.drone.on || this.driving || this.mini) return;
+    if (this.fallen || this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
     if (s.hand) {
       if (s.hand.furn && this.ghost) {
@@ -277,8 +295,8 @@ export class Game {
     const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100; sleepOff(this.sim);
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
-  use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
-  useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
+  use() { if (this.fallen) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
+  useAlt() { if (!this.fallen && !this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
@@ -357,6 +375,7 @@ export class Game {
   // ---------- frame ----------
   update(dt: number, i: Input) {
     const p = this.player;
+    if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
     this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
