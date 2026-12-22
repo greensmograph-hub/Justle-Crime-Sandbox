@@ -88,6 +88,13 @@ All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city wi
 - `src/game/paths.ts` floods outwards from the target: one metre cells in the street, 0.3 m in rooms. At most one flood a frame, about a millisecond.
 - `SIGHT`, `AROUND`, `TRACK` and `FORCE` set how hard the police are to shake off.
 
+## Pickpocketing and mugging
+
+- `src/sim/street.ts` lists everything people carry (`FINDS`), fills pockets and bags at random, and has the odds: `waryOf` for a pocket, `nerveOf` and `standOff` for a hold-up. Pockets and bags only ever hold everyday things. Jewelry (`worn`) only comes from a mugging.
+- Finds are not goods: they live in `state.x.street.loot`, and pawn shops, jewelers and electronics shops buy them. House keys open the home of whoever they came from.
+- `src/game/pockets.ts` has the rules of the pocket game and `src/ui/pockets.ts` its picture. `src/game/street.ts` runs both crimes: trailing the mark, the hold-up, and victims who report it at the place it happened.
+- The X action on a person is a pocket from behind with empty hands, and a hold-up from the front or with a weapon out.
+
 ## Interiors
 
 Every building can be entered and explored from basement to roof. Nothing is stored or downloaded for this: floors are worked out from the city seed.

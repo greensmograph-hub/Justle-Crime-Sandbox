@@ -1,0 +1,8 @@
+/* Picking a pocket. It sits low, so the mark stays in view. */
+#minigame:has(.pocket) { top: auto; bottom: 24px; transform: translateX(-50%); }
+.pocket { position: relative; }
+.pocket canvas { display: block; width: 100%; aspect-ratio: 420 / 190; margin: 4px 0 8px; }
+.pocket .mood { width: fit-content; padding: 1px 8px; background: var(--tone); color: var(--on-ink); }
+.pocket .says { margin: 8px 0; font-size: 30px; line-height: 1; text-align: center; }
+.pocket .ui-hint { margin: 0; }
+.pocket kbd { margin-right: 4px; }
