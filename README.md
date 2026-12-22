@@ -109,7 +109,7 @@ Rules and every number are in `src/sim/crew.ts` (`CREW`, `SKILLS`, `POSTS`), the
 - **Jail** follows some police stops, and raids on gambling houses and by federal agents. `arrest` starts it; bail or time ends it.
 - **The dead** keep their id, with `job: 'gone'` and no ties. Code that looks through `state.people` should pick by job, never assume everybody is alive.
 - **Captains** need level 6 and the right past. Each post has one captain, whose perk scales `bend` for the whole outfit while they are free and fit. `captainFor(sim, post)` finds them, for anything a captain should be able to do.
-- Ask `away(sim, person)` before counting on somebody. `sim.guards`, `managerOf` and `watered` already do.
+- Ask `away(sim, person)` before counting on somebody. `sim.guards`, `managerOf`, `watered` and `helpers` already do, and the `shift` hook covers the hourly rounds.
 
 ## Energy, style and arrests
 
@@ -140,6 +140,17 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
+
+## Trust, favors and bigger jobs
+
+After City of Gangsters. State in `state.x.missions`, screens in `src/ui/missions.ts`, the street in `src/game/missions.ts`. Checked by `test/missions.test.ts`, and played by the `fixer` route in `test/players.ts`.
+
+- **Memories fade** (`src/sim/trust.ts`). Every change of trust goes through `sim.feel` and becomes a memory that holds that trust. Doing the same thing again renews it. After 3 to 20 days, longer for bigger things, it wears off a little each morning. Loyal people keep the good longer and grudge holders the bad. The crew and the owners of fronts never forget, and trust from before this feature stays.
+- **Favors** (`src/sim/favors.ts`) also buy the best buyer or seller of anything, somebody ready to work, a good word with a friend, an invitation, weapons, and a cheaper shop or room for four days. The owner of a front can find a busy spot for gambling tables, for two favors.
+- **Bigger jobs** (`src/sim/missions.ts`) come from shopkeepers with 12 trust: a large order, a loan, parcels against the clock, a shop to protect at 8 pm, a corner to take, or a certain car. When it is done the player picks one thank-you: cash, two favors, a skill, or sometimes a car, a room or a pistol. Pay is in `BIG`.
+- **Skills** (`src/sim/skills.ts`) make something better and never lock anything. Ask `knows(sim, 'still')` before offering a better version. `skillPace` speeds machines up and `skillBend` goes through the `bend` hook. To add one, add a line to `SKILLS` and say who teaches it.
+- **Evenings out** (`src/sim/parties.ts`): dinner parties, lunch clubs and poker nights, in a real flat, diner or bar with the guests in it. The player pays the host, and style decides how many people will talk. The host teaches a skill or owes a favor afterwards.
+- **Hotels** (`src/sim/hotels.ts`, `src/world/hotels.ts`): two apartment buildings in each city, worked out from the city and never saved. With 15 trust the manager signs a standing order for one product every three days, handed over at the service door behind the stairs or brought by runners. Two missed orders in a row end it.
 
 ## City Hall, precincts and elections
 
@@ -228,6 +239,14 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
+
+## Fronts and protection
+Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
+- **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
+- **Envelopes:** protection never reaches the bank by itself. `payDay` puts it at the nearest front, owned shop or home (`dropFor`), less the shop's cut, and `settle` hands it over, to the player or to a runner posted there. A raid or a takeover takes what is waiting. A front that can't cover its costs and isn't visited for a week closes.
+- **Refusing:** `refused` remembers who said no. `grit` is how many visits it takes to change their mind, from their traits, and some never do. A visit is `push`, from smashing four things in the shop or from sending a guard. One a day.
+- **Respect** comes from the `turf` hook. `spreadInfluence` has the shares for homes and shops.
+- Envelopes and wreckage are drawn by `src/render/envelopes.ts`, in two calls.
 
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

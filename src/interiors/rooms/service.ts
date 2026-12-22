@@ -275,7 +275,7 @@ const LOCKUPS: ((k: Kit) => void)[] = [
 export const SERVICE: Partial<Record<RoomKind, Decorator>> = {
   lobby: k => {
     // The way from the street to the lifts stays open whatever else is here.
-    const l = look(k), hall: Hall = k.plan.use === 'offices' ? (l.pick < 0.35 ? marble : l.pick < 0.8 ? corporate : modern) : l.worn ? tenement : l.pick < 0.3 ? marble : l.pick < 0.55 ? hotel : l.pick < 0.8 ? modern : tenement;
+    const l = look(k), hall: Hall = k.plan.lot.name.startsWith('Hotel ') ? hotel : k.plan.use === 'offices' ? (l.pick < 0.35 ? marble : l.pick < 0.8 ? corporate : modern) : l.worn ? tenement : l.pick < 0.3 ? marble : l.pick < 0.55 ? hotel : l.pick < 0.8 ? modern : tenement;
     if (hall !== corporate) k.claim(k.w / 2 - 0.9, 0, k.w / 2 + 0.9, k.d); doorways(k, l); k.box(k.w / 2 - 0.7, 0.05, 0.3, k.w / 2 + 0.7, 0.06, 1.2, k.paint('cloth', 0x3c3c40));
     hall(k, l);
   },

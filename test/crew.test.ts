@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { crewPlay, seatCrew } from '../src/game/crew';
 import { CREW, POSTS, arrest, away, bail, bailCost, callDoctor, captainFor, fought, kinOf, learn, memberOf, missing, nextLevel, plight, promote, supportFamily, teach, wound } from '../src/sim/crew';
+import { canPush, errandOf, sendCrew } from '../src/sim/fronts';
 import { managerOf } from '../src/sim/gambling';
+import { signHotel, tastesOf } from '../src/sim/hotels';
+import { helpers } from '../src/sim/missions';
 import { is } from '../src/sim/persona';
 import { Sim, type Person, type Role } from '../src/sim/sim';
 import { lotPoint } from '../src/world/city';
@@ -51,6 +54,15 @@ describe('jail', () => {
   it('ends with bail or with time, longer for old customers', () => {
     const s = start(), p = hire(s, 'runner'); arrest(s, p); expect(plight(s, p)).toContain('jail'); const first = bailCost(s, p), cash = s.state.dirty; expect(bail(s, p).ok).toBe(true); expect(s.state.dirty).toBe(cash - first); expect(away(s, p)).toBe(false); expect(bail(s, p).ok).toBe(false);
     arrest(s, p); expect(bailCost(s, p)).toBeGreaterThan(first); expect(memberOf(s, p).jail - s.now()).toBe(CREW.term + CREW.again); const rel = p.rel; s.advance(CREW.term + CREW.again + 1); expect(away(s, p)).toBe(false); expect(p.rel).toBeLessThan(rel);
+  });
+});
+describe('people who are hurt or in jail', () => {
+  it('stay out of missions, hotel orders and errands until they are back', () => {
+    const s = start(20), desk = s.state.x.missions.hotels[0], [a, b] = plain(s).filter(p => !s.state.x.missions.hotels.some(h => h.who === p.id)), guard = hire(s, 'guard', a), runner = hire(s, 'runner', b), item = tastesOf(s, desk)[0];
+    expect(helpers(s, s.city.home)).toContain(guard); arrest(s, guard); expect(helpers(s, s.city.home)).not.toContain(guard);
+    s.state.people[desk.who].rel = 20; signHotel(s, desk, item); desk.deal!.runners = true; s.home().store[item] = 20; arrest(s, runner); s.state.heat.fill(0); s.advance(2); expect(desk.deal!.got).toBe(0);
+    bail(s, runner); const sales = memberOf(s, runner).deeds.sales ?? 0; s.advance(2); expect(desk.deal!.got).toBeGreaterThan(0); expect(memberOf(s, runner).deeds.sales).toBeGreaterThan(sales);
+    const shop = s.state.biz.find(q => { if (q.owner < 0) return false; s.state.x.fronts.refused[q.lot] = { day: -1, pushed: 0 }; return canPush(s, q); })!; expect(sendCrew(s, guard, shop).ok).toBe(false); expect(errandOf(s, guard)).toBeUndefined(); bail(s, guard); expect(sendCrew(s, guard, shop).ok).toBe(true);
   });
 });
 describe('captains', () => {

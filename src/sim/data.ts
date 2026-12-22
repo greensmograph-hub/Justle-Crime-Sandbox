@@ -18,7 +18,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),
   weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xd89a70), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
   hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
-  sheets: it('Uncut bills', 70, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
+  sheets: it('Uncut bills', 65, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
   tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
@@ -222,6 +222,15 @@ export const TRUST_TO_HIRE = 10;
 export const FAVOR_STEP = 12;
 export const FRONT_COST = 400;
 export const PROTECTION = 35;
+/** Fronts and protection. See fronts.ts. */
+export const FRONTS = {
+  /** What each corner a front grew into costs a day, and the most corners it can take. */ corner: 14, most: 4, /** Hours to settle in on the first corner, and more for each one after. */ grow: [20, 6] as [number, number],
+  /** How firmly a front holds the corners it grew into, and those it did not, as a share of its own. */ hold: 0.9, near: 0.1,
+  /** Share of an envelope kept by whoever holds it. */ cut: 0.2, /** Days a front can be short before it closes. */ patience: 7, /** The least a runner goes out for. */ worth: 40,
+  /** What a nervous owner charges to be a front, and the trust an upright one wants. */ nervous: 1.2, kin: 30,
+  /** Trust at which owners pay gladly, at which they start to think about stopping, and the chance each day that they do. */ willing: 15, bitter: -12, defy: 0.04,
+  /** Smashing up a shop: what it costs the owner, days until the fear is gone, and hours it takes the crew. */ damage: 120, memory: 5, errand: 3,
+};
 export const WAGE = 60;
 export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */
