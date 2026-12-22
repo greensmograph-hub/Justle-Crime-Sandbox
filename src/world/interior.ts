@@ -13,7 +13,9 @@ export type RoomKind =
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
   | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse';
-export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup';
+export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
+/** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
+export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number }
 export type DoorType = 'street' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
@@ -104,7 +106,7 @@ function plan(city: City, l: Lot): Plan {
   if (basement) {
     open(-1, 2.7);
     const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && rng.chance(0.08);
-    if (club) { intoHall(room('club', WALL, WALL, R, front), 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff'); }
+    if (club) { intoHall(room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id))), 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff'); }
     else if (l.biz === 'bank') {
       // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
       const cages = Math.max(1, Math.floor((R - WALL + 0.12) / 3.4)) - 1 - (use === 'homes' && l.floors > 2 ? 1 : 0); units += Math.max(0, cages);
