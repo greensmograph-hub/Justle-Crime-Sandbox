@@ -11,6 +11,8 @@ import { lastTable, loseBank } from './gambling';
 import { QUIRKS, notice } from './persona';
 import { dealt, fieldOffice, stageOf } from './feds';
 import { workplace } from './smuggling';
+import { remember } from './trust';
+import { skillPace } from './skills';
 import { contraband } from './laws';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
@@ -23,7 +25,7 @@ export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
 export type Bag = Record<Item, number>;
-export interface Memory { day: number; text: string; delta: number }
+export interface Memory { day: number; text: string; delta: number; /** Trust that still rests on it, which wears off. Without it, a memory is for good. See trust.ts. */ held?: number; /** How often it has happened. */ times?: number }
 export interface Person {
   id: number; first: string; last: string; family: number; job: 'owner' | 'street' | /** In a rival gang or a corner crew, or was until they died. */ 'gang'; lot: number; rel: number; favors: number; progress: number;
   links: { id: number; good: boolean }[]; memory: Memory[]; met: boolean; chatDay: number; leanDay: number; look: number;
@@ -245,9 +247,7 @@ export class Sim {
     // Trust stays in whole points. A fraction left over counts as a point now and then.
     const real = delta * (delta > 0 ? charm(this) * this.bend('gain', p) : offence(this) * this.bend('loss', p)), whole = Math.trunc(real);
     if (real !== delta) delta = whole + (this.rng.chance(Math.abs(real - whole)) ? Math.sign(real) : 0);
-    p.rel = clamp(p.rel + delta, -50, 50);
-    p.memory.unshift({ day: this.state.day, text, delta });
-    p.memory.length = Math.min(p.memory.length, 6);
+    remember(this, p, delta, text);
     if (delta > 0) {
       p.progress += delta;
       while (p.progress >= FAVOR_STEP) { p.progress -= FAVOR_STEP; if (p.favors < 3) { p.favors++; this.say(`${this.name(p)} owes you a favor`, 'good'); } }
@@ -257,9 +257,7 @@ export class Sim {
     for (const l of p.links) {
       const q = this.state.people[l.id], fam = q.family === p.family, d = Math.round(delta * reach * (fam ? 0.4 : 0.25) * (l.good ? 1 : -1));
       if (!d) continue;
-      q.rel = clamp(q.rel + d, -50, 50);
-      q.memory.unshift({ day: this.state.day, text: `${delta > 0 ? 'You did right by' : 'You crossed'} ${p.first}${fam ? ', their family' : l.good ? ', their friend' : ', their enemy'}`, delta: d });
-      q.memory.length = Math.min(q.memory.length, 6);
+      remember(this, q, d, `${delta > 0 ? 'You did right by' : 'You crossed'} ${p.first}${fam ? ', their family' : l.good ? ', their friend' : ', their enemy'}`);
     }
   }
   chat(p: Person): Result {
@@ -563,7 +561,7 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r) return;
     if (f.left > 0) {
-      f.left -= progress(this, f, h);
+      f.left -= progress(this, f, h) * skillPace(this, f.kind);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; this.state.online.clicks += r.clicks; }
       else if (f.left <= 1e-6) { f.left = 0; f.done++; finishBatch(f); this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
     }

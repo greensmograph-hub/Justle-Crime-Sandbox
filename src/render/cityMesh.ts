@@ -5,6 +5,7 @@ import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
+import { hotelsOf } from '../world/hotels';
 import { litter } from '../world/litter';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
@@ -356,7 +357,7 @@ function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
 
 /** All shop signs and adverts share one canvas and one draw call. */
 function signs(city: City): THREE.Mesh {
-  const shops = city.lots.filter(l => l.biz), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
+  const inns = new Set(hotelsOf(city).map(h => h.lot)), shops = city.lots.filter(l => l.biz || inns.has(l.id)), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
   cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH + Math.ceil(ADS / COLS) * CW / 2);
   const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   g.textAlign = 'center'; g.textBaseline = 'middle';

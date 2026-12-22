@@ -1,5 +1,6 @@
 import { clamp, type Rng } from '../core/rng';
 import { BIZ, FURN, ONLINE, TRADE_PACE } from './data';
+import { skillPace } from './skills';
 import type { Biz, Result, Sim } from './sim';
 
 /** Money made over the wire: mined coin, clicks from phone walls, and contracts for render nodes. Plain functions over the Sim's state. */
@@ -31,7 +32,7 @@ export function runOnline(sim: Sim, hours: number) {
     const { runs } = FURN[f.kind]; if (!runs || (f.kind === 'node' && !busy)) continue;
     const b = sim.bizAt(f.lot); if (!b || sim.isClosed(b)) continue;
     if (!pace.has(f.lot)) pace.set(f.lot, cooling(sim, f.lot).pace);
-    const k = pace.get(f.lot)! * (BIZ[sim.kind(b)].works === f.kind ? TRADE_PACE : 1) * (hours / 24);
+    const k = pace.get(f.lot)! * (BIZ[sim.kind(b)].works === f.kind ? TRADE_PACE : 1) * skillPace(sim, f.kind) * (hours / 24);
     bill += runs.power * (hours / 24);
     if (f.kind === 'rig') coins += ONLINE.coinsPerDay * k; else frames += ONLINE.framesPerDay * k;
   }
