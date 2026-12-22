@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HAZE } from './light';
 import { uniforms } from './psx';
 
 const UNIT = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -18,8 +19,10 @@ export class Glass {
     return i;
   }
   tint(i: number, color: number, alpha: number) { if (i < 0) return; this.mesh.setColorAt(i, this.C.setHex(color)); this.alpha.setX(i, alpha); this.mesh.instanceColor!.needsUpdate = true; this.alpha.needsUpdate = true; }
+  /** Told when a shop's windows are papered over or cleared. */
+  onPaper: (lot: number, on: boolean) => void = () => {};
   /** Papers over the windows of a shop that went out of business, or clears them again. */
-  paper(lot: number, on: boolean) { for (const [i, c, a] of this.shop.get(lot) ?? []) this.tint(i, on ? 0xb09a78 : c, on ? 1 : a); }
+  paper(lot: number, on: boolean) { this.onPaper(lot, on); for (const [i, c, a] of this.shop.get(lot) ?? []) this.tint(i, on ? 0xb09a78 : c, on ? 1 : a); }
   move(i: number, at: THREE.Matrix4) { if (i < 0) return; this.mesh.setMatrixAt(i, at); this.mesh.instanceMatrix.needsUpdate = true; }
 }
 
@@ -35,14 +38,14 @@ function glassMaterial(): THREE.ShaderMaterial {
         vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar;
+      uniform vec3 uDay; uniform float uFogFar; ${HAZE}
       in vec3 vCol; in float vA; in vec3 vPos; in vec3 vWorld; flat in vec3 vN; out vec4 frag;
       void main() {
         float d = length(vPos), edge = 1.0 - abs(dot(vPos / d, vN)), f = clamp(d / uFogFar, 0.0, 1.0);
         float s = fract((vWorld.x + vWorld.z) * 0.35 + vWorld.y * 0.3), streak = step(0.62, s) * step(s, 0.74) + step(0.79, s) * step(s, 0.82);
-        vec3 c = vCol * uAmbient + uFog * 0.35 * edge;
-        float a = vA > 0.95 ? 1.0 : clamp(vA + edge * edge * 0.35 + streak * 0.1 * dot(uAmbient, vec3(0.33)), 0.0, 0.92);
-        frag = vec4(mix(c, uFog, f * f), a);
+        vec3 c = vCol * uDay + uFog * 0.35 * edge;
+        float a = vA > 0.95 ? 1.0 : clamp(vA + edge * edge * 0.35 + streak * 0.1 * dot(uDay, vec3(0.33)), 0.0, 0.92);
+        frag = vec4(mix(c, haze(normalize(vWorld - cameraPosition)), f * f), a);
       }`,
   });
 }
