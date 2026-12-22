@@ -3,6 +3,7 @@ import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, shopDepth, skeleton, 
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
+import { Paths } from './paths';
 import type { Game } from './game';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
@@ -29,7 +30,8 @@ export class Crowd {
   /** Gang shops whose guards were beaten, until this hour. */
   cleared = new Map<number, number>();
   private nodes: { x: number; z: number }[];
-  constructor(private g: Game) { this.nodes = g.city.blocks.flatMap(b => [0, 1, 2, 3].map(c => { const [x, z] = this.cornerPoint(b, c); return { x, z }; })); }
+  private paths: Paths; private clock = 0;
+  constructor(private g: Game) { this.paths = new Paths(g.walls); this.nodes = g.city.blocks.flatMap(b => [0, 1, 2, 3].map(c => { const [x, z] = this.cornerPoint(b, c); return { x, z }; })); }
 
   /** The nearest pavement corner at least this far away. */
   streetPoint(x: number, z: number, min: number) { return this.nodes.filter(n => dist2(n.x, n.z, x, z) > min * min).reduce((a, b) => (dist2(a.x, a.z, x, z) < dist2(b.x, b.z, x, z) ? a : b)); }
@@ -169,7 +171,7 @@ export class Crowd {
   }
 
   update(dt: number) {
-    const g = this.g, p = g.player;
+    const g = this.g, p = g.player; this.clock += dt;
     if ((this.think -= dt) <= 0) { this.think = 0.35; this.populate(); }
     for (const a of this.list) {
       a.timer = Math.max(0, a.timer - dt);
@@ -219,13 +221,15 @@ export class Crowd {
     const px = (-dz / d) * 0.26, pz = (dx / d) * 0.26, w = this.g.walls;
     return w.clear(a.x + px, a.z + pz, x + px, z + pz, a.y, 'gate') && w.clear(a.x - px, a.z - pz, x - px, z - pz, a.y, 'gate');
   }
-  /** Head straight for a target in view, otherwise go by way of a street corner or the doors between here and there. */
+  /** Head straight for a target in view, otherwise around what is in the way, by a street corner, or through the doors between here and there. */
   private chase(a: Actor, x: number, z: number, speed: number, dt: number) {
     const g = this.g;
     if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.06)) a.via = null;
     if (!a.via) {
       a.via = { x, z, t: 0.4 };
-      if (!g.walls.clear(a.x, a.z, x, z, a.y, 'gate') || !this.fits(a, x, z)) {
+      const outside = !g.roomAt(a.x, a.z, a.y) && !g.roomAt(x, z, a.y), around = outside && !this.paths.open(a, { x, z }, a.y) ? this.paths.next(a, { x, z }, a.y, this.clock) : null;
+      if (around) a.via = { ...around, t: 1.5 };
+      else if (!g.walls.clear(a.x, a.z, x, z, a.y, 'gate') || !this.fits(a, x, z)) {
         const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), to = { x, z };
         if (own) { const q = this.door(own.building, a.y, a, room?.building === own.building ? to : null); if (q) a.via = { ...q, t: 1.2 }; }
         else {

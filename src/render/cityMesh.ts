@@ -330,7 +330,7 @@ function signs(city: City): THREE.Mesh {
     g.fillStyle = ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
     g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase(), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
     const w = Math.min(f.w - 0.8, 7), u0 = (f.w - w) / 2, n = pos.length / 3;
-    for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.12); pos.push(x, y, z); }
+    for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   });

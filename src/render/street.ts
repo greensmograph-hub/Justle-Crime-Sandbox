@@ -1,7 +1,8 @@
-import { CURB, type Prop } from '../world/city';
+import { PLANTS, type Growth, type Plant } from '../assets/trees';
+import { CURB, type FenceKind, type Prop } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { facing, pickBy } from './cityKit';
-import type { MeshBuilder } from './mesh';
+import type { MeshBuilder, Paint } from './mesh';
 import { baked } from './baked';
 import * as M from './models';
 import { Shape } from './shape';
@@ -9,18 +10,33 @@ import { Shape } from './shape';
 /** The same spot always grows the same tree. */
 const chance = (x: number, z: number) => { let s = (Math.imul(Math.round(x * 97), 73856093) ^ Math.imul(Math.round(z * 89), 19349663)) >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
-/** A street tree about 4.5 m tall at s = 1: a forked trunk, and a crown of uneven masses with loose sprays of leaves around its edge (about 250 triangles). */
-export function tree(a: Shape, s: number, rnd: () => number) {
-  const bark = a.tex('bark', 0xffffff, 0.8), tone = [0xe8f4d0, 0xd4ecb8, 0xf4ecc0, 0xc8e0c0][Math.floor(rnd() * 4)], leaf = a.tex('leaves', tone, 1.5), spray = { ...a.tex('sprig', tone), tint: 4 }, fork = 1.7 * s, lean = (rnd() - 0.5) * 0.3 * s;
-  a.lathe(0, 0, [[0.26 * s, -0.05], [0.17 * s, 0.22]], bark, 7); a.tube(0, 0.2, 0, lean, fork, lean * 0.5, 0.17 * s, bark, 0.12 * s, 7);
-  const n = 4, turn = rnd() * 6.28;
-  for (let i = 0; i < n; i++) {
-    const top = i === n - 1, k = turn + i * 2.09, out = top ? 0.1 : 0.72 + rnd() * 0.25, x = lean + Math.cos(k) * out * s, z = Math.sin(k) * out * s, y = (top ? 3.95 : 2.75 + rnd() * 0.5) * s, r = (top ? 0.95 : 0.98 + rnd() * 0.2) * s;
-    a.tube(lean, fork - 0.05, lean * 0.5, x, y - r * 0.3, z, 0.09 * s, bark, 0.04 * s, 4); a.blob(x, y, z, r, r * 0.78, r, leaf, k * 3 + i, 0.2, a.lite ? 6 : 7, a.lite ? 3 : 4);
-    for (let j = 0; j < 5 && !a.lite; j++) { // leaves that break up the outline
-      const q = rnd() * 6.28, up = rnd() * 1.5 - 0.5, h = Math.sqrt(Math.max(0.05, 1 - up * up * 0.7)), d = r * 0.98, X = x + Math.cos(q) * h * d, Y = y + up * r * 0.72, Z = z + Math.sin(q) * h * d, w = r * 0.52, t = q + Math.PI / 2 + (rnd() - 0.5), c = Math.cos(t) * w, e = Math.sin(t) * w, l = (rnd() - 0.5) * w;
-      const A = [X - c, Y - w - l, Z - e], B = [X + c, Y - w + l, Z + e], C = [X + c, Y + w + l, Z + e], D = [X - c, Y + w - l, Z - e], b = 0.95 + up * 0.15; a.quad(A, B, C, D, spray, b); a.quad(B, A, D, C, spray, b);
-    }
+/** Neighbours grow the same few kinds, so a street or a park has a look of its own. */
+const kinds = (g: Growth) => PLANTS.filter(p => p.grows === g);
+const GREEN = kinds('green'), AUTUMN = kinds('autumn'), PINE = kinds('pine'), BUSH = kinds('bush');
+function species(x: number, z: number, s: number, rnd: () => number): Plant {
+  const local = chance(Math.floor(x / 70), Math.floor(z / 70)); local(); const a = Math.floor(local() * 6), b = Math.floor(local() * 6), r = rnd();
+  return r < 0.42 ? GREEN[a % GREEN.length] : r < 0.6 ? GREEN[(a + 2) % GREEN.length] : s > 1.1 && r < 0.78 ? PINE[b % PINE.length] : AUTUMN[(r < 0.9 ? b : b + 1) % AUTUMN.length];
+}
+/** Crossed cards with a crown painted on them, on y0 to y1 and `half` to each side. */
+function crown(a: Shape, p: Plant, half: number, y0: number, y1: number, cards: number) {
+  const [tile, q] = p.at, u = (q % 2) / 2, v = q < 2 ? 0.5 : 0, e = 1 / 128, r = [u + e, v + e, u + 0.5 - e, v + 0.5 - e], pic = a.tex(`trees${tile}` as Paint['tex'], 0xffffff);
+  for (let i = 0; i < cards; i++) { const t = (i * Math.PI) / cards, c = Math.cos(t) * half, d = Math.sin(t) * half, k = 1 + (i % 2) * 0.1; a.card(-c, -d, c, d, y0, y1, pic, r, 0.88 * k, 1.3 * k); }
+}
+/** A tree with its crown spreading 2 m to each side at s = 1, or less for a tall thin one (about 45 triangles). */
+export function tree(a: Shape, s: number, p: Plant) {
+  const tall = Math.min((2 * s) / p.half, 6.8 * s), from = p.grows === 'pine' ? p.from * tall : Math.max(p.from * tall, 1.75), top = from + (1 - p.from) * tall, r = Math.min(p.trunk, 0.045) * tall + 0.03, bark = a.tex('bark', p.bark, 0.8), n = a.lite ? 4 : 6;
+  a.tube(0, -0.05, 0, 0, 0.35, 0, r * 1.5, bark, r, n); a.tube(0, 0.35, 0, 0, from + (top - from) * 0.45, 0, r, bark, r * 0.4, n);
+  crown(a, p, p.half * tall, from, top, a.lite ? 2 : 4);
+}
+/** One panel of a fence or wall, with x along it. */
+function fence(a: Shape, kind: FenceKind, pick: number, rnd: () => number): [long: number, high: number] {
+  const lay = (n: Parameters<typeof baked>[0], p: Paint, x = 0) => a.model(baked(n), x, 0, 0, p);
+  switch (kind) {
+    case 'rails': { const w = a.tex('grain', 0xb09880); if (a.lite) { a.box(-1, 0, -0.06, -0.88, 1.2, 0.06, w); for (const y of [0.45, 0.9]) a.box(-1, y, -0.04, 1, y + 0.1, 0.04, w); } else lay(pick < 0.25 ? 'railsCrossed' : 'rails', w); return [2, 1.1]; }
+    case 'picket': { const w = a.tex('steel', pick < 0.5 ? 0xf0f0e6 : 0xe2e6da); if (a.lite) { for (const y of [0.35, 0.8]) a.box(-1.08, y, -0.02, 1.08, y + 0.1, 0.02, w); for (let i = 0; i < 6; i++) a.box(-1 + i * 0.36, 0.1, -0.03, -0.88 + i * 0.36, 1.2, 0.03, w); } else lay('picket', w); return [2.16, 1.25]; }
+    case 'chain': { const f = a.flat(0x7c8286); a.card(-1.34, 0, 1.34, 0, 0.3, 1.58, { ...a.tex('mesh'), tint: 5 }, [0, 0, 2.68, 1.28], 1, 1); if (a.lite) for (const x of [-1.33, 1.33]) a.box(x - 0.02, 0, -0.02, x + 0.02, 1.67, 0.02, f); else lay('chainFrame', f); return [2.68, 1.67]; }
+    case 'slabs': { const c = a.tex('panel', [0xe4e4e0, 0xc4c8c4, 0xb4b4ac][Math.floor(rnd() * 3)]); if (a.lite) a.box(-1.5, 0, -0.05, 1.5, 2.45, 0.05, c); else lay(pick < 0.4 ? 'slabs' : pick < 0.72 ? 'slabsChipped' : pick < 0.88 ? 'slabsBroken' : 'slabsLow', c); return [3.05, pick < 0.88 ? 2.4 : 1.4]; }
+    case 'brick': { const b = a.tex('brick', 0xd89078), c = a.tex('panel', 0xe0dcd4); if (a.lite) a.box(-2, 0, -0.1, 2, 2.06, 0.1, b, c); else { lay('brickWall', b); lay('brickWallCap', c); for (const x of [-2, 2]) { lay('brickPost', b, x); lay('brickPostCap', c, x); } } return [4.3, 2.08]; }
   }
 }
 /** A cast iron street lamp with two lanterns, 5.2 m tall. The light is the same height as ever, so the pools on the pavement still fit (about 170). */
@@ -35,7 +51,9 @@ export function streetProp(m: MeshBuilder, p: Prop, walls: Colliders, smart: boo
   const { x, z, s } = p, face = p.face ?? 0, rnd = chance(x, z), a = facing(m, x, z, face, CURB, true, lite), wall = (u: number, v: number, h: number) => { const w = face < 2 ? u : v, d = face < 2 ? v : u; walls.add(x - w, z - d, x + w, z + d, 0, h); }, corner = (w: number, d: number) => a.at(-w / 2, 0, -d / 2), dark = a.flat(0x2a2c2e), chrome = a.flat(0xb8bcc0);
   switch (p.kind) {
     case 'lamp': lamp(a, smart); wall(0.1, 0.1, 5); break;
-    case 'tree': tree(a.at(0, 0, 0, rnd() * 6), s, rnd); wall(0.2, 0.2, 3); break;
+    case 'tree': tree(a.at(0, 0, 0, rnd() * 6), s, species(x, z, s, rnd)); wall(0.2, 0.2, 3); break;
+    case 'bush': { const b = BUSH[Math.floor((p.tint ?? 0) * BUSH.length)]; crown(a.at(0, 0, 0, rnd() * 6), b, 0.95 * s, -0.04, (0.85 * 0.95 * s) / b.half, lite ? 2 : 3); break; }
+    case 'fence': { const [long, high] = fence(a, p.fence!, p.tint ?? 0, rnd); wall(long / 2, 0.1, high); break; }
     case 'bin': { // a wire park bin with a lid, or a wheeled one
       if (rnd() < 0.7) { const c = a.flat(0x3e5648); a.lathe(0, 0, [[0.25, 0], [0.26, 0.06], [0.28, 0.72], [0.3, 0.74], [0.3, 0.8], [0.27, 0.8]], [c, a.tex('grille', 0x5c7a68, 0.5), c, c, c], 10); a.lathe(0, 0, [[0.27, 0.74], [0, 0.74]], a.flat(0x141614), 10); for (let i = 0; i < 4; i++) { const k = i * 1.571 + 0.785; a.tube(Math.cos(k) * 0.27, 0.78, Math.sin(k) * 0.27, Math.cos(k) * 0.25, 0.98, Math.sin(k) * 0.25, 0.014, c, 0.014, 4); } a.lathe(0, 0, [[0.29, 0.96], [0.2, 1.04], [0, 1.08]], c, 10); a.lathe(0, 0, [[0, 0.96], [0.29, 0.96]], dark, 10); if (rnd() < 0.5) M.bag(a, 0.42, 0.1, 0.2, 0.42, x, 0x24262a); }
       else M.wheelie(corner(0.6, 0.7), 0, [0x34504a, 0x3a3e44][rnd() < 0.5 ? 0 : 1], 0x24282a);

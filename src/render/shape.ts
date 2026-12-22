@@ -38,6 +38,10 @@ export class Shape {
     const u = p.scale ? Math.hypot(e[0], e[1], e[2]) / p.scale : 1, v = p.scale ? Math.hypot(f[0], f[1], f[2]) / p.scale : 1, [l0, l1] = this.hand ? [0, u] : [u, 0]; this.m.pen(p);
     this.q4(this.p(a[0], a[1], a[2], l0, 0, s), this.p(b[0], b[1], b[2], l1, 0, s), this.p(c[0], c[1], c[2], l1, v, s), this.p(d[0], d[1], d[2], l0, v, s));
   }
+  /** Part of a cut-out picture on an upright card, seen from both sides. `r` is the part: left, bottom, right and top, from 0 to 1. Shaded from `k0` at the foot to `k1` at the top. */
+  card(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, p: Paint, r: readonly number[], k0: number, k1: number) {
+    this.m.pen({ ...p, tint: p.tint ?? 4 }); const v = (x: number, y: number, z: number, u: number, w: number, k: number) => this.p(x, y, z, u, w, k), a = v(x0, y0, z0, r[0], r[1], k0), b = v(x1, y0, z1, r[2], r[1], k0), c = v(x1, y1, z1, r[2], r[3], k1), d = v(x0, y1, z0, r[0], r[3], k1); this.q4(a, b, c, d); this.q4(b, a, d, c);
+  }
   /** A ready-made model, lit like everything else. Its own origin goes to x, y, z, at `k` times its size. */
   model(b: Baked, x: number, y: number, z: number, p: Paint, k = 1) {
     const { v, i, n } = b, at: number[] = []; this.m.pen(p);

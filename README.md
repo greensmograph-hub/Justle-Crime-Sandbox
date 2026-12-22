@@ -46,6 +46,13 @@ Everything is drawn in code at start-up, so there are almost no files to load.
 - `src/render/street.ts` draws what stands in the street, `landmarks.ts` landmarks, billboards and boats, and `rooftops.ts` ledges, sills, fire escapes and roof plant.
 - `src/render/surfaces.ts` paints the main tiles.
 - `src/assets/streetFurniture.ts` holds six models and their textures from "Street Furniture" by Kkryy (https://kkryy.itch.io/streetfurniture), CC0 1.0.
+- `src/assets/trees.ts` holds the tree and bush pictures from "PSX / Retro Style Tree Pack" by Elegant Crow (https://elegantcrow.itch.io/psx-retro-style-tree-pack), and `src/assets/fences.ts` the shapes from "PSX Style Walls & Fences" by Valsekamerplant (https://valsekamerplant.itch.io/psx-style-walls-fences), both CC0 1.0. The fence pack's own pictures are left out, because some carry the name of a commercial texture library.
+- `src/world/yards.ts` places fences, walls and bushes. It has its own random numbers, so the rest of a city stays the same. Keep fences off pavements and roads: strollers and traffic don't check for walls. `src/game/paths.ts` finds the way around them for anybody giving chase.
+- `Paint.tint` picks how a face is drawn: 1 takes the instance colour, 2 and 3 are cut away around a building's floor and roof, 4 is a picture with holes, and 5 is wire that thins out with distance.
+
+### Private textures
+
+Some tiles may ship inside the built game but must not be shared as files, so they are never committed. Put them in `src/assets/private/` (ignored by git) before `npm run build`. Without them the game draws its own version of each tile and works the same. They come from PSX Textures Vol. 2 and Vol. 4 samplers by fcidade, Free PSX Horror Textures by Black Star for Trading & Business, and PSX Pipes & Cables by Leo Watson.
 
 ## People
 

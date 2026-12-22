@@ -1,5 +1,6 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
+import { yards } from './yards';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
 export const NX = 7, NZ = 7;
@@ -21,9 +22,10 @@ export interface Lot {
 }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
 export interface Spot { x: number; z: number; yaw: number }
-export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard';
+export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence';
+export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
-export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number }
+export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
 /** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
@@ -386,6 +388,7 @@ export function generateCity(seed: number): City {
   });
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
 
+  props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock };
 }

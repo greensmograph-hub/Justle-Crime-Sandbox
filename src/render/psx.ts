@@ -45,7 +45,9 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
       void main() {
         if (vCut > 1.5 && vCut < 3.5) { vec4 r = vCut > 2.5 ? uShaft : uLot; if (all(greaterThan(vGround, r.xy)) && all(lessThan(vGround, r.zw))) discard; }
         vec4 t = texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
-        if (vCut > 3.5) { if (t.a < 0.5) discard; t.a = 1.0; } // leaves, with nothing between them
+        if (vCut > 3.5) { // leaves or wire, with nothing between them
+          vec2 d = mod(floor(gl_FragCoord.xy), 2.0); if (t.a < (vCut > 4.5 ? 0.15 + 0.2 * d.x + 0.4 * abs(d.x - d.y) : 0.5)) discard; t.a = 1.0;
+        }
         vec3 light = max(uAmbient, vec3(1.0, 0.93, 0.78) * vGlow);
         vec3 c = t.rgb * vCol * light;
         if (t.a < 0.6) {

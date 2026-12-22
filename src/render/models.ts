@@ -14,6 +14,7 @@ const TAU = Math.PI * 2;
 /** Swivel chair on castors, 0.46 square, its back at z = 0 (170). */
 export function officeChair(a: Shape, color: number, arms = false) {
   const c = 0.23, dark = a.flat(DARK), pad = a.tex('fabric', color, 0.4);
+  if (a.lite) { a.box(0.05, 0.04, 0.2, 0.41, 0.09, 0.26, dark); a.box(0.2, 0.04, 0.05, 0.26, 0.09, 0.41, dark); a.tube(c, 0.08, c, c, 0.4, c, 0.028, dark, 0.028, 4); a.block(0.01, 0.4, 0.03, 0.45, 0.5, 0.46, pad, pad, 0.03); a.box(0.2, 0.45, -0.01, 0.26, 0.6, 0.02, dark); a.block(0.03, 0.56, -0.02, 0.43, 0.98, 0.06, pad, pad, 0.03); return; }
   for (let i = 0, n = a.lite ? 4 : 5; i < n; i++) { const t = (i / n) * TAU + 0.3, x = c + Math.cos(t) * 0.24, z = c + Math.sin(t) * 0.24; a.tube(c, 0.11, c, x, 0.06, z, 0.022, dark, 0.014, 4); if (!a.lite) a.tube(x, 0.03, z - 0.015, x, 0.03, z + 0.015, 0.03, dark, 0.03, 5, true); }
   a.tube(c, 0.08, c, c, 0.4, c, 0.028, a.flat(0x8a8e92)); a.cushion(0.01, 0.4, 0.03, 0.45, 0.5, 0.46, pad, 0.05, 0.012);
   a.tube(c, 0.42, 0.06, c, 0.62, 0.0, 0.02, dark, 0.02, 4); a.cushion(0.03, 0.56, -0.02, 0.43, 0.98, 0.06, pad, 0.04, 0, 0.03);

@@ -50,8 +50,8 @@ export class Kit {
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
   get ceil() { return this.level.ceil; }
-  /** The floor holds so much already that extras are better left out. */
-  get full() { return this.m.triangles > 10500; }
+  /** The floor, or this room's share of it, holds so much already that extras are better left out. */
+  get full() { return this.m.triangles > 9800 || this.m.triangles > this.limit + 900; }
   /** Whether this room has used up its share of the floor's detail. */
   get lite() { return this.m.triangles > this.limit; }
   /** A surface. Timber and cloth without a scale are taken to be furniture, and get a polished grain and an upholstery weave. */

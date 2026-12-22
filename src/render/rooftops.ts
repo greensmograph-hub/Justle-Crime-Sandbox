@@ -17,8 +17,9 @@ export function dressFront(m: MeshBuilder, l: Lot, plain: Layer, win: Layer, col
   const ledge = (x0: number, x1: number, y0: number, y1: number, z: number, p = stone) => { a.face(x0, y0, x1, y1, z, p); a.quad([x0, y1, z], [x1, y1, z], [x1, y1, 0], [x0, y1, 0], p); a.quad([x0, y0, 0], [x1, y0, 0], [x1, y0, z], [x0, y0, z], p); for (const [x, s] of [[x0, -1], [x1, 1]]) if (s < 0) a.quad([x, y0, 0], [x, y0, z], [x, y1, z], [x, y1, 0], p); else a.quad([x, y0, z], [x, y0, 0], [x, y1, 0], [x, y1, z], p); };
   // The coping around the roof is a real step: you can stand on it.
   const e = 0.12, t = 0.3, h = 0.32, lid = a.tex('panel', M.shade(trim, 0.95), 3); for (const [x0, z0, x1, z1] of [[-0.02, -t, w + 0.02, e], [-0.02, -d - 0.04, w + 0.02, -d + t], [-0.02, -d + t, t, -t], [w - t, -d + t, w + 0.02, -t]]) a.box(x0, H - 0.02, z0, x1, H + h, z1, lid, lid, false);
+  if (l.biz) { const s = Math.min(w - 0.8, 7), x = (w - s) / 2; a.box(x - 0.05, 3.07, 0, x + s + 0.05, 4.03, 0.25, a.flat(0x2a2826)); } // the board that the shop sign is painted on, out past the pilasters
   if (l.floors > 1) {
-    { const y = l.biz ? 4.02 : G - 0.12; ledge(-0.01, w + 0.01, y, y + 0.2, 0.14); } // over the shop sign, where there is one
+    { const y = l.biz ? 4.02 : G - 0.12; ledge(-0.01, w + 0.01, y, y + 0.2, l.biz ? 0.3 : 0.14); } // over the shop sign, where there is one
     if (brick) {
       ledge(-0.04, w + 0.04, H - 0.3, H + 0.02, 0.42); ledge(-0.01, w + 0.01, H - 0.75, H - 0.62, 0.1); const n = lite ? 0 : bays * 2; for (let i = 0; i < n; i++) { const x = ((i + 0.5) * w) / n; a.taper([x - 0.08, H - 0.68, x + 0.08, H - 0.3], 0, [x - 0.08, H - 0.42, x + 0.08, H - 0.3], 0.34, stone); }
       const steps = l.floors < 8 && !lite; for (let k = 1; k < l.floors; k++) { const y = G + (k - 1) * FLOOR; for (let i = 0; i < bays; i++) { const c = (i + 0.5) * step, r = step * 0.25; if (steps) { a.face(c - r, y + 0.62, c + r, y + 0.74, 0.12, stone); a.quad([c - r, y + 0.74, 0.12], [c + r, y + 0.74, 0.12], [c + r, y + 0.74, 0], [c - r, y + 0.74, 0], stone); a.quad([c - r, y + 0.62, 0], [c + r, y + 0.62, 0], [c + r, y + 0.62, 0.12], [c - r, y + 0.62, 0.12], stone); }
