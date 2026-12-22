@@ -5,7 +5,8 @@ import type { Lot } from '../world/city';
 import { evidence } from './feds';
 import type { Feature } from './features';
 import { law } from './laws';
-import type { Person, Result, Sim } from './sim';
+import { pinch } from './rivals';
+import type { Gang, Person, Result, Sim } from './sim';
 
 /**
  * The precincts. Each district has one named sergeant. Any officer still takes a small bribe for three days, but a
@@ -118,9 +119,9 @@ export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b 
 export function raidRival(sim: Sim, district: number): Result {
   const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!paidOff(sim, district)) return no('Not without a deal.');
   if (!all.length) return no('No rival has a shop open here.'); if (o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
-  o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as 1 | 2, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
+  o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
   const free = sim.rng.chance(R.frees); if (free) { b.faction = -1; b.status = 'free'; s.influence[sim.lot(b).corner][f] *= 0.3; }
-  sim.report(`Police raided ${name}`); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}`);
+  const held = pinch(sim, f); sim.report(`Police raided ${name}`); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
 }
 /** An officer was killed here. Word gets round the precinct. */
 export function officerDown(sim: Sim, district: number) {

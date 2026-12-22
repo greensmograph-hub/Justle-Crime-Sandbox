@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ArmsMesh, bend, blendArm, clipLength, curl, newArm, playClip, type Arm, type Clip } from './arms';
 import type { Stance, Walker } from '../game/walker';
+import type { WeaponId } from '../sim/arms';
 import type { Held } from '../sim/sim';
 import { cargoShape, watchShape, weaponShape } from './held';
 import { piece, type Self } from '../sim/needs';
@@ -22,6 +23,8 @@ const GUARD: Pose = [0.2, -0.24, -0.34, 0.5, 0.28, -0.75], CARRY: Pose = [0.262,
 /** Seconds that using each weapon takes. A punch joins the clip as the fist starts forward and is played faster than it was made. */
 const LENGTH = [0.42, 0.52, 0.3], JAB_FROM = 0.33, JAB_SPEED = 1.6, CALM = 5, SKIN = 0xb4815e;
 
+/** How far ahead of the grip the left hand holds a long gun. */
+const FORE: Partial<Record<WeaponId, number>> = { shotgun: 0.2, smg: 0.13, rifle: 0.24 };
 const TURN = new THREE.Euler(0, 0, 0, 'YXZ'), LEAN = new THREE.Quaternion(), OFF = new THREE.Vector3(), AXIS = new THREE.Vector3(), UP = new THREE.Vector3(), SIDE = new THREE.Vector3(), BASIS = new THREE.Matrix4();
 /** The pack's grip was made for a thin knife. Ours has to go round a handle. */
 const slack = newArm();
@@ -33,7 +36,7 @@ function hold(out: Arm, [x, y, z, p, w, r]: Pose, side: number, fingers: Clip, t
 export class HandsView {
   readonly group = new THREE.Group();
   private arms = new ArmsMesh(SKIN); private palm = new THREE.Group(); private tool: THREE.Mesh; private cargo: THREE.Mesh; private watch: THREE.Mesh; private worn = '';
-  private shown = ''; private want = ''; private weapon = 0; private held: Held | null = null;
+  private shown = ''; private want = ''; private weapon = 0; private id: WeaponId | null = null; private held: Held | null = null;
   /** 1 when the hands are up, 0 when they are out of sight to change what they hold. */
   private raise = 0; private hit = 9; private turn = 1; private touch = 9; private push = false; private calm = 0;
   private sway = { x: 0, y: 0, yaw: 0, pitch: 0 }; private clock = 0; private stowed = 0;
@@ -59,15 +62,15 @@ export class HandsView {
   reach(push = false) { this.touch = 0; this.push = push; }
   private swap() {
     this.shown = this.want; this.hit = 9; this.calm = 0;
-    const tool = new MeshBuilder(), cargo = new MeshBuilder(); if (this.held) cargoShape(cargo, this.held); else weaponShape(tool, this.weapon);
+    const tool = new MeshBuilder(), cargo = new MeshBuilder(); if (this.held) cargoShape(cargo, this.held); else weaponShape(tool, this.id);
     for (const [m, b] of [[this.tool, tool], [this.cargo, cargo]] as const) { m.geometry.dispose(); m.visible = b.triangles > 0; m.geometry = b.build(); }
   }
 
-  update(dt: number, held: Held | null, weapon: number, p: Stance, body: Walker, hidden: boolean) {
+  update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean) {
     this.group.visible = !hidden; this.clock += dt; this.hit += dt; this.touch += dt; this.calm += dt;
-    this.want = held ? `h${held.item ?? held.furn}` : `w${weapon}`; this.held = held; const k = (r: number) => 1 - Math.exp(-r * dt);
+    this.want = held ? `h${held.item ?? held.furn}` : `w${id ?? ''}`; this.held = held; const k = (r: number) => 1 - Math.exp(-r * dt);
     if (hidden) { this.raise = 0; return; }
-    if (this.want !== this.shown) { this.raise = this.shown ? Math.max(0, this.raise - dt * 8) : 0; if (!this.raise) { this.weapon = weapon; this.swap(); } } else this.raise = Math.min(1, this.raise + dt * 5);
+    if (this.want !== this.shown) { this.raise = this.shown ? Math.max(0, this.raise - dt * 8) : 0; if (!this.raise) { this.weapon = weapon; this.id = id; this.swap(); } } else this.raise = Math.min(1, this.raise + dt * 5);
 
     // The hands trail a little behind the eyes.
     const s = this.sway, turn = Math.atan2(Math.sin(p.yaw - s.yaw), Math.cos(p.yaw - s.yaw)), nod = p.pitch - s.pitch; s.yaw = p.yaw; s.pitch = p.pitch;
@@ -122,7 +125,8 @@ export class HandsView {
     if (w === 1) { hold(right, t < LENGTH[1] ? track([[0, BAT], [0.05, [0.36, -0.14, -0.36, 0.45, 0.1, -1.95]], [0.16, [0.1, -0.2, -0.5, 0.15, 0.35, -0.5]], [0.27, [-0.14, -0.3, -0.42, 0.2, 0.75, 0.1]], [LENGTH[1], BAT]], t) : BAT, 0, 'grip'); hold(left, flip(GUARD), 1, 'guard'); return; }
     const back = t < LENGTH[2] ? Math.exp(-t * 13) * Math.min(1, t * 60) : 0, gun = add(AIM, 0, back * 0.035, back * 0.085, back * 0.42);
     hold(right, gun, 0, 'grip');
-    // The other hand cups the grip from below.
+    // The other hand holds a long gun by its fore-end, and cups the grip of a short one from below.
+    if (this.id && FORE[this.id]) { hold(left, [gun[0] - 0.045, gun[1] + 0.012 - back * 0.02, gun[2] - FORE[this.id]!, gun[3] + 0.1, -0.3, 1.15], 1, 'grab', 0.4); return; }
     hold(left, [gun[0] - 0.062, gun[1] - 0.045 - back * 0.01, gun[2] - 0.012, gun[3] + 0.18, -0.42, 1.05], 1, 'grab', 0.4);
   }
 }
