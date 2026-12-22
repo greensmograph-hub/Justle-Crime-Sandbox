@@ -208,7 +208,8 @@ export function terms(sim: Sim, g: Gang): Term[] {
   const r = of(sim), o = outfitOf(sim, g), { hostility, gangCash } = sim.state, t = TEMPERS[o.temper], offer = r.talk?.gang === g ? r.talk.theirs : null, out: Term[] = [];
   const price = (kind: Deal) => { const n = RIVALS[kind] * t.price * (0.7 + hostility[g] / 125) * (1.3 - r.word / 200) * (o.war && kind === 'peace' ? 1.4 - o.score / 45 : 1); return n < 0 ? -Math.min(Math.round(-n / 50) * 50, 2500, Math.floor(gangCash[g] / 50) * 50) : Math.round(n / 50) * 50; };
   const refuse = (kind: Deal, against: Gang | 0): string | undefined => {
-    if (dealWith(sim, g, kind)) return `Agreed, ${daysLeft(sim, dealWith(sim, g, kind)!)} left`;
+    const have = dealWith(sim, g, kind); if (have) return have.against === against ? `Agreed, ${daysLeft(sim, have)} left` : `They already stand with you against ${low(sim, have.against as Gang)}`;
+    if (kind === 'peace' && dealWith(sim, g, 'pact')) return 'Part of your war together';
     if (r.word < RIVALS.worthless) return 'They don\'t believe a word you say';
     if (o.war && kind !== 'peace') return 'Not while you are at war';
     if (o.war && o.temper === 'hothead' && o.score < 15) return 'Not until they are losing';
@@ -222,7 +223,7 @@ export function terms(sim: Sim, g: Gang): Term[] {
   for (const q of of(sim).outfits) if (q.gang !== g && !q.gone) { const theirs = offer?.kind === 'pact' && offer.against === q.gang; out.push({ kind: 'pact', against: q.gang, price: theirs ? -Math.min(RIVALS.pact, Math.floor(gangCash[g] / 50) * 50) : price('pact'), no: theirs ? undefined : refuse('pact', q.gang) }); }
   return out;
 }
-export const daysLeft = (sim: Sim, t: Treaty) => { const h = Math.max(0, t.until - sim.now()), d = Math.ceil(h / 24); return `${d} ${d === 1 ? 'day' : 'days'}`; };
+export const daysLeft = (sim: Sim, t: Treaty) => { const h = Math.max(0, t.until - sim.now()), d = Math.max(1, Math.round(h / 24)); return `${d} ${d === 1 ? 'day' : 'days'}`; };
 export function agree(sim: Sim, g: Gang, t: Term): Result {
   const s = sim.state, o = outfitOf(sim, g), r = of(sim), now = terms(sim, g).find(q => q.kind === t.kind && q.against === t.against);
   if (!now || now.no) return no(now?.no ?? 'Not possible.');

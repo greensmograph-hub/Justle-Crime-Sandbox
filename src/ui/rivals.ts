@@ -1,7 +1,7 @@
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, RIVALS, TRUCE, type Gang } from '../sim/data';
-import { DEALS, TEMPERS, agree, askLair, askTalk, borders, bossOf, buyLead, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, orderHit, outfitOf, permit, person, sendOff, shopsOf, terms, the, whereIs, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
+import { DEALS, TEMPERS, agree, askLair, askTalk, borders, bossOf, buyLead, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, orderHit, outfitOf, permit, person, sendOff, shopsOf, terms, low, whereIs, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -16,7 +16,7 @@ export function stance(sim: Sim, o: Outfit) {
   return dealWith(sim, o.gang, 'pact') ? 'on your side' : dealWith(sim, o.gang, 'peace') ? 'at peace with you' : h > 60 ? 'out for you' : h > 35 ? 'on edge' : 'relaxed';
 }
 const against = (sim: Sim, t: { kind: Term['kind']; against: Gang | 0 }) => (t.against ? `${DEALS[t.kind].label} against the ${sim.factionName(t.against)}` : DEALS[t.kind].label);
-const dealRows = (sim: Sim, o: Outfit): Row[] => o.treaties.filter(t => t.until > sim.now()).map(t => ({ mem: [daysLeft(sim, t), against(sim, t)] }));
+const dealRows = (sim: Sim, o: Outfit): Row[] => o.treaties.filter(t => t.until > sim.now()).map(t => ({ p: `${against(sim, t)}, for ${daysLeft(sim, t)} more.` }));
 
 /** Business anybody in a gang can do for you: goods in bulk, and cash to cool things off. */
 export function tradeRows(g: Game, gang: Gang): Row[] {
@@ -40,8 +40,8 @@ function tableView(g: Game, o: Outfit): View {
   const all = terms(sim, o.gang);
   return { title: sim.name(p), tone: sideTone(o.gang), sub: `Runs the ${sim.factionName(o.gang)} · ${stance(sim, o)} · You have ${money(sim.state.dirty)} cash`, rows: [
     { p: theirs ? `"Glad you came. ${theirs.kind === 'peace' ? 'This war is bad for everybody. Let\'s end it.' : theirs.kind === 'pact' ? `The ${sim.factionName(theirs.against as Gang)} are a problem. Help us, and there is money in it.` : 'The city is big enough. You stay on your side, we stay on ours.'}"` : '"You wanted to talk. So talk."' },
-    { mem: [t.label, t.note] }, { mem: ['Your word', `is ${wordName(r.word)} (${Math.round(r.word)} of 100). It moves every price, and breaking a deal costs ${RIVALS.broke}`] },
-    { h: 'Between us', tone: 'you' }, ...all.filter(q => !q.against).map(row), { h: 'Against somebody else', tone: 'bad' }, ...all.filter(q => q.against).map(row), { h: 'What each deal means' }, ...Object.values(DEALS).map(d => ({ mem: [d.label, d.note] as [string, string] }))] };
+    { p: `${t.label}. ${t.note}.` }, { p: `Your word is ${wordName(r.word)}, ${Math.round(r.word)} of 100. It moves every price, and breaking a deal costs ${RIVALS.broke}.` },
+    { h: 'Between us', tone: 'you' }, ...all.filter(q => !q.against).map(row), { h: 'Against somebody else', tone: 'bad' }, ...all.filter(q => q.against).map(row), { h: 'What each deal means' }, ...Object.values(DEALS).map(d => ({ p: `${d.label}: ${d.note[0].toLowerCase()}${d.note.slice(1)}.` }))] };
 }
 function crewView(g: Game, c: CornerCrew): View {
   const { sim } = g, p = sim.state.people[c.boss], r = sim.state.x.rivals, name = sim.city.corners[c.corner].name, unknown = r.outfits.filter(o => !o.found && !o.gone && o.lair >= 0), fists = c.taste === 'fists';
@@ -72,8 +72,8 @@ function page(g: Game): Row[] {
   for (const f of GANGS) {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
     if (o.gone) { rows.push({ p: o.looted ? 'Nobody is left, and their corners are open.' : `Nobody is left, but ${shops} shops still fly their colors. Empty the safehouse before somebody else takes the name.` }); if (!o.looted) rows.push(o.found ? { label: 'Their safehouse', note: sim.lotName(o.lair), run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'You don\'t know where they slept.' }); continue; }
-    rows.push({ mem: [TEMPERS[o.temper].label, p?.met || o.war || o.treaties.length ? `${sim.name(p!)} runs it. ${TEMPERS[o.temper].note}` : `${sim.name(p!)} runs it`] }, { mem: ['Strength', `${o.members.length} people, ${shops} shops, ${sim.corners(f)} corners`] }, { mem: ['Anger', `${Math.round(sim.state.hostility[f])} of 100${o.war ? `. The war is going ${o.score >= 45 ? 'your way, and they want out' : o.score > 10 ? 'your way' : 'nowhere yet'}` : ''}`] });
-    const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ mem: ['Fighting', foes.map(q => the(sim, q)).join(', ').replace(/, The/g, ', the')] });
+    rows.push({ p: `${sim.name(p!)} runs it.${p!.met || o.war || o.treaties.length ? ` ${TEMPERS[o.temper].label}: ${TEMPERS[o.temper].note[0].toLowerCase()}${TEMPERS[o.temper].note.slice(1)}.` : ''}` }, { p: `${o.members.length} people, ${shops} shops, ${sim.corners(f)} corners. Anger ${Math.round(sim.state.hostility[f])} of 100.${o.war ? ` The war is going ${o.score >= 45 ? 'your way, and they want out' : o.score > 10 ? 'your way' : 'nowhere yet'}.` : ''}` });
+    const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ p: `Fighting ${foes.map(q => low(sim, q)).join(' and ')}.` });
     rows.push(...dealRows(sim, o)); if (o.wants) rows.push({ p: `${sim.name(p!)} wants a sit-down. Tell any of their people you heard.` });
     const post = boss && whereIs(sim, o, boss); if (typeof post === 'number') rows.push({ label: `Find ${p!.first}`, note: `At ${sim.lotName(post)} from 11 AM to 8 PM`, run: () => { mark(g, post); return 'Marked on your map.'; } });
     rows.push(o.found ? { label: 'Their safehouse', tone, note: `${sim.lotName(o.lair)} · fewest people by day`, run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'Safehouse unknown. Ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' });
@@ -94,7 +94,7 @@ export const rivalsScreen: Screen = {
   },
   hud(g) {
     const { sim } = g, r = sim.state.x.rivals, t = r.talk, now = sim.now(), out: ReturnType<NonNullable<Screen['hud']>> = [];
-    if (t) out.push({ text: now >= t.at ? `Sit-down with the ${sim.factionName(t.gang)}, ends in ${Math.ceil(t.until - now)}h` : `Sit-down with the ${sim.factionName(t.gang)} in ${Math.ceil(t.at - now)}h`, tone: sideTone(t.gang) });
+    if (t && !t.met) out.push({ text: now >= t.at ? `Sit-down with the ${sim.factionName(t.gang)}, ends in ${Math.ceil(t.until - now)}h` : `Sit-down with the ${sim.factionName(t.gang)} in ${Math.ceil(t.at - now)}h`, tone: sideTone(t.gang) });
     for (const o of r.outfits) if (o.war) out.push({ text: `At war with the ${sim.factionName(o.gang)}`, tone: 'bad' });
     return out;
   },
