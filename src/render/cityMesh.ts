@@ -4,6 +4,7 @@ import { Rng } from '../core/rng';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, clip, lotFrame, PASSAGE, WALL, entryU, shopCentre, shopDepth, shoreRect, skeleton, stationStairs, type Billboard, type Block, type City, type Landmark, type Lot, type Prop, type Pt, type Rail, type Strip, type Wedge } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { FACADE, GROUND_TOP, baysOf, facadeOf, groundWalls } from '../world/facade';
+import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Colliders } from '../game/physics';
 import { MeshBuilder, type Paint } from './mesh';
 import { glowMaterial, uniforms } from './psx';
@@ -395,31 +396,34 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   }
 
   // Ground floor front: a street door to the stairs, and either a shop open to the pavement or a wall with windows.
-  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), glow = 0.95, inside: Paint = { tex: 'plaster', glow, color: [0xe8dcc0, 0xc8d8cc, 0xd8c0b8, 0xc4ccd8][l.id % 4] };
+  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow };
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
   strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); strip(door - 0.6, door + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
   if (door < 2) { strip(WALL, door - 0.6, 0, top); strip(door + 0.6, PASSAGE, 0, top); }
   if (!l.biz) return;
 
-  const a = PASSAGE, b = f.w - WALL, e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = l.biz === 'home' || l.biz === 'bank' || l.biz === 'garage' ? inside : { tex: 'shelf', glow };
-  m.quad(P(a, y, 0), S(N, D), up(top - y), D / 3, 1, inside, 0.8);
-  m.quad(P(b, y, D), S(N, -D), up(top - y), D / 3, 1, inside, 0.9);
-  // The back wall has a staff door in it.
-  m.quad(P(a, y, D), S(R, e0 - a), up(top - y), (e0 - a) / 3, 1, back, 0.95); m.quad(P(e1, y, D), S(R, b - e1), up(top - y), (b - e1) / 3, 1, inside, 0.95); m.quad(P(e0, y + DOOR_H, D), S(R, e1 - e0), up(top - y - DOOR_H), 0.3, 0.2, inside, 0.95);
-  m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / 3, D / 3, { tex: l.biz === 'bar' || l.biz === 'home' ? 'wood' : 'tiles', glow: glow * 0.9 });
-  m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, inside, 0.6);
+  // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
+  const a = PASSAGE, b = f.w - WALL, e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
+  const lined = (p: readonly [number, number, number], e: [number, number, number], len: number, y0: number, y1: number, m: Paint, k: number) => m.scale ? { p, e, u: len / m.scale, v: (y1 - y0) / m.scale, y0, y1, m, k } : { p, e, u: len / 3, v: (y1 - y0) / (top - y), y0, y1, m, k };
+  for (const q of [
+    lined(P(a, y, 0), S(N, D), D, y, top, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, top, inside, 0.9),
+    // The back wall has a staff door in it.
+    lined(P(a, y, D), S(R, e0 - a), e0 - a, y, top, back, 0.95), lined(P(e1, y, D), S(R, b - e1), b - e1, y, top, inside, 0.95), lined(P(e0, y + DOOR_H, D), S(R, e1 - e0), e1 - e0, y + DOOR_H, top, inside, 0.95),
+  ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
+  m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
+  m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
   m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: AWNING[l.id % AWNING.length] }, 0.95);
-  const box = (u0: number, v0: number, u1: number, v1: number, h: number, side: Paint, topP = side) => {
-    const [x0, z0] = f.at(u0, v0), [x1, z1] = f.at(u1, v1);
-    m.box(Math.min(x0, x1), y, Math.min(z0, z1), Math.max(x0, x1), y + h, Math.max(z0, z1), side, topP); walls.add(x0, z0, x1, z1, 0, y + h);
-  };
-  const wood: Paint = { tex: 'wood', glow, scale: 1.5 };
-  if (l.biz === 'home') return;
-  box(a + 1.2, D - 2.4, b, D - 1.8, 1.05, wood, { tex: 'white', color: 0x6a5648, glow });
-  if (l.biz === 'bar' || l.biz === 'diner') for (let u = a + 1.5; u < b - 0.6; u += 1.3) box(u, D - 3.3, u + 0.4, D - 2.9, 0.7, { tex: 'white', color: 0x8a3a30, glow });
-  else if (l.biz === 'laundry') for (let v = 0.8; v < D - 3; v += 1) box(a, v, a + 0.8, v + 0.9, 1, { tex: 'metal', glow, color: 0xffffff });
-  else if (l.biz === 'corner' || l.biz === 'garden' || l.biz === 'video' || l.biz === 'phones') box(b - 0.7, 0.8, b, D - 3.2, 1.6, { tex: 'shelf', glow, scale: 1.6 });
+  shopFixtures(l, {
+    box: (u0, v0, u1, v1, y0, y1, side, topP = side, solid = false) => {
+      const [x0, z0] = f.at(a + u0, v0), [x1, z1] = f.at(a + u1, v1);
+      m.box(Math.min(x0, x1), y + y0, Math.min(z0, z1), Math.max(x0, x1), y + y1, Math.max(z0, z1), side, topP); if (solid) walls.add(x0, z0, x1, z1, 0, y + y1);
+    },
+    face: (ua, va, ub, vb, y0, y1, p) => {
+      const [x0, z0] = f.at(a + ua, va), [x1, z1] = f.at(a + ub, vb), len = Math.hypot(ub - ua, vb - va);
+      m.quad([x0, y + y0, z0], [x1 - x0, 0, z1 - z0], up(y1 - y0), p.scale ? len / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95);
+    },
+  });
 }
 
 const AD_COPY: [string, string, string, string, string][] = [ // headline, line, background, second colour, ink
