@@ -2,7 +2,7 @@ import type { RoomKind } from '../../world/interior';
 import type { Decorator, Skin } from '../kit';
 
 /** Basement clubs. */
-export const NIGHTLIFE_SKINS: Partial<Record<RoomKind, Skin>> = {
+export const NIGHTLIFE_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
   club: { wall: { tex: 'brick', color: 0x7a5a78 }, floor: { tex: 'tiles', color: 0x8a7a98, scale: 3 }, ceil: { tex: 'white', color: 0x24202a }, glow: 0.45 },
 };
 export const NIGHTLIFE: Partial<Record<RoomKind, Decorator>> = {

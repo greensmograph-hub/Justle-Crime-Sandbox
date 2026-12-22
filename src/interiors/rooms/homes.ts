@@ -2,7 +2,7 @@ import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin } from '../kit';
 
 /** Flats, studios, lofts and penthouses. */
-export const HOME_SKINS: Partial<Record<RoomKind, Skin>> = {
+export const HOME_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
   living: { wall: { tex: 'plaster', color: 0xe8d8b8 }, floor: { tex: 'wood' }, glow: 0.85 }, studio: { wall: { tex: 'plaster', color: 0xc8d4c0 }, floor: { tex: 'wood', color: 0xd8c8b8 }, glow: 0.85 },
   bedroom: { wall: { tex: 'plaster', color: 0xc8c8dc }, floor: { tex: 'cloth', color: 0x8a7a8c, scale: 2 }, glow: 0.75 }, kitchen: { wall: { tex: 'plaster', color: 0xe8e0c0 }, floor: { tex: 'tiles', scale: 2 }, glow: 0.95 },
   bath: { wall: { tex: 'tiles', color: 0xd8e8e8, scale: 1.4 }, floor: { tex: 'tiles', color: 0x9ab0b8, scale: 1 }, glow: 0.95 }, study: { wall: { tex: 'plaster', color: 0xa88a70 }, floor: { tex: 'wood', color: 0xb89878 }, glow: 0.75 },

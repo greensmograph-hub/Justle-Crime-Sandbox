@@ -2,7 +2,7 @@ import type { RoomKind } from '../../world/interior';
 import type { Decorator, Skin } from '../kit';
 
 /** Everything a building shares: lobbies, halls, plant rooms and stores. */
-export const SERVICE_SKINS: Partial<Record<RoomKind, Skin>> = {
+export const SERVICE_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
   lobby: { wall: { tex: 'panel', color: 0xf0e4cc, scale: 3 }, floor: { tex: 'tiles', color: 0xe0d8d0, scale: 4 }, glow: 0.95 }, passage: { wall: { tex: 'plaster', color: 0xb8b098 }, floor: { tex: 'tiles', color: 0xa8a090, scale: 2 }, glow: 0.7 }, corridor: { wall: { tex: 'plaster', color: 0xc0b498 }, floor: { tex: 'cloth', color: 0x7a4438, scale: 1.4 }, glow: 0.7 },
   stairs: { wall: { tex: 'plaster', color: 0xb0b0a8 }, floor: { tex: 'panel', color: 0xb0a89c }, glow: 0.7 }, hut: { wall: { tex: 'plaster', color: 0xa8a8a0 }, floor: { tex: 'panel', color: 0xb0a89c }, glow: 0.7 }, staff: { wall: { tex: 'plaster', color: 0xa8b0a8 }, floor: { tex: 'sidewalk', color: 0xb0b0ac }, glow: 0.7 },
   boiler: { wall: { tex: 'brick', color: 0x9a9088 }, floor: { tex: 'asphalt', color: 0xc0b8b0 }, ceil: { tex: 'white', color: 0x4a4644 }, glow: 0.55 }, electrical: { wall: { tex: 'panel', color: 0xa0a4a4 }, floor: { tex: 'asphalt', color: 0xb0b0b0 }, glow: 0.6 }, laundry: { wall: { tex: 'tiles', color: 0xc8dcd8, scale: 2 }, floor: { tex: 'tiles', color: 0xb0b0a8, scale: 2 }, glow: 0.9 }, lockup: { wall: { tex: 'metal', color: 0x9a9c98, scale: 2 }, floor: { tex: 'sidewalk', color: 0xa0a09c }, glow: 0.55 },

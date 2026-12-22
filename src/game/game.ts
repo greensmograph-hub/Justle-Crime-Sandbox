@@ -230,7 +230,7 @@ export class Game {
   }
   buyUnit(door: Door): Result {
     const r = this.sim.buyFlat(door.o.place);
-    if (r.ok) { const n = placeLevel(this.city, door.o.place); this.interiors.refresh(lotOf(door.o.place), n); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
+    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
     return r;
   }
   /** Floors the lift stops at, top first. */

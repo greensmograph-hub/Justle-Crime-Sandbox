@@ -24,13 +24,18 @@ export interface Spot {
  * says what belongs in the room. Heights are measured from the floor. Everything lands in the floor's single mesh.
  */
 export class Kit {
-  readonly w: number; readonly d: number; readonly people: PersonSpot[] = [];
+  readonly w: number; readonly d: number; people: PersonSpot[] = [];
   /** How brightly the room is lit, 0 to 1. Use it as the glow of every paint. */
   glow = 0.9;
   private taken: Rect[] = [];
-  constructor(readonly room: Room, readonly level: Level, readonly plan: Plan, readonly rng: Rng, private m: MeshBuilder, private f: ReturnType<typeof lotFrame>, private solid: BoxSink, private windows: Rect[], /** The player owns it: fittings only, no movable furniture. */ readonly bare: boolean) {
+  constructor(readonly room: Room, readonly level: Level, readonly plan: Plan, readonly rng: Rng, private m: MeshBuilder, private f: ReturnType<typeof lotFrame>, private solid: BoxSink, /** The glass in this floor's outer walls, in lot metres. v0 is 0 for the front wall and 1 for the back. */ readonly windows: Rect[], /** The player owns it: fittings only, no movable furniture. */ readonly bare: boolean) {
     this.w = room.u1 - room.u0; this.d = room.v1 - room.v0;
     for (const o of level.openings) { const c = clearance(o, o.type ? 0.95 : 0.4); if (hits(c, room)) this.taken.push(c); }
+  }
+  /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
+  zone(u0: number, v0: number, u1: number, v1: number): Kit {
+    const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
+    z.taken = this.taken; z.people = this.people; z.glow = this.glow; return z;
   }
   get ceil() { return this.level.ceil; }
   paint(tex: Paint['tex'], color = 0xffffff, scale?: number, glow = this.glow): Paint { return { tex, color, glow, scale }; }
@@ -102,7 +107,8 @@ export class Kit {
     return s === 'front' ? { u0: a0, u1: a1, v0: b0, v1: b1 } : s === 'back' ? { u0: a0, u1: a1, v0: this.d - b1, v1: this.d - b0 } : s === 'left' ? { u0: b0, u1: b1, v0: a0, v1: a1 } : { u0: this.w - b1, u1: this.w - b0, v0: a0, v1: a1 };
   }
   private spot(s: Side, a: number, w: number, d: number) { return this.frame(s, a, 0, w, d); }
-  private frame(s: Side, a: number, b: number, w: number, d: number): Spot {
+  /** A spot at an exact place: `a` along the wall, `b` out from it. Does not check for space, so claim it yourself. */
+  frame(s: Side, a: number, b: number, w: number, d: number): Spot {
     const { room, level } = this;
     return {
       w, d,
