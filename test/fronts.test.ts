@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { FRONTS, FRONT_COST } from '../src/sim/data';
 import { around, canPush, closeFront, dailyTake, dropFor, frontAt, grit, grow, payersOf, pullBack, push, refusalOf, sendCrew, settle, tillOf, waiting } from '../src/sim/fronts';
+import { crewAt } from '../src/sim/rivals';
 import { is, type Quirk } from '../src/sim/persona';
 import { Sim, type Biz, type State } from '../src/sim/sim';
 
 const seeds = [3, 11, 42];
+/** A city without rivals, so that only the player's own places count. */
+const quiet = (seed: number) => { const s = new Sim(seed); s.state.x.rivals.crews.length = 0; for (const b of s.state.biz) if (b.faction > 0) { b.faction = -1; b.status = 'free'; } for (const v of s.state.influence) v.fill(0, 1); s.state.gangCash.fill(0); return s; };
 /** A front well away from home, with a street running off every way. */
 const start = (seed: number) => {
-  const s = new Sim(seed), home = s.city.corners[s.city.lots[s.city.home].corner], b = s.state.biz.find(q => { const c = s.city.corners[s.lot(q).corner]; return q.faction === -1 && q.owner >= 0 && s.kind(q) !== 'bank' && s.control(c.id) < 0 && c.adj.length >= 4 && Math.hypot(c.x - home.x, c.z - home.z) > 200 && c.adj.every(n => s.control(n) < 0); })!, p = s.state.people[b.owner]; p.rel = 40; p.favors = 1; s.state.dirty = 9000; expect(s.makeFront(b).ok).toBe(true); return { s, b, f: frontAt(s, b.lot)! };
+  const s = quiet(seed), home = s.city.corners[s.city.lots[s.city.home].corner], b = s.state.biz.find(q => { const c = s.city.corners[s.lot(q).corner]; return q.faction === -1 && q.owner >= 0 && s.kind(q) !== 'bank' && s.control(c.id) < 0 && !crewAt(s, c.id) && c.adj.length >= 4 && Math.hypot(c.x - home.x, c.z - home.z) > 200 && c.adj.every(n => s.control(n) < 0 && !crewAt(s, n)); })!, p = s.state.people[b.owner]; p.rel = 40; p.favors = 1; s.state.dirty = 9000; expect(s.makeFront(b).ok).toBe(true); return { s, b, f: frontAt(s, b.lot)! };
 };
-const hold = (s: Sim, b: Biz) => { s.state.influence[s.lot(b).corner] = [60, 0, 0]; return b; };
+const hold = (s: Sim, b: Biz) => { s.state.influence[s.lot(b).corner] = [60, 0, 0, 0, 0]; return b; };
 const owner = (s: Sim, b: Biz) => s.state.people[b.owner];
-const shop = (s: Sim, has: Quirk[], not: Quirk[] = []) => s.state.biz.find(b => b.faction === -1 && b.owner >= 0 && s.kind(b) !== 'bank' && !owner(s, b).met && has.every(q => is(owner(s, b), q)) && !not.some(q => is(owner(s, b), q)))!;
+const shop = (s: Sim, has: Quirk[], not: Quirk[] = []) => s.state.biz.find(b => b.faction === -1 && b.owner >= 0 && s.kind(b) !== 'bank' && !crewAt(s, s.lot(b).corner) && !owner(s, b).met && has.every(q => is(owner(s, b), q)) && !not.some(q => is(owner(s, b), q)))!;
 
 describe('fronts', () => {
   it('hold their own corner, and only the ones they grow into', () => {
@@ -23,8 +26,12 @@ describe('fronts', () => {
     }
   });
   it('stop at corners a rival holds', () => {
-    const { s, b } = start(11), c = around(s, b.lot).find(q => q.is === 'open')!.id; s.state.influence[c] = [0, 30, 0]; expect(grow(s, b.lot, c).ok).toBe(false);
-    const d = around(s, b.lot).find(q => q.is === 'open')!.id; grow(s, b.lot, d); s.state.influence[d] = [0, 60, 0]; s.advance(2); expect(frontAt(s, b.lot)!.next).toBe(-1);
+    const { s, b } = start(11), c = around(s, b.lot).find(q => q.is === 'open')!.id; s.state.influence[c] = [0, 30, 0, 0, 0]; expect(grow(s, b.lot, c).ok).toBe(false);
+    const d = around(s, b.lot).find(q => q.is === 'open')!.id; grow(s, b.lot, d); s.state.influence[d] = [0, 60, 0, 0, 0]; s.advance(2); expect(frontAt(s, b.lot)!.next).toBe(-1);
+  });
+  it('stay off corners with a crew on them, or that a deal rules out', () => {
+    const { s, b } = start(11), [c, d] = around(s, b.lot).filter(q => q.is === 'open').map(q => q.id), r = s.state.x.rivals, crew = new Sim(11).state.x.rivals.crews[0]; r.crews.push({ ...crew, corner: c, state: 'here' }); expect(grow(s, b.lot, c).ok).toBe(false);
+    r.outfits[0].treaties.push({ kind: 'turf', until: s.now() + 99, against: 0 }); s.state.biz.find(q => s.lot(q).corner === d && q.owner >= 0 || s.city.corners[d].adj.includes(s.lot(q).corner) && q.faction === -1)!.faction = 1; expect(grow(s, b.lot, d).ok).toBe(false);
   });
   it('pay for their corners, and close when nobody covers what they are short', () => {
     const { s, b, f } = start(42); f.grown = s.city.corners[s.lot(b).corner].adj.slice(0, 4); expect(dailyTake(s, b.lot)).toBeLessThan(0);
@@ -42,7 +49,7 @@ describe('fronts', () => {
   it('are turned down by the upright, and by the nervous on turf that is already held', () => {
     const { s } = start(11), a = shop(s, ['upright']), n = shop(s, ['timid'], ['upright']); for (const b of [a, n]) { owner(s, b).rel = 25; owner(s, b).favors = 2; }
     expect(s.makeFront(a).ok).toBe(false); owner(s, a).rel = 40; expect(s.makeFront(a).ok).toBe(true);
-    const inf = s.state.influence[s.lot(n).corner]; inf.fill(0); expect(s.frontCost(n)).toBe(Math.round((FRONT_COST + 150 * (s.owned().length - 1)) * FRONTS.nervous)); hold(s, n); expect(s.makeFront(n).ok).toBe(false); inf.fill(0); s.state.influence[s.lot(n).corner] = [0, 0, 0]; expect(s.makeFront(n).ok).toBe(true);
+    const inf = s.state.influence[s.lot(n).corner]; inf.fill(0); expect(s.frontCost(n)).toBe(Math.round((FRONT_COST + 150 * (s.owned().length - 1)) * FRONTS.nervous)); hold(s, n); expect(s.makeFront(n).ok).toBe(false); inf.fill(0); s.state.influence[s.lot(n).corner] = [0, 0, 0, 0, 0]; expect(s.makeFront(n).ok).toBe(true);
   });
   it('take their envelopes with them when a rival or a raid gets there', () => {
     const { s, b } = start(3); s.advance(24); expect(tillOf(s, b.lot)).toBeGreaterThan(0); b.closedUntil = s.now() + 48; s.advance(1); expect(tillOf(s, b.lot)).toBe(0); expect(frontAt(s, b.lot)).toBeDefined(); b.status = 'gang'; b.faction = 1; s.advance(1); expect(s.state.x.fronts.fronts[b.lot]).toBeUndefined();
@@ -57,11 +64,11 @@ describe('protection', () => {
   });
   it('is thin when business is bad, and stops when the corner is lost', () => {
     const { s } = start(11), b = hold(s, shop(s, [], ['upright'])); owner(s, b).rel = 40; s.askProtection(b); b.till = 10; const lot = dropFor(s, b), had = tillOf(s, lot); s.advance(24 - s.state.hour + 0.1); expect(tillOf(s, lot) - had).toBeLessThan(50); expect(b.protect).toBe(true);
-    s.state.influence[s.lot(b).corner] = [0, 0, 0]; s.advance(24); expect(b.protect).toBe(false);
+    s.state.influence[s.lot(b).corner] = [0, 0, 0, 0, 0]; s.advance(24); expect(b.protect).toBe(false);
   });
   it('can be forced: some give in at once, some need more days, and the upright close instead', () => {
     for (const seed of seeds) {
-      const s = new Sim(seed), all = s.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && s.kind(b) !== 'bank'), need = all.map(b => grit(owner(s, b))).filter(Number.isFinite);
+      const s = quiet(seed), all = s.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && s.kind(b) !== 'bank' && !crewAt(s, s.lot(b).corner)), need = all.map(b => grit(owner(s, b))).filter(Number.isFinite);
       expect(Math.min(...need)).toBe(1); expect(Math.max(...need)).toBeGreaterThan(2);
       for (const b of all.slice(0, 25)) {
         const p = owner(s, b); p.rel = -20; b.till = 900; hold(s, b); expect(s.askProtection(b).ok).toBe(false); expect(refusalOf(s, b.lot)).toBeDefined(); let n = 0;
@@ -80,6 +87,6 @@ describe('protection', () => {
 });
 
 it('keeps the turf of saves from before fronts had to grow', () => {
-  const { s, b } = start(11), adj = s.city.corners[s.lot(b).corner].adj; for (const c of adj) s.state.influence[c] = [5, 0, 0];
+  const { s, b } = start(11), adj = s.city.corners[s.lot(b).corner].adj; for (const c of adj) s.state.influence[c] = [5, 0, 0, 0, 0];
   const old = JSON.parse(JSON.stringify(s.snapshot())) as State; delete (old.x as Partial<State['x']>).fronts; const t = new Sim(old); expect(frontAt(t, b.lot)!.grown).toEqual(adj.slice(0, FRONTS.most)); t.advance(48); for (const c of adj.slice(0, FRONTS.most)) expect(t.control(c)).toBe(0);
 });

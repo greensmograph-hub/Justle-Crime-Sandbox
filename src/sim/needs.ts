@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { clamp } from '../core/rng';
 import { ITEMS, type Item } from './data';
 import type { Feature } from './features';
+import { law } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /** The player's own state: how tired they are, what they wear, and what an arrest costs them. Rules and numbers only, no rendering. */
@@ -166,7 +167,7 @@ export function meet(sim: Sim, p: Person) {
 // ---------- a car of one's own ----------
 const listed = (kind: string) => SHOWROOM.find(c => c.kind === kind)?.cost ?? 0;
 /** What a car costs today, after handing in the last one. */
-export function ridePrice(sim: Sim, kind: string) { const old = me(sim).ride; return Math.max(0, listed(kind) - (old ? Math.round(listed(old.kind) * TRADE_IN * (1 - old.damage)) : 0)); }
+export function ridePrice(sim: Sim, kind: string) { const old = me(sim).ride; return Math.max(0, Math.round(listed(kind) * law(sim).vehicles) - (old ? Math.round(listed(old.kind) * TRADE_IN * (1 - old.damage)) : 0)); }
 /** Bought with clean money, like property. The street decides where it is parked. */
 export function buyRide(sim: Sim, kind: string): Result {
   const f = me(sim), cost = ridePrice(sim, kind);

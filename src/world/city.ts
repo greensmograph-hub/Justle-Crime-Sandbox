@@ -448,7 +448,7 @@ export function generateCity(seed: number): City {
   }
 
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
-  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
+  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang(), names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock };
 }
 

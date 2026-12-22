@@ -1,9 +1,10 @@
 import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
-import { FRONTS } from './data';
+import { FRONTS, GANGS } from './data';
 import type { Feature } from './features';
 import { is } from './persona';
+import { borders, crewAt, crewName, dealWith, low } from './rivals';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -44,11 +45,13 @@ export const askingPrice = (b: Biz, p: Person) => (b.protect ? 0 : is(p, 'timid'
 export const cornerCost = (sim: Sim, corner: number) => Math.round(FRONTS.corner * (0.6 + 0.4 * sim.state.wealth[sim.city.corners[corner].district]));
 /** Shops on a corner that could pay protection, or already do. */
 export const shopsOn = (sim: Sim, corner: number) => sim.state.biz.filter(b => b.faction === -1 && b.status !== 'shut' && b.owner >= 0 && sim.kind(b) !== 'bank' && sim.lot(b).corner === corner);
-export type Reach = 'grown' | 'growing' | 'yours' | 'rival' | 'open';
+export type Reach = 'grown' | 'growing' | 'yours' | 'rival' | 'crew' | 'deal' | 'open';
+/** A gang the player promised to keep a distance from, if growing into a corner would break that. */
+export const promised = (sim: Sim, corner: number) => GANGS.find(g => dealWith(sim, g, 'turf') && borders(sim, corner, g));
 /** The corners next to a front, and how each one stands. */
 export function around(sim: Sim, lot: number): { id: number; is: Reach; cost: number; shops: Biz[] }[] {
   const f = frontAt(sim, lot); if (!f) return [];
-  return sim.city.corners[sim.lot(sim.bizAt(lot)!).corner].adj.map(id => { const c = sim.control(id); return { id, is: f.next === id ? 'growing' : c > 0 ? 'rival' : f.grown.includes(id) ? 'grown' : c === 0 ? 'yours' : 'open', cost: cornerCost(sim, id), shops: shopsOn(sim, id) }; });
+  return sim.city.corners[sim.lot(sim.bizAt(lot)!).corner].adj.map(id => { const c = sim.control(id); return { id, is: f.next === id ? 'growing' : c > 0 ? 'rival' : f.grown.includes(id) ? 'grown' : c === 0 ? 'yours' : crewAt(sim, id) ? 'crew' : promised(sim, id) ? 'deal' : 'open', cost: cornerCost(sim, id), shops: shopsOn(sim, id) }; });
 }
 export const growTime = (f: Front) => FRONTS.grow[0] + FRONTS.grow[1] * f.grown.length;
 export function grow(sim: Sim, lot: number, corner: number): Result {
@@ -56,6 +59,8 @@ export function grow(sim: Sim, lot: number, corner: number): Result {
   if (!f || !a) return no('That corner is too far away.');
   if (f.next >= 0) return no(`Still settling in at ${sim.city.corners[f.next].name}.`);
   if (a.is === 'rival') return no(`The ${sim.factionName(sim.control(corner))} hold ${name}.`);
+  if (a.is === 'crew') return no(`Deal with ${crewName(sim, crewAt(sim, corner)!)} first.`);
+  if (a.is === 'deal') return no(`You promised ${low(sim, promised(sim, corner)!)} to stay away from there.`);
   if (a.is !== 'open' || f.grown.includes(corner)) return no(`${name} is already yours.`);
   if (f.grown.length >= f.most) return no('This front has all the corners it can handle.');
   f.next = corner; f.left = growTime(f);
@@ -138,7 +143,7 @@ const chance = (p: Person, salt: number) => { let h = Math.imul((p.id + 1) ^ Mat
 /** How many times somebody's shop has to be smashed up before they give in. */
 export const grit = (p: Person) => (is(p, 'upright') ? Infinity : Math.max(1, 1 + Math.floor(chance(p, 71) * 2.6) + (is(p, 'brave') ? 1 : 0) - (is(p, 'timid') ? 1 : 0)));
 export const refusalOf = (sim: Sim, lot: number): Refusal | undefined => of(sim).refused[lot];
-export function refused(sim: Sim, b: Biz) { of(sim).refused[b.lot] ??= { pushed: 0, day: -9 }; }
+export function refused(sim: Sim, b: Biz) { if (!crewAt(sim, sim.lot(b).corner)) of(sim).refused[b.lot] ??= { pushed: 0, day: -9 }; }
 /** Agreed, gladly or not. */
 export function agreed(sim: Sim, b: Biz) {
   const p = sim.state.people[b.owner]; b.protect = true; delete of(sim).refused[b.lot]; if (p.rel < FRONTS.willing) sim.feel(p, -3, 'You started taking protection');
@@ -146,7 +151,7 @@ export function agreed(sim: Sim, b: Biz) {
 }
 export function letOff(sim: Sim, b: Biz): Result { b.protect = false; sim.feel(sim.state.people[b.owner], 2, 'You let them off paying'); return ok('They can hardly believe it.'); }
 /** Whether smashing the shop up again would tell the owner anything new. */
-export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.isClosed(b) && sim.control(sim.lot(b).corner) === 0; };
+export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.isClosed(b) && sim.control(sim.lot(b).corner) === 0 && !crewAt(sim, sim.lot(b).corner); };
 /** The shop has been smashed up. `force` is how frightening it was, 1 being ordinary. Heat is up to whoever calls this. */
 export function push(sim: Sim, b: Biz, force = 1): Result {
   if (!canPush(sim, b)) return no('They have had enough for one day.');
