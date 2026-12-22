@@ -5,6 +5,7 @@ import { clamp, dist2 } from '../core/rng';
 import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
+import { WEAPONS, cycle, inSlot } from '../sim/arms';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -119,6 +120,10 @@ export class Game {
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
 
   // ---------- hands ----------
+  /** Takes out what is in a slot. Pressing its key again changes to the next weapon that fits there. */
+  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
+  /** The button is still down, which only matters to guns that keep firing. */
+  hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
     if (this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
@@ -130,23 +135,29 @@ export class Game {
       return;
     }
     if (this.cool > 0) return;
-    const p = this.player, dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch), ey = p.y + this.body.eye;
-    const gun = this.weapon === 2;
-    if (gun && s.weapons.ammo < 1) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
-    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); if (gun) this.body.kick(0.035); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
-    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70, 'clear') : 2;
-    if (gun) { s.weapons.ammo--; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < 625) { a.mode = 'flee'; a.hold = 7; } }
-    let best: Actor | null = null, bd = reach;
-    for (const a of this.crowd.list) {
-      if (a.mode === 'down') continue;
-      const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
-      if (t <= 0) continue;
-      const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
-      if (k < bd && off < (gun ? 0.38 : 0.75) && h > -0.2 && h < 1.95) { best = a; bd = k; }
+    const p = this.player, id = inSlot(this.sim, this.weapon), w = id && WEAPONS[id], gun = w?.slot === 'gun', ey = p.y + this.body.eye;
+    if (gun && s.weapons.ammo < w.rounds) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
+    this.cool = w ? w.pause : 0.42; this.hooks.strike(); if (gun) this.body.kick(w.kick); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
+    if (gun) { s.weapons.ammo -= w.rounds; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < w.loud ** 2) { a.mode = 'flee'; a.hold = 7; } }
+    const hits = new Map<Actor, number>(); let drone = 0;
+    for (let i = 0; i < (w?.pellets ?? 1); i++) {
+      // Aiming down at a run is as straight as standing: only the gun itself strays.
+      const r = gun ? w.stray * Math.sqrt(Math.random()) : 0, t = Math.random() * Math.PI * 2, yaw = p.yaw + Math.cos(t) * r, pitch = p.pitch + Math.sin(t) * r;
+      const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch), reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, w.reach, 'clear') : w?.reach ?? 2;
+      let best: Actor | null = null, bd = reach;
+      for (const a of this.crowd.list) {
+        if (a.mode === 'down') continue;
+        const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
+        if (t <= 0) continue;
+        const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
+        if (k < bd && off < (gun ? 0.38 : 0.75) && h > -0.2 && h < 1.95) { best = a; bd = k; }
+      }
+      const d = this.police;
+      if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { drone++; continue; } }
+      if (best) hits.set(best, (hits.get(best) ?? 0) + (gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? w.head : w.damage) : w?.damage ?? 14));
     }
-    const d = this.police;
-    if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { d.hp -= 15; this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } return; } }
-    if (best) this.crowd.hurt(best, gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? 90 : 38) : this.weapon === 1 ? 30 : 14, true);
+    if (drone) { const d = this.police; d.hp -= Math.min(30, drone * 15); this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } }
+    for (const [a, n] of hits) this.crowd.hurt(a, n, true);
   }
   toss(power: number) {
     const p = this.player, c = this.sim.drop(this.ahead(0.7)); if (!c) return;
