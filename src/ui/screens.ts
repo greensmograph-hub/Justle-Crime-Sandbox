@@ -11,6 +11,7 @@ import type { Game } from '../game/game';
 import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
 import { SCREENS } from './features';
+import { meet } from '../sim/needs';
 import { sideTone, type Tone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -30,7 +31,7 @@ export class Screens {
     if (a.kind === 'cop') return this.panel.open(() => this.cop());
     if (a.kind === 'goon') return this.panel.open(() => this.goon(a.gang as 1 | 2));
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: 'They keep walking.' }] }));
-    p.met = true;
+    meet(sim, p);
     if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
     this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
   }
@@ -72,7 +73,7 @@ export class Screens {
       }));
       if (trusted) rows.push({ row: (Object.keys(TIERS) as Tier[]).map(t => ({ label: TIERS[t].label, on: sim.tierOf(b) === t, note: `trust ${signed(TIERS[t].rel)}`, run: () => sim.setTier(b, t) })) });
     }
-    if (k === 'garage' || k === 'chop') { const lift = sim.freeLift(b), pay = CHOP_PAY.map(n => Math.round(n * (k === 'chop' ? CHOP_SHOP_BONUS : 1))); const c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
+    if (k === 'garage' || k === 'chop') { const lift = sim.freeLift(b), pay = CHOP_PAY.map(n => Math.round(n * (k === 'chop' ? CHOP_SHOP_BONUS : 1))); const c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !c.bought && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business', tone: 'bank' });
     if (mine) rows.push(...this.manage(b));

@@ -1,3 +1,4 @@
+import { WASH, me } from '../src/sim/needs';
 import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
@@ -132,6 +133,8 @@ export class Player {
   private get spot() { const p = this.point(this.at); return { x: p.x, y: 0.2, z: p.z }; }
 
   private step(bed: number) {
+    if (me(this.s).clean < 0.75 && this.s.state.dirty > 100) { this.s.state.dirty -= WASH; me(this.s).clean = 1; } // some laundromat is always on the way
+
     const s = this.s, moves = this.moves().filter(m => m.value > 0);
     let best: [string, Move] | null = null, top = 0;
     for (const m of moves) {

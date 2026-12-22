@@ -7,7 +7,7 @@ import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>;
 }
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
@@ -51,7 +51,7 @@ export class PeopleView {
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
-    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first }, k = s.who = lookFor(who), slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first }, k = s.who = { ...lookFor(who), ...b.wears }, slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];

@@ -4,7 +4,8 @@ import { UNITS } from '../sim/data';
 import { LockPick } from '../ui/lockpick';
 import { unitOf } from '../world/interior';
 import type { Game, Near, Target } from './game';
-import { gradeOf } from './lockpick';
+import { dexterity } from '../sim/needs';
+import { gradeOf, shaky } from './lockpick';
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
@@ -21,7 +22,7 @@ export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind ==
 export function pickLock(g: Game, door: Door) {
   const lock = door.lock; if (!lock || g.mini) return;
   const grade = gradeOf(lock, lock.kind === 'unit' ? unitOf(g.city, lock.place)!.kind : ''); g.lockAt = door; g.lockSeen = 0;
-  g.startMini(new LockPick(grade, lockName(g, door), n => g.sfx(n)), o => {
+  g.startMini(new LockPick(shaky(grade, dexterity(g.sim)), lockName(g, door), n => g.sfx(n)), o => {
     g.lockAt = null;
     if (o === 'lost') { g.hooks.toast('The pick snapped, and it was loud', 'bad'); if (home(g, door)) callPolice(g, door); else g.commit(4); }
     if (o === 'won') breakIn(g, door);

@@ -1,5 +1,6 @@
 import { PLAYS, type Play } from './features';
-import { arrestTerms } from '../sim/needs';
+import { keepRide } from './needs';
+import { ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
 import { clamp, dist2 } from '../core/rng';
 import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
@@ -64,7 +65,7 @@ export class Game {
   }
   start(doors: Doors, interiors: Interiors) {
     this.doors = doors; this.interiors = interiors; this.traffic = new Traffic(this);
-    this.lastCar = this.sim.state.car ? this.traffic.cars[this.traffic.cars.length - 1] : null;
+    this.lastCar = this.sim.state.car ? this.traffic.cars[this.traffic.cars.length - 1] : this.traffic.bought() ?? null;
     interiors.update(this.player);
   }
   /** What is underfoot where nothing was built. Inside a loaded building every floor is a solid of its own. */
@@ -104,7 +105,7 @@ export class Game {
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
   }
   hurtPlayer(n: number) {
-    const s = this.sim.state; s.health -= n; this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
+    const s = this.sim.state; s.health -= n; soil(this.sim, n / 400); this.endMini('quit'); this.sfx('hurt'); this.hooks.flash();
     if (s.health <= 0) this.respawn(this.sim.downed());
   }
   cuff(dt: number) { this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted()); }
@@ -131,7 +132,7 @@ export class Game {
     const p = this.player, dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch), ey = p.y + this.body.eye;
     const gun = this.weapon === 2;
     if (gun && s.weapons.ammo < 1) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
-    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); if (gun) this.body.kick(0.035); this.sfx(gun ? 'shot' : 'punch');
+    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); if (gun) this.body.kick(0.035); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
     const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70, 'clear') : 2;
     if (gun) { s.weapons.ammo--; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < 625) { a.mode = 'flee'; a.hold = 7; } }
     let best: Actor | null = null, bd = reach;
@@ -195,7 +196,7 @@ export class Game {
         else out.push({ ...t, label: `Load ${spec.name.toLowerCase()} · ${status}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep until morning', act: () => this.sleep(), alt: box(f) });
-      else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest for an hour', act: () => { this.sim.advance(1); s.health = Math.min(100, s.health + 25); this.hooks.fade('An hour passes.'); }, alt: box(f) });
+      else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest for an hour', act: () => { this.sim.advance(1); s.health = Math.min(100, s.health + 25); rest(this.sim, ENERGY.sofa); this.hooks.fade('An hour passes.'); }, alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
       else if (spec.runs) out.push({ ...t, label: `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
@@ -224,7 +225,7 @@ export class Game {
   }
   sleep() {
     if (this.wanted) { this.hooks.toast('Not with the police outside', 'bad'); return; }
-    const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100;
+    const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100; sleepOff(this.sim);
     this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
   }
   use() { if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
@@ -340,7 +341,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage } : null;
     return this.sim.snapshot();
   }
 }

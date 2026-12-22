@@ -5,6 +5,7 @@ import { GOALS, money } from '../sim/sim';
 import { lotOf } from '../world/city';
 import { icon, type Icon } from './icons';
 import { SCREENS } from './features';
+import { fatigue, me, rank, style } from '../sim/needs';
 import { sideTone } from './tone';
 import type { CityMap } from './map';
 
@@ -23,6 +24,8 @@ export class Hud {
     this.set('dirty', money(s.dirty)); this.set('bank', `${money(s.bank)} in the bank`);
     const goal = GOALS[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${clamp(s.health, 0, 100)}%`; this.tone('health', s.health > 60 ? 'cash' : s.health > 30 ? 'bank' : 'bad');
+    const self = me(g.sim), worn = fatigue(g.sim), look = rank(g.sim); ($('energy').firstElementChild as HTMLElement).style.width = `${self.energy}%`; this.tone('energy', ['you', 'goal', 'bad'][worn]);
+    this.set('tired', ['Energy', 'Tired', 'Worn out'][worn]); this.set('style', `${style(g.sim)} · ${look.name}`); this.tone('style', look.gain > 1 ? 'cash' : look.gain < 1 ? 'bad' : 'plain');
     // Three weapon squares, then whatever is in the pockets.
     const cell = (k: Icon, corner: string, label: string, on = false, hot = false) => `<div class="slot${on ? ' on' : ''}${hot ? ' bad' : ''}" title="${label}"><img src="${icon(k)}" alt="${label}">${corner}</div>`, arms = s.weapons;
     const loose = ITEM_KEYS.filter(k => s.bag[k] > 0), shown = loose.length > 6 ? loose.slice(0, 5) : loose;

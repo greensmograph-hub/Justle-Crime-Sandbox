@@ -46,10 +46,15 @@ export class ArmsMesh {
   constructor(skin: number) {
     const g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(data.VERTICES * 3), 3).setUsage(THREE.DynamicDrawUsage); this.nor = new THREE.BufferAttribute(new Float32Array(data.VERTICES * 3), 3).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(bytes(data.UV)), 2, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(data.INDEX)), 1));
+    // How far down the forearm each point sits, for sleeves: 0 at the elbow, 1 at the wrist.
+    const along = new Float32Array(data.VERTICES); for (let v = 0; v < data.VERTICES; v++) { const s = this.bone[v * 4] < data.BONES ? 0 : data.BONES, a = at(rest[s + 1]), d = at(rest[s + 2]).sub(a), l = d.lengthSq(); along[v] = A.set(this.p[v * 3], this.p[v * 3 + 1], this.p[v * 3 + 2]).multiplyScalar(METRE).sub(a).dot(d) / l; }
+    g.setAttribute('aAlong', new THREE.BufferAttribute(along, 1));
     const map = new THREE.Texture(); map.flipY = false; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.colorSpace = THREE.NoColorSpace;
     this.mesh = new THREE.Mesh(g, skinMaterial(map, skin)); this.mesh.frustumCulled = false;
     if (typeof Image !== 'undefined') { const i = new Image(); i.onload = () => { map.image = i; map.needsUpdate = true; }; i.src = data.SKIN; }
   }
+  /** Dresses the arms in a long sleeve of this colour, or leaves them bare. */
+  sleeve(color: number | null) { const u = (this.mesh.material as THREE.ShaderMaterial).uniforms.uSleeve.value as THREE.Vector4, c = new THREE.Color().setHex(color ?? 0, THREE.LinearSRGBColorSpace); u.set(c.r, c.g, c.b, color === null ? -99 : 0.93); }
   pose(arms: Arm[]) {
     arms.forEach((a, s) => {
       const b = s * data.BONES, set = (i: number, p: THREE.Vector3, q: THREE.Quaternion) => { this.bones[b + i].compose(p, q, ONE); };
@@ -79,15 +84,17 @@ export class ArmsMesh {
 function skinMaterial(map: THREE.Texture, skin: number) {
   const s = new THREE.Color().setHex(skin, THREE.LinearSRGBColorSpace);
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSkin: { value: map }, uTint: { value: new THREE.Vector3(s.r / 0.635, s.g / 0.451, s.b / 0.357) } },
-    vertexShader: /* glsl */ `out vec2 vUv; out vec3 vN; out vec3 vView;
-      void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vView = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uSkin; uniform vec3 uAmbient, uTint; in vec2 vUv; in vec3 vN; in vec3 vView; out vec4 frag;
+    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSleeve: { value: new THREE.Vector4(0, 0, 0, -99) }, uSkin: { value: map }, uTint: { value: new THREE.Vector3(s.r / 0.635, s.g / 0.451, s.b / 0.357) } },
+    vertexShader: /* glsl */ `uniform vec4 uSleeve; in float aAlong; out float vAlong; out vec2 vUv; out vec3 vN; out vec3 vView;
+      void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vAlong = aAlong; vec4 w = modelMatrix * vec4(position + normal * 0.009 * smoothstep(uSleeve.a + 0.12, uSleeve.a, aAlong), 1.0); vView = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D uSkin; uniform vec3 uAmbient, uTint; uniform vec4 uSleeve; in float vAlong; in vec2 vUv; in vec3 vN; in vec3 vView; out vec4 frag;
       void main() {
         vec3 n = normalize(vN), sun = normalize(vec3(0.42, 0.78, 0.46)), fill = normalize(vec3(-0.5, 0.35, -0.7)), view = normalize(vView);
         float k = dot(n, sun), wrap = max(0.0, k * 0.72 + 0.28); vec3 lit = vec3(0.40 + 0.20 * (0.5 + 0.5 * n.y) + 0.62 * wrap + 0.14 * max(0.0, dot(n, fill)));
         lit += vec3(0.055, 0.008, 0.0) * smoothstep(-0.5, 0.15, k) * smoothstep(0.75, 0.1, k); float gloss = 0.07 * pow(max(0.0, dot(n, normalize(sun + view))), 24.0);
-        frag = vec4((texture(uSkin, vUv).rgb * uTint * lit + gloss) * max(uAmbient, vec3(1.0, 0.93, 0.78) * 0.45), 1.0);
+        vec3 base = texture(uSkin, vUv).rgb * uTint;
+        if (vAlong < uSleeve.a) { base = uSleeve.rgb * (vAlong > uSleeve.a - 0.13 ? 0.72 : 0.94 + 0.06 * sin(vAlong * 46.0)); gloss *= 0.3; }
+        frag = vec4((base * lit + gloss) * max(uAmbient, vec3(1.0, 0.93, 0.78) * 0.45), 1.0);
       }`,
   });
 }

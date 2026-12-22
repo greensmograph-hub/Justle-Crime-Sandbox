@@ -6,12 +6,14 @@ export interface Stance { x: number; y: number; z: number; yaw: number; pitch: n
 export interface Steer { x: number; z: number; run: boolean; jump: boolean; crouch: boolean }
 /** What the body moves through, and who hears about it. */
 export interface Footing {
-  walls: Colliders; /** Carrying something in both arms. */ laden: boolean;
+  walls: Colliders; /** Carrying something in both arms. */ laden: boolean; /** 1 is too tired to slide, 2 too worn out to sprint or climb. */ tired?: 0 | 1 | 2;
   ground(x: number, z: number): number; push?(p: Stance): void; foot?(volume: number): void; hurt?(damage: number): void;
+  /** The body did something that takes energy. */ effort?(what: Effort): void; /** The body was asked for something it is too tired for. */ refuse?(what: 'slide' | 'sprint' | 'climb'): void;
 }
 
+export type Effort = 'slide' | 'climb' | 'jump';
 const RADIUS = 0.35, TALL = 1.7, LOW = 1.15, EYE = 1.6, EYE_LOW = 1.02, EYE_SLIDE = 0.72;
-const WALK = 4, SPRINT = 6.6, CROUCH = 2, SLIDE = 8.2, SLIDE_TIME = 0.8;
+const WALK = 4, SPRINT = 6.6, TIRED = 5.6, CROUCH = 2, SLIDE = 8.2, SLIDE_TIME = 0.8;
 /** Jumps leave fast and fall faster, which reads as weight. */
 const JUMP = 5.2, RISE = 15, FALL = 19, TERMINAL = 40, SAFE = 13;
 /** Seconds of grace: jumping just after an edge, and pressing jump just before landing. */
@@ -44,8 +46,8 @@ export class Walker {
 
   private move(p: Stance, i: Steer, dt: number, f: Footing, ducked: boolean) {
     const { walls } = f, len = Math.hypot(i.x, i.z), ix = len ? i.x / len : 0, iz = len ? i.z / len : 0, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw);
-    const sprint = i.run && iz < -0.5 && !this.crouched;
-    if (ducked && this.grounded && this.speed > 5 && !f.laden && !this.rest) { const k = SLIDE / this.speed; this.vx *= k; this.vz *= k; this.slide = SLIDE_TIME; this.rest = SLIDE_TIME + 0.45; f.foot?.(1); }
+    const tired = f.tired ?? 0, eager = i.run && iz < -0.5 && !this.crouched, sprint = eager && tired < 2; if (eager && !sprint) f.refuse?.('sprint');
+    if (ducked && this.grounded && this.speed > 5 && !f.laden && !this.rest) if (tired) f.refuse?.('slide'); else { f.effort?.('slide'); const k = SLIDE / this.speed; this.vx *= k; this.vz *= k; this.slide = SLIDE_TIME; this.rest = SLIDE_TIME + 0.45; f.foot?.(1); }
     // Stand up again only where there is room to.
     if (i.crouch || this.slide > 0) this.crouched = true; else if (this.crouched && walls.ceiling(p.x, p.z, RADIUS - 0.02, p.y + LOW - 0.1) >= p.y + TALL) this.crouched = false;
     if (this.slide > 0) {
@@ -53,7 +55,7 @@ export class Walker {
       if (this.speed < 2.6 || !this.grounded) this.slide = 0;
     } else {
       // Backing up and sidestepping are slower than walking ahead.
-      const top = (sprint ? SPRINT : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
+      const top = (sprint ? (tired ? TIRED : SPRINT) : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
       const grip = this.grounded ? (len ? (sprint && this.speed > WALK * 0.8 ? 6 : 12) : 14) : len ? 2.2 : 0.2, k = ease(grip, dt);
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; if (!len && this.speed < 0.05) this.vx = this.vz = 0;
     }
@@ -67,10 +69,10 @@ export class Walker {
     const floor = walls.top(p.x, p.z, p.y, f.ground(p.x, p.z), STEP), was = p.y, onto = p.vy <= 0 && p.vy > -2.5 && p.y - floor < STEP * 0.8;
     if (onto) { p.y = floor; p.vy = 0; p.lag = clamp(p.lag + was - floor, -0.34, 0.34); this.grounded = true; this.sinceGround = 0; } else { this.grounded = false; this.sinceGround += dt; }
     // Holding jump in the air catches a ledge on the way up or down.
-    if ((this.wantJump > 0 || (this.jumpHeld && !this.grounded && p.vy > -6)) && !f.laden && len && iz < 0.1 && this.findLedge(p, walls)) return;
+    if ((this.wantJump > 0 || (this.jumpHeld && !this.grounded && p.vy > -6)) && !f.laden && len && iz < 0.1) { if (tired > 1) { if (this.wantJump > 0 && this.findLedge(p, walls, true)) f.refuse?.('climb'); } else if (this.findLedge(p, walls)) { f.effort?.('climb'); return; } }
     if (this.wantJump > 0) {
       if (this.sinceGround < COYOTE && p.vy <= 0 && walls.ceiling(p.x, p.z, RADIUS - 0.02, p.y + LOW - 0.1) >= p.y + TALL) {
-        p.vy = JUMP * (f.laden ? 0.85 : 1); this.grounded = false; this.sinceGround = COYOTE; this.wantJump = 0; this.slide = 0; this.dipV -= 0.35; f.foot?.(0.7);
+        p.vy = JUMP * (f.laden ? 0.85 : 1); this.grounded = false; this.sinceGround = COYOTE; this.wantJump = 0; this.slide = 0; this.dipV -= 0.35; f.foot?.(0.7); f.effort?.('jump');
       }
     }
     if (this.grounded) return;
@@ -85,13 +87,14 @@ export class Walker {
   }
 
   /** Something in front that is too high to step on but low enough to pull up onto, with room to be there. */
-  private findLedge(p: Stance, walls: Colliders): boolean {
+  private findLedge(p: Stance, walls: Colliders, look = false): boolean {
     const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
     for (const d of [RADIUS + 0.1, RADIUS + 0.3]) {
       const x = p.x + dx * d, z = p.z + dz * d, y = walls.top(x, z, p.y, -99, LEDGE_MAX), h = y - p.y;
       if (h < LEDGE_MIN) continue;
       const q = { x: x + dx * 0.12, z: z + dz * 0.12 }, ox = q.x, oz = q.z; walls.resolve(q, RADIUS, y, STEP, LOW);
       if (Math.hypot(q.x - ox, q.z - oz) > 0.25 || walls.top(q.x, q.z, y, -99, 0.05) < y - 0.05 || walls.ceiling(q.x, q.z, RADIUS - 0.02, y + STEP) < y + LOW || walls.ceiling(p.x, p.z, RADIUS - 0.02, p.y + LOW) < y + LOW) continue;
+      if (look) return true;
       this.climb = { t: 0, time: (0.26 + h * 0.24) * (this.speed > 5 ? 0.75 : 1), x: p.x, y: p.y, z: p.z, tx: q.x, ty: y, tz: q.z };
       this.wantJump = 0; this.slide = 0; this.grounded = false; p.vy = 0; return true;
     }

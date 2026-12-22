@@ -16,7 +16,7 @@
   <div id="goal"><b id="goalText"></b><span id="goalHint"></span></div>
   <div id="toasts" role="status"></div>
   <div id="prompt"></div>
-  <div id="body"><div id="notes"></div><span id="law"></span><span id="held"></span><div id="health"><i></i></div><div id="slots"></div></div>
+  <div id="body"><div id="notes"></div><span id="law"></span><span id="held"></span><div id="vitals"><span>Health</span><div id="health"><i></i></div><span id="tired">Energy</span><div id="energy"><i></i></div><span>Style</span><b id="style"></b></div><div id="slots"></div></div>
   <div id="radar"><canvas id="mini" width="168" height="168"></canvas></div>
   <div id="way"></div>
   <div id="lock">Click to look around</div>
@@ -29,9 +29,22 @@
   <p id="tag">A new city every time. Nobody in it owes you anything yet.</p>
   <div id="start">
     <button id="continue" hidden>Continue</button>
-    <button id="new">New city</button>
-    <label for="seed">City seed <input id="seed" maxlength="24" autocomplete="off" spellcheck="false"></label>
+    <button id="new">New game</button>
   </div>
+  <form id="setup" class="ui-panel" hidden aria-labelledby="setupTitle">
+    <div class="ui-title" id="setupTitle">New game</div>
+    <fieldset>
+      <legend>1. Your city</legend>
+      <label for="seed">City name <input id="seed" maxlength="24" autocomplete="off" spellcheck="false"></label><button type="button" id="reroll">Another</button>
+      <p>The same name always builds the same city.</p>
+    </fieldset>
+    <fieldset>
+      <legend>2. If the police catch you</legend>
+      <div id="arrests"></div>
+    </fieldset>
+    <p id="overwrite" hidden>This replaces your saved game.</p>
+    <div class="go"><button type="button" id="back">Back</button><button type="submit" id="begin">Start</button></div>
+  </form>
   <p id="keys">Move with WASD, look with the mouse, use things with E. Your phone is on Tab.</p>
   <p id="small">This game needs a keyboard and mouse.</p>
 </main>

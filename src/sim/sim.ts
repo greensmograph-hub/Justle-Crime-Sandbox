@@ -1,9 +1,10 @@
+import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
-import { arrestTerms, charm } from './needs';
+import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -45,7 +46,7 @@ export interface State {
 export type Tone = 'info' | 'good' | 'bad';
 export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
-export const money = (n: number) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+export { money };
 const emptyBag = () => Object.fromEntries(ITEM_KEYS.map(k => [k, 0])) as Bag;
 
 export const GOALS: { text: string; hint: string; done: (s: Sim) => boolean }[] = [
@@ -214,9 +215,12 @@ export class Sim {
   bump(k: string, n = 1) { this.state.stats[k] = (this.state.stats[k] ?? 0) + n; }
 
   // ---------- trust ----------
-  /** Change how someone feels, and let it reach the people one step away from them. */
+  /** Change how someone feels, and let it reach the people one step away from them. Looking good softens the blows and sweetens the rest. */
   feel(p: Person, delta: number, text: string, spread = true) {
-    p.met = true; if (delta > 0) delta = Math.max(1, Math.round(delta * charm(this)));
+    p.met = true;
+    // Trust stays in whole points. A fraction left over counts as a point now and then.
+    const real = delta * (delta > 0 ? charm(this) : offence(this)), whole = Math.trunc(real);
+    if (real !== delta) delta = whole + (this.rng.chance(Math.abs(real - whole)) ? Math.sign(real) : 0);
     p.rel = clamp(p.rel + delta, -50, 50);
     p.memory.unshift({ day: this.state.day, text, delta });
     p.memory.length = Math.min(p.memory.length, 6);
@@ -402,7 +406,7 @@ export class Sim {
   /** What you can hand over right now: pockets plus the crate in your arms. */
   carrying(k: Item) { const h = this.state.hand; return this.state.bag[k] + (h?.item === k ? h.n : 0); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + this.state.bag[k], 0); }
-  private spend(k: Item, n: number) {
+  spend(k: Item, n: number) {
     const h = this.state.hand;
     if (h?.item === k) { const a = Math.min(h.n, n); h.n -= a; n -= a; if (!h.n) this.state.hand = null; }
     this.state.bag[k] -= n;
@@ -438,7 +442,7 @@ export class Sim {
   }
   eat(): Result {
     if (this.carrying('snacks') < 1) return no('Nothing to eat.');
-    this.spend('snacks', 1); this.state.health = Math.min(100, this.state.health + 12);
+    this.spend('snacks', 1); this.state.health = Math.min(100, this.state.health + 12); perk(this, ENERGY.snack, 0.3);
     return ok('That helps.');
   }
   furnIn(lot: number) { return this.state.furn.filter(f => f.lot === lot); }
@@ -626,13 +630,14 @@ export class Sim {
     return ok(`The precinct in ${this.city.districts[district].name} looks away for three days.`);
   }
   busted(): string {
-    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine);
+    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine), all = terms.takes === 'all', took = (k: Item) => all || (terms.takes === 'illegal' && ITEMS[k].illegal);
     let n = 0;
-    for (const k of ITEM_KEYS) if (ITEMS[k].illegal) { n += s.bag[k]; s.bag[k] = 0; }
-    if (s.hand?.item && ITEMS[s.hand.item].illegal) { n += s.hand.n; s.hand = null; }
-    s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
+    for (const k of ITEM_KEYS) if (took(k)) { n += s.bag[k]; s.bag[k] = 0; }
+    if (s.hand && (s.hand.item ? took(s.hand.item) : all)) { n += s.hand.n; s.hand = null; }
+    if (all) s.weapons = { bat: false, pistol: false, ammo: 0 };
+    if (took('parcel')) s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
     s.dirty -= fine; this.advance(terms.hours);
-    return `Busted. You lost ${money(fine)}${n ? ` and ${n} illegal items` : ''}.${onLoss(this, 'busted')}`;
+    return `Busted. You lost ${money(fine)}${all ? ' and everything you were carrying' : n ? ` and ${n} illegal items` : ''}.${onLoss(this, 'busted')}`;
   }
   downed(): string {
     const fine = Math.round(this.state.dirty * 0.2);

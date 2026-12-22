@@ -1,6 +1,6 @@
 import { ITEMS, type Item } from '../sim/data';
 
-export type Icon = Item | 'boxed' | 'fist' | 'bat' | 'pistol';
+export type Icon = Item | 'boxed' | 'fist' | 'bat' | 'pistol' | 'top' | 'shoes' | 'chain' | 'watch' | 'car';
 /**
  * Inventory pictures on a 16 by 16 grid, painted in shades of the item's own colour. Each one is a list of blocks, painted in order:
  * five hex digits for left, top, width, height and shade (0 black, 4 white).
@@ -37,9 +37,14 @@ const ART: Record<Icon, string> = {
   boxed: '25c92 25c13 65431 24c12 4a321 9b413',
   fist: '45863 34832 54121 74121 94121 38321 5b522 5c621',
   bat: 'b2224 a3322 94333 85333 76332 67332 58222 49222 3a221 2b231 1d221',
+  top: '53724 24c34 46793 26122 d6122 76134 79134 7c134',
+  shoes: '24542 36634 77423 28c42 2bd14 2cd11 57111 78111',
+  chain: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222',
+  watch: '61412 61132 6c412 6e411 44883 53613 5b613 55664 77131 88221',
+  car: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
 };
-const OTHER: Record<Exclude<Icon, Item>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc };
+const OTHER: Record<Exclude<Icon, Item>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, watch: 0xc8a040, car: 0x3d7ac8 };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
   const c = k in ITEMS ? ITEMS[k as Item].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;
