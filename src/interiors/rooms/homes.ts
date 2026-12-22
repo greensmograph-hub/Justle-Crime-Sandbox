@@ -125,8 +125,8 @@ class Home {
       if (!i && g.y0 > 0.7 && this.can(12) && k.free(f.u0, f.v0, f.u1, f.v1)) { k.claim(f.u0, f.v0, f.u1, f.v1); k.frame(g.side, c, 0, w, 0.14).box(0, 0.12, 0.03, w, 0.62, 0.13, k.paint('awning', 0xe8e4d8, 0.4), k.flat(0xe0dcd0), false); }
     });
   }
-  /** Pictures on the walls. */
-  art(n: number) { const { k } = this; for (let i = 0; i < n && this.can(2); i++) { const w = k.rng.range(0.45, this.look.life === 'rich' ? 1.5 : 0.8), h = Math.min(1, w * k.rng.range(0.8, 1.35)); k.hang(w, 1.62 - h / 2, 1.62 + h / 2, k.paint('art', k.rng.pick(BRIGHT))); } }
+  /** Pictures, one to a wall so that they never overlap. */
+  art(n: number) { const { k } = this, sides = k.rng.shuffle<Side>(['left', 'right', 'back']); for (let i = 0; i < Math.min(n, 3) && this.can(2); i++) { const w = k.rng.range(0.45, this.look.life === 'rich' ? 1.5 : 0.8), h = Math.min(1, w * k.rng.range(0.8, 1.35)); k.hang(w, 1.62 - h / 2, 1.62 + h / 2, k.paint('art', k.rng.pick(BRIGHT)), [sides[i]]); } }
   /** Somebody who lives here, when this is the room they are in. */
   resident(where: Look['at']) { const { k } = this; if (this.look.at === where) k.middle(0.5, 0.5, 0.15)?.person(0.25, 0.25, 'resident'); }
 }
