@@ -6,7 +6,6 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 
 - `justle-local-0.9.0`: the 0.9.0 work that was built outside GitHub, as it was before the merge. Reference only.
 - `justle-merged`: that work and all the GitHub branches as one game (0.10.x). It is what is being playtested.
-- `justle-next`: the updates after that (0.11.0 on). Rebase or merge onto it, and take the next free version.
 - `justle-next`: collects the round after that (0.11.0 onward). Base new work on it.
 - Each agent works on its own branch and merges in from there. Never push over another agent's branch.
 - The default branch does not move until the owner has tried the merged version and approved it.
