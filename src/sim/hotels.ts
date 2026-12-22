@@ -37,8 +37,8 @@ export function signHotel(sim: Sim, h: HotelDesk, item: Item): Result {
 }
 export function quitHotel(sim: Sim, h: HotelDesk): Result { if (!h.deal) return no('There is no deal.'); h.deal = null; sim.feel(sim.state.people[h.who], -5, 'You called off the deal'); return ok('The deal is off.'); }
 function take(sim: Sim, h: HotelDesk, n: number, cut = 0) {
-  const d = h.deal!, pay = Math.round(n * hotelPrice(sim, h, d.item) * (1 - cut)), p = sim.state.people[h.who]; d.got += n; sim.state.dirty += pay; sim.bump('sales'); sim.bump('earned', pay); sim.crime(sim.district(h.lot), 1, p);
-  if (d.got >= d.n) { d.filled++; d.missed = 0; sim.feel(p, 4, 'You filled the hotel order'); sim.say(`${sim.lotName(h.lot)} has everything it ordered. The next order opens in ${Math.max(1, Math.round(d.due - sim.now()))} hours.`, 'good'); }
+  const d = h.deal!, pay = Math.round(n * hotelPrice(sim, h, d.item) * (1 - cut)), p = sim.state.people[h.who]; d.got += n; sim.state.dirty += pay; sim.bump(`sold:${d.item}`, n); sim.bump('sales'); sim.bump('earned', pay); sim.crime(sim.district(h.lot), 1, p);
+  if (d.got >= d.n) { d.filled++; d.missed = 0; sim.bump('hotels'); sim.feel(p, 4, 'You filled the hotel order'); sim.say(`${sim.lotName(h.lot)} has everything it ordered. The next order opens in ${Math.max(1, Math.round(d.due - sim.now()))} hours.`, 'good'); }
   return pay;
 }
 /** At the service door, from pockets and hands. */

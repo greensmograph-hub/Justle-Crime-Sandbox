@@ -18,6 +18,7 @@ import { remember } from './trust';
 import { skillPace } from './skills';
 import { batchDone, batchStarted, betterBy, bookPace, hiddenGoods, inWork, isDepot, rackRoom, shutters, workPace } from './upgrades';
 import { contraband } from './laws';
+import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, ONLINE,
@@ -89,14 +90,15 @@ export class Sim {
   readonly rng: Rng;
   private bizByLot = new Map<number, Biz>();
 
-  constructor(seedOrState: number | State) {
+  /** `start` is what the new game wizard asks: the type of city, the home neighborhood and the player's past. */
+  constructor(seedOrState: number | State, start: Start = PLAIN) {
     if (typeof seedOrState === 'number') {
-      this.city = generateCity(seedOrState);
+      this.city = generateCity(seedOrState, start.city, start.from);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
-      this.state = this.populate(seedOrState);
+      this.state = this.populate(seedOrState); this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      this.city = generateCity(seedOrState.seed);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, t?.city, t?.from);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -355,7 +357,7 @@ export class Sim {
     if (p.chatDay === -this.state.day) return no(`${p.first} is good for today.`);
     p.chatDay = -this.state.day;
     const n = Math.min(this.carrying('weed'), this.rng.int(1, 3)), total = Math.round(n * 17 * this.state.market[this.district(p.lot)].weed!);
-    this.spend('weed', n); this.state.dirty += total; this.bump('sales'); this.bump('earned', total);
+    this.spend('weed', n); this.state.dirty += total; this.bump('sales'); this.bump('sold:weed', n); this.bump('earned', total);
     this.feel(p, 2, 'You sorted them out'); if (contraband(this, 'weed')) this.crime(this.district(p.lot), 2.5);
     return ok(`Sold ${n} for ${money(total)}.`);
   }

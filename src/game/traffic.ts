@@ -37,7 +37,7 @@ export class Traffic {
       c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
       this.cars.push(c);
     }
-    const own = g.sim.state.x.needs.ride; if (own) this.mine(own, own);
+    const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
     const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0 }));
   }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {

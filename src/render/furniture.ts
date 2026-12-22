@@ -6,6 +6,7 @@ import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
 import { baked } from './baked';
 import { club } from './club';
+import { trophies } from './trophies';
 import { gaming } from './gaming';
 import { LOAD_W, flatPack, load } from './goods';
 import { MeshBuilder } from './mesh';
@@ -131,6 +132,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'camera': { const k = 0.15, s = a.flat(0xd8d8dc); a.lathe(k, k, [[0.14, 0], [0.13, 0.025], [0.025, 0.04]], dark, 10); a.tube(k, 0.03, k, k, h - 0.24, k, 0.022, steel, 0.018, 7); a.lathe(k, k, [[0.045, h - 0.25], [0.05, h - 0.2], [0, h - 0.19]], dark, 8); a.block(k - 0.06, h - 0.19, 0, k + 0.06, h - 0.06, 0.3, s, undefined, 0.02); a.box(k - 0.07, h - 0.06, 0, k + 0.07, h - 0.045, 0.34, s); M.disc(a, k, h - 0.125, 0.302, 0.05, 0.036, 0.315, dark, 10); M.disc(a, k, h - 0.125, 0.306, 0.036, 0, 0.314, a.flat(0x284060), 10); a.face(k + 0.03, h - 0.085, k + 0.045, h - 0.07, 0.306, a.flat(0xff3030, 1)); break; }
     case 'cardtable': case 'slots': case 'blackjack': case 'roulette': case 'bookdesk': gaming(a, kind); break;
     case 'clubbar': case 'booth': case 'dancefloor': case 'jukebox': case 'decks': case 'stage': club(a, kind, done); break;
+    case 'armchair': case 'hatstand': case 'chess': case 'goldphone': case 'photos': case 'framedbat': case 'guncase': case 'rug': case 'modelship': case 'engine': case 'strongdoor': case 'neonsign': case 'bigwheel': case 'citykey': case 'bust': case 'fishtank': case 'grandclock': case 'statue': trophies(a, kind); break;
   }
 }
 

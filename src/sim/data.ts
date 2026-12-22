@@ -87,9 +87,12 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | 'workbench' | GameKind | ClubKind;
+export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | 'workbench' | GameKind | ClubKind | TrophyKind;
+/** Kept for show. Earned, never sold: see story.ts. */
+export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number } }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean }
+const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out. Water it, or it grows slowly', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
@@ -135,6 +138,15 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   dancefloor: { name: 'Lit dance floor', cost: 600, w: 2.6, d: 2.6, h: 0.04, note: 'Room for 8 club guests', club: { holds: 8 } },
   jukebox: { name: 'Jukebox', cost: 280, w: 0.9, d: 0.6, h: 1.45, note: 'Music for a small club', club: { holds: 0, music: 0.1 } },
   decks: { name: 'DJ decks', cost: 750, w: 2.4, d: 1.4, h: 1.1, note: 'Louder music brings a bigger crowd', club: { holds: 0, music: 0.2 } },
+  armchair: trophy('Leather armchair', 0.95, 0.9, 1.05, 'From your first $10,000'), hatstand: trophy('Hat stand', 0.5, 0.5, 1.85, 'Room for everybody who works for you'),
+  chess: trophy('Chess table', 0.8, 0.8, 0.95, 'For somebody who thinks ahead'), goldphone: trophy('Golden phone', 0.45, 0.45, 1.25, 'It never stops ringing'),
+  photos: trophy('Wall of photos', 1.6, 0.08, 1.95, 'Everybody you know'), framedbat: trophy('Framed bat', 1.2, 0.1, 1.75, 'From the first front you took'),
+  guncase: trophy('Gun case', 1.1, 0.4, 1.9, 'Things a gang no longer needs'), rug: trophy('Imported rug', 2.6, 1.8, 0.02, 'Fell off a train'),
+  modelship: trophy('Model ship', 1.1, 0.45, 1.55, 'The one that brings your goods in'), engine: trophy('Chrome engine', 0.9, 0.7, 1.15, 'Built from twenty other people\'s cars'),
+  strongdoor: trophy('Strongroom door', 1.5, 0.5, 1.7, 'City Savings Bank would like it back'), neonsign: trophy('Neon sign', 1.3, 0.3, 2, 'From the club\'s first big week'),
+  bigwheel: trophy('Prize wheel', 1.2, 0.5, 1.8, 'The house always wins'), citykey: trophy('Key to the city', 0.6, 0.45, 1.5, 'With the thanks of the council'),
+  bust: trophy('Marble bust', 0.5, 0.5, 1.75, 'Your captains paid for it'), fishtank: trophy('Fish tank', 1.6, 0.5, 1.5, 'Money that swims'),
+  grandclock: trophy('Grandfather clock', 0.55, 0.4, 2.1, 'Fifty days and still ticking'), statue: trophy('Bronze statue', 0.8, 0.8, 2.3, 'You, larger than life'),
   stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },
 };
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];

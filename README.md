@@ -100,6 +100,17 @@ A feature is three small files that share a name: rules in `src/sim`, the street
 
 Everybody has two traits from `QUIRKS` in `src/sim/persona.ts`, worked out from their id and looks. Nothing about them is saved except how many the player has noticed, by talking to them. Traits come in opposite pairs that cancel out over a city, and the test checks that. `quirksOf(person)` and `is(person, quirk)` answer for code; `seenOf` is what the player knows.
 
+## The player's story
+
+The new game wizard asks for a type of city, a home neighborhood and a past. All three go to `new Sim(seed, start)` and are kept in `state.x.story` (`src/sim/story.ts`). The plain start (big city, anywhere, nobody special) is what every save from before had.
+
+- **City types** (`src/world/types.ts`): how many districts of each kind, how tall they are built and which shops are common. A metro draws exactly the same random numbers as before there were types, and `test/story.test.ts` holds fingerprints of five cities to prove it. The others have eight districts, always with a downtown in the middle. What each is like to do business in is a line of `bend` numbers in `CITIES`.
+- **Home** puts the player's place in that kind of district, warms its people faster, and adds a goal. **Pasts** (`PASTS`) are a line of numbers plus whatever `begin` hands out, once, on day 1.
+- **Legacy goals** (`LEGACY`): thirteen for everybody, one for the type of city, one for the old neighborhood. `have` counts toward `want`, checked every hour, and a goal that was met stays met. Three make the player well known, six a legend. On day 100 the paper looks back, and the game goes on.
+- **Trophies** (`TROPHIES`, models in `src/render/trophies.ts`): furniture with `trophy: true` and no use at all. The simulation says what is due, and `src/game/story.ts` brings it to the player's place in a box, so simulated players never get any.
+- **To add one**: a goal is a line in `LEGACY`. A trophy is a line each in `FURN` and `TROPHIES`, a name in `TrophyKind`, and a model.
+- **Counting sales**: `state.stats['sold:<item>']` has how many of each good was ever sold. `dealt` keeps it, so sales that skip `dealt` must `bump` it themselves.
+
 ## Smuggling
 
 The rail station and one pier are ways in and out of town. Places come from `src/world/landings.ts` (the contacts, the stairs, the platform, the lockers, where crates land), rules from `src/sim/smuggling.ts`, numbers from `SMUGGLING` in `data.ts`.

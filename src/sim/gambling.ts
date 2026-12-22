@@ -89,7 +89,7 @@ export function pull(sim: Sim, lot: number) {
   const rivals = denLots(sim).filter(l => { const b = lotPoint(sim.city.lots[lotOf(l)], 0); return l !== lot && dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2; }).length;
   const rough = inRoom(sim, lot).filter(r => r.trait === 'rough').length;
   // Some of a club's guests try their luck too.
-  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + (s.x.gambling.dens[lot]?.name ?? 30) / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
+  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * sim.bend('nightlife') * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + (s.x.gambling.dens[lot]?.name ?? 30) / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
 }
 
 // ---------- money in and out ----------

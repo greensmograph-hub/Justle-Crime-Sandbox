@@ -26,11 +26,13 @@ import { inSlot } from './sim/arms';
 import { builtSoFar } from './sim/upgrades';
 import { ARRESTS, dexterity, me, piece, type Self, type ArrestLevel } from './sim/needs';
 import { Sim, type State } from './sim/sim';
+import { cousin } from './sim/story';
 import { Hud } from './ui/hud';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
 import { openVan } from './ui/routes';
 import { Screens } from './ui/screens';
+import { startPicker } from './ui/story';
 import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -124,8 +126,8 @@ function resize() { psx.resize(innerWidth, innerHeight, camera); }
 function begin(sim: Sim | null) {
   if (sim) {
     session.dispose(); session = new Session(sim);
-    const cousin = sim.state.biz.find(b => b.owner >= 0 && sim.state.people[b.owner].met)!;
-    session.screens.mark(cousin.lot); toast(`Your cousin ${sim.state.people[cousin.owner].first} runs ${sim.lotName(cousin.lot)}. It's marked on your map.`);
+    const kin = cousin(sim)!, bar = kin.lot;
+    session.screens.mark(bar); toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's marked on your map.`);
   }
   playing = true; $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save();
 }
@@ -183,7 +185,8 @@ reroll();
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed($<HTMLInputElement>('seed').value)));
 $('continue').hidden = !saved;
 $('continue').onclick = () => begin(null);
-// The new game wizard: a city, and how hard an arrest hits.
+// The new game wizard: a city, the player's past, and how hard an arrest hits.
+const picker = startPicker({ city: $('pickCity'), from: $('pickFrom'), past: $('pickPast') }); $('surprise').onclick = () => { reroll(); picker.surprise(); };
 for (const [k, a] of Object.entries(ARRESTS)) {
   const l = document.createElement('label'), i = document.createElement('input'), t = document.createElement('span'), b = document.createElement('b'), n = document.createElement('small');
   i.type = 'radio'; i.name = 'arrest'; i.value = k; i.checked = k === 'medium'; b.textContent = a.name; n.textContent = `${a.note} Held for ${a.hours} hours.`; t.append(b, n); l.append(i, t); $('arrests').append(l);
@@ -192,7 +195,7 @@ const wizard = (open: boolean) => { $('setup').hidden = !open; $('menu').classLi
 $('new').onclick = () => wizard(true); $('back').onclick = () => wizard(false); $('reroll').onclick = reroll;
 addEventListener('keydown', e => { if (!playing && e.code === 'Escape' && !$('setup').hidden) wizard(false); });
 $('setup').onsubmit = e => {
-  e.preventDefault(); const sim = new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle'));
+  e.preventDefault(); const sim = new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle'), picker.read());
   me(sim).arrest = document.querySelector<HTMLInputElement>('#arrests input:checked')!.value as ArrestLevel; wizard(false); begin(sim);
 };
 resize(); requestAnimationFrame(frame);

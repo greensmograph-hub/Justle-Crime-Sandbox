@@ -163,7 +163,7 @@ export function die(sim: Sim, o: Outfit, m: Member, byPlayer: boolean) {
   const p = person(sim, m), r = of(sim); o.members = o.members.filter(q => q !== m);
   if (byPlayer) { sim.bump('fallen'); o.score += m.boss ? 40 : 18; anger(sim, o.gang, m.boss ? 40 : 15); }
   if (!o.members.length) {
-    o.gone = sim.state.day; o.looted = false; o.war = 0; o.treaties = []; o.wants = null; if (r.talk?.gang === o.gang) r.talk = null;
+    o.gone = sim.state.day; sim.bump('gangs'); o.looted = false; o.war = 0; o.treaties = []; o.wants = null; if (r.talk?.gang === o.gang) r.talk = null;
     sim.report(`${the(sim, o.gang)} have nobody left`); sim.say(`${sim.name(p)} was the last of ${low(sim, o.gang)}. Empty their safehouse before somebody else picks up the name`, byPlayer ? 'good' : 'info'); return;
   }
   if (m.boss) {
