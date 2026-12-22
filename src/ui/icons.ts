@@ -1,0 +1,48 @@
+import type { Item } from '../sim/data';
+
+export type Icon = Item | 'boxed' | 'fist' | 'bat' | 'pistol';
+/**
+ * Inventory pictures on a 16 by 16 grid, in greys only. Each one is a list of blocks, painted in order:
+ * five hex digits for left, top, width, height and shade (0 black, 4 white).
+ */
+const ART: Record<Icon, string> = {
+  kit: '4a852 39a13 5e611 73271 44332 95332 45113 b6113',
+  snacks: '32ad2 32a13 3ea13 56643 67421 41121 a1121',
+  sugar: '43aa4 53813 33113 c3113 5d812 57631 68431',
+  paper: '53a92 44a93 35a94 57611 59611 5b411',
+  ink: '61412 53612 45894 47832 5b613 67211',
+  cards: '54a72 36a74 38a21 4b412',
+  shells: '42762 53541 57312 84863 95641 99412',
+  discs: '536a2 44882 35a62 55213 46123 76243 77220',
+  tees: '53724 24c34 46794 63311 26122 d6122',
+  stones: '44814 35a23 47832 58632 69422 7a222 55231 95231 74224 68114',
+  sims: '436b2 a5292 a4112 57553 77151 59511 45313',
+  weed: '71294 35223 46223 57223 b5223 a6223 97223 29322 4a322 b9322 9a322 7a252',
+  edibles: '34892 25a72 34813 56221 96221 78221 5a211 aa121',
+  vapes: '64592 63513 72314 71211 78334 7d311',
+  hooch: '61412 62413 54613 46894 48852 59211 4e811',
+  topshelf: '71221 72232 55612 46892 48854 5a611 4e811',
+  sheets: '23c41 38c41 24b33 39b33 64333 69333 73112 7a112',
+  ids: '23ca2 23c14 35443 45231 95411 97411 3b812',
+  bootlegs: '536a3 44883 35a63 76241 77220 2ac44 3b711 3c511',
+  hot: '34a82 45861 46423 6c421 5d613 b5113',
+  parts: '52121 72121 92121 5c121 7c121 9c121 25211 27211 29211 c5211 c7211 c9211 44883 66441 55114',
+  burners: '52692 5b632 63431 68114 88114 a8111 6a114 8a114 a1122',
+  knockoffs: '53722 24c32 46792 63310 78234 69433 26121 d6121',
+  gold: '64413 55622 75214 29413 1a632 99413 8a632 39214 a9214',
+  chains: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222',
+  carparts: '54682 45a62 63a21 66441 77223 45113 d5113 4a113 da113',
+  parcel: '34a92 34a13 74291 74213 57211 9a313',
+  ride: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
+  boxed: '25c92 25c13 65431 24c12 4a321 9b413',
+  fist: '45863 34832 54121 74121 94121 38321 5b522 5c621',
+  bat: 'b2224 a3322 94333 85333 76332 67332 58222 49222 3a221 2b231 1d221',
+  pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
+};
+const made = new Map<Icon, string>();
+export function icon(k: Icon) {
+  let url = made.get(k); if (url) return url;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 16;
+  for (const b of ART[k].split(' ')) { const [x, y, w, h, s] = [...b].map(d => parseInt(d, 16)); g.fillStyle = ['#0a0a0a', '#4a4a4a', '#8c8c8c', '#c6c6c6', '#ffffff'][s]; g.fillRect(x, y, w, h); }
+  made.set(k, url = c.toDataURL()); return url;
+}
