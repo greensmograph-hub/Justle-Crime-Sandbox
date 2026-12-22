@@ -100,7 +100,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
       mul(D, 0, G, fore * 4, L, hand * 4); norm(D, 0); D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, a); mul(G, fing * 4, G, hand * 4, L, fing * 4);
     }
   }
-  const limp = falling * Math.max(0, Math.min(1, ((p.b.clip === 'fall' ? p.b.t : p.a.t) / length('fall') - 0.45) / 0.45));
+  const limp = falling * Math.max(0, Math.min(1, ((p.b.clip === 'fall' ? p.b.t : p.a.t) / length('fall') - 0.14) / 0.28)); // done as the body lands
   if (limp > 0.01) joints(J, legs);
   if (limp > 0.01) for (const [arm, fore, hand, fing] of [[ARML, FOREL, HANDL, FINGL], [ARMR, FORER, HANDR, FINGR]]) { // arms drop to the floor beside them
     const [ux, uz] = heading(arm, J, fore), [vx, vz] = heading(fore, J, hand), gx = vx + ux * 0.6, gz = vz + uz * 0.6, sink = Math.min(0.9, Math.max(0, (P[arm * 3 + 1] - 0.05) / 0.5)), slope = -sink / Math.sqrt(1 - sink * sink);

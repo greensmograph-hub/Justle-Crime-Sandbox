@@ -51,6 +51,15 @@ describe('people', () => {
       for (const h of ['handL', 'handR']) { expect(y(h), `${h} of ${seed}`).toBeLessThan(0.16); expect(y(h), `${h} of ${seed}`).toBeGreaterThan(0); }
     }
   });
+  it('drop their arms as they land when knocked down with a gun up', () => {
+    const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 0); cam.updateMatrixWorld();
+    const b: Body = { x: 0, y: 0, z: -4, yaw: Math.PI, look: 137, walk: 0, swing: 0, down: 0, kind: 'goon', gang: 1, mode: 'fight', hp: 75, armed: true }, inner = view as unknown as { slots: { points: Float32Array }[]; pose: THREE.DataTexture };
+    const hand = (n: string) => { const i = bone(n), p = inner.slots[0].points, m = inner.pose.image.data as Float32Array; return m[i * 12 + 4] * p[i * 3] + m[i * 12 + 5] * p[i * 3 + 1] + m[i * 12 + 6] * p[i * 3 + 2] + m[i * 12 + 7]; };
+    for (let f = 0; f < 60; f++) view.update([b], cam, 1 / 60);
+    expect(hand('handR')).toBeGreaterThan(1);
+    Object.assign(b, { mode: 'down', hp: 0, armed: false }); for (let f = 0; f < 42; f++) { b.down = Math.min(1, b.down + 4 / 60); view.update([b], cam, 1 / 60); }
+    for (const n of ['handL', 'handR']) expect(hand(n), n).toBeLessThan(0.16);
+  });
   it('animate a full crowd quickly', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 0); cam.updateMatrixWorld();
     const crowd: Body[] = Array.from({ length: MAX }, (_, i) => ({ x: (i % 9) * 1.4 - 5.6, y: 0, z: -3 - Math.floor(i / 9) * 3, yaw: i, look: i * 31, walk: 0, swing: 0, down: 0, kind: kinds[i % 8][0], role: kinds[i % 8][1], mode: 'walk', hp: 50 }));
