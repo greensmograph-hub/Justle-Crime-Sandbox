@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRADES, LockRules, TRIES } from '../src/game/lockpick';
 import { storefront } from '../src/render/storefront';
-import { generateCity, shopSpan, type Lot } from '../src/world/city';
+import { generateCity, shopLevel, shopSpan, streetShop, type Lot } from '../src/world/city';
 import { shopDoor } from '../src/world/fixtures';
 import { lockOn, planOf, wayThrough } from '../src/world/interior';
 
@@ -12,7 +12,7 @@ describe('shop fronts', () => {
     for (const c of CITIES) {
       let here = 0;
       for (const l of c.lots) {
-        if (!l.biz) continue;
+        if (!streetShop(l)) continue;
         const [from, to] = shopSpan(l), W = to - from, d = shopDoor(l), door = d.u - from, solid: [number, number][] = []; let tris = d.pair ? 150 : 75;
         storefront(l, {
           slab: (u0, y0, u1, y1, v0, v1, _o, _i, e) => { tris += 4 + e.length * 2; if (u1 <= u0 || y1 <= y0 || v1 <= v0 || u0 < -0.15 || u1 > W + 0.15) bad.push(`${c.seed}/${l.id} ${l.biz} slab ${[u0, y0, u1, y1]}`); },
@@ -44,7 +44,7 @@ describe('getting through doors', () => {
     let stock = 0;
     for (const c of CITIES) for (const l of c.lots) for (const kind of ['stock', 'vault'] as const) {
       const has = planOf(c, l.id).levels.some(v => v.rooms.some(r => r.kind === kind)); if (has) stock++;
-      expect(count(l, c, kind), `${c.seed}/${l.id} ${kind}`).toBe(!has ? 0 : kind === 'stock' ? 2 : 1);
+      expect(count(l, c, kind), `${c.seed}/${l.id} ${kind}`).toBe(!has ? 0 : kind === 'stock' && !shopLevel(l) ? 2 : 1); // the workroom of a suite upstairs only opens off the suite
     }
     expect(stock).toBeGreaterThan(20);
   });

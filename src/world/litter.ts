@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { CURB, ROAD_HALF, SIDEWALK, groundHeight, lotFrame, onLot, type City, type DistrictKind, type Lot } from './city';
+import { CURB, ROAD_HALF, SIDEWALK, groundHeight, lotFrame, onLot, streetShop, type City, type DistrictKind, type Lot } from './city';
 
 /** Flat things on the ground. The order is the order of the pictures in `src/render/decals.ts`. */
 export const MARKS = ['crack', 'web', 'pothole', 'patch', 'oil', 'drips', 'puddle', 'manhole', 'drain', 'skid', 'newspaper', 'flyers', 'cans', 'butts', 'glass', 'cardboard', 'leaves', 'weeds', 'grime', 'wrappers', 'chalk', 'gravel', 'survey', 'paint', 'stain', 'trash'] as const;
@@ -57,7 +57,7 @@ export function litter(city: City): { marks: Mark[]; heaps: Heap[] } {
 
   // Along every building: grime at the foot of its walls, and whatever the wind has left there.
   for (const l of city.lots) {
-    const area = city.districts[city.blocks[l.block].district].kind, dirt = DIRT[area], f = lotFrame(l), shop = !!l.biz;
+    const area = city.districts[city.blocks[l.block].district].kind, dirt = DIRT[area], f = lotFrame(l), shop = streetShop(l);
     for (const [len, at, turn] of [
       [f.w, (t: number, out: number) => f.at(t, -out), Math.atan2(f.nx, f.nz) + Math.PI], [f.w, (t: number, out: number) => f.at(t, f.d + out), Math.atan2(f.nx, f.nz)],
       [f.d, (t: number, out: number) => f.at(-out, t), Math.atan2(f.rx, f.rz) + Math.PI], [f.d, (t: number, out: number) => f.at(f.w + out, t), Math.atan2(f.rx, f.rz)],

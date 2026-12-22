@@ -1,6 +1,6 @@
 import { Rng } from '../core/rng';
 import { money } from '../core/money';
-import { lotOf } from '../world/city';
+import { lotOf, shopLevel } from '../world/city';
 import { planOf } from '../world/interior';
 import { BIZ } from './data';
 import { apart, unitsNear } from './missions';
@@ -80,4 +80,4 @@ export function thankHost(sim: Sim): Result {
   const id = hostGift(sim); p.taught = true; if (id) { learnSkill(sim, id, h); return ok(`${h.first} takes you aside. ${skill(id).note}.`); }
   h.favors = Math.min(3, h.favors + 1); return ok(`"I'm glad you came. I owe you one."`);
 }
-export const partyLevel = (sim: Sim, p: Party) => (p.place < 1000 && sim.city.lots[p.place].biz ? 0 : planOf(sim.city, lotOf(p.place)).units.get(p.place)?.level ?? 0);
+export const partyLevel = (sim: Sim, p: Party) => (p.place < 1000 && sim.city.lots[p.place].biz ? shopLevel(sim.city.lots[p.place]) : planOf(sim.city, lotOf(p.place)).units.get(p.place)?.level ?? 0);

@@ -9,44 +9,47 @@ const desk = (k: Kit, screen: number) => (s: Spot) => { const a = s.art; M.table
 /** An open rack of whatever hums. */
 const rack = (k: Kit, tex: 'gpus' | 'phoneGrid', tint = 0xffffff) => (s: Spot) => { const a = s.art, m = k.flat(0x3c4046); a.box(0.02, 0.02, 0, s.w - 0.02, 1.93, 0.42, k.flat(0x1c1e22)); s.face(0.04, 0.1, s.w - 0.04, 1.9, 0.43, k.paint(tex, tint, 0.9, 1)); for (const x of [0, s.w - 0.04]) a.block(x, 0, 0, x + 0.04, 1.97, 0.5, m); for (let i = 0; i < 5; i++) a.block(0.04, 0.03 + i * 0.465, 0.4, s.w - 0.04, 0.065 + i * 0.465, 0.49, m); s.solid(0, 0, 0, s.w, 1.95, 0.5); };
 
+/** As many as suit the size of the shop: `n` in an ordinary one. */
+const many = (k: Kit, n: number) => Math.max(1, Math.round(n * Math.min(2.2, Math.max(0.5, (k.w * k.d) / 65))));
 /** Shop floors of the newer business types, by kind. Kept apart from the original shops so both can grow side by side. */
 export const TRADES: Partial<Record<BizKind, Decorator>> = {
   streetwear: k => {
-    for (let i = 0; i < 2; i++) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
     const t = k.middle(1.3, 0.7, 0.8); if (t) { M.table(t.art, 1.3, 0.7, 0.6, k.paint('wood', 0xd8c8b0), k.flat(0x24262a), true); t.solid(0, 0, 0, 1.3, 0.6, 0.7); for (let i = 0; i < 4; i++) for (const z of [0.04, 0.37]) M.folded(t.art, 0.07 + i * 0.3, 0.6, z, 0.26, 0.29, k.rng.int(1, 4), [[0xe05a7a, 0x2a2a30, 0xe8c040, 0x5a8ac0][(i + (z > 0.1 ? 1 : 0)) % 4]], k.rnd); }
     for (const c of [0xff4a7a, 0x40d0e0]) k.hang(0.9, 2, 2.1, k.flat(c, 1), SIDES);
     k.hang(0.7, 1.2, 1.9, k.flat(0x1c1c22), SIDES);
   },
   jewelry: k => {
     const glass = (s: Spot) => { const a = s.art, b = k.flat(0xd0a850); M.wardrobe(a, s.w, 0.72, 0.53, k.paint('wood', 0x7a4640)); a.box(0.02, 0.75, 0.02, s.w - 0.02, 0.98, 0.53, k.flat(0xc8dce4), k.paint('jewels', 0xffffff, 0.6, 1)); for (const z of [0.02, 0.53]) a.tube(0, 0.985, z, s.w, 0.985, z, 0.012, b, 0.012, 5); for (const x of [0.02, s.w - 0.02]) for (const z of [0.02, 0.53]) a.tube(x, 0.74, z, x, 0.99, z, 0.012, b, 0.012, 5); s.solid(0, 0, 0, s.w, 1, 0.55); };
-    for (let i = 0; i < 2; i++) { const s = k.against(1.7, 0.55, 1, 0.8, SIDES); if (s) { glass(s); if (k.rng.chance(0.5)) s.person(0.85, 0.95, 'guest', true); } }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.55, 1, 0.8, SIDES); if (s) { glass(s); if (k.rng.chance(0.5)) s.person(0.85, 0.95, 'guest', true); } }
     const m = k.middle(1.5, 0.55, 0.8); if (m) glass(m);
     for (let i = 0; i < 2; i++) k.hang(0.9, 1.3, 1.9, k.paint('jewels', 0xffffff, undefined, 1), SIDES);
     k.lamp(k.w / 2, k.d * 0.35, 1.6, 0.12, 0xffe8b0);
   },
   chop: k => {
     // A stripped shell up on stands, with its doors and wheels round the walls.
-    const c = k.middle(2.8, 1.5, 0.3) ?? k.middle(2.3, 1.4, 0.2);
-    if (c) {
+    for (let i = Math.min(3, many(k, 1)); i > 0; i--) {
+      const c = k.middle(2.8, 1.5, 0.5) ?? k.middle(2.3, 1.4, 0.2); if (!c) break;
       const paint = k.rng.pick([0xa04a40, 0x4a6a8a, 0x8a8a90]); for (const x of [0.15, c.w - 0.35]) for (const z of [0.25, c.d - 0.45]) c.box(x, 0, z, x + 0.2, 0.4, z + 0.2, k.flat(0xc8a020));
       c.box(0, 0.4, 0, c.w, 0.85, c.d, k.paint('steel', paint)); c.box(c.w * 0.25, 0.85, 0.12, c.w * 0.72, 1.3, c.d - 0.12, k.flat(0x24262a)); c.person(c.w * 0.5, c.d + 0.35, 'worker', true);
     }
     const b = k.against(1.6, 0.6, 1.5, 0.5, SIDES); if (b) { M.drawers(b.art, 1.6, 0.85, 0.6, k.paint('steel', 0xc04a3a), 3, 4, 0xc4c8cc); b.solid(0, 0, 0, 1.6, 0.85, 0.6); b.face(0, 1, 1.6, 1.75, 0.005, k.flat(0x3a3c40)); M.tools(b.art, 0, 1.2, 1.6, k.rnd); }
-    for (let i = 0; i < 2; i++) { const s = k.against(0.65, 0.65, 0.9, 0, SIDES); if (s) { for (let n = 0; n < 4; n++) M.tyre(s.art, 0.32 + 0.015 * (n % 2), n * 0.19, 0.32); s.solid(0.02, 0, 0.02, 0.62, 0.76, 0.62); } }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(0.65, 0.65, 0.9, 0, SIDES); if (s) { for (let n = 0; n < 4; n++) M.tyre(s.art, 0.32 + 0.015 * (n % 2), n * 0.19, 0.32); s.solid(0.02, 0, 0.02, 0.62, 0.76, 0.62); } }
   },
   miner: k => {
-    for (let i = 0; i < 4; i++) { const s = k.against(1.2, 0.5, 1.95, 0.7, SIDES); if (s) rack(k, 'gpus')(s); }
-    const m = k.middle(1.2, 0.5, 0.8); if (m) rack(k, 'gpus')(m);
+    for (let i = many(k, 3); i > 0; i--) { const s = k.against(1.2, 0.5, 1.95, 0.7, SIDES); if (s) rack(k, 'gpus')(s); }
+    // Aisles of rigs across the floor, as many as fit.
+    k.rows(1.2, 0.5, 0.9, 1.1, s => rack(k, 'gpus')(s), many(k, 3) + 1);
     k.box(0.05, k.ceil - 0.4, k.d * 0.4, k.w - 0.05, k.ceil - 0.08, k.d * 0.4 + 0.4, k.paint('steel', 0xc0c4c8, 1.5)); k.lamp(k.w / 2, k.d * 0.25, 0.9, 0.12, 0x70b0ff);
   },
   clicks: k => {
-    for (let i = 0; i < 3; i++) { const s = k.against(1.4, 0.5, 1.95, 0.8, SIDES); if (s) { rack(k, 'phoneGrid')(s); if (i < 2) s.person(0.7, 0.95, 'worker', true); } }
+    for (let i = 0; i < many(k, 3); i++) { const s = k.against(1.4, 0.5, 1.95, 0.8, SIDES); if (s) { rack(k, 'phoneGrid')(s); if (i < 2) s.person(0.7, 0.95, 'worker', true); } }
     const d = k.middle(1.2, 0.65, 0.3); if (d) desk(k, 0xf0a0b0)(d);
     k.hang(1.1, 1.2, 1.8, k.flat(0x40d070, 1), SIDES);
   },
   render: k => {
-    for (let i = 0; i < 3; i++) { const s = k.against(0.8, 0.5, 1.95, 0.6, SIDES); if (s) rack(k, 'gpus', 0xc0a0ff)(s); }
-    k.rows(1.2, 0.65, 0.85, 1, (s, i) => { desk(k, [0xe07040, 0x50b0d0, 0x90d060][i % 3])(s); if (i < 2) s.person(s.w / 2, 0.95, 'worker', true); }, 3);
+    for (let i = many(k, 3); i > 0; i--) { const s = k.against(0.8, 0.5, 1.95, 0.6, SIDES); if (s) rack(k, 'gpus', 0xc0a0ff)(s); }
+    k.rows(1.2, 0.65, 0.85, 1, (s, i) => { desk(k, [0xe07040, 0x50b0d0, 0x90d060][i % 3])(s); if (i < 2) s.person(s.w / 2, 0.95, 'worker', true); }, many(k, 3));
     k.hang(1.2, 1.1, 1.9, k.flat(0x604a90, 1), SIDES); k.lamp(k.w / 2, k.d * 0.3, 0.8, 0.12, 0xb090ff);
   },
 };

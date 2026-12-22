@@ -20,6 +20,7 @@ import { smuggling } from './smuggling';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
 import { story } from './story';
+import { layout } from './layout';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -77,6 +78,7 @@ export const FEATURES = {
   upgrades,
   story,
   laws, precinct, politics,
+  layout,
 };
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
 const all = Object.values(FEATURES) as Feature<object>[], bends = all.filter(f => f.bend);

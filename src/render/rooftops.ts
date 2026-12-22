@@ -1,6 +1,6 @@
 import { FLOOR, GROUND_FLOOR, lotFrame, skeleton, type Lot } from '../world/city';
 import type { Colliders } from '../game/physics';
-import { COURSED, SILLS, baysOf } from '../world/facade';
+import { COURSED, SILLS, baysOf, signSpan } from '../world/facade';
 import type { Rng } from '../core/rng';
 import type { MeshBuilder } from './mesh';
 import * as M from './models';
@@ -17,7 +17,7 @@ export function dressFront(m: MeshBuilder, l: Lot, plain: Layer, win: Layer, col
   const ledge = (x0: number, x1: number, y0: number, y1: number, z: number, p = stone) => { a.face(x0, y0, x1, y1, z, p); a.quad([x0, y1, z], [x1, y1, z], [x1, y1, 0], [x0, y1, 0], p); a.quad([x0, y0, 0], [x1, y0, 0], [x1, y0, z], [x0, y0, z], p); for (const [x, s] of [[x0, -1], [x1, 1]]) if (s < 0) a.quad([x, y0, 0], [x, y0, z], [x, y1, z], [x, y1, 0], p); else a.quad([x, y0, z], [x, y0, 0], [x, y1, 0], [x, y1, z], p); };
   // The coping around the roof is a real step: you can stand on it.
   const e = 0.12, t = 0.3, h = 0.32, lid = a.tex('panel', M.shade(trim, 0.95), 3); for (const [x0, z0, x1, z1] of [[-0.02, -t, w + 0.02, e], [-0.02, -d - 0.04, w + 0.02, -d + t], [-0.02, -d + t, t, -t], [w - t, -d + t, w + 0.02, -t]]) a.box(x0, H - 0.02, z0, x1, H + h, z1, lid, lid, false);
-  if (l.biz) { const s = Math.min(w - 0.8, 7), x = (w - s) / 2; a.box(x - 0.05, 3.07, 0, x + s + 0.05, 4.03, 0.25, a.flat(0x2a2826)); } // the board that the shop sign is painted on, out past the pilasters
+  if (l.biz) { const [p, q] = signSpan(l); a.box(p - 0.05, 3.07, 0, q + 0.05, 4.03, 0.25, a.flat(0x2a2826)); } // the board that the shop sign is painted on, out past the pilasters
   if (l.floors > 1) {
     { const y = l.biz ? 4.02 : G - 0.12; ledge(-0.01, w + 0.01, y, y + 0.2, l.biz ? 0.3 : 0.14); } // over the shop sign, where there is one
     if (brick) {

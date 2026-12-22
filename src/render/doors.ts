@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Box, Colliders } from '../game/physics';
-import { CURB, entryU, lotFrame, type City } from '../world/city';
+import { BAY_H, CURB, baysIn, entryU, streetShop, lotFrame, type City } from '../world/city';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H, lockOn, type Lock, type Opening } from '../world/interior';
 import type { Glass } from './glass';
@@ -45,24 +45,32 @@ function glazedLeaf() {
   return m.build();
 }
 
-/** Every door in play: one street door per building, one shop door per business, and those on the floors that are loaded. */
+/** Half of a warehouse door: sheet steel in a frame, with a brace across it. */
+function barnLeaf() {
+  const m = new MeshBuilder(), f = flat(0x4a4e52); m.box(0, 0, -0.03, 1, DOOR_H, 0.03, { tex: 'metal', tint: 1, glow: 0.35, scale: 1.2 });
+  for (const s of [-1, 1]) { const a = Math.min(s * 0.03, s * 0.055), b = Math.max(s * 0.03, s * 0.055); for (const y of [0.05, 1, DOOR_H - 0.15]) m.box(0.02, y, a, 0.98, y + 0.1, b, f); m.box(0.9, 0.85, s < 0 ? -0.1 : 0.055, 0.94, 1.25, s < 0 ? -0.055 : 0.1, flat(0xc8b070)); }
+  return m.build();
+}
+
+/** Every door in play: one street door per building, the big doors of warehouses, one shop door per business on the street, and those on the floors that are loaded. */
 export class Doors {
   readonly group = new THREE.Group(); readonly all = new Map<number, Door>();
-  private solid: Batch; private glazed: Batch; private moving = new Set<Door>(); private last = { x: 0, z: 0 };
+  private solid: Batch; private glazed: Batch; private barn: Batch; private moving = new Set<Door>(); private last = { x: 0, z: 0 };
   private M = new THREE.Matrix4(); private S = new THREE.Matrix4(); private T = new THREE.Matrix4(); private none = new THREE.Matrix4().makeScale(0, 0, 0);
   constructor(private city: City, mat: THREE.Material, private walls: Colliders, private glass: Glass) {
-    const shops = city.lots.filter(l => l.biz).length;
-    this.solid = new Batch(solidLeaf(), mat, city.lots.length + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2);
-    this.group.add(this.solid.mesh, this.glazed.mesh, glass.mesh);
+    const shops = city.lots.filter(streetShop).length, bays = city.lots.flatMap(baysIn).length;
+    this.solid = new Batch(solidLeaf(), mat, city.lots.length + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2); this.barn = new Batch(barnLeaf(), mat, bays * 2 + 1);
+    this.group.add(this.barn.mesh, this.solid.mesh, this.glazed.mesh, glass.mesh);
     for (const l of city.lots) {
       this.add(l.id, { u: entryU(l), v: 0.06, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: -1, key: STREET_KEY(l.id) }, CURB);
-      if (l.biz) this.add(l.id, { u: shopDoor(l).u, v: 0.06, along: 'u', w: shopDoor(l).w, h: DOOR_H, type: 'shop', place: l.id, key: SHOP_KEY(l.id) }, CURB);
+      for (const b of baysIn(l)) this.add(l.id, { u: b.u, v: 0.06, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key }, CURB);
+      if (streetShop(l)) this.add(l.id, { u: shopDoor(l).u, v: 0.06, along: 'u', w: shopDoor(l).w, h: DOOR_H, type: 'shop', place: l.id, key: SHOP_KEY(l.id) }, CURB);
     }
   }
   add(lot: number, o: Opening, y: number) {
     const l = this.city.lots[lot], f = lotFrame(l), h = o.w / 2, [a, b] = o.along === 'u' ? [f.at(o.u - h, o.v - 0.05), f.at(o.u + h, o.v + 0.05)] : [f.at(o.u - 0.05, o.v - h), f.at(o.u + 0.05, o.v + h)];
-    const shop = o.type === 'shop' ? shopDoor(l) : null, c = shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
-    for (const end of shop?.pair ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
+    const shop = o.type === 'shop' ? shopDoor(l) : null, c = shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], big = o.h === BAY_H, batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
+    for (const end of shop?.pair || big ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
     if (!leaves.length) return;
     const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop, hold: 0 };
     d.box.gate = !d.lock; if (shop?.glazed) d.box.clear = true;

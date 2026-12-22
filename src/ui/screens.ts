@@ -163,7 +163,7 @@ export class Screens {
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
     const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind];
-    this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: 'Locked', rows: [
+    this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Locked · ${sim.space(k.place)} m²`, rows: [
       pick,
       { label: 'Buy it', main: true, note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
   }

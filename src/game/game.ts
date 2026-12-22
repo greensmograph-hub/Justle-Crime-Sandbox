@@ -2,7 +2,7 @@ import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
 import { ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
 import { clamp, dist2 } from '../core/rng';
-import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
+import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, shopLevel, type City } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
 import { contraband } from '../sim/laws';
@@ -257,7 +257,7 @@ export class Game {
     return r;
   }
   /** Floors the lift stops at, top first. */
-  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`).slice(0, 4).join(', ') })).reverse(); }
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`)].slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;

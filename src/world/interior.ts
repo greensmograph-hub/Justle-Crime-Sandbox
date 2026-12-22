@@ -124,7 +124,7 @@ function plan(city: City, l: Lot): Plan {
 
   const shed = shedOf(l), shop = streetShop(l), beside = besideShop(l), rest = beside?.rest, up = shopLevel(l);
   /** Space to let beside a business: homes, offices or a workshop, as in the rest of the building. */
-  const lease = (u0: number, u1: number, kind = use) => split(u0, u1, kind === 'homes' ? 5.4 : kind === 'offices' ? 6 : 7, (a, b, i) => {
+  const lease = (u0: number, u1: number, kind = use) => split(u0, u1, kind === 'homes' ? 5.4 : kind === 'offices' ? 9 : 7, (a, b, i) => {
     const id = besideId(l, i); if (kind === 'homes') home(b - a < 6.6 ? 'studio' : 'flat', a, b, id); else intoHall(room(kind === 'offices' ? 'office' : 'warehouse', a, WALL, b, front, unit(kind === 'offices' ? 'office' : 'warehouse', id)), 'unit', id);
   });
   open(0, shop ? 2.75 : 3.1);
@@ -179,9 +179,11 @@ function plan(city: City, l: Lot): Plan {
     }
     if (taken && shed && shedOffice(l)) { const id = besideId(l, 9); intoHall(room('office', shedOffice(l)!, WALL, R, front, unit('office', id)), 'unit', id); }
     // Behind the stairs: small studios in homes, a kitchen for office workers, a plant room anywhere too narrow.
-    if (use === 'offices') intoHall(room('breakroom', bx, k.s0, R, k.back));
-    else if (R - bx < 4) intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
-    else split(bx, R, 4, (a, b) => { const id = unit('studio'); intoHall(room('studio', a, k.s0, b, k.back, id), 'unit', id); });
+    const studios = () => split(bx, R, 4, (a, b) => { const id = unit('studio'); intoHall(room('studio', a, k.s0, b, k.back, id), 'unit', id); }), narrow = R - bx < 4;
+    if (use !== 'offices' && !narrow && taken && up) skip(studios); // a floor with a business on it is an office floor right through
+    if (use === 'offices' || (taken && up && !narrow)) intoHall(room('breakroom', bx, k.s0, R, k.back));
+    else if (narrow) intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
+    else studios();
   }
 
   // The stairs come out in a hut on the roof.

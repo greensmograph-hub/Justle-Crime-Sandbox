@@ -1,5 +1,5 @@
 import { dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
+import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import { WEAPONS, type WeaponId } from '../sim/arms';
@@ -14,7 +14,7 @@ import { fallen } from './feds';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { onPlatform, stationOf } from '../world/landings';
-import { levelAt, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
+import { levelAt, levelY, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
 import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
@@ -93,7 +93,7 @@ export class Crowd {
   }
   /** Drop in at a shop on this side of the block: along the pavement, through the door, and up to the counter. */
   private shop(a: Actor): boolean {
-    const g = this.g, open = g.city.lots.filter(l => l.block === a.block && l.biz && l.biz !== 'home' && SIDES[l.face].includes(a.corner) && !this.list.some(b => b.visit?.lot === l.id)).filter(l => { const b = g.sim.bizAt(l.id); return !!b && (b.status === 'free' || b.status === 'front') && !g.sim.isClosed(b); });
+    const g = this.g, open = g.city.lots.filter(l => l.block === a.block && streetShop(l) && l.biz !== 'home' && SIDES[l.face].includes(a.corner) && !this.list.some(b => b.visit?.lot === l.id)).filter(l => { const b = g.sim.bizAt(l.id); return !!b && (b.status === 'free' || b.status === 'front') && !g.sim.isClosed(b); });
     if (!open.length) return false;
     const l = open[Math.floor(Math.random() * open.length)], f = lotFrame(l), u = shopDoor(l).u, at = (v: number) => { const [x, z] = f.at(u, v); return { x, z }; }, d = at(1), deep = 1 + g.walls.ray(d.x, 0.65, d.z, f.nx, 0, f.nz, shopDepth(l) - 4.2) - 0.5;
     a.visit = { lot: l.id, path: [at(-SIDEWALK / 2), at(Math.max(1.2, deep)), at(-SIDEWALK / 2)], i: 0, stay: 5 + Math.random() * 12 };
@@ -111,7 +111,7 @@ export class Crowd {
   }
   /** Somebody who ran indoors walks out again by the door, instead of through a wall. */
   private leaveShop(a: Actor) {
-    const r = this.g.roomAt(a.x, a.z, a.y), l = r && this.g.city.lots[r.building]; if (!l?.biz || r!.kind !== 'shop') return;
+    const r = this.g.roomAt(a.x, a.z, a.y), l = r && this.g.city.lots[r.building]; if (!l || !streetShop(l) || r!.kind !== 'shop') return;
     const f = lotFrame(l), at = (v: number) => { const [x, z] = f.at(shopDoor(l).u, v); return { x, z }; };
     a.visit = { lot: l.id, path: [at(1), at(-SIDEWALK / 2)], i: 0, stay: 0 };
   }
@@ -134,6 +134,8 @@ export class Crowd {
     return null;
   }
 
+  /** The height of a business that is up a floor, or false while nobody could see into it. Null for one on the street. */
+  private upstairs(lot: number): number | false | null { const n = shopLevel(this.g.city.lots[lotOf(lot)]); return !n ? null : this.g.interiors.active.get(lotOf(lot))?.floors.has(n) ? levelY(n) : false; }
   /** Bring people in and out as the player moves. Runs a few times a second, not every frame. */
   private populate() {
     const { sim, city, player: p } = this.g, night = sim.state.hour < 6 || sim.state.hour > 21, now = sim.now();
@@ -144,7 +146,7 @@ export class Crowd {
       if (a.kind === 'clerk' || a.kind === 'guard' || (a.kind === 'goon' && !a.raider)) {
         const b = sim.bizAt(a.lot);
         if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
-        if (a.kind === 'clerk') return b.owner === a.person?.id;
+        if (a.kind === 'clerk') return b.owner === a.person?.id && this.upstairs(a.lot) !== false;
         if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && !away(sim, a.person));
         // Named members go home when their hours are up, once nobody is looking.
         return b.faction === a.gang && (!a.person || a.mode === 'down' || a.mode === 'fight' || d < 400 || postedAt(sim, b).some(m => m.who === a.person!.id));
@@ -155,8 +157,9 @@ export class Crowd {
     for (const b of sim.state.biz) {
       const l = city.lots[lotOf(b.lot)], q = lotPoint(l, 0);
       if (dist2(q.x, q.z, p.x, p.z) > 48 ** 2 || b.status === 'shut' || sim.isClosed(b)) continue;
-      if (b.owner >= 0 && !has(b.lot, 'clerk')) {
-        const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l);
+      const up = this.upstairs(b.lot);
+      if (b.owner >= 0 && up !== false && !has(b.lot, 'clerk')) {
+        const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l); if (up) a.y = a.floor = up;
       }
       if (b.faction > 0 && !outfitOf(sim, b.faction as Gang).gone && (this.cleared.get(b.lot) ?? 0) < now && !has(b.lot, 'goon')) for (const [i, side] of [-1, 1, -1.7].entries()) {
         const m = postedAt(sim, b)[i]; if (i > 1 && !m) break;

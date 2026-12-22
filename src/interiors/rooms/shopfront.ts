@@ -1,6 +1,6 @@
 import { Rng } from '../../core/rng';
 import type { Paint } from '../../render/mesh';
-import { shopDepth, shopSpan, type BizKind, type Lot } from '../../world/city';
+import { shopDepth, shopFrom, shopLevel, shopSpan, type BizKind, type Lot } from '../../world/city';
 import { shopBlocked, washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
 import type { Zone } from './props';
@@ -64,14 +64,14 @@ const room = (l: Lot) => ({ W: shopSpan(l)[1] - shopSpan(l)[0], D: shopDepth(l) 
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
   if (!l.biz || l.biz === 'home') return;
-  const { W, D } = room(l), { v: kind, accent, pad, rng } = shopStyle(l), glow = shopLook(l).glow, E = W - STAFF, c0 = D - COUNTER, c1 = c0 + 0.6, lane = c0 - 0.85;
+  const { W, D } = room(l), { v: kind, accent, pad, rng } = shopStyle(l), glow = shopLook(l).glow, E = W - STAFF, c0 = D - COUNTER, c1 = c0 + 0.6, lane = c0 - 0.85, up = shopLevel(l) > 0, L = up ? 1.35 : 0; // up a floor, the way in is in the back wall, left of the counter
   const P = (tex: Paint['tex'], color = 0xffffff, scale?: number, g = glow): Paint => ({ tex, color, scale, glow: g }), F = (color: number, g = glow): Paint => ({ tex: 'white', color, glow: g });
-  const back = (u0: number, y0: number, u1: number, y1: number, p: Paint, out = 0.03) => o.face(u0, D - out, u1, D - out, y0, y1, p);
+  const back = (u0: number, y0: number, u1: number, y1: number, p: Paint, out = 0.03) => { u0 = Math.max(u0, L); if (u1 - u0 > 0.05) o.face(u0, D - out, u1, D - out, y0, y1, p); };
   const front = (u0: number, y0: number, u1: number, y1: number, p: Paint) => o.face(u0, c0 - 0.02, u1, c0 - 0.02, y0, y1, p);
   const onLeft = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = 0.03) => o.face(u, v0, u, v1, y0, y1, p), onRight = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = W - 0.03) => o.face(u, v1, u, v0, y0, y1, p);
   const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0));
   /** A lit sign over the back wall. */
-  const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = 0.7; u < Math.min(E - 0.8, 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
+  const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = L + 0.7; u < Math.min(E - 0.8, L + 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
   switch (l.biz) {
     case 'bar': {
       counter(P('wood', [0xa86a48, 0x6a3a4a, 0xc09068][kind], 1.2), F([0x5a3628, 0x241c28, 0x3a3028][kind])); front(1.3, 0.12, W - 0.1, 0.18, F(0xc8a050));
@@ -98,7 +98,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       counter(P('wood', 0xa87858, 1.2), F(0x2c2a2a)); back(0.3, 1.1, Math.min(E, 3), 2.1, P('bottles', 0xe0f0ff, 1.4)); back(E - 1.3, 1.15, E - 0.1, 2.3, P('menu', 0xffffff, undefined, 1)); till();
       onRight(0.9, 1.05, lane, 2.15, F(0xb8d4dc, 1)); o.box(W - 0.35, 0.9, W, lane, 0.82, 0.9, P('wood', 0xc09070), F(0xf0ece4), true); onRight(0.9, 2.2, lane, 2.28, F(0xfff4d8, 1));
       // The pole outside, on the pier beside the open front.
-      o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8)); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0)); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0)); break;
+      if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8)); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0)); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0)); break;
     }
     case 'pawn': {
       counter(F(0x5a5650), F(0xb0ccd0)); front(1.3, 0.35, W - 0.1, 0.95, P('covers', 0xffe8a0, 1.1, 1)); back(0.2, 0.3, E, 2.1, P('shelf', 0xe0d0c0, 1.6)); sign(kind ? 0xc89020 : accent);
@@ -150,7 +150,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
 export interface Floor { all: Zone; left: Zone; right: Zone; s: Style }
 /** Claims the fixtures and the ways through, then hands over what is left. */
 export function plan(k: Kit, wide = 1.1): Floor {
-  const l = k.plan.lot, s = shopStyle(l), W = k.w, end = k.d - COUNTER - (l.biz === 'bar' || l.biz === 'diner' ? 1.3 : 0.85), m = W / 2, taken = shopBlocked(l).map(r => ({ u0: r.u0 - shopSpan(l)[0], u1: r.u1 - shopSpan(l)[0], v0: r.v0, v1: r.v1 })).filter(r => r.v0 < end - 0.05);
+  const l = k.plan.lot, s = shopStyle(l), W = k.w, end = k.d - COUNTER - (l.biz === 'bar' || l.biz === 'diner' ? 1.3 : 0.85), m = W / 2, taken = shopBlocked(l).map(r => ({ u0: r.u0 - shopSpan(l)[0], u1: r.u1 - shopSpan(l)[0], v0: r.v0 - shopFrom(l), v1: r.v1 - shopFrom(l) })).filter(r => r.v0 < end - 0.05);
   k.glow = shopLook(l).glow; s.rng = k.rng;
   let u0 = 0, u1 = W; for (const r of taken) { k.claim(r.u0, r.v0, r.u1, r.v1); if (r.u0 < 0.1) u0 = Math.max(u0, r.u1 + 0.85); else if (r.u1 > W - 0.15) u1 = Math.min(u1, r.u0 - 0.85); }
   k.claim(0, end, W, k.d); k.claim(m - wide / 2, 0, m + wide / 2, k.d);

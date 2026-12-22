@@ -94,7 +94,7 @@ export const rallyAt = (sim: Sim, district: number): Lot => { const p = streetPo
 const halls = new WeakMap<City, Lot | undefined>();
 /** The council meets in the clock tower. The few cities without one use the lobby of their tallest office building. */
 export function cityHall(sim: Sim): Lot | undefined {
-  const c = sim.city; if (!halls.has(c)) halls.set(c, c.lots.find(l => l.mark === 'clocktower') ?? c.lots.filter(l => hasLobby(l) && planOf(c, l.id).use === 'offices').sort((a, b) => b.floors - a.floors || a.id - b.id)[0]);
+  const c = sim.city; if (!halls.has(c)) halls.set(c, c.lots.find(l => l.mark === 'clocktower') ?? c.lots.filter(l => hasLobby(l) && !l.biz && planOf(c, l.id).use === 'offices').sort((a, b) => b.floors - a.floors || a.id - b.id)[0]);
   return halls.get(c);
 }
 export const hallName = (sim: Sim) => { const l = cityHall(sim); return !l ? 'City Hall' : l.mark ? 'the clock tower' : `the lobby of ${sim.lotName(l.id)}`; };
@@ -237,7 +237,7 @@ export function vacant(sim: Sim): { place: number; note: string }[] {
   const h = lotPoint(sim.city.lots[sim.city.home], 0), far = (lot: number) => { const p = lotPoint(sim.city.lots[lotOf(lot)], 0); return dist2(p.x, p.z, h.x, h.z); };
   const shops = sim.state.biz.filter(b => b.status === 'shut' && b.faction < 0).sort((a, b) => far(a.lot) - far(b.lot)).slice(0, 3).map(b => ({ place: b.lot, note: `Shut down · worth ${money(sim.buyValue(b))}` }));
   const units = [...sim.city.lots].sort((a, b) => far(a.id) - far(b.id)).slice(0, 40).flatMap(l => [...planOf(sim.city, l.id).units.values()]).filter(u => !sim.bizAt(u.place) && u.place !== fieldOffice(sim) && !isHideout(sim, u.place) && UNITS[u.kind].cost <= 3200).sort((a, b) => UNITS[b.kind].cost - UNITS[a.kind].cost);
-  const seen = new Set<string>(), few = units.filter(u => !seen.has(u.kind) && seen.add(u.kind)).slice(0, 3); return [...shops, ...few.map(u => ({ place: u.place, note: `Empty · worth ${money(UNITS[u.kind].cost)}` }))];
+  const seen = new Set<string>(), few = units.filter(u => !seen.has(u.kind) && seen.add(u.kind)).slice(0, 3); return [...shops, ...few.map(u => ({ place: u.place, note: `Empty · worth ${money(sim.unitCost(u.place))}` }))];
 }
 export function claimVacant(sim: Sim, place: number): Result {
   const x = sim.state.x.laws; if (x.claims < 1) return no('Nothing left to claim.'); if (!vacant(sim).some(v => v.place === place)) return no('That one is taken.');

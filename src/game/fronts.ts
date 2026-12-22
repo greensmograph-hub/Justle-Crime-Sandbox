@@ -4,7 +4,8 @@ import { money } from '../core/money';
 import { ENERGY, tire } from '../sim/needs';
 import { is } from '../sim/persona';
 import type { Biz } from '../sim/sim';
-import { CURB, lotFrame, lotOf, shopCentre, shopDepth, shopSpan } from '../world/city';
+import { lotFrame, lotOf, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan } from '../world/city';
+import { levelY } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game, Target } from './game';
@@ -23,8 +24,8 @@ const BLOWS = [3, 1, 1], FAR = 16;
 
 /** Where a place keeps its envelopes: on the shop counter, or inside the safehouse door. */
 export function envelopeSpot(g: Game, lot: number) {
-  const l = g.city.lots[lotOf(lot)], f = lotFrame(l), home = l.biz === 'home', [x, z] = home ? f.at(shopCentre(l) + 0.95, 0.5) : f.at(shopCentre(l) + 0.1, shopDepth(l) - 2.12);
-  return { x, y: CURB + (home ? 0.02 : 1.06), z, yaw: Math.atan2(f.nx, f.nz), n: tillOf(g.sim, lot), lot };
+  const l = g.city.lots[lotOf(lot)], f = lotFrame(l), home = l.biz === 'home', [x, z] = home ? f.at(shopCentre(l) + 0.95, 0.5) : f.at(shopCentre(l) + 0.1, shopFrom(l) + shopDepth(l) - 2.12);
+  return { x, y: levelY(shopLevel(l)) + (home ? 0.02 : 1.06), z, yaw: Math.atan2(f.nx, f.nz), n: tillOf(g.sim, lot), lot };
 }
 /** Envelopes close enough to draw, and the wreckage. */
 export const envelopes = (g: Game) => waiting(g.sim).filter(l => tillOf(g.sim, l) >= 1).map(l => envelopeSpot(g, l)).filter(e => dist2(e.x, e.z, g.player.x, g.player.z) < 40 * 40);
@@ -33,7 +34,7 @@ export const piles = (g: Game) => live(g).piles;
 /** Starts smashing up a shop. The owner puts their hands up, or comes round the counter. */
 export function startWreck(g: Game, b: Biz) {
   if (live(g).job || !canPush(g.sim, b)) return; if (g.sim.state.hand) { g.hooks.toast('Put down what you are carrying first', 'bad'); return; }
-  const l = g.sim.lot(b), f = lotFrame(l), [a, e] = shopSpan(l), D = shopDepth(l), p = g.sim.state.people[b.owner], spot = (name: string, u: number, v: number, y: number): Spot => { const [x, z] = f.at(u, v); return { name, x, y: CURB + y, z, left: 1 }; };
+  const l = g.sim.lot(b), f = lotFrame(l), [a, e] = shopSpan(l), from = shopFrom(l), D = shopDepth(l), base = levelY(shopLevel(l)), p = g.sim.state.people[b.owner], spot = (name: string, u: number, v: number, y: number): Spot => { const [x, z] = f.at(u, from + v); return { name, x, y: base + y, z, left: 1 }; };
   const clerk = g.crowd.list.find(o => o.kind === 'clerk' && o.lot === b.lot && o.mode !== 'down') ?? null, fights = g.weapon < 2 && (is(p, 'brave') || is(p, 'hothead'));
   live(g).job = { b, clerk, call: is(p, 'upright') ? 14 : is(p, 'timid') ? 45 : 24, spots: [spot('register', a + (e - a) * 0.72, D - 2.1, 1.15), spot('counter', a + 1.2 + (e - a) * 0.2, D - 2.4, 0.6), spot('displays', a + 0.35, D * 0.42, 1.1), spot('shelves', e - 0.35, D * 0.42, 1.1)] };
   g.commit(4, clerk ?? undefined);
@@ -48,8 +49,8 @@ function blow(g: Game, s: Live, spot: Spot) {
   const j = s.job!; spot.left -= 1 / BLOWS[g.weapon]; if (spot.left > 0.01) { g.sfx('hit', 0.8); return; }
   spot.left = 0; g.sfx('crash', 0.7); g.commit(3, j.clerk ?? undefined);
   // The mess lands on the customers' side.
-  const l = g.sim.lot(j.b), f = lotFrame(l), mid = f.at(shopCentre(l), shopDepth(l) * 0.42), dx = mid[0] - spot.x, dz = mid[1] - spot.z, d = Math.hypot(dx, dz) || 1, out = spot.name === 'register' || spot.name === 'counter' ? 0.75 : 0.5;
-  s.piles.push({ x: spot.x + (dx / d) * out, y: CURB + 0.005, z: spot.z + (dz / d) * out, turn: Math.random() * 6, lot: j.b.lot }); if (s.piles.length > 24) s.piles.shift();
+  const l = g.sim.lot(j.b), f = lotFrame(l), mid = f.at(shopCentre(l), shopFrom(l) + shopDepth(l) * 0.42), dx = mid[0] - spot.x, dz = mid[1] - spot.z, d = Math.hypot(dx, dz) || 1, out = spot.name === 'register' || spot.name === 'counter' ? 0.75 : 0.5;
+  s.piles.push({ x: spot.x + (dx / d) * out, y: levelY(shopLevel(l)) + 0.005, z: spot.z + (dz / d) * out, turn: Math.random() * 6, lot: j.b.lot }); if (s.piles.length > 24) s.piles.shift();
   if (j.spots.some(o => o.left > 0)) return;
   s.job = null; const r = push(g.sim, j.b, 1 + (g.weapon === 2 ? 0.5 : 0)); g.hooks.toast(r.text, r.ok ? 'good' : 'bad'); calm(j.clerk);
 }
@@ -76,7 +77,7 @@ export const frontsPlay: Play = {
     if (j) {
       if (g.cool > s.cool + 0.01 && g.target) { const q = j.spots.find(o => o.left > 0 && labelOf(o) === g.target!.label); if (q) blow(g, s, q); }
       if (s.job) {
-        const p = g.player, l = g.sim.lot(j.b), [x, z] = lotFrame(l).at(shopCentre(l), shopDepth(l) / 2);
+        const p = g.player, l = g.sim.lot(j.b), [x, z] = lotFrame(l).at(shopCentre(l), shopFrom(l) + shopDepth(l) / 2);
         if (j.call > 0 && (j.call -= dt) <= 0 && j.clerk?.mode !== 'down') { g.hooks.toast('Somebody called the police', 'bad'); g.setWanted(1); }
         if (dist2(x, z, p.x, p.z) > FAR * FAR || g.driving) giveUp(g, s);
       }

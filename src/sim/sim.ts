@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
+import { settleOld } from './layout';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { CREW, ambushed, arrest, away, captainFor, cutOf, extraFrom, fought, learn } from './crew';
@@ -98,7 +99,7 @@ export class Sim {
       this.state = this.populate(seedOrState); this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, t?.city, t?.from);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, t?.city, t?.from); settleOld(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -589,7 +590,10 @@ export class Sim {
     this.state.dirty -= FURN[furn].cost; this.state.orders.push({ furn, lot, eta: 1 });
     return ok(`${FURN[furn].name} is on its way to ${this.lotName(lot)}.`);
   }
-  unitCost(lot: number) { return Math.round(UNITS[unitOf(this.city, lot)!.kind].cost * this.bend('property', undefined, lot)); }
+  /** Warehouses are priced by their floor space, since they come in every size. */
+  unitCost(lot: number) { const { kind } = unitOf(this.city, lot)!, size = kind === 'warehouse' ? Math.min(2, Math.max(0.45, this.space(lot) / 110)) : 1; return Math.round(Math.round((UNITS[kind].cost * size) / 50) * 50 * this.bend('property', undefined, lot)); }
+  /** Floor space of a place, in square metres. */
+  space(lot: number) { return Math.round(roomsOf(this.city, lot).reduce((n, r) => n + (r.u1 - r.u0) * (r.v1 - r.v0), 0)); }
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number, free = false): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');

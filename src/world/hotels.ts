@@ -9,7 +9,7 @@ const known = new WeakMap<City, Hotel[]>();
 export function hotelsOf(city: City): Hotel[] {
   let list = known.get(city); if (list) return list;
   const rank = { downtown: 2, oldtown: 1, rowhouse: 0, projects: -1, industrial: -2 }, mid = (id: number) => { const l = city.lots[id]; return [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2]; };
-  const fit = city.lots.filter(l => hasLobby(l) && planOf(city, l.id).use === 'homes').sort((a, b) => rank[city.districts[city.corners[b.corner].district].kind] - rank[city.districts[city.corners[a.corner].district].kind] || b.floors - a.floors || lotFrame(b).w - lotFrame(a).w || a.id - b.id);
+  const fit = city.lots.filter(l => hasLobby(l) && !l.biz && planOf(city, l.id).use === 'homes').sort((a, b) => rank[city.districts[city.corners[b.corner].district].kind] - rank[city.districts[city.corners[a.corner].district].kind] || b.floors - a.floors || lotFrame(b).w - lotFrame(a).w || a.id - b.id);
   const first = fit[0], far = fit.find(l => { const [x, z] = mid(l.id), [p, q] = mid(first.id); return Math.hypot(x - p, z - q) > APART; }), names = new Rng(city.seed ^ 0x40e1).shuffle([...NAMES]);
   list = [first, far].filter(l => !!l).map((l, i) => ({ lot: l.id, name: `Hotel ${names[i]}` }));
   for (const h of list) city.lots[h.lot].name = h.name;

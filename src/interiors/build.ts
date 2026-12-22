@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
-import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, within, type Pt, type City } from '../world/city';
+import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, liftOf, type Level, type Plan, type Rect, type Room } from '../world/interior';
 import { Kit, type PersonSpot, type Skin } from './kit';
@@ -9,6 +9,7 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
+import { shopFixtures, shopLook } from './rooms/shopfront';
 import { SHOPS, SHOP_SKINS } from './rooms/shops';
 import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
 
@@ -27,7 +28,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
-  const y = level.y, top = y + level.ceil, roof = level.n === l.floors, lowest = level.n === plan.low;
+  const y = level.y, flatTop = y + level.ceil, roof = level.n === l.floors, lowest = level.n === plan.low;
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...(l.slant ? [] : windowsOf(city, l, level.n, true)).map(p => ({ ...p, v0: 1, v1: 1 }))];
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
 
@@ -35,7 +36,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
-    const look = l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
+    const look = l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
+    // Halls reach up through the floor above, and have its windows too.
+    const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
     // Four walls, each cut into strips around its openings. Side: which edge, where it sits, and which way it faces.
     const sides: ['u' | 'v' | 's', number, number, number, 1 | -1][] = [['u', r.v0, r.u0, r.u1, -1], ['u', r.v1, r.u0, r.u1, 1], ['v', r.u0, r.v0, r.v1, -1], ['v', r.u1, r.v0, r.v1, 1]];
@@ -53,14 +56,15 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         const [c, s] = axis === 'u' ? [o.u, o.v] : [o.v, o.u], lo = Math.max(a, c - o.w / 2), hi = Math.min(b, c + o.w / 2);
         if (Math.abs(s - at) < 0.2 && hi - lo > 0.05) holes.push({ a: lo, b: hi, y0: y, y1: Math.min(top, y + o.h), door: true, deep: Math.abs(s - at) > 0.02 });
       }
-      if (street || rear) for (const g of axis === 's' ? slantGlass.map(p => ({ ...p, v0: 1 })) : glass) if (g.v0 === (rear ? 1 : 0)) { const lo = Math.max(a, g.u0), hi = Math.min(b, g.u1); if (hi - lo > 0.2) holes.push({ a: lo, b: hi, y0: Math.max(y, g.y0), y1: Math.min(top, g.y1), door: false, deep: true }); }
+      if (street || rear) for (const g of axis === 's' ? slantGlass.map(p => ({ ...p, v0: 1 })) : panes) if (g.v0 === (rear ? 1 : 0)) { const lo = Math.max(a, g.u0), hi = Math.min(b, g.u1); if (hi - lo > 0.2) holes.push({ a: lo, b: hi, y0: Math.max(y, g.y0), y1: Math.min(top, g.y1), door: false, deep: true }); }
       holes.sort((p, q) => p.a - q.a);
       const flip = axis === 's' || (axis === 'u') === (dir < 0), dirv = axis === 's' ? along : axis === 'u' ? R : N, at3 = (t: number, h: number, off = 0) => (axis === 's' ? P(S!.u + S!.du * t - cut!.a * (WALL - off), h, S!.v + S!.dv * t - cut!.b * (WALL - off)) : axis === 'u' ? P(t, h, at + dir * off) : P(at + dir * off, h, t));
       const panel = (p: number, q: number, h0: number, h1: number, paint = wall) => { if (q - p < 0.01 || h1 - h0 < 0.01 || baked) return; const s = paint.scale || 3, n = q - p; m.quad(at3(flip ? q : p, h0), dirv(flip ? -n : n), up(h1 - h0), n / s, (h1 - h0) / level.ceil, paint, axis === 'u' ? 0.95 : axis === 's' ? 0.9 : 0.84, (h0 - y) / level.ceil); };
       const block = (p: number, q: number, y0 = y, y1 = top + 0.3) => { if (q - p < 0.01 || axis === 's') return; const o = at + dir * thick, lo = Math.min(at, o), hi = Math.max(at, o); if (axis === 'u') solid(p, y0, lo, q, y1, hi); else solid(lo, y0, p, hi, y1, q); };
-      let t = a, s = a;
-      for (const h of holes) {
-        panel(t, h.a, y, top); panel(h.a, h.b, h.y1, top); panel(h.a, h.b, y, h.y0); t = Math.max(t, h.b);
+      let s = a;
+      for (const [low, high] of bands) { let t = a; for (const h of holes) {
+        if (h.y0 >= high - 0.01 || h.y1 <= low) continue;
+        panel(t, h.a, low, high); panel(h.a, h.b, h.y1, high); panel(h.a, h.b, low, h.y0); t = Math.max(t, h.b);
         if (h.door) { block(s, h.a); if (h.y1 < top) block(h.a, h.b, h.y1); s = Math.max(s, h.b); }
         // The thickness of the wall, seen inside the opening.
         if (h.deep && !baked) {
@@ -71,7 +75,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
           if (!h.door) { const n = h.b - h.a; m.quad(at3(near, h.y0), dirv(flip ? -n : n), over, 1, 1, trim, 1); m.quad(at3(near, h.y1, Math.abs(deep)), dirv(flip ? -n : n), back, 1, 1, trim, 0.5); const mid = (h.y0 + h.y1) / 2; m.quad(at3(near, mid - 0.03, WALL * 0.8), dirv(flip ? -n : n), up(0.06), 1, 1, trim, 0.7); }
         }
       }
-      panel(t, b, y, top); block(s, b);
+      panel(t, b, low, high); } block(s, b);
     }
     // Floor and ceiling. The stairwell only has a floor where nothing leads down, and no ceiling at all.
     const [e0, e1, e2, e3] = [r.u0 - HALF, r.v0 === 0 ? 0 : r.v0 - (r.v0 <= WALL + 0.01 ? WALL : HALF), r.u1 + HALF, r.v1 + HALF], floor: Paint = { ...skin.floor, glow: glow * 0.9 }, fs = floor.scale || 3;
@@ -82,10 +86,10 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     if (r.kind === 'stairs') stairs(r); if (r.kind === 'hut') hut(r);
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place));
-      if (baked) { kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
+      if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, FULL - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; DECOR[look]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
+      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); DECOR[look]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
@@ -99,6 +103,13 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   }
   return { geometry: m.build(), solids, people, lamps, triangles: m.triangles };
 
+  /** The counter and shelves of a business that is up a floor. Those on the street are drawn with the street. */
+  function fittings(r: Room) {
+    shopFixtures(l, {
+      box: (u0, v0, u1, v1, y0, y1, side, over = side, hard = false) => { const [ax, az] = f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = f.at(r.u0 + u1, r.v0 + v1); m.box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), side, over); if (hard) solid(r.u0 + u0, y + y0, r.v0 + v0, r.u0 + u1, y + y1, r.v0 + v1); },
+      face: (ua, va, ub, vb, y0, y1, p) => { const [ax, az] = f.at(r.u0 + ua, r.v0 + va), [bx, bz] = f.at(r.u0 + ub, r.v0 + vb), n = Math.hypot(ub - ua, vb - va); m.quad([ax, y + y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], p.scale ? n / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95); },
+    });
+  }
   function corners(r: Rect): Pt[] { return [[r.u0, r.v0], [r.u1, r.v0], [r.u1, r.v1], [r.u0, r.v1]]; }
   /** Directions along the slanted wall and out through it. */
   function along(n: number): [number, number, number] { return [(f.rx * S!.du + f.nx * S!.dv) * n, 0, (f.rz * S!.du + f.nz * S!.dv) * n]; }
@@ -121,8 +132,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     m.quad(P(c0 + 1.2, y + level.ceil + 0.2, r.v1 - 0.02), [f.rx * 0.7, 0, f.rz * 0.7], [0, 0.12, 0], 1, 1, { tex: 'white', color: 0xe8f0ff, glow: 1 });
     // The walls of the shaft carry on through the thickness of the floor above.
     const wall: Paint = { tex: 'plaster', glow: 0.6 }, g = H - level.ceil; if (g > 0.01) {
-      m.quad(P(r.u0, top, r.v0), [f.nx * (r.v1 - r.v0), 0, f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u1, top, r.v1), [-f.nx * (r.v1 - r.v0), 0, -f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u0, top, r.v1), [f.rx * (r.u1 - r.u0), 0, f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
-      m.quad(P(r.u1, top, r.v0 - HALF), [-f.rx * (r.u1 - r.u0), 0, -f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
+      m.quad(P(r.u0, flatTop, r.v0), [f.nx * (r.v1 - r.v0), 0, f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u1, flatTop, r.v1), [-f.nx * (r.v1 - r.v0), 0, -f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u0, flatTop, r.v1), [f.rx * (r.u1 - r.u0), 0, f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
+      m.quad(P(r.u1, flatTop, r.v0 - HALF), [-f.rx * (r.u1 - r.u0), 0, -f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
     }
   }
   /** The top of the stairs: a landing with a rail on the open side, and the roof itself as something to stand on. */

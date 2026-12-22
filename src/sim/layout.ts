@@ -1,0 +1,31 @@
+import { lotOf, onLot, settle, type City } from '../world/city';
+import { planOf, replan } from '../world/interior';
+import type { Feature } from './features';
+import type { Sim, State } from './sim';
+
+/** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
+export interface Layout { keep: number[] }
+export const layout = { fresh: () => ({ keep: [] as number[] }) } satisfies Feature<Layout>;
+
+/** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
+function numbers(v: unknown, out = new Set<number>()): Set<number> {
+  if (typeof v === 'number') { if (Number.isInteger(v)) out.add(v); }
+  else if (Array.isArray(v)) for (const q of v) numbers(q, out);
+  else if (v && typeof v === 'object') for (const [k, q] of Object.entries(v)) if (k !== 'look' && k !== 'seed' && k !== 'rng') { if (/^\d+$/.test(k)) out.add(+k); numbers(q, out); }
+  return out;
+}
+/**
+ * Call on a loaded save before anything asks where a room is. A save from before sizes differed keeps the old rooms wherever the
+ * player owns or left something, and wherever anything in the save points at a room that would be gone. The list is then part of the save.
+ */
+export function settleOld(city: City, s: State) {
+  let keep = (s.x as Partial<Sim['state']['x']> | undefined)?.layout?.keep;
+  if (!keep) {
+    const lots = new Set<number>(), used = numbers(s);
+    for (const b of s.biz) if (b.faction === 0) lots.add(lotOf(b.lot));
+    for (const f of s.furn) lots.add(lotOf(f.lot));
+    for (const l of city.lots) if (s.crates.some(c => onLot(l, c.x, c.z)) || [...planOf(city, l.id).gone.keys()].some(id => used.has(id))) lots.add(l.id);
+    keep = [...lots].sort((a, b) => a - b); (s.x ??= {} as State['x']).layout = { keep };
+  }
+  for (const id of keep) { settle(city.lots[id]); replan(city, id); }
+}

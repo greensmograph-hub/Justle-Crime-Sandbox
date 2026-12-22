@@ -6,7 +6,7 @@ import { partyOn, type Party } from '../sim/parties';
 import { atPeace, outfitOf } from '../sim/rivals';
 import type { Person, Sim } from '../sim/sim';
 import { hotelsOf, serviceRoom } from '../world/hotels';
-import { lotFrame, lotOf, lotPoint, shopDepth, shopSpan, type Lot } from '../world/city';
+import { lotFrame, lotOf, lotPoint, shopDepth, shopFrom, shopSpan, type Lot } from '../world/city';
 import { hits, clearance, mainRoom, placeLevel, placeY, planOf, type Rect } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -46,7 +46,7 @@ function partyStep(g: Game, s: Street) {
   if (!shop) g.unlocked.add(on.place);
   if (!s.party) { s.party = on; s.place = on.place; s.people = []; }
   if (!loaded(g, lot, n)) { s.people = []; return; } if (s.people.some(a => g.crowd.list.includes(a))) return;
-  const [a, b] = shopSpan(l), room: Rect = shop ? { u0: a, u1: b, v0: 0.6, v1: shopDepth(l) - 2.4 } : mainRoom(g.city, on.place), y = placeY(g.city, on.place), who = [...(shop ? [] : [on.host]), ...on.guests].map(i => g.sim.state.people[i]).filter(q => !q.crew);
+  const [a, b] = shopSpan(l), room: Rect = shop ? { u0: a, u1: b, v0: shopFrom(l) + 0.6, v1: shopFrom(l) + shopDepth(l) - 2.4 } : mainRoom(g.city, on.place), y = placeY(g.city, on.place), who = [...(shop ? [] : [on.host]), ...on.guests].map(i => g.sim.state.people[i]).filter(q => !q.crew);
   const nest = `${lot}:${n}`, space = FULL - g.crowd.list.filter(o => o.nest === nest && !who.includes(o.person!)).length, spots = spotsIn(g, l, room, y, Math.min(who.length, space)), cx = spots.reduce((t, q) => t + q.x, 0) / spots.length, cz = spots.reduce((t, q) => t + q.z, 0) / spots.length;
   s.people = spots.map((q, i) => stand(g, who[i], lot, n, on.place, who[i].id === on.host ? 'host' : 'guest', q, y, Math.atan2(-(cx - q.x), -(cz - q.z)) + (dist2(cx, cz, q.x, q.z) < 0.2 ? i : 0)));
 }

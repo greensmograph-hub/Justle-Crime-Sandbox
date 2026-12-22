@@ -1,4 +1,4 @@
-import { lotOf, lotPoint, onLot, type City } from '../world/city';
+import { lotOf, lotPoint, onLot, shopLevel, type City } from '../world/city';
 import { BIZ, GANGS } from '../sim/data';
 import { errands } from '../sim/missions';
 import { tillOf, waiting } from '../sim/fronts';
@@ -114,6 +114,6 @@ export class CityMap {
   pick(px: number, py: number) {
     const x = px / this.k + this.x0, z = py / this.k + this.z0, l = this.city.lots.find(q => q.biz && onLot(q, x, z));
     if (!l) return { x, z, label: 'Marked spot' };
-    return { ...lotPoint(l, 0), label: l.biz === 'home' ? 'Home' : `${l.name} (${BIZ[l.biz!].label.toLowerCase()})` };
+    return { ...lotPoint(l, 0), label: l.biz === 'home' ? 'Home' : `${l.name} (${BIZ[l.biz!].label.toLowerCase()}${shopLevel(l) ? ', 2nd floor' : ''})` };
   }
 }

@@ -1,5 +1,5 @@
 import type { Layer } from '../render/textures';
-import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, fromCore, hasLobby, lotFrame, reachOf, streetShop, tipRoom, type City, type Lot } from './city';
+import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, entryU, fromCore, hasLobby, lotFrame, reachOf, shopCentre, shopLevel, shopSpan, streetShop, tipRoom, type City, type Lot } from './city';
 
 /** Wall and window textures for each district, by building style. */
 export const FACADE: Record<string, [Layer, Layer][]> = {
@@ -48,6 +48,11 @@ export function groundWalls(l: Lot): { u0: number; u1: number; reps: number }[] 
   // Next to a big door there is only a window where there is room for one.
   for (const b of bays) runs = runs.flatMap(([p, q]) => (b.u > p && b.u < q ? [[p, b.u - b.w / 2 - 0.3], [b.u + b.w / 2 + 0.3, q]] : [[p, q]])); if (bays.length) runs = runs.filter(([p, q]) => q - p > 1.6);
   return runs.map(([u0, u1]) => ({ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }));
+}
+/** Where the sign of a business goes along the front, from left to right: over its shop, or over the street door for one upstairs. A building without a business has its name in the middle. */
+export function signSpan(l: Lot): [number, number] {
+  const { w } = lotFrame(l), up = shopLevel(l) > 0, wide = up ? Math.min(4.4, w - 0.8) : l.biz ? Math.min(shopSpan(l)[1] - shopSpan(l)[0], 7) : Math.min(w - 0.8, 7);
+  const mid = up ? entryU(l) : l.biz ? shopCentre(l) : w / 2, u = Math.min(w - 0.4 - wide, Math.max(0.4, mid - wide / 2)); return [u, u + wide];
 }
 export const GROUND_TOP = 2.9;
 /** The glass in the front or back wall of one floor, at real heights, so rooms can see out exactly where the street sees in. */

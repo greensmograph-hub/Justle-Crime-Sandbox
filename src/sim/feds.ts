@@ -1,6 +1,6 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
-import { onLot } from '../world/city';
+import { onLot, type City } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
 import { arrest } from './crew';
 import { hiddenGoods, quiet } from './upgrades';
@@ -30,11 +30,16 @@ export function stageOf(sim: Sim) { const f = sim.state.x.feds; return f.indicte
 
 /** Their office in this city: a unit you can break into, never for sale. */
 const offices = new WeakMap<object, number>();
+/** Offices above the ground floor in the order they are numbered, counting those a business has since moved into, so the choice below stays put. */
+function upstairsOffices(city: City, lot: number) {
+  const { units, gone } = planOf(city, lot);
+  return [...[...units.values()].filter(u => u.kind === 'office' && u.level > 0 && u.place < 80000).map(u => ({ place: u.place, there: true })), ...[...gone].filter(([, kind]) => kind === 'office').map(([place]) => ({ place, there: false }))].sort((a, b) => a.place - b.place);
+}
 export function fieldOffice(sim: Sim): number {
   const { city } = sim; let id = offices.get(city); if (id !== undefined) return id;
-  const all = city.lots.flatMap(l => (city.districts[city.corners[l.corner].district].kind === 'downtown' ? [...planOf(city, l.id).units.values()].filter(u => u.kind === 'office' && u.level > 0) : []));
+  const all = city.lots.flatMap(l => (city.districts[city.corners[l.corner].district].kind === 'downtown' ? upstairsOffices(city, l.id) : []));
   // Start somewhere in the list and take the first the player does not own, so buying other offices never moves it.
-  id = -1; for (let i = 0; i < all.length && id < 0; i++) { const u = all[((city.seed >>> 3) + i) % all.length]; if (!sim.bizAt(u.place)) id = u.place; }
+  id = -1; for (let i = 0; i < all.length && id < 0; i++) { const u = all[((city.seed >>> 3) + i) % all.length]; if (u.there && !sim.bizAt(u.place)) id = u.place; }
   offices.set(city, id); return id;
 }
 

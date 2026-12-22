@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
-import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
+import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
 import { hotelsOf } from '../world/hotels';
 import { litter } from '../world/litter';
@@ -45,7 +45,7 @@ export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: 
 const GROUND_CUT = 2, ROOF_CUT = 3;
 /** Counter and back-room positions, shared by the renderer, collision and interaction. */
 export function shopLayout(l: Lot) {
-  const f = lotFrame(l), D = shopDepth(l), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; };
+  const f = lotFrame(l), D = shopDepth(l), at = (u: number, v: number) => { const [x, z] = f.at(u, shopFrom(l) + v); return { x, z }; };
   return { clerk: at(shopCentre(l), D - 1.1), counter: at(shopCentre(l), D - 2.6), door: at(shopCentre(l), 0), depth: D };
 }
 
@@ -277,16 +277,20 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   }
 
   // Ground floor front: a street door to the stairs, and either a shop front with its own door or a wall with windows.
-  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow };
+  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow }, bigDoors = baysIn(l);
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
-  if (l.slant) { // whatever is not a door, a window or a shop is plain wall
-    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(l.biz ? [shopSpan(l)] : []), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
+  { // Whatever is not a door, a window or a shop is plain wall.
+    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(streetShop(l) ? [shopSpan(l)] : []), ...bigDoors.map(b => [b.u - b.w / 2, b.u + b.w / 2]), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
     strip(0, f.w, top, G);
-  } else { strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); }
+  }
+  // Big doors have a striped lintel and posts to stop a van from taking the wall with it.
+  for (const b of bigDoors) {
+    const p = b.u - b.w / 2, q = b.u + b.w / 2, stripes: Paint = { tex: 'hazard', scale: 0.6 }; strip(p, q, y + BAY_H, top, stripes, b.w / 0.6);
+    for (const u of [p - 0.2, q]) { const [x0, z0] = f.at(u, -0.12), [x1, z1] = f.at(u + 0.2, 0); m.box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), 1.1, Math.max(z0, z1), stripes, flatPaint(0xc8a020)); }
+  }
   strip(door - 0.6, door + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
-  if (door < 2 && !l.slant) { strip(WALL, door - 0.6, 0, top); strip(door + 0.6, PASSAGE, 0, top); }
-  if (!l.biz) return;
+  if (!streetShop(l)) return;
 
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
   const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
@@ -364,9 +368,9 @@ function signs(city: City): THREE.Mesh {
   shops.forEach((l, i) => {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
     g.fillStyle = ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
-    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase(), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
-    const [a, b] = shopSpan(l), w = l.slant ? Math.min(b - a, 7) : Math.min(f.w - 0.8, 7), u0 = l.slant ? (a + b - w) / 2 : (f.w - w) / 2, n = pos.length / 3;
-    for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
+    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
+    const [u0, u1] = signSpan(l), n = pos.length / 3;
+    for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   });
@@ -388,7 +392,7 @@ function signs(city: City): THREE.Mesh {
 
 /** Halos round the street lamps, and light from open shops on the pavement in front of them. */
 function glows(city: City, glass: Glass): THREE.InstancedMesh {
-  const lamps = city.props.filter(p => p.kind === 'lamp'), shops = city.lots.filter(l => l.biz && l.biz !== 'home' && !['blank', 'roller'].includes(frontKind(l))), n = lamps.length + shops.length, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const lamps = city.props.filter(p => p.kind === 'lamp'), shops = city.lots.filter(l => streetShop(l) && l.biz !== 'home' && !['blank', 'roller'].includes(frontKind(l))), n = lamps.length + shops.length, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const kind = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aKind', kind);
   const m = new THREE.InstancedMesh(geo, glowMaterial(), n), M = new THREE.Matrix4(), C = new THREE.Color(), spill = new Map<number, [number, number]>();
   lamps.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 4.95, p.z)); m.setColorAt(i, C.setHex(0xffb860)); });

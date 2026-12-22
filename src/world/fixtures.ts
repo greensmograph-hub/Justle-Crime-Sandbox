@@ -28,6 +28,6 @@ export const frontKind = (l: Lot): FrontKind => {
 };
 /** The way in from the pavement, in the middle of the shop. Wide shops have a pair of doors. */
 export function shopDoor(l: Lot) {
-  const kind = frontKind(l), glazed = kind === 'glass' || kind === 'stone', [a, b] = shopSpan(l), wide = b - a > 8 && glazed && !shopLevel(l);
+  const kind = frontKind(l), glazed = (kind === 'glass' || kind === 'stone') && !shopLevel(l), [a, b] = shopSpan(l), wide = b - a > 8 && glazed;
   return { u: shopCentre(l), w: wide ? 1.9 : 1.15, pair: wide, glazed };
 }
