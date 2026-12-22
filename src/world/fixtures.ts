@@ -1,13 +1,22 @@
 import { PASSAGE, WALL, lotFrame, shopDepth, type Lot } from './city';
 import type { Rect } from './interior';
 
-/** Floor taken up by the fixtures that are always drawn in a shop, in the lot's u and v. The player's furniture can't go there. */
+/** The front machines in a laundromat, one every 0.9 m. */
+export const washers = (l: Lot) => Math.max(1, Math.floor((shopDepth(l) - 4.05) / 0.9));
+/**
+ * Floor taken up by the fixtures that are always drawn in front of a shop's counter, in the lot's u and v. The player's
+ * furniture can't go there. The fixtures themselves are in src/interiors/rooms/shopfront.ts, and a test keeps the two in step.
+ */
 export function shopBlocked(l: Lot): Rect[] {
-  const a = PASSAGE, b = lotFrame(l).w - WALL, D = shopDepth(l);
+  const a = PASSAGE, b = lotFrame(l).w - WALL, D = shopDepth(l), right = (d: number, v1 = D - 3.25): Rect[] => [{ u0: b - d, u1: b, v0: 0.8, v1 }];
   switch (l.biz) {
-    case 'bar': case 'diner': return [{ u0: a + 1.5, u1: b, v0: D - 3.3, v1: D - 2.9 }];
-    case 'laundry': return [{ u0: a, u1: a + 0.8, v0: 0.8, v1: D - 2.1 }];
-    case 'corner': case 'garden': case 'video': case 'phones': return [{ u0: b - 0.7, u1: b, v0: 0.8, v1: D - 3.2 }];
+    case 'bar': case 'diner': return [{ u0: a + 1.5, u1: b, v0: D - 3, v1: D - 2.6 }];
+    case 'laundry': return [{ u0: a, u1: a + 0.8, v0: 0.8, v1: 0.8 + washers(l) * 0.9 }];
+    case 'corner': case 'garden': case 'phones': return right(0.7);
+    case 'video': return right(0.4);
+    case 'barber': return right(0.35);
+    case 'print': return right(0.8);
+    case 'garage': return right(0.75, Math.min(D - 3.25, 3.15));
     default: return [];
   }
 }
