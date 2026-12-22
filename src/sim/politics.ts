@@ -222,7 +222,8 @@ export function lawBlock(sim: Sim, id: LawId): string | null {
   if (phase(sim) !== 'council') return `The council meets again in ${until(sim, 1)} days`; if (pol(sim).influence < l.cost) return `Takes ${l.cost} influence`; return null;
 }
 /** Laws worth showing: those about a part of the game that exists. */
-export const lawList = (sim: Sim) => LAW_KEYS.filter(id => { const l = lawOf(id); return !l.about || l.about in sim.state.x; });
+/** Laws about something the game does not have yet stay hidden. A feature that keeps nothing in the save is only a stub. */
+export const lawList = (sim: Sim) => LAW_KEYS.filter(id => { const l = lawOf(id); return !l.about || Object.keys((sim.state.x as unknown as Record<string, object>)[l.about] ?? {}).length > 0; });
 /** Repeals a standing law, or passes a new one. */
 export function changeLaw(sim: Sim, id: LawId): Result {
   const why = lawBlock(sim, id), l = lawOf(id), s = sim.state, x = s.x.laws; if (why) return no(`${why}.`); pol(sim).influence -= l.cost;
