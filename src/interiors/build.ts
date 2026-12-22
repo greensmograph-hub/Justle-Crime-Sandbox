@@ -16,6 +16,8 @@ const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
 export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; triangles: number }
+/** Triangles a floor may use before its rooms start drawing things more simply. */
+const FULL = 5200, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
@@ -27,6 +29,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const y = level.y, top = y + level.ceil, roof = level.n === l.floors, lowest = level.n === plan.low;
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...windowsOf(city, l, level.n, true).map(p => ({ ...p, v0: 1, v1: 1 }))];
 
+  let area = level.rooms.reduce((n, r) => n + size(r), 0);
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     const found = SKINS[r.kind] ?? PLAIN, skin = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop', shaft = r.kind === 'stairs' || r.kind === 'hut';
@@ -70,6 +73,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place));
       if (baked) { kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
+      // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
+      kit.limit = m.triangles + (Math.max(0, FULL - m.triangles) * size(r)) / area; area -= size(r);
       kit.glow = glow; DECOR[r.kind]?.(kit); people.push(...kit.people);
     }
   }

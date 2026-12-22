@@ -1,16 +1,21 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng } from '../core/rng';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, clip, lotFrame, PASSAGE, WALL, entryU, shopCentre, shopDepth, shoreRect, skeleton, stationStairs, type Billboard, type Block, type City, type Landmark, type Lot, type Prop, type Pt, type Rail, type Strip, type Wedge } from '../world/city';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, PASSAGE, WALL, entryU, shopCentre, shopDepth, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip, type Wedge } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { FACADE, GROUND_TOP, baysOf, facadeOf, groundWalls } from '../world/facade';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
-import type { Colliders } from '../game/physics';
+import { Colliders } from '../game/physics';
+import { CityBuilder, FACE, flatPaint, polyWalls } from './cityKit';
+import { billboard, landmark, quay } from './landmarks';
 import { MeshBuilder, type Paint } from './mesh';
 import { glowMaterial, uniforms } from './psx';
-import { layer, type Layer } from './textures';
+import { disc } from './models';
+import { dressFront, roofGear } from './rooftops';
+import { Shape } from './shape';
+import { streetProp } from './street';
+import { type Layer } from './textures';
 
 const TINTS: Record<string, number[]> = {
   downtown: [0xd8d8dc, 0xc0b8a8, 0x9aa4b0], oldtown: [0xb86a50, 0xa8785c, 0xc8a078, 0x8a5a4c], projects: [0xc8b494, 0xb0a898, 0xa86c54],
@@ -19,50 +24,13 @@ const TINTS: Record<string, number[]> = {
 const AWNING = [0xb0402e, 0x2f6b52, 0x2c4a78, 0xc78a2a, 0x6b3a5c];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
-/** A mesh builder that also takes free-form polygons, for ground cut by an avenue and buildings that are not boxes. */
-class CityBuilder extends MeshBuilder {
-  private p: number[] = []; private t: number[] = []; private c: number[] = []; private d: number[] = []; private i: number[] = [];
-  /** A flat convex polygon facing up, with its texture aligned to the world. */
-  flat(poly: Pt[], y: number, m: Paint, shade = 1) {
-    const n = this.p.length / 3, c = m.color ?? 0xffffff, k = m.scale || 4, pts = upward(poly);
-    for (const [x, z] of pts) {
-      this.p.push(x, y, z); this.t.push(x / k, -z / k); this.c.push(((c >> 16) & 255) * shade, ((c >> 8) & 255) * shade, (c & 255) * shade); this.d.push(layer(m.tex), (m.glow ?? 0) * 255, m.tint ?? 0);
-    }
-    for (let j = 2; j < pts.length; j++) this.i.push(n, n + j - 1, n + j);
-  }
-  /** Upright walls around a convex polygon, with a lid. `repeat` gives texture repeats per wall from its length and height. */
-  prism(poly: Pt[], y0: number, y1: number, m: Paint, lid: Paint | null = m, repeat = (w: number, h: number): [number, number] => [w / (m.scale || 4), h / (m.scale || 4)]) {
-    const pts = upward(poly);
-    pts.forEach(([x, z], j) => {
-      const [a, b] = pts[(j + 1) % pts.length], dx = a - x, dz = b - z, w = Math.hypot(dx, dz);
-      if (w > 0.01) this.quad([x, y0, z], [dx, 0, dz], [0, y1 - y0, 0], ...repeat(w, y1 - y0), m, 0.78 + 0.1 * (dx / w) - 0.08 * (dz / w));
-    });
-    if (lid) this.flat(poly, y1, lid);
-  }
-  override build(): THREE.BufferGeometry {
-    const g = super.build();
-    if (!this.i.length) return g;
-    const e = new THREE.BufferGeometry();
-    e.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); e.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
-    e.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.c), 3, true)); e.setAttribute('aData', new THREE.BufferAttribute(new Uint8Array(this.d), 3, false)); e.setIndex(this.i);
-    const all = mergeGeometries([g, e]); all.computeBoundingSphere();
-    return all;
-  }
-}
-/** Winds a polygon so that it faces up. */
-function upward(poly: Pt[]): Pt[] {
-  let a = 0; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; });
-  return a > 0 ? [...poly].reverse() : poly;
-}
-const ring = (x: number, z: number, r: number, n = 8): Pt[] => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
-/** Collision for a convex polygon, as a few boxes across its longer side. */
-function polyWalls(walls: Colliders, poly: Pt[], y1: number, step = 2) {
-  const xs = poly.map(p => p[0]), zs = poly.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), byX = x1 - x0 > z1 - z0;
-  const [lo, hi] = byX ? [x0, x1] : [z0, z1], n = Math.ceil((hi - lo) / step);
-  for (let i = 0; i < n; i++) {
-    const a = lo + ((hi - lo) * i) / n, b = lo + ((hi - lo) * (i + 1)) / n, s = byX ? clip(clip(poly, 1, 0, a), -1, 0, -b) : clip(clip(poly, 0, 1, a), 0, -1, -b);
-    if (s.length > 2) walls.add(Math.min(...s.map(p => p[0])), Math.min(...s.map(p => p[1])), Math.max(...s.map(p => p[0])), Math.max(...s.map(p => p[1])), 0, y1);
-  }
+/** How close a block has to be, in metres, for its small things to be drawn in full. */
+const NEAR = 40;
+/** Remembers where a mesh stands and from how far away it should be seen. */
+const show = (m: THREE.Mesh, at: Strip, range: [number, number] = [0, Infinity]) => { m.userData.seen = { at, range }; };
+/** Hides the blocks that are lost in the fog, and picks how finely the rest are drawn. */
+export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: number) {
+  for (const m of city.children) if (m.userData.seen) { const { at, range } = m.userData.seen as { at: Strip; range: [number, number] }, d = Math.hypot(Math.max(at.x0 - eye.x, 0, eye.x - at.x1), Math.max(at.z0 - eye.z, 0, eye.z - at.z1)); m.visible = d < far && d >= range[0] && d < range[1]; }
 }
 
 /** Paint tints that let the shader cut a surface away over the building the player is in: the ground beneath it, and the roof over its stairs. */
@@ -74,7 +42,7 @@ export function shopLayout(l: Lot) {
 }
 
 export function buildCity(city: City, material: THREE.Material, walls: Colliders, glass: Glass): THREE.Group {
-  const group = new THREE.Group(), rng = new Rng(city.seed + 77);
+  const group = new THREE.Group();
   const mesh = (b: MeshBuilder) => { const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[NX] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[NZ] + ROAD_HALF;
 
@@ -122,6 +90,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
   mesh(ground).frustumCulled = false;
 
+  /** Is there open space beside this building, rather than a neighbour? */
+  const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
+  const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   // One mesh per block, so off-screen blocks cost nothing.
   for (const b of city.blocks) {
@@ -135,85 +106,25 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
-    for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, rng, glass);
+    for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
     for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, FACADE[kind][w.style], TINTS[kind], walls);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
     if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls); }
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
-    for (const p of city.props) if (within(p, b) || (pier && within(p, pier))) {
-      const { x, z, s } = p, y = CURB;
-      if (p.kind === 'lamp') {
-        const d: Paint = { tex: 'white', color: 0x3c4044 };
-        m.box(x - 0.08, y, z - 0.08, x + 0.08, 5, z + 0.08, d); m.box(x - 0.3, 5, z - 0.3, x + 0.3, 5.25, z + 0.3, { tex: 'white', color: 0xffe2a8, glow: 1 });
-        walls.add(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0, 5);
-      } else if (p.kind === 'tree') {
-        m.box(x - 0.15 * s, y, z - 0.15 * s, x + 0.15 * s, 2.4 * s, z + 0.15 * s, { tex: 'wood', color: 0x8a7a6a });
-        m.box(x - 1.3 * s, 2 * s, z - 1.3 * s, x + 1.3 * s, 3.8 * s, z + 1.3 * s, { tex: 'leaves', scale: 2 }); m.box(x - 0.8 * s, 3.8 * s, z - 0.8 * s, x + 0.8 * s, 4.9 * s, z + 0.8 * s, { tex: 'leaves', scale: 2 });
-        walls.add(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0, 3);
-      } else if (p.kind === 'bin') { m.box(x - 0.3, y, z - 0.3, x + 0.3, 1.05, z + 0.3, { tex: 'metal', color: 0x7d8c7c }); walls.add(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0, 1.05); }
-      else if (p.kind === 'crate') { m.box(x - 0.6 * s, y, z - 0.6 * s, x + 0.6 * s, 1.2 * s, z + 0.6 * s, { tex: 'crate' }); walls.add(x - 0.6 * s, z - 0.6 * s, x + 0.6 * s, z + 0.6 * s, 0, 1.2 * s); }
-      else if (p.kind === 'bench') m.box(x - 0.9, 0.45, z - 0.25, x + 0.9, 0.6, z + 0.25, { tex: 'wood' });
-      else if (p.kind === 'hydrant') m.box(x - 0.16, y, z - 0.16, x + 0.16, 0.85, z + 0.16, { tex: 'white', color: 0xb8402c });
-      else streetProp(m, p, walls);
+    show(mesh(m), b);
+    // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
+    const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
+    for (const lite of [false, true]) {
+      const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
+      for (const l of lots) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
+      if (d.triangles) show(mesh(d), b, lite ? [NEAR, Infinity] : [0, NEAR]);
     }
-    mesh(m);
   }
 
   group.add(signs(city), lampPools(city), train(city, material));
   return group;
-}
-
-const flatPaint = (color: number, glow = 0): Paint => ({ tex: 'white', color, glow });
-const FACE = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
-/** Boxes in a prop's own frame: u to the right seen from its front, v away from the front. */
-function framed(m: MeshBuilder, x: number, z: number, face: 0 | 1 | 2 | 3, y0 = CURB) {
-  const [nx, nz] = FACE[face], rx = nz, rz = -nx;
-  return (u0: number, a: number, v0: number, u1: number, b: number, v1: number, side: Paint, top: Paint = side) => {
-    const ax = x + rx * u0 - nx * v0, az = z + rz * u0 - nz * v0, bx = x + rx * u1 - nx * v1, bz = z + rz * u1 - nz * v1;
-    m.box(Math.min(ax, bx), y0 + a, Math.min(az, bz), Math.max(ax, bx), y0 + b, Math.max(az, bz), side, top);
-    return [ax, az, bx, bz] as const;
-  };
-}
-const pickBy = <T,>(a: readonly T[], t = 0): T => a[Math.min(a.length - 1, Math.floor(t * a.length))];
-
-function streetProp(m: MeshBuilder, p: Prop, walls: Colliders) {
-  const { x, z } = p, face = p.face ?? 0, f = framed(m, x, z, face), wall = (u: number, v: number, h: number) => { const w = face < 2 ? u : v, d = face < 2 ? v : u; walls.add(x - w, z - d, x + w, z + d, 0, h); };
-  switch (p.kind) {
-    case 'payphone': {
-      const shell = pickBy([0x2f4c78, 0x3a3d42, 0x7a2c2c], p.tint);
-      f(-0.06, 0, 0.1, 0.06, 0.75, 0.25, flatPaint(0x55585c)); f(-0.42, 0.75, 0.2, 0.42, 1.95, 0.32, flatPaint(shell)); f(-0.42, 0.75, -0.25, -0.36, 1.95, 0.2, flatPaint(shell)); f(0.36, 0.75, -0.25, 0.42, 1.95, 0.2, flatPaint(shell));
-      f(-0.46, 1.95, -0.3, 0.46, 2.2, 0.34, flatPaint(0xe8e4d0, 0.9), flatPaint(shell)); f(-0.24, 0.95, 0.04, 0.24, 1.7, 0.2, flatPaint(0xb8bcc0)); f(-0.2, 1.05, -0.05, -0.1, 1.55, 0.04, flatPaint(0x18181a)); f(0, 1.2, 0.02, 0.16, 1.4, 0.04, flatPaint(0x303438));
-      wall(0.44, 0.32, 2.2); break;
-    }
-    case 'news': { const c = pickBy([0xb83a2a, 0x2a5a9a, 0xd0a020, 0x2f7a4a], p.tint); f(-0.05, 0, -0.05, 0.05, 0.35, 0.05, flatPaint(0x44474a)); f(-0.26, 0.35, -0.22, 0.26, 1.15, 0.22, flatPaint(c)); f(-0.2, 0.7, -0.24, 0.2, 1.05, -0.22, flatPaint(0xd8d4c4)); wall(0.26, 0.22, 1.15); break; }
-    case 'mailbox': f(-0.28, 0.2, -0.28, 0.28, 1.1, 0.28, flatPaint(0x27467a)); f(-0.22, 1.1, -0.22, 0.22, 1.3, 0.22, flatPaint(0x31558f)); f(-0.2, 0.95, -0.3, 0.2, 1.02, -0.28, flatPaint(0x10182a)); wall(0.28, 0.28, 1.3); break;
-    case 'dumpster': { const c = pickBy([0x3f6a4a, 0x3a5a7c, 0x7a5a34], p.tint); f(-1, 0.12, -0.6, 1, 1.25, 0.6, { tex: 'metal', color: c, scale: 1.5 }); f(-1.05, 1.25, -0.65, 1.05, 1.36, 0.65, flatPaint(0x2a2c2c)); wall(1, 0.6, 1.36); break; }
-    case 'barrel': f(-0.3, 0, -0.3, 0.3, 0.95, 0.3, { tex: 'metal', color: pickBy([0x9a4a30, 0x4a6a88, 0x8a8a7a], p.tint) }, flatPaint(0x4a4a48)); wall(0.3, 0.3, 0.95); break;
-    case 'cone': f(-0.2, 0, -0.2, 0.2, 0.05, 0.2, flatPaint(0x2a2a2a)); f(-0.13, 0.05, -0.13, 0.13, 0.3, 0.13, flatPaint(0xe06a24)); f(-0.09, 0.3, -0.09, 0.09, 0.45, 0.09, flatPaint(0xf0ece0)); f(-0.05, 0.45, -0.05, 0.05, 0.65, 0.05, flatPaint(0xe06a24)); break;
-    case 'pallet': for (let i = 0; i < 1 + Math.floor((p.tint ?? 0) * 5); i++) f(-0.6, i * 0.15, -0.5, 0.6, i * 0.15 + 0.12, 0.5, { tex: 'wood', scale: 1.2 }); wall(0.6, 0.5, 0.15 * (1 + Math.floor((p.tint ?? 0) * 5))); break;
-    case 'busstop': {
-      const post = flatPaint(0x4a5056), glass = flatPaint(0x8fa4a8);
-      f(-1.7, 2.3, -0.75, 1.7, 2.42, 0.5, post); for (const u of [-1.65, 1.55]) f(u, 0, 0.35, u + 0.1, 2.3, 0.45, post); f(-1.55, 0.5, 0.38, 0.5, 2.1, 0.42, glass); f(0.55, 0.3, 0.3, 1.5, 2.15, 0.44, flatPaint(pickBy([0xd06a90, 0x50a0b0, 0xd8a040], p.tint), 0.95)); f(-1.4, 0.4, 0.02, 0.4, 0.48, 0.34, { tex: 'wood' });
-      wall(1.65, 0.45, 2.3); break;
-    }
-    case 'container': for (let i = 0; i < p.s; i++) f(-3.05, i * 2.6, -1.22, 3.05, i * 2.6 + 2.55, 1.22, { tex: 'metal', scale: 2.4, color: pickBy([0xb8523a, 0x3f6f94, 0x4f8060, 0xc89a40, 0x9a9a94], ((p.tint ?? 0) + i * 0.37) % 1) }); wall(3.05, 1.22, p.s * 2.6); break;
-    case 'bollard': f(-0.2, 0, -0.2, 0.2, 0.5, 0.2, flatPaint(0x2c2e30)); f(-0.28, 0.5, -0.28, 0.28, 0.62, 0.28, flatPaint(0x3a3c3e)); wall(0.25, 0.25, 0.62); break;
-  }
-}
-
-/** Pier decks and moored boats beside a quay block. */
-function quay(m: CityBuilder, city: City, b: Block) {
-  const p = city.dock.piers.find(q => q.block === b.id), { side } = city.dock, on = side < 2;
-  if (!p) return;
-  m.quad([p.x0, CURB, p.z1], [p.x1 - p.x0, 0, 0], [0, 0, p.z0 - p.z1], (p.x1 - p.x0) / 2.5, (p.z1 - p.z0) / 2.5, { tex: 'wood', color: 0xb8a890 });
-  const t = on ? (p.x0 + p.x1) / 2 : (p.z0 + p.z1) / 2, out = on ? p.z1 - p.z0 : p.x1 - p.x0, R = (t0: number, q0: number, t1: number, q1: number) => shoreRect(city, side, t0, DOCK_DEPTH + q0, t1, DOCK_DEPTH + q1);
-  const box = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, paint: Paint) => { const s = R(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, paint); };
-  for (let q = 4; q < out; q += 7) for (const e of [-3.3, 2.9]) box(t + e, q, t + e + 0.4, q + 0.4, -1.6, 0.1, { tex: 'wood', color: 0x70604c });
-  // A trawler on one side and a small launch on the other.
-  box(t + 4.6, 6, t + 8.4, 19, -1.7, 0.1, flatPaint(0x7a2f28)); box(t + 4.5, 5.8, t + 8.5, 19.2, 0.1, 0.35, flatPaint(0xe0d8c4)); box(t + 5.3, 8, t + 7.7, 12, 0.35, 2.6, flatPaint(0xe8e4d8)); box(t + 5.2, 7.9, t + 7.8, 12.1, 1.5, 2.1, flatPaint(0x2a3a44, 0.5)); box(t + 6.4, 14, t + 6.6, 14.2, 0.3, 6.5, { tex: 'wood' });
-  box(t - 7, 12, t - 4.8, 18, -1.7, -0.5, flatPaint(0xd8d4c8)); box(t - 6.6, 14, t - 5.2, 16, -0.5, 0.4, flatPaint(0x2f4c78));
 }
 
 function flatiron(m: CityBuilder, w: Wedge, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders) {
@@ -226,70 +137,7 @@ function flatiron(m: CityBuilder, w: Wedge, [plain, win]: [Layer, Layer], tints:
   polyWalls(walls, w.poly, H);
 }
 
-function landmark(m: CityBuilder, l: Landmark, city: City, walls: Colliders) {
-  const { x, z, y } = l, stone: Paint = { tex: 'panel', color: 0xe0d4b8, scale: 4 }, dark = flatPaint(0x35383c), red = flatPaint(0xff3a28, 1);
-  const tower = (r: number, a: number, b: number, side: Paint, top: Paint = side) => m.box(x - r, y + a, z - r, x + r, y + b, z + r, side, top);
-  const solid = (a: number, b: number, h: number) => walls.add(x - a, z - b, x + a, z + b, 0, y + h);
-  switch (l.kind) {
-    case 'clocktower': {
-      tower(4.4, 0, 1, stone); tower(3.4, 1, 24, { tex: 'brick', color: 0xc89878, scale: 4 }); tower(3.8, 24, 25, stone); tower(3.2, 25, 30, stone); tower(3.7, 30, 30.8, stone);
-      for (let i = 0; i < 5; i++) tower(3 - i * 0.6, 30.8 + i * 1.6, 32.4 + i * 1.6, { tex: 'metal', color: 0x5a8a78, scale: 2 }); tower(0.12, 38.8, 42, dark);
-      for (const face of [0, 1, 2, 3] as const) {
-        const f = framed(m, x, z, face, y); f(-2, 25.5, -3.25, 2, 29.5, -3.2, flatPaint(0xf4ecd0, 1)); f(-0.12, 27.4, -3.3, 0.12, 29.1, -3.25, dark); f(0, 27.4, -3.3, 1.2, 27.6, -3.25, dark);
-        f(-0.5, 8, -3.45, 0.5, 11, -3.4, flatPaint(0xffd890, 0.6)); f(-0.5, 16, -3.45, 0.5, 19, -3.4, flatPaint(0xffd890, 0.6));
-      }
-      solid(4.4, 4.4, 31); break;
-    }
-    case 'church': {
-      const slate: Paint = { tex: 'roof', color: 0x9aa0b0, scale: 3 }, wallP: Paint = { tex: 'brick', color: 0xb8b0a0, scale: 4 };
-      m.box(x - 5, y, z - 6, x + 5, y + 9, z + 12, wallP); for (let i = 0; i < 5; i++) m.box(x - 5.3 + i, y + 9 + i, z - 6.2, x + 5.3 - i, y + 10 + i, z + 12.2, slate);
-      m.box(x - 9, y, z + 3, x + 9, y + 7, z + 8, wallP, slate);
-      m.box(x - 2.8, y, z - 11, x + 2.8, y + 19, z - 5.5, wallP); for (let i = 0; i < 7; i++) m.box(x - 2.6 + i * 0.36, y + 19 + i * 1.7, z - 10.8 + i * 0.36, x + 2.6 - i * 0.36, y + 20.7 + i * 1.7, z - 5.7 - i * 0.36, slate);
-      m.box(x - 0.1, y + 30.9, z - 8.35, x + 0.1, y + 34, z - 8.15, dark); m.box(x - 0.7, y + 32.6, z - 8.35, x + 0.7, y + 32.8, z - 8.15, dark);
-      m.box(x - 1.1, y, z - 11.1, x + 1.1, y + 3, z - 11, { tex: 'door' }); m.box(x - 1.3, y + 10, z - 11.1, x + 1.3, y + 12.6, z - 11, flatPaint(0x70a0d8, 0.8));
-      for (let k = -4; k < 12; k += 3.2) if (k < 1 || k > 8) for (const s of [-1, 1]) m.box(x + s * 5.05 - 0.05, y + 2.5, z + k, x + s * 5.05 + 0.05, y + 6.8, z + k + 1.1, flatPaint([0xd08050, 0x6090c8, 0xc8b050][Math.abs(Math.round(k)) % 3], 0.8));
-      walls.add(x - 5, z - 6, x + 5, z + 12, 0, 14); walls.add(x - 9, z + 3, x + 9, z + 8, 0, 7); walls.add(x - 2.8, z - 11, x + 2.8, z - 5.5, 0, 30); break;
-    }
-    case 'obelisk': {
-      m.prism(ring(x, z, 11, 12), y, y + 0.04, { tex: 'paving', scale: 3 }); m.prism(ring(x, z, 6.5, 12), y, y + 0.55, stone, { tex: 'water', scale: 4, color: 0xa0d0e0 });
-      tower(2.4, 0, 1.6, stone); tower(1.7, 1.6, 3.2, stone); for (let i = 0; i < 6; i++) tower(1.15 - i * 0.1, 3.2 + i * 3, 6.2 + i * 3, { tex: 'white', color: 0xc8c0ac }); tower(0.3, 21.2, 22.2, flatPaint(0xe0b850, 0.6));
-      polyWalls(walls, ring(x, z, 6.5, 12), 0.7, 2.7); solid(2.4, 2.4, 22); break;
-    }
-    case 'gasholder': {
-      const tank = ring(x, z, 9.5, 14); m.prism(tank, y, y + 13, { tex: 'metal', color: 0x8aa09a, scale: 5 }, { tex: 'metal', color: 0x708880, scale: 5 }); polyWalls(walls, tank, 13, 3.2);
-      for (const [a, b] of ring(x, z, 10.6, 14)) m.box(a - 0.2, y, b - 0.2, a + 0.2, y + 20, b + 0.2, flatPaint(0x6a3a30));
-      for (const h of [7, 13.4, 19.6]) m.prism(ring(x, z, 10.8, 14), y + h, y + h + 0.4, flatPaint(0x7a4438), null);
-      polyWalls(walls, ring(x, z, 10.8, 14), 13, 3.6); break;
-    }
-    case 'powerplant': {
-      m.box(x - 11, y, z - 2, x + 11, y + 12, z + 9, { tex: 'brickWin', color: 0xa87058, scale: 4 }, { tex: 'roof' }); walls.add(x - 11, z - 2, x + 11, z + 9, 0, 12);
-      for (const s of [-6, 6]) for (let i = 0; i < 6; i++) m.prism(ring(x + s, z - 6, 2.4 - i * 0.16), y + i * 6, y + i * 6 + 6, i % 2 && i > 2 ? { tex: 'panel', color: 0xc05040, scale: 4 } : { tex: 'panel', color: 0xd0c8bc, scale: 4 }, i === 5 ? flatPaint(0x181818) : { tex: 'panel' });
-      for (const s of [-6, 6]) { walls.add(x + s - 2.3, z - 8.3, x + s + 2.3, z - 3.7, 0, 36); m.box(x + s - 0.25, y + 36, z - 7.6, x + s + 0.25, y + 36.5, z - 7.1, red); }
-      break;
-    }
-    case 'lighthouse': {
-      for (let i = 0; i < 5; i++) m.prism(ring(x, z, 1.9 - i * 0.16), y + i * 2.6, y + i * 2.6 + 2.6, flatPaint(i % 2 ? 0xb83c30 : 0xe8e4d8)); m.prism(ring(x, z, 1.7), y + 13, y + 13.3, dark); m.prism(ring(x, z, 0.8), y + 13.3, y + 14.9, flatPaint(0xfff0b0, 1)); m.prism(ring(x, z, 1.1), y + 14.9, y + 15.5, flatPaint(0xb83c30));
-      solid(1.7, 1.7, 13); break;
-    }
-    case 'mast': for (let i = 0; i < 5; i++) { const w = 0.9 - i * 0.16; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.box(x + a * w - 0.09, y + i * 4.4, z + b * w - 0.09, x + a * w + 0.09, y + i * 4.4 + 4.4, z + b * w + 0.09, flatPaint(i % 2 ? 0xe0dcd0 : 0xc0402c)); tower(w + 0.1, i * 4.4 + 4.2, i * 4.4 + 4.4, dark); } tower(0.07, 22, 27, dark); tower(0.3, 26.6, 27.2, red); tower(0.35, 13, 13.6, red); break;
-    case 'crane': {
-      const { side } = city.dock, f = framed(m, x, z, side, y), leg: Paint = flatPaint(0xc88a28), D = 5.6;
-      for (const u of [-4.2, 3.6]) for (const v of [-D, 2.6]) { const [a, b, c, d] = f(u, 0, v, u + 0.6, 14, v + 0.6, leg); walls.add(a, b, c, d, 0, 14); }
-      for (const v of [-D, 2.6]) f(-4.2, 8, v, 4.2, 8.5, v + 0.5, leg); for (const u of [-4.2, 3.6]) f(u, 12, -D, u + 0.6, 12.6, 3.2, leg);
-      f(-4.4, 14, -D - 0.2, 4.4, 14.8, 3.4, leg); f(-0.8, 14.8, -26, 0.8, 15.9, 9, { tex: 'metal', color: 0xe0a040, scale: 2 }); f(-1.4, 14.8, 3, 1.4, 17.6, 7.4, flatPaint(0x8a8c88)); f(-0.3, 15.9, -4, 0.3, 23, -3.4, leg); f(-1, 13, -15.4, 1, 14.8, -13.4, flatPaint(0x3a4a54, 0.4)); f(-0.05, 5, -14.4, 0.05, 13, -14.3, dark); f(-0.25, 25.6, -26.3, 0.25, 26.1, -25.8, red); break;
-    }
-  }
-}
-
-const AD_FRAME: Paint = { tex: 'white', color: 0x34373a };
-function billboard(m: MeshBuilder, a: Billboard, walls: Colliders) {
-  const f = framed(m, a.x, a.z, a.face, 0), W = a.w / 2, onRoof = a.y > 5.5 || a.h < 5, foot = onRoof ? a.y - 1.1 : 0;
-  f(-W - 0.15, a.y - 0.15, 0.02, W + 0.15, a.y + a.h + 0.15, 0.25, AD_FRAME, AD_FRAME);
-  for (const u of [-W * 0.7, W * 0.7]) { const [x0, z0, x1, z1] = f(u - 0.14, foot, 0.25, u + 0.14, a.y + a.h, 0.55, AD_FRAME); if (!onRoof) walls.add(x0, z0, x1, z1, 0, a.y + a.h); }
-  f(-W, a.y - 0.75, -0.9, W, a.y - 0.65, 0, { tex: 'metal', color: 0x6a6c6e }); for (const u of [-W * 0.6, 0, W * 0.6]) f(u - 0.2, a.y - 0.65, -0.9, u + 0.2, a.y - 0.47, -0.6, flatPaint(0xfff0c8, 1));
-}
-
-const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'metal', color: 0x5a7a70, scale: 3 };
+const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
 /** Boxes along the line: q runs with the track, p across it from the centre. */
 function railBox(m: MeshBuilder, r: Rail) {
   return (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, side: Paint, top: Paint = side): Strip => {
@@ -305,11 +153,12 @@ function track(m: MeshBuilder, r: Rail, q0: number, q1: number) {
 function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Colliders) {
   const b = railBox(m, r), P = ROAD_HALF + 0.45;
   track(m, r, q0, q1); { const s = r.axis === 'z' ? { x0: r.at - 2.7, x1: r.at + 2.7, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: r.at - 2.7, z1: r.at + 2.7 }; walls.add(s.x0, s.z0, s.x1, s.z1, DECK - 0.5, DECK); }
-  const rows = new Set<number>();
+  const rows = new Set<number>(), brace = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false);
   for (const c of r.columns) {
     const q = r.axis === 'z' ? c.z : c.x, p = (r.axis === 'z' ? c.x : c.z) - r.at;
     if (q < q0 || q >= q1) continue;
     const s = b(p - 0.2, 0, q - 0.2, p + 0.2, DECK - 1, q + 0.2, STEEL); walls.add(s.x0, s.z0, s.x1, s.z1, 0, DECK); rows.add(q);
+    b(p - 0.32, 0, q - 0.32, p + 0.32, 0.3, q + 0.32, STEEL); b(p - 0.3, DECK - 1.25, q - 0.3, p + 0.3, DECK - 1, q + 0.3, STEEL); const X = (u: number, v: number): [number, number] => (r.axis === 'z' ? [r.at + u, v] : [v, r.at + u]), i = Math.sign(-p) * 1.3; for (const [du, dv] of [[i, 0], [0, 1.3], [0, -1.3]]) { const [x0, z0] = X(p, q), [x1, z1] = X(p + du, q + dv); brace.tube(x0, DECK - 2.4, z0, x1, DECK - 0.95, z1, 0.09, STEEL, 0.09, 4); }
   }
   for (const q of rows) b(-P - 0.2, DECK - 1, q - 0.25, P + 0.2, DECK - 0.5, q + 0.25, STEEL);
   if (r.station < q0 || r.station >= q1) return;
@@ -334,13 +183,18 @@ function railEnds(m: MeshBuilder, r: Rail, [lo, hi]: [number, number]) {
 
 /** One train that runs back and forth and stops at the station. It moves itself just before it is drawn. */
 function train(city: City, material: THREE.Material): THREE.Mesh {
-  const m = new MeshBuilder(), r = city.rail, [lo, hi] = axisEnds(city), CARS = 4, body: Paint = { tex: 'metal', color: 0xc8ccd0, scale: 3 }, L = CARS * TRAIN_LEN;
+  const m = new MeshBuilder(), r = city.rail, [lo, hi] = axisEnds(city), CARS = 4, body: Paint = { tex: 'steel', color: 0xd0d4d8, scale: 3 }, L = CARS * TRAIN_LEN;
   for (let i = 0; i < CARS; i++) {
-    const z = -L / 2 + i * TRAIN_LEN, e = z + TRAIN_LEN - 0.5;
-    m.box(-1.35, 0.7, z, 1.35, 1.7, e, body); m.box(-1.35, 1.7, z, 1.35, 2.6, e, flatPaint(0x3a4650)); m.box(-1.35, 2.6, z, 1.35, 3.5, e, body, flatPaint(0x8a8e92)); m.box(-1.38, 1.35, z, 1.38, 1.5, e, flatPaint(0xb83a2a)); m.box(-1.1, 0.12, z + 1, 1.1, 0.7, e - 1, flatPaint(0x202224));
-    for (let k = 0; k < 5; k++) m.box(-1.38, 1.75, z + 0.9 + k * 2.45, 1.38, 2.5, z + 2.4 + k * 2.45, flatPaint(0xffe6a8, 0.95));
+    const z = -L / 2 + i * TRAIN_LEN, D = TRAIN_LEN - 0.5, dark = flatPaint(0x202224), a = new Shape(m, 0, 0, z, 1, 0, 0, 1, 0, false, false), lit = flatPaint(0xffe6a8, 0.95), rim = flatPaint(0x9a9ea2);
+    a.box(-1.35, 0.7, 0, 1.35, 2.95, D, body); for (const s of [-1, 1]) { // the roof curves in from both sides
+      const P = [[1.35, 2.95], [1.22, 3.25], [0.85, 3.46], [0, 3.55]]; for (let k = 1; k < 4; k++) { const [p, q] = P[k - 1], [r, t] = P[k], A = [[s * p, q, s > 0 ? D : 0], [s * p, q, s > 0 ? 0 : D], [s * r, t, s > 0 ? 0 : D], [s * r, t, s > 0 ? D : 0]]; a.quad(A[0], A[1], A[2], A[3], rim); }
+      const f = s > 0 ? a.at(1.35, 0, D, Math.PI / 2) : a.at(-1.35, 0, 0, -Math.PI / 2); f.box(0.02, 1.32, 0, D - 0.02, 1.5, 0.02, flatPaint(0xb83a2a)); for (const u of [2.6, 6.45, 10.3]) { f.face(u - 0.7, 0.85, u + 0.7, 2.75, 0.025, rim); for (const e of [-0.64, 0.03]) { f.face(u + e, 0.88, u + e + 0.61, 2.7, 0.04, body); f.face(u + e + 0.1, 1.65, u + e + 0.51, 2.5, 0.05, lit); } }
+      for (const [u, w] of [[0.35, 1.3], [3.55, 1.95], [7.4, 1.95], [11.25, 1.3]]) { f.face(u, 1.65, u + w, 2.55, 0.02, dark); f.face(u + 0.07, 1.72, u + w - 0.07, 2.48, 0.03, lit); }
+    }
+    for (const e of [a.at(0, 0, D), a.at(0, 0, 0, Math.PI)]) { e.quad([-1.35, 2.95, 0], [1.35, 2.95, 0], [0.85, 3.46, 0], [-0.85, 3.46, 0], rim); e.quad([-0.85, 3.46, 0], [0.85, 3.46, 0], [0, 3.55, 0], [0, 3.55, 0], rim); e.face(-1.1, 1.7, -0.45, 2.6, 0.02, dark); e.face(0.45, 1.7, 1.1, 2.6, 0.02, dark); e.face(-0.36, 0.8, 0.36, 2.7, 0.02, rim); e.face(-0.24, 1.75, 0.24, 2.55, 0.03, dark); e.box(-0.15, 0.55, 0, 0.15, 0.75, 0.25, dark); }
+    for (const c of [2.2, D - 2.2]) { a.box(-1.0, 0.3, c - 1.1, 1.0, 0.62, c + 1.1, dark); for (const w of [-0.75, 0.75]) for (const s of [-1, 1]) a.tube(s * 0.7, 0.42, c + w, s * 0.95, 0.42, c + w, 0.32, rim, 0.32, 10, true); } a.box(-1.05, 0.35, 4.6, 1.05, 0.7, D - 4.6, dark); for (const q of [3.4, D - 3.4]) a.block(-0.7, 3.42, q - 0.9, 0.7, 3.72, q + 0.9, rim, undefined, 0.05);
   }
-  for (const z of [-L / 2 - 0.04, L / 2 - 0.5]) for (const x of [-0.95, 0.65]) m.box(x, 0.95, z, x + 0.3, 1.2, z + 0.06, flatPaint(0xfff4d0, 1));
+  for (const e of [1, -1]) { const f = new Shape(m, 0, 0, (e * L) / 2 - (e > 0 ? 0.5 : 0), e, 0, 0, e, 0, false, false); for (const x of [-0.95, 0.95]) disc(f, x, 1.12, 0.05, 0.16, 0, 0.09, flatPaint(0xfff4d0, 1), 9); f.face(-0.5, 2.72, 0.5, 2.92, 0.03, flatPaint(0xffb040, 1)); }
   const mesh = new THREE.Mesh(m.build(), material), turn = new THREE.Matrix4().makeRotationY(r.axis === 'z' ? 0 : Math.PI / 2);
   mesh.matrixAutoUpdate = false; mesh.matrixWorldAutoUpdate = false; mesh.frustumCulled = false; mesh.name = 'train';
   const V = 15, BRAKE = 50, WAIT = 7, slow = (2 * BRAKE) / V, before = r.station - lo + 150, after = hi + 150 - r.station;
@@ -360,8 +214,9 @@ function train(city: City, material: THREE.Material): THREE.Mesh {
   return mesh;
 }
 
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, rng: Rng, glass: Glass) {
-  const f = lotFrame(l), color = tints[Math.floor(l.tint * tints.length)], G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
+const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean]) {
+  const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
   const S = (a: readonly number[], k: number): [number, number, number] => [a[0] * k, a[1] * k, a[2] * k];
@@ -373,22 +228,13 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     m.quad(P(0, G, 0), S(R, f.w), up(H - G), bays, l.floors - 1, upper, shade);
     m.quad(P(f.w, G, f.d), S(R, -f.w), up(H - G), bays, l.floors - 1, upper, shade * 0.85);
   }
-  m.quad(P(0, 0, f.d), S(N, -f.d), up(H), sideBays, H / FLOOR, base, 0.74);
-  m.quad(P(f.w, 0, 0), S(N, f.d), up(H), sideBays, H / FLOOR, base, 0.84);
+  // A side wall has windows where it looks out over a street or a yard.
+  for (const [i, p, e, k] of [[0, P(0, 0, f.d), S(N, -f.d), 0.74], [1, P(f.w, 0, 0), S(N, f.d), 0.84]] as const) {
+    if (!open[i] || l.floors < 2) { m.quad(p, e, up(H), sideBays, H / FLOOR, base, k); continue; }
+    m.quad(p, e, up(G), sideBays, 1, base, k); m.quad([p[0], G, p[2]], e, up(H - G), sideBays, l.floors - 1, upper, k);
+  }
   m.quad(P(f.w, 0, f.d), S(R, -f.w), up(G), bays, 1, base, 0.7);
   m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
-  if (rng.chance(0.6)) { const [cx, cz] = f.at(f.w * rng.range(0.4, 0.7), f.d * 0.38), s = rng.range(0.9, 1.4); m.box(cx - s, H, cz - s, cx + s, H + s * 1.4, cz + s, { tex: 'metal', scale: 2 }); }
-
-  // Roof tanks and fire escapes on the older blocks.
-  if (rng.chance(l.floors > 2 && l.floors < 8 ? 0.22 : 0.05)) {
-    const [cx, cz] = f.at(f.w * 0.72, f.d * 0.74), timber: Paint = { tex: 'wood', color: 0xa08868, scale: 2 };
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.box(cx + i - 0.1, H, cz + j - 0.1, cx + i + 0.1, H + 2, cz + j + 0.1, flatPaint(0x3a3432));
-    m.prism(ring(cx, cz, 1.6), H + 2, H + 4.6, timber); m.box(cx - 0.9, H + 4.6, cz - 0.9, cx + 0.9, H + 5.1, cz + 0.9, flatPaint(0x4a4440));
-  }
-  if ((plain === 'brick' || plain === 'siding') && l.floors > 2 && l.floors < 7 && l.tint > 0.45) {
-    const iron = flatPaint(0x2e3032), u0 = f.w * 0.5 - 1.6, put = (a: number, y0: number, v0: number, b: number, y1: number, v1: number) => { const [x0, z0] = f.at(a, v0), [x1, z1] = f.at(b, v1); m.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), iron); };
-    for (let k = 1; k < l.floors; k++) { const h = G + (k - 1) * FLOOR + 0.55; put(u0, h, -1, u0 + 3.2, h + 0.08, -0.02); put(u0, h + 0.85, -1, u0 + 3.2, h + 0.93, -0.94); put(u0, h, -1, u0 + 0.06, h + 0.9, -0.94); put(u0 + 3.14, h, -1, u0 + 3.2, h + 0.9, -0.94); if (k > 1) put(u0 + (k % 2 ? 0.3 : 2.4), h - FLOOR, -0.6, u0 + (k % 2 ? 0.8 : 2.9), h, -0.52); }
-  }
 
   // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one.
   {

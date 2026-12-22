@@ -1,51 +1,96 @@
 import * as THREE from 'three';
-import { FURN, ITEMS, type FurnKind } from '../sim/data';
+import { FURN, type FurnKind, type Item } from '../sim/data';
 import type { Crate, Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
-import { MeshBuilder, type Paint } from './mesh';
+import { baked } from './baked';
+import { LOAD_W, flatPack, load } from './goods';
+import { MeshBuilder } from './mesh';
+import * as M from './models';
+import { Shape, type Baked } from './shape';
 
-export function furniture(m: MeshBuilder, kind: FurnKind, box: (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, side: Paint, top?: Paint) => void, state: { growing: number; done: number }, glow = 0.95) {
-  void m;
-  const { w, d, h } = FURN[kind], W = w / 2, D = d / 2, wood: Paint = { tex: 'wood', glow }, steel: Paint = { tex: 'metal', glow }, flat = (color: number, g = glow): Paint => ({ tex: 'white', color, glow: g });
+/** A steady stand-in for chance, so a machine looks the same every time its room is rebuilt. */
+const steady = (seed: number) => () => { seed = (Math.imul(seed, 48271) + 11) >>> 0; return (seed % 65536) / 65536; };
+
+const flatTools = new Map<string, Baked>();
+/** The same tool tipped over, so that it rests on a surface. */
+function lying(n: 'hammer' | 'crowbar' | 'flashlight'): Baked {
+  let t = flatTools.get(n);
+  if (!t) { const b = baked(n), v = b.v.slice(); let low = 0; for (let i = 0; i < v.length; i += 8) low = Math.min(low, v[i + 2]); for (let i = 0; i < v.length; i += 8) { const y = v[i + 1], z = v[i + 2], ny = v[i + 6], nz = v[i + 7]; v[i + 1] = z - low; v[i + 2] = -y; v[i + 6] = nz; v[i + 7] = -ny; } flatTools.set(n, (t = { n: b.n, v, i: b.i })); }
+  return t;
+}
+
+/**
+ * Furniture you buy and place. It stands with its back at z = 0 and its front toward you, w by d from FURN.
+ * `growing` is how far the current batch has got, and `done` how many finished batches wait to be collected.
+ */
+export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number }) {
+  const { w, d, h } = FURN[kind], { growing, done } = state, rnd = steady(kind.length * 977 + kind.charCodeAt(0)), wood = a.tex('grain', 0xc09468, 1), steel = a.tex('steel', 0xa8acb0, 1), dark = a.flat(0x26282c), chrome = a.flat(0xc4c8cc), on = growing > 0, lamp = a.flat(on ? 0x50ff70 : 0x803020, 1), c = w / 2;
+  /** Lamps and dials on a panel's face. */
+  const panel = (x: number, y: number, z: number, wide = 0.24) => { a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
+  /** A hand tool lying on its side. */
+  const lay = (n: 'hammer' | 'crowbar' | 'flashlight', x: number, y: number, z: number, turn: number) => a.at(x, y, z, turn).model(lying(n), 0, 0, 0, a.tex('kit'));
+  const bench = (y: number, top = wood) => { M.table(a, w, d, y, top, a.tex('steel', 0x5c6268, 1), true); a.box(0.06, 0.2, 0.08, w - 0.06, 0.23, d - 0.08, a.tex('steel', 0x80868c, 1)); };
   switch (kind) {
-    case 'planter':
-      box(-W, 0, -D, W, 0.4, D, wood, flat(0x3a2a1c));
-      if (state.growing || state.done) { const g = state.done ? 0.95 : 0.2 + 0.7 * state.growing; for (const u of [-0.36, 0, 0.36]) { box(u - 0.03, 0.4, -0.03, u + 0.03, 0.4 + g * 0.6, 0.03, flat(0x5a7a34)); box(u - 0.17 * g, 0.4 + g * 0.35, -0.2 * g, u + 0.17 * g, 0.4 + g, 0.2 * g, { tex: 'leaves', glow, color: state.done ? 0xe8ffc0 : 0xffffff }); } }
+    case 'planter': {
+      const plank = a.tex('grain', 0xb08458, 0.9), soil = a.flat(0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
+      for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, a.tex('grain', 0x906a44, 0.9)); a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
+      for (let i = 0; i < 5; i++) a.blob(0.15 + i * 0.22, 0.33, 0.2 + rnd() * 0.3, 0.1, 0.05, 0.12, soil, i, 0.2, 5, 3);
+      if (on || done) { const g = done ? 1 : 0.2 + 0.75 * growing; for (const x of [0.24, 0.6, 0.96]) { const z = d / 2 + (rnd() - 0.5) * 0.12, t = 0.35 + g * 0.85; a.tube(x, 0.33, z, x + 0.01, t, z, 0.012, a.flat(0x5a7a34), 0.005, 4); for (let i = 0, n = Math.round(6 + 16 * g); i < n; i++) { const q = i / n, y = 0.4 + (t - 0.42) * q; a.leaf(x, y, z, i * 2.4, (0.24 - q * 0.13) * g + 0.03, 0.09 * g + 0.02, 0.05, 0.07, a.flat(M.shade(0x6a9a44, 0.7 + rnd() * 0.5))); } if (g > 0.7) for (let i = 0; i < 4; i++) a.blob(x + (i % 2 ? 0.05 : -0.04) * (i ? 1 : 0), t - i * 0.12, z + (i % 3 - 1) * 0.04, 0.035, 0.07, 0.035, a.flat(done ? 0xb8c86a : 0x8aa850), i, 0.2, 5, 3); } }
       break;
-    case 'printer': case 'cutter': case 'laminator': {
-      const lid = { printer: 0xc8c4b4, cutter: 0x9aa0a8, laminator: 0xb0a4c0 }[kind];
-      box(-W, 0, -D, W, h * 0.68, D, steel); box(-W * 0.8, h * 0.68, -D * 0.8, W * 0.8, h, D * 0.5, flat(lid)); box(-0.1, h * 0.85, -D * 0.85, 0.1, h * 0.92, -D * 0.79, flat(state.growing ? 0x50ff70 : 0x803020, 1));
-      if (state.done) box(-0.25, h * 0.68, -D * 0.98, 0.25, h * 0.68 + 0.07 * state.done, -D * 0.82, flat(0x86b078)); break;
     }
-    case 'still': box(-W * 0.7, 0, -D * 0.7, W * 0.7, 0.35, D * 0.7, flat(state.growing ? 0xc05a2a : 0x3a3430)); box(-W * 0.8, 0.35, -D * 0.8, W * 0.8, 1.05, D * 0.8, flat(0xc07a48)); box(-0.12, 1.05, -0.12, 0.12, h, 0.12, flat(0xa86838)); box(0.12, h - 0.15, -0.05, W, h - 0.05, 0.05, flat(0xa86838)); box(W - 0.12, 0.3, -0.07, W, h - 0.15, 0.07, flat(0xa86838)); for (let i = 0; i < state.done; i++) box(-0.4 + i * 0.25, 0, -D, -0.2 + i * 0.25, 0.32, -D * 0.75, flat(0xe8e0b0)); break;
-    case 'burner': box(-W, 0, -D, W, h, D, flat(0xc8c0a8)); for (let i = 0; i < 5; i++) { box(-W * 0.75, 0.3 + i * 0.17, -D - 0.02, W * 0.75, 0.36 + i * 0.17, -D, flat(0x4a4840)); box(W * 0.5, 0.37 + i * 0.17, -D - 0.02, W * 0.65, 0.4 + i * 0.17, -D, flat(state.growing ? 0xffb030 : 0x40a050, 1)); } break;
+    case 'printer': case 'laminator': case 'cutter': {
+      const t = h * 0.66, col = { printer: 0xc8c4b4, cutter: 0x8a96a0, laminator: 0xb0a4c0 }[kind], p = a.flat(col); a.block(0, 0.05, 0, w, t, d, steel, steel, 0.015); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.06, dark); M.cupboard(a, 0.03, 0.1, c - 0.01, t - 0.05, d, a.tex('steel', 0x989ca0, 1), true); M.cupboard(a, c + 0.01, 0.1, w - 0.03, t - 0.05, d, a.tex('steel', 0x989ca0, 1), true, true);
+      if (kind === 'cutter') { a.block(0.04, t, 0.06, w - 0.04, t + 0.04, d - 0.04, chrome); for (const x of [0.08, w - 0.14]) a.block(x, t + 0.04, 0.2, x + 0.06, h, 0.3, p, p, 0.01); a.block(0.08, h - 0.1, 0.18, w - 0.08, h, 0.32, p, p, 0.015); const y = t + (on ? 0.045 : 0.12); a.box(0.14, y, 0.235, w - 0.14, h - 0.1, 0.255, chrome); a.tube(w - 0.06, h - 0.05, 0.25, w + 0.02, h + (on ? 0.02 : 0.22), d - 0.1, 0.016, dark, 0.022, 7, true); panel(0.12, h - 0.11, 0.33, 0.2); a.block(0.3, t + 0.04, 0.34, 0.66, t + 0.07, 0.6, a.flat(0xdce4d8), a.flat(0x86b078), 0.004); }
+      else { a.block(0.06, t, 0.05, w - 0.06, h - 0.05, d * 0.72, p, p, 0.025); for (const [y, z] of [[t + 0.06, 0.1], [t + 0.15, 0.16]]) a.tube(0.12, y, d * 0.72 + z * 0.4, w - 0.12, y, d * 0.72 + z * 0.4, 0.035, a.flat(kind === 'printer' ? 0x3a7a58 : 0xb8a060), 0.035, 9, true); a.quad([0.14, h - 0.03, 0.3], [w - 0.14, h - 0.03, 0.3], [w - 0.14, h + 0.1, 0.06], [0.14, h + 0.1, 0.06], a.flat(0xf0ece0)); a.box(0.13, h - 0.05, 0.06, w - 0.13, h - 0.02, 0.32, dark); a.quad([0.14, t + 0.03, d * 0.72 + 0.02], [0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.03, d * 0.72 + 0.02], chrome); panel(w - 0.36, h - 0.2, d * 0.72, 0.26); }
+      for (let i = 0; i < done; i++) a.block(0.2, t + 0.012 + i * 0.05, d - 0.2, w * 0.55, t + 0.055 + i * 0.05, d - 0.03, a.flat(0xe8ecdf), a.flat(kind === 'laminator' ? 0x90b0d8 : 0x86b078), 0.004); break;
+    }
+    case 'still': {
+      const cu = a.tex('steel', 0xe0925c, 0.8), pipe = a.flat(0xc07a48), x = 0.38, z = 0.4; a.lathe(x, z, [[0.3, 0], [0.3, 0.04], [0.27, 0.05], [0.27, 0.3], [0.31, 0.32], [0, 0.32]], a.flat(0x34302e), 10); a.face(0.24, 0.08, 0.52, 0.25, 0.672, a.flat(on ? 0xff7a28 : 0x141210, 1));
+      a.lathe(x, z, [[0.28, 0.32], [0.33, 0.38], [0.34, 0.82], [0.355, 0.83], [0.355, 0.86], [0.33, 0.87], [0.25, 1.02], [0.12, 1.1], [0.1, 1.28], [0.13, 1.36], [0.09, 1.46], [0, 1.5]], cu, 14); for (let i = 0; i < 8; i++) { const k = i * 0.785; a.tube(x + Math.cos(k) * 0.355, 0.845, z + Math.sin(k) * 0.355, x + Math.cos(k) * 0.37, 0.845, z + Math.sin(k) * 0.37, 0.014, pipe, 0.01, 5, true); }
+      M.disc(a, x, 0.62, z + 0.335, 0.06, 0, z + 0.35, a.flat(0xf0ece0), 9); a.tube(x, 0.62, z + 0.352, x + 0.03, 0.65, z + 0.352, 0.005, dark, 0.004, 3); a.tube(x + 0.08, 1.4, z, 0.72, 1.32, z, 0.03, pipe, 0.022, 7); a.tube(0.72, 1.32, z, 0.74, 0.98, z, 0.022, pipe, 0.02, 7); a.lathe(0.74, z, [[0.13, 0.28], [0.13, 1], [0.12, 1.01], [0, 1.0]], a.tex('grain', 0x9a7450, 0.6), 9); for (const y of [0.42, 0.86]) a.lathe(0.74, z, [[0.134, y], [0.134, y + 0.04]], a.flat(0x6a6e72), 9); a.box(0.63, 0, 0.29, 0.85, 0.28, 0.51, a.tex('brick', 0xffffff, 0.8)); a.tube(0.74, 0.34, z + 0.12, 0.74, 0.31, z + 0.21, 0.014, pipe, 0.014, 5);
+      for (let i = 0; i < done; i++) a.lathe(0.12 + i * 0.22, 0.8, [[0.075, 0], [0.08, 0.2], [0.03, 0.27], [0.032, 0.31], [0, 0.31]], [a.flat(0xe8e4c8), a.flat(0xe8e4c8), a.flat(0xb89858)], 9); break;
+    }
+    case 'burner': a.block(0, 0.03, 0, w, h, d, a.flat(0xc8c0a8), undefined, 0.02); a.box(0.03, 0, 0.03, w - 0.03, 0.03, d - 0.03, dark); for (let i = 0; i < 5; i++) { const y = 0.3 + i * 0.165; M.front(a, 0.05, y, w - 0.05, y + 0.14, d, 0.012, a.flat(0xd8d2bc)); a.face(0.08, y + 0.07, w - 0.08, y + 0.1, d + 0.015, a.flat(0x3a3832)); a.face(w - 0.17, y + 0.025, w - 0.13, y + 0.042, d + 0.015, a.flat(on ? 0xffb030 : 0x40a050, 1)); a.box(w - 0.11, y + 0.02, d + 0.01, w - 0.075, y + 0.045, d + 0.02, a.flat(0x8a8474)); if (on && i % 2 === 0) a.box(0.1, y + 0.07, d, w - 0.1, y + 0.08, d + 0.11, a.flat(0x2a2a2c), a.flat(0xc8b8f0)); } a.face(0.06, 0.08, w - 0.06, 0.26, d + 0.003, a.tex('grille', 0x9a9484)); for (let i = 0; i < done; i++) a.lathe(0.3, 0.3, [[0.07, h + i * 0.07], [0.07, h + 0.06 + i * 0.07], [0, h + 0.062 + i * 0.07]], a.flat(0xb090e0), 9); break;
     case 'vaper': case 'bottler': case 'strip': case 'lab': {
-      const y = 0.85; box(-W, y - 0.08, -D, W, y, D, wood); for (const u of [-W, W - 0.1]) for (const v of [-D, D - 0.1]) box(u, 0, v, u + 0.1, y - 0.08, v + 0.1, wood);
-      const c = { vaper: 0x80c8c0, bottler: 0xc88a3a, strip: 0x8ab0e0, lab: 0x606a78 }[kind];
-      box(-W * 0.8, y, 0, -W * 0.3, h, D * 0.8, steel); if (state.growing) box(-W * 0.65, h, D * 0.2, -W * 0.45, h + 0.05, D * 0.5, flat(0x50ff70, 1));
-      for (let i = 0; i < 2 + state.done * 2; i++) box(W * 0.85 - 0.12 - (i % 4) * 0.16, y, -D * 0.6 + Math.floor(i / 4) * 0.2, W * 0.85 - (i % 4) * 0.16, y + 0.12, -D * 0.6 + 0.13 + Math.floor(i / 4) * 0.2, flat(i < 2 ? 0x8a8070 : c)); break;
+      const y = 0.85; bench(y);
+      if (kind === 'vaper') { a.block(0.12, y, 0.1, 0.5, y + 0.1, 0.42, steel, steel, 0.012); a.lathe(0.31, 0.26, [[0.09, y + 0.1], [0.1, y + 0.12], [0.1, y + 0.32], [0, y + 0.35]], [chrome, a.flat(on ? 0xd8b050 : 0x9ac8c0, on ? 1 : a.glow), chrome], 10); panel(0.16, y - 0.01, 0.43, 0.24); for (let i = 0; i < 5; i++) { a.block(0.58 + i * 0.05, y, 0.12, 0.61 + i * 0.05, y + 0.16, 0.16, a.flat([0x60b8b0, 0xd06a90, 0xe0c050][i % 3]), undefined, 0.006); } a.tube(0.31, y + 0.35, 0.26, 0.31, y + 0.42, 0.3, 0.01, dark, 0.006, 5); a.at(0.62, 0.24, 0.34, 0.3).model(baked('gasMask'), 0, 0, 0, a.tex('kit')); }
+      if (kind === 'bottler') { a.lathe(0.32, 0.36, [[0.2, y + 0.18], [0.21, y + 0.2], [0.21, y + 0.5], [0.17, y + 0.52], [0, y + 0.53]], steel, 12); for (const k of [0.3, 1.9, 3.5, 5.1]) a.tube(0.32 + Math.cos(k) * 0.17, y, 0.36 + Math.sin(k) * 0.17, 0.32 + Math.cos(k) * 0.17, y + 0.2, 0.36 + Math.sin(k) * 0.17, 0.014, dark, 0.014, 5); a.tube(0.32, y + 0.24, 0.55, 0.32, y + 0.22, 0.66, 0.014, chrome, 0.014, 6); M.bottle(a, 0.32, y, 0.67, 0x8a5a24); a.block(0.62, y, 0.1, 0.86, y + 0.2, 0.36, a.flat(0x3a5a48), undefined, 0.015); a.tube(0.74, y + 0.2, 0.23, 0.74, y + 0.36, 0.23, 0.02, chrome, 0.02, 7); a.tube(0.74, y + 0.35, 0.23, 0.74, y + 0.44, 0.45, 0.013, dark, 0.02, 6, true); }
+      if (kind === 'strip') { a.block(0.1, y, 0.1, 0.5, y + 0.14, 0.42, a.flat(0x3c3e44), undefined, 0.012); a.face(0.13, y + 0.02, 0.47, y + 0.12, 0.424, a.flat(0x18191c)); for (let i = 0; i < 3; i++) a.tube(0.16 + i * 0.08, y + 0.005, 0.58, 0.2 + i * 0.09, y + 0.01, 0.44, 0.012, a.flat([0xd04030, 0xe0b030, 0x3a70b0][i]), 0.005, 5); a.block(0.56, y, 0.24, 0.84, y + 0.012, 0.52, a.flat(0x3a7a50)); for (let i = 0; i < 5; i++) a.box(0.59 + (i % 3) * 0.08, y + 0.012, 0.28 + (i >> 1) * 0.08, 0.63 + (i % 3) * 0.08, y + 0.03, 0.32 + (i >> 1) * 0.08, dark); M.deskLamp(a, 0.62, y, 0.12, 0xc83a2a); lay('hammer', 0.98, y, 0.2, 1.2); lay('crowbar', 1.0, 0.25, 0.4, 1.4); lay('flashlight', 0.3, 0.25, 0.3, 0.6); }
+      if (kind === 'lab') { M.lcd(a, 0.12, y, 0.14, a.tex('screen', on ? 0xffffff : 0x707070, 0, 1), 0.44); M.keyboard(a, 0.14, y, 0.4); a.block(0.66, y, 0.12, 0.86, y + 0.16, 0.34, a.flat(0x4a5a70), undefined, 0.012); panel(0.67, y + 0.03, 0.345, 0.18); a.tube(0.76, y + 0.05, 0.36, 0.8, y + 0.04, 0.6, 0.006, dark, 0.012, 5); a.block(0.62, y, 0.46, 0.9, y + 0.01, 0.72, a.flat(0x2a6a8a)); }
+      const col = { vaper: [0x60b8b0, 0xd06a90], bottler: [0, 0], strip: [0x3a7a50, 0x98a898], lab: [0x303640, 0x50607a] }[kind]; for (let i = 0; i < 2 + done * 2; i++) { const x = w - 0.12 - (i % 3) * 0.12, z = d - 0.14 - Math.floor(i / 3) * 0.17; if (kind === 'bottler') M.bottle(a, x, y, z, 0x7a4a1c, 0xf0e4c0); else a.block(x - 0.045, y, z - 0.06, x + 0.045, y + (kind === 'strip' ? 0.05 : 0.1), z + 0.06, a.flat(col[i % 2]), undefined, 0.006); } break;
     }
-    case 'press': box(-W, 0, -D, W, 0.75, D, steel); box(-W * 0.7, 0.75, -D * 0.8, W * 0.4, 0.82, D * 0.5, flat(0xe8e4dc)); box(-W * 0.7, state.growing ? 0.84 : 1.02, -D * 0.8, W * 0.4, state.growing ? 0.92 : 1.1, D * 0.5, flat(0xc83a5a)); box(-0.25, 0.8, D * 0.5, 0, h, D * 0.75, steel); for (let i = 0; i < state.done; i++) box(W * 0.5, 0.75 + i * 0.1, -D * 0.6, W * 0.95, 0.83 + i * 0.1, D * 0.2, { tex: 'cloth', glow, color: [0xe05a7a, 0x3a3a44, 0xe8c040][i] }); break;
-    case 'crucible': box(-W, 0, -D, W, 0.55, D, { tex: 'brick', glow }); box(-W * 0.6, 0.55, -D * 0.6, W * 0.6, h * 0.85, D * 0.6, flat(0x4a4440), flat(state.growing ? 0xffb030 : 0x2a2624, 1)); if (state.growing) box(-W * 0.6, 0.15, -D - 0.02, W * 0.6, 0.4, -D, flat(0xff7020, 1)); for (let i = 0; i < state.done; i++) box(-0.35 + i * 0.25, 0.55, -D, -0.15 + i * 0.25, 0.63, -D * 0.68, flat(0xf0c040, 1)); break;
-    case 'lift': { // two posts, two arms, and the shell of a car while there is one to strip
-      for (const u of [-W, W - 0.16]) box(u, 0, -0.12, u + 0.16, h, 0.12, flat(0xc8a020)); const y = 0.55;
-      if (state.growing) { box(-W * 0.75, y, -D, W * 0.75, y + 0.45, D, { tex: 'carSide', glow, color: 0xa04a40 }); if (state.growing < 0.6) box(-W * 0.65, y + 0.45, -D * 0.4, W * 0.65, y + 0.9, D * 0.5, { tex: 'carTop', glow, color: 0xa04a40 }); }
-      box(-W, y - 0.1, -0.5, W, y, -0.35, steel); box(-W, y - 0.1, 0.35, W, y, 0.5, steel); for (let i = 0; i < state.done; i++) box(-0.7 + i * 0.5, 0, -D, -0.3 + i * 0.5, 0.35, -D + 0.4, { tex: 'crate', glow, color: 0x909aa4 }); break;
+    case 'press': {
+      const t = 0.72, x0 = 0.12, x1 = 0.68; bench(t, a.tex('steel', 0x9a9ea2, 1)); a.block(x0 + 0.06, t, 0.12, x1 - 0.06, t + 0.05, 0.62, dark); a.block(x0, t + 0.05, 0.14, x1, t + 0.085, 0.66, a.tex('fabric', 0xe8e4dc, 0.4), undefined, 0.012); a.block(0.33, t, 0.02, 0.47, h - 0.02, 0.14, a.flat(0xc83a5a), undefined, 0.015); a.block(0.34, h - 0.13, 0.1, 0.46, h - 0.02, 0.48, a.flat(0xc83a5a), undefined, 0.015); const y = on ? t + 0.09 : t + 0.24; a.tube(0.4, y + 0.06, 0.4, 0.4, h - 0.12, 0.4, 0.03, chrome, 0.03, 8); a.block(x0, y, 0.14, x1, y + 0.07, 0.66, a.flat(0x3a3c42), a.flat(0xd8d8d4), 0.015); a.tube(0.4, h - 0.04, 0.46, 0.4, h + (on ? -0.02 : 0.16), 0.74, 0.014, chrome, 0.022, 7, true); panel(0.3, h - 0.12, 0.482, 0.2);
+      for (let i = 0; i < 2 + done * 2; i++) a.block(0.78, t + i * 0.04, 0.2, 1.04, t + 0.037 + i * 0.04, 0.58, a.tex('fabric', i < 2 ? 0xf0f0ec : [0xe05a7a, 0x3a3a44, 0xe8c040][i % 3], 0.4), undefined, 0.014); break;
     }
-    case 'phonewall': box(-W, 0, -D, W, h, D, flat(0x2a2c32)); box(-W * 0.94, 0.2, -D - 0.02, W * 0.94, h - 0.08, -D, { tex: 'phoneGrid', glow: 1, color: state.growing ? 0xffffff : 0x505860 }); break;
-    case 'rig': for (const y of [0.05, 0.65]) { box(-W, y, -D, W, y + 0.05, D, steel); box(-W * 0.92, y + 0.07, -D * 0.8, W * 0.92, y + 0.5, D * 0.8, { tex: 'gpus', glow: 1 }, flat(0x26282c)); } for (const u of [-W, W - 0.05]) box(u, 0, -D, u + 0.05, h, -D + 0.05, steel); box(-W, h - 0.05, -D, W, h, D, steel); break;
-    case 'node': box(-W, 0, -D, W, h, D, flat(0x3a3440)); box(-W * 0.85, 0.12, -D - 0.02, W * 0.85, h - 0.12, -D, { tex: 'gpus', glow: 1, color: 0xc0a0ff, scale: 0.8 }); break;
-    case 'cooler': box(-W, 0, -D, W, h, D, flat(0xd8dcdc)); box(-W * 0.8, 1.2, -D - 0.02, W * 0.8, h - 0.15, -D, { tex: 'metal', glow, color: 0x8a9498 }); box(W * 0.5, 0.95, -D - 0.02, W * 0.8, 1.08, -D, flat(0x60d0ff, 1)); break;
-    case 'oven': box(-W, 0, -D, W, h, D, flat(0xd8d4c8), flat(0x2a2a2c)); box(-W * 0.75, 0.25, -D - 0.02, W * 0.75, 0.7, -D, flat(state.growing ? 0xffa040 : 0x26282c, 1)); if (state.done) box(-0.25, h, -0.2, 0.25, h + 0.1, 0.2, flat(0xa86a34)); break;
-    case 'shelf': for (const y of [0.05, 0.6, 1.15, 1.7]) box(-W, y, -D, W, y + 0.06, D, steel); for (const u of [-W, W - 0.06]) for (const v of [-D, D - 0.06]) box(u, 0, v, u + 0.06, h, v + 0.06, steel); for (let i = 0; i < Math.min(9, state.done); i++) box(-W + 0.1 + (i % 3) * 0.48, 0.11 + Math.floor(i / 3) * 0.55, -0.2, -W + 0.5 + (i % 3) * 0.48, 0.45 + Math.floor(i / 3) * 0.55, 0.2, { tex: 'crate', glow }); break;
-    case 'bed': box(-W, 0, -D, W, 0.45, D, wood, { tex: 'bed', glow }); box(-W, 0, D - 0.08, W, 0.95, D, wood); break;
-    case 'table': box(-W, h - 0.08, -D, W, h, D, wood); for (const u of [-W, W - 0.1]) for (const v of [-D, D - 0.1]) box(u, 0, v, u + 0.1, h - 0.08, v + 0.1, wood); break;
-    case 'sofa': box(-W, 0, -D, W, 0.42, D, { tex: 'cloth', color: 0x8a4a3a, glow }); box(-W, 0.42, D - 0.25, W, 0.85, D, { tex: 'cloth', color: 0x7a3f32, glow }); for (const u of [-W, W - 0.2]) box(u, 0.42, -D, u + 0.2, 0.62, D, { tex: 'cloth', color: 0x7a3f32, glow }); break;
-    case 'lamp': box(-0.12, 0, -0.12, 0.12, 0.35, 0.12, flat(0x9a9aa0)); box(-0.09, 0.35, -0.09, 0.09, 1.1, 0.09, flat(0xff5a3a, 1)); box(-0.1, 1.1, -0.1, 0.1, h, 0.1, flat(0x9a9aa0)); break;
-    case 'tv': box(-W, 0, -D, W, 0.4, D, wood); box(-W * 0.8, 0.4, -D * 0.9, W * 0.8, h, D * 0.8, flat(0x2c2c30)); box(-W * 0.65, 0.5, -D * 0.95, W * 0.65, h - 0.1, -D * 0.89, flat(0x7ab0d0, 1)); break;
-    case 'camera': box(-0.04, 0, -0.04, 0.04, h - 0.2, 0.04, steel); box(-0.1, h - 0.2, -0.15, 0.1, h, 0.12, flat(0xd8d8dc)); box(-0.03, h - 0.13, -0.17, 0.03, h - 0.07, -0.15, flat(0xff3030, 1)); break;
-    case 'server': box(-W, 0, -D, W, h, D, flat(0x24262a)); for (let y = 0.2; y < h - 0.1; y += 0.22) box(-W * 0.8, y, -D - 0.02, W * 0.8, y + 0.05, -D, flat(y % 0.44 > 0.22 ? 0x40d080 : 0x3a80d0, 1)); break;
+    case 'crucible': {
+      const b = a.tex('brick', 0xe0b8a0, 0.9); a.block(0, 0, 0, w, 0.55, d, b, a.tex('paving', 0xb0a8a0, 1), 0.012); a.face(0.14, 0.12, w - 0.14, 0.4, d + 0.004, dark); a.face(0.17, 0.14, w - 0.17, 0.38, d + 0.01, a.flat(on ? 0xff7020 : 0x1a1614, 1)); for (let i = 0; i < 4; i++) a.tube(0.24 + i * 0.105, 0.12, d + 0.014, 0.24 + i * 0.105, 0.4, d + 0.014, 0.01, dark, 0.01, 4);
+      a.lathe(c, 0.38, [[0.16, 0.55], [0.23, 0.62], [0.26, 0.86], [0.28, 0.88], [0.25, 0.89], [0.23, 0.84], [0, 0.84]], [a.flat(0x5a5450), a.flat(0x5a5450), a.flat(0x6a625c), a.flat(0x6a625c), a.flat(0x4a4440), a.flat(on ? 0xffb030 : 0x2a2624, 1)], 12); a.block(c - 0.2, h * 0.82, 0.0, c + 0.2, h, 0.12, a.flat(0x3a3634), undefined, 0.02); a.tube(c + 0.24, 0.8, 0.44, c + 0.36, 0.98, 0.72, 0.012, chrome, 0.016, 6, true);
+      for (let i = 0; i < done; i++) a.loft([0.06 + i * 0.25, d - 0.13, 0.24 + i * 0.25, d - 0.03], 0.55, [0.08 + i * 0.25, d - 0.115, 0.22 + i * 0.25, d - 0.045], 0.61, a.flat(0xf0c040, 1)); break;
+    }
+    case 'setter': {
+      const y = 0.82; bench(y); a.block(0.05, 0.42, 0.06, 0.4, y - 0.05, d - 0.03, wood, undefined, 0.01); for (let i = 0; i < 3; i++) { M.front(a, 0.07, 0.44 + i * 0.105, 0.38, 0.535 + i * 0.105, d - 0.03, 0.014, a.tex('grain', 0xd0a478, 0.8)); a.tube(0.225, 0.49 + i * 0.105, d - 0.02, 0.225, 0.49 + i * 0.105, d + 0.01, 0.012, chrome, 0.014, 6, true); }
+      M.deskLamp(a, 0.16, y, 0.14, 0x2f6a50); a.tube(0.66, y, 0.12, 0.66, y + 0.32, 0.18, 0.014, dark, 0.014, 6); a.tube(0.66, y + 0.32, 0.18, 0.66, y + 0.26, 0.4, 0.012, dark, 0.012, 6); a.lathe(0.66, 0.42, [[0.075, y + 0.23], [0.08, y + 0.25], [0.075, y + 0.27], [0, y + 0.27]], [dark, dark, a.flat(0xc8e0e8)], 10); a.block(0.5, y, 0.3, 0.84, y + 0.02, 0.6, a.tex('fabric', 0x2c3a5a, 0.4)); a.lathe(0.98, 0.22, [[0.05, y], [0.05, y + 0.12], [0.02, y + 0.13], [0.018, y + 0.17], [0, y + 0.17]], [a.flat(0x3a68a8), chrome], 8); if (on) a.lathe(0.98, 0.22, [[0.014, y + 0.17], [0.018, y + 0.2], [0, y + 0.26]], a.flat(0x70b0ff, 1), 5);
+      for (let i = 0; i < 3 + done * 3; i++) { const x = 0.56 + (i % 4) * 0.075, z = 0.36 + Math.floor(i / 4) * 0.075; a.lathe(x, z, [[0.02, y + 0.02], [0.022, y + 0.03], [0.008, y + 0.03]], a.flat(0xffd860, 0.9), 6); a.lathe(x, z, [[0.012, y + 0.03], [0, y + 0.045]], a.flat(0xc8f0ff, 1), 4); } break;
+    }
+    case 'lift': { // two posts, four arms, and the shell of a car while there is one to strip
+      const post = a.flat(0xd0a424), y = 0.5, m = d / 2; for (const x of [0, w - 0.18]) { a.block(x - 0.06, 0, m - 0.28, x + 0.24, 0.03, m + 0.28, dark); a.block(x, 0.03, m - 0.14, x + 0.18, h, m + 0.14, post, undefined, 0.02); a.block(x + (x ? -0.05 : 0.17), y - 0.18, m - 0.16, x + (x ? 0.01 : 0.23), y + 0.2, m + 0.16, dark); for (const z of [-0.7, 0.7]) { const X = x ? x - 0.02 : 0.2, T = x ? X - 0.36 : X + 0.36; a.tube(X, y - 0.05, m, T, y - 0.05, m + z, 0.045, a.flat(0x9a7a20), 0.035, 4, true); a.lathe(T, m + z, [[0.06, y - 0.05], [0.07, y + 0.01], [0, y + 0.01]], dark, 7); } } a.block(0.05, h - 0.06, m - 0.05, w - 0.05, h, m + 0.05, post); a.block(-0.02, 1.1, m + 0.14, 0.14, 1.3, m + 0.2, dark); a.face(0.02, 1.2, 0.06, 1.24, m + 0.204, lamp);
+      if (on) { const p = a.flat(0xa04a40), l = a.flat(0x6a2a24), q = [0.32, 1.68]; a.block(q[0], y + 0.02, 0.05, q[1], y + 0.36, d - 0.05, p, undefined, 0.06); a.box(q[0] + 0.02, y + 0.01, 0.06, q[1] - 0.02, y + 0.06, d - 0.06, dark); if (growing < 0.6) { a.loft([q[0] + 0.05, 0.5, q[1] - 0.05, 1.95], y + 0.35, [q[0] + 0.18, 0.75, q[1] - 0.18, 1.6], y + 0.76, a.flat(0x28343c), l); } else { a.box(q[0] + 0.1, y + 0.3, 0.6, q[1] - 0.1, y + 0.37, 1.8, dark); a.block(0.75, y + 0.3, 1.95, 1.25, y + 0.55, 2.4, a.flat(0x5a5e62), undefined, 0.03); } if (growing < 0.35) for (const x of [q[0] - 0.02, q[1] - 0.12]) for (const z of [0.5, 2.1]) a.tube(x, y + 0.05, z, x + 0.14, y + 0.05, z, 0.3, a.flat(0x202124), 0.3, 12, true); for (const x of [q[0] + 0.12, q[1] - 0.32]) a.face(x, y + 0.18, x + 0.2, y + 0.28, d - 0.045, a.flat(0xf0ecd8)); }
+      for (let i = 0; i < done; i++) M.tyre(a, 0.5 + (i % 3) * 0.5, Math.floor(i / 3) * 0.2, d - 0.32); break;
+    }
+    case 'phonewall': a.block(0, 0, 0, w, h, d * 0.55, a.tex('steel', 0x3a3c42, 1), undefined, 0.015); a.block(0, 0, d * 0.5, w, 0.16, d, a.tex('steel', 0x2a2c32, 1), undefined, 0.012); a.quad([0.05, 0.2, d * 0.75], [w - 0.05, 0.2, d * 0.75], [w - 0.05, h - 0.06, d * 0.57], [0.05, h - 0.06, d * 0.57], a.tex('phoneGrid', on ? 0xffffff : 0x505860, 0, 1)); for (let i = 0; i < 5; i++) { const q = i / 5, y = 0.19 + (h - 0.25) * q, z = d * (0.75 - 0.18 * q); a.box(0.03, y - 0.012, z, w - 0.03, y + 0.006, z + 0.05, chrome); } for (let i = 0; i < 6; i++) a.tube(0.12 + i * 0.23, 0.16, d * 0.9, 0.14 + i * 0.22, 0.24, d * 0.74, 0.007, a.flat([0xd0d0d4, 0x3a70b0, 0xd04030][i % 3]), 0.007, 4); panel(w - 0.34, 0.02, d + 0.001, 0.28); break;
+    case 'rig': { const bar = a.tex('steel', 0xc8ccd0, 1); for (const x of [0.018, w - 0.018]) for (const z of [0.018, d - 0.018]) a.tube(x, 0, z, x, h, z, 0.018, bar, 0.018, 4); for (const y of [0.05, 0.64]) { a.box(0.02, y, 0.02, w - 0.02, y + 0.03, d - 0.02, bar); a.block(0.05, y + 0.03, 0.05, w - 0.05, y + 0.07, d - 0.05, a.flat(0x24503a)); for (let i = 0; i < 6; i++) { const x = 0.09 + i * 0.125; a.block(x, y + 0.12, 0.08, x + 0.05, y + 0.42, d - 0.06, a.flat(0x2a2c32), undefined, 0.008); a.face(x + 0.008, y + 0.15, x + 0.042, y + 0.39, d - 0.056, a.flat([0x40e0a0, 0x50a0ff, 0xd060ff][i % 3], 1)); a.tube(x + 0.025, y + 0.42, 0.2, x + 0.03, y + 0.5, 0.1, 0.007, dark, 0.007, 4); } } for (const y of [h - 0.02]) { a.tube(0, y, d - 0.018, w, y, d - 0.018, 0.018, bar, 0.018, 4); a.tube(0, y, 0.018, w, y, 0.018, 0.018, bar, 0.018, 4); } for (const x of [0.24, 0.66]) M.fan(a, x, h - 0.14, 0.02, 0.12, 0x33363c); break; }
+    case 'node': case 'server': M.serverRack(a, 0, w, d, h, rnd, kind === 'node' ? 0x5a4c6c : 0x383c42); if (kind === 'node') { a.box(0.05, h - 0.14, d, w - 0.05, h - 0.1, d + 0.006, a.flat(0xb070ff, 1)); for (const y of [0.55, 1.05]) M.fan(a, w * 0.74, y, d - 0.01, 0.09, 0x3a3048); } else { a.block(0.09, 1.18, d - 0.02, w - 0.09, 1.52, d + 0.03, dark, undefined, 0.01); a.face(0.11, 1.2, w - 0.11, 1.5, d + 0.034, a.tex('screen', 0xb0ffd0, 0, 1)); } break;
+    case 'cooler': { const p = a.flat(0xdce0e0); a.block(0, 0.04, 0, w, h, d, p, undefined, 0.03); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.04, dark); a.face(0.08, 1.22, w - 0.08, h - 0.14, d + 0.003, a.flat(0x3a4044)); for (let i = 0; i < 6; i++) { const y = 1.25 + i * 0.085; a.quad([0.09, y, d + 0.03], [w - 0.09, y, d + 0.03], [w - 0.09, y + 0.055, d + 0.005], [0.09, y + 0.055, d + 0.005], a.flat(0xc4caca)); } a.face(0.08, 0.14, w - 0.08, 0.62, d + 0.003, a.tex('grille', 0xb0b8b8)); panel(w - 0.36, 0.94, d, 0.28); a.face(0.1, 0.97, 0.34, 1.02, d + 0.003, a.flat(0x3a70a0)); break; }
+    case 'oven': a.at(0, 0, 0.1).box(0, 0, -0.1, w, 0.9, 0, a.tex('steel', 0xd8d4c8, 1.2)); M.stove(a.at(0, 0, d - 0.62), w, 0xe4e0d4, on); if (done) { a.block(0.14, 0.92, 0.3, w - 0.14, 0.935, 0.72, a.flat(0x6a6e72)); for (let i = 0; i < 12; i++) a.block(0.17 + (i % 4) * 0.12, 0.935, 0.33 + Math.floor(i / 4) * 0.12, 0.27 + (i % 4) * 0.12, 0.985, 0.43 + Math.floor(i / 4) * 0.12, a.flat(0x7a4826), undefined, 0.012); } else M.pot(a, w * 0.27, 0.92, 0.35, 0xb0b4b8); break;
+    case 'shelf': M.shelving(a, w, d, h, 4, 0x7a8088); for (let i = 0; i < Math.min(9, done); i++) { const x = 0.08 + (i % 3) * 0.5, y = [0.12, 0.7, 1.27][Math.floor(i / 3)], q = i % 4; if (q === 3) { a.block(x, y, 0.1, x + 0.4, y + 0.26, 0.5, a.flat(0x3a5a88), a.flat(0x2a4468), 0.02); a.box(x - 0.01, y + 0.26, 0.09, x + 0.41, y + 0.29, 0.51, a.flat(0xc8ccd0)); } else M.carton(a, x, y, 0.08, x + 0.36 + q * 0.03, y + 0.26 + q * 0.04, 0.5, [0xffffff, 0xf0dcc0, 0xe8d0b0][q], q === 1); } break;
+    case 'bed': M.bed(a, w, d, a.tex('grain', 0x9a6c48, 1), 0xf0ece0, 0x5a6a88, 0.95); break;
+    case 'table': M.table(a, w, d, h, a.tex('grain', 0xc89468, 1.1)); break;
+    case 'sofa': M.sofa(a, w, d, 0x8a4a3a, { throws: [0xd8a050] }); break;
+    case 'lamp': { const s = a.flat(0xb8bcc4), r = 0.15; a.lathe(r, r, [[0.13, 0], [0.13, 0.02], [0.06, 0.16], [0.11, 0.36]], s, 12); a.lathe(r, r, [[0.11, 0.36], [0.115, 0.5], [0.065, 1.04]], a.flat(0x7a2ab0, 1), 12); a.lathe(r, r, [[0.065, 1.04], [0.045, h], [0, h]], s, 12); for (const [y, q, e] of [[0.46, 0.121, 0], [0.62, 0.1, 1], [0.78, 0.09, 0], [0.9, 0.072, 1]]) a.blob(r + (e ? 0.018 : -0.014), y, r + 0.012, q * 0.88, q * (e ? 0.7 : 0.95), q * 0.96, a.flat(e ? 0xff9a50 : 0xff5a6a, 1), y * 9, 0.08, 8, 5); break; }
+    case 'tv': a.block(0, 0.05, 0.06, w, 0.4, d, a.tex('grain', 0x7a5438, 1), undefined, 0.012); for (const x of [0.05, w - 0.05]) for (const z of [0.12, d - 0.06]) a.tube(x, 0, z, x, 0.06, z, 0.018, dark, 0.022, 6); a.face(0.05, 0.1, w - 0.05, 0.34, d + 0.003, dark); a.block(0.1, 0.12, d - 0.12, 0.48, 0.2, d + 0.012, a.flat(0x34363a), undefined, 0.008); a.face(0.32, 0.145, 0.42, 0.17, d + 0.016, a.flat(0x50e0c0, 1)); M.tubeTv(a, 0.08, 0.4, 0.1, 0.74, a.tex('screen', 0x9ad0f0, 0, 1)); for (const s of [-1, 1]) a.tube(c, 0.96, 0.3, c + s * 0.2, 1.3, 0.24, 0.006, chrome, 0.004, 4); break;
+    case 'camera': { const k = 0.15, s = a.flat(0xd8d8dc); a.lathe(k, k, [[0.14, 0], [0.13, 0.025], [0.025, 0.04]], dark, 10); a.tube(k, 0.03, k, k, h - 0.24, k, 0.022, steel, 0.018, 7); a.lathe(k, k, [[0.045, h - 0.25], [0.05, h - 0.2], [0, h - 0.19]], dark, 8); a.block(k - 0.06, h - 0.19, 0, k + 0.06, h - 0.06, 0.3, s, undefined, 0.02); a.box(k - 0.07, h - 0.06, 0, k + 0.07, h - 0.045, 0.34, s); M.disc(a, k, h - 0.125, 0.302, 0.05, 0.036, 0.315, dark, 10); M.disc(a, k, h - 0.125, 0.306, 0.036, 0, 0.314, a.flat(0x284060), 10); a.face(k + 0.03, h - 0.085, k + 0.045, h - 0.07, 0.306, a.flat(0xff3030, 1)); break; }
   }
 }
 
@@ -54,30 +99,38 @@ export class RoomView {
   readonly mesh: THREE.Mesh; private key = '';
   constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; }
   update(city: City, list: Furn[], stored: (lot: number) => number) {
-    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${Math.ceil(f.left)},${f.done}${f.kind === 'shelf' ? Math.ceil(stored(f.lot) / 7) : ''}`).join('|');
+    // A batch is redrawn in tenths, which is often enough to see a plant grow.
+    const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'shelf' ? Math.ceil(stored(f.lot) / 7) : f.done);
+    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const m = new MeshBuilder();
     for (const f of list) {
-      const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, left = f.left ? 1 - f.left / FURN[f.kind].recipe!.hours : 0;
-      furniture(m, f.kind, (u0, y0, v0, u1, y1, v1, side, top) => {
-        const turn = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); };
-        const [a, b] = turn(u0, v0), [c, d] = turn(u1, v1);
-        m.box(Math.min(a, c), y + y0, Math.min(b, d), Math.max(a, c), y + y1, Math.max(b, d), side, top);
-      }, { growing: f.left ? Math.max(0.05, left) : 0, done: f.kind === 'shelf' ? Math.ceil(stored(f.lot) / 7) : f.done });
+      const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, { w, d } = FURN[f.kind];
+      // Pieces are drawn from their back left corner, and face away from the back of the room until they are turned.
+      const at = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); }, [ox, oz] = at(-w / 2, d / 2), [xx, xz] = at(1 - w / 2, d / 2), [zx, zz] = at(-w / 2, d / 2 - 1);
+      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f) });
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
   }
 }
-export const CRATE_HALF = 0.26;
+export const CRATE_HALF = LOAD_W / 2;
+const MOST = 90;
+/** Loose loads. Each kind of goods is one instanced draw, built the first time it is seen. */
 export class CrateView {
-  readonly mesh: THREE.InstancedMesh; private M = new THREE.Matrix4(); private C = new THREE.Color();
-  constructor(mat: THREE.Material) {
-    const m = new MeshBuilder(), h = CRATE_HALF; m.box(-h, 0, -h, h, h * 1.7, h, { tex: 'crate', tint: 1 });
-    this.mesh = new THREE.InstancedMesh(m.build(), mat, 90); this.mesh.setColorAt(0, new THREE.Color()); this.mesh.frustumCulled = false;
+  readonly mesh = new THREE.Group(); private kinds = new Map<Item | 'furn', THREE.InstancedMesh>(); private M = new THREE.Matrix4();
+  constructor(private mat: THREE.Material) {}
+  private kind(k: Item | 'furn') {
+    let i = this.kinds.get(k);
+    if (!i) {
+      const m = new MeshBuilder(), a = new Shape(m, -CRATE_HALF, 0, -CRATE_HALF, 1, 0, 0, 1, 0.3); if (k === 'furn') flatPack(a); else load(a, k);
+      i = new THREE.InstancedMesh(m.build(), this.mat, MOST); i.frustumCulled = false; i.count = 0; this.kinds.set(k, i); this.mesh.add(i);
+    }
+    return i;
   }
   update(list: Crate[]) {
-    list.slice(0, 90).forEach((c, i) => { const s = c.furn ? 1.35 : 1; this.mesh.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); this.mesh.setColorAt(i, this.C.setHex(c.furn ? 0xffffff : ITEMS[c.item!].color)); });
-    this.mesh.count = Math.min(90, list.length); this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
+    for (const i of this.kinds.values()) i.count = 0;
+    for (const c of list.slice(0, MOST)) { const i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
+    for (const i of this.kinds.values()) { i.visible = i.count > 0; i.instanceMatrix.needsUpdate = true; }
   }
 }

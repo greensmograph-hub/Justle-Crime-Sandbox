@@ -4,18 +4,34 @@ import { layer, type Layer } from './textures';
 type V3 = readonly [number, number, number];
 export interface Paint { tex: Layer; color?: number; glow?: number; tint?: number; scale?: number }
 
-/** Collects textured quads into one compact indexed buffer. */
+const grow = <T extends Float32Array | Uint8Array | Uint32Array>(a: T, need: number): T => {
+  if (need <= a.length) return a;
+  const b = new (a.constructor as new (n: number) => T)(Math.max(need, a.length * 2)); b.set(a as never); return b;
+};
+/** How bright a surface is by the way it faces: every shape in the game shares this one light. Expects a unit direction. */
+export const shadeOf = (x: number, y: number, z: number) => x * x * (x > 0 ? 0.82 : 0.64) + z * z * (z > 0 ? 0.9 : 0.72) + y * y * (y > 0 ? 1 : 0.45);
+
+/** Collects textured quads into one compact indexed buffer. For rounded and bevelled forms, wrap it in a `Shape`. */
 export class MeshBuilder {
-  private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private dat: number[] = []; private idx: number[] = []; private count = 0;
+  private pos = new Float32Array(3072); private uv = new Float32Array(2048); private col = new Uint8Array(3072); private dat = new Uint8Array(3072); private idx = new Uint32Array(2048);
+  private nv = 0; private ni = 0; private r = 255; private g = 255; private b = 255; private l = 0; private w = 0; private t = 0;
+  /** Sets the surface for the corners that follow. */
+  pen(m: Paint) { const c = m.color ?? 0xffffff; this.r = (c >> 16) & 255; this.g = (c >> 8) & 255; this.b = c & 255; this.l = layer(m.tex); this.w = (m.glow ?? 0) * 255; this.t = m.tint ?? 0; }
+  /** Adds one corner in the current surface and returns its number. */
+  vert(x: number, y: number, z: number, u: number, v: number, shade: number): number {
+    const n = this.nv++, i = n * 3, j = n * 2;
+    if (i + 3 > this.pos.length) { this.pos = grow(this.pos, i + 3); this.col = grow(this.col, i + 3); this.dat = grow(this.dat, i + 3); this.uv = grow(this.uv, j + 2); }
+    const { pos, uv, col, dat } = this, r = this.r * shade, g = this.g * shade, b = this.b * shade;
+    pos[i] = x; pos[i + 1] = y; pos[i + 2] = z; uv[j] = u; uv[j + 1] = v;
+    col[i] = r > 255 ? 255 : r; col[i + 1] = g > 255 ? 255 : g; col[i + 2] = b > 255 ? 255 : b; dat[i] = this.l; dat[i + 1] = this.w; dat[i + 2] = this.t;
+    return n;
+  }
+  tri(a: number, b: number, c: number) { const i = this.ni; if (i + 3 > this.idx.length) this.idx = grow(this.idx, i + 3); this.idx[i] = a; this.idx[i + 1] = b; this.idx[i + 2] = c; this.ni = i + 3; }
   /** A quad from corner p along e1 (right) and e2 (up); it faces e1 x e2. `v0` starts the texture part way up, for a piece of a taller wall. */
   quad(p: V3, e1: V3, e2: V3, uw: number, vh: number, m: Paint, shade = 1, v0 = 0) {
-    const n = this.count, c = m.color ?? 0xffffff, [x, y, z] = p, [ax, ay, az] = e1, [bx, by, bz] = e2;
-    const r = ((c >> 16) & 255) * shade, g = ((c >> 8) & 255) * shade, b = (c & 255) * shade, l = layer(m.tex), w = (m.glow ?? 0) * 255, t = m.tint ?? 0;
-    this.count += 4;
-    this.pos.push(x, y, z, x + ax, y + ay, z + az, x + ax + bx, y + ay + by, z + az + bz, x + bx, y + by, z + bz);
-    this.uv.push(0, v0, uw, v0, uw, v0 + vh, 0, v0 + vh);
-    this.col.push(r, g, b, r, g, b, r, g, b, r, g, b); this.dat.push(l, w, t, l, w, t, l, w, t, l, w, t);
-    this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    const [x, y, z] = p, [ax, ay, az] = e1, [bx, by, bz] = e2; this.pen(m);
+    const n = this.vert(x, y, z, 0, v0, shade); this.vert(x + ax, y + ay, z + az, uw, v0, shade); this.vert(x + ax + bx, y + ay + by, z + az + bz, uw, v0 + vh, shade); this.vert(x + bx, y + by, z + bz, 0, v0 + vh, shade);
+    this.tri(n, n + 1, n + 2); this.tri(n, n + 2, n + 3);
   }
   /** Axis-aligned box. Texture repeats every `scale` metres, or once per face when scale is 0. */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, side: Paint, top: Paint = side, front: Paint = side) {
@@ -27,14 +43,16 @@ export class MeshBuilder {
     this.quad([x0, y1, z1], [w, 0, 0], [0, 0, -d], r(w, top), r(d, top), top, 1);
     if (y0 > 0.3) this.quad([x0, y0, z0], [w, 0, 0], [0, 0, d], r(w, side), r(d, side), side, 0.45);
   }
-  get triangles() { return this.idx.length / 3; }
+  /** Shrinks or grows everything drawn so far about the origin. */
+  resize(k: number) { for (let i = 0; i < this.nv * 3; i++) this.pos[i] *= k; }
+  get triangles() { return this.ni / 3; }
   build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), n = this.pos.length / 3;
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.col), 3, true));
-    g.setAttribute('aData', new THREE.BufferAttribute(new Uint8Array(this.dat), 3, false));
-    g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx), 1));
+    const g = new THREE.BufferGeometry(), n = this.nv;
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, n * 3), 3, true));
+    g.setAttribute('aData', new THREE.BufferAttribute(this.dat.slice(0, n * 3), 3, false));
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.idx.slice(0, this.ni) : new Uint16Array(this.idx.subarray(0, this.ni)), 1));
     g.computeBoundingSphere();
     return g;
   }
