@@ -32,13 +32,14 @@ describe('city generation', () => {
 const cousinBar = (s: Sim) => s.state.biz.find(b => b.owner >= 0 && s.state.people[b.owner].rel === 20)!;
 
 describe('rooms and crates', () => {
-  it('runs a grow by hand: pick up, load, wait, collect, sell', () => {
+  it('runs a grow by hand: pick up, load, water, collect, sell', () => {
     const s = new Sim(21), at = { x: 0, y: 0, z: 0 }, planter = s.state.furn.find(f => f.kind === 'planter')!;
     expect(s.pickUp(s.state.crates[0].id).ok).toBe(true);
     expect(s.pickUp(999).ok).toBe(false);
     expect(s.load(planter).ok).toBe(true);
     expect(s.state.hand).toBeNull();
-    s.advance(5.1);
+    s.advance(2.5); planter.wet = 1; // watered once along the way
+    s.advance(2.6);
     expect(planter.done).toBe(1);
     const had = s.carrying('weed');
     s.collect(planter, at);
