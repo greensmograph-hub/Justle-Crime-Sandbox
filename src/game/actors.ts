@@ -342,6 +342,12 @@ export class Crowd {
     if (Math.abs(a.y - to.y) < 1.6) return this.chase(a, to.x, to.z, speed, dt);
     const inside = (q: { x: number; z: number }) => g.city.lots.find(l => onLot(l, q.x, q.z)), own = inside(a), goal = inside(to), lot = a.floor === null ? goal : own;
     if (!lot) { a.floor = null; return this.chase(a, to.x, to.z, speed, dt); }
+    if (lot.mark === 'lighthouse') { // a ladder to the gallery instead of stairs
+      const up = to.y > 10, f = lotFrame(lot), spot = (v: number) => { const [x, z] = f.at(f.w / 2, v); return { x, z }; }, s = spot(up ? f.d - 1.15 : 0.36), e = spot(up ? 0.36 : f.d - 1.15);
+      if (dist2(a.x, a.z, s.x, s.z) > 0.6) return this.chase(a, s.x, s.z, speed, dt);
+      if ((a.still += dt) < 3.5) return false;
+      a.still = 0; a.x = e.x; a.z = e.z; a.via = null; a.floor = up ? CURB + 13.2 : null; return true;
+    }
     const { levels, lift } = planOf(g.city, lot.id), here = own === lot ? levelAt(a.y) : 0, want = goal === lot ? Math.max(levels[0].n, Math.min(lot.floors, levelAt(to.y))) : 0;
     if (here === want) return this.chase(a, to.x, to.z, speed, dt);
     const f = lotFrame(lot), k = skeleton(lot), at = (u: number, v: number, y: number): Spot3 => { const [x, z] = f.at(u, v); return { x, y, z }; };

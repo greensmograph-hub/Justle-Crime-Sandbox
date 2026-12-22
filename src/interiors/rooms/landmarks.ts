@@ -29,13 +29,13 @@ const nave: Decorator = k => {
   }
   k.box(mid - 0.6, 0.021, 0.8, mid + 0.6, 0.035, k.d - 3.9, red);
   // The altar on two steps, with a cross behind it.
-  k.box(1.2, 0, k.d - 3.9, k.w - 1.2, 0.16, k.d, stone, stone, true); k.box(1.7, 0.16, k.d - 3.4, k.w - 1.7, 0.32, k.d, stone, stone, true);
-  k.box(mid - 1.1, 0.32, k.d - 1.9, mid + 1.1, 1.25, k.d - 1.1, stone, stone, true); k.box(mid - 0.5, 1.25, k.d - 1.95, mid + 0.5, 1.265, k.d - 1.05, k.paint('cloth', 0xe8e0cc)); k.box(mid - 0.5, 0.6, k.d - 1.92, mid + 0.5, 1.26, k.d - 1.9, k.paint('cloth', 0xe8e0cc));
+  k.box(1.2, 0, k.d - 3.9, k.w - 1.2, 0.1, k.d, stone, stone, true); k.box(1.7, 0.1, k.d - 3.4, k.w - 1.7, 0.2, k.d, stone, stone, true);
+  k.box(mid - 1.1, 0.2, k.d - 1.9, mid + 1.1, 1.25, k.d - 1.1, stone, stone, true); k.box(mid - 0.5, 1.25, k.d - 1.95, mid + 0.5, 1.265, k.d - 1.05, k.paint('cloth', 0xe8e0cc)); k.box(mid - 0.5, 0.6, k.d - 1.92, mid + 0.5, 1.26, k.d - 1.9, k.paint('cloth', 0xe8e0cc));
   k.box(mid - 0.09, 3.1, k.d - 0.16, mid + 0.09, 5.9, k.d - 0.02, gold); k.box(mid - 0.8, 4.75, k.d - 0.16, mid + 0.8, 4.95, k.d - 0.02, gold);
-  for (const u of [-0.9, -0.72, 0.72, 0.9]) M.candle(s, mid + u, 1.25, k.d - 1.5, 0xf0c070); for (const u of [-2.1, 2.1]) { s.lathe(mid + u, k.d - 1.5, [[0.2, 0.32], [0.05, 0.4], [0.04, 1.5], [0.13, 1.56], [0.13, 1.6]], gold, 8); M.candle(s, mid + u, 1.6, k.d - 1.5, 0xf0c070); }
-  k.person(mid, k.d - 2.4, 'staff', 0, -1);
+  for (const u of [-0.9, -0.72, 0.72, 0.9]) M.candle(s, mid + u, 1.25, k.d - 1.5, 0xf0c070); for (const u of [-2.1, 2.1]) { s.lathe(mid + u, k.d - 1.5, [[0.2, 0.2], [0.05, 0.28], [0.04, 1.5], [0.13, 1.56], [0.13, 1.6]], gold, 8); M.candle(s, mid + u, 1.6, k.d - 1.5, 0xf0c070); }
+  k.person(mid - 1.3, k.d - 4.3, 'staff', 0, -1);
   // Lectern, font, organ and a stand of votive candles.
-  k.box(mid + 2.2, 0.16, k.d - 3.5, mid + 2.7, 1.35, k.d - 3.1, oak, oak, true); s.lathe(1.1, 1.2, [[0.34, 0], [0.3, 0.12], [0.14, 0.25], [0.14, 0.7], [0.42, 0.92], [0.42, 1.02], [0.32, 1.02], [0, 0.94]], stone, 10); k.claim(0.6, 0.7, 1.6, 1.7);
+  k.box(mid + 2.2, 0.1, k.d - 3.5, mid + 2.7, 1.35, k.d - 3.1, oak, oak, true); s.lathe(1.1, 1.2, [[0.34, 0], [0.3, 0.12], [0.14, 0.25], [0.14, 0.7], [0.42, 0.92], [0.42, 1.02], [0.32, 1.02], [0, 0.94]], stone, 10); k.claim(0.6, 0.7, 1.6, 1.7);
   k.box(k.w - 1.6, 0, 0.5, k.w - 0.5, 0.8, 1, k.flat(0x2c2826), undefined, true); for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) if (k.rng.chance(0.8)) M.candle(s, k.w - 1.5 + i * 0.18, 0.8, 0.58 + j * 0.15, k.rng.pick([0xf0c070, 0xe06050, 0xe8a050]));
   { const o = k.frame('left', k.d - 3.3, 0, 2, 1), a = o.art; o.box(0, 0, 0, 2, 1.2, 0.8, oak); o.face(0.3, 0.95, 1.7, 1.12, 0.82, k.paint('keys', 0xf0ece0)); for (let i = 0; i < 11; i++) { const h = 3.1 + Math.abs(i - 5) * 0.28; a.tube(0.14 + i * 0.172, 1.2, 0.35, 0.14 + i * 0.172, h, 0.35, 0.07, k.flat(0xc8ccd0), 0.07, 7, true); } }
   // Piers along the walls, tie beams, windows and hanging lamps.
