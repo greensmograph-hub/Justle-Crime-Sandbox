@@ -1,7 +1,7 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
-import type { RoomKind } from '../../world/interior';
+import { BOX_D, BOX_W, strongboxes, type RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
 /** Offices, warehouses, stockrooms and the rooms behind shops. */
@@ -295,6 +295,13 @@ const stock: Decorator = k => {
 
 const vault: Decorator = k => {
   lamps(k, 2.6, 4, 1, 0.3, 0xf8fcff); const brass = k.rng.pick([0xe0c078, 0xd8dce0, 0xc89868]), steel = k.flat(0x8a9098);
+  // Under a bank: the row of steel boxes a heist is about, always where the game expects them.
+  if (k.plan.lot.biz === 'bank' && k.level.n === -1) strongboxes(k.room).forEach((x, i) => {
+    k.claim(x, 0, x + BOX_W, BOX_D + 0.9); const s = k.frame('front', x, 0, BOX_W, BOX_D), dark = k.flat(0x3a4048);
+    s.box(0, 0, 0, BOX_W, 1.95, BOX_D - 0.05, k.paint('steel', 0x9aa4ae, 1.2)); s.box(0.07, 0.12, BOX_D - 0.05, BOX_W - 0.07, 1.85, BOX_D, dark, dark, false); s.box(0.12, 0.17, BOX_D, BOX_W - 0.12, 1.8, BOX_D + 0.03, k.paint('steel', 0xc4ccd4, 1), undefined, false);
+    s.art.tube(BOX_W / 2, 1.1, BOX_D + 0.03, BOX_W / 2, 1.1, BOX_D + 0.09, 0.13, k.flat(brass), 0.13, 10, true); for (let n = 0; n < 3; n++) { const t = n * 2.094 + i; s.art.tube(BOX_W / 2, 1.1, BOX_D + 0.08, BOX_W / 2 + Math.cos(t) * 0.24, 1.1 + Math.sin(t) * 0.24, BOX_D + 0.08, 0.018, steel, 0.018, 5, true); }
+    for (const y of [0.4, 1.5]) s.box(0.02, y, BOX_D - 0.05, 0.12, y + 0.18, BOX_D + 0.05, steel, undefined, false);
+  });
   // The great door, standing open against the wall.
   const d = k.against(1.7, 0.34, 2.3, 0.5); if (d) { const a = d.art, p = k.paint('steel', 0xb0b6bc, 1.2), b = k.flat(brass), n = 20; a.tube(0.87, 1.2, 0, 0.87, 1.2, 0.2, 0.85, p, 0.85, n); M.disc(a, 0.87, 1.2, 0.2, 0.85, 0.72, 0.2, p, n); M.disc(a, 0.87, 1.2, 0.2, 0.72, 0.7, 0.25, b, n); M.disc(a, 0.87, 1.2, 0.25, 0.7, 0, 0.25, p, n); M.disc(a, 0.87, 1.2, 0.34, 0.26, 0.21, 0.34, b, n); for (let i = 0; i < 5; i++) { const t = i * 1.257; a.tube(0.87, 1.2, 0.33, 0.87 + Math.cos(t) * 0.33, 1.2 + Math.sin(t) * 0.33, 0.33, 0.016, b, 0.02, 6, true); } a.tube(0.87, 1.2, 0.25, 0.87, 1.2, 0.36, 0.06, b, 0.05, 10, true); for (let i = 0; i < 8; i++) { const t = i * 0.785 + 0.4; a.tube(0.87 + Math.cos(t) * 0.82, 1.2 + Math.sin(t) * 0.82, 0.1, 0.87 + Math.cos(t) * 0.92, 1.2 + Math.sin(t) * 0.92, 0.1, 0.035, steel, 0.035, 7, true); } d.solid(0, 0, 0, 1.7, 2.1, 0.3); }
   for (let i = 0; i < 6; i++) { const w = k.rng.pick([1, 1.4]), s = k.against(w, 0.45, 2.1, 0.6); if (!s) continue; s.box(0, 0, 0, w, 2.1, 0.44, steel); s.face(0.03, 0.05, w - 0.03, 2.05, 0.45, k.paint('deposit', brass)); if (k.rng.chance(0.5)) { const x = 0.03 + (w - 0.06) * 0.25 * k.rng.int(0, 3), y = 0.05 + 0.25 * k.rng.int(2, 6); s.box(x, y, 0.45, x + (w - 0.06) / 4, y + 0.2, 0.68, k.flat(brass), k.flat(0x2a2a2c), false); } }

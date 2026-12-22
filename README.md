@@ -128,6 +128,14 @@ All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city wi
 - `src/game/paths.ts` floods outwards from the target: one metre cells in the street, 0.3 m in rooms. At most one flood a frame, about a millisecond.
 - `SIGHT`, `AROUND`, `TRACK` and `FORCE` set how hard the police are to shake off.
 
+## Bank heists and federal agents
+Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`, the screens in `src/ui/`, and every number in `HEIST` and `FEDS` in `src/sim/data.ts`.
+- Every city has one bank, with a strongroom, an alarm cabinet and up to six steel boxes in its basement. `strongroom`, `strongboxes` and `ALARM` in `src/world/interior.ts` say where they are, so the rooms and the game always agree. The bank keeps office hours; its cash machine works all night.
+- A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
+- The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
+- The federal file goes from 0 to 100, reviewed once a day. Other features add to it with `evidence(sim, kind, text)`; big crimes add to it by themselves through `sim.crime`. Agents are officers with the role `agent`, so they use the same chase, cuffs and arrest.
+- `money` lives in `src/sim/data.ts`. Files under `src/sim/` that `sim.ts` imports must not import values back from it.
+
 ## Pickpocketing and mugging
 
 - `src/sim/street.ts` lists everything people carry (`FINDS`), fills pockets and bags at random, and has the odds: `waryOf` for a pocket, `nerveOf` and `standOff` for a hold-up. Pockets and bags only ever hold everyday things. Jewelry (`worn`) only comes from a mugging.

@@ -3,12 +3,13 @@ import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
+import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, openStrongroom, ring, theBank } from '../src/sim/heist';
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
-  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
   type FurnKind, type Item, type Tier,
 } from '../src/sim/data';
 
@@ -28,6 +29,7 @@ export const SKILL = 0.8; // how well those jobs usually go
 export const WAKE = 8, AWAKE = 16; // up at eight, in bed at midnight
 export const CAUGHT = 0.12; // chance of a bust for each crime in a district at full heat
 export const SAFE_HEAT = 35; // below this, police never catch you
+export const HEIST_HOURS = 12, QUIET = 0.65, RAIDED = 0.45; // a bank job takes about four real minutes; how often it stays quiet, and how often the police catch you when it does not
 export const LIFT = 1.4; // game hours to find somebody, get behind them and go through a pocket, about half a minute
 export const HOLDUP = 0.25; // share of victims who are held up instead, for everything they have
 export const FELT = 0.15; // chance of being caught with a hand in a pocket
@@ -37,7 +39,7 @@ export interface Route {
   /** Machines to buy, by weight. The first entries are bought first when weights tie. */
   build: Partial<Record<FurnKind, number>>;
   tier?: Tier;
-  jobs?: boolean; burgle?: boolean; chop?: boolean; threaten?: boolean; pockets?: boolean; protect?: boolean; takeover?: boolean; wholesale?: boolean;
+  jobs?: boolean; burgle?: boolean; chop?: boolean; threaten?: boolean; pockets?: boolean; protect?: boolean; takeover?: boolean; wholesale?: boolean; heist?: boolean;
   /** Take shops as fronts, up to this many. */
   fronts?: number;
   /** Buy shops outright, best first. */
@@ -54,6 +56,7 @@ export const ROUTES: Record<string, Route> = {
   trader: { build: { planter: 1 }, machines: 3, jobs: true, tier: 'discount', fronts: 8, buys: 'income' },
   extortionist: { build: {}, jobs: true, threaten: true, protect: true, takeover: true, fronts: 12, buys: 'income' },
   thief: { build: {}, burgle: true, chop: true, wholesale: true, fronts: 3, buys: 'income' },
+  robber: { build: {}, burgle: true, jobs: true, heist: true, fronts: 3, buys: 'income' },
   pickpocket: { build: { planter: 1 }, machines: 3, jobs: true, pockets: true, fronts: 5, buys: 'income' },
   launderer: { build: { planter: 1 }, machines: 6, jobs: true, fronts: 2, buys: 'laundry' },
   weed: chain({ planter: 1 }),
@@ -115,7 +118,7 @@ export class Player {
   /** Cash is worth a little less than bank money. Shops count at what was paid, machines at half. */
   netWorth() {
     const { state } = this.s;
-    let n = state.dirty * 0.9 + state.bank + this.assets;
+    let n = state.dirty * 0.9 + state.bank + this.assets + this.stash * ITEMS.loot.price * 0.65;
     for (const b of state.biz) n += b.faction === 0 ? b.wash * 0.9 : 0;
     for (const f of state.furn) n += FURN[f.kind].cost / 2;
     for (const d of Object.values(state.x.gambling.dens)) n += d.bank * 0.9;
@@ -206,7 +209,7 @@ export class Player {
   private moves(): (Move & { label: string })[] {
     const { s, route } = this, st = s.state, out: (Move & { label: string })[] = [];
     const add = (label: string, lot: number, value: number, hours: number, run: () => void) => { if (value > 0) out.push({ label, lot, value, hours, run }); };
-    const wares = this.wares(), here = st.biz.filter(b => b.status !== 'shut' && !s.isClosed(b));
+    const wares = this.wares(), here = st.biz.filter(b => b.status !== 'shut' && (!s.isClosed(b) || (s.afterHours(b) && b.closedUntil <= s.now()))); // the bank has a cash machine
 
     // Sell.
     for (const b of here) {
@@ -278,6 +281,8 @@ export class Player {
       const heat = st.heat[s.district(place)];
       if (heat < 60) add('burgle', place, (route.build.strip || route.build.crucible ? 450 : 200) * (1 - heat / 120), 1, () => this.burgleAt(place));
     }
+    if (route.heist && isFull(s) && st.dirty > (this.drill ? 0 : 1000) && s.state.heat[s.district(theBank(s.city)!.id)] < 60) add('heist', theBank(s.city)!.id, 6000, HEIST_HOURS, () => this.rob());
+    if (this.stash && st.x.heist.marked < s.now() && !st.hand) add('count', s.city.home, this.stash * ITEMS.loot.price, ACT * 4, () => { for (; this.stash > 0;) { const n = Math.min(this.stash, ITEMS.loot.crate); this.stash -= n; st.hand = { item: 'loot', furn: null, n }; this.did(countOut(s)); } });
     if (route.chop) this.chopMoves(here, add);
     if (route.threaten) for (const b of here) {
       const p = st.people[b.owner];
@@ -419,6 +424,15 @@ export class Player {
     for (const c of s.state.crates.filter(x => x.id >= from && this.wares().includes(x.item!))) { this.freeHands(); if (!this.did(s.pickUp(c.id))) return; if (s.state.trunk.length > 6) break; }
     this.freeHands();
   }
+  private drill = false; private stash = 0;
+  /** At night, by the side door. When the alarm goes, half the boxes are left behind. */
+  private rob() {
+    const { s } = this; this.freeHands(); if (!this.drill) { if (!buyDrill(s, this.spot).ok) return; s.state.hand = null; this.drill = true; }
+    const quiet = this.rng.chance(QUIET), n = Math.ceil(boxCount(s) * (quiet ? 1 : 0.5)); cutAlarm(s); openStrongroom(s); this.pass(HEIST_HOURS); if (!quiet) ring(s);
+    let got = 0; for (let i = 0; i < n; i++) got += emptyBox(s, i);
+    if (!quiet && this.rng.chance(RAIDED)) { s.busted(); this.busts++; this.drill = false; this.at = s.city.home; return; }
+    endHeist(s, true); this.stash += got;
+  }
   /** Each parked car can be taken once every three days. */
   private chopMoves(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
     const { s } = this, p = this.point(this.at);
@@ -530,7 +544,7 @@ export class Player {
     // Move cash to the bank: a free allowance each day, then through the books at a cut.
     const idle = st.dirty - 400 - wages - (glut ? 0 : total < (route.machines ?? 0) ? 500 : 0);
     if (idle > 200) {
-      if (st.deposited < DEPOSIT_CAP) for (const b of here) if (s.kind(b) === 'bank') add('bank', b.lot, Math.min(idle, DEPOSIT_CAP - st.deposited) * 0.4, ACT, () => { this.did(s.deposit(idle)); });
+      if (st.deposited < s.depositCap()) for (const b of here) if (s.kind(b) === 'bank') add('bank', b.lot, Math.min(idle, s.depositCap() - st.deposited) * 0.4, ACT, () => { this.did(s.deposit(idle)); });
       for (const b of this.rooms()) if (s.lot(b).biz && s.kind(b) !== 'home') {
         const n = Math.min(idle, s.washRoom(b));
         if (n > 200) add('launder', b.lot, n * 0.25, ACT, () => { this.did(s.launder(b, idle)); });

@@ -5,7 +5,8 @@ import type { UnitKind } from '../world/interior';
 export type Item =
   | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' // supplies
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
-  | 'parcel' | 'ride'; // never sold: a job's parcel, and a stolen car waiting on a lift
+  | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
+  | 'loot' | 'drill' | 'jammer' | 'file'; // bank jobs: bundles of $100, the tools, and a federal case file
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -20,10 +21,13 @@ export const ITEMS: Record<Item, ItemSpec> = {
   tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
+  loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
+/** Illegal to hold, but not something shops and runners trade in. */
+const UNTRADED: Item[] = ['parcel', 'ride', 'loot', 'jammer', 'file'];
 /** Everything with a street price that moves with local supply and demand. */
-export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && k !== 'parcel' && k !== 'ride');
+export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
@@ -162,6 +166,8 @@ export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: numb
 
 export const DAY_SECONDS = 480;
 export const DEPOSIT_CAP = 1000;
+/** When the bank opens and closes. */
+export const BANK_HOURS = [7, 20];
 export const LAUNDER_CUT = 0.1;
 export const TRUST_TO_DEAL = 8;
 export const TRUST_TO_FRONT = 15;
@@ -182,4 +188,18 @@ export const ONLINE = {
   coinPrice: 42, coinRange: [8, 180] as [number, number], coinsPerDay: 2, exchangeFee: 0.03, kioskFee: 0.12, kioskCap: 500,
   clickPay: 5, clickWear: 0.0004, /** Phone walls pause here, so they never burn SIM cards for nothing. */ clickCap: 900, hypeCost: 60, hypeDays: 3, hypeBoost: 1.5, buryCost: 60, buryHeat: 25,
   framesPerDay: 240, framePay: 0.45, maxGigs: 3, roomCooling: 4, coolerCooling: 6,
+};
+/** Bank jobs. Times are real seconds, because they are played out on the spot. */
+export const HEIST = {
+  /** Bundles of $100 in each box: at first, more for each day gone by, and at most. */ box: 11, grows: 0.2, most: 17, /** Days until the strongroom is worth a visit again. */ refill: 12, /** Hours the bank stays shut afterwards. */ shut: 36,
+  /** From the alarm to the police: always, with a lookout, with a jammer. */ police: 50, lookout: 25, jammer: 40, /** From cutting the alarm to somebody checking the dead line, and how much later when you know their rounds. */ deadLine: 150, rounds: 70, /** How much of that is left while the bank is open. */ staffed: 0.6,
+  hire: { lookout: 250, packer: 350 }, /** How much fuller the bags get with somebody packing. */ packed: 1.25, /** Hours the serial numbers are looked for. */ marked: 72, /** What the tellers have in their drawers. */ drawers: [200, 450] as [number, number],
+  /** Heat in the bank's district, everywhere else, and when nobody noticed until morning. */ heat: 70, heatAll: 20, heatQuiet: 30, /** Seconds without a sighting before the police drop a star, for this many hours. */ patience: 28, manhunt: 8,
+};
+/** The federal case, from 0 to 100. Nothing here can be bribed away. */
+export const FEDS = {
+  /** Watching, informants and tighter banks, search warrants, a warrant for you. */ stages: [25, 50, 72, 100],
+  /** What a day adds: each running illegal machine, each shop owned, average heat, and cash lying about. */ machine: 0.08, shop: 0.2, heat: 0.012, cash: 1 / 25000, /** What a day takes off: always, and more after a day without a serious crime. */ cool: 0.9, quiet: 1.8, serious: 6, perCrime: 0.006,
+  watched: 1.6, idle: 1.4, photo: 3, talks: 1.5, robbery: 26, marked: 1.6, officer: 5, agent: 10, bribe: 8, found: 7, clean: 18, notice: 6, caught: 6, wrong: 0,
+  lawyer: { cost: 1500, off: 10, days: 3, trialCost: 4000, trialOff: 30 }, file: { off: 24, days: 10 }, /** After doing time for it. */ after: 40, bankShare: 0.3, hours: 20,
 };

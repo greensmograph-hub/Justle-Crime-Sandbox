@@ -1,7 +1,7 @@
 import { Rng } from '../../core/rng';
 import * as M from '../../render/models';
 import type { Paint } from '../../render/mesh';
-import type { RoomKind } from '../../world/interior';
+import { ALARM, type RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
 const walls = (tex: 'plaster' | 'panel' | 'brick', colors: number[], floors: [tex: Paint['tex'], color: number, scale: number][], glow: number): Skin[] => colors.map((color, i) => ({ wall: { tex, color, ...(tex === 'plaster' ? {} : { scale: 3 }) }, floor: { tex: floors[i][0], color: floors[i][1], scale: floors[i][2] }, glow }));
@@ -313,6 +313,12 @@ export const SERVICE: Partial<Record<RoomKind, Decorator>> = {
   },
   electrical: k => {
     lamps(k, 3.2, 1.1, 0.16, 0xf0f8ff, 0.1);
+    // Under a bank, the alarm cabinet hangs by the door, where the game expects it.
+    if (k.plan.lot.biz === 'bank' && k.level.n === -1) {
+      const { u, w, y0, y1 } = ALARM, s = k.frame('front', u, 0, w, 0.2), red = k.flat(0xb03428); k.claim(u - 0.05, 0, u + w + 0.05, 1);
+      s.box(0, y0, 0, w, y1, 0.16, red, undefined, false); s.box(0.05, y0 + 0.06, 0.16, w - 0.05, y1 - 0.06, 0.18, k.flat(0xd0d4d6), undefined, false); for (let i = 0; i < 5; i++) s.box(0.1 + i * 0.085, y1 - 0.2, 0.18, 0.14 + i * 0.085, y1 - 0.15, 0.2, k.flat(i % 2 ? 0x3a2020 : 0xff5040, 1), undefined, false);
+      s.box(w / 2 - 0.03, y1, 0.04, w / 2 + 0.03, k.ceil - 0.05, 0.1, red, undefined, false); s.box(0.12, y0 + 0.14, 0.18, w - 0.12, y0 + 0.3, 0.19, k.flat(0x2a2c30), undefined, false);
+    }
     // Cable tray the length of the room, and a rubber mat to stand on.
     k.box(0, k.ceil - 0.3, k.d * 0.42, k.w, k.ceil - 0.24, k.d * 0.42 + 0.4, k.paint('grille', 0x9a9ea0, 0.4)); for (const [i, c] of [0x24262a, 0xa83a2a, 0x3a6a9a].entries()) k.box(0, k.ceil - 0.24, k.d * 0.42 + 0.05 + i * 0.12, k.w, k.ceil - 0.17, k.d * 0.42 + 0.12 + i * 0.12, k.flat(c));
     k.box(0.5, 0.021, k.d * 0.32, k.w - 0.5, 0.04, k.d * 0.66, k.flat(0x2c2e30)); band(k, 0, 0.12, k.flat(0xe0b830), undefined, undefined, 0.02);

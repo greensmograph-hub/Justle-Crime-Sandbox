@@ -7,9 +7,10 @@ import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
+import { fieldOffice, stageOf } from './feds';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
+  BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
 } from './data';
 
@@ -90,6 +91,8 @@ export class Sim {
   /** Fills in what an older save does not have: goods and features that came later. New fields never need a new save version. */
   private upgrade() {
     const s = this.state; fillExtras(s);
+    // The bank's cellar used to have storage cages for sale. Whoever bought one gets the price back, and their machines too.
+    for (const b of s.biz.filter(q => q.lot > 999 && !unitOf(this.city, q.lot))) { s.bank += UNITS.lockup.cost + s.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].cost : 0), 0); s.furn = s.furn.filter(f => f.lot !== b.lot); s.orders = s.orders.filter(o => o.lot !== b.lot); s.biz = s.biz.filter(q => q !== b); for (const p of s.people) if (p.post === b.lot) p.post = this.city.home; if (s.raid?.biz === b.lot) s.raid = null; }
     for (const bag of [s.bag, ...s.biz.map(b => b.store)]) for (const k of ITEM_KEYS) bag[k] ??= 0;
     for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
   }
@@ -213,7 +216,10 @@ export class Sim {
   factionName(f: Faction | -1) { return f === 0 ? 'You' : f === -1 ? 'Nobody' : this.city.gangs[f - 1]; }
   district(lot: number) { return this.city.corners[this.city.lots[lotOf(lot)].corner].district; }
   now() { return this.state.day * 24 + this.state.hour; }
-  isClosed(b: Biz) { return b.closedUntil > this.now(); }
+  /** Shops trade day and night. The bank keeps office hours. */
+  isClosed(b: Biz) { return b.closedUntil > this.now() || this.afterHours(b); }
+  /** The bank is shut for the night. Its cash machine by the front door still works. */
+  afterHours(b: Biz) { return (this.state.hour < BANK_HOURS[0] || this.state.hour >= BANK_HOURS[1]) && this.kind(b) === 'bank'; }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }
   bump(k: string, n = 1) { this.state.stats[k] = (this.state.stats[k] ?? 0) + n; }
 
@@ -387,8 +393,10 @@ export class Sim {
   }
 
   // ---------- money ----------
+  /** What the bank takes in a day without asking. Less once federal agents read its reports. */
+  depositCap() { return stageOf(this) >= 2 ? DEPOSIT_CAP / 2 : DEPOSIT_CAP; }
   deposit(n: number): Result {
-    n = Math.min(n, this.state.dirty, DEPOSIT_CAP - this.state.deposited);
+    n = Math.min(n, this.state.dirty, this.depositCap() - this.state.deposited);
     if (n < 1) return no(this.state.dirty < 1 ? 'No cash to deposit.' : "That's the limit for today. Any more and they file a report.");
     this.state.dirty -= n; this.state.bank += n; this.state.deposited += n;
     return ok(`Deposited ${money(n)}.`);
@@ -551,6 +559,7 @@ export class Sim {
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
+    if (lot === fieldOffice(this)) return no('That one is taken.');
     const cost = UNITS[unitOf(this.city, lot)!.kind].cost;
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     this.state.bank -= cost;
@@ -653,16 +662,16 @@ export class Sim {
     return `You wake up patched up at home, ${money(fine)} lighter.${onLoss(this, 'downed')}`;
   }
   /** Break into a unit, a shop's back room or an empty shop. What is worth taking is left lying in the room. */
-  burgle(lot: number, from: 'unit' | 'stock' | 'vault' | 'shop' = 'unit'): Result {
+  burgle(lot: number, from: 'unit' | 'stock' | 'shop' = 'unit'): Result {
     const s = this.state;
     if ((s.robbed[lot] ?? -9) > s.day - 4) return no('You were here a few days ago. Nothing left worth taking.');
     s.robbed[lot] = s.day;
-    const f = lotFrame(this.city.lots[lotOf(lot)]), r = (from === 'stock' || from === 'vault') && roomsOf(this.city, lot).find(q => q.kind === from) || mainRoom(this.city, lot), sells = from === 'stock' ? BIZ[this.lot(this.bizAt(lot)!).biz!].sells : [], floor = placeY(this.city, lot) + 0.05;
+    const f = lotFrame(this.city.lots[lotOf(lot)]), r = from === 'stock' && roomsOf(this.city, lot).find(q => q.kind === from) || mainRoom(this.city, lot), sells = from === 'stock' ? BIZ[this.lot(this.bizAt(lot)!).biz!].sells : [], floor = placeY(this.city, lot) + 0.05;
     for (let k = this.rng.int(1, 3); k > 0; k--) {
       const [x, z] = f.at(this.rng.range(r.u0 + 0.8, r.u1 - 0.8), this.rng.range(r.v0 + 0.8, r.v1 - 0.8)), item = sells.length && this.rng.chance(0.65) ? this.rng.pick(sells) : this.rng.weighted<Item>([['hot', 5], ['burners', 1], ['weed', 2], ['discs', 1]]);
       s.crates.push({ id: s.nextId++, item, furn: null, n: item === 'hot' ? this.rng.int(1, 3) : this.rng.int(2, 6), x, y: floor, z });
     }
-    const cash = from === 'vault' ? this.rng.int(180, 420) : this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
+    const cash = this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
     const victim = from === 'shop' ? undefined : s.people.find(p => p.lot === lot);
     if (victim && this.rng.chance(0.5)) this.feel(victim, -20, from === 'unit' ? 'You broke into their home' : 'You broke into their back room');
     return ok(`You're in. ${money(cash)} was by the door.`);
