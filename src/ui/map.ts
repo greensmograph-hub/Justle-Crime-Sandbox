@@ -1,5 +1,6 @@
 import { lotOf, lotPoint, onLot, type City } from '../world/city';
 import { BIZ } from '../sim/data';
+import { tillOf, waiting } from '../sim/fronts';
 import { TONES, sideTone } from './tone';
 import type { Game } from '../game/game';
 
@@ -17,9 +18,9 @@ function wash(f: number) {
   return washes[f];
 }
 
-export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'goal' | 'car' | 'goon' | 'cop';
+export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'envelope' | 'goal' | 'car' | 'goon' | 'cop';
 /** Map markers differ by shape, so they read without colour. On a black edge. */
-const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad };
+const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, envelope: TONES.cash, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad };
 export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: number, r: number, ink = INK[kind]) {
   const path = (...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(x + p[i] * r, y + p[i + 1] * r); g.closePath(); };
   const ring = (k: number) => { g.beginPath(); g.arc(x, y, r * k, 0, 7); };
@@ -32,6 +33,7 @@ export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: numb
   else if (kind === 'shut') { ring(0.9); draw('#000', ink, 2); }
   else if (kind === 'job') { path(0, -1.3, 1.3, 0, 0, 1.3, -1.3, 0); draw(ink, ink, 0); }
   else if (kind === 'raid') { path(0, -1.3, 1.25, 1, -1.25, 1); draw(ink, ink, 0); g.fillStyle = '#000'; g.fillRect(x - r * 0.15, y - r * 0.5, r * 0.3, r * 0.8); g.fillRect(x - r * 0.15, y + r * 0.5, r * 0.3, r * 0.3); }
+  else if (kind === 'envelope') { path(-1.2, -0.8, 1.2, -0.8, 1.2, 0.8, -1.2, 0.8); draw(ink, ink, 0); g.beginPath(); g.moveTo(x - r * 1.2, y - r * 0.8); g.lineTo(x, y + r * 0.2); g.lineTo(x + r * 1.2, y - r * 0.8); g.lineWidth = Math.max(1, r * 0.3); g.strokeStyle = '#000'; g.stroke(); }
   else if (kind === 'goal') { ring(1.1); draw('#000', ink, 3); ring(0.4); g.fillStyle = ink; g.fill(); }
   else if (kind === 'car') { path(-1.3, -0.6, 1.3, -0.6, 1.3, 0.6, -1.3, 0.6); draw(ink, ink, 0); }
   else if (kind === 'goon') cross(1, 1);
@@ -78,6 +80,7 @@ export class CityMap {
       const p = lotPoint(this.city.lots[lotOf(b.lot)], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
       if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
+    for (const lot of waiting(sim)) { const n = tillOf(sim, lot), p = lotPoint(this.city.lots[lotOf(lot)], -1); if (n >= 20 || n < 0) dot(p.x, p.z, 'envelope', 5, n < 0 ? TONES.bad : undefined); }
     for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);

@@ -7,6 +7,8 @@ import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, ope
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
+import { refusal } from '../src/sim/features';
+import { around, canPush, cornerCost, dailyTake, frontAt, grit, grow, push, refusalOf, settle, tillOf, waiting } from '../src/sim/fronts';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, FURN, ITEMS, ONLINE, PROTECTION,
@@ -33,6 +35,7 @@ export const HEIST_HOURS = 12, QUIET = 0.65, RAIDED = 0.45; // a bank job takes 
 export const LIFT = 1.4; // game hours to find somebody, get behind them and go through a pocket, about half a minute
 export const HOLDUP = 0.25; // share of victims who are held up instead, for everything they have
 export const FELT = 0.15; // chance of being caught with a hand in a pocket
+export const WRECK = 1.2; // game hours to smash up a shop and get away, about 25 real seconds
 export const FIGHT = 0.6; // chance of winning a raid or a takeover in person
 
 export interface Route {
@@ -42,6 +45,8 @@ export interface Route {
   jobs?: boolean; burgle?: boolean; chop?: boolean; threaten?: boolean; pockets?: boolean; protect?: boolean; takeover?: boolean; wholesale?: boolean; heist?: boolean;
   /** Take shops as fronts, up to this many. */
   fronts?: number;
+  /** Smashes up the shops of owners who will not pay protection, until they do. */
+  smash?: boolean;
   /** Buy shops outright, best first. */
   buys?: 'income' | 'laundry';
   /** Works batches by hand: plants, trims, watches the heat, fills to the line. */
@@ -55,6 +60,7 @@ const chain = (build: Route['build'], more: Partial<Route> = {}): Route => ({ bu
 export const ROUTES: Record<string, Route> = {
   trader: { build: { planter: 1 }, machines: 3, jobs: true, tier: 'discount', fronts: 8, buys: 'income' },
   extortionist: { build: {}, jobs: true, threaten: true, protect: true, takeover: true, fronts: 12, buys: 'income' },
+  racketeer: { build: {}, jobs: true, protect: true, smash: true, fronts: 8, buys: 'income' },
   thief: { build: {}, burgle: true, chop: true, wholesale: true, fronts: 3, buys: 'income' },
   robber: { build: {}, burgle: true, jobs: true, heist: true, fronts: 3, buys: 'income' },
   pickpocket: { build: { planter: 1 }, machines: 3, jobs: true, pockets: true, fronts: 5, buys: 'income' },
@@ -294,16 +300,34 @@ export class Player {
       if (b) add('pawn', b.lot, pawnQuote(s, b).pay, ACT, () => { this.did(pawn(s, b)); });
       if (heat < 60 && st.x.street.loot.length < LOOT_ROOM) add('pockets', this.at, 30 * (1 - heat / 120), LIFT, () => this.robSomebody(district));
     }
-    if (route.protect) for (const b of here) {
-      const p = st.people[b.owner];
-      if (b.faction === -1 && p && !b.protect && !this.never.has(p.id) && p.rel >= s.trustFor('protect', p) && s.control(s.lot(b).corner) === 0) add('protect', b.lot, PROTECTION * 5, ACT, () => { if (!this.did(s.askProtection(b))) this.never.add(p.id); });
-    }
+    this.rackets(here, add);
     if (route.takeover && st.health > 60 && st.day > 5) for (const b of here) if (b.faction > 0 && st.influence[s.lot(b).corner][0] > 0.5)
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
 
     if (route.house) this.houseMoves(add);
     this.growth(here, wares, add);
     return out;
+  }
+  /** Envelopes to pick up, corners to grow into, and shops that should be paying. */
+  private rackets(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s, route } = this, st = s.state;
+    for (const lot of waiting(s)) {
+      const n = tillOf(s, lot);
+      if (n >= 50) add('envelopes', lot, n, ACT, () => { this.did(settle(s, lot)); });
+      else if (n < 0 && st.dirty > -n + 60 && (frontAt(s, lot)?.red ?? 0) >= 2) add('envelopes', lot, 150, ACT, () => { this.did(settle(s, lot)); });
+    }
+    // More corners mean more crew and more shops that can pay, as long as the front can carry them.
+    for (const b of here) if (b.status === 'front' && b.faction === 0) {
+      const f = frontAt(s, b.lot)!; if (f.next >= 0 || f.grown.length >= f.most) continue;
+      const best = around(s, b.lot).filter(c => c.is === 'open').sort((x, y) => y.shops.length - x.shops.length)[0], floor = route.protect ? -45 : -15;
+      if (best && dailyTake(s, b.lot) - cornerCost(s, best.id) > floor) add('grow', b.lot, 60 + (route.protect ? best.shops.length * 60 : 0), ACT, () => { this.did(grow(s, b.lot, best.id)); });
+    }
+    if (route.protect) for (const b of here) {
+      const p = st.people[b.owner]; if (b.faction !== -1 || !p || b.protect || s.isClosed(b) || s.control(s.lot(b).corner) !== 0) continue;
+      const said = refusalOf(s, b.lot);
+      if (!said || p.rel >= s.trustFor('protect', p)) { if (!this.never.has(p.id)) add('protect', b.lot, PROTECTION * 5, ACT, () => { if (!this.did(s.askProtection(b)) && !Number.isFinite(grit(p))) this.never.add(p.id); }); }
+      else if (route.smash && canPush(s, b) && !this.never.has(p.id) && st.health > 50 && st.heat[s.district(b.lot)] < 60) add('smash', b.lot, PROTECTION * 5, WRECK, () => { this.pass(WRECK); s.crime(s.district(b.lot), 16); const r = push(s, b); this.did(r); this.risky(b.lot, { ok: true, text: '' }); });
+    }
   }
   private near(k: Item, b: Biz) { return this.onMe(k) + this.loose(k, b); }
   /** Goods lying in a room or on its racks. */
@@ -529,8 +553,8 @@ export class Player {
         // Win over people who would buy, one or two gifts at a time.
         const v = p.rel < s.trustFor('deal', p) && p.rel > -12 ? this.appeal(b, wares) + (route.chop && s.kind(b) === 'garage' ? 250 : 0) : 0;
         if (v > 40 && st.dirty > 110) add('trust', b.lot, Math.min(250, v) * (glut ? 2 : 1), ACT * 3, () => { this.greet(b); for (let i = 0; i < 2 && p.rel < s.trustFor('deal', p) && st.dirty > 60; i++) this.did(s.gift(p)); });
-        if ((route.fronts ?? 0) > fronts && p.rel > -5) {
-          const cost = s.frontCost();
+        if ((route.fronts ?? 0) > fronts && p.rel > -5 && (!refusal(s, 'front', p) || (p.rel > 15 && s.control(s.lot(b).corner) !== 0))) {
+          const cost = s.frontCost(b);
           if (p.rel >= s.trustFor('front', p) && p.favors > 0) { if (st.dirty > cost + 150 + wages) add('fronts', b.lot, 350, ACT, () => { this.did(s.makeFront(b)); }); }
           else if (st.dirty > cost + 450 + wages && s.control(s.lot(b).corner) !== 0) add('fronts', b.lot, 90 + Math.max(0, p.rel) * 6, ACT * 5, () => { this.greet(b); for (let i = 0; i < 5 && (p.rel < s.trustFor('front', p) || p.favors < 1) && st.dirty > 60; i++) this.did(s.gift(p)); });
         }
