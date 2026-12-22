@@ -3,6 +3,7 @@ import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, 
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
+import type { Thing } from '../sim/street';
 import { Paths } from './paths';
 import type { Box } from './physics';
 import type { Game } from './game';
@@ -13,7 +14,7 @@ import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
 export interface Actor extends Body {
-  kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down';
+  kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down' | /** Hands up, being mugged. */ 'held';
   tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
   /** Height of the floor they are on inside a building, or null at street level. */
   floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
@@ -23,6 +24,7 @@ export interface Actor extends Body {
   /** On a flight of stairs: the way up or down it, how far along they are, and the floor it ends on. */ stairs: { path: Spot3[]; i: number; end: number | null } | null;
   /** Where this officer is looking for the player, and for how much longer. */ hunt: (Spot3 & { t: number }) | null; /** An officer on the way back to the beat. */ back: boolean;
   /** Whether they can see the player, and when they look again. */ sees: boolean; glimpse: number; /** Seconds of getting nowhere, and of beating on a locked door. */ still: number; bash: number; last: { x: number; z: number } | null;
+  /** What is in their pockets, once anybody has felt inside. */ purse?: Thing[]; /** Seconds an ordinary person keeps fighting back. */ temper?: number; /** Seconds of standing still on the way somewhere. */ halt?: number;
 }
 interface Spot3 { x: number; y: number; z: number }
 
@@ -168,7 +170,7 @@ export class Crowd {
       else if (a.kind !== 'goon' || !a.raider) g.commit(a.kind === 'goon' ? 4 : 10);
     }
     if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
-    else if (a.kind !== 'guard') { a.mode = 'flee'; a.hold = 8; }
+    else if (a.kind !== 'guard' && !(a.temper && a.hp > 20)) { a.mode = 'flee'; a.hold = 8; }
     if (a.hp <= 0) {
       a.mode = 'down'; a.timer = 25; a.swing = 0; a.armed = false;
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
@@ -199,8 +201,8 @@ export class Crowd {
   }
 
   // ---------- what the police know ----------
-  /** Tells every officer where the player is. */
-  tip() { const p = this.g.player; Object.assign(this.known, { x: p.x, y: p.y, z: p.z, at: this.clock, cleared: false }); }
+  /** Tells every officer where the player is, or where they were when somebody reports it later. */
+  tip(where?: Spot3) { const p = where ?? this.g.player; Object.assign(this.known, { x: p.x, y: p.y, z: p.z, at: where ? -99 : this.clock, cleared: false }); }
   /** Whether officers have been to the last place the player was seen, and are now looking around it. */
   get searching() { return this.known.cleared; }
   /** Keeps up with somebody who has only just gone out of sight, or who can be heard. */
@@ -256,12 +258,14 @@ export class Crowd {
       if (a.mode === 'walk') {
         if (a.kind === 'cop' && a.back) { this.goBack(a, dt); moved = true; }
         else if (a.greet > 0) this.face(a, dt);
+        else if (a.halt && a.halt > 0) a.halt -= dt;
         else if (a.visit) { if (!this.blocked(a, d2)) moved = this.browse(a, dt); }
         else { if (this.stroll(a, d2, dt) < 0.4) this.wander(a); moved = true; }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
         if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); a.visit = null; this.leaveShop(a); } else a.mode = 'stand'; }
-      } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
+      } else if (a.mode === 'held') this.face(a, dt);
+      else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
         if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
         else if (!a.seat) {
@@ -372,6 +376,7 @@ export class Crowd {
     const g = this.g, p = g.player, cop = a.kind === 'cop';
     if (cop && g.wanted === 0) { a.mode = 'walk'; a.back = true; a.hunt = a.via = null; a.sees = false; return false; }
     if (a.kind === 'goon' && !a.raider && d > 32) { a.mode = 'stand'; return false; }
+    if (a.temper !== undefined && ((a.temper -= dt) <= 0 || d > 14)) { a.temper = undefined; a.mode = 'flee'; a.hold = 8; return false; }
     a.hold -= dt; const level = Math.abs(a.y - p.y) < 1.6, sees = this.spot(a, d, dt), k = this.known;
     if (cop && sees) { g.seen(); a.hunt = null; }
     const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, armed = cop ? g.wanted >= 3 : a.raider;

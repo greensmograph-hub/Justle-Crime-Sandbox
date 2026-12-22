@@ -3,6 +3,7 @@ import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
+import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
@@ -25,13 +26,16 @@ export const SKILL = 0.8; // how well those jobs usually go
 export const WAKE = 8, AWAKE = 16; // up at eight, in bed at midnight
 export const CAUGHT = 0.12; // chance of a bust for each crime in a district at full heat
 export const SAFE_HEAT = 35; // below this, police never catch you
+export const LIFT = 1.4; // game hours to find somebody, get behind them and go through a pocket, about half a minute
+export const HOLDUP = 0.25; // share of victims who are held up instead, for everything they have
+export const FELT = 0.15; // chance of being caught with a hand in a pocket
 export const FIGHT = 0.6; // chance of winning a raid or a takeover in person
 
 export interface Route {
   /** Machines to buy, by weight. The first entries are bought first when weights tie. */
   build: Partial<Record<FurnKind, number>>;
   tier?: Tier;
-  jobs?: boolean; burgle?: boolean; chop?: boolean; threaten?: boolean; protect?: boolean; takeover?: boolean; wholesale?: boolean;
+  jobs?: boolean; burgle?: boolean; chop?: boolean; threaten?: boolean; pockets?: boolean; protect?: boolean; takeover?: boolean; wholesale?: boolean;
   /** Take shops as fronts, up to this many. */
   fronts?: number;
   /** Buy shops outright, best first. */
@@ -46,6 +50,7 @@ export const ROUTES: Record<string, Route> = {
   trader: { build: { planter: 1 }, machines: 3, jobs: true, tier: 'discount', fronts: 8, buys: 'income' },
   extortionist: { build: {}, jobs: true, threaten: true, protect: true, takeover: true, fronts: 12, buys: 'income' },
   thief: { build: {}, burgle: true, chop: true, wholesale: true, fronts: 3, buys: 'income' },
+  pickpocket: { build: { planter: 1 }, machines: 3, jobs: true, pockets: true, fronts: 5, buys: 'income' },
   launderer: { build: { planter: 1 }, machines: 6, jobs: true, fronts: 2, buys: 'laundry' },
   weed: chain({ planter: 1 }),
   edibles: chain({ planter: 1, oven: 1 }),
@@ -271,6 +276,11 @@ export class Player {
       if (b.faction !== -1 || !p || p.rel >= TRUST_TO_DEAL || (this.scared.get(p.id) ?? -9) > st.day - 3 || st.heat[s.district(b.lot)] > 60) continue;
       add('threaten', b.lot, 65, ACT, () => { this.scared.set(p.id, st.day); s.crime(s.district(b.lot), 10); this.risky(b.lot, s.threaten(p)); });
     }
+    if (route.pockets) {
+      const district = s.district(this.at), heat = st.heat[district], b = here.filter(q => pawnQuote(s, q).pay > 40).sort((x, y) => pawnQuote(s, y).pay - pawnQuote(s, x).pay)[0];
+      if (b) add('pawn', b.lot, pawnQuote(s, b).pay, ACT, () => { this.did(pawn(s, b)); });
+      if (heat < 60 && st.x.street.loot.length < LOOT_ROOM) add('pockets', this.at, 30 * (1 - heat / 120), LIFT, () => this.robSomebody(district));
+    }
     if (route.protect) for (const b of here) {
       const p = st.people[b.owner];
       if (b.faction === -1 && p && !b.protect && p.rel >= -5 && s.control(s.lot(b).corner) === 0) add('protect', b.lot, PROTECTION * 5, ACT, () => { this.did(s.askProtection(b)); });
@@ -382,6 +392,14 @@ export class Player {
       }
       if (!this.did(s.load(f))) return;
     }
+  }
+  /** Somebody on the pavement: most have a pocket picked, and some are held up. */
+  private robSomebody(district: number) {
+    const s = this.s, who = this.rng.pick(s.state.people.filter(p => p.job === 'street' && !p.crew && !isEmptied(s, p))), m = { person: who ?? null, kind: 'civ', bag: this.rng.chance(0.4), district }, rand = () => this.rng.next();
+    this.pass(LIFT); if (!who) return; const all = rollPockets(s, m, rand);
+    if (this.rng.chance(HOLDUP)) { all.push(...rollWorn(s, m, rand)); s.crime(district, 3); mugged(s, who, district); for (const t of all) keep(s, t, who); this.risky(this.at, { ok: true, text: '' }); return; }
+    const n = Math.min(all.length, this.rng.int(2, 4)); for (const t of all.slice(0, n)) keep(s, t, who); s.crime(district, 1 + n * 0.5);
+    if (this.rng.chance(FELT)) { s.crime(district, 5); s.feel(who, -10, CAUGHT_LIFTING); this.risky(this.at, { ok: true, text: '' }); }
   }
   private burgleAt(lot: number) {
     const { s } = this, from = s.state.nextId;

@@ -6,7 +6,7 @@ import { lookFor } from '../src/render/peopleLooks';
 import { length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
 
-const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0, hurt: 0, seed: 0, sit: 0, seat: 0, busy: 0 });
+const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0, hurt: 0, seed: 0, sit: 0, seat: 0, busy: 0, yield: 0 });
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {

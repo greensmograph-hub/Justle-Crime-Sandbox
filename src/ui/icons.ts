@@ -1,6 +1,7 @@
 import { ITEMS, type Item } from '../sim/data';
+import { FINDS, FIND_KEYS, type Find } from '../sim/street';
 
-export type Icon = Item | 'boxed' | 'fist' | 'bat' | 'pistol';
+export type Icon = Item | Find | 'boxed' | 'fist' | 'bat' | 'pistol';
 /**
  * Inventory pictures on a 16 by 16 grid, painted in shades of the item's own colour. Each one is a list of blocks, painted in order:
  * five hex digits for left, top, width, height and shade (0 black, 4 white).
@@ -39,11 +40,12 @@ const ART: Record<Icon, string> = {
   fist: '45863 34832 54121 74121 94121 38321 5b522 5c621',
   bat: 'b2224 a3322 94333 85333 76332 67332 58222 49222 3a221 2b231 1d221',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
+  ...(Object.fromEntries(FIND_KEYS.map(k => [k, FINDS[k].art])) as Record<Find, string>),
 };
-const OTHER: Record<Exclude<Icon, Item>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc };
+const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
-  const c = k in ITEMS ? ITEMS[k as Item].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  const c = k in ITEMS ? ITEMS[k as Item].color : k in FINDS ? FINDS[k as Find].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;
   const step = (dark: number, white: number) => `rgb(${rgb.map(v => { const b = Math.max(0, Math.min(255, mid + (v - mid) * 1.8)) * dark; return Math.round(b + (255 - b) * white); }).join(' ')})`;
   return ['#0a0a0a', step(0.42, 0), step(0.82, 0), step(1, 0.35), step(1, 0.85)];
 }
