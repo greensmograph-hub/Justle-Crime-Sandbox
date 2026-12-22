@@ -25,6 +25,7 @@ import {
   type FurnKind, type Gang, type Item, type Tier,
 } from '../src/sim/data';
 import { crewAt, permit } from '../src/sim/rivals';
+import { SCHEMES, blocked as stuckOn, cant, choose, ideas, oddsOf, runOf, start, stepOf, targets, type SchemeId } from '../src/sim/schemes';
 
 /**
  * Simulated players. Each one is a greedy planner limited to the moves its route allows: it lists everything it could
@@ -76,6 +77,8 @@ export interface Route {
   vans?: boolean;
   /** Runs a club: builds it up, keeps it stocked and hires a manager. */
   club?: boolean;
+  /** Has captains run schemes, one after another. */
+  schemes?: boolean;
   /** Takes bigger jobs, goes to evenings out and supplies hotels. */
   fixer?: boolean;
   /** Most machines to run. */
@@ -113,6 +116,7 @@ export const ROUTES: Record<string, Route> = {
   gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
   smuggler: { build: { planter: 1 }, machines: 8, jobs: true, fronts: 3, buys: 'income', smuggle: true },
   club: chain({ still: 2, bottler: 1, planter: 1 }, { club: true }),
+  schemer: chain({ still: 2, bottler: 1, planter: 1 }, { schemes: true }),
   fixer: { build: { planter: 1, dryer: 1 }, machines: 6, jobs: true, fronts: 4, buys: 'income', fixer: true },
 };
 /** Production routes, whose machines are what set them apart. */
@@ -360,7 +364,7 @@ export class Player {
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
 
     if (route.house) this.houseMoves(add);
-    this.crewMoves(add);
+    this.crewMoves(add); if (route.schemes) this.schemeMoves(add);
     if (route.vans) this.vanMoves(here, add);
     if (route.club) this.clubMoves(wares, add);
     if (route.fixer) this.fixerMoves(here, add);
@@ -541,6 +545,14 @@ export class Player {
       if (m.level >= CREW.captain && !m.captain) { const post = POST_KEYS.find(k => !lacks(s, p, k) && !s.crew().some(q => memberOf(s, q).captain === k)); if (post) add('crew', this.at, 400, ACT, () => { this.did(promote(s, p, post)); }); }
     }
   }
+  /** Starts whatever a captain has in mind and answers by phone, for the best odds that don't cost too much. Bundles left outside are counted out once nobody looks for the numbers. */
+  private schemeMoves(add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s } = this, st = s.state, r = runOf(s), home = s.city.home, best: SchemeId[] = ['payroll', 'deeds', 'inside', 'suburbs', 'tip', 'seat', 'outpost', 'dirt'];
+    const loot = st.crates.find(c => c.item === 'loot'); if (loot && !this.route.heist && s.now() > st.x.heist.marked) add('schemes', home, loot.n * 90, ACT * 2, () => { st.crates = st.crates.filter(c => c !== loot); st.hand = { item: 'loot', furn: null, n: loot.n }; this.did(countOut(s)); });
+    if (r?.asks) { const all = stepOf(r).choices.map((c, i) => ({ i, n: oddsOf(s, r, c, false) - (c.cost ?? 0) / 4000 + (c.goods ?? 0) / 4000, no: cant(s, c) || st.dirty < (c.cost ?? 0) + s.payroll() })).filter(q => !q.no).sort((a, b) => b.n - a.n)[0]; if (all) add('schemes', this.at, 500, ACT, () => { this.did(choose(s, all.i)); }); }
+    if (r) return; const id = best.find(q => ideas(s).includes(q) && st.dirty > SCHEMES[q].start + 600 + s.payroll() && !stuckOn(s, q)); if (id) add('schemes', this.at, 500, ACT, () => { this.did(start(s, id, targets(s, id)[0].id)); this.tried[id] = (this.tried[id] ?? 0) + 1; });
+  }
+  /** Schemes begun, by kind. */ readonly tried: Partial<Record<SchemeId, number>> = {};
   /** Buys something with wheels for each busy place, finds it a driver, and plans the round again every other day as more people come to trust the player. */
   private vanMoves(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
     const { s } = this, st = s.state, H = haul(s), busy = this.rooms().filter(b => this.manned(b.lot) && s.furnIn(b.lot).some(f => f.kind === 'shelf'));

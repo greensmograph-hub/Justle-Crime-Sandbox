@@ -135,6 +135,16 @@ Rules and every number are in `src/sim/crew.ts` (`CREW`, `SKILLS`, `POSTS`), the
 - **Captains** need level 6 and the right past. Each post has one captain, whose perk scales `bend` for the whole outfit while they are free and fit. `captainFor(sim, post)` finds them, for anything a captain should be able to do.
 - Ask `away(sim, person)` before counting on somebody. `sim.guards`, `managerOf`, `watered` and `helpers` already do, and the `shift` hook covers the hourly rounds.
 
+## Schemes
+
+After City of Gangsters: long jobs that captains run by themselves, one at a time across the outfit. Everything about them is in `src/sim/schemes.ts`: `SCHEMES` has the words, prices, hours and odds of every step, and `SCHEMES_AT` what they pay and what changes the odds. The captain waiting in the street is in `src/game/schemes.ts`, the screens in `src/ui/schemes.ts`. Checked by `test/schemes.test.ts`, and the `schemer` route in `test/players.ts` plays them for the economy check.
+
+- **Eight schemes**, at least one for each post: a property signed over, sales to the suburbs, the payroll truck, a front across town, dirt on a sergeant, a councillor's secret, a warehouse insider, and a police raid on a rival.
+- **A step** is a question from the captain with two to four answers. `choose` gives one, `oddsOf` says how likely it is to work, and `resolve` runs once the hours are up. `edge` helps every later step and `size` multiplies what comes out. A `slip` can be tried again, and every other `Fate` ends the scheme.
+- **Meanwhile** `scheming` makes the captain `away`, so their work and their perk stop, on full pay. Use `laidUp` when only jail and injuries should count.
+- **Face to face:** a captain who needs an answer stands at `waitsAt`. Answering there adds 10% to the odds.
+- **To add one**, write it into `SCHEMES`, then give it `targets`, a line in `aim`, a check in `possible`, a place in `waitsAt` and an outcome in `payOut`.
+
 ## Energy, style and arrests
 
 Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/needs.ts`, and the You page and shop rows in `src/ui/needs.ts`. `test/needs.test.ts` checks them.
