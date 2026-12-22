@@ -2,7 +2,7 @@ import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
 
 /** Offices, warehouses, stockrooms and the rooms behind shops. */
-export const WORK_SKINS: Partial<Record<RoomKind, Skin>> = {
+export const WORK_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
   office: { wall: { tex: 'plaster', color: 0xd8dce0 }, floor: { tex: 'cloth', color: 0x6a7480, scale: 1.5 }, ceil: { tex: 'tiles', color: 0xf0f0ec, scale: 2.4 }, glow: 0.95 }, executive: { wall: { tex: 'wood', color: 0xc09878, scale: 3 }, floor: { tex: 'cloth', color: 0x5a3a34, scale: 1.5 }, glow: 0.8 },
   meeting: { wall: { tex: 'plaster', color: 0xc8d0d8 }, floor: { tex: 'cloth', color: 0x50606c, scale: 1.5 }, ceil: { tex: 'tiles', color: 0xf0f0ec, scale: 2.4 }, glow: 0.95 }, breakroom: { wall: { tex: 'plaster', color: 0xe0dcc0 }, floor: { tex: 'tiles', scale: 2 }, glow: 0.95 },
   warehouse: { wall: { tex: 'metal', color: 0xb8bcb8, scale: 3 }, floor: { tex: 'sidewalk', color: 0xb0b0b0 }, ceil: { tex: 'metal', color: 0x8a8c8c, scale: 3 }, glow: 0.7 }, stock: { wall: { tex: 'plaster', color: 0xb8b0a0 }, floor: { tex: 'sidewalk', color: 0xb8b4ac }, glow: 0.7 },
