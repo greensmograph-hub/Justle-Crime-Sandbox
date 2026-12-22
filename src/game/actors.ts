@@ -155,7 +155,7 @@ export class Crowd {
     if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
     else if (a.kind !== 'guard') { a.mode = 'flee'; a.hold = 8; }
     if (a.hp <= 0) {
-      a.mode = 'down'; a.timer = 25; a.swing = 0;
+      a.mode = 'down'; a.timer = 25; a.swing = 0; a.armed = false;
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
     }
   }
