@@ -21,11 +21,12 @@ export function club(a: Shape, kind: ClubKind, stock: number) {
   switch (kind) {
     case 'clubbar': {
       a.block(0, 0, 0, 2.8, 0.9, 0.36, dark, wood, 0.015); a.face(0.04, 0.96, 2.76, 2.0, 0.03, a.flat(0x3a2a48, 0.9)); for (const y of [1.3, 1.66]) a.block(0.04, y, 0.02, 2.76, y + 0.03, 0.22, wood, wood, 0.006); for (const x of [0, 2.74]) a.block(x, 0.9, 0, x + 0.06, 2.04, 0.24, wood, wood, 0.01);
-      const n = Math.min(24, 4 + stock * 3); for (let i = 0; i < n; i++) M.bottle(a, 0.2 + (i % 8) * 0.34, [0.9, 1.33, 1.69][Math.floor(i / 8)], 0.12, [0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0][(i * 7) % 5], [0xe8e0c8, 0x2a2a2c, 0xd8b050][i % 3], 0.25 + (i % 3) * 0.025);
+      // Bottles have four sides and no label: M.bottle is six times the triangles, and there are a lot of them.
+      const n = Math.min(12, 3 + stock * 2); for (let i = 0; i < n; i++) { const x = 0.25 + (i % 5) * 0.56, y = [0.9, 1.33, 1.69][Math.floor(i / 5)], h = 0.25 + (i % 3) * 0.025; a.lathe(x, 0.12, [[0.05, y], [0.05, y + h * 0.6], [0.016, y + h * 0.78], [0.016, y + h]], a.flat([0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0][(i * 7) % 5]), 4); }
       a.block(0, 0, 1.02, 2.8, 1.03, 1.42, dark, undefined, 0.02); a.block(-0.02, 1.03, 0.94, 2.82, 1.09, 1.5, wood, a.tex('grain', 0x8a5840, 1), 0.02); for (let i = 0; i < 4; i++) M.panelled(a, 0.06 + i * 0.69, 0.16, 0.7 + i * 0.69, 0.9, 1.422, 0.015, 0.06, wood);
       a.face(0.03, 0.94, 2.77, 0.99, 1.426, a.flat(LIT[0], 1)); a.face(0.03, 0.07, 2.77, 0.11, 1.426, a.flat(LIT[1], 1)); a.tube(0.05, 0.2, 1.52, 2.75, 0.2, 1.52, 0.02, chrome, 0.02, 6);
       a.block(0.45, 1.09, 1.0, 0.6, 1.34, 1.14, chrome, undefined, 0.02); for (const x of [0.48, 0.57]) a.tube(x, 1.3, 1.02, x, 1.42, 0.98, 0.012, wood, 0.016, 5); a.block(2.2, 1.09, 0.98, 2.5, 1.24, 1.2, a.flat(0x3a3e44), undefined, 0.015); a.face(2.24, 1.14, 2.46, 1.21, 1.203, a.flat(0x60e0a0, 1));
-      for (const p of CLUB_PLACES.clubbar.guests) { M.stool(a, p.x, p.z, 0.66, PAD); a.lathe(p.x + 0.12, 1.34, [[0.026, 1.09], [0.034, 1.2], [0.028, 1.19], [0, 1.13]], a.flat(0xe0a840, 0.9), 7); } break;
+      for (const p of CLUB_PLACES.clubbar.guests) { M.stool(a, p.x, p.z, 0.66, PAD); a.lathe(p.x + 0.12, 1.34, [[0.026, 1.09], [0.034, 1.2], [0, 1.17]], a.flat(0xe0a840, 0.9), 5); } break;
     }
     case 'booth': {
       const p = a.tex('fabric', PAD, 0.5); for (const x of [0, 1.4]) { a.block(x, 0, 0, x + 0.5, 0.28, 1.2, dark, undefined, 0.01); a.cushion(x, 0.28, 0, x + 0.5, 0.45, 1.2, p, 0.05); a.cushion(x ? 1.76 : 0, 0.45, 0, x ? 1.9 : 0.14, 1.15, 1.2, p, 0.05); }
