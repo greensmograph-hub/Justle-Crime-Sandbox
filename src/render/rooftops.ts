@@ -1,6 +1,6 @@
 import { FLOOR, GROUND_FLOOR, lotFrame, skeleton, type Lot } from '../world/city';
 import type { Colliders } from '../game/physics';
-import { baysOf } from '../world/facade';
+import { COURSED, SILLS, baysOf } from '../world/facade';
 import type { Rng } from '../core/rng';
 import type { MeshBuilder } from './mesh';
 import * as M from './models';
@@ -12,7 +12,7 @@ export function overLot(m: MeshBuilder, l: Lot, lite: boolean) { const f = lotFr
 
 /** Gives the flat walls above the shops some depth: ledges, a cornice, piers or window sills, a fire escape, air conditioners and pipes. */
 export function dressFront(m: MeshBuilder, l: Lot, plain: Layer, win: Layer, color: number, rng: Rng, lite: boolean) {
-  const a = overLot(m, l, lite), { w, d } = lotFrame(l), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, bays = baysOf(l), step = w / bays, brick = plain === 'brick' || plain === 'siding', trim = brick ? rng.pick([0xd8d0c0, 0xb8ac98, 0xe4ddd0, M.shade(color, 1.25)]) : M.shade(color, 1.12), stone = a.tex('panel', trim, 3), iron = a.flat(0x2e3032);
+  const a = overLot(m, l, lite), { w, d } = lotFrame(l), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, bays = baysOf(l), step = w / bays, brick = COURSED.has(plain), trim = brick ? rng.pick([0xd8d0c0, 0xb8ac98, 0xe4ddd0, M.shade(color, 1.25)]) : M.shade(color, 1.12), stone = a.tex('panel', trim, 3), iron = a.flat(0x2e3032);
   /** A ledge along the front, seen from the street: its face, its top and its underside. */
   const ledge = (x0: number, x1: number, y0: number, y1: number, z: number, p = stone) => { a.face(x0, y0, x1, y1, z, p); a.quad([x0, y1, z], [x1, y1, z], [x1, y1, 0], [x0, y1, 0], p); a.quad([x0, y0, 0], [x1, y0, 0], [x1, y0, z], [x0, y0, z], p); for (const [x, s] of [[x0, -1], [x1, 1]]) if (s < 0) a.quad([x, y0, 0], [x, y0, z], [x, y1, z], [x, y1, 0], p); else a.quad([x, y0, z], [x, y0, 0], [x, y1, 0], [x, y1, z], p); };
   // The coping around the roof is a real step: you can stand on it.
@@ -22,8 +22,8 @@ export function dressFront(m: MeshBuilder, l: Lot, plain: Layer, win: Layer, col
     { const y = l.biz ? 4.02 : G - 0.12; ledge(-0.01, w + 0.01, y, y + 0.2, l.biz ? 0.3 : 0.14); } // over the shop sign, where there is one
     if (brick) {
       ledge(-0.04, w + 0.04, H - 0.3, H + 0.02, 0.42); ledge(-0.01, w + 0.01, H - 0.75, H - 0.62, 0.1); const n = lite ? 0 : bays * 2; for (let i = 0; i < n; i++) { const x = ((i + 0.5) * w) / n; a.taper([x - 0.08, H - 0.68, x + 0.08, H - 0.3], 0, [x - 0.08, H - 0.42, x + 0.08, H - 0.3], 0.34, stone); }
-      const steps = l.floors < 8 && !lite; for (let k = 1; k < l.floors; k++) { const y = G + (k - 1) * FLOOR; for (let i = 0; i < bays; i++) { const c = (i + 0.5) * step, r = step * 0.25; if (steps) { a.face(c - r, y + 0.62, c + r, y + 0.74, 0.12, stone); a.quad([c - r, y + 0.74, 0.12], [c + r, y + 0.74, 0.12], [c + r, y + 0.74, 0], [c - r, y + 0.74, 0], stone); a.quad([c - r, y + 0.62, 0], [c + r, y + 0.62, 0], [c + r, y + 0.62, 0.12], [c - r, y + 0.62, 0.12], stone); }
-        if (rng.chance(0.09)) { a.box(c - 0.32, y + 0.78, 0, c + 0.32, y + 1.2, 0.36, a.flat(0xc8c4b8)); a.face(c - 0.28, y + 0.82, c + 0.28, y + 1.16, 0.365, a.tex('grille', 0xa8a498, 0.5)); } } }
+      const steps = l.floors < 8 && !lite; for (let k = 1; k < l.floors; k++) { const y = G + (k - 1) * FLOOR; for (let i = 0; i < bays; i++) { const c = (i + 0.5) * step, [half, sill] = SILLS[win] ?? [0, 0], r = step * half, s0 = y + sill, s1 = s0 + 0.12; if (steps && half) { a.face(c - r, s0, c + r, s1, 0.12, stone); a.quad([c - r, s1, 0.12], [c + r, s1, 0.12], [c + r, s1, 0], [c - r, s1, 0], stone); a.quad([c - r, s0, 0], [c + r, s0, 0], [c + r, s0, 0.12], [c - r, s0, 0.12], stone); }
+        if (rng.chance(0.09) && win !== 'loftWin') { a.box(c - 0.32, y + 0.78, 0, c + 0.32, y + 1.2, 0.36, a.flat(0xc8c4b8)); a.face(c - 0.28, y + 0.82, c + 0.28, y + 1.16, 0.365, a.tex('grille', 0xa8a498, 0.5)); } } }
     } else {
       ledge(-0.02, w + 0.02, H - 0.5, H + 0.02, 0.2); const p = a.tex(plain, M.shade(color, 1.06), 3), deep = plain === 'metal' ? 0.1 : win === 'tower' ? 0.16 : 0.22; for (let i = 0; i <= bays; i++) { const c = Math.min(w - 0.16, Math.max(0.16, i * step)); if (win === 'tower' && i % 2 && i < bays) continue; a.face(c - 0.16, G + 0.1, c + 0.16, H - 0.5, deep, p); a.quad([c + 0.16, G + 0.1, deep], [c + 0.16, G + 0.1, 0], [c + 0.16, H - 0.5, 0], [c + 0.16, H - 0.5, deep], p); a.quad([c - 0.16, G + 0.1, 0], [c - 0.16, G + 0.1, deep], [c - 0.16, H - 0.5, deep], [c - 0.16, H - 0.5, 0], p); }
       if (win === 'panelWin' && l.floors < 9) for (let k = 1; k < l.floors; k++) if (rng.chance(0.12)) { const y = G + (k - 1) * FLOOR, c = (rng.int(0, bays - 1) + 0.28) * step; a.box(c - 0.32, y + 1.02, 0, c + 0.32, y + 1.42, 0.38, a.flat(0xc8c4b8)); a.face(c - 0.28, y + 1.06, c + 0.28, y + 1.38, 0.385, a.tex('grille', 0xa8a498, 0.5)); }
@@ -53,7 +53,7 @@ export function roofGear(m: MeshBuilder, l: Lot, plain: Layer, color: number, rn
     q.block(W / 2, 0.4, -0.3, W / 2 + 1.3, 0.95, 0.3, steel, undefined, 0.02); q.block(W / 2 + 0.8, 0, -0.3, W / 2 + 1.36, 0.95, 0.3, steel, undefined, 0.02); solid(x - W / 2, v - 0.7, x + W / 2 + 1.36, v + 0.7, 1.4);
   }
   for (let i = 0, n = rng.int(1, 3); i < n; i++) { const q = on(w * rng.range(0.4, 0.92), d * rng.range(0.42, 0.55)); if (rng.chance(0.5)) q.lathe(0, 0, [[0.09, 0], [0.09, 0.55], [0.18, 0.6], [0.14, 0.75], [0, 0.8]], steel, 7); else { q.tube(0, 0, 0, 0, 0.6, 0, 0.07, dark, 0.07, 6); q.tube(0, 0.6, 0, 0, 0.72, 0.18, 0.07, dark, 0.07, 6); } }
-  if ((plain === 'brick' || plain === 'siding') && rng.chance(0.6)) { const q = on(w - 0.95, d * 0.15), b = a.tex('brick', color, 2.5); q.block(-0.45, 0, -0.35, 0.45, 1.5, 0.35, b, dark, 0.02); q.block(-0.52, 1.4, -0.42, 0.52, 1.55, 0.42, a.tex('panel', 0xc8c0b0, 2), undefined, 0.02); for (const x of [-0.2, 0.2]) q.lathe(x, 0, [[0.13, 1.55], [0.11, 1.95], [0.08, 1.95], [0.08, 1.7]], a.flat(0xa85a40), 7); solid(w - 1.4, d * 0.15 - 0.35, w - 0.5, d * 0.15 + 0.35, 1.5); }
+  if (COURSED.has(plain) && rng.chance(0.6)) { const q = on(w - 0.95, d * 0.15), b = a.tex('brick', color, 2.5); q.block(-0.45, 0, -0.35, 0.45, 1.5, 0.35, b, dark, 0.02); q.block(-0.52, 1.4, -0.42, 0.52, 1.55, 0.42, a.tex('panel', 0xc8c0b0, 2), undefined, 0.02); for (const x of [-0.2, 0.2]) q.lathe(x, 0, [[0.13, 1.55], [0.11, 1.95], [0.08, 1.95], [0.08, 1.7]], a.flat(0xa85a40), 7); solid(w - 1.4, d * 0.15 - 0.35, w - 0.5, d * 0.15 + 0.35, 1.5); }
   if (rng.chance(0.4)) { const q = on(w * 0.55, 1.1); q.tube(0, 0, 0, 0, 2.8, 0, 0.025, dark, 0.02, 4); for (let k = 0; k < 5; k++) q.tube(-0.5 + k * 0.06, 2.2 + k * 0.12, 0, 0.5 - k * 0.06, 2.2 + k * 0.12, 0, 0.012, dark, 0.012, 3); }
   if (rng.chance(0.3)) { const q = on(w * 0.82, 1.4).at(0, 0, 0, rng.range(-0.6, 0.6)); q.tube(0, 0, 0, 0, 0.7, 0, 0.035, dark, 0.035, 5); M.disc(q, 0, 0.95, 0.28, 0.5, 0, 0.05, a.flat(0xe4e4e0), 12); M.disc(q.at(0, 0, 0.03, Math.PI), 0, 0.95, -0.25, 0.5, 0, 0, a.flat(0xa8acae), 12); q.tube(0, 0.55, 0.15, 0, 0.95, 0.5, 0.015, dark, 0.03, 4); }
 }

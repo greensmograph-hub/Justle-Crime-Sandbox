@@ -6,13 +6,30 @@ export const FACADE: Record<string, [Layer, Layer][]> = {
   downtown: [['panel', 'tower'], ['panel', 'panelWin'], ['brick', 'brickWin']], oldtown: [['brick', 'brickWin'], ['brick', 'brickWin'], ['siding', 'sidingWin']],
   projects: [['panel', 'panelWin'], ['brick', 'brickWin'], ['panel', 'panelWin']], industrial: [['metal', 'metalWin'], ['brick', 'brickWin'], ['metal', 'metalWin']], rowhouse: [['siding', 'sidingWin'], ['brick', 'brickWin'], ['siding', 'sidingWin']],
 };
+/** Other fronts that buildings of one style can have instead, by district and plain wall. They change only the look, so cities and saves stay the same. */
+const TURNS: Record<string, [Layer, Layer][]> = {
+  'downtown panel panelWin': [['panel', 'gridWin']], 'downtown brick brickWin': [['brick', 'tripleWin'], ['pale', 'paleWin'], ['brick', 'loftWin']],
+  'oldtown brick brickWin': [['brick', 'loftWin'], ['pale', 'paleWin'], ['painted', 'paintedWin']], 'oldtown siding sidingWin': [['painted', 'paintedWin']],
+  'projects panel panelWin': [['panel', 'gridWin']], 'projects brick brickWin': [['pale', 'paleWin'], ['brick', 'tripleWin']],
+  'industrial brick brickWin': [['brick', 'loftWin'], ['brick', 'tripleWin']], 'rowhouse brick brickWin': [['pale', 'paleWin']], 'rowhouse siding sidingWin': [['siding', 'sidingWin'], ['painted', 'paintedWin']],
+};
+export function frontOf(kind: string, style: number, id: number): [Layer, Layer] {
+  const own = FACADE[kind][style], all = [own, ...(TURNS[`${kind} ${own.join(' ')}`] ?? [])];
+  return all[(Math.imul(id + 1, 0x9e3779b1) >>> 16) % all.length];
+}
+/** Walls laid in courses, which get stone ledges, a cornice and fire escapes. The rest get pilasters. */
+export const COURSED: ReadonlySet<Layer> = new Set<Layer>(['brick', 'siding', 'pale', 'painted']);
+/** Windows that stand on a stone sill: half its width as a share of the bay, and how far up the floor it is, in metres. */
+export const SILLS: Partial<Record<Layer, [half: number, y: number]>> = { brickWin: [0.27, 0.66], tripleWin: [0.41, 0.69], paleWin: [0.2, 0.53], paintedWin: [0.23, 0.56], sidingWin: [0.24, 0.58] };
 /** Where the glass is in each window texture, in 64ths of a tile: left and right edges, then top and bottom. */
 const PANES: Partial<Record<Layer, { x: [number, number][]; y: [number, number] }>> = {
-  brickWin: { x: [[20, 44]], y: [16, 48] }, sidingWin: { x: [[20, 44]], y: [14, 46] }, panelWin: { x: [[8, 28], [36, 56]], y: [16, 44] },
+  brickWin: { x: [[19.5, 47]], y: [16, 47] }, sidingWin: { x: [[22, 43]], y: [15, 47.5] }, paleWin: { x: [[23.5, 40.5]], y: [15.5, 48.5] }, paintedWin: { x: [[21.5, 42.5]], y: [11, 48.5] },
+  tripleWin: { x: [[9.5, 22.5], [25.5, 38.5], [41.5, 54.5]], y: [19, 40.5] }, loftWin: { x: [[4.5, 15.5], [18.5, 29.5], [32.5, 43.5], [46.5, 57.5]], y: [17, 52] }, gridWin: { x: [[6.5, 57.5]], y: [15.5, 48.5] },
+  panelWin: { x: [[8, 28], [36, 56]], y: [16, 44] },
   tower: { x: [[3, 13], [19, 29], [35, 45], [51, 61]], y: [12, 52] }, metalWin: { x: [[6, 58]], y: [10, 26] },
 };
 export const styleOf = (city: City, l: Lot) => { const b = city.blocks[l.block]; return b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind; };
-export const facadeOf = (city: City, l: Lot) => FACADE[styleOf(city, l)][l.style];
+export const facadeOf = (city: City, l: Lot) => frontOf(styleOf(city, l), l.style, l.id);
 export const baysOf = (l: Lot) => Math.max(1, Math.round(lotFrame(l).w / 3.4));
 
 export interface Pane { u0: number; u1: number; y0: number; y1: number }

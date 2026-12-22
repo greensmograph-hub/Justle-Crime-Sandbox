@@ -27,12 +27,6 @@ export const SERVICE_TILES = {
   },
   /** Louvres: vents, plant casings, locker tops. */
   grille: ({ fill, noise }) => { fill('#c4c6c6'); for (let y = 0; y < 8; y++) { fill('#4c5052', 4, 4 + y * 7, 56, 4); fill('#e4e6e6', 4, 8 + y * 7, 56, 1); } noise(70, 0.14); },
-  /** Round fan behind a guard. */
-  fan: ({ fill, noise, g }) => {
-    fill('#b4b8b8'); noise(60, 0.12); g.fillStyle = '#1c2022'; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill();
-    g.fillStyle = '#70787c'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(32, 32); g.arc(32, 32, 25, i * 1.257, i * 1.257 + 0.7); g.fill(); }
-    g.strokeStyle = '#a4aaac'; g.lineWidth = 1; for (const r of [9, 17, 25]) { g.beginPath(); g.arc(32, 32, r, 0, 7); g.stroke(); } fill('#d0d4d4', 28, 28, 8, 8);
-  },
   /** Front-loading washer or dryer. */
   washer: ({ fill, noise, g }) => {
     fill('#ecece8'); noise(60, 0.08); fill('#b4b4b0', 0, 0, 2, 64); fill('#b4b4b0', 62, 0, 2, 64); fill('#34444e', 4, 4, 34, 9); fill('#70d0e0', 7, 6, 10, 5); fill('#d0a030', 43, 5, 5, 7); fill('#4a4a4a', 52, 5, 8, 7); fill('#b8b8b4', 0, 15, 64, 1);

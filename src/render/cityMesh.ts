@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, PASSAGE, WALL, entryU, shopCentre, shopDepth, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip, type Wedge } from '../world/city';
 import { DOOR_H } from '../world/interior';
-import { FACADE, GROUND_TOP, baysOf, facadeOf, groundWalls } from '../world/facade';
+import { GROUND_TOP, baysOf, facadeOf, frontOf, groundWalls } from '../world/facade';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
 import { Colliders } from '../game/physics';
-import { CityBuilder, FACE, flatPaint, polyWalls } from './cityKit';
+import { CityBuilder, FACE, flatPaint, polyWalls, upward } from './cityKit';
 import { billboard, landmark, quay } from './landmarks';
 import { MeshBuilder, type Paint } from './mesh';
 import { glowMaterial, uniforms } from './psx';
@@ -107,7 +107,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
     for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
-    for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, FACADE[kind][w.style], TINTS[kind], walls);
+    for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, frontOf(kind, w.style, w.block), TINTS[kind], walls);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -127,9 +127,15 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 }
 
+const FRONTS: Layer[] = ['front0', 'front1', 'front2', 'front3', 'front4', 'front5', 'front6', 'front7'];
 function flatiron(m: CityBuilder, w: Wedge, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders) {
   const color = tints[Math.floor(w.tint * tints.length)], H = GROUND_FLOOR + (w.floors - 1) * FLOOR, bays = (l: number) => Math.max(1, Math.round(l / 3.4));
-  m.prism(w.poly, 0, GROUND_FLOOR, { tex: win, color }, null, l => [bays(l), 1]);
+  // A row of small shops at street level, with windows on the sides too short for one.
+  const pts = upward(w.poly); let shop = w.block * 3;
+  pts.forEach(([x, z], j) => {
+    const [a, b] = pts[(j + 1) % pts.length], dx = a - x, dz = b - z, len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / 4)), shade = 0.86 + 0.08 * (dx / len) - 0.06 * (dz / len); if (len < 0.01) return;
+    for (let i = 0; i < n; i++) m.quad([x + (dx * i) / n, 0, z + (dz * i) / n], [dx / n, 0, dz / n], [0, GROUND_FLOOR, 0], 1, 1, len < 3 ? { tex: plain, color } : { tex: FRONTS[shop++ % FRONTS.length] }, shade);
+  });
   m.prism(w.poly, GROUND_FLOOR, H, { tex: win, color }, { tex: 'roof' }, l => [bays(l), w.floors - 1]);
   // Cornice.
   const cx = w.poly.reduce((n, p) => n + p[0], 0) / w.poly.length, cz = w.poly.reduce((n, p) => n + p[1], 0) / w.poly.length, wide = w.poly.map(([x, z]): Pt => [cx + (x - cx) * 1.04, cz + (z - cz) * 1.04]);

@@ -91,9 +91,8 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
     case 'roller': {
       const [a, b] = sides[0], bay = Math.min(b - a - 0.3, 4), r0 = a + (b - a - bay) / 2, metal = wallOut();
       base(a, r0, 0, H, metal, ''); base(r0 + bay, b, 0, H, metal, ''); base(r0, r0 + bay, 2.45, H, P('hazard', 0xffffff, 0.6), 'b'); o.solid(a, 0, b, H, A, B, false);
-      // The bay door, down. Its slats are lines, and three small panes let light through.
-      o.slab(r0, 0, r0 + bay, 2.45, 0.04, 0.1, P('metal', rng.pick([0xc8ccd0, 0xb86a50, 0x5a7a90]), 1.2), P('metal', 0xb0b4b8, 1.2, glow), ''); for (let y = 0.35; y < 2.4; y += 0.35) o.slab(r0, y, r0 + bay, y + 0.03, 0.03, 0.04, F(0x3a3e42), F(0x3a3e42), '');
-      for (let i = 0; i < 3; i++) { const u = r0 + (bay * (i + 0.5)) / 3; o.slab(u - 0.28, 1.5, u + 0.28, 1.7, 0.025, 0.11, F(0xffe0a0, 0.7), F(0x8ab0c0, glow), ''); }
+      // The bay door, down. It is one picture, panes and all.
+      o.slab(r0, 0, r0 + bay, 2.45, 0.04, 0.1, l.id % 2 ? { tex: 'garage', color: rng.pick([0xe8e4dc, 0xc89080, 0x90a8b8]) } : { tex: 'rollup' }, P('metal', 0xb0b4b8, 1.2, glow), '');
       windows(sides[1][0], sides[1][1], 1.05, 2.1, 1.2, metal, metal, 0x90a8a0, 0.35); break;
     }
     case 'blank': {

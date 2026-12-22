@@ -47,6 +47,7 @@ Everything is drawn in code at start-up, so there are almost no files to load.
 - `src/render/surfaces.ts` paints the main tiles.
 - `src/assets/streetFurniture.ts` holds six models and their textures from "Street Furniture" by Kkryy (https://kkryy.itch.io/streetfurniture), CC0 1.0.
 - `src/assets/trees.ts` holds the tree and bush pictures from "PSX / Retro Style Tree Pack" by Elegant Crow (https://elegantcrow.itch.io/psx-retro-style-tree-pack), and `src/assets/fences.ts` the shapes from "PSX Style Walls & Fences" by Valsekamerplant (https://valsekamerplant.itch.io/psx-style-walls-fences), both CC0 1.0. The fence pack's own pictures are left out, because some carry the name of a commercial texture library.
+- `src/assets/buildings.ts` holds the walls, windows, roofs, garage doors and shop fronts made from the building textures Ashante supplied. `src/world/facade.ts` picks which front a building gets, and lists where the glass is in each picture, so rooms look out through the same windows. Change the two together.
 - `src/world/yards.ts` places fences, walls and bushes. It has its own random numbers, so the rest of a city stays the same. Keep fences off pavements and roads: strollers and traffic don't check for walls. `src/game/paths.ts` finds the way around them for anybody giving chase.
 - `Paint.tint` picks how a face is drawn: 1 takes the instance colour, 2 and 3 are cut away around a building's floor and roof, 4 is a picture with holes, and 5 is wire that thins out with distance.
 
@@ -78,7 +79,7 @@ Every building can be entered and explored from basement to roof. Nothing is sto
 - `src/game/interiors.ts` streams floors. Only the player's floor and its neighbours exist; everything else is a plain solid box.
 - A place id is the lot id for the main ground-floor room, plus 1000 for each further unit. Any unit can be owned, furnished and used for production. `lotOf(place)` gives the building.
 
-Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and 16 people a floor, and 72 texture tiles in the whole game. Everything shares one material and one texture array. Tiles are 128 pixels. Prefer tinting an existing tile, and `face` over `box` for detail. `Kit` shares a floor's triangles out by room size and draws plainer pieces (`lite`) once a room has used its part.
+Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and 16 people a floor, and 84 texture tiles in the whole game. Everything shares one material and one texture array. Tiles are 128 pixels. Prefer tinting an existing tile, and `face` over `box` for detail. `Kit` shares a floor's triangles out by room size and draws plainer pieces (`lite`) once a room has used its part.
 
 ## Doors, locks and shop fronts
 

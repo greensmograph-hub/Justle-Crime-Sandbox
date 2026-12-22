@@ -5,7 +5,7 @@ import { generateCity } from '../src/world/city';
 import { planOf } from '../src/world/interior';
 
 /** The game has to stay light in a browser. These are ceilings, not targets. */
-export const MAX_TRIANGLES = 12000, MAX_LAYERS = 72, MAX_SOLIDS = 500, MAX_PEOPLE = 16;
+export const MAX_TRIANGLES = 12000, MAX_LAYERS = 84, MAX_SOLIDS = 500, MAX_PEOPLE = 16;
 it('keeps every floor and the texture set within budget', () => {
   const bad: string[] = [];
   for (const seed of [1, 7920, 23758]) {

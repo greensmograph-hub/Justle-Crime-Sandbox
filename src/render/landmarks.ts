@@ -40,7 +40,7 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       solid(4.4, 4.4, 31); break;
     }
     case 'church': {
-      const slate = a.tex('roof', 0xa0a8bc, 3), wall = a.tex('brick', 0xc0b8a8, 3.2), glass = [0xd08050, 0x6090c8, 0xc8b050].map(c => a.flat(c, 0.8));
+      const slate = a.tex('shingle', 0x8088a0, 3), wall = a.tex('brick', 0xc0b8a8, 3.2), glass = [0xd08050, 0x6090c8, 0xc8b050].map(c => a.flat(c, 0.8));
       a.box(-5, 0, -6, 5, 9, 12, wall); gable(a, -5, -6, 5, 12, 9, 5.4, slate, wall); a.box(-9, 0, 3, 9, 7, 8, wall); { const t = a.at(0, 0, 5.5, Math.PI / 2); gable(t, -2.5, -9, 2.5, 9, 7, 3.2, slate, wall); }
       a.box(-2.8, 0, -11, 2.8, 18.4, -5.5, wall); { const b = [-2.8, -11, 2.8, -5.5], o = [-3.1, -11.3, 3.1, -5.2]; a.loft(b, 18, o, 18.6, stone, null); a.loft(o, 18.6, o, 19, stone); a.loft([-2.7, -10.95, 2.7, -5.55], 19, [-0.08, -8.33, 0.08, -8.17], 31.5, slate); }
       for (const [u, v] of [[-2.7, -10.9], [2.7, -10.9], [-2.7, -5.6], [2.7, -5.6]]) a.loft([u - 0.35, v - 0.35, u + 0.35, v + 0.35], 19, [u - 0.03, v - 0.03, u + 0.03, v + 0.03], 22.2, stone); a.tube(0, 31.3, -8.25, 0, 34.2, -8.25, 0.07, dark, 0.07, 5); a.tube(-0.7, 33, -8.25, 0.7, 33, -8.25, 0.07, dark, 0.07, 5);

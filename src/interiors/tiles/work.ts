@@ -8,8 +8,6 @@ export const WORK_TILES = {
     for (let y = 0; y < 8; y++) fill(rng.pick(['#707680', '#8a909a']), 8, 14 + y * 4, rng.int(12, 33), 2);
     fill('#e0e2e8', 34, 28, 26, 24); fill('#7c84a0', 34, 28, 26, 4); for (let x = 0; x < 5; x++) { const h = rng.int(4, 15); fill('#6a7080', 37 + x * 4, 50 - h, 3, h); } fill('#c4c6cc', 0, 58, 64, 6); fill('#7a7e88', 2, 59, 10, 4);
   },
-  /** Four steel drawers with handles and label holders. */
-  drawers: ({ fill, noise }) => { fill('#d8d8d6'); noise(90, 0.1); for (let y = 0; y < 4; y++) { fill('#8a8a8a', 0, y * 16, 64, 1); fill('#f2f2f0', 1, y * 16 + 1, 62, 1); fill('#a8a8a6', 1, y * 16 + 14, 62, 1); fill('#fbf8e8', 23, y * 16 + 4, 18, 4); fill('#5c5c5e', 22, y * 16 + 10, 20, 2); } fill('#8a8a8a', 0, 0, 1, 64); fill('#8a8a8a', 63, 0, 1, 64); },
   /** Safe deposit boxes, each with two keyholes. */
   deposit: ({ fill, noise }) => { fill('#5a5a5c'); for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const c = x * 16, r = y * 8; fill('#d4d2cc', c + 1, r + 1, 14, 6); fill('#f4f2ec', c + 1, r + 1, 14, 1); fill('#3a3a3c', c + 10, r + 3, 1, 2); fill('#3a3a3c', c + 12, r + 3, 1, 2); fill('#8c8a84', c + 3, r + 3, 4, 2); } noise(120, 0.12); },
   /** A board somebody has been presenting on. Tinted blue it passes for a technical drawing. */

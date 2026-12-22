@@ -107,7 +107,7 @@ const garage: Decorator = k => {
   const lift = breadth(z) >= len + 0.1 && deep(z) >= 2 ? put(k, 'back', z.u0 + 0.05, z.v0 + (deep(z) - 2) / 2, len, 2) : null;
   if (lift) {
     // A car up on the hoist with a wheel off, and an oil tray under it.
-    const c = k.rng.pick([0xb83a30, 0x3a5a8a, 0xd8c060, 0x5a7a68, 0xd8d8d4]), y = s.v ? 0.12 : 0.75, body = k.paint('carSide', c), dark = k.flat(0x1c1c1e), top = k.paint('carTop', c);
+    const c = k.rng.pick([0xb83a30, 0x3a5a8a, 0xd8c060, 0x5a7a68, 0xd8d8d4]), y = s.v ? 0.12 : 0.75, body = k.paint('steel', c), dark = k.flat(0x1c1c1e), top = k.paint('steel', c);
     lift.box(0, y + 0.22, 0.25, len, y + 0.78, 1.75, body, top); lift.box(0.95, y + 0.78, 0.35, 2.75, y + 1.2, 1.65, k.flat(0x3a4a54), top, false);
     for (const x of [0.45, len - 1]) for (const q of [0.2, 1.6]) if (s.v || x > 1 || q < 1) M.wheel(lift.art, x + 0.28, y + 0.27, q + 0.1, 0.3, 0.2, dark, k.flat(0xa8acb0));
     if (!s.v) for (const q of [0, 1.85]) { lift.box(1.7, 0, q, 1.95, 2.3, q + 0.15, k.paint('steel', 0xe0b030, 1)); lift.art.block(1.5, 0, q ? 1.6 : 0, 2.15, 0.03, q ? 2 : 0.4, k.flat(0x3a3a3c)); lift.box(1, y + 0.12, q ? 1.3 : 0.15, 2.7, y + 0.22, q ? 1.85 : 0.7, k.flat(0xe0b030), undefined, false); }

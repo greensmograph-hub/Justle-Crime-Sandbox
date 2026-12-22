@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { BUILDING_PICTURES } from '../assets/buildings';
 import { PICTURES } from '../assets/streetFurniture';
 import { TREE_PICTURES } from '../assets/trees';
 import { HOME_TILES } from '../interiors/tiles/homes';
@@ -13,13 +14,14 @@ import type { Tile } from './tile';
 
 /** Ready-made pictures by tile. Those in `assets/private` may not be shared as files, so they are absent from a fresh copy of the code, and the tiles drawn below stand in. */
 const PICKED: Record<string, string> = Object.assign({}, ...Object.values(import.meta.glob<Record<string, string>>('../assets/private/*.ts', { eager: true, import: 'default' })));
-const ALL: Record<string, string> = { ...PICTURES, ...TREE_PICTURES, ...PICKED };
+const ALL: Record<string, string> = { ...PICTURES, ...TREE_PICTURES, ...PICKED, ...BUILDING_PICTURES };
 
 /** Every surface is a 128px tile painted at start-up into one texture array, so the whole city shares a single material. */
 const BASE = [
   'white', 'asphalt', 'sidewalk', 'grass', 'brick', 'brickWin', 'panel', 'panelWin', 'tower', 'siding', 'sidingWin', 'metal', 'metalWin',
-  'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'cloth', 'bed', 'crate', 'carSide', 'carTop', 'line', 'paving',
+  'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'cloth', 'bed', 'crate', 'line', 'paving',
   'fabric', 'grain', 'carton', 'steel', 'bark', 'keys', 'dumpster', 'drumRust', 'kit', 'trees0', 'trees1', 'trees2', 'trees3', 'trees4', 'mesh',
+  'pale', 'paleWin', 'tripleWin', 'loftWin', 'gridWin', 'painted', 'paintedWin', 'shingle', 'rollup', 'garage', 'front0', 'front1', 'front2', 'front3', 'front4', 'front5', 'front6', 'front7',
 ] as const;
 const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES, ...TRADE_TILES };
 export type Layer = (typeof BASE)[number] | keyof typeof EXTRA;
@@ -38,11 +40,9 @@ function paint(name: Layer, g: Ctx, rng: Rng) {
   if (extra) extra({ g, rng, fill, noise });
   else switch (name) {
     case 'white': fill('#fff'); break;
-    case 'dumpster': case 'drumRust': case 'kit': fill('#4a4a4a'); break;
+    case 'dumpster': case 'drumRust': case 'kit': default: fill('#4a4a4a'); break;
     case 'door': fill('#7c5a40'); noise(80, 0.2); fill('#5b412d', 8, 6, 20, 22); fill('#5b412d', 36, 6, 20, 22); fill('#5b412d', 8, 34, 20, 24); fill('#5b412d', 36, 34, 20, 24); fill('#d8b65a', 54, 30, 5, 5); break;
     case 'cloth': fill('#f0f0f0'); noise(200, 0.14); fill('rgba(0,0,0,.25)', 31, 0, 2, 64); fill('rgba(0,0,0,.18)', 0, 0, 64, 5); break;
-    case 'carSide': fill('#f4f4f4'); fill('rgba(0,0,0,.3)', 0, 52, 64, 12); fill('rgba(0,0,0,.35)', 31, 0, 1, 52); fill('#444', 36, 16, 6, 2); break;
-    case 'carTop': fill('#f4f4f4'); noise(60, 0.1); break;
   }
   g.restore();
 }
