@@ -11,7 +11,9 @@ export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
 export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[] }
-export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' }
+export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock'; cut?: Cut }
+/** Centre line of an avenue that crosses a block: a point on it and its unit normal. */
+export interface Cut { x: number; z: number; nx: number; nz: number }
 export interface Lot {
   id: number; block: number; x0: number; z0: number; x1: number; z1: number;
   face: Facing; floors: number; style: number; tint: number; corner: number;
@@ -19,13 +21,54 @@ export interface Lot {
 }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
 export interface Spot { x: number; z: number; yaw: number }
-export interface Prop { kind: 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant'; x: number; z: number; s: number }
+export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard';
+/** `face` is the side a prop's front looks toward; `tint` picks its colour. */
+export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number }
+/** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
+export interface Avenue { a: number; b: number; block: number }
+/** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
+export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
+export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane';
+/** `y` is the height the landmark stands on. */
+export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number }
+/** An advert board. x, z is the middle of its face and y its lower edge. */
+export interface Billboard { x: number; z: number; y: number; w: number; h: number; face: Facing; ad: number; block: number }
+/** A building with a free-form footprint, filling the sharp corners beside an avenue. It has no interior. */
+export interface Wedge { block: number; poly: Pt[]; floors: number; style: number; tint: number }
+export type Pt = [number, number];
+/** Quay on one side of the city, spanning t0 to t1 along that side. */
+export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { block: number })[] }
 export interface City {
   seed: number; districts: District[]; corners: Corner[]; blocks: Block[]; lots: Lot[]; alleys: Strip[];
   parked: Spot[]; props: Prop[]; gangs: string[]; roadX: number[]; roadZ: number[]; home: number;
-  /** Open road edges, as pairs of corner ids. */
+  /** Open road edges, as pairs of corner ids. Avenue edges join corners that differ in both i and j. */
   edges: [number, number][];
+  avenues: Avenue[]; rail: Rail; landmarks: Landmark[]; billboards: Billboard[]; wedges: Wedge[]; dock: Dock;
 }
+
+export const DOCK_DEPTH = 36, ADS = 12;
+/** Signed distance from an avenue's centre line. */
+export const offCut = (c: Cut, x: number, z: number) => (x - c.x) * c.nx + (z - c.z) * c.nz;
+/** The part of a polygon where a*x + b*z >= c. */
+export function clip(poly: Pt[], a: number, b: number, c: number): Pt[] {
+  const out: Pt[] = [];
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length], dp = p[0] * a + p[1] * b - c, dq = q[0] * a + q[1] * b - c;
+    if (dp >= 0) out.push(p);
+    if (dp >= 0 !== dq >= 0) { const t = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  });
+  return out;
+}
+export const rectPoly = (s: Strip): Pt[] => [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]];
+/** The piece of a rectangle on one side (1 or -1) of an avenue, at least `gap` from its centre line. */
+export const besideCut = (s: Strip, c: Cut, side: number, gap: number) => clip(rectPoly(s), c.nx * side, c.nz * side, (c.x * c.nx + c.z * c.nz) * side + gap);
+/** Rectangle on the waterfront: t runs along the shore, q runs out to sea from the edge of the last street. */
+export function shoreRect(c: { roadX: number[]; roadZ: number[] }, side: Facing, t0: number, q0: number, t1: number, q1: number): Strip {
+  const X0 = c.roadX[0] - ROAD_HALF, X1 = c.roadX[NX] + ROAD_HALF, Z0 = c.roadZ[0] - ROAD_HALF, Z1 = c.roadZ[NZ] + ROAD_HALF;
+  return [{ x0: t0, x1: t1, z0: Z0 - q1, z1: Z0 - q0 }, { x0: t0, x1: t1, z0: Z1 + q0, z1: Z1 + q1 }, { x0: X0 - q1, x1: X0 - q0, z0: t0, z1: t1 }, { x0: X1 + q0, x1: X1 + q1, z0: t0, z1: t1 }][side];
+}
+const mid = (s: Strip) => ({ x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2 });
+export const lotHeight = (l: Lot) => GROUND_FLOOR + (l.floors - 1) * FLOOR;
 
 /** Local frame of a lot: u runs right along the front as seen from the street, v runs into the building. */
 export function lotFrame(l: Lot) {
@@ -89,6 +132,44 @@ export function generateCity(seed: number): City {
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++)
     corners.push({ id: cid(i, j), i, j, x: roadX[i], z: roadZ[j], name: `${sx[i]} & ${ordinal(j + 1)}`, district: districtAt(roadX[i], roadZ[j]), adj: [] });
 
+  // The big shapes come first, from their own random stream: an avenue, a rail line, a waterfront and landmarks.
+  const shape = new Rng(seed ^ 0x5bd1e995), avenues: Avenue[] = [], cuts = new Map<number, Cut>(), onAvenue = new Set<number>();
+  const slant = shape.pick([1, -1]), run = shape.int(3, 5), ai = shape.int(0, NX - run), aj = shape.int(0, NZ - run);
+  for (let k = 0; k < run; k++) {
+    const i = ai + k, j = slant > 0 ? aj + k : aj + run - 1 - k, a = slant > 0 ? cid(i, j) : cid(i, j + 1), b = slant > 0 ? cid(i + 1, j + 1) : cid(i + 1, j);
+    const A = corners[a], B = corners[b], len = Math.hypot(B.x - A.x, B.z - A.z);
+    avenues.push({ a, b, block: j * NX + i }); onAvenue.add(a).add(b);
+    cuts.set(j * NX + i, { x: A.x, z: A.z, nx: -(B.z - A.z) / len, nz: (B.x - A.x) / len });
+  }
+  const inAvenue = (x: number, z: number, gap: number) => {
+    for (const [id, c] of cuts) { const i = id % NX, j = Math.floor(id / NX); if (x > roadX[i] && x < roadX[i + 1] && z > roadZ[j] && z < roadZ[j + 1] && Math.abs(offCut(c, x, z)) < gap) return true; }
+    return false;
+  };
+
+  const axisOf = shape.pick(['x', 'z'] as const), across = axisOf === 'z' ? roadX : roadZ, along = axisOf === 'z' ? roadZ : roadX;
+  const line = shape.int(2, across.length - 3), stop = shape.int(2, along.length - 4);
+  const rail: Rail = { axis: axisOf, at: across[line], line, columns: [], station: (along[stop] + along[stop + 1]) / 2 };
+  for (let k = 0; k + 1 < along.length; k++) {
+    const from = along[k] + 11, to = along[k + 1] - 11, n = Math.round((to - from) / 13);
+    for (let m = 0; m <= n; m++) for (const side of [-1, 1]) {
+      const p = rail.at + side * (ROAD_HALF + 0.45), q = from + ((to - from) * m) / n, [x, z] = axisOf === 'z' ? [p, q] : [q, p];
+      if (!inAvenue(x, z, ROAD_HALF + 0.6)) rail.columns.push({ x, z });
+    }
+  }
+
+  const landmarks: Landmark[] = [], reserved = new Map<number, LandmarkKind>();
+  const civic = shape.shuffle<LandmarkKind>(['clocktower', 'church', 'obelisk']), works = shape.shuffle<LandmarkKind>(['gasholder', 'powerplant']);
+  for (const id of shape.shuffle(Array.from({ length: NX * NZ }, (_, n) => n))) {
+    if (reserved.size >= 4) break;
+    const i = id % NX, j = Math.floor(id / NX);
+    if (cuts.has(id) || [...reserved.keys()].some(o => Math.abs((o % NX) - i) + Math.abs(Math.floor(o / NX) - j) < 3)) continue;
+    const d = districts[districtAt((roadX[i] + roadX[i + 1]) / 2, (roadZ[j] + roadZ[j + 1]) / 2)], kind = (d.kind === 'industrial' ? works : civic).pop();
+    if (!kind) continue;
+    reserved.set(id, kind);
+    const title = { clocktower: 'Clock Tower', church: 'Cathedral', obelisk: 'Memorial', gasholder: 'Gasworks', powerplant: 'Power Station' }[kind as 'church'];
+    landmarks.push({ kind, name: `${d.name} ${title}`, x: (roadX[i] + roadX[i + 1]) / 2, z: (roadZ[j] + roadZ[j + 1]) / 2, y: CURB, block: id });
+  }
+
   // Streets: a grid with some interior roads closed into alleys, never leaving a corner with fewer than three.
   const key = (a: number, b: number) => `${a}-${b}`, open = new Map<string, [number, number]>();
   for (const c of corners) {
@@ -101,7 +182,7 @@ export function generateCity(seed: number): City {
     if (alleys.length >= 11) break;
     const A = corners[a], B = corners[b], vertical = A.i === B.i;
     if (vertical ? A.i === 0 || A.i === NX : A.j === 0 || A.j === NZ) continue;
-    if (A.adj.length < 4 || B.adj.length < 4) continue;
+    if (A.adj.length < 4 || B.adj.length < 4 || onAvenue.has(a) || onAvenue.has(b)) continue;
     A.adj = A.adj.filter(n => n !== b); B.adj = B.adj.filter(n => n !== a);
     open.delete(key(a, b));
     alleys.push(vertical
@@ -109,7 +190,9 @@ export function generateCity(seed: number): City {
       : { x0: A.x + ROAD_HALF, x1: B.x - ROAD_HALF, z0: A.z - ROAD_HALF, z1: A.z + ROAD_HALF });
   }
 
-  const blocks: Block[] = [], lots: Lot[] = [], props: Prop[] = [], parked: Spot[] = [];
+  for (const v of avenues) { corners[v.a].adj.push(v.b); corners[v.b].adj.push(v.a); }
+
+  const blocks: Block[] = [], lots: Lot[] = [], props: Prop[] = [], parked: Spot[] = [], billboards: Billboard[] = [], wedges: Wedge[] = [];
   const nearestCorner = (x: number, z: number) => corners.reduce((b, c) => (dist2(x, z, c.x, c.z) < dist2(x, z, b.x, b.z) ? c : b)).id;
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const b: Block = {
@@ -118,7 +201,10 @@ export function generateCity(seed: number): City {
     };
     b.district = districtAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
     const r = rng.next();
-    if (r < 0.07) b.kind = 'park'; else if (r < 0.13) b.kind = 'lot';
+    const mark = reserved.get(b.id), cut = cuts.get(b.id);
+    if (cut) b.cut = cut;
+    else if (mark) b.kind = mark === 'gasholder' || mark === 'powerplant' ? 'lot' : 'park';
+    else if (r < 0.07) b.kind = 'park'; else if (r < 0.13) b.kind = 'lot';
     blocks.push(b);
     const kind = districts[b.district].kind;
     const x0 = b.x0 + SIDEWALK, x1 = b.x1 - SIDEWALK, z0 = b.z0 + SIDEWALK, z1 = b.z1 - SIDEWALK;
@@ -139,6 +225,7 @@ export function generateCity(seed: number): City {
     }
 
     const add = (lx0: number, lz0: number, lx1: number, lz1: number, face: Facing) => {
+      if (cut) { const fit = trim({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 }, face, cut); if (!fit) return; ({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 } = fit); }
       const [f0, f1] = FLOORS[kind];
       const l: Lot = {
         id: lots.length, block: b.id, x0: lx0, z0: lz0, x1: lx1, z1: lz1, face, floors: rng.int(f0, f1),
@@ -158,6 +245,7 @@ export function generateCity(seed: number): City {
     split(x0, x1, (p, q) => add(p, z1 - depth, q, z1, 1));
     const iz0 = z0 + depth + 1.8, iz1 = z1 - depth - 1.8;
     if (iz1 - iz0 >= 9) { add(x0, iz0, x0 + 13, iz1, 2); add(x1 - 13, iz0, x1, iz1, 3); }
+    if (cut) wedges.push(...fillTips(b, cut, lots, shape, FLOORS[kind]));
     props.push({ kind: 'crate', x: (x0 + x1) / 2 + rng.range(-4, 4), z: (z0 + z1) / 2, s: 1.2 });
     for (let t = 0; t < 3; t++) props.push({ kind: 'bin', x: rng.range(x0, x1), z: rng.pick([b.z0 + 0.9, b.z1 - 0.9]), s: 1 });
     if (kind === 'rowhouse' || kind === 'oldtown')
@@ -170,6 +258,101 @@ export function generateCity(seed: number): City {
     for (let t = 14; t < len - 14; t += 7) for (const side of [-1, 1]) if (rng.chance(0.13))
       parked.push(vertical ? { x: A.x + side * 4, z: A.z + t, yaw: side > 0 ? 0 : Math.PI } : { x: A.x + t, z: A.z + side * 4, yaw: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
   }
+
+  // Waterfront: quay blocks past the last street on a side the rail line does not cross.
+  const side = shape.pick(axisOf === 'z' ? [2, 3] as const : [0, 1] as const), shore = side < 2 ? roadX : roadZ, first = shape.int(0, shore.length - 5), SPAN = 4;
+  const t0 = shore[first] + ROAD_HALF, t1 = shore[first + SPAN] - ROAD_HALF, dock: Dock = { side, t0, t1, piers: [] };
+  const at = (a: number, q0: number, c: number, q1: number) => shoreRect({ roadX, roadZ }, side, a, q0, c, q1), point = (t: number, q: number) => mid(at(t, q, t, q));
+  const inland = ([1, 0, 3, 2] as const)[side], seaward = side, wharf = names.district();
+  const pierAt = shape.shuffle([0, 1, 2, 3]).slice(0, 2), craneAt = shape.int(0, SPAN - 1);
+  for (let k = 0; k < SPAN; k++) {
+    const a = k ? shore[first + k] : t0, c = k < SPAN - 1 ? shore[first + k + 1] : t1, r = at(a, 0, c, DOCK_DEPTH), m = mid(r);
+    const b: Block = { id: blocks.length, i: side < 2 ? first + k : side === 2 ? -1 : NX, j: side > 1 ? first + k : side === 0 ? -1 : NZ, ...r, district: districtAt(m.x, m.z), kind: 'dock' };
+    blocks.push(b);
+    // Warehouses face the city, with gaps in line with the streets so the quay stays reachable.
+    const l0 = shore[first + k] + ROAD_HALF + 3, l1 = shore[first + k + 1] - ROAD_HALF - 3, w = (l1 - l0 - 5) / 2;
+    for (const u of [l0, l0 + w + 5]) {
+      const s = at(u, SIDEWALK, u + w, SIDEWALK + 13), l: Lot = { id: lots.length, block: b.id, ...s, face: inland, floors: shape.int(1, 3), style: shape.int(0, 2), tint: shape.next(), corner: 0, biz: null, name: '' }, p = lotPoint(l, 0);
+      l.corner = nearestCorner(p.x, p.z);
+      if (shape.chance(0.6)) l.biz = shape.weighted(MIX.industrial);
+      lots.push(l);
+    }
+    const put = (kind: PropKind, t: number, q: number, s = 1, face: Facing = seaward) => { const p = point(t, q); props.push({ kind, ...p, s, face, tint: shape.next() }); };
+    const centre = (l0 + l1) / 2, pier = pierAt.includes(k), hoist = k === craneAt;
+    if (hoist) landmarks.push({ kind: 'crane', name: `${wharf} Crane`, ...point(centre + 11, 26.6), y: CURB, block: b.id });
+    for (let t = l0 + 4; t < l1 - 3; t += 7.4) for (const q of [21.5, 25]) if (shape.chance(0.62) && !(hoist && Math.abs(t - centre - 11) < 9)) put('container', t, q, shape.chance(0.35) ? 2 : 1);
+    for (let t = a + 3; t < c - 1; t += 6) if (!pier || Math.abs(t - centre) > 5) put('bollard', t, DOCK_DEPTH - 0.8);
+    for (const t of [l0 + 2, l1 - 2]) put('lamp', t, 31);
+    for (let n = 0; n < 5; n++) put(shape.pick(['pallet', 'barrel', 'crate'] as const), shape.range(l0, l1), shape.range(17.4, 18.6));
+    if (pier) {
+      const out = shape.range(28, 42), end = pierAt[0] === k;
+      dock.piers.push({ ...at(centre - 3.5, DOCK_DEPTH, centre + 3.5, DOCK_DEPTH + out), block: b.id });
+      for (let q = DOCK_DEPTH + 6; q < DOCK_DEPTH + out - 8; q += 11) { put('lamp', centre - 2.9, q); put(shape.pick(['crate', 'barrel', 'pallet'] as const), centre + 2.4, q + shape.range(1, 6), 0.9); }
+      if (end) landmarks.push({ kind: 'lighthouse', name: `${wharf} Light`, ...point(centre, DOCK_DEPTH + out - 3.4), y: CURB, block: b.id });
+    }
+  }
+
+  // Avenue street furniture and parking.
+  for (const v of avenues) {
+    const A = corners[v.a], B = corners[v.b], cut = cuts.get(v.block)!, b = blocks[v.block], len = Math.hypot(B.x - A.x, B.z - A.z), dx = (B.x - A.x) / len, dz = (B.z - A.z) / len;
+    for (let t = 15; t < len - 15; t += 7.5) for (const s of [-1, 1]) {
+      const x = A.x + dx * t, z = A.z + dz * t, e = s * (ROAD_HALF + 0.8), n = Math.round(t / 7.5);
+      const px = x + cut.nx * e, pz = z + cut.nz * e;
+      if (px > b.x0 + 1 && px < b.x1 - 1 && pz > b.z0 + 1 && pz < b.z1 - 1) props.push({ kind: n % 2 ? 'lamp' : 'tree', x: px, z: pz, s: n % 2 ? 1 : 0.8 });
+      if (shape.chance(0.3)) parked.push({ x: x + cut.nx * s * 4, z: z + cut.nz * s * 4, yaw: s > 0 ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz) });
+    }
+  }
+
+  // Anything the older rules put on an avenue, against a rail column or inside a landmark goes.
+  const stair = stationStairs(rail), hit = (s: Strip, x: number, z: number, g: number) => x > s.x0 - g && x < s.x1 + g && z > s.z0 - g && z < s.z1 + g;
+  const blocked = (x: number, z: number, g: number) => inAvenue(x, z, ROAD_HALF + g) || hit(stair, x, z, g) || rail.columns.some(c => dist2(x, z, c.x, c.z) < (0.4 + g) ** 2)
+    || landmarks.some(l => l.kind !== 'crane' && l.kind !== 'lighthouse' && dist2(x, z, l.x, l.z) < (13.5 + g) ** 2);
+  const lotsOf = new Map<number, Lot[]>();
+  for (const l of lots) (lotsOf.get(l.block) ?? lotsOf.set(l.block, []).get(l.block)!).push(l);
+  const wedgeStrips = wedges.map(w => ({ x0: Math.min(...w.poly.map(p => p[0])), x1: Math.max(...w.poly.map(p => p[0])), z0: Math.min(...w.poly.map(p => p[1])), z1: Math.max(...w.poly.map(p => p[1])) }));
+  const keep = props.filter(p => !blocked(p.x, p.z, 0.4) && !wedgeStrips.some(w => p.kind !== 'lamp' && hit(w, p.x, p.z, 0)));
+  props.length = 0; props.push(...keep);
+  const cars = parked.filter(c => !landmarks.some(l => dist2(c.x, c.z, l.x, l.z) < 14 ** 2) && !avenues.some(v => { const b = blocks[v.block], o = Math.abs(offCut(b.cut!, c.x, c.z)); return hit(b, c.x, c.z, 5) && (o < 3.9 || (o > 4.1 && o < 8)); }));
+  parked.length = 0; parked.push(...cars);
+
+  // Denser street life, by district: kerbside furniture, back-yard clutter and adverts.
+  let ad = shape.int(0, ADS - 1);
+  for (const b of blocks) {
+    if (b.kind === 'dock') continue;
+    const kind = districts[b.district].kind, here = props.filter(p => hit(b, p.x, p.z, 0)), mine = lotsOf.get(b.id) ?? [];
+    const drop = (k: PropKind, x: number, z: number, room: number, face: Facing) => {
+      if (blocked(x, z, room * 0.6) || mine.some(l => hit(l, x, z, 0.7)) || here.some(p => dist2(p.x, p.z, x, z) < (room + 0.6) ** 2)) return false;
+      const p: Prop = { kind: k, x, z, s: 1, face, tint: shape.next() }; here.push(p); props.push(p); return true;
+    };
+    const kerb = (k: PropKind, room = 0.8) => {
+      for (let n = 0; n < 4; n++) {
+        const f = shape.int(0, 3) as Facing, u = f < 2 ? shape.range(b.x0 + 5, b.x1 - 5) : shape.range(b.z0 + 5, b.z1 - 5);
+        const [x, z] = [[u, b.z0 + 0.8], [u, b.z1 - 0.8], [b.x0 + 0.8, u], [b.x1 - 0.8, u]][f];
+        if (!mine.some(l => { const d = lotPoint(l, 0); return dist2(d.x, d.z, x, z) < 6.5; }) && drop(k, x, z, room, f)) return;
+      }
+    };
+    if (shape.chance(0.75)) kerb('payphone');
+    if (shape.chance(0.45)) kerb('payphone');
+    for (let n = shape.int(1, 3); n > 0; n--) kerb('news', 0.6);
+    if (shape.chance(0.5)) kerb('mailbox', 0.6);
+    if (shape.chance(kind === 'downtown' ? 0.5 : 0.28)) kerb('busstop', 2.2);
+    for (let n = shape.int(0, 2); n > 0; n--) kerb('bin', 0.6);
+    if (shape.chance(0.3)) { const n = shape.int(2, 4); for (let q = 0; q < n; q++) kerb('cone', 0.5); }
+    if (b.kind === 'built') for (let n = 0, want = kind === 'industrial' ? 9 : 5; n < want; n++)
+      drop(shape.pick(kind === 'industrial' ? ['barrel', 'pallet', 'dumpster', 'crate'] as const : ['dumpster', 'crate', 'barrel', 'bin'] as const), shape.range(b.x0 + 17, b.x1 - 17), shape.range(b.z0 + 15, b.z1 - 15), 1.4, shape.int(0, 1) as Facing);
+    for (const l of mine) {
+      const f = lotFrame(l);
+      if (l.floors > 4 || f.w < 9.5 || !shape.chance(kind === 'rowhouse' ? 0.05 : 0.15)) continue;
+      const [x, z] = f.at(f.w / 2, 0.8);
+      billboards.push({ x, z, y: lotHeight(l) + 1.1, w: 8, h: 4, face: l.face, ad: ad++ % ADS, block: b.id });
+    }
+    if (b.kind === 'lot' && !reserved.has(b.id)) {
+      const m = mid(b), face = shape.int(0, 3) as Facing;
+      billboards.push({ ...m, y: 4.2, w: 10, h: 5, face, ad: ad++ % ADS, block: b.id });
+    }
+  }
+  const tallest = lots.reduce((p, q) => (q.floors > p.floors ? q : p)), roof = mid(tallest);
+  landmarks.push({ kind: 'mast', name: 'Channel 9 Tower', ...roof, y: lotHeight(tallest), block: tallest.block });
 
   // Home sits near the middle; the essentials are guaranteed to be close enough to walk to.
   const byHome = [...lots].sort((p, q) => {
@@ -190,7 +373,51 @@ export function generateCity(seed: number): City {
   });
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
 
-  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values()] };
+  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
+    avenues, rail, landmarks, billboards, wedges, dock };
+}
+
+/** Largest version of a lot that keeps a pavement's width from an avenue, or null if none is big enough to be a room. */
+function trim(r: Strip, face: Facing, cut: Cut): Strip | null {
+  const MIN = 9.2, W = face < 2 ? r.x1 - r.x0 : r.z1 - r.z0, D = face < 2 ? r.z1 - r.z0 : r.x1 - r.x0;
+  let best: Strip | null = null, area = 0;
+  for (let d = D; d >= Math.min(D, MIN); d -= 1) for (let off = 0; W - off >= Math.min(W, MIN); off += 0.6) for (const end of [0, 1]) {
+    if ((W - off) * d <= area) continue;
+    const a = end ? off : 0, c = end ? 0 : off;
+    const s = [{ ...r, x0: r.x0 + a, x1: r.x1 - c, z1: r.z0 + d }, { ...r, x0: r.x0 + a, x1: r.x1 - c, z0: r.z1 - d }, { ...r, z0: r.z0 + a, z1: r.z1 - c, x1: r.x0 + d }, { ...r, z0: r.z0 + a, z1: r.z1 - c, x0: r.x1 - d }][face];
+    const o = rectPoly(s).map(([x, z]) => offCut(cut, x, z));
+    if (Math.min(...o) >= ROAD_HALF + SIDEWALK || Math.max(...o) <= -ROAD_HALF - SIDEWALK) { best = s; area = (W - off) * d; }
+  }
+  return best;
+}
+
+/** Flatiron buildings in the sharp corners an avenue leaves at both ends of a block. */
+function fillTips(b: Block, cut: Cut, lots: Lot[], rng: Rng, [f0, f1]: [number, number]): Wedge[] {
+  const out: Wedge[] = [], inner = { x0: b.x0 + SIDEWALK, x1: b.x1 - SIDEWALK, z0: b.z0 + SIDEWALK, z1: b.z1 - SIDEWALK };
+  const middle = mid(b);
+  for (const side of [-1, 1]) {
+    const tri = besideCut(inner, cut, side, ROAD_HALF + SIDEWALK), near = lots.filter(l => { const m = mid(l); return l.block === b.id && offCut(cut, m.x, m.z) * side > 0; });
+    if (tri.length < 3 || !near.length) continue;
+    const box = { x0: Math.min(...near.map(l => l.x0)), x1: Math.max(...near.map(l => l.x1)), z0: Math.min(...near.map(l => l.z0)), z1: Math.max(...near.map(l => l.z1)) };
+    // The square corner of the triangle tells which way its two sharp tips point.
+    const east = tri.reduce((n, p) => n + p[0], 0) / tri.length > middle.x, south = tri.reduce((n, p) => n + p[1], 0) / tri.length > middle.z;
+    const tips = [
+      east ? clip(clip(tri, -1, 0, -(box.x0 - 1.4)), 1, 0, box.x0 - 22) : clip(clip(tri, 1, 0, box.x1 + 1.4), -1, 0, -(box.x1 + 22)),
+      south ? clip(clip(tri, 0, -1, -(box.z0 - 1.4)), 0, 1, box.z0 - 22) : clip(clip(tri, 0, 1, box.z1 + 1.4), 0, -1, -(box.z1 + 22)),
+    ];
+    for (const poly of tips) {
+      let area = 0; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; area += p[0] * q[1] - q[0] * p[1]; });
+      if (poly.length >= 3 && Math.abs(area) / 2 > 32) out.push({ block: b.id, poly, floors: rng.int(Math.max(3, f0), Math.max(4, f1 + 1)), style: rng.int(0, 2), tint: rng.next() });
+    }
+  }
+  return out;
+}
+
+export const PLATFORM = 34;
+/** Where the station's stairs stand on the pavement. */
+export function stationStairs(r: Rail): Strip {
+  const p0 = r.at + ROAD_HALF + 0.15, p1 = p0 + 1.1, q0 = r.station - 5, q1 = r.station + 5;
+  return r.axis === 'z' ? { x0: p0, x1: p1, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: p0, z1: p1 };
 }
 
 export function blockAt(c: City, x: number, z: number): Block | null {
@@ -198,7 +425,9 @@ export function blockAt(c: City, x: number, z: number): Block | null {
   return null;
 }
 export function groundHeight(c: City, x: number, z: number): number {
-  if (blockAt(c, x, z)) return CURB;
+  const b = blockAt(c, x, z);
+  if (b) return b.cut && Math.abs(offCut(b.cut, x, z)) < ROAD_HALF ? 0 : CURB;
+  for (const p of c.dock.piers) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return CURB;
   for (const a of c.alleys) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return CURB;
   return 0;
 }

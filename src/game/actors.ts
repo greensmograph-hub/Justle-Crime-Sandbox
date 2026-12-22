@@ -8,7 +8,7 @@ import type { Game } from './game';
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
 export interface Actor extends Body {
   kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down';
-  tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number;
+  tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
 }
 const COP: Look = { skin: 0xc89068, hair: 0x16203a, top: 0x24365e, legs: 0x1a2238 };
 const GANG_TOP = [0x3a4a5c, 0x7a1f3a, 0x1f6a5a];
@@ -19,12 +19,15 @@ export class Crowd {
   private think = 0;
   /** Gang shops whose guards were beaten, until this hour. */
   cleared = new Map<number, number>();
-  constructor(private g: Game) {}
+  private nodes: { x: number; z: number }[];
+  constructor(private g: Game) { this.nodes = g.city.blocks.flatMap(b => [0, 1, 2, 3].map(c => { const [x, z] = this.cornerPoint(b, c); return { x, z }; })); }
 
+  /** The nearest pavement corner at least this far away. */
+  streetPoint(x: number, z: number, min: number) { return this.nodes.filter(n => dist2(n.x, n.z, x, z) > min * min).reduce((a, b) => (dist2(a.x, a.z, x, z) < dist2(b.x, b.z, x, z) ? a : b)); }
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
       kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: kind === 'cop' ? COP : lookFor(person?.look ?? Math.floor(Math.random() * 1e6)), walk: Math.random() * 6, swing: 0, down: 0,
-      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null,
     };
     this.list.push(a);
     return a;
@@ -163,6 +166,25 @@ export class Crowd {
       if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); } }
     }
   }
+  /** Head straight for a target in view, otherwise go by way of a street corner or the door of the room it is in. */
+  private chase(a: Actor, x: number, z: number, speed: number, dt: number) {
+    const g = this.g;
+    if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.8)) a.via = null;
+    if (!a.via) {
+      a.via = { x, z, t: 0.4 };
+      if (!g.walls.clear(a.x, a.z, x, z)) {
+        const room = g.roomAt(x, z), own = g.roomAt(a.x, a.z), out = room ? lotPoint(g.city.lots[room.lot], -1.3) : { x, z };
+        if (own && own.lot !== room?.lot) a.via = { ...lotPoint(g.city.lots[own.lot], -1.3), t: 2 };
+        else if (room && g.walls.clear(a.x, a.z, out.x, out.z)) a.via = { ...out, t: 3 };
+        else {
+          const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
+          const near = this.nodes.filter(n => { const d = dist2(a.x, a.z, n.x, n.z); return d > 6 && d < 6400; }).sort((p, q) => score(p) - score(q)).slice(0, 12);
+          const n = near.find(q => g.walls.clear(a.x, a.z, q.x, q.z)); if (n) a.via = { ...n, t: 6 };
+        }
+      }
+    }
+    this.step(a, a.via.x, a.via.z, speed, dt);
+  }
   private fight(a: Actor, d: number, dt: number): boolean {
     const g = this.g, p = g.player;
     if (a.kind === 'cop' && g.wanted === 0) { a.mode = a.block >= 0 ? 'walk' : 'stand'; return false; }
@@ -182,7 +204,7 @@ export class Crowd {
       return false;
     }
     if (a.raider && target !== p && dist2(a.x, a.z, target.x, target.z) < 2) return false;
-    this.step(a, target.x, target.z, a.kind === 'cop' ? 4.9 : 4.2, dt);
+    this.chase(a, target.x, target.z, a.kind === 'cop' ? 4.9 : 4.2, dt);
     return true;
   }
 }
