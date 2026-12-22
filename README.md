@@ -68,6 +68,16 @@ Everyone is a blend of measured human shapes (sex, age, build, ancestry and a do
 
 Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
 
+## Police and passers-by
+
+All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).
+
+- People keep facing the way they were. Only somebody spoken to, or a hostile lookout, turns to the player. Walkers step round the player, and a few give one short look.
+- Officers share one last known place, `known`. Seeing the player, hearing them close by or a police drone updates it. They go there, look around it, and walk back to the pavement when the search is over.
+- `seek` takes somebody to a spot on any floor, up real stairs or by lift. `chase` handles one floor, and goes straight for a target as soon as it is in plain reach. Officers break down locked doors after 2.4 seconds.
+- `src/game/paths.ts` floods outwards from the target: one metre cells in the street, 0.3 m in rooms. At most one flood a frame, about a millisecond.
+- `SIGHT`, `AROUND`, `TRACK` and `FORCE` set how hard the police are to shake off.
+
 ## Interiors
 
 Every building can be entered and explored from basement to roof. Nothing is stored or downloaded for this: floors are worked out from the city seed.

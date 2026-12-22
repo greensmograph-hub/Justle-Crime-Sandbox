@@ -1,13 +1,14 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, shopDepth, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
+import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
 import { Paths } from './paths';
+import type { Box } from './physics';
 import type { Game } from './game';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
-import { levelAt, wayThrough, type Opening } from '../world/interior';
+import { levelAt, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
 import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
@@ -18,10 +19,21 @@ export interface Actor extends Body {
   floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
   /** Going into a shop and out again: where to walk, how far along they are, and how long to stay at the farthest point. */
   visit: { lot: number; path: { x: number; z: number }[]; i: number; stay: number } | null;
+  /** Seconds left of facing the player because they spoke to them. */ greet: number;
+  /** On a flight of stairs: the way up or down it, how far along they are, and the floor it ends on. */ stairs: { path: Spot3[]; i: number; end: number | null } | null;
+  /** Where this officer is looking for the player, and for how much longer. */ hunt: (Spot3 & { t: number }) | null; /** An officer on the way back to the beat. */ back: boolean;
+  /** Whether they can see the player, and when they look again. */ sees: boolean; glimpse: number; /** Seconds of getting nowhere, and of beating on a locked door. */ still: number; bash: number; last: { x: number; z: number } | null;
 }
+interface Spot3 { x: number; y: number; z: number }
 
 /** The two pavement corners at either end of each side of a block. */
 const SIDES = [[0, 1], [2, 3], [0, 3], [1, 2]];
+/** How far officers see ahead of them, and all round. They still know which way somebody went for a moment after losing sight of them. */
+const SIGHT = 26, AROUND = 9, TRACK = 2.5;
+/** Seconds it takes the police to break a locked door down. */
+const FORCE = 2.4;
+/** Within this many metres along each axis a way through rooms and doors is worked out in full. */
+const CLOSE = 18;
 
 /** Everyone near the player. People further off exist only in the simulation. */
 export class Crowd {
@@ -31,6 +43,8 @@ export class Crowd {
   cleared = new Map<number, number>();
   private nodes: { x: number; z: number }[];
   private paths: Paths; private clock = 0;
+  /** Where the police last knew the player to be. `cleared` once somebody has looked there. */
+  private known = { x: 0, y: 0, z: 0, at: -99, cleared: false }; private was = { x: 0, z: 0 };
   constructor(private g: Game) { this.paths = new Paths(g.walls); this.nodes = g.city.blocks.flatMap(b => [0, 1, 2, 3].map(c => { const [x, z] = this.cornerPoint(b, c); return { x, z }; })); }
 
   /** The nearest pavement corner at least this far away. */
@@ -38,7 +52,7 @@ export class Crowd {
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
       kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
-      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: 0, climb: 0, visit: null,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: NaN, climb: 0, visit: null, greet: 0, stairs: null, hunt: null, back: false, sees: false, glimpse: Math.random() * 0.15, still: 0, bash: 0, last: null,
     };
     this.list.push(a);
     return a;
@@ -102,8 +116,7 @@ export class Crowd {
         who = locals[Math.floor(Math.random() * Math.min(12, locals.length))] ?? null;
       }
       const a = this.make(kind, x, z, who); a.block = b.id; a.corner = c; a.mode = 'walk'; this.wander(a);
-      if (kind === 'cop' && this.g.wanted > 0) a.mode = 'fight';
-      return a;
+            return a;
     }
     return null;
   }
@@ -141,7 +154,7 @@ export class Crowd {
     }
     const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop').length;
     for (let i = civs; i < (night ? 12 : 28) && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
-    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 30 : 40, this.g.wanted ? 60 : 90);
+    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
   hurt(a: Actor, dmg: number, byPlayer: boolean) {
@@ -170,35 +183,99 @@ export class Crowd {
     return d;
   }
 
+  private face(a: Actor, dt: number) { const p = this.g.player; a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 7); }
+  /** While a conversation holds the game, only the person spoken to moves. */
+  greet(dt: number) { for (const a of this.list) if (a.greet > 0 && !a.seat && a.mode !== 'down') this.face(a, dt); }
+  /** Whether the player stands right in the way. */
+  private blocked(a: Actor, d2: number) { const p = this.g.player; return d2 < 1 && Math.abs(a.y - p.y) < 1.5 && (p.x - a.x) * -Math.sin(a.yaw) + (p.z - a.z) * -Math.cos(a.yaw) > 0.35 * Math.sqrt(d2); }
+  /** Walk on along the pavement, stepping round the player without breaking stride. */
+  private stroll(a: Actor, d2: number, dt: number) {
+    const p = this.g.player, dx = a.tx - a.x, dz = a.tz - a.z, d = Math.hypot(dx, dz);
+    if (d2 < 5 && d > 0.4 && Math.abs(a.y - p.y) < 1.5) {
+      const ux = dx / d, uz = dz / d, ox = p.x - a.x, oz = p.z - a.z, ahead = ox * ux + oz * uz, side = ox * -uz + oz * ux;
+      if (ahead > 0 && Math.abs(side) < 0.8) { const s = side > 0 ? -1 : 1, k = ahead < 0.8 ? 2.2 : 0.9; this.step(a, a.x + ux + -uz * s * k, a.z + uz + ux * s * k, a.speed, dt); return d; }
+    }
+    return this.step(a, a.tx, a.tz, a.speed, dt);
+  }
+
+  // ---------- what the police know ----------
+  /** Tells every officer where the player is. */
+  tip() { const p = this.g.player; Object.assign(this.known, { x: p.x, y: p.y, z: p.z, at: this.clock, cleared: false }); }
+  /** Whether officers have been to the last place the player was seen, and are now looking around it. */
+  get searching() { return this.known.cleared; }
+  /** Keeps up with somebody who has only just gone out of sight, or who can be heard. */
+  private track(dt: number) {
+    const g = this.g, p = g.player, k = this.known, v = Math.hypot(p.x - this.was.x, p.z - this.was.z) / Math.max(dt, 1e-3); this.was.x = p.x; this.was.z = p.z;
+    if (!g.wanted) return;
+    const loud = g.driving ? 0 : g.body.crouched ? 1.5 : v > 4.5 ? 13 : v > 0.5 ? 7 : 0;
+    if (this.clock - k.at < TRACK || (loud && this.list.some(a => a.kind === 'cop' && a.mode === 'fight' && Math.abs(a.y - p.y) < 3.8 && dist2(a.x, a.z, p.x, p.z) < loud * loud))) { k.x = p.x; k.y = p.y; k.z = p.z; k.cleared = false; }
+  }
+  /** Whether an officer sees the player: far ahead, less far to the sides and behind. Checked a few times a second. */
+  private spot(a: Actor, d: number, dt: number) {
+    if ((a.glimpse -= dt) > 0) return a.sees; a.glimpse = 0.12;
+    const g = this.g, p = g.player; if (d > SIGHT || Math.abs(a.y - p.y) > 1.9) return (a.sees = false);
+    const ahead = ((p.x - a.x) * -Math.sin(a.yaw) + (p.z - a.z) * -Math.cos(a.yaw)) / (d || 1);
+    return (a.sees = (d < AROUND || ahead > 0.2) && g.walls.clear(a.x, a.z, p.x, p.z, a.y));
+  }
+  /** Somewhere to look for a player who is not where they were last seen: the rooms of that floor, or the street around. Officers lean towards the right place, without knowing it. */
+  private lookAround(): Spot3 & { t: number } {
+    const g = this.g, k = this.known, p = g.player, lot = g.city.lots.find(l => onLot(l, k.x, k.z)), level = lot && g.interiors.at(k.x, k.z) && planOf(g.city, lot.id).levels.find(v => v.n === levelAt(k.y)), spots: Spot3[] = [];
+    if (lot && level) { const f = lotFrame(lot); for (const r of level.rooms) if (r.kind !== 'stairs' && r.kind !== 'hut') { const [x, z] = f.at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); spots.push({ x, y: level.y, z }); } }
+    if (spots.length < 2) for (let i = 0; i < 7; i++) { const t = Math.random() * Math.PI * 2, r = 6 + Math.random() * 13, q = { x: k.x + Math.cos(t) * r, y: CURB, z: k.z + Math.sin(t) * r }; if (!g.walls.resolve({ ...q }, 0.4, CURB)) spots.push(q); }
+    let best: Spot3 = k, least = Infinity; for (const q of spots) { const v = Math.sqrt(dist2(q.x, q.z, p.x, p.z)) + Math.random() * 16; if (v < least) { least = v; best = q; } }
+    return { x: best.x, y: best.y, z: best.z, t: 7 };
+  }
+  /** In front of the street door of a building that has closed up because the player left, or null for a point that is fine as it is. */
+  private shutOut(q: Spot3): Spot3 | null {
+    const g = this.g; if (g.interiors.at(q.x, q.z)) return null;
+    const l = g.city.lots.find(o => onLot(o, q.x, q.z)); if (!l || (l.biz && Math.abs(q.y - CURB) < 1 && !g.walls.resolve({ x: q.x, z: q.z }, 0.2, CURB))) return null;
+    const [x, z] = lotFrame(l).at(entryU(l), -1); return { x, y: CURB, z };
+  }
+  /** Back to the pavement once the search is over, by the doors and stairs. */
+  private goBack(a: Actor, dt: number) {
+    if (a.block < 0) { const b = this.g.city.blocks.reduce((m, q) => (dist2((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, a.x, a.z) < dist2((m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, a.x, a.z) ? q : m)); a.block = b.id; }
+    const b = this.g.city.blocks[a.block], near = [0, 1, 2, 3].map(c => this.cornerPoint(b, c)).reduce((m, q, i, all) => (dist2(q[0], q[1], a.x, a.z) < dist2(all[m][0], all[m][1], a.x, a.z) ? i : m), 0), [x, z] = this.cornerPoint(b, near);
+    this.seek(a, { x, y: CURB, z }, 2, dt);
+    if (a.floor === null && !a.stairs && dist2(a.x, a.z, x, z) < 1) { a.back = false; a.corner = near; a.via = null; this.wander(a); }
+  }
+
   update(dt: number) {
     const g = this.g, p = g.player; this.clock += dt;
     if ((this.think -= dt) <= 0) { this.think = 0.35; this.populate(); }
+    this.track(dt);
     for (const a of this.list) {
       a.timer = Math.max(0, a.timer - dt);
       if (a.mode === 'down') { a.down = Math.min(1, a.down + dt * 4); continue; }
       if (a.mode !== 'walk') a.visit = null;
       const d2 = dist2(a.x, a.z, p.x, p.z), far = d2 > 50 * 50;
       if (a.mode !== 'fight') a.armed = false;
-      if (a.mode !== 'stand') a.seat = 0;
+      if (a.mode !== 'stand') { a.seat = 0; a.rest = NaN; }
+      a.greet = Math.max(0, a.greet - dt);
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
       let moved = false;
       if (a.mode === 'walk') {
-        // Give way to the player instead of walking through them.
-        if (d2 > 1.4 || Math.abs(a.y - p.y) > 1.5) { if (a.visit) moved = this.browse(a, dt); else { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; } }
+        if (a.kind === 'cop' && a.back) { this.goBack(a, dt); moved = true; }
+        else if (a.greet > 0) this.face(a, dt);
+        else if (a.visit) { if (!this.blocked(a, d2)) moved = this.browse(a, dt); }
+        else { if (this.stroll(a, d2, dt) < 0.4) this.wander(a); moved = true; }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
         if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); a.visit = null; this.leaveShop(a); } else a.mode = 'stand'; }
       } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
         if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
-        else if (!a.seat && d2 < (a.nest ? 9 : 36) && Math.abs(a.y - p.y) < 1.5) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
+        else if (!a.seat) {
+          // People get on with what they are doing. Only somebody spoken to, or a lookout who has it in for the player, turns round.
+          if (Number.isNaN(a.rest)) a.rest = a.yaw;
+          if (a.greet > 0 || (a.kind === 'goon' && d2 < 20 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 40)) this.face(a, dt); else a.yaw += wrapAngle(a.rest - a.yaw) * Math.min(1, dt * 3);
+        }
         if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
-        if (a.kind === 'cop' && g.wanted > 0) a.mode = 'fight';
       }
-      if (a.kind === 'cop' && a.mode === 'walk' && g.wanted > 0 && d2 < 55 * 55) a.mode = 'fight';
+      if (a.kind === 'cop' && g.wanted > 0 && a.mode !== 'fight') { a.mode = 'fight'; a.via = null; a.hunt = null; }
+      if (a.kind === 'cop' && (a.mode === 'fight' || a.back)) { const q = this.shutOut(a); if (q) { a.x = q.x; a.z = q.z; a.floor = a.stairs = a.via = null; } }
       if (!moved) a.swing = a.swing > 1 ? a.swing : Math.max(0, a.swing - dt * 5);
       // Walkers follow sidewalks and never meet walls, so only free movers pay for collision.
-      if (moved && !far && a.mode !== 'walk') g.walls.resolve(a, 0.3, a.y);
+      if (moved && !far && !a.stairs && (a.mode !== 'walk' || a.back)) g.walls.resolve(a, 0.3, a.y);
       a.y = a.floor ?? (far ? 0.15 : groundHeight(g.city, a.x, a.z));
     }
     // Your guards take on anyone attacking nearby.
@@ -208,89 +285,114 @@ export class Crowd {
     }
   }
   /** The next doorway on the way from a to b in one building, where null is the street outside it. Locked doors are no use. */
-  private door(lot: number, y: number, from: { x: number; z: number } | null, to: { x: number; z: number } | null) {
+  private door(lot: number, y: number, from: { x: number; z: number } | null, to: { x: number; z: number } | null, force = false): { x: number; z: number } | null {
     const g = this.g, l = g.city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), n = levelAt(y);
     const uv = (p: { x: number; z: number } | null) => p && { u: (p.x - ox) * f.rx + (p.z - oz) * f.rz, v: (p.x - ox) * f.nx + (p.z - oz) * f.nz };
-    const shut = (o: Opening) => { const d = g.doors.all.get(o.type === 'street' ? STREET_KEY(lot) : n === 0 && o.v === 0 ? SHOP_KEY(lot) : o.key); return !!d && isLocked(g, d); };
+    const shut = (o: Opening) => { const d = g.doors.all.get(o.type === 'street' ? STREET_KEY(lot) : n === 0 && o.v === 0 ? SHOP_KEY(lot) : o.key); return !force && !!d && isLocked(g, d); };
     const q = wayThrough(g.city, lot, n, uv(from), uv(to), shut); if (!q) return null;
     const [x, z] = f.at(q.u, q.v); return { x, z };
   }
-  /** Where to go first when a counter or a table stands between somebody and the way out of a room. Searches the floor close around them. */
-  private round(a: Actor, to: { x: number; z: number }) {
-    const N = 25, S = 0.4, mid = N >> 1, from = new Int16Array(N * N).fill(-1), at = (i: number) => ({ x: a.x + ((i % N) - mid) * S, z: a.z + (Math.floor(i / N) - mid) * S }), start = mid * N + mid, todo = [start]; from[start] = start;
-    for (let k = 0; k < todo.length; k++) {
-      const c = todo[k], p = at(c);
-      if (dist2(p.x, p.z, to.x, to.z) < 6.5 && this.paths.open(p, to, a.y)) { // back along the way there, to the last spot in plain reach
-        let n = c; while (n !== start && from[n] !== start && !this.paths.open(a, at(n), a.y)) n = from[n]; return n === start ? null : at(n);
-      }
-      for (const n of [c % N ? c - 1 : -1, c % N < N - 1 ? c + 1 : -1, c - N, c + N]) if (n >= 0 && n < N * N && from[n] === -1) { const q = at(n); if (this.g.walls.resolve(q, 0.29, a.y)) from[n] = -2; else { from[n] = c; todo.push(n); } }
-    }
-    return null;
+  /** The nearest door that is locked and within arm's reach. */
+  private lockedDoor(a: Actor) { const g = this.g; for (const d of g.doors.all.values()) if (d.lock && !d.open && Math.abs(d.y - a.y) < 1 && dist2(d.x, d.z, a.x, a.z) < 1.4 && isLocked(g, d)) return d; return null; }
+  /** Breaking down a locked door, which everybody nearby hears coming. */
+  private force(a: Actor, dt: number): boolean {
+    const g = this.g, d = this.lockedDoor(a); if (!d) { a.bash = 0; return false; }
+    a.yaw += wrapAngle(Math.atan2(-(d.x - a.x), -(d.z - a.z)) - a.yaw) * Math.min(1, dt * 9); const was = a.bash; a.bash += dt;
+    if (Math.floor(was / 0.8) !== Math.floor(a.bash / 0.8) || !was) { a.swing = 2; const v = 1 - Math.sqrt(dist2(d.x, d.z, g.player.x, g.player.z)) / 30; if (v > 0) g.sfx('punch', v); }
+    if (a.bash > FORCE) { a.bash = 0; a.via = null; g.unlocked.add(d.lock!.id); g.doors.set(d, true, a); g.sfx('latch'); g.hooks.toast('The police broke the door down', 'bad'); }
+    return true;
   }
-  /** Whether a body, and not only a look, fits along a straight line. Only matters close by, around door frames. */
-  private fits(a: Actor, x: number, z: number) {
-    const dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz); if (d < 0.8 || d > 12) return true;
-    const px = (-dz / d) * 0.26, pz = (dx / d) * 0.26, w = this.g.walls;
-    return w.clear(a.x + px, a.z + pz, x + px, z + pz, a.y, 'gate') && w.clear(a.x - px, a.z - pz, x - px, z - pz, a.y, 'gate');
-  }
-  /** Head straight for a target in view, otherwise around what is in the way, by a street corner, or through the doors between here and there. */
-  private chase(a: Actor, x: number, z: number, speed: number, dt: number) {
-    const g = this.g;
-    if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.06)) a.via = null;
+  /** Head straight for a target in plain reach, otherwise around whatever is in the way and through the doors between here and there. Returns false while standing at a door that has to be broken down. */
+  private chase(a: Actor, x: number, z: number, speed: number, dt: number): boolean {
+    const g = this.g, to = { x, z }, y = a.y < -0.6 ? a.y : Math.max(a.y, CURB);
+    if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.03)) a.via = null;
+    // Never walk past somebody on the way to a corner: as soon as the target is in plain reach, go for it.
+    if (!a.via || (a.climb -= dt) <= 0) { a.climb = 0.2; if (this.paths.open(a, to, y)) a.via = { x, z, t: 0.3 }; }
     if (!a.via) {
-      a.via = { x, z, t: 0.4 };
-      const outside = !g.roomAt(a.x, a.z, a.y) && !g.roomAt(x, z, a.y), around = outside && !this.paths.open(a, { x, z }, a.y) ? this.paths.next(a, { x, z }, a.y, this.clock) : null;
-      if (around) a.via = { ...around, t: 1.5 };
-      else if (!g.walls.clear(a.x, a.z, x, z, a.y, 'gate') || !this.fits(a, x, z)) {
-        const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), to = { x, z };
-        if (own) { const q = this.door(own.building, a.y, a, room?.building === own.building ? to : null); const n = q ?? to; a.via = { ...(this.paths.open(a, n, a.y) ? n : this.round(a, n) ?? n), t: 1.2 }; }
+      const near = Math.abs(x - a.x) < CLOSE && Math.abs(z - a.z) < CLOSE, room = g.roomAt(x, z, y), own = g.roomAt(a.x, a.z, y);
+      const way = (q: { x: number; z: number }, t = 1.2) => { a.via = { x: q.x, z: q.z, t }; };
+      if (!room && !own) { const q = this.paths.next(a, to, y, this.clock); if (q) way(q, 1.5); }
+      else if (near) {
+        const q = this.paths.next(a, to, y, this.clock, 'rooms'); if (q) way(q, 0.8);
+        else if (a.kind === 'cop') { const all = () => new Set<Box>([...g.doors.all.values()].map(d => d.box)), r = this.paths.next(a, to, y, this.clock, 'force', all); if (r) { if (this.force(a, dt)) return false; way(r, 0.5); } }
+      }
+      if (!a.via) {
+        // Too far off to work out a whole way: make for the right door, or the next street corner.
+        const by = (force: boolean) => (own ? this.door(own.building, y, a, room?.building === own.building ? to : null, force) : room ? this.door(room.building, y, null, to, force) : null), free = by(false), door = free ?? (a.kind === 'cop' ? by(true) : null), out = door ?? to;
+        if (door && !free && this.force(a, dt)) return false;
+        const q = this.paths.open(a, out, y) ? out : this.paths.next(a, out, y, this.clock, own ? 'rooms' : 'street');
+        if (q) way(q, 1);
         else {
-          const out = (room && this.door(room.building, a.y, null, to)) ?? to, near = dist2(a.x, a.z, out.x, out.z);
-          // At the door, or in the doorway already: go through it.
-          if (room && near < 1.5) a.via = { ...(this.door(room.building, a.y, a, to) ?? to), t: 1.2 };
-          else if (room && g.walls.clear(a.x, a.z, out.x, out.z, a.y, 'gate')) a.via = { ...out, t: 3 };
-          else {
-            const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
-            const spots = this.nodes.filter(n => { const d = dist2(a.x, a.z, n.x, n.z); return d > 6 && d < 6400; }).sort((p, q) => score(p) - score(q)).slice(0, 12);
-            const n = spots.find(q => g.walls.clear(a.x, a.z, q.x, q.z, a.y, 'gate')); if (n) a.via = { ...n, t: 6 };
-          }
+          const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
+          const spots = this.nodes.filter(n => { const d = dist2(a.x, a.z, n.x, n.z); return d > 6 && d < 6400; }).sort((p, q) => score(p) - score(q)).slice(0, 12);
+          way(spots.find(q => g.walls.clear(a.x, a.z, q.x, q.z, y, 'gate')) ?? out, 2);
         }
       }
     }
-    this.step(a, a.via.x, a.via.z, speed, dt);
+    const v = a.via!, d = Math.hypot(v.x - a.x, v.z - a.z); this.step(a, v.x, v.z, speed, dt);
+    // Caught on something: try a step to one side.
+    a.still = d > 0.1 && a.last && dist2(a.x, a.z, a.last.x, a.last.z) < (speed * dt * 0.3) ** 2 ? a.still + dt : 0; a.last = { x: a.x, z: a.z };
+    if (a.still > 0.7) { a.still = 0; const t = Math.random() * Math.PI * 2; a.via = { x: a.x + Math.cos(t), z: a.z + Math.sin(t), t: 0.35 }; a.climb = 0.35; }
+    return true;
   }
-  /** Take the stairs after somebody. It costs time rather than a path: they turn up where the player would hear them coming. */
-  private follow(a: Actor, dt: number) {
-    const g = this.g, p = g.player, b = g.interiors.at(p.x, p.z);
-    if ((a.climb += dt) < 4 + Math.abs(a.y - p.y) * 0.5 || a.swing > 1) return;
-    a.climb = 0;
-    if (!b) { if (a.floor !== null) { const q = lotPoint(g.city.lots[g.roomAt(a.x, a.z, a.y)?.building ?? 0], -1); if (dist2(q.x, q.z, a.x, a.z) < 900) { a.x = q.x; a.z = q.z; } a.floor = null; } return; }
-    const l = b.plan.lot, k = skeleton(l), [x, z] = lotFrame(l).at(k.u + 1.5, k.c1 - 0.5), level = b.plan.levels.find(v => Math.abs(v.y - p.y) < 1); if (!level) return;
-    a.x = x; a.z = z; a.floor = level.n ? level.y : null; a.via = null; g.sfx('step');
+  /** Go somewhere that may be on another floor: to the stairs of the building, up or down them, and on from there. */
+  private seek(a: Actor, to: Spot3, speed: number, dt: number): boolean {
+    const g = this.g;
+    if (a.stairs) { this.useStairs(a, speed, dt); return true; }
+    if (Math.abs(a.y - to.y) < 1.6) return this.chase(a, to.x, to.z, speed, dt);
+    const inside = (q: { x: number; z: number }) => g.city.lots.find(l => onLot(l, q.x, q.z)), own = inside(a), goal = inside(to), lot = a.floor === null ? goal : own;
+    if (!lot) { a.floor = null; return this.chase(a, to.x, to.z, speed, dt); }
+    const { levels, lift } = planOf(g.city, lot.id), here = own === lot ? levelAt(a.y) : 0, want = goal === lot ? Math.max(levels[0].n, Math.min(lot.floors, levelAt(to.y))) : 0;
+    if (here === want) return this.chase(a, to.x, to.z, speed, dt);
+    const f = lotFrame(lot), k = skeleton(lot), at = (u: number, v: number, y: number): Spot3 => { const [x, z] = f.at(u, v); return { x, y, z }; };
+    // A long way up, take the lift.
+    if (lift && Math.abs(want - here) > 3 && want < lot.floors && here < lot.floors) {
+      const q = liftOf(lot), s = at(q.outU, q.outV, a.y); if (own !== lot || dist2(a.x, a.z, s.x, s.z) > 0.6) return this.chase(a, s.x, s.z, speed, dt);
+      if ((a.still += dt) < 2 + Math.abs(want - here) * 0.7) return false;
+      a.still = 0; a.x = s.x; a.z = s.z; a.via = null; a.floor = want ? levels.find(l => l.n === want)!.y : null; return true;
+    }
+    const up = want > here, low = levels.find(l => l.n === (up ? here : here - 1)), high = levels.find(l => l.n === (up ? here + 1 : here)); if (!low || !high) return false;
+    // Two flights with a landing between them: up on the left, down on the right.
+    const mid = low.y + (high.y - low.y) / 2, L = k.u + 0.93, R = k.u + 2.17, turn = k.s0 + 2.98, path = [at(k.u + 1.5, k.s0 - 0.6, low.y), at(L, k.s1, low.y), at(L, k.s0 + 2.41, mid), at(L, turn, mid), at(R, turn, mid), at(R, k.s0 + 2.41, mid), at(R, k.s1, high.y), at(k.u + 1.5, k.s0 - 0.6, high.y)]; if (!up) path.reverse();
+    if (own !== lot || dist2(a.x, a.z, path[0].x, path[0].z) > 0.2) return this.chase(a, path[0].x, path[0].z, speed, dt);
+    const end = up ? high : low; a.stairs = { path, i: 1, end: end.n ? end.y : null }; a.via = null; return true;
+  }
+  private useStairs(a: Actor, speed: number, dt: number) {
+    const s = a.stairs!, q = s.path[s.i], from = s.path[s.i - 1], d = this.step(a, q.x, q.z, Math.min(speed, 3.6), dt), whole = Math.sqrt(dist2(q.x, q.z, from.x, from.z)), left = Math.sqrt(dist2(q.x, q.z, a.x, a.z));
+    a.floor = q.y + (from.y - q.y) * Math.min(1, left / whole);
+    if (d < 0.15 && ++s.i >= s.path.length) { a.stairs = null; a.floor = s.end; }
   }
   private fight(a: Actor, d: number, dt: number): boolean {
-    const g = this.g, p = g.player;
-    if (a.kind === 'cop' && g.wanted === 0) { a.mode = a.block >= 0 ? 'walk' : 'stand'; return false; }
+    const g = this.g, p = g.player, cop = a.kind === 'cop';
+    if (cop && g.wanted === 0) { a.mode = 'walk'; a.back = true; a.hunt = a.via = null; a.sees = false; return false; }
     if (a.kind === 'goon' && !a.raider && d > 32) { a.mode = 'stand'; return false; }
-    const target = a.raider && d > 14 ? lotPoint(g.city.lots[lotOf(a.lot)], -0.5) : p;
-    a.hold -= dt;
-    const level = Math.abs(a.y - p.y) < 1.6;
-    if (!level && d < 22) this.follow(a, dt); else a.climb = 0;
-    const armed = a.kind === 'cop' ? g.wanted >= 3 : a.raider, sees = d < 22 && level && g.walls.clear(a.x, a.z, p.x, p.z, a.y);
-    a.armed = armed && (sees || d < 30);
-    if (a.kind === 'cop' && sees) g.seen();
-    if (armed && sees && d > 4 && a.hold <= 0 && target === p) {
+    a.hold -= dt; const level = Math.abs(a.y - p.y) < 1.6, sees = this.spot(a, d, dt), k = this.known;
+    if (cop && sees) { g.seen(); a.hunt = null; }
+    const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, armed = cop ? g.wanted >= 3 : a.raider;
+    a.armed = armed && (sees || (sure && d < 30));
+    if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
       a.hold = 1.3 + Math.random(); a.swing = 2; g.sfx('shot', 0.5);
-      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(a.kind === 'cop' ? 9 : 7);
+      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(cop ? 9 : 7);
     }
-    if (d < 1.7 && level && target === p && !g.driving) {
-      a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z));
-      if (a.kind === 'cop' && g.wanted < 3) { g.cuff(dt); return false; }
-      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(a.kind === 'cop' ? 12 : 8); }
+    // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
+    const car = g.driving, slow = !!car && cop && g.wanted < 3 && Math.hypot(car.vx, car.vz) < 2;
+    if (d < (slow ? 2.7 : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
+      a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)); a.via = null;
+      if (cop && g.wanted < 3) { g.cuff(dt); return false; }
+      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(cop ? 12 : 8); }
       return false;
     }
-    if (a.raider && target !== p && dist2(a.x, a.z, target.x, target.z) < 2) return false;
-    this.chase(a, target.x, target.z, a.kind === 'cop' ? 4.9 : 4.2, dt);
-    return true;
+    if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }
+    if (!cop) return this.seek(a, p, 4.2, dt);
+    // Go to where the player was last seen, then look around there until somebody finds them again.
+    if (!k.cleared) { a.hunt = null; const q = sure ? null : this.shutOut(k); if (q) Object.assign(k, q); }
+    if (!sure && !k.cleared && Math.abs(a.y - k.y) < 1.6 && dist2(a.x, a.z, k.x, k.z) < 6 && g.walls.clear(a.x, a.z, k.x, k.z, a.y)) k.cleared = true;
+    if (k.cleared && !a.stairs) {
+      if (a.hunt && dist2(a.x, a.z, a.hunt.x, a.hunt.z) < 1.5 && Math.abs(a.y - a.hunt.y) < 1.6) { if (a.hunt.t > 0.9) a.hunt.t = 0.9; a.yaw += dt * 2.6; }
+      if (!a.hunt || (a.hunt.t -= dt) <= 0) { a.hunt = this.lookAround(); a.via = null; } else if (a.hunt.t <= 0.9) return false;
+    }
+    // Two officers never stand in the same spot.
+    for (const b of this.list) if (b !== a && b.kind === 'cop' && b.mode === 'fight' && !a.stairs && Math.abs(b.y - a.y) < 1) { const q = dist2(a.x, a.z, b.x, b.z); if (q < 0.5 && q > 1e-6) { const w = (dt * 1.5) / Math.sqrt(q); a.x += (a.x - b.x) * w; a.z += (a.z - b.z) * w; } }
+    return this.seek(a, a.hunt ?? k, a.hunt ? 3.6 : 4.9, dt);
   }
 }

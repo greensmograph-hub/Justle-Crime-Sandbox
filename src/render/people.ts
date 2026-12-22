@@ -7,15 +7,17 @@ import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number;
 }
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
 export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18 }, MIDDLE = { metres: 34, most: 40 };
 
+/** Passers-by take one short look at most, and not all of them do. Then they mind their own business for a while. */
+const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
-  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; call: boolean; blink: number; idle: number;
+  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -43,7 +45,7 @@ export class PeopleView {
     if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look);
-    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false });
+    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
     s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0 };
     return s;
   }
@@ -78,7 +80,9 @@ export class PeopleView {
     p.mix = Math.min(1, p.mix + dt / (clip === 'punch' ? 0.07 : clip === 'fall' ? 0.12 : 0.24));
     for (const d of [p.a, p.b]) { const l = travel(d.clip); d.t += l ? ((gone < 2 ? gone : 0) / (l * s.tall)) * length(d.clip) : dt * (d.clip === 'punch' ? 1.7 : d.clip === 'fall' ? 1.25 : d.clip === 'dance' ? 1.15 : 1); }
     if (p.mix >= 1) p.a = { ...p.b };
-    const k = 1 - Math.exp(-dt * 9), alive = b.down ? 0 : 1, toX = eye.x - b.x, toZ = eye.z - b.z, far = Math.hypot(toX, toZ), up = eye.y - b.y - 1.58 * s.tall, off = wrap(Math.atan2(-toX, -toZ) - b.yaw), notice = alive && Math.abs(up) < 1.5 && far < (b.mode === 'fight' ? 20 : b.kind === 'civ' ? 3.2 : 6) && Math.abs(off) < 1.7 && b.role !== 'dancer';
+    const k = 1 - Math.exp(-dt * 9), alive = b.down ? 0 : 1, toX = eye.x - b.x, toZ = eye.z - b.z, far = Math.hypot(toX, toZ), up = eye.y - b.y - 1.58 * s.tall, off = wrap(Math.atan2(-toX, -toZ) - b.yaw), watch = b.mode === 'fight' || !!b.greet || b.kind === 'cop' || b.kind === 'goon' || b.kind === 'clerk', near = alive && Math.abs(up) < 1.5 && far < (b.mode === 'fight' ? 20 : b.greet ? 6 : watch ? 4.5 : 2.6) && Math.abs(off) < (watch ? 1.7 : 1.1) && b.role !== 'dancer';
+    s.glance -= dt; if (near && !watch && s.glance < -GLANCE_REST && hash(b.look + 0.9) < CURIOUS) s.glance = GLANCE;
+    const notice = near && (watch || s.glance > 0);
     p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
     p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' ? 1 : 0, k);
     if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : s.stand === 'talk' ? 0.35 : 0;
