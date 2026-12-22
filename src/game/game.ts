@@ -329,7 +329,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: KINDS.indexOf(c.kind), damage: c.damage } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage } : null;
     return this.sim.snapshot();
   }
 }

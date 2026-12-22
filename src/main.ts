@@ -9,6 +9,7 @@ import { plainLens, walkCamera } from './game/move';
 import { buildCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
+import { loadCars } from './render/carModels';
 import { CarView } from './render/cars';
 import { Glass } from './render/glass';
 import { droneMesh } from './render/drones';
@@ -25,13 +26,13 @@ import { Screens } from './ui/screens';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE = 'justle-save-4', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
-const held = new Set<string>();
+const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
 
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
-  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(material); private rooms = new RoomView(material); private ghostRoom: RoomView;
+  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private crates = new CrateView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group;
   constructor(sim: Sim) {
@@ -79,7 +80,7 @@ class Session {
     const bodies: Body[] = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
-    this.people.update(bodies, camera, dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value);
+    this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }

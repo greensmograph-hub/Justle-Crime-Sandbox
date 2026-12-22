@@ -1,29 +1,35 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
-import { CAR_COLORS } from '../render/cars';
 import { groundHeight } from '../world/city';
 import { KINDS, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
+import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import type { Game } from './game';
 
 export interface Car extends Motion {
-  color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
+  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player'; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean }
 export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
 const LANE = 2, PUFFS = 60, MARKS = 260;
-/** Sedans and hatchbacks fill the streets; the rest turn up now and then. */
-const MIX: CarKind[] = ['sedan', 'hatch', 'sedan', 'coupe', 'wagon', 'sedan', 'van', 'hatch', 'sedan', 'wagon', 'coupe', 'hatch', 'van'];
+/** Plain cars fill the streets; the rest turn up now and then. */
+const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
+const DRIVEN = MIX.filter(k => k !== 'wreck');
+/** Longer than this a car needs a free space beside it to park. */
+const LONG = 5.1;
 
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
   cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; clock = 0;
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
-    g.city.parked.forEach((s, i) => this.cars.push(this.make(s.x, s.z, s.yaw, CAR_COLORS[(i * 7 + g.city.seed) % CAR_COLORS.length], MIX[(i * 5 + g.city.seed) % MIX.length])));
+    g.city.parked.forEach((s, i) => {
+      let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
+      this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
+    });
     for (let i = 0; i < 22; i++) {
-      const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, CAR_COLORS[i % CAR_COLORS.length], MIX[(i * 3) % MIX.length]);
+      const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
       Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
       this.choose(c);
       const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
@@ -34,7 +40,7 @@ export class Traffic {
   }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
-      mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0 };
+      mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
@@ -72,6 +78,11 @@ export class Traffic {
     for (const q of this.puffs) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
     if (this.puffs.length && this.puffs[0].age > this.puffs[0].life) this.puffs = this.puffs.filter(q => q.age < q.life);
   }
+  /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
+  hinges(dt: number) {
+    const p = this.g.player;
+    for (const c of this.cars) if (c.hinges) turnHinges(c, dt, () => { const d = dist2(c.x, c.z, p.x, p.z); if (d < 400) this.g.sfx('door', 1 - Math.sqrt(d) / 21); });
+  }
   /** A car nobody is steering: it slides, spins and stops. */
   private slide(c: Car, dt: number) {
     const s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); let u = -c.vx * sn - c.vz * cs, w = c.vx * cs - c.vz * sn;
@@ -105,7 +116,7 @@ export class Traffic {
       for (const o of ends(c)) {
         hit = Math.max(hit, this.wall(c, o));
         for (const e of this.cars) {
-          if (e === c || dist2(e.x, e.z, c.x, c.z) > 36) continue;
+          if (e === c || dist2(e.x, e.z, c.x, c.z) > 50) continue;
           const reach = s.wide / 2 + SPECS[e.kind].wide / 2;
           for (const oe of ends(e)) {
             const qx = c.x - Math.sin(c.yaw) * o, qz = c.z - Math.cos(c.yaw) * o, ex = e.x - Math.sin(e.yaw) * oe, ez = e.z - Math.cos(e.yaw) * oe, dx = qx - ex, dz = qz - ez, d = Math.hypot(dx, dz);
@@ -121,6 +132,7 @@ export class Traffic {
     if (hit > 3.5 && c.dent <= 0) {
       c.dent = 0.35; g.sfx('crash', clamp(hit / 13, 0.25, 1)); c.damage = Math.min(1, c.damage + (hit - 3.5) * 0.013 / s.mass);
       for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
+      if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
       if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     this.trail(c, dt); this.runOver(c);
@@ -154,5 +166,5 @@ export class Traffic {
     if (this.puffAt <= 0) this.puffAt = 0.05;
   }
 }
-/** Where a car's two collision circles sit along its length. */
-const ends = (c: Car): [number, number] => { const s = SPECS[c.kind], o = s.len / 2 - s.wide / 2; return [o, -o]; };
+/** Where a car's collision circles sit along its length. Long ones have a third in the middle. */
+const ends = (c: Car): number[] => { const s = SPECS[c.kind], o = s.len / 2 - s.wide / 2; return s.len > 5.2 ? [o, -o, 0] : [o, -o]; };

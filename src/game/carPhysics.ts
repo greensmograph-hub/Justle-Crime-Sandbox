@@ -1,21 +1,25 @@
 import { clamp } from '../core/rng';
+import { META } from '../render/carData';
 
 /**
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
  * Each axle has its own grip. The back one loses it to the handbrake, to spinning wheels and to speed.
  */
-export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van'] as const;
-export type CarKind = (typeof KINDS)[number];
+export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad'] as const; // saves count along this list: only add at the end
+/** A wreck is scenery. It can be shoved but not driven. */
+export type CarKind = (typeof KINDS)[number] | 'wreck';
 export interface CarSpec {
   name: string; /** Metres. */ len: number; wide: number; tall: number; /** Wheel centres from the middle, front and back, and their radius. */ front: number; back: number; wheel: number;
   /** m/s². */ power: number; /** m/s. */ top: number; grip: number; /** 1 is a saloon. */ mass: number; /** How far the body leans. */ soft: number; /** 0 easy to steal, 1 hard. */ lock: number;
 }
+/** Sizes come from the models, so what you see is what you hit. */
+const spec = (kind: CarKind, name: string, power: number, top: number, grip: number, mass: number, soft: number, lock: number): CarSpec => { const { len, wide, tall, front, back, r } = META.kinds[kind]; return { name, len, wide, tall, front, back, wheel: r, power, top, grip, mass, soft, lock }; };
 export const SPECS: Record<CarKind, CarSpec> = {
-  sedan: { name: 'sedan', len: 4.7, wide: 1.8, tall: 1.4, front: 1.4, back: 1.35, wheel: 0.33, power: 7.6, top: 30, grip: 14.9, mass: 1, soft: 1.1, lock: 0.35 },
-  coupe: { name: 'coupe', len: 4.6, wide: 1.86, tall: 1.28, front: 1.42, back: 1.32, wheel: 0.35, power: 9.6, top: 35, grip: 15.7, mass: 1, soft: 0.85, lock: 0.8 },
-  hatch: { name: 'hatchback', len: 3.9, wide: 1.68, tall: 1.4, front: 1.22, back: 1.2, wheel: 0.3, power: 7, top: 27, grip: 15.5, mass: 0.75, soft: 0.95, lock: 0.1 },
-  wagon: { name: 'SUV', len: 4.6, wide: 1.86, tall: 1.72, front: 1.38, back: 1.35, wheel: 0.38, power: 7.4, top: 28, grip: 14.4, mass: 1.35, soft: 1.35, lock: 0.65 },
-  van: { name: 'van', len: 5, wide: 1.92, tall: 2.05, front: 1.62, back: 1.45, wheel: 0.35, power: 6.2, top: 25, grip: 13.7, mass: 1.5, soft: 1.45, lock: 0.45 },
+  sedan: spec('sedan', 'saloon', 7.6, 30, 14.9, 1, 1.1, 0.35), coupe: spec('coupe', 'muscle car', 9.8, 36, 15.4, 1.05, 0.95, 0.8), hatch: spec('hatch', 'hatchback', 7.2, 28, 15.5, 0.75, 0.95, 0.1),
+  wagon: spec('wagon', 'estate', 7.1, 28, 14.7, 1.05, 1.15, 0.3), van: spec('van', 'van', 6.2, 25, 13.7, 1.5, 1.45, 0.45), cruiser: spec('cruiser', 'big saloon', 7.8, 31, 14.3, 1.2, 1.35, 0.4),
+  taxi: spec('taxi', 'taxi', 7.8, 30, 14.4, 1.2, 1.3, 0.4), police: spec('police', 'police car', 9.4, 35, 15.4, 1.25, 1, 0.9), truck: spec('truck', 'step van', 5.6, 23, 13.4, 1.9, 1.5, 0.5),
+  icecream: spec('icecream', 'ice cream truck', 5.4, 22, 13.3, 1.9, 1.6, 0.3), riot: spec('riot', 'riot van', 6.6, 26, 13.9, 2.3, 1.3, 1), vintage: spec('vintage', 'old timer', 5.8, 24, 13.8, 0.95, 1.4, 0),
+  pickup: spec('pickup', 'pickup', 8.2, 30, 14.2, 1.2, 1.2, 0.45), limo: spec('limo', 'limousine', 7, 30, 14, 1.6, 1.35, 0.95), offroad: spec('offroad', 'off-roader', 7.8, 28, 14.3, 1.35, 1.45, 0.65), wreck: spec('wreck', 'wreck', 0, 1, 14, 0.9, 1, 1),
 };
 
 export interface Motion {
