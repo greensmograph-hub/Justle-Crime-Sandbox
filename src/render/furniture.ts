@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CRAFT, wetness } from '../sim/craft';
 import { FURN, type FurnKind, type Item } from '../sim/data';
 import type { Crate, Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
@@ -24,7 +25,7 @@ function lying(n: 'hammer' | 'crowbar' | 'flashlight'): Baked {
  * Furniture you buy and place. It stands with its back at z = 0 and its front toward you, w by d from FURN.
  * `growing` is how far the current batch has got, and `done` how many finished batches wait to be collected.
  */
-export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number }) {
+export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean }) {
   const { w, d, h } = FURN[kind], { growing, done } = state, rnd = steady(kind.length * 977 + kind.charCodeAt(0)), wood = a.tex('grain', 0xc09468, 1), steel = a.tex('steel', 0xa8acb0, 1), dark = a.flat(0x26282c), chrome = a.flat(0xc4c8cc), on = growing > 0, lamp = a.flat(on ? 0x50ff70 : 0x803020, 1), c = w / 2;
   /** Lamps and dials on a panel's face. */
   const panel = (x: number, y: number, z: number, wide = 0.24) => { a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
@@ -33,7 +34,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
   const bench = (y: number, top = wood) => { M.table(a, w, d, y, top, a.tex('steel', 0x5c6268, 1), true); a.box(0.06, 0.2, 0.08, w - 0.06, 0.23, d - 0.08, a.tex('steel', 0x80868c, 1)); };
   switch (kind) {
     case 'planter': {
-      const plank = a.tex('grain', 0xb08458, 0.9), soil = a.flat(0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
+      const plank = a.tex('grain', 0xb08458, 0.9), soil = a.flat(state.dry ? 0x8a6c4a : 0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
       for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, a.tex('grain', 0x906a44, 0.9)); a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
       for (let i = 0; i < 5; i++) a.blob(0.15 + i * 0.22, 0.33, 0.2 + rnd() * 0.3, 0.1, 0.05, 0.12, soil, i, 0.2, 5, 3);
       if (on || done) { const g = done ? 1 : 0.2 + 0.75 * growing; for (const x of [0.24, 0.6, 0.96]) { const z = d / 2 + (rnd() - 0.5) * 0.12, t = 0.35 + g * 0.85; a.tube(x, 0.33, z, x + 0.01, t, z, 0.012, a.flat(0x5a7a34), 0.005, 4); for (let i = 0, n = Math.round(6 + 16 * g); i < n; i++) { const q = i / n, y = 0.4 + (t - 0.42) * q; a.leaf(x, y, z, i * 2.4, (0.24 - q * 0.13) * g + 0.03, 0.09 * g + 0.02, 0.05, 0.07, a.flat(M.shade(0x6a9a44, 0.7 + rnd() * 0.5))); } if (g > 0.7) for (let i = 0; i < 4; i++) a.blob(x + (i % 2 ? 0.05 : -0.04) * (i ? 1 : 0), t - i * 0.12, z + (i % 3 - 1) * 0.04, 0.035, 0.07, 0.035, a.flat(done ? 0xb8c86a : 0x8aa850), i, 0.2, 5, 3); } }
@@ -84,6 +85,13 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'node': case 'server': M.serverRack(a, 0, w, d, h, rnd, kind === 'node' ? 0x5a4c6c : 0x383c42); if (kind === 'node') { a.box(0.05, h - 0.14, d, w - 0.05, h - 0.1, d + 0.006, a.flat(0xb070ff, 1)); for (const y of [0.55, 1.05]) M.fan(a, w * 0.74, y, d - 0.01, 0.09, 0x3a3048); } else { a.block(0.09, 1.18, d - 0.02, w - 0.09, 1.52, d + 0.03, dark, undefined, 0.01); a.face(0.11, 1.2, w - 0.11, 1.5, d + 0.034, a.tex('screen', 0xb0ffd0, 0, 1)); } break;
     case 'cooler': { const p = a.flat(0xdce0e0); a.block(0, 0.04, 0, w, h, d, p, undefined, 0.03); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.04, dark); a.face(0.08, 1.22, w - 0.08, h - 0.14, d + 0.003, a.flat(0x3a4044)); for (let i = 0; i < 6; i++) { const y = 1.25 + i * 0.085; a.quad([0.09, y, d + 0.03], [w - 0.09, y, d + 0.03], [w - 0.09, y + 0.055, d + 0.005], [0.09, y + 0.055, d + 0.005], a.flat(0xc4caca)); } a.face(0.08, 0.14, w - 0.08, 0.62, d + 0.003, a.tex('grille', 0xb0b8b8)); panel(w - 0.36, 0.94, d, 0.28); a.face(0.1, 0.97, 0.34, 1.02, d + 0.003, a.flat(0x3a70a0)); break; }
     case 'oven': a.at(0, 0, 0.1).box(0, 0, -0.1, w, 0.9, 0, a.tex('steel', 0xd8d4c8, 1.2)); M.stove(a.at(0, 0, d - 0.62), w, 0xe4e0d4, on); if (done) { a.block(0.14, 0.92, 0.3, w - 0.14, 0.935, 0.72, a.flat(0x6a6e72)); for (let i = 0; i < 12; i++) a.block(0.17 + (i % 4) * 0.12, 0.935, 0.33 + Math.floor(i / 4) * 0.12, 0.27 + (i % 4) * 0.12, 0.985, 0.43 + Math.floor(i / 4) * 0.12, a.flat(0x7a4826), undefined, 0.012); } else M.pot(a, w * 0.27, 0.92, 0.35, 0xb0b4b8); break;
+    case 'dryer': { // two posts, three rails with bunches hanging head down, and jars on the board below
+      for (const x of [0.03, w - 0.03]) { a.block(x - 0.03, 0, 0.02, x + 0.03, 0.05, d - 0.02, wood, wood, 0.01); a.block(x - 0.025, 0.05, d / 2 - 0.025, x + 0.025, h, d / 2 + 0.025, wood, wood, 0.008); }
+      a.block(0.06, 0.26, 0.06, w - 0.06, 0.29, d - 0.06, wood, wood, 0.008); const leaf = a.tex('leaves', growing > 0.5 ? 0xc8c890 : 0xdcecb8, 0.25);
+      for (const y of [h - 0.04, 1.14]) { a.tube(0.04, y, d / 2, w - 0.04, y, d / 2, 0.012, chrome, 0.012, 5); if (on) for (let i = 0; i < 6; i++) { const x = 0.16 + i * 0.176, s = 0.05 - growing * 0.012; a.tube(x, y, d / 2, x, y - 0.08, d / 2, 0.005, dark, 0.005, 3); const low = y - 0.36 + rnd() * 0.05; a.lathe(x, d / 2, [[0, low], [s, low + 0.07], [s * 0.7, low + 0.17], [0.012, y - 0.07]], leaf, 7); for (let k = 0; k < 4; k++) a.leaf(x, low + 0.07 + k * 0.05, d / 2, k * 2.4 + i, 0.1 - growing * 0.03, 0.05, -0.02, 0.06, leaf); } }
+      for (let i = 0; i < Math.min(8, done * 4); i++) { const x = 0.17 + (i % 4) * 0.28, z = 0.2 + Math.floor(i / 4) * 0.2; a.lathe(x, z, [[0.06, 0.29], [0.062, 0.42], [0.05, 0.44], [0.054, 0.44], [0.054, 0.47], [0, 0.472]], [a.flat(0x6f9a48), a.flat(0xc0d0b8), chrome, chrome, chrome], 8); } break;
+    }
+    case 'pump': { const t = a.flat(0x2f6ea0); a.lathe(c, c, [[0.24, 0], [0.25, 0.03], [0.25, 0.34], [0.262, 0.35], [0.262, 0.38], [0.25, 0.39], [0.25, 0.68], [0.22, 0.72], [0, 0.72]], t, 12); a.block(c - 0.12, 0.72, c - 0.1, c + 0.12, 0.88, c + 0.1, dark, dark, 0.02); a.tube(c - 0.06, 0.88, c, c - 0.06, h, c, 0.02, chrome, 0.02, 6, true); a.face(c + 0.02, 0.78, c + 0.09, 0.83, c + 0.104, a.flat(0x50ff70, 1)); a.tube(c + 0.1, 0.8, c, w, 0.62, c + 0.1, 0.018, dark, 0.018, 5); a.tube(w, 0.62, c + 0.1, w - 0.02, 0.02, d, 0.018, dark, 0.018, 5); break; }
     case 'shelf': M.shelving(a, w, d, h, 4, 0x7a8088); for (let i = 0; i < Math.min(9, done); i++) { const x = 0.08 + (i % 3) * 0.5, y = [0.12, 0.7, 1.27][Math.floor(i / 3)], q = i % 4; if (q === 3) { a.block(x, y, 0.1, x + 0.4, y + 0.26, 0.5, a.flat(0x3a5a88), a.flat(0x2a4468), 0.02); a.box(x - 0.01, y + 0.26, 0.09, x + 0.41, y + 0.29, 0.51, a.flat(0xc8ccd0)); } else M.carton(a, x, y, 0.08, x + 0.36 + q * 0.03, y + 0.26 + q * 0.04, 0.5, [0xffffff, 0xf0dcc0, 0xe8d0b0][q], q === 1); } break;
     case 'bed': M.bed(a, w, d, a.tex('grain', 0x9a6c48, 1), 0xf0ece0, 0x5a6a88, 0.95); break;
     case 'table': M.table(a, w, d, h, a.tex('grain', 0xc89468, 1.1)); break;
@@ -101,7 +109,8 @@ export class RoomView {
   update(city: City, list: Furn[], stored: (lot: number) => number) {
     // A batch is redrawn in tenths, which is often enough to see a plant grow.
     const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'shelf' ? Math.ceil(stored(f.lot) / 7) : f.done);
-    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)}`).join('|');
+    const dry = (f: Furn) => f.kind === 'planter' && wetness(f) < CRAFT.thirsty;
+    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const m = new MeshBuilder();
@@ -109,7 +118,7 @@ export class RoomView {
       const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, { w, d } = FURN[f.kind];
       // Pieces are drawn from their back left corner, and face away from the back of the room until they are turned.
       const at = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); }, [ox, oz] = at(-w / 2, d / 2), [xx, xz] = at(1 - w / 2, d / 2), [zx, zz] = at(-w / 2, d / 2 - 1);
-      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f) });
+      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f) });
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
   }

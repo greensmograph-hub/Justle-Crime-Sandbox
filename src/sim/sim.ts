@@ -3,6 +3,7 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
@@ -25,7 +26,8 @@ export interface Person {
 export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number }
 export type Held = Pick<Crate, 'item' | 'furn' | 'n'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
-export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number }
+export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
+  /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
@@ -498,17 +500,19 @@ export class Sim {
     this.bump('started'); this.work(f, 0);
     return ok(f.left > 0 ? `${r.verb}. Ready in ${Math.ceil(f.left)} hours.` : 'Loaded. It still needs the rest.');
   }
-  collect(f: Furn, at: { x: number; y: number; z: number }): Result {
+  /** `trim` is how well a harvest was trimmed, 0 to 1. */
+  collect(f: Furn, at: { x: number; y: number; z: number }, trim = 0): Result {
     const r = FURN[f.kind].recipe;
     if (!r || !f.done) return no('Nothing ready.');
-    const cash = r.cash * f.done, got: string[] = [];
-    for (const k of Object.keys(r.out) as Item[]) {
-      let n = r.out[k]! * f.done; const a = ITEMS[k].pocket ? Math.min(n, POCKET - this.pocketUsed()) : 0;
+    if (trim) f.extra = (f.extra ?? 0) + trimmed(f, trim);
+    const cash = r.cash * f.done, got: string[] = [], out = yieldOf(f);
+    for (const k of Object.keys(out) as Item[]) {
+      let n = out[k]!; const a = ITEMS[k].pocket ? Math.min(n, POCKET - this.pocketUsed()) : 0;
       this.state.bag[k] += a; got.push(`${n} ${ITEMS[k].name.toLowerCase()}`); n -= a;
       while (n > 0) { const c = Math.min(n, ITEMS[k].crate); this.give({ item: k, furn: null, n: c }, at); n -= c; }
     }
     if (cash) { this.state.dirty += cash; got.push(money(cash)); }
-    f.done = 0; this.work(f, 0);
+    f.done = 0; f.extra = 0; this.work(f, 0);
     return ok(`Collected ${got.join(' and ')}.`);
   }
   takeFromStore(b: Biz, k: Item, at: { x: number; y: number; z: number }): Result {
@@ -522,9 +526,9 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r) return;
     if (f.left > 0) {
-      f.left -= h;
+      f.left -= progress(this, f, h);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; this.state.online.clicks += r.clicks; }
-      else if (f.left <= 1e-6) { f.left = 0; f.done++; this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
+      else if (f.left <= 1e-6) { f.left = 0; f.done++; finishBatch(f); this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
     }
     // Machines stop when three batches are waiting to be emptied.
     if (f.left <= 0 && f.done < 3 && !this.clicksFull(f) && (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!)) {
@@ -766,8 +770,8 @@ export class Sim {
     for (const f of this.furnIn(b.lot)) {
       const r = FURN[f.kind].recipe; if (!r) continue;
       if (f.done) {
-        const n = Object.values(r.out).reduce((a, c) => a + c, 0) * f.done;
-        if (n <= this.storeRoom(b)) { for (const k of Object.keys(r.out) as Item[]) b.store[k] += r.out[k]! * f.done; s.dirty += r.cash * f.done; f.done = 0; }
+        const out = yieldOf(f), n = Object.values(out).reduce((a, c) => a + c, 0);
+        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; s.dirty += r.cash * f.done; f.done = 0; f.extra = 0; }
       }
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[];
@@ -900,7 +904,7 @@ export class Sim {
       return;
     }
     b.store = emptyBag(); b.wash = 0;
-    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; }
+    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; }
     b.closedUntil = this.now() + 48;
     if (b.status === 'front' && this.rng.chance(0.4)) { b.status = 'gang'; b.faction = r.gang; this.say(`You lost ${this.lotName(b.lot)} to the ${this.factionName(r.gang)}`, 'bad'); }
     else this.say(`${this.lotName(b.lot)} was smashed up. Closed for two days.`, 'bad');

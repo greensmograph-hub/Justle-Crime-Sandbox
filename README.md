@@ -99,6 +99,15 @@ Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/n
 - **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
 - A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
 
+## Growing and making goods by hand
+
+Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
+
+- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven) and `Fill` (vapes, bottles, jars). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
+- `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
+
 ## Police and passers-by
 
 All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city without a screen (`test/street.ts`).

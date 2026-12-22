@@ -4,7 +4,7 @@ import type { UnitKind } from '../world/interior';
 /** All tuning numbers live here. */
 export type Item =
   | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' // supplies
-  | 'weed' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
+  | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'parcel' | 'ride'; // never sold: a job's parcel, and a stolen car waiting on a lift
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
@@ -13,7 +13,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   kit: it('Grow kits', 30, false, 4, false, 0xb8e08a), snacks: it('Snacks', 4, false, 20, true, 0xffc070), sugar: it('Sugar', 5, false, 12, false, 0xf4f0e8),
   paper: it('Bond paper', 25, false, 4, false, 0xf0ece0), ink: it('Green ink', 45, false, 4, false, 0x70b088), cards: it('Blank cards', 8, false, 16, false, 0xc8d0dc),
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),
-  weed: it('Weed', 15, true, 20, true, 0x7ac05a), edibles: it('Edibles', 23, true, 20, true, 0xd89a70), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
+  weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xd89a70), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
   hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
   sheets: it('Uncut bills', 70, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
@@ -30,12 +30,12 @@ export const BIZ: Record<BizKind, BizSpec> = {
   corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6 }, value: 2600, income: 90, launder: 500 },
   garden: { label: 'Garden supply', sells: ['kit', 'sugar'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
-  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, ids: 5, chains: 3 }, value: 4800, income: 160, launder: 900 },
+  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3 }, value: 4800, income: 160, launder: 900 },
   diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5 }, value: 3800, income: 140, launder: 700 },
   laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10 }, value: 5200, income: 80, launder: 2400 },
   pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5 }, value: 4200, income: 120, launder: 800 },
   garage: { label: 'Garage', sells: [], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12 }, value: 4600, income: 130, launder: 700 },
-  barber: { label: 'Barber', sells: [], buys: { weed: 9, bootlegs: 12, ids: 5, knockoffs: 14 }, value: 2400, income: 80, launder: 500 },
+  barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14 }, value: 2400, income: 80, launder: 500 },
   phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6 }, value: 2800, income: 90, launder: 600 },
   streetwear: { label: 'Streetwear shop', sells: ['tees', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6 }, value: 3600, income: 130, launder: 800, works: 'press' },
@@ -57,7 +57,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
 
 /**
  * Production runs in chains, each step worth more than the last:
- *   grow kits > weed > edibles (with snacks) or vapes (with shells)
+ *   grow kits > weed > cured jars, or edibles (with snacks), or vapes (with shells)
  *   sugar > moonshine > fake top shelf (with paper for labels)
  *   paper and ink > uncut bills > cash; paper and blank cards > fake IDs
  *   blank discs > bootleg discs
@@ -68,11 +68,12 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server';
+export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server';
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number } }
 export const FURN: Record<FurnKind, FurnSpec> = {
-  planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
+  planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out. Water it, or it grows slowly', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
+  dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
   oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 10 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 10 }, cash: 0, verb: 'Baking' } },
   vaper: { name: 'Vape bench', cost: 650, w: 1.2, d: 0.7, h: 1, note: '5 weed and 8 shells in, 8 vapes out', recipe: { needs: { weed: 5, shells: 8 }, hours: 3, out: { vapes: 8 }, cash: 0, verb: 'Filling' } },
   still: { name: 'Still', cost: 300, w: 0.9, d: 0.9, h: 1.5, note: '4 sugar in, 8 moonshine out', recipe: { needs: { sugar: 4 }, hours: 4, out: { hooch: 8 }, cash: 0, verb: 'Running' } },
@@ -91,6 +92,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   rig: { name: 'Mining rig', cost: 850, w: 0.9, d: 0.6, h: 1.3, note: 'Mines about 2 coins a day. $16 of power a day', runs: { power: 16 } },
   node: { name: 'Render node', cost: 1000, w: 0.6, d: 0.8, h: 1.8, note: 'Renders 240 frames a day while you have a contract. $20 of power a day', runs: { power: 20 } },
   cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
+  pump: { name: 'Drip pump', cost: 180, w: 0.6, d: 0.6, h: 1, note: 'Waters every planter in the room' },
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew' },
   bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep until morning' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },

@@ -213,10 +213,14 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* Stealing a car */
-#minigame:has(.theft) { top: auto; bottom: 28px; transform: translateX(-50%); width: min(560px, 92vw); }
+#minigame:has(.theft), #minigame:has(.craft) { top: auto; bottom: 28px; transform: translateX(-50%); width: min(560px, 92vw); }
 .theft { position: relative; }
 .theft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 8px 0; }
 .theft .slips { position: absolute; right: 0; top: 4px; display: flex; gap: 5px; }
 .theft .slips i { width: 16px; height: 6px; background: var(--cash); }
 .theft .slips .gone { background: none; box-shadow: inset 0 0 0 1px var(--bad); }
+.craft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 0 0 8px; border: 1px solid var(--line); }
+.craft .ui-hint { margin-bottom: 8px; }
+.craft .keys { margin: 0; }
+.craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }
