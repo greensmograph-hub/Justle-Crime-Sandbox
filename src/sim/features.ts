@@ -3,7 +3,10 @@ import { craft } from './craft';
 import { feds } from './feds';
 import { gambling } from './gambling';
 import { heist } from './heist';
+import { laws } from './laws';
 import { needs } from './needs';
+import { politics } from './politics';
+import { precinct } from './precinct';
 import { street } from './street';
 
 /**
@@ -23,7 +26,7 @@ export interface Feature<T extends object> {
   busted?(sim: Sim): string | void; downed?(sim: Sim): string | void;
 }
 
-export const FEATURES = { needs, heist, feds, craft, street, gambling };
+export const FEATURES = { needs, heist, feds, craft, street, gambling, laws, precinct, politics };
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
 const all = Object.values(FEATURES) as Feature<object>[];
 

@@ -8,6 +8,7 @@ import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extr
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
 import { fieldOffice, stageOf } from './feds';
+import { contraband, law } from './laws';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -292,7 +293,7 @@ export class Sim {
   }
   stockMax(k: Item) { return ITEMS[k].crate * 2; }
   /** Shops charge more as their shelves empty. */
-  shelfPrice(b: Biz, k: Item) { return Math.round(ITEMS[k].price * (1.4 - 0.4 * ((b.stock[k] ?? 0) / this.stockMax(k)))); }
+  shelfPrice(b: Biz, k: Item) { return Math.round(ITEMS[k].price * law(this).supplies * (1.4 - 0.4 * ((b.stock[k] ?? 0) / this.stockMax(k)))); }
   tierOf(b: Biz): Tier { return b.tierUntil > this.now() ? b.tier : 'standard'; }
   setTier(b: Biz, t: Tier): Result {
     b.tier = t; b.tierUntil = this.now() + 72;
@@ -323,7 +324,7 @@ export class Sim {
     // Trust comes from doing business today, not from slicing one sale into ten.
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
     b.dealDay = this.state.day;
-    this.crime(this.district(b.lot), 1.5);
+    if (contraband(this, item)) this.crime(this.district(b.lot), 1.5);
     return ok(`Sold ${n} for ${money(total)}.`);
   }
   sellStreet(p: Person): Result {
@@ -333,14 +334,14 @@ export class Sim {
     p.chatDay = -this.state.day;
     const n = Math.min(this.carrying('weed'), this.rng.int(1, 3)), total = Math.round(n * 17 * this.state.market[this.district(p.lot)].weed!);
     this.spend('weed', n); this.state.dirty += total; this.bump('sales'); this.bump('earned', total);
-    this.feel(p, 2, 'You sorted them out'); this.crime(this.district(p.lot), 2.5);
+    this.feel(p, 2, 'You sorted them out'); if (contraband(this, 'weed')) this.crime(this.district(p.lot), 2.5);
     return ok(`Sold ${n} for ${money(total)}.`);
   }
 
   // ---------- property and turf ----------
   frontCost() { return FRONT_COST + 150 * Math.max(0, this.owned().length - 1); }
   /** A thriving street costs more; a shop that went under goes for half. */
-  buyValue(b: Biz) { return Math.round((BIZ[this.kind(b)].value * (b.status === 'front' ? 0.85 : b.status === 'shut' ? 0.5 : 1) * (0.6 + 0.4 * this.state.wealth[this.district(b.lot)])) / 50) * 50; }
+  buyValue(b: Biz) { return Math.round((BIZ[this.kind(b)].value * (b.status === 'front' ? 0.85 : b.status === 'shut' ? 0.5 : 1) * (0.6 + 0.4 * this.state.wealth[this.district(b.lot)]) * law(this).property) / 50) * 50; }
   makeFront(b: Biz): Result {
     const p = this.state.people[b.owner], cost = this.frontCost();
     if (b.faction !== -1 || b.status === 'shut') return no('Not possible here.');
@@ -556,11 +557,12 @@ export class Sim {
     this.state.dirty -= FURN[furn].cost; this.state.orders.push({ furn, lot, eta: 1 });
     return ok(`${FURN[furn].name} is on its way to ${this.lotName(lot)}.`);
   }
+  unitCost(lot: number) { return Math.round(UNITS[unitOf(this.city, lot)!.kind].cost * law(this).property); }
   /** Any unit in any building can become another place to fill. Clean money only. */
-  buyFlat(lot: number): Result {
+  buyFlat(lot: number, free = false): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
     if (lot === fieldOffice(this)) return no('That one is taken.');
-    const cost = UNITS[unitOf(this.city, lot)!.kind].cost;
+    const cost = free ? 0 : this.unitCost(lot);
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     this.state.bank -= cost;
     const b: Biz = { lot, owner: -1, status: 'owned', faction: 0, since: this.state.day, demand: {}, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: {}, till: 0, wash: 0, closedUntil: 0 };
@@ -637,17 +639,19 @@ export class Sim {
   // ---------- police ----------
   crime(district: number, amount: number) {
     const bribed = this.state.bribedUntil[district] > this.now();
-    this.state.heat[district] = clamp(this.state.heat[district] + amount * (bribed ? 0.4 : 1), 0, 100);
+    this.state.heat[district] = clamp(this.state.heat[district] + amount * (bribed ? 0.4 : 1) * law(this).heat, 0, 100);
     onCrime(this, district, amount);
   }
+  /** What any officer takes to look away for three days. A sergeant's deal lasts longer: see precinct.ts. */
+  bribeCost() { return Math.round(BRIBE * law(this).bribe); }
   bribe(district: number): Result {
-    if (this.state.dirty < BRIBE) return no(`It costs ${money(BRIBE)}.`);
-    this.state.dirty -= BRIBE; this.state.bribedUntil[district] = this.now() + 72;
+    const cost = this.bribeCost(); if (this.state.dirty < cost) return no(`It costs ${money(cost)}.`);
+    this.state.dirty -= cost; this.state.bribedUntil[district] = Math.max(this.state.bribedUntil[district], this.now() + 72);
     this.state.heat[district] = Math.max(0, this.state.heat[district] - 25);
     return ok(`The precinct in ${this.city.districts[district].name} looks away for three days.`);
   }
   busted(): string {
-    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine), all = terms.takes === 'all', took = (k: Item) => all || (terms.takes === 'illegal' && ITEMS[k].illegal);
+    const s = this.state, terms = arrestTerms(this), fine = Math.round(s.dirty * terms.fine), all = terms.takes === 'all', took = (k: Item) => all || (terms.takes === 'illegal' && contraband(this, k));
     let n = 0;
     for (const k of ITEM_KEYS) if (took(k)) { n += s.bag[k]; s.bag[k] = 0; }
     if (s.hand && (s.hand.item ? took(s.hand.item) : all)) { n += s.hand.n; s.hand = null; }
@@ -771,9 +775,9 @@ export class Sim {
       if (!b) continue;
       const n = Math.min(5, spare, b.demand[item]!), d = this.district(b.lot);
       from.store[item] -= n; b.demand[item]! -= n;
-      if (this.rng.chance(s.heat[d] / 400)) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
+      if (contraband(this, item) && this.rng.chance(s.heat[d] / 400)) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
       const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); this.crime(d, 1);
+      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1);
       return;
     }
   }
@@ -789,7 +793,7 @@ export class Sim {
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[];
       for (const k of keys) {
-        const lack = r.needs[k]! - (f.load[k] ?? 0) - b.store[k], cost = Math.ceil(lack * ITEMS[k].price * 1.15);
+        const lack = r.needs[k]! - (f.load[k] ?? 0) - b.store[k], cost = Math.ceil(lack * ITEMS[k].price * 1.15 * law(this).supplies);
         if (lack > 0 && !ITEMS[k].illegal && s.dirty > cost + 100) { s.dirty -= cost; b.store[k] += lack; }
       }
       if (keys.every(k => (f.load[k] ?? 0) + b.store[k] >= r.needs[k]!)) for (const k of keys) { const a = Math.max(0, r.needs[k]! - (f.load[k] ?? 0)); b.store[k] -= a; f.load[k] = (f.load[k] ?? 0) + a; }
