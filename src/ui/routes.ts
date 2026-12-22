@@ -41,7 +41,7 @@ export function openVan(g: Game, panel: Panel, id: number) {
       { slots: held.map(k => ({ icon: k, tone: ITEMS[k].illegal ? 'bad' as const : undefined, n: v.cargo[k], label: `${ITEMS[k].name}, ${v.cargo[k]}.${close ? ' Click to take a crate.' : ''}`, run: close ? () => { const a = takeOut(sim, v, k); if (a.ok) panel.close(); return a; } : undefined })), room: 6 },
       { p: v.cash >= 1 ? `${p?.first ?? 'The glovebox'} has ${money(v.cash)}.` : 'No cash on board.' });
     if (close && v.cash >= 1) rows.push({ label: `Take the ${money(v.cash)}`, main: true, run: () => { const n = Math.floor(v.cash); v.cash -= n; sim.state.dirty += n; g.sfx('cash'); return `${money(n)} for you.`; } });
-    if (base && !v.run && (held.length || v.cash >= 1)) rows.push({ label: `Carry it all into ${sim.lotName(base.lot)}`, note: `Room for ${sim.storeRoom(base)} on the racks`, run: () => emptyInto(sim, v, base) });
+    if (base && !v.run && (held.length || v.cash >= 1)) rows.push({ label: `Carry it all into ${sim.lotName(base.lot)}`, note: `Room for ${Math.max(0, sim.storeRoom(base))} on the racks`, run: () => emptyInto(sim, v, base) });
     rows.push({ h: 'Condition', tone: v.wear > ROUTES.worn ? 'bad' : 'goal', n: `${Math.round((1 - v.wear) * 100)}%` }, { p: `${cap(shape(v))}.${v.hot ? ' The police are looking for this one.' : ''} Crashes and miles wear it down. Below half it is slow and gets pulled over more.` });
     if (v.wear >= ROUTES.fine) rows.push({ label: 'Send a tow truck and a mechanic', note: `${money(mendCost(v, ROUTES.tow))} · garages charge ${money(mendCost(v))}`, off: sim.state.dirty < mendCost(v, ROUTES.tow), run: () => tow(sim, v) });
     rows.push({ h: 'Driver', tone: 'you' });
