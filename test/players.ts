@@ -3,6 +3,7 @@ import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
+import type { Start } from '../src/sim/story';
 import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, openStrongroom, ring, theBank } from '../src/sim/heist';
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn } from '../src/sim/street';
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
@@ -137,8 +138,8 @@ export class Player {
   private taken = new Map<number, number>();
   private scared = new Map<number, number>(); /** Owners who will never pay for protection. */ private never = new Set<number>();
 
-  constructor(seed: number, readonly route: Route) {
-    this.s = new Sim(seed); this.rng = new Rng(seed ^ 0x51ed270b); this.at = this.s.city.home;
+  constructor(seed: number, readonly route: Route, start?: Start) {
+    this.s = new Sim(seed, start); this.rng = new Rng(seed ^ 0x51ed270b); this.at = this.s.city.home;
   }
 
   play(days: number): this {

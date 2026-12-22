@@ -28,7 +28,8 @@ import { story } from './story';
 export type Bend =
   | 'price' /** what buyers pay the player */ | 'cost' /** what shops charge */ | 'gift' /** trust from a present */ | 'gain' | 'loss' /** trust won and lost */ | 'gossip' /** how far news of the player travels */
   | 'wage' | 'work' /** how much crew get done */ | 'fight' /** crew in a fight */ | 'heat' /** from a crime */ | 'scare' /** cash from a threat */ | 'rat' /** odds of talking to federal agents */
-  | 'property' /** price of a business */ | 'income' /** of shops the player owns */ | 'protection' | 'launder' /** how much a business can wash */ | 'deposit' /** what the bank takes in a day */ | 'bribe' | 'job' /** pay for odd jobs */ | 'fine';
+  | 'property' /** price of a business */ | 'income' /** of shops the player owns */ | 'protection' | 'launder' /** how much a business can wash */ | 'deposit' /** what the bank takes in a day */ | 'bribe' | 'job' /** pay for odd jobs */ | 'fine'
+  | 'port' /** what trains and boats cost, and what foreign buyers hold back */ | 'nightlife' /** how many people clubs and gambling draw */;
 /** Things people agree to only once they trust the player enough. */
 export type Ask = 'deal' | 'front' | 'sellup' | 'hire' | 'protect';
 

@@ -44,6 +44,7 @@ export function evidence(sim: Sim, what: Proof, text: string, times = 1) {
 }
 /** Goods that agents chase harder than the rest. Call this for every sale, whoever makes it. Returns whether they took an interest. */
 export function dealt(sim: Sim, item: Item, n: number) {
+  if (n > 0) sim.bump(`sold:${item}`, n);
   const each = FEDS.dealt[item]; if (!each || n < 1) return false;
   const f = sim.state.x.feds, text = `${ITEMS[item].name} on the street, traced back to you`; f.last = sim.now(); f.known = true; add(sim, each * n);
   if (!f.proof.includes(text)) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); } return true;

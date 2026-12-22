@@ -36,14 +36,17 @@
     <fieldset>
       <legend>1. Your city</legend>
       <label for="seed">City name <input id="seed" maxlength="24" autocomplete="off" spellcheck="false"></label><button type="button" id="reroll">Another</button>
-      <p>The same name always builds the same city.</p>
+      <p>The same name and type always build the same city.</p>
+      <div id="pickCity"></div>
     </fieldset>
+    <fieldset id="pickFrom"><legend>2. Where you grew up</legend></fieldset>
+    <fieldset id="pickPast"><legend>3. Who you were</legend></fieldset>
     <fieldset>
-      <legend>2. If the police catch you</legend>
+      <legend>4. If the police catch you</legend>
       <div id="arrests"></div>
     </fieldset>
     <p id="overwrite" hidden>This replaces your saved game.</p>
-    <div class="go"><button type="button" id="back">Back</button><button type="submit" id="begin">Start</button></div>
+    <div class="go"><button type="button" id="back">Back</button><button type="button" id="surprise">Surprise me</button><button type="submit" id="begin">Start</button></div>
   </form>
   <p id="keys">Move with WASD, look with the mouse, use things with E. Your phone is on Tab.</p>
   <p id="small">This game needs a keyboard and mouse.</p>

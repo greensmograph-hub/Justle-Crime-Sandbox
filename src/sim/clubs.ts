@@ -70,7 +70,7 @@ export function draw(sim: Sim, lot: number) {
   const s = sim.state, h = hallAt(sim, lot), d = sim.district(lot), m = managerOf(sim, lot), near = sim.lot(sim.bizAt(lot)!).corner, beside = sim.city.corners[near].adj;
   // Clubs of yours close together split the same crowd.
   const others = clubLots(sim).filter(l => l !== lot && [near, ...beside].includes(sim.lot(sim.bizAt(l)!).corner)).length, choice = 0.7 + 0.12 * Math.min(4, inStock(sim, lot).length);
-  return around(sim.city, lot) * CLUB.draw * law(sim).nightlife * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + h.name / 100) * (1 + comfort(sim, lot) + music(sim, lot) + (m && knackOf(m) === 'host' ? skillOf(sim, m) * 0.1 : 0)) * choice * DOOR_PRICES[h.price].crowd * (h.venue ? VENUES[h.venue].crowd : 1) / (1 + others * 0.5);
+  return around(sim.city, lot) * CLUB.draw * law(sim).nightlife * sim.bend('nightlife') * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + h.name / 100) * (1 + comfort(sim, lot) + music(sim, lot) + (m && knackOf(m) === 'host' ? skillOf(sim, m) * 0.1 : 0)) * choice * DOOR_PRICES[h.price].crowd * (h.venue ? VENUES[h.venue].crowd : 1) / (1 + others * 0.5);
 }
 
 // ---------- growing ----------
@@ -124,7 +124,7 @@ function serve(sim: Sim, rng: Rng, lot: number, h: Hall, hour: number) {
   let took = 0, sold = 0;
   for (; h.thirst >= 1; h.thirst--) {
     const have = inStock(sim, lot); if (!have.length) { h.thirst = 0; ranDry(sim, lot, h); break; }
-    const k = rng.pick(have); b.store[k]--; h.tonight[k] = (h.tonight[k] ?? 0) + 1; took += clubPrice(sim, lot, k); sold++;
+    const k = rng.pick(have); b.store[k]--; sim.bump(`sold:${k}`); h.tonight[k] = (h.tonight[k] ?? 0) + 1; took += clubPrice(sim, lot, k); sold++;
   }
   h.till += took; h.took += took; if (sold) { sim.bump('clubSold', sold); sim.bump('earned', took); }
   h.name = clamp(h.name + h.crowd * 0.02, 0, 100);

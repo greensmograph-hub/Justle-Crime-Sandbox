@@ -32,10 +32,10 @@ describe('personalities', () => {
 });
 describe('the shared hooks', () => {
   it('let a feature hold crew back, move turf and refuse', () => {
-    const t = new Sim(9), hook = FEATURES.story as Feature<object>, p = t.state.people[2]; p.crew = 'runner'; p.post = t.city.home; let hours = 0;
+    const t = new Sim(9), hook = FEATURES.schemes as Feature<object>, was = { ...hook }, p = t.state.people[2]; p.crew = 'runner'; p.post = t.city.home; let hours = 0;
     try {
       hook.shift = () => { hours++; return true; }; hook.turf = (_, target) => { target[0][0] += 100; }; hook.refuses = (_, ask) => (ask === 'hire' ? 'Not today.' : null); hook.ready = q => { q.state.stats.woke = 1; }; hook.crewRoom = () => 3; const cap = t.crewCap(); hook.crewRoom = undefined; expect(cap).toBe(t.crewCap() + 3); expect(new Sim(9).state.stats.woke).toBe(1);
       t.state.dirty = 5000; t.advance(25); expect(hours).toBeGreaterThan(20); expect(t.control(0)).toBe(0); expect(t.recruit(t.state.people.find(q => q.job === 'street' && !q.crew)!).text).toBe('Not today.');
-    } finally { for (const k of ['shift', 'turf', 'refuses', 'ready', 'crewRoom'] as const) delete hook[k]; }
+    } finally { for (const k of ['shift', 'turf', 'refuses', 'ready', 'crewRoom'] as const) { delete hook[k]; if (k in was) Object.assign(hook, { [k]: was[k] }); } }
   });
 });

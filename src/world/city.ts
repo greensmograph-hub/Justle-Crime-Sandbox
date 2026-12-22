@@ -1,5 +1,6 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
+import { shapeOf, type CityType } from './types';
 import { yards } from './yards';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
@@ -160,8 +161,9 @@ const SUFFIX: Record<BizKind, string[]> = {
   streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'], home: ['Your place'],
 };
 
-export function generateCity(seed: number): City {
-  const rng = new Rng(seed), names = makeNamer(rng);
+/** The same seed, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
+export function generateCity(seed: number, type: CityType = 'metro', homeKind: DistrictKind | null = null): City {
+  const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FLOORS, MIX), floorsOf = plan?.floors ?? FLOORS, mixOf = plan?.mix ?? MIX;
 
   const axis = (n: number) => {
     const at = [0];
@@ -172,7 +174,7 @@ export function generateCity(seed: number): City {
   const roadX = axis(NX), roadZ = axis(NZ);
 
   // Districts: scattered centres, each with a character. Every kind but one is guaranteed to appear.
-  const kinds = rng.shuffle<DistrictKind>(['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse', rng.pick(['oldtown', 'projects', 'rowhouse'] as const)]);
+  const kinds = plan ? rng.shuffle([...plan.kinds]) : rng.shuffle<DistrictKind>(['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse', rng.pick(['oldtown', 'projects', 'rowhouse'] as const)]);
   const districts: District[] = [];
   for (let k = 0; k < kinds.length; k++) {
     let best = { x: 0, z: 0 }, far = -1;
@@ -183,6 +185,8 @@ export function generateCity(seed: number): City {
     }
     districts.push({ id: k, name: names.district(), kind: kinds[k], ...best });
   }
+  // With eight districts one can end up as a sliver at the edge. A downtown always gets the middle, where there is room for its offices.
+  if (plan) { const mid = districts.reduce((p, q) => (dist2(p.x, p.z, 0, 0) < dist2(q.x, q.z, 0, 0) ? p : q)), town = districts.find(d => d.kind === 'downtown')!; [mid.kind, town.kind] = [town.kind, mid.kind]; }
   const districtAt = (x: number, z: number) =>
     districts.reduce((b, d) => (dist2(x, z, d.x, d.z) < dist2(x, z, b.x, b.z) ? d : b)).id;
 
@@ -285,14 +289,14 @@ export function generateCity(seed: number): City {
 
     const add = (lx0: number, lz0: number, lx1: number, lz1: number, face: Facing) => {
       if (cut) { const fit = trim({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 }, face, cut); if (!fit) return; ({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 } = fit); }
-      const [f0, f1] = FLOORS[kind];
+      const [f0, f1] = floorsOf[kind];
       const l: Lot = {
         id: lots.length, block: b.id, x0: lx0, z0: lz0, x1: lx1, z1: lz1, face, floors: rng.int(f0, f1),
         style: rng.int(0, 2), tint: rng.next(), corner: 0, biz: null, name: '',
       };
       const p = lotPoint(l, 0);
       l.corner = nearestCorner(p.x, p.z);
-      if (rng.chance(0.34)) l.biz = rng.weighted(MIX[kind]);
+      if (rng.chance(0.34)) l.biz = rng.weighted(mixOf[kind]);
       lots.push(l);
     };
     const split = (a: number, c: number, put: (p: number, q: number) => void) => {
@@ -304,7 +308,7 @@ export function generateCity(seed: number): City {
     split(x0, x1, (p, q) => add(p, z1 - depth, q, z1, 1));
     const iz0 = z0 + depth + 1.8, iz1 = z1 - depth - 1.8;
     if (iz1 - iz0 >= 9.2) { add(x0, iz0, x0 + 13, iz1, 2); add(x1 - 13, iz0, x1, iz1, 3); }
-    if (cut) wedges.push(...fillTips(b, cut, lots, shape, FLOORS[kind]));
+    if (cut) wedges.push(...fillTips(b, cut, lots, shape, floorsOf[kind]));
     props.push({ kind: 'crate', x: (x0 + x1) / 2 + rng.range(-4, 4), z: (z0 + z1) / 2, s: 1.2 });
     for (let t = 0; t < 3; t++) props.push({ kind: 'bin', x: rng.range(x0, x1), z: rng.pick([b.z0 + 0.9, b.z1 - 0.9]), s: 1 });
     if (kind === 'rowhouse' || kind === 'oldtown')
@@ -333,7 +337,7 @@ export function generateCity(seed: number): City {
     for (const u of [l0, l0 + w + 5]) {
       const s = at(u, SIDEWALK, u + w, SIDEWALK + 13), l: Lot = { id: lots.length, block: b.id, ...s, face: inland, floors: shape.int(1, 3), style: shape.int(0, 2), tint: shape.next(), corner: 0, biz: null, name: '' }, p = lotPoint(l, 0);
       l.corner = nearestCorner(p.x, p.z);
-      if (shape.chance(0.6)) l.biz = shape.weighted(MIX.industrial);
+      if (shape.chance(0.6)) l.biz = shape.weighted(mixOf.industrial);
       lots.push(l);
     }
     const put = (kind: PropKind, t: number, q: number, s = 1, face: Facing = seaward) => { const p = point(t, q); props.push({ kind, ...p, s, face, tint: shape.next() }); };
@@ -418,7 +422,7 @@ export function generateCity(seed: number): City {
     const a = lotPoint(p, 0), c = lotPoint(q, 0);
     return a.x ** 2 + a.z ** 2 - c.x ** 2 - c.z ** 2;
   });
-  const homeLot = byHome[rng.int(0, 5)];
+  const wanted = homeKind ? byHome.filter(l => districts[corners[l.corner].district].kind === homeKind) : [], among = wanted.length > 5 ? wanted : byHome, homeLot = among[rng.int(0, 5)];
   homeLot.biz = 'home'; homeLot.name = 'Your place';
   const hp = lotPoint(homeLot, 0);
   const near = lots.filter(l => l !== homeLot).sort((p, q) => {
@@ -439,7 +443,7 @@ export function generateCity(seed: number): City {
     const l = slanted(w, blocks[w.block], cuts.get(w.block)!); if (!l) continue; // a few are too thin for stairs, and stay open pavement
     wedges.push(w);
     l.id = w.lot = lots.length; const p = lotPoint(l, 0); l.corner = nearestCorner(p.x, p.z);
-    const [a, c] = shopSpan(l); if (c - a > 5.2) { l.biz = tip.weighted(MIX[districts[blocks[w.block].district].kind]); l.name = `${tip.chance(0.5) ? tipNames.first() + "'s" : sx[corners[l.corner].i]} ${tip.pick(SUFFIX[l.biz])}`; }
+    const [a, c] = shopSpan(l); if (c - a > 5.2) { l.biz = tip.weighted(mixOf[districts[blocks[w.block].district].kind]); l.name = `${tip.chance(0.5) ? tipNames.first() + "'s" : sx[corners[l.corner].i]} ${tip.pick(SUFFIX[l.biz])}`; }
     lots.push(l);
   }
 

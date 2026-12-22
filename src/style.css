@@ -191,11 +191,19 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #menu #keys, #menu #small { margin-top: 16px; color: var(--ink-2); }
 #menu #small { display: none; }
 #menu.setting > :is(h1, p, #start) { visibility: hidden; }
-#setup { width: min(580px, 94vw); max-height: 94vh; overflow-y: auto; }
+#setup { width: min(660px, 94vw); max-height: 94vh; overflow-y: auto; }
 #setup fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 #setup legend { padding: 0; margin-bottom: 8px; color: var(--goal); }
 #menu #setup p { margin: 8px 0 0; color: var(--ink-2); }
 #menu #setup #overwrite { padding-left: 9px; border-left: 4px solid var(--bad); }
+#setup .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#pickCity { margin-top: 10px; }
+#setup .chips label { padding: 4px 11px 6px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; }
+#setup .chips label:hover { background: rgb(255 255 255 / .16); }
+#setup .chips label:has(:checked) { background: var(--goal); border-color: var(--goal); color: var(--on-ink); }
+#setup .chips label:has(:focus-visible) { outline: 2px solid var(--ink); }
+#setup .chips input { position: absolute; opacity: 0; pointer-events: none; }
+#setup .chips + p { min-height: 2.5em; }
 #arrests { display: grid; gap: 4px; }
 #arrests label { display: flex; gap: 12px; align-items: center; padding: 7px 10px 8px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; }
 #arrests label:hover { background: rgb(255 255 255 / .16); }
@@ -208,7 +216,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #setup button { padding: 9px 18px 10px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; text-transform: uppercase; }
 #setup button:hover { background: var(--ink); color: var(--on-ink); }
 #reroll { margin-left: 8px; }
-#setup .go { display: flex; justify-content: space-between; margin-top: 16px; }
+#setup .go { position: sticky; bottom: -18px; display: flex; justify-content: space-between; margin: 16px 0 -18px; padding: 10px 0 18px; background: #0c0c0c; }
 #setup #begin { background: var(--goal); border-color: var(--goal); color: var(--on-ink); font-size: 30px; line-height: 1; padding: 6px 30px 9px; }
 #minigame .shaky { margin: 8px 0 0; padding-left: 9px; border-left: 4px solid var(--bad); }
 @media (hover: none) { #menu #small { display: block; } }
