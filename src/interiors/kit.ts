@@ -47,7 +47,13 @@ export class Kit {
     if (solid) this.solid(r.u0 + u0, l.y + y0, r.v0 + v0, r.u0 + u1, l.y + y1, r.v0 + v1);
   }
   /** Whether a rectangle, in room metres, is still free. */
-  free(u0: number, v0: number, u1: number, v1: number) { const r = this.room, a = { u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }; return u0 >= -0.001 && v0 >= -0.001 && u1 <= this.w + 0.001 && v1 <= this.d + 0.001 && !this.taken.some(t => hits(t, a)); }
+  free(u0: number, v0: number, u1: number, v1: number) {
+    if (u0 < -0.001 || v0 < -0.001 || u1 > this.w + 0.001 || v1 > this.d + 0.001) return false;
+    // This runs thousands of times a floor, so it stays free of closures and allocation.
+    const a = this.room.u0, b = this.room.v0, list = this.taken; u0 += a; u1 += a; v0 += b; v1 += b;
+    for (let i = 0; i < list.length; i++) { const t = list[i]; if (t.u0 < u1 && t.u1 > u0 && t.v0 < v1 && t.v1 > v0) return false; }
+    return true;
+  }
   claim(u0: number, v0: number, u1: number, v1: number) { const r = this.room; this.taken.push({ u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }); }
   /**
    * Finds space for something w wide and d deep against a wall, or returns null when there is none. `gap` leaves
@@ -98,8 +104,11 @@ export class Kit {
     }
     return false;
   }
-  /** A lit panel on the ceiling. */
-  lamp(u = this.w / 2, v = this.d / 2, w = 0.5, d = 0.5, color = 0xfff4dc) { this.box(u - w / 2, this.ceil - 0.06, v - d / 2, u + w / 2, this.ceil - 0.01, v + d / 2, this.flat(color, 1)); }
+  /** A lit panel on the ceiling. Two triangles. */
+  lamp(u = this.w / 2, v = this.d / 2, w = 0.5, d = 0.5, color = 0xfff4dc) {
+    const { f, room: r } = this, [x, z] = f.at(r.u0 + u - w / 2, r.v0 + v + d / 2);
+    this.m.quad([x, this.level.y + this.ceil - 0.03, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
+  }
   person(u: number, v: number, role: Role, fu = 0, fv = -1) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv }); }
 
   private glazed(s: Side, a: number, w: number) { const at = this.room.u0 + a; return (s === 'front' || s === 'back') && this.windows.some(p => p.v0 === (s === 'front' ? 0 : 1) && at < p.u1 && at + w > p.u0); }

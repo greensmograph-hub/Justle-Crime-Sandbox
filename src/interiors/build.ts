@@ -43,7 +43,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (street || rear) for (const g of glass) if (g.v0 === (rear ? 1 : 0)) { const lo = Math.max(a, g.u0), hi = Math.min(b, g.u1); if (hi - lo > 0.2) holes.push({ a: lo, b: hi, y0: Math.max(y, g.y0), y1: Math.min(top, g.y1), door: false, deep: true }); }
       holes.sort((p, q) => p.a - q.a);
       const flip = (axis === 'u') === (dir < 0), dirv = axis === 'u' ? R : N, at3 = (t: number, h: number, off = 0) => (axis === 'u' ? P(t, h, at + dir * off) : P(at + dir * off, h, t));
-      const panel = (p: number, q: number, h0: number, h1: number, paint = wall) => { if (q - p < 0.01 || h1 - h0 < 0.01 || baked) return; const s = paint.scale || 3, n = q - p; m.quad(at3(flip ? q : p, h0), dirv(flip ? -n : n), up(h1 - h0), n / s, (h1 - h0) / level.ceil, paint, axis === 'u' ? 0.95 : 0.84); };
+      const panel = (p: number, q: number, h0: number, h1: number, paint = wall) => { if (q - p < 0.01 || h1 - h0 < 0.01 || baked) return; const s = paint.scale || 3, n = q - p; m.quad(at3(flip ? q : p, h0), dirv(flip ? -n : n), up(h1 - h0), n / s, (h1 - h0) / level.ceil, paint, axis === 'u' ? 0.95 : 0.84, (h0 - y) / level.ceil); };
       const block = (p: number, q: number, y0 = y, y1 = top + 0.3) => { if (q - p < 0.01) return; const o = at + dir * thick, lo = Math.min(at, o), hi = Math.max(at, o); if (axis === 'u') solid(p, y0, lo, q, y1, hi); else solid(lo, y0, p, hi, y1, q); };
       let t = a, s = a;
       for (const h of holes) {

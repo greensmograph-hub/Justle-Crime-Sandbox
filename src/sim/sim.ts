@@ -31,7 +31,7 @@ export interface Biz {
 export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
 export interface Raid { biz: number; gang: 1 | 2; eta: number; active: boolean }
 export interface State {
-  version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
+  version: 5; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
   people: Person[]; biz: Biz[]; influence: [number, number, number][]; heat: number[]; bribedUntil: number[]; hostility: [number, number, number];
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
@@ -124,7 +124,7 @@ export class Sim {
     }
 
     const s: State = {
-      version: 4, online: newOnline(), seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
+      version: 5, online: newOnline(), seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
       influence: city.corners.map(() => [0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, 25, 25],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
       market: city.districts.map(() => Object.fromEntries(PRODUCTS.map(k => [k, rng.range(0.85, 1.15)]))),
