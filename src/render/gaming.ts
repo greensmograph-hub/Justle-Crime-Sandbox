@@ -3,7 +3,7 @@ import * as M from './models';
 import type { Shape } from './shape';
 
 /** Where somebody sits or stands at a table, in the piece's own frame: x along its front, z from its back. dx and dz are the way they face, and seat is its height, or 0 on their feet. */
-export interface Place { x: number; z: number; dx: number; dz: number; seat: number }
+export interface Place { x: number; z: number; dx: number; dz: number; seat: number; /** Height of what they stand on. */ y?: number }
 const at = (x: number, z: number, dx: number, dz: number, seat = 0): Place => ({ x, z, dx, dz, seat });
 export const PLACES: Record<GameKind, { players: Place[]; dealer?: Place }> = {
   cardtable: { players: [at(1.05, 1.82, 0, -1, 0.48), at(1.05, 0.28, 0, 1, 0.48), at(0.28, 1.05, 1, 0, 0.48), at(1.82, 1.05, -1, 0, 0.48)] },
