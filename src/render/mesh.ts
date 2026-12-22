@@ -6,14 +6,15 @@ export interface Paint { tex: Layer; color?: number; glow?: number; tint?: numbe
 
 /** Collects textured quads into one compact indexed buffer. */
 export class MeshBuilder {
-  private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private dat: number[] = []; private idx: number[] = [];
-  /** A quad from corner p along e1 (right) and e2 (up); it faces e1 x e2. */
-  quad(p: V3, e1: V3, e2: V3, uw: number, vh: number, m: Paint, shade = 1) {
-    const n = this.pos.length / 3, c = m.color ?? 0xffffff;
-    const r = ((c >> 16) & 255) * shade, g = ((c >> 8) & 255) * shade, b = (c & 255) * shade;
-    this.pos.push(p[0], p[1], p[2], p[0] + e1[0], p[1] + e1[1], p[2] + e1[2], p[0] + e1[0] + e2[0], p[1] + e1[1] + e2[1], p[2] + e1[2] + e2[2], p[0] + e2[0], p[1] + e2[1], p[2] + e2[2]);
-    this.uv.push(0, 0, uw, 0, uw, vh, 0, vh);
-    for (let i = 0; i < 4; i++) { this.col.push(r, g, b); this.dat.push(layer(m.tex), (m.glow ?? 0) * 255, m.tint ?? 0); }
+  private pos: number[] = []; private uv: number[] = []; private col: number[] = []; private dat: number[] = []; private idx: number[] = []; private count = 0;
+  /** A quad from corner p along e1 (right) and e2 (up); it faces e1 x e2. `v0` starts the texture part way up, for a piece of a taller wall. */
+  quad(p: V3, e1: V3, e2: V3, uw: number, vh: number, m: Paint, shade = 1, v0 = 0) {
+    const n = this.count, c = m.color ?? 0xffffff, [x, y, z] = p, [ax, ay, az] = e1, [bx, by, bz] = e2;
+    const r = ((c >> 16) & 255) * shade, g = ((c >> 8) & 255) * shade, b = (c & 255) * shade, l = layer(m.tex), w = (m.glow ?? 0) * 255, t = m.tint ?? 0;
+    this.count += 4;
+    this.pos.push(x, y, z, x + ax, y + ay, z + az, x + ax + bx, y + ay + by, z + az + bz, x + bx, y + by, z + bz);
+    this.uv.push(0, v0, uw, v0, uw, v0 + vh, 0, v0 + vh);
+    this.col.push(r, g, b, r, g, b, r, g, b, r, g, b); this.dat.push(l, w, t, l, w, t, l, w, t, l, w, t);
     this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   /** Axis-aligned box. Texture repeats every `scale` metres, or once per face when scale is 0. */
