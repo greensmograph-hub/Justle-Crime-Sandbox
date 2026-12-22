@@ -6,7 +6,7 @@ import { CHAINS, Player, ROUTES, median } from './players';
  * For a fuller table: VITE_SEEDS=40 npx vitest run test/balance.test.ts --disable-console-intercept
  * VITE_ROUTES=thief,weed limits it to some routes.
  */
-const FULL = !!import.meta.env.VITE_SEEDS, SEEDS = Number(import.meta.env.VITE_SEEDS ?? 5), DAYS = 30;
+const FULL = !!import.meta.env.VITE_SEEDS, SEEDS = Number(import.meta.env.VITE_SEEDS ?? 5), DAYS = 30, MORE = 12;
 const only = (import.meta.env.VITE_ROUTES as string | undefined)?.split(',');
 const names = Object.keys(ROUTES).filter(n => !only || only.includes(n));
 const worth: Record<string, number> = {};
@@ -34,8 +34,11 @@ describe('ways to play', () => {
       expect(worth[n], n).toBeGreaterThan(mid * 0.55);
       expect(worth[n], n).toBeLessThan(mid * 1.6);
     }
-    // The same goes for the production chains among themselves.
-    const made = CHAINS.map(n => worth[n]);
-    expect(Math.max(...made) / Math.min(...made)).toBeLessThan(2.2);
-  });
+    // The same goes for the production chains among themselves. Five cities are few for the two ends of the list, so those are played in more before they are judged.
+    const surer = new Map<string, number>(), of = (n: string) => surer.get(n) ?? worth[n];
+    const more = (n: string) => { if (!surer.has(n)) surer.set(n, median(Array.from({ length: Math.max(MORE, SEEDS) }, (_, i) => new Player(i * 7919 + 1, ROUTES[n]).play(DAYS).worth[DAYS - 1]))); };
+    let low = '', high = '';
+    do { [low, high] = [CHAINS.reduce((a, n) => (of(n) < of(a) ? n : a)), CHAINS.reduce((a, n) => (of(n) > of(a) ? n : a))]; if (surer.has(low) && surer.has(high)) break; more(low); more(high); } while (true);
+    expect(of(high) / of(low), `${high} against ${low}`).toBeLessThan(2.2);
+  }, 600_000);
 });

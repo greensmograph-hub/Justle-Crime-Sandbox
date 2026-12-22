@@ -480,7 +480,7 @@ export class Player {
       if (!managerOf(s, lot) && tablesIn(s, lot).length >= 2 && s.crew().length < s.crewCap() && st.dirty > 500) {
         const free = s.crew().find(p => p.crew === 'idle');
         if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
-        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5 && !G.regulars.some(r => r.who === p.id)) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
+        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5 && !G.regulars.some(r => r.who === p.id)) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
       }
       const due = G.regulars.filter(r => r.den === lot && !r.promise && (r.stuck >= 0 || (r.trait === 'sharp' && r.nights > 2 && r.up > 100)));
       if (due.length) add('debts', lot, due.reduce((n, r) => n + 100 + r.debt * 0.5, 0), ACT * 2 * due.length, () => { for (const r of due) this.settle(r); });
@@ -534,7 +534,7 @@ export class Player {
       if (shelves && roles.length && st.dirty > 400 + wages && crew.length < s.crewCap()) for (const p of st.people) {
         if (p.job !== 'street' || p.crew || p.rel < -5) continue;
         add('crew', p.lot, 500, ACT * 4, () => {
-          for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return;
+          for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return;
           if (this.did(s.recruit(p))) s.assign(p, roles[0], b.lot);
         });
       }
@@ -542,7 +542,7 @@ export class Player {
     // Two guards at most, once there is something to lose.
     if (route.protect && crew.length < Math.min(2, s.crewCap()) && st.dirty > 700) {
       const b = s.owned().find(x => s.kind(x) !== 'home');
-      if (b) for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 150, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < 10; i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'guard', b.lot); });
+      if (b) for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 150, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'guard', b.lot); });
     }
 
     const fronts = s.owned().filter(b => b.status === 'front').length, target = this.target(here);
