@@ -8,7 +8,7 @@ import { asTimePasses, eachDay, eachHour, allReady, fillExtras, onCrime, onLoss,
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
 import { fieldOffice, stageOf } from './feds';
-import { stationCrew } from './smuggling';
+import { stationCrew, workplace } from './smuggling';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
   BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
@@ -256,7 +256,7 @@ export class Sim {
     const known = p.links.filter(l => !this.state.people[l.id].met && this.state.people[l.id].job === 'owner');
     if (known.length) {
       const q = this.state.people[known[0].id];
-      return ok(`"${known[0].good ? 'You should meet' : 'Watch out for'} ${this.name(q)}, over at ${this.lotName(q.lot)}."`);
+      return ok(`"${known[0].good ? 'You should meet' : 'Watch out for'} ${this.name(q)}, over at ${workplace(this, q)}."`);
     }
     return ok('"Keep your head down out there."');
   }

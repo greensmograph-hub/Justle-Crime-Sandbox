@@ -14,6 +14,7 @@ import { SCREENS } from './features';
 import { meet } from '../sim/needs';
 import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
+import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
 import { openHouse } from './gambling';
@@ -46,14 +47,14 @@ export class Screens {
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = [];
     if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), `${m.text}, day ${m.day}`] as [string, string] })));
-    const ties = p.links.slice(0, 6).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)}${q.job === 'owner' ? ` (${sim.lotName(q.lot)})` : ''}: ${q.family === p.family ? 'family' : l.good ? 'friend' : 'bad blood'}`; });
+    const ties = p.links.slice(0, 6).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)}${q.job === 'owner' ? ` (${workplace(sim, q)})` : ''}: ${q.family === p.family ? 'family' : l.good ? 'friend' : 'bad blood'}`; });
     if (ties.length) rows.push({ h: 'Who they know', tone: 'you' }, ...ties.map(t => ({ p: t })));
     return rows;
   }
   private favorRows(p: Person, district: number): Row[] {
     const { sim } = this.g; if (p.favors < 1) return [];
     return [{ h: 'Call in a favor', tone: 'you', n: `${p.first} owes ${p.favors}` },
-      ...sim.introductions(p).slice(0, 5).map(q => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? sim.lotName(q.lot) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'owner') this.mark(q.lot); return r; } })),
+      ...sim.introductions(p).slice(0, 5).map(q => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? workplace(sim, q) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'owner') this.find(q); return r; } })),
       { label: 'Get the precinct off my back', note: `Heat here is ${Math.round(sim.state.heat[district])}`, off: sim.state.heat[district] < 5, run: () => sim.coolHeat(p, district) }];
   }
   private jobRows(p: Person, lot: number): Row[] {
@@ -63,6 +64,8 @@ export class Screens {
     else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') this.mark(j.target); return r; } });
     return rows;
   }
+  /** Marks where somebody works. */
+  private find(p: Person) { const q = doorstep(this.g.sim, p); this.g.waypoint = { x: q.x, z: q.z, label: workplace(this.g.sim, p) }; }
   mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lotOf(lot)], 0), label: this.g.sim.lotName(lot) }; }
 
   private shop(b: Biz, p: Person): View {
@@ -240,7 +243,7 @@ export class Screens {
   }
   private people(): Row[] {
     const { sim } = this.g, met = sim.state.people.filter(p => p.met && !p.crew).sort((a, b) => b.rel - a.rel).slice(0, 40);
-    return met.map(p => ({ label: sim.name(p), note: `${p.job === 'owner' ? sim.lotName(p.lot) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.mark(p.lot); return 'Marked on your map.'; } }));
+    return met.map(p => ({ label: sim.name(p), note: `${p.job === 'owner' ? workplace(sim, p) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.find(p); return 'Marked on your map.'; } }));
   }
   private orders(): Row[] {
     const { sim } = this.g, places = sim.owned().filter(b => b.status === 'owned');

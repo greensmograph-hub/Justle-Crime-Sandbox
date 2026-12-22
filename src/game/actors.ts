@@ -10,6 +10,7 @@ import type { Game } from './game';
 import { fallen, isAgent } from './feds';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
+import { onPlatform, stationOf } from '../world/landings';
 import { levelAt, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
 import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
@@ -345,6 +346,13 @@ export class Crowd {
   private seek(a: Actor, to: Spot3, speed: number, dt: number): boolean {
     const g = this.g;
     if (a.stairs) { this.useStairs(a, speed, dt); return true; }
+    const on = onPlatform(g.city, a);
+    if (onPlatform(g.city, to) !== on) { // the stairs to the station platform
+      const { foot, top } = stationOf(g.city), s = on ? top : foot, e = on ? foot : top; if (!on && a.floor !== null) return this.seek(a, foot, speed, dt);
+      if (dist2(a.x, a.z, s.x, s.z) > 0.6) return this.chase(a, s.x, s.z, speed, dt);
+      if ((a.still += dt) < 3.5) return false;
+      a.still = 0; a.x = e.x; a.z = e.z; a.via = null; a.floor = on ? null : e.y; return true;
+    }
     if (Math.abs(a.y - to.y) < 1.6) return this.chase(a, to.x, to.z, speed, dt);
     const inside = (q: { x: number; z: number }) => g.city.lots.find(l => onLot(l, q.x, q.z)), own = inside(a), goal = inside(to), lot = a.floor === null ? goal : own;
     if (!lot) { a.floor = null; return this.chase(a, to.x, to.z, speed, dt); }

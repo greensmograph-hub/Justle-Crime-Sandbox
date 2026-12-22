@@ -45,6 +45,9 @@ export const VIA = { rail: { name: 'the station', title: 'Station master', at: '
 export const contact = (sim: Sim, via: Via): Person => sim.state.people[sim.state.x.smuggling.who[via]];
 /** Which way in this person runs, if any. */
 export const runs = (sim: Sim, p: Person): Via | null => VIAS.find(v => sim.state.x.smuggling.who[v] === p.id) ?? null;
+/** Where somebody with a business works, by name, and the spot to walk to. The two contacts have no shop of their own. */
+export const workplace = (sim: Sim, p: Person) => { const v = runs(sim, p); return v ? VIA[v].name : sim.lotName(p.lot); };
+export const doorstep = (sim: Sim, p: Person) => { const v = runs(sim, p); return v ? landingOf(sim.city, v).contact : lotPoint(sim.city.lots[lotOf(p.lot)], 0); };
 const corners = new WeakMap<object, Record<Via, number>>();
 const cornerOf = (sim: Sim, via: Via) => { let c = corners.get(sim.city); if (!c) corners.set(sim.city, c = Object.fromEntries(VIAS.map(v => { const { contact: q } = landingOf(sim.city, v); return [v, nearestCornerId(sim.city, q.x, q.z)]; })) as Record<Via, number>); return c[via]; };
 export const districtOf = (sim: Sim, via: Via) => sim.city.corners[cornerOf(sim, via)].district;

@@ -214,11 +214,11 @@ export const SMUGGLING = {
   /** Chance of the police taking an interest: always, for each point of heat, for each stage of the federal case, and at most. */ risk: { base: 0.12, heat: 0.004, feds: 0.05, bribed: 0.35, most: 0.7 },
   heat: 14, /** Part of a full find that a stopped driver adds to the federal file. */ proof: 0.3, /** Trust at which a contact tells you about officers by your crates. */ warns: 15,
   imports: {
-    rail: ['weed', 'hooch', 'jars', 'topshelf', 'burners'] as Item[], railCost: 500, railShare: 0.6,
-    /** One kind a day, in this order. */ sea: ['whisky', 'cigars', 'watches', 'whisky', 'watches'] as Item[], seaCost: 1000, seaShare: { guns: 0.65, imports: 0.52, exports: 0.58 },
+    rail: ['weed', 'hooch', 'jars', 'topshelf', 'burners'] as Item[], railCost: 500, railShare: 0.52,
+    /** One kind a day, in this order. */ sea: ['whisky', 'cigars', 'watches', 'whisky', 'watches'] as Item[], seaCost: 1000, seaShare: { guns: 0.56, imports: 0.44, exports: 0.5 },
   },
   swapCost: 250, /** Plain goods for better ones. */ swaps: [{ give: 'weed', n: 40, get: 'jars', m: 44 }, { give: 'hooch', n: 40, get: 'topshelf', m: 40 }, { give: 'bootlegs', n: 60, get: 'knockoffs', m: 44 }, { give: 'parts', n: 36, get: 'burners', m: 18 }] as { give: Item; n: number; get: Item; m: number }[],
-  /** Kinds asked for each day, dollars' worth of each at city prices, and what they pay. */ exports: { goods: ['weed', 'edibles', 'jars', 'vapes', 'hooch', 'topshelf', 'bootlegs', 'knockoffs', 'carparts', 'ids'] as Item[], kinds: 4, worth: 600, pays: 1.12 },
+  /** Kinds asked for each day, dollars' worth of each at city prices, and what they pay. */ exports: { goods: ['weed', 'edibles', 'jars', 'vapes', 'hooch', 'topshelf', 'bootlegs', 'knockoffs', 'carparts', 'ids'] as Item[], kinds: 4, worth: 600, pays: 1.25 },
   /** What the patrol wants, real seconds before it is back, seconds each locker takes, rounds in a box, rounds in the gun, handguns in a case, and heat for each gun. */
   armory: { cost: 500, time: 45, each: 7, rounds: 24, loaded: 12, guns: 5, heat: 6 },
 };

@@ -6,6 +6,7 @@ import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
 import { needsPlay } from './needs';
+import { smugglingPlay } from './smuggling';
 import { streetPlay } from './street';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
@@ -23,4 +24,4 @@ export interface Play {
   /** The player has just been arrested or knocked out, and is home again. */
   home?(g: Game): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay];
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay, smugglingPlay];

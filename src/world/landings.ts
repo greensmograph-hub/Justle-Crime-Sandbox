@@ -25,8 +25,10 @@ export function stationOf(city: City): Station {
   /** p runs across the line from its centre, on the side the stairs are, and q along it from the middle of the station. */
   const at = (p: number, q: number, y: number, dp: number, dq: number): Place => (z ? { x: r.at + p, y, z: r.station + q, yaw: facing(dp, dq) } : { x: r.station + q, y, z: r.at + p, yaw: facing(dq, dp) });
   const a = at(PLATFORM_IN, -PLATFORM / 2, 0, 0, 1), b = at(PLATFORM_OUT, PLATFORM / 2, 0, 0, 1);
+  // Clear of the columns that hold up the track, and of whatever else stands on the pavement.
+  const free = (list: Place[]) => list.find(q => !city.props.some(o => Math.abs(o.x - q.x) < 0.9 && Math.abs(o.z - q.z) < 0.9)) ?? list[0], ps = [1.25, 1.6, 1], g = gate - r.station;
   s = {
-    contact: at(ROAD_HALF + 1.9, gate - r.station - 1.3, CURB, 1, 0), foot: at(ROAD_HALF + 0.7, gate - r.station, CURB, 0, 1), top: at(4.1, 4, PLATFORM_Y, -1, 0.6), y: PLATFORM_Y,
+    contact: free([-2.6, -3.4, -4.2, -5].map(q => at(ROAD_HALF + 1.7, g + q, CURB, 1, 0))), foot: free([-1, -1.3, -1.6].flatMap(q => ps.map(p => at(ROAD_HALF + p, g + q, CURB, 0, 1)))), top: at(4.1, 4, PLATFORM_Y, -1, 0.6), y: PLATFORM_Y,
     slots: [0, 1, 2, 3, 4, 5, 6, 7].map(i => at(i % 2 ? 4.9 : 4, 7.4 + (i >> 1) * 1.1, PLATFORM_Y, 0, 1)),
     lockers: [0, 1, 2, 3, 4].map(i => at(PLATFORM_OUT - 0.15 - LOCKERS.deep, LOCKERS.q + ((i + 0.5) * LOCKERS.long) / 5, PLATFORM_Y, 1, 0)),
     zone: { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) },
