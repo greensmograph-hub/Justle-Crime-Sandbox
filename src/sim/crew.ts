@@ -67,7 +67,11 @@ const keep = (sim: Sim, p: Person): Member => (mine(sim).members[p.id] ??= fresh
 export const inJail = (sim: Sim, p: Person) => memberOf(sim, p).jail > 0;
 export const isHurt = (sim: Sim, p: Person) => memberOf(sim, p).health < CREW.fit;
 /** In jail or too badly hurt to work. */
-export const away = (sim: Sim, p: Person) => inJail(sim, p) || isHurt(sim, p);
+export const laidUp = (sim: Sim, p: Person): boolean => inJail(sim, p) || isHurt(sim, p);
+/** A captain out running a scheme, which takes all their time. See schemes.ts. */
+export const scheming = (sim: Sim, p: Person): boolean => sim.state.x.schemes.run?.who === p.id;
+/** Not there to be counted on: laid up, or busy with a scheme. */
+export const away = (sim: Sim, p: Person): boolean => laidUp(sim, p) || scheming(sim, p);
 /** A captain of this kind who is free and on their feet. */
 export const captainFor = (sim: Sim, post: Post): Person | undefined => {
   const { members } = mine(sim); for (const id in members) if (members[id].captain === post) { const p = sim.state.people[id]; if (p.crew && !away(sim, p)) return p; }
@@ -76,7 +80,7 @@ export const captainFor = (sim: Sim, post: Post): Person | undefined => {
 /** A few words on how somebody is, or an empty string when there is nothing to say. */
 export function plight(sim: Sim, p: Person): string {
   const m = memberOf(sim, p); if (m.jail) return `in jail for ${Math.max(1, Math.ceil(m.jail - sim.now()))}h`;
-  return m.health < CREW.fit ? `badly hurt, back in ${hoursToFit(m)}h` : '';
+  return m.health < CREW.fit ? `badly hurt, back in ${hoursToFit(m)}h` : scheming(sim, p) ? 'busy with a scheme' : '';
 }
 export const hoursToFit = (m: Readonly<Member>) => Math.max(1, Math.ceil((CREW.fit - m.health) / (m.doctor ? CREW.care : CREW.heal)));
 
@@ -201,12 +205,12 @@ export const crew = {
   },
   shift: away,
   // Every captain can look after one more.
-  crewRoom: sim => sim.crew().filter(p => memberOf(sim, p).captain && !away(sim, p)).length,
+  crewRoom: sim => sim.crew().filter(p => memberOf(sim, p).captain && !laidUp(sim, p)).length,
   bend(sim, what, p) {
     let n = 1; const { members } = mine(sim);
     if (p?.crew) {
       const m = memberOf(sim, p); for (const k in m.skills) n *= (SKILLS[k as Skill].bend[what] ?? 1) ** m.skills[k as Skill]!;
-      if (what === 'wage') n *= (1 + CREW.raise * (m.level - 1)) * (m.captain ? 1 + CREW.rank : 1) * (away(sim, p) ? CREW.away : 1);
+      if (what === 'wage') n *= (1 + CREW.raise * (m.level - 1)) * (m.captain ? 1 + CREW.rank : 1) * (laidUp(sim, p) ? CREW.away : 1);
       // Somebody left in a cell has time to think about a deal.
       if (what === 'rat' && m.jail) n *= 1.6;
     }
