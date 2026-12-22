@@ -1,5 +1,5 @@
 import { clamp } from '../core/rng';
-import { planOf } from '../world/interior';
+import { planOf, unitOf } from '../world/interior';
 import { lotOf } from '../world/city';
 import type { BizKind } from '../world/city';
 import type { Feature } from './features';
@@ -76,6 +76,8 @@ const mine = (sim: Sim): Street => sim.state.x.street;
 
 /** Where somebody lives: one of the homes in their building, or nothing if it has none. */
 export function homeOf(sim: Sim, p: Person): number | undefined {
+  // Gang members carry the key to their safehouse.
+  if (p.job === 'gang') return unitOf(sim.city, p.lot) ? p.lot : undefined;
   const units = [...planOf(sim.city, lotOf(p.lot)).units.values()].filter(u => ['flat', 'studio', 'loft', 'penthouse'].includes(u.kind));
   return units.length ? (units.find(u => u.place === p.lot) ?? units[p.id % units.length]).place : undefined;
 }

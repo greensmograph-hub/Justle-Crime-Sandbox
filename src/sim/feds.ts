@@ -87,7 +87,7 @@ function review(sim: Sim) {
   if (stage) { const by = [...places].sort((a, b) => running(sim, b.lot) - running(sim, a.lot)); f.watch = by.length ? (rng.chance(0.7) ? by[0] : rng.pick(by)).lot : -1; } else f.watch = -1;
   if (stage >= 2 && f.rat < 0 && rng.chance(0.3)) {
     // Whoever has the least reason to stay quiet, crew first.
-    const near = s.people.filter(p => p.crew || (p.met && p.rel < 12 && p.memory.length > 0)); near.sort((a, b) => a.rel - (a.crew ? 14 : 0) - (b.rel - (b.crew ? 14 : 0)));
+    const near = s.people.filter(p => p.crew || (p.met && p.job !== 'gang' && p.rel < 12 && p.memory.length > 0)); near.sort((a, b) => a.rel - (a.crew ? 14 : 0) - (b.rel - (b.crew ? 14 : 0)));
     if (near.length) { f.rat = near[Math.min(near.length - 1, rng.int(0, 2))].id; f.hint = false; }
   } else if (f.rat >= 0 && !f.hint && rng.chance(0.5)) { f.hint = true; const p = s.people[f.rat]; sim.say(`Somebody close to you is talking to the agents. ${clue(sim, p)}`, 'bad'); }
   if (f.rat >= 0 && stage < 1) f.rat = -1;

@@ -237,7 +237,7 @@ function dailyGambling(sim: Sim, rng: Rng) {
 /** Somebody from the neighbourhood starts coming every night. */
 function join(sim: Sim, rng: Rng, lot: number) {
   const G = sim.state.x.gambling, a = lotPoint(sim.city.lots[lotOf(lot)], 0), known = new Set(G.regulars.map(r => r.who));
-  const near = sim.state.people.filter(p => { if (p.crew || known.has(p.id) || G.barred[p.id] || p.rel < -15) return false; const b = lotPoint(sim.city.lots[lotOf(p.lot)], 0), shop = p.job === 'owner' ? sim.bizAt(p.lot) : null; return dist2(a.x, a.z, b.x, b.z) < 160 ** 2 && (!shop || (shop.faction === -1 && shop.status === 'free' && sim.kind(shop) !== 'bank')); });
+  const near = sim.state.people.filter(p => { if (p.crew || p.job === 'gang' || known.has(p.id) || G.barred[p.id] || p.rel < -15) return false; const b = lotPoint(sim.city.lots[lotOf(p.lot)], 0), shop = p.job === 'owner' ? sim.bizAt(p.lot) : null; return dist2(a.x, a.z, b.x, b.z) < 160 ** 2 && (!shop || (shop.faction === -1 && shop.status === 'free' && sim.kind(shop) !== 'bank')); });
   if (!near.length) return;
   const p = rng.weighted(near.map(q => [q, q.job === 'owner' ? 2 : 1] as [Person, number])); p.met = true;
   G.regulars.push({ who: p.id, den: lot, trait: rng.weighted(TRAIT_ODDS), debt: 0, tier: 0, up: 0, purse: 0, here: false, nights: 0, stuck: -1, leaned: false, promise: null });

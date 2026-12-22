@@ -7,7 +7,7 @@ const SKIN = [[0xe8bd9c, 0xdfae8a, 0xd29c77, 0xc68c66], [0x8a5c40, 0x74492f, 0x5
 const DARK = [0x17130f, 0x1f1712, 0x2a1c13], HAIR = [...DARK, 0x3c2718, 0x5a3c22, 0x8a6638, 0x6e2f1a], LIPS = [0xa83a44, 0x8c2f3c, 0xc05a5e];
 const MUTED = [0x7d2b28, 0x2c425f, 0x3b5238, 0xa48c52, 0x54555c, 0xc9c5b8, 0x5c3850, 0x26262b, 0xb0663a, 0x7f94a4, 0xe4e0d6], DENIM = [0x2c3a55, 0x3c4f6e, 0x1f2430, 0x56687f, 0x232326], CLOTH = [0x33312d, 0x24262c, 0x5e574a, 0x3e4438, 0x4a4038], SHOES = [0xe2ded6, 0x1c1b1d, 0x5a3a24, 0x8a2a26, 0x2f3a52, 0xb09468];
 /** Gang colours: jacket, then trim. */
-const GANG = [[0x3a4a5c, 0x26262b], [0x7a1f3a, 0x1c1b1d], [0x1f6a5a, 0xc9c5b8]];
+const GANG = [[0x3a4a5c, 0x26262b], [0x7a1f3a, 0x1c1b1d], [0x1f6a5a, 0xc9c5b8], [0x6f7f22, 0x26262b], [0x8a6440, 0xe4e0d6]];
 
 export function lookFor({ seed, kind, role = '', gang = 0, first }: Who): Look {
   let s = (Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9) >>> 0;
@@ -30,6 +30,7 @@ export function lookFor({ seed, kind, role = '', gang = 0, first }: Who): Look {
   const suit = () => { top = 'suit'; topColor = pick([0x24262c, 0x2c3446, 0x3c3a38, 0x4a463e]); under = pick([0xe8e6e0, 0xc4d0dc]); bottom = female && chance(0.4) ? 'skirt' : 'slacks'; bottomColor = topColor; shoes = 0x1c1816; hat = 'none'; shades = shades === 1 ? 2 : shades; };
   if (kind === 'cop' && role === 'agent') { suit(); topColor = bottomColor = 0x1e222a; under = 0xe8e6e0; bottom = 'slacks'; shades = 1; beard = 0; hairKind = female ? 'bun' : 'buzz'; }
   else if (kind === 'cop') { top = 'uniform'; topColor = 0x2a3d63; under = 0x14161c; bottom = 'slacks'; bottomColor = 0x171d2e; shoes = 0x121214; hat = 'police'; hatColor = 0x141b2e; shades = chance(0.35) ? 1 : 0; beard = Math.min(beard, 0.25); if (female) hairKind = 'bun'; else hairKind = 'buzz'; }
+  else if (rough && role === 'boss') { suit(); const [c] = GANG[gang] ?? GANG[0]; top = 'suit'; topColor = bottomColor = pick([0x1a1a1e, 0x24262c, 0x33302c]); under = c; bottom = 'slacks'; shades = chance(0.5) ? 1 : 2; }
   else if (rough) { const [c, t] = GANG[gang] ?? GANG[0]; top = pick<Top>(['track', 'puffer', 'hoodie', 'jacket']); topColor = c; under = pick([0xe4e0d6, 0x1c1b1d]); bottom = pick<Bottom>(['baggy', 'baggy', 'jeans']); bottomColor = pick([0x1f2430, 0x232326, 0x33312d]); hat = pick<Hat>(['cap', 'beanie', 'bandana', 'none']); hatColor = hat === 'bandana' ? c : t; shades = chance(0.25) ? 1 : 0; }
   else if (kind === 'clerk') { top = pick<Top>(['apron', 'shirt', 'apron', 'tee']); under = pick([0x2f4a3c, 0x6e2c2a, 0x2c3446, 0x8a7a5a]); bottom = 'jeans'; bottomColor = pick(DENIM); hat = 'none'; }
   else if (role === 'worker') { const q = r(); if (q < 0.4) suit(); else if (q < 0.8) { top = 'shirt'; topColor = pick([0xe4e0d6, 0xb8c8d8, 0xd8c8b0, 0xc4b4c8]); bottom = 'slacks'; } else { top = 'vest'; topColor = 0xd8772a; under = 0x54555c; hat = 'cap'; hatColor = 0xd8a82a; } }
