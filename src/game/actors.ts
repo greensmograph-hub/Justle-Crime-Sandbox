@@ -9,7 +9,7 @@ import type { Thing } from '../sim/street';
 import { Paths } from './paths';
 import type { Box } from './physics';
 import type { Game } from './game';
-import { fallen, isAgent } from './feds';
+import { fallen } from './feds';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { levelAt, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
@@ -27,6 +27,7 @@ export interface Actor extends Body {
   /** On a flight of stairs: the way up or down it, how far along they are, and the floor it ends on. */ stairs: { path: Spot3[]; i: number; end: number | null } | null;
   /** Where this officer is looking for the player, and for how much longer. */ hunt: (Spot3 & { t: number }) | null; /** An officer on the way back to the beat. */ back: boolean;
   /** Whether they can see the player, and when they look again. */ sees: boolean; glimpse: number; /** Seconds of getting nowhere, and of beating on a locked door. */ still: number; bash: number; last: { x: number; z: number } | null;
+  /** What to call somebody who isn't one of the city's people, as in "Talk to ...", and what using them does instead of talking. */ title?: string; use?: () => void;
   /** What is in their pockets, once anybody has felt inside. */ purse?: Thing[]; /** Seconds an ordinary person keeps fighting back. */ temper?: number; /** Seconds of standing still on the way somewhere. */ halt?: number;
   /** What a gang member fights with. */ arms?: WeaponId; /** Brought in by a feature, which also takes them away. */ kept?: string; /** Somebody has been through their pockets. */ searched?: boolean;
 }
@@ -162,7 +163,7 @@ export class Crowd {
         const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w));
       });
     }
-    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !isAgent(a)).length;
+    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
     for (let i = civs; i < (night ? 12 : 28) && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }

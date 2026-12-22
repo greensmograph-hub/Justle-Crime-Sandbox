@@ -2,6 +2,8 @@ import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
 import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import type { Feature } from './features';
+import { law } from './laws';
+import { paidOff } from './precinct';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
 /**
@@ -84,7 +86,7 @@ export function pull(sim: Sim, lot: number) {
   // Houses close together split the same players.
   const rivals = denLots(sim).filter(l => { const b = lotPoint(sim.city.lots[lotOf(l)], 0); return l !== lot && dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2; }).length;
   const rough = inRoom(sim, lot).filter(r => r.trait === 'rough').length;
-  return Math.max(0, around(sim.city, lot) * GAMBLING.draw * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + denAt(sim, lot).name / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
+  return Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + denAt(sim, lot).name / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
 }
 
 // ---------- money in and out ----------
@@ -245,7 +247,7 @@ function join(sim: Sim, rng: Rng, lot: number) {
 }
 
 // ---------- police ----------
-export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
+export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (law(sim).gaming || paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
 function raids(sim: Sim, rng: Rng, lot: number, d: Den) {
   const G = sim.state.x.gambling, b = sim.bizAt(lot)!; if (G.raid || !d.open || d.shutUntil > sim.now() || !Object.keys(d.tonight).length || !rng.chance(raidRisk(sim, lot))) return;
   G.raid = { lot, eta: GAMBLING.warning };
