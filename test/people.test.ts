@@ -6,7 +6,7 @@ import { lookFor } from '../src/render/peopleLooks';
 import { length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
 
-const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0, hurt: 0, seed: 0 });
+const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0, hurt: 0, seed: 0, sit: 0, seat: 0, busy: 0 });
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {
@@ -36,6 +36,19 @@ describe('people', () => {
       solve(pose(c, (i / 12) * length(c)), points, tall, 0, 0, 0, 0, m, 0); expect(m.every(Number.isFinite)).toBe(true); if (c === 'fall') continue;
       const foot = Math.min(at(bone('toeL'), 1), at(bone('toeR'), 1), at(bone('footL'), 1), at(bone('footR'), 1)); expect(foot, `${c} foot`).toBeGreaterThan(0); expect(foot, `${c} foot`).toBeLessThan(c === 'run' ? 0.35 : 0.12);
       expect(at(bone('head'), 1), `${c} head`).toBeGreaterThan(1.1);
+    }
+  });
+  it('sit on the seat they are given, and lie with their arms on the floor', () => {
+    const v = new Float32Array(VERTS * 4), m = new Float32Array(BONES * 12);
+    for (const seed of [3, 11, 19, 42]) {
+      const { points, tall } = dress(lookFor({ seed, kind: 'civ' }), v), y = (n: string) => { const b = bone(n); return m[b * 12 + 4] * points[b * 3] + m[b * 12 + 5] * points[b * 3 + 1] + m[b * 12 + 6] * points[b * 3 + 2] + m[b * 12 + 7]; };
+      for (const seat of [0.4, 0.45, 0.5, 0.7]) {
+        solve({ ...pose('idle', 1), sit: 1, seat }, points, tall, 0, 0, 0, 0, m, 0);
+        expect(y('hips') - seat, `hips over a ${seat} m seat`).toBeGreaterThan(0.06); expect(y('hips') - seat).toBeLessThan(0.16);
+        for (const f of ['footL', 'footR']) { expect(y(f), `${f} at ${seat} m`).toBeGreaterThan(0); expect(y(f)).toBeLessThan(seat > 0.6 ? 0.4 : 0.16); }
+      }
+      const down = pose('fall', length('fall')); down.a.once = down.b.once = true; down.mix = 1; solve(down, points, tall, 0, 0, 0, 0, m, 0);
+      for (const h of ['handL', 'handR']) { expect(y(h), `${h} of ${seed}`).toBeLessThan(0.16); expect(y(h), `${h} of ${seed}`).toBeGreaterThan(0); }
     }
   });
   it('animate a full crowd quickly', () => {

@@ -4,7 +4,7 @@ import type { lotFrame } from '../world/city';
 import { clearance, hits, type Level, type Opening, type Plan, type Rect, type Room } from '../world/interior';
 
 export type Side = 'front' | 'back' | 'left' | 'right';
-export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number }
+export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number; /** Height of the seat under them, when they are sitting. */ seat?: number }
 export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer';
 export type BoxSink = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => void;
 
@@ -17,6 +17,8 @@ export interface Spot {
   face(x0: number, y0: number, x1: number, y1: number, z: number, p: Paint): void;
   /** Somebody standing or working here, facing into the room (or toward the wall). */
   person(x: number, z: number, role: Role, toWall?: boolean): void;
+  /** Somebody sitting here on a seat of this height, facing along (dx, dz) in the spot's own frame. */
+  sitter(x: number, z: number, role: Role, dx: number, dz: number, seat: number): void;
 }
 
 /**
@@ -109,7 +111,7 @@ export class Kit {
     const { f, room: r } = this, [x, z] = f.at(r.u0 + u - w / 2, r.v0 + v + d / 2);
     this.m.quad([x, this.level.y + this.ceil - 0.03, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
   }
-  person(u: number, v: number, role: Role, fu = 0, fv = -1) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv }); }
+  person(u: number, v: number, role: Role, fu = 0, fv = -1, seat?: number) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv, seat }); }
 
   private glazed(s: Side, a: number, w: number) { const at = this.room.u0 + a; return (s === 'front' || s === 'back') && this.windows.some(p => p.v0 === (s === 'front' ? 0 : 1) && at < p.u1 && at + w > p.u0); }
   private strip(s: Side, a0: number, b0: number, a1: number, b1: number): Rect {
@@ -129,6 +131,7 @@ export class Kit {
         this.m.quad([ax, level.y + y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], p.scale ? len / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95);
       },
       person: (x, z, role, toWall = false) => { const r = this.strip(s, a + x, b + z, a + x, b + z), k = toWall ? -1 : 1, [fu, fv] = { front: [0, k], back: [0, -k], left: [k, 0], right: [-k, 0] }[s]; this.person(r.u0, r.v0, role, fu, fv); },
+      sitter: (x, z, role, dx, dz, seat) => { const p = this.strip(s, a + x, b + z, a + x, b + z), q = this.strip(s, a + x + dx, b + z + dz, a + x + dx, b + z + dz); this.person(p.u0, p.v0, role, q.u0 - p.u0, q.v0 - p.v0, seat); },
     };
   }
 }

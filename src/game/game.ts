@@ -279,7 +279,7 @@ export class Game {
     const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id)), folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id));
     spots.forEach((s, i) => {
       const [x, z] = f.at(s.u, s.v), who = folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = this.crowd.make('resident', x, z, who, lot);
-      a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw;
+      a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
       a.place = this.interiors.room(lot, x, s.y, z)?.room.place ?? -1;
     });
   }

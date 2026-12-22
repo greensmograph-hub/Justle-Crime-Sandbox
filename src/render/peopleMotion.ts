@@ -9,6 +9,7 @@ const DRIVEN = HEAD.driven as readonly number[], PARENT = HEAD.parent as readonl
 export const length = (c: Clip) => CLIPS[c].n / CLIPS[c].fps, travel = (c: Clip) => CLIPS[c].travel;
 
 const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const [THIGHL, SHINL, THIGHR, SHINR] = ['thighL', 'shinL', 'thighR', 'shinR'].map(bone);
 const [HIPS, CHEST, NECK, HEADB, ARML, FOREL, HANDL, FINGL, ARMR, FORER, HANDR, FINGR, FOOTL, TOEL, FOOTR, TOER] = ['hips', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'fingL', 'armR', 'foreR', 'handR', 'fingR', 'footL', 'toeL', 'footR', 'toeR'].map(bone);
 const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [point('finger5-1.L____head'), point('finger5-1.R____head')];
 
@@ -17,6 +18,7 @@ export interface Doing { clip: Clip; t: number; once?: boolean }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number;
 }
 const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4);
 
@@ -44,8 +46,21 @@ function point_(b: number, J: Float32Array, next: number, tx: number, ty: number
   let dx = J[next * 3] - J[b * 3], dy = J[next * 3 + 1] - J[b * 3 + 1], dz = J[next * 3 + 2] - J[b * 3 + 2]; const l = Math.hypot(dx, dy, dz) || 1, m = Math.hypot(tx, ty, tz) || 1; dx /= l; dy /= l; dz /= l; tx /= m; ty /= m; tz /= m;
   D[0] = dy * tz - dz * ty; D[1] = dz * tx - dx * tz; D[2] = dx * ty - dy * tx; D[3] = 1 + dx * tx + dy * ty + dz * tz; norm(D, 0); blend(b, w);
 }
+/** Which way along the floor a limb points now. One that points straight up falls away from the body. */
+function heading(b: number, J: Float32Array, next: number): [number, number] {
+  const i = b * 4, vx = J[next * 3] - J[b * 3], vy = J[next * 3 + 1] - J[b * 3 + 1], vz = J[next * 3 + 2] - J[b * 3 + 2], x = G[i], y = G[i + 1], z = G[i + 2], w = G[i + 3], tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
+  const dx = vx + w * tx + y * tz - z * ty + Math.sign(J[next * 3]) * 0.08, dz = vz + w * tz + x * ty - y * tx, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l];
+}
 function blend(b: number, w: number) { const i = b * 4, s = G[i] * D[0] + G[i + 1] * D[1] + G[i + 2] * D[2] + G[i + 3] * D[3] < 0 ? -w : w; for (let k = 0; k < 4; k++) G[i + k] = G[i + k] * (1 - w) + D[k] * s; norm(G, i); }
 
+/** Where every joint ends up, from the turns in `G`. */
+function joints(J: Float32Array, legs: number) {
+  P[0] = J[0] + hip[0] * legs; P[1] = J[1] + hip[1] * legs; P[2] = J[2] + hip[2] * legs;
+  for (let b = 1; b < BONES; b++) {
+    const q = PARENT[b], i = q * 4, vx = J[b * 3] - J[q * 3], vy = J[b * 3 + 1] - J[q * 3 + 1], vz = J[b * 3 + 2] - J[q * 3 + 2], qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
+    P[b * 3] = P[q * 3] + vx + w * tx + qy * tz - qz * ty; P[b * 3 + 1] = P[q * 3 + 1] + vy + w * ty + qz * tx - qx * tz; P[b * 3 + 2] = P[q * 3 + 2] + vz + w * tz + qx * ty - qy * tx;
+  }
+}
 const PHONE = CLIPS.phone, ARM_R = [bone('clavR'), ARMR, FORER, HANDR, NECK, HEADB];
 /**
  * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
@@ -74,19 +89,33 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     // Roll the gun hand so the thumb is on top.
     for (const [b, r] of [[HANDR, -1], [HANDL, 1]] as const) { const o = b * 4; mul(D, 0, turn(0, 0, -1, r * 0.9 * w), 0, G, o); G.set(D, o); mul(G, (b + 1) * 4, G, o, L, (b + 1) * 4); }
   }
-  // Joints follow their parents, then the lowest foot is put on the floor.
-  const legs = J[HIPS * 3 + 1] / 0.884; P[0] = J[0] + hip[0] * legs; P[1] = J[1] + hip[1] * legs; P[2] = J[2] + hip[2] * legs;
-  for (let b = 1; b < BONES; b++) {
-    const q = PARENT[b], i = q * 4, vx = J[b * 3] - J[q * 3], vy = J[b * 3 + 1] - J[q * 3 + 1], vz = J[b * 3 + 2] - J[q * 3 + 2], qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
-    P[b * 3] = P[q * 3] + vx + w * tx + qy * tz - qz * ty; P[b * 3 + 1] = P[q * 3 + 1] + vy + w * ty + qz * tx - qx * tz; P[b * 3 + 2] = P[q * 3 + 2] + vz + w * tz + qx * ty - qy * tx;
+  const legs = J[HIPS * 3 + 1] / 0.884, falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, seatY = p.seat / tall + 0.105;
+  if (p.sit > 0.01) {
+    const w = p.sit, knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = p.busy > 0 && p.busy < 1 ? w * p.busy : w, reach = p.busy === 1 ? 0.02 : -0.42;
+    for (const [thigh, shin, foot, toe, arm, fore, hand, fing, s] of [[THIGHL, SHINL, FOOTL, TOEL, ARML, FOREL, HANDL, FINGL, -1], [THIGHR, SHINR, FOOTR, TOER, ARMR, FORER, HANDR, FINGR, 1]] as const) {
+      point_(thigh, J, shin, s * (0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
+      for (const b of [foot, toe]) { D.fill(0); D[3] = 1; blend(b, w); }
+      const a = s > 0 ? hands * (1 - p.phone) : hands; if (a < 0.01) continue;
+      point_(arm, J, fore, s * 0.16, -1, p.busy === 1 ? -0.42 : -0.3, a); point_(fore, J, hand, s * -0.28, reach, -1, a);
+      mul(D, 0, G, fore * 4, L, hand * 4); norm(D, 0); D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, a); mul(G, fing * 4, G, hand * 4, L, fing * 4);
+    }
   }
+  const limp = falling * Math.max(0, Math.min(1, ((p.b.clip === 'fall' ? p.b.t : p.a.t) / length('fall') - 0.45) / 0.45));
+  if (limp > 0.01) joints(J, legs);
+  if (limp > 0.01) for (const [arm, fore, hand, fing] of [[ARML, FOREL, HANDL, FINGL], [ARMR, FORER, HANDR, FINGR]]) { // arms drop to the floor beside them
+    const [ux, uz] = heading(arm, J, fore), [vx, vz] = heading(fore, J, hand), gx = vx + ux * 0.6, gz = vz + uz * 0.6, sink = Math.min(0.9, Math.max(0, (P[arm * 3 + 1] - 0.05) / 0.5)), slope = -sink / Math.sqrt(1 - sink * sink);
+    point_(arm, J, fore, ux, slope, uz, limp); point_(fore, J, hand, gx, slope * (Math.hypot(gx, gz) || 1), gz, limp);
+    G.copyWithin(hand * 4, fore * 4, fore * 4 + 4); mul(G, fing * 4, G, hand * 4, L, fing * 4);
+  }
+  // Joints follow their parents, then the lowest foot is put on the floor.
+  joints(J, legs);
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
-  const falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03;
+  const running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03, rise = p.sit > 0.01 ? lift + (seatY - P[1] - lift) * p.sit : lift;
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
   for (let b = 0; b < BONES; b++) {
     const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
     const m0 = 1 - 2 * (qy * qy + qz * qz), m1 = 2 * (qx * qy - qz * w), m2 = 2 * (qx * qz + qy * w), m3 = 2 * (qx * qy + qz * w), m4 = 1 - 2 * (qx * qx + qz * qz), m5 = 2 * (qy * qz - qx * w), m6 = 2 * (qx * qz - qy * w), m7 = 2 * (qy * qz + qx * w), m8 = 1 - 2 * (qx * qx + qy * qy);
-    const tx = P[b * 3] - (m0 * jx + m1 * jy + m2 * jz), ty = P[b * 3 + 1] + lift - (m3 * jx + m4 * jy + m5 * jz), tz = P[b * 3 + 2] - (m6 * jx + m7 * jy + m8 * jz);
+    const tx = P[b * 3] - (m0 * jx + m1 * jy + m2 * jz), ty = P[b * 3 + 1] + rise - (m3 * jx + m4 * jy + m5 * jz), tz = P[b * 3 + 2] - (m6 * jx + m7 * jy + m8 * jz);
     out[o] = k * (c * m0 + s * m6); out[o + 1] = k * (c * m1 + s * m7); out[o + 2] = k * (c * m2 + s * m8); out[o + 3] = x + k * (c * tx + s * tz);
     out[o + 4] = k * m3; out[o + 5] = k * m4; out[o + 6] = k * m5; out[o + 7] = y + k * ty;
     out[o + 8] = k * (c * m6 - s * m0); out[o + 9] = k * (c * m7 - s * m1); out[o + 10] = k * (c * m8 - s * m2); out[o + 11] = z + k * (c * tz - s * tx);

@@ -137,13 +137,15 @@ class Home {
   /** Pictures, one to a wall so that they never overlap. */
   art(n: number) { const { k } = this, sides = k.rng.shuffle<Side>(['left', 'right', 'back']); for (let i = 0; i < Math.min(n, 3) && this.can(2); i++) { const w = k.rng.range(0.45, this.look.life === 'rich' ? 1.5 : 0.8), h = Math.min(1, w * k.rng.range(0.8, 1.35)); k.hang(w, 1.62 - h / 2, 1.62 + h / 2, k.paint('art', k.rng.pick(BRIGHT)), [sides[i]]); } }
   /** Somebody who lives here, when this is the room they are in. */
-  resident(where: Look['at']) { const { k } = this; if (this.look.at === where) k.middle(0.5, 0.5, 0.15)?.person(0.25, 0.25, 'resident'); }
+  /** Puts whoever is home on the sofa if there is one, so set it before calling `resident`. */
+  sofa: (() => void) | null = null;
+  resident(where: Look['at']) { const { k } = this; if (this.look.at === where && this.sofa) this.sofa(); else if (this.look.at === where) k.middle(0.5, 0.5, 0.15)?.person(0.25, 0.25, 'resident'); }
 }
 
 // Furniture. Each piece is drawn into a spot, with z running out from the wall. Only the bulk of a piece is solid.
 /** A sofa. `turned` puts its back to the room, so that it faces the wall. */
 const sofa = (h: Home, s: Spot, x: number, z: number, w: number, turned = false) => {
-  const p = h.cloth, back = turned ? z + 0.6 : z; s.box(x, 0, z, x + w, 0.42, z + 0.85, p); s.box(x, 0.42, back, x + w, 0.82, back + 0.25, p, p, false);
+  const p = h.cloth, back = turned ? z + 0.6 : z; h.sofa ??= () => s.sitter(x + w * 0.62, turned ? z + 0.36 : z + 0.48, 'resident', 0, turned ? -1 : 1, 0.42); s.box(x, 0, z, x + w, 0.42, z + 0.85, p); s.box(x, 0.42, back, x + w, 0.82, back + 0.25, p, p, false);
   for (const a of [x, x + w - 0.16]) s.box(a, 0.42, z, a + 0.16, 0.6, z + 0.85, p, p, false);
   if (h.can(12)) { const c = x + 0.2 + h.k.rng.next() * (w - 0.8); s.box(c, 0.42, turned ? z + 0.48 : z + 0.25, c + 0.38, 0.72, turned ? z + 0.6 : z + 0.37, h.k.paint('cloth', h.look.print), undefined, false); }
 };

@@ -2,7 +2,7 @@ import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
 import { BAR } from './nightlife';
-import { arcade, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
+import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
 import { COUNTER, plan, shopLook, type Floor } from './shopfront';
 import { TRADES } from './trades';
 
@@ -65,10 +65,10 @@ const print: Decorator = k => {
 };
 const diner: Decorator = k => {
   const f = plan(k), { s } = f, end = f.all.v1; for (let u = k.w / 4; u < k.w; u += k.w / 2) k.lamp(u, k.d * 0.35, 0.6, 0.6, 0xffe8c0);
-  let people = 0; const sit = (c: Spot) => { if (people < 5 && k.rng.chance(0.45)) { people++; c.person(c.w / 2, c.d + 0.25, 'guest', true); } };
-  if (s.v !== 1) for (const side of ['left', 'right'] as const) { let v = 1; for (; v + 1.7 <= end + 0.001; v += 1.75) { const c = put(k, side, side === 'left' ? 0 : k.w - 1.3, v, 1.7, 1.3); if (c) { booth(k, c, s.pad); sit(c); c.face(0.4, 1.4, 1.3, 2.05, 0.04, k.paint('poster', k.rng.pick([0xf0a070, 0x90d0d0, 0xf0d890]))); } } }
+  let people = 0; const sit = (c: Spot, at: typeof atBooth) => { if (people < 5 && k.rng.chance(0.45)) at(c, 'guest', people++); };
+  if (s.v !== 1) for (const side of ['left', 'right'] as const) { let v = 1; for (; v + 1.7 <= end + 0.001; v += 1.75) { const c = put(k, side, side === 'left' ? 0 : k.w - 1.3, v, 1.7, 1.3); if (c) { booth(k, c, s.pad); sit(c, atBooth); c.face(0.4, 1.4, 1.3, 2.05, 0.04, k.paint('poster', k.rng.pick([0xf0a070, 0x90d0d0, 0xf0d890]))); } } }
   const z = { ...f.all, u0: s.v === 1 ? 0.3 : 1.7, u1: k.w - (s.v === 1 ? 0.3 : 1.7), v1: end };
-  halves(f, (h, i) => rows(k, { ...z, u0: i ? h.u0 : z.u0, u1: i ? z.u1 : h.u1 }, 'back', 1.7, 0.8, 0.5, 0.6, c => { table(k, c, s.pad, s.v === 1 ? 0xd0a080 : 0xf0ece0); sit(c); }, 4));
+  halves(f, (h, i) => rows(k, { ...z, u0: i ? h.u0 : z.u0, u1: i ? z.u1 : h.u1 }, 'back', 1.7, 0.8, 0.5, 0.6, c => { table(k, c, s.pad, s.v === 1 ? 0xd0a080 : 0xf0ece0); sit(c, atTable); }, 4));
   const j = put(k, 'left', 0, end - 0.3, 0.9, 0.6); if (j) jukebox(k, j);
   k.box(k.w * 0.6, 1.05, k.d - COUNTER + 0.12, k.w * 0.6 + 0.12, 1.25, k.d - COUNTER + 0.24, k.flat(0xc83828)); k.box(k.w * 0.6 + 0.16, 1.05, k.d - COUNTER + 0.12, k.w * 0.6 + 0.26, 1.24, k.d - COUNTER + 0.24, k.flat(0xe8b830));
   k.box(1.6, 0.9, k.d - 0.45, 2.3, 1.45, k.d - 0.08, k.flat(0xb8bcc0)); posters(k, 2); shopper(k, 2, 0.5);

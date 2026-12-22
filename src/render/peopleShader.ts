@@ -82,7 +82,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           }
           // ---------- clothes
           float neck = mix(Y.x + ax * (top == 1 ? 0.5 : 0.32), top == 1 ? 1.37 : 1.425, smoothstep(-0.075, 0.03, z));
-          float waist = Y.y > 0.5 || open ? 1.0 : 0.95; bool covered = limb ? arm < sleeve : (y >= waist && y < neck), leg = !limb && y < waist && y > S.a, tank = top == 1; if (tank && !limb && ax > 0.115 + (1.36 - y) * 0.25 && y > 1.2) covered = false;
+          float waist = Y.y > 0.5 ? 1.0 : front && open && ax < 0.034 + (1.04 - y) * 0.16 ? 1.0 : top == 10 && !(front && ax < 0.12) ? 0.95 : -Y.y + 0.03; bool covered = limb ? arm < sleeve : (y >= waist && y < neck), leg = !limb && y < waist && y > (skirt ? (bottom == 5 ? 0.58 : 0.54) : S.a), tank = top == 1; if (tank && !limb && ax > 0.115 + (1.36 - y) * 0.25 && y > 1.2) covered = false;
           float cut = 0.0; // distance from the nearest opening, for the shadow and seam there
           if (!limb && y < 0.093) { bool sole = y < 0.024; col = sole ? (dot(S.rgb, vec3(1.0)) > 2.0 ? vec3(0.72) : vec3(0.09)) : S.rgb; if (!sole && z < -0.10 && ax > 0.155 && ax < 0.203) col *= 0.82 + 0.18 * step(0.5, fract(z * 75.0)); spec = 0.12; isSkin = 0.0; ao = max(ao, 0.75); }
           else if (leg) {

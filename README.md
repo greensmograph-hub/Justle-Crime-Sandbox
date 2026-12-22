@@ -43,9 +43,10 @@ Everyone is a blend of measured human shapes (sex, age, build, ancestry and a do
 
 - `src/render/peopleLooks.ts` decides who somebody is and how they dress, from their number, job and gang. Change outfits here.
 - `src/render/peopleBody.ts` turns that into vertices once, when they come into view: body, clothes, hair, hat.
-- `src/render/peopleMotion.ts` plays clips, blends them, and adds looking, aiming, phone calls and flinching.
+- `src/render/peopleMotion.ts` plays clips, blends them, and adds looking, aiming, phone calls, flinching and sitting.
 - `src/render/peopleShader.ts` skins the bodies on the graphics card and paints skin, hair and clothes without textures, apart from one 128 pixel face map.
-- `src/render/people.ts` picks what each person's body is doing from how they move. The rest of the game only sets position, `mode`, `swing`, `down` and `armed`.
+- `src/render/people.ts` picks what each person's body is doing from how they move. The rest of the game only sets position, `mode`, `swing`, `down`, `armed` and `seat`.
+- Rooms seat people with `sitter` on a spot, giving the middle of the seat, which way it faces and its height. `atTable` and `atBooth` in `src/interiors/rooms/props.ts` do it for the shared furniture.
 
 Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
 

@@ -177,6 +177,7 @@ export class Crowd {
       if (a.mode !== 'walk') a.visit = null;
       const d2 = dist2(a.x, a.z, p.x, p.z), far = d2 > 50 * 50;
       if (a.mode !== 'fight') a.armed = false;
+      if (a.mode !== 'stand') a.seat = 0;
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
       let moved = false;
       if (a.mode === 'walk') {
@@ -188,7 +189,7 @@ export class Crowd {
       } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
         if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
-        else if (d2 < (a.nest ? 9 : 36) && Math.abs(a.y - p.y) < 1.5) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
+        else if (!a.seat && d2 < (a.nest ? 9 : 36) && Math.abs(a.y - p.y) < 1.5) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
         if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
         if (a.kind === 'cop' && g.wanted > 0) a.mode = 'fight';
       }

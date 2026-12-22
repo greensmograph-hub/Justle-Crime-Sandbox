@@ -1,6 +1,6 @@
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
-import { arcade, booth, jukebox, maybe, neon, plant, pool, posters, put, rows, scaled, table, telly, toilets, type Zone } from './props';
+import { arcade, atBooth, atTable, booth, jukebox, maybe, neon, plant, pool, posters, put, rows, scaled, table, telly, toilets, type Zone } from './props';
 import { plan } from './shopfront';
 
 /** Bars at street level and the clubs under them. */
@@ -15,8 +15,8 @@ const PADS = [0x8a2a48, 0x2f4a7a, 0x4a2f6a, 0x2f6a5a, 0x7a3a24];
 /** Street-level bars: a tavern with a pool table, a lounge of low booths, or a sports bar. */
 export const BAR: Decorator = k => {
   const f = plan(k), { s } = f, end = f.all.v1, deep = end - 1; for (let u = k.w / 4; u < k.w; u += k.w / 2) k.lamp(u, k.d * 0.35, 0.3, 0.3, 0xffc070);
-  let people = 0; const sit = (c: Spot, x = c.w / 2, z = c.d + 0.25) => { if (people < 6 && k.rng.chance(0.5)) { people++; c.person(x, z, 'guest', true); } };
-  const booths = (side: 'left' | 'right') => { for (let v = 1; v + 1.7 <= end + 0.001; v += 1.75) { const c = put(k, side, side === 'left' ? 0 : k.w - 1.2, v, 1.7, 1.2); if (c) { booth(k, c, s.pad, 0x6a4430); sit(c); } } };
+  let people = 0; const sit = (c: Spot, at: typeof atTable, high = false) => { if (people < 6 && k.rng.chance(0.5)) at(c, 'guest', people++, high); };
+  const booths = (side: 'left' | 'right') => { for (let v = 1; v + 1.7 <= end + 0.001; v += 1.75) { const c = put(k, side, side === 'left' ? 0 : k.w - 1.2, v, 1.7, 1.2); if (c) { booth(k, c, s.pad, 0x6a4430); sit(c, atBooth); } } };
   const z: Zone = { u0: 0.2, u1: k.w - 0.2, v0: 1, v1: end };
   if (s.v === 0) {
     const g = deep >= 2.2 && k.w > 7.6 ? put(k, 'back', 0.75, 1 + (deep - 1.3) / 2, 2.3, 1.3) : null; if (g) { pool(k, g); maybe(k, g, -0.3, 0.65, 0.7); maybe(k, g, 1.2, 1.6, 0.6, 'guest', true); z.u0 = 3.6; }
@@ -27,7 +27,7 @@ export const BAR: Decorator = k => {
     const c = put(k, 'left', 0, 1, 0.75, 0.8), d = put(k, 'left', 0, 1.8, 0.75, 0.8); if (c) arcade(k, c); if (d) { arcade(k, d); maybe(k, d, 0.38, 1.25, 0.5, 'guest', true); } z.u0 = 1.8;
     telly(k, k.frame('left', end - 0.4, 0, 0.8, 0.5)); telly(k, k.frame('right', 1.4, 0, 0.8, 0.5)); if (k.d > 7.4) telly(k, k.frame('right', end - 0.6, 0, 0.8, 0.5));
   }
-  const half = (u0: number, u1: number) => rows(k, { ...z, u0, u1 }, 'back', s.v === 2 ? 1.6 : 1.7, 0.7, 0.55, 0.65, c => { table(k, c, s.v === 2 ? 0x2c2c30 : s.pad, s.v === 1 ? 0x5a3828 : 0xb88860, s.v !== 1); sit(c); }, 4);
+  const half = (u0: number, u1: number) => rows(k, { ...z, u0, u1 }, 'back', s.v === 2 ? 1.6 : 1.7, 0.7, 0.55, 0.65, c => { table(k, c, s.v === 2 ? 0x2c2c30 : s.pad, s.v === 1 ? 0x5a3828 : 0xb88860, s.v !== 1); sit(c, atTable, s.v !== 1); }, 4);
   half(z.u0, k.w / 2 - 0.55); half(k.w / 2 + 0.55, z.u1);
   const j = put(k, 'left', 0, end - 0.9, 0.9, 0.6); if (j) jukebox(k, j);
   neon(k); posters(k, s.v === 1 ? 1 : 3); if (k.rng.chance(0.6)) k.person(1.6 + k.rng.next() * (k.w - 3), k.d - 3.35, 'guest', 0, 1);
@@ -41,8 +41,8 @@ function clubBar(k: Kit, s: Spot, lit: number) {
 const speaker = (k: Kit, s: Spot, x: number, z: number, h = 1.6) => { s.box(x, 0, z, x + 0.65, h, z + 0.55, k.flat(0x141418)); s.face(x + 0.08, 0.15, x + 0.57, 0.65, z + 0.57, k.flat(0x34343c)); s.face(x + 0.17, h - 0.45, x + 0.48, h - 0.15, z + 0.57, k.flat(0x44444c)); };
 /** Lays out one kind of club to the size of the cellar. `sit(n)` says how many of up to n more guests there is room for. */
 type Style = (k: Kit, pad: number, sit: (n: number) => number) => void;
-const alongWall = (k: Kit, pad: number, sit: (n: number) => number, sides: Side[], n: number) => { for (let i = 0; i < n * scaled(k); i++) { const c = k.against(1.9, 1.2, 1.2, 0.5, [...sides]); if (!c) return; booth(k, c, pad, 0x2a2630); if (sit(1)) c.person(0.95, 1.45, 'guest', true); } };
-const fillTables = (k: Kit, pad: number, sit: (n: number) => number, n: number, high: boolean) => { for (let i = 0; i < n * scaled(k); i++) { const c = k.middle(1.7, 0.8, 0.45); if (!c) return; table(k, c, pad, 0x6a4a3c, high); if (sit(1)) c.person(0.85, 1.05, 'guest', true); } };
+const alongWall = (k: Kit, pad: number, sit: (n: number) => number, sides: Side[], n: number) => { for (let i = 0; i < n * scaled(k); i++) { const c = k.against(1.9, 1.2, 1.2, 0.5, [...sides]); if (!c) return; booth(k, c, pad, 0x2a2630); if (sit(1)) atBooth(c, 'guest', i); } };
+const fillTables = (k: Kit, pad: number, sit: (n: number) => number, n: number, high: boolean) => { for (let i = 0; i < n * scaled(k); i++) { const c = k.middle(1.7, 0.8, 0.45); if (!c) return; table(k, c, pad, 0x6a4a3c, high); if (sit(1)) atTable(c, 'guest', i, high); } };
 
 const disco: Style = (k, pad, sit) => {
   const hot = k.rng.pick([[0xff4a90, 0x40c0ff, 0xffc040, 0x8050ff], [0x40ffb0, 0x3080ff, 0xf0f0ff, 0x2040a0], [0xff6030, 0xffd040, 0xff3060, 0xa02080]]), w = Math.min(5.5, k.w * 0.4), booth0 = k.against(2.8, 1.5, 1.1, 0.7, ['front', 'left']);

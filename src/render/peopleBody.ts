@@ -50,6 +50,9 @@ for (let v = 0; v < BODY; v++) { HEADW[v] = share(v, set('head')); HANDW[v] = sh
 export const FACE = { z: HEAD.faceInfo[0], y0: HEAD.faceInfo[1], y1: HEAD.faceInfo[2], mouth: HEAD.faceInfo[3], size: HEAD.face, map: () => new Uint8Array(raw, ...AT.face) };
 const EYES = [BODY + point('eye.L____head'), BODY + point('eye.R____head')], EYE_Y = REF[EYES[0] * 3 + 1];
 
+/** How much of the waist bends with the spine, so that the top of a hem moves with the cloth above it. */
+const SPINE = (() => { let s = 0, n = 0; for (let v = 0; v < BODY; v++) if (ARM[v] < 0 && Math.abs(REF[v * 3 + 1] - 1.04) < 0.03) { s += share(v, set('spine', 'chest')); n++; } return n ? s / n : 0.5; })();
+
 /** Per-vertex data that never changes: average position, kind, bones, arm position and shade. */
 function fixed() {
   const ref = new Float32Array(VERTS * 3), info = new Float32Array(VERTS * 3), bones = new Uint8Array(VERTS * 4), weights = new Uint8Array(VERTS * 4), ao = u8('ao');
@@ -63,7 +66,7 @@ function fixed() {
   }
   for (let r = 0; r < HEM.rows; r++) for (let c = 0; c < HEM.cols; c++) {
     const v = HEM0 + r * HEM.cols + c, t = r / (HEM.rows - 1), a = (c / HEM.cols) * Math.PI * 2, side = Math.min(1, Math.max(0, 0.5 - Math.sin(a) * 1.1)), leg = t * 0.72;
-    ref.set([Math.sin(a), t, -Math.cos(a)], v * 3); put(v, KIND.hem, t, 0.95 - t * 0.1, [['hips', 1 - leg], ['thighL', leg * side], ['thighR', leg * (1 - side)]]);
+    ref.set([Math.sin(a), t, -Math.cos(a)], v * 3); put(v, KIND.hem, t, 0.95 - t * 0.1, r ? [['hips', 1 - leg], ['thighL', leg * side], ['thighR', leg * (1 - side)]] : [['hips', 1 - SPINE], ['spine', SPINE]]);
   }
   for (let r = 0; r < DRAPE.rows; r++) for (let c = 0; c < DRAPE.cols; c++) {
     const v = DRAPE0 + r * DRAPE.cols + c, t = r / (DRAPE.rows - 1), body = Math.max(0, t * 1.25 - 0.45);
@@ -147,7 +150,9 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
   }
 
   // ---------- hair that falls, the peak of a cap, glasses, and what is in the hand
-  const chinY = P[(BODY + bone('head')) * 3 + 1] - 0.03, thick = H.side + 0.004;
+  const chinY = P[(BODY + bone('head')) * 3 + 1] - 0.03, thick = H.side + 0.004, strand = new Float32Array(DRAPE.cols);
+  /** How far the head reaches from its middle in one direction at one height. */
+  const headAt = (an: number, y: number) => { let far = 0; for (let v = 0; v < BODY; v++) { if (HEADW[v] < 0.4 || Math.abs(P[v * 3 + 1] - y) > 0.022) continue; const x = P[v * 3] - hx, z = P[v * 3 + 2] - hz - 0.004, r = Math.hypot(x, z); if (r > far && (x * Math.sin(an) - z * Math.cos(an)) > r * 0.97) far = r; } return far; };
   for (let r = 0; r < DRAPE.rows; r++) for (let q = 0; q < DRAPE.cols; q++) {
     const v = DRAPE0 + r * DRAPE.cols + q, t = r / (DRAPE.rows - 1), u = q / (DRAPE.cols - 1);
     if (!H.drop || (hat && k.hairKind === 'bun')) { set3(v, hx, eyeY, hz); continue; }
@@ -156,7 +161,10 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
       set3(v, hx + Math.sin(an) * w, cy, back + Math.cos(an) * w); continue;
     }
     const an = 0.86 + u * (Math.PI * 2 - 1.72), side = Math.abs(Math.sin(an)), back = -Math.cos(an), y = eyeY + 0.062 - (H.drop + 0.06) * t, low = smooth(0, -0.1, y - chinY), rx = (back < 0 ? 0.071 : 0.076) + thick, rz = 0.1 + thick, body = low * (0.025 + 0.02 * back), wob = k.hairKind === 'braids' ? 0.004 * (q % 2 ? 1 : -1) : 0;
-    set3(v, hx + Math.sin(an) * (rx + low * 0.012 + wob), y, hz + 0.004 + back * (back > 0 ? rz - low * 0.02 + body : rz * 0.8) + wob + (side > 0.8 ? 0.01 * low : 0));
+    const fx = Math.sin(an) * (rx + low * 0.012 + wob), fz = back * (back > 0 ? rz - low * 0.02 + body : rz * 0.8) + wob + (side > 0.8 ? 0.01 * low : 0);
+    // Down to the chin it lies against the head and cheek, then it falls free.
+    const lie = low < 1 ? Math.max(headAt(an, y) + (r ? 0.005 : -0.003), r ? strand[q] * (back < 0 ? 0.94 : 0.985) : 0) : strand[q]; strand[q] = lie;
+    set3(v, hx + Math.sin(an) * lie * (1 - low) + fx * low, y, hz + 0.004 + back * lie * (1 - low) + fz * low);
   }
   for (let r = 0; r < 2; r++) for (let q = 0; q < PEAK.cols; q++) {
     const v = PEAK0 + r * PEAK.cols + q, an = (q / (PEAK.cols - 1) - 0.5) * 2, on = k.hat === 'cap' || k.hat === 'police', o = r * (k.hat === 'cap' ? 0.068 : 0.042) * Math.cos(an * 1.25);

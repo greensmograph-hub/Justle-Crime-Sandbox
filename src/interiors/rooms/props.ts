@@ -44,6 +44,10 @@ export function table(k: Kit, s: Spot, seat: number, top = 0xffffff, high = fals
   for (const x of [0, s.w - 0.4]) { s.box(x, 0, q - 0.2, x + 0.4, low, q + 0.2, k.flat(seat)); if (!high) s.box(x ? s.w - 0.07 : 0, low, q - 0.2, x ? s.w : 0.07, 0.95, q + 0.2, k.flat(seat)); }
   s.face(m - 0.05, h, m + 0.05, h + 0.14, q, k.flat(0xe8c070, 1));
 }
+/** Somebody on one of the two seats of a `table`. */
+export const atTable = (s: Spot, role: Role, n: number, high = false) => { const m = n % 2; s.sitter(m ? s.w - 0.22 : 0.22, s.d / 2, role, m ? -1 : 1, 0, high ? 0.7 : 0.45); };
+/** Somebody on one of the two benches of a `booth`. */
+export const atBooth = (s: Spot, role: Role, n: number) => { const m = n % 2; s.sitter(m ? s.w - 0.3 : 0.3, s.d * 0.55, role, m ? -1 : 1, 0, 0.45); };
 /** A fixed booth: two padded benches and a table. The wall end is z = 0. Give it 1.9 wide (54). */
 export function booth(k: Kit, s: Spot, pad: number, top = 0xe8e4dc) {
   const p = k.paint('cloth', pad), q = s.d;

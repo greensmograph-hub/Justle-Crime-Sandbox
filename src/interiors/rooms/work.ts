@@ -30,6 +30,7 @@ const part = (s: Spot, x: number, z: number, w: number, d: number, turn: Turn = 
     // A spot can only draw a face toward the room, so a turned one becomes a very thin box.
     face: (x0, y0, x1, y1, f, p) => { if (turn) box(x0, y0, f - 0.008, x1, y1, f + 0.004, p, p, false); else s.face(x + x0, y0, x + x1, y1, z + f, p); },
     person: (a, b, role, toWall = false) => { const [p, q] = at(a, b); s.person(p, q, role, turn === 2 ? !toWall : toWall); },
+    sitter: (a, b, role, dx, dz, seat) => { const [p, q] = at(a, b), [e, g] = at(a + dx, b + dz); s.sitter(p, q, role, e - p, g - q, seat); },
   };
 };
 /** The exact middle of the room, if nothing is there. */
@@ -52,6 +53,8 @@ const carpet = (k: Kit, color: number, scale = 1.5) => k.box(0, 0.021, 0, k.w, 0
 
 // Furniture. Each takes the spot it stands in; the front is the side facing the room.
 const chair = (k: Kit, s: Spot, x: number, z: number, turn: Turn, color: number) => { const q = part(s, x, z, 0.46, 0.46, turn), p = k.paint('cloth', color); q.box(0.19, 0, 0.19, 0.27, 0.42, 0.27, k.flat(DARK), undefined, false); q.box(0, 0.42, 0, 0.46, 0.5, 0.46, p); q.box(0.02, 0.5, 0, 0.44, 0.95, 0.07, p, undefined, false); };
+/** The same chair with somebody working in it. */
+const taken = (k: Kit, s: Spot, x: number, z: number, turn: Turn, color: number) => { chair(k, s, x, z, turn, color); part(s, x, z, 0.46, 0.46, turn).sitter(0.23, 0.22, 'worker', 0, 1, 0.5); };
 const GLOWS = [0x5ab0d8, 0xffffff, 0x60d080, 0xa0b8e8];
 const crt = (k: Kit, s: Spot, x: number, y: number, z: number, color = k.rng.pick(GLOWS)) => { s.box(x, y, z, x + 0.42, y + 0.38, z + 0.36, k.flat(BEIGE), undefined, false); s.face(x + 0.04, y + 0.07, x + 0.38, y + 0.35, z + 0.365, k.paint('screen', k.rng.chance(0.85) ? color : 0x30363c, undefined, 1)); };
 const lcd = (k: Kit, s: Spot, x: number, y: number, z: number) => { s.box(x, y, z, x + 0.52, y + 0.38, z + 0.05, k.flat(DARK), undefined, false); s.face(x + 0.02, y + 0.06, x + 0.5, y + 0.36, z + 0.056, k.paint('screen', k.rng.pick(GLOWS), undefined, 1)); };
@@ -62,7 +65,7 @@ const station = (k: Kit, s: Spot, wood: number, seat: number, busy: boolean, fla
   const w = s.w, x = w / 2 - 0.21 + k.rng.range(-0.15, 0.15);
   s.box(0, 0.68, 0, w, 0.74, 0.7, k.paint('wood', wood)); s.box(0.04, 0, 0.05, 0.42, 0.68, 0.64, k.flat(STEEL)); s.face(0.04, 0.02, 0.42, 0.68, 0.645, k.paint('drawers', 0xb8bcc0)); s.box(w - 0.08, 0, 0.05, w - 0.03, 0.68, 0.65, k.flat(STEEL));
   (flat ? lcd : crt)(k, s, x, 0.74, 0.08); if (k.rng.chance(0.6)) (k.rng.chance(0.5) ? phone : paper)(k, s, k.rng.chance(0.5) ? 0.08 : w - 0.32, 0.74, 0.25);
-  if (busy) s.person(w / 2, 1.05, 'worker', true); else chair(k, s, w / 2 - 0.23 + k.rng.range(-0.12, 0.12), 0.8, 2, seat);
+  if (busy) taken(k, s, w / 2 - 0.23, 0.72, 2, seat); else chair(k, s, w / 2 - 0.23 + k.rng.range(-0.12, 0.12), 0.8, 2, seat);
 };
 const cabinet = (k: Kit, color = k.rng.pick([0xb8bcb8, 0x9aa49a, 0xc8c0a8])) => { const n = k.rng.int(1, 3), s = k.against(n * 0.5, 0.55, 1.3, k.d < 3.4 ? 0.05 : 0.6) ?? k.against(0.5, 0.55, 1.3, 0.5); if (!s) return; s.box(0, 0, 0, s.w, 1.3, 0.55, k.flat(color)); for (let x = 0.01; x < s.w - 0.1; x += 0.5) s.face(x, 0.03, x + 0.48, 1.28, 0.56, k.paint('drawers', color)); if (k.rng.chance(0.4)) s.box(0.06, 1.3, 0.08, 0.44, 1.55, 0.42, k.paint('crate', k.rng.pick(CARD)), undefined, false); };
 const cooler = (k: Kit) => { const s = k.against(0.36, 0.36, 1.4, 0.5); if (!s) return; s.box(0, 0, 0, 0.36, 0.95, 0.36, k.flat(0xe8e8e4)); s.box(0.05, 0.95, 0.05, 0.31, 1.35, 0.31, k.flat(0x80b8e0), undefined, false); s.face(0.1, 0.65, 0.26, 0.8, 0.365, k.flat(0x4a5058)); };
@@ -86,12 +89,12 @@ const cubicles = (k: Kit, l: Look) => {
     for (let x = 0.08; x < W - 1; x += C) for (const turn of [0, 2] as const) cubicle(k, part(s, x, turn ? 0.12 : 1.53, C - 0.1, 1.35, turn), l, busy());
   }, two && k.w * k.d < 95 ? 2 : 3);
 };
-const cubicle = (k: Kit, s: Spot, l: Look, busy: boolean) => { s.box(0, 0.68, 0, s.w, 0.74, 0.65, k.paint('wood', l.wood), undefined); crt(k, s, k.rng.range(0.1, s.w - 0.55), 0.74, 0.06); if (busy) s.person(s.w / 2, 1, 'worker', true); else if (k.rng.chance(0.85)) chair(k, s, s.w / 2 - 0.23, 0.72, 2, DARK + 0x101418); };
+const cubicle = (k: Kit, s: Spot, l: Look, busy: boolean) => { s.box(0, 0.68, 0, s.w, 0.74, 0.65, k.paint('wood', l.wood), undefined); crt(k, s, k.rng.range(0.1, s.w - 0.55), 0.74, 0.06); if (busy) taken(k, s, s.w / 2 - 0.23, 0.7, 2, DARK + 0x101418); else if (k.rng.chance(0.85)) chair(k, s, s.w / 2 - 0.23, 0.72, 2, DARK + 0x101418); };
 const telesales = (k: Kit, l: Look) => {
   const busy = quota(k, 0.45, 5), seats = Math.max(3, Math.min(6, Math.floor(k.w - 2.2))), W = seats + 0.1;
   spread(k, W, 1.3, 0.9, 0.7, s => {
     s.box(0, 0.68, 0, W, 0.74, 0.6, k.paint('wood', l.wood)); s.box(0, 0.74, 0, W, 1.15, 0.04, k.paint('cloth', l.seat, 1), undefined, false); for (const x of [0, W - 0.05]) s.box(x, 0, 0, x + 0.05, 0.68, 0.6, k.flat(STEEL));
-    for (let i = 0; i < seats; i++) { phone(k, s, i + 0.7, 0.74, 0.25); if (k.rng.chance(0.4)) crt(k, s, i + 0.2, 0.74, 0.08); if (busy()) s.person(i + 0.55, 0.95, 'worker', true); else if (k.rng.chance(0.8)) chair(k, s, i + 0.32, 0.72, 2, l.seat); }
+    for (let i = 0; i < seats; i++) { phone(k, s, i + 0.7, 0.74, 0.25); if (k.rng.chance(0.4)) crt(k, s, i + 0.2, 0.74, 0.08); if (busy()) taken(k, s, i + 0.32, 0.66, 2, l.seat); else if (k.rng.chance(0.8)) chair(k, s, i + 0.32, 0.72, 2, l.seat); }
   }, Math.max(2, Math.floor(10 / seats)));
   mount(k, 2, 0.95, 2.05, 'board', 0xffffff, ['back', 'left', 'right']);
 };
@@ -105,7 +108,7 @@ const startup = (k: Kit, l: Look) => {
   const busy = quota(k, 0.4, 4);
   spread(k, 3, 2.8, 1, 0.9, s => {
     s.box(0, 0.68, 0.75, 3, 0.74, 2.05, k.paint('wood', l.wood)); for (const x of [0.1, 2.84]) s.box(x, 0, 0.8, x + 0.06, 0.68, 2, k.flat(0xe8e8e8));
-    for (const turn of [0, 2] as const) for (const x of [0, 1.5]) { const q = part(s, x, turn ? 0.05 : 1.4, 1.5, 1.35, turn); (k.rng.chance(0.5) ? lcd : crt)(k, q, 0.5, 0.74, 0.03); if (busy()) q.person(0.75, 0.98, 'worker', true); else chair(k, q, 0.5, 0.74, 2, k.rng.pick([0xd85a3a, 0x3a9a9a, 0xe0b040])); }
+    for (const turn of [0, 2] as const) for (const x of [0, 1.5]) { const q = part(s, x, turn ? 0.05 : 1.4, 1.5, 1.35, turn); (k.rng.chance(0.5) ? lcd : crt)(k, q, 0.5, 0.74, 0.03); if (busy()) taken(k, q, 0.5, 0.72, 2, 0x3a9a9a); else chair(k, q, 0.5, 0.74, 2, k.rng.pick([0xd85a3a, 0x3a9a9a, 0xe0b040])); }
   }, k.w * k.d > 70 ? 3 : 2);
   server(k); for (let i = 0; i < 3; i++) { const s = k.against(0.8, 0.8, 0.5, 0.2); if (s) { const c = k.paint('cloth', k.rng.pick([0xd85a3a, 0x3a9a9a, 0xe0b040, 0x8a5ab0])); s.box(0, 0, 0, 0.8, 0.3, 0.8, c); s.box(0.12, 0.3, 0.05, 0.68, 0.6, 0.4, c, undefined, false); } }
   const a = k.against(0.7, 0.8, 1.9, 0.7); if (a) { const c = k.flat(k.rng.pick([0x5a2a8a, 0x1a4a8a, 0x8a2a2a])); a.box(0, 0, 0, 0.7, 0.95, 0.8, c); a.box(0, 0.95, 0, 0.7, 1.85, 0.45, c); a.face(0.08, 1, 0.62, 1.5, 0.46, k.flat(0x60e0a0, 1)); a.face(0.04, 1.58, 0.66, 1.8, 0.46, k.flat(0xffd040, 1)); }
@@ -143,7 +146,8 @@ const bossDesk = (k: Kit, s: Spot, wood: number, leather: number, rug: number, m
   const q = part(s, 0.4, 0.85, 2.2, 1); if (modern) { q.box(0, 0.7, 0, 2.2, 0.76, 1, k.flat(0xc8dce0)); for (const x of [0.1, 2.02]) q.box(x, 0, 0.1, x + 0.08, 0.7, 0.9, k.flat(0xd8d8dc)); } else { q.box(0.08, 0, 0.08, 2.12, 0.72, 0.92, k.paint('wood', wood)); q.box(0, 0.72, 0, 2.2, 0.8, 1, k.paint('wood', wood)); }
   const y = modern ? 0.76 : 0.8; lcd(k, q, 0.2, y, 0.3); phone(k, q, 1.75, y, 0.5); paper(k, q, 1.1, y, 0.5);
   if (!modern) q.box(1.45, y, 0.2, 1.6, y + 0.35, 0.35, k.flat(0x3a8a5a, 1), undefined, false);
-  const b = part(s, 1.2, 1.98, 0.62, 0.6, 2), p = k.paint('cloth', leather); if (!k.bare && k.rng.chance(0.6)) s.person(1.5, 2.3, 'worker', true); else { b.box(0.05, 0, 0.05, 0.57, 0.5, 0.6, p); b.box(0, 0.5, 0, 0.62, 1.25, 0.14, p, undefined, false); }
+  const b = part(s, 1.2, 1.98, 0.62, 0.6, 2), p = k.paint('cloth', leather); if (!k.bare && k.rng.chance(0.6)) b.sitter(0.31, 0.32, 'worker', 0, 1, 0.5);
+  b.box(0.05, 0, 0.05, 0.57, 0.5, 0.6, p); b.box(0, 0.5, 0, 0.62, 1.25, 0.14, p, undefined, false);
   for (const x of [0.75, 1.8]) chair(k, s, x, 0.2, 0, leather);
 };
 const executive: Decorator = k => {
@@ -169,7 +173,7 @@ const MEETINGS: ((k: Kit, wood: number, seat: number) => void)[] = [
     for (let i = 0; i < n; i++) { const z = ((i + 0.5) * s.d) / n - 0.23; chair(k, s, 0, z, 1, seat); chair(k, s, 1.44, z, 3, seat); } if (busy) s.person(0.95, s.d + 0.35, 'worker', true);
   },
   (k, _w, seat) => { // Set out for a talk.
-    let some = 2; k.rows(0.46, 0.46, 0.22, 0.5, (s, i) => { if (i > 2 && k.rng.chance(0.9)) { if (some > 0 && k.rng.chance(0.12)) { some--; s.person(0.23, 0.23, 'worker'); } else chair(k, s, 0, 0, 0, seat); } }, 18);
+    let some = 2; k.rows(0.46, 0.46, 0.22, 0.5, (s, i) => { if (i > 2 && k.rng.chance(0.9)) { if (some > 0 && k.rng.chance(0.12)) { some--; taken(k, s, 0, 0, 0, seat); } else chair(k, s, 0, 0, 0, seat); } }, 18);
   },
   (k, wood, seat) => { // Small tables.
     k.rows(1.7, 1.7, 0.5, 0.7, s => { s.box(0.4, 0.68, 0.4, 1.3, 0.74, 1.3, k.paint('wood', wood)); s.box(0.78, 0, 0.78, 0.92, 0.68, 0.92, k.flat(DARK)); chair(k, s, 0.62, 0, 0, seat); chair(k, s, 0.62, 1.24, 2, seat); if (k.rng.chance(0.6)) chair(k, s, 0, 0.62, 1, seat); if (k.rng.chance(0.6)) chair(k, s, 1.24, 0.62, 3, seat); if (k.rng.chance(0.5)) paper(k, s, 0.7, 0.74, 0.6); }, 3);

@@ -7,7 +7,7 @@ import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number;
 }
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
@@ -44,7 +44,7 @@ export class PeopleView {
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look);
     Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false });
-    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h };
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0 };
     return s;
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
@@ -58,7 +58,7 @@ export class PeopleView {
     // Colours and cuts never change, so they are written once, after the bones.
     const d = this.pose.image.data as Float32Array, at = (slot * ROW + BONES * 3) * 4, put = (i: number, c: number, a: number) => { d[at + i * 4] = ((c >> 16) & 255) / 255; d[at + i * 4 + 1] = ((c >> 8) & 255) / 255; d[at + i * 4 + 2] = (c & 255) / 255; d[at + i * 4 + 3] = a; };
     const cut = cutOf(k.top); put(0, k.skin, k.female ? 1 : 0); put(1, k.hair, 0); put(2, k.topColor, topId(k.top)); put(3, k.under, cut.sleeve); put(4, k.bottomColor, bottomId(k.bottom)); put(5, k.shoes, legEnd(k.bottom)); put(6, k.hatColor, hatId(k.hat)); put(7, k.lips, k.lips ? 1 : 0); put(8, k.eyes, k.beard);
-    d.set([hairId(k.hairKind), k.shades, 0, 0, cut.neck, cut.hem > 0.98 || k.bottom === 'skirt' || k.bottom === 'dress' ? 1 : 0, h, old ? 1 : 0], at + 36);
+    d.set([hairId(k.hairKind), k.shades, 0, 0, cut.neck, cut.hem > 0.98 || k.bottom === 'skirt' || k.bottom === 'dress' ? 1 : -cut.hem, h, old ? 1 : 0], at + 36);
   }
   /** Chooses what a person's body is doing from how they are moving and what they are up to. */
   private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {
@@ -81,6 +81,7 @@ export class PeopleView {
     const k = 1 - Math.exp(-dt * 9), alive = b.down ? 0 : 1, toX = eye.x - b.x, toZ = eye.z - b.z, far = Math.hypot(toX, toZ), up = eye.y - b.y - 1.58 * s.tall, off = wrap(Math.atan2(-toX, -toZ) - b.yaw), notice = alive && Math.abs(up) < 1.5 && far < (b.mode === 'fight' ? 20 : b.kind === 'civ' ? 3.2 : 6) && Math.abs(off) < 1.7 && b.role !== 'dancer';
     p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
     p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' ? 1 : 0, k);
+    if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : s.stand === 'talk' ? 0.35 : 0;
     if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
   }
