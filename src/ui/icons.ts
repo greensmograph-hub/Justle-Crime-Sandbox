@@ -1,8 +1,8 @@
-import type { Item } from '../sim/data';
+import { ITEMS, type Item } from '../sim/data';
 
 export type Icon = Item | 'boxed' | 'fist' | 'bat' | 'pistol';
 /**
- * Inventory pictures on a 16 by 16 grid, in greys only. Each one is a list of blocks, painted in order:
+ * Inventory pictures on a 16 by 16 grid, painted in shades of the item's own colour. Each one is a list of blocks, painted in order:
  * five hex digits for left, top, width, height and shade (0 black, 4 white).
  */
 const ART: Record<Icon, string> = {
@@ -39,10 +39,17 @@ const ART: Record<Icon, string> = {
   bat: 'b2224 a3322 94333 85333 76332 67332 58222 49222 3a221 2b231 1d221',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
 };
+const OTHER: Record<Exclude<Icon, Item>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc };
+/** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
+function shades(k: Icon) {
+  const c = k in ITEMS ? ITEMS[k as Item].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  const step = (dark: number, white: number) => `rgb(${rgb.map(v => { const b = Math.max(0, Math.min(255, mid + (v - mid) * 1.8)) * dark; return Math.round(b + (255 - b) * white); }).join(' ')})`;
+  return ['#0a0a0a', step(0.42, 0), step(0.82, 0), step(1, 0.35), step(1, 0.85)];
+}
 const made = new Map<Icon, string>();
 export function icon(k: Icon) {
   let url = made.get(k); if (url) return url;
-  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 16;
-  for (const b of ART[k].split(' ')) { const [x, y, w, h, s] = [...b].map(d => parseInt(d, 16)); g.fillStyle = ['#0a0a0a', '#4a4a4a', '#8c8c8c', '#c6c6c6', '#ffffff'][s]; g.fillRect(x, y, w, h); }
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, tint = shades(k); c.width = c.height = 16;
+  for (const b of ART[k].split(' ')) { const [x, y, w, h, s] = [...b].map(d => parseInt(d, 16)); g.fillStyle = tint[s]; g.fillRect(x, y, w, h); }
   made.set(k, url = c.toDataURL()); return url;
 }

@@ -1,0 +1,19 @@
+/** What each colour in the interface stands for. The CSS classes of the same names in src/style.css set --tone. */
+export const TONES = { cash: '#45e36b', bank: '#ffcb2e', bad: '#ff5252', goal: '#ff9420', you: '#3d9bff', gang1: '#ff4fa0', gang2: '#18dcc0', net: '#a97bff', plain: '#ffffff' };
+export type Tone = keyof typeof TONES;
+/** Whose turf or place it is. Rivals match the clothes their people wear. */
+export const sideTone = (f: number): Tone => (f === 0 ? 'you' : f === 1 ? 'gang1' : f === 2 ? 'gang2' : 'plain');
+
+const WORTH = /(\$[\d,]+(?:\.\d+)?)( in the bank| banked| in your account| to the bank)?|((?:^|(?<=[\s(]))[+-]\d+%?)|(\bheat (?:here )?(?:is )?)(-?\d+)/gi;
+/** Text with its money, gains, losses and police heat picked out in colour. Safe for any text. */
+export function rich(text: string) {
+  const out = document.createDocumentFragment(); let at = 0;
+  const paint = (t: string, tone: Tone) => { const s = document.createElement('span'); s.className = `worth ${tone}`; s.textContent = t; out.append(s); };
+  for (const m of text.matchAll(WORTH)) {
+    out.append(text.slice(at, m.index)); at = m.index + m[0].length;
+    if (m[1]) { paint(m[1], m[2] ? 'bank' : 'cash'); out.append(m[2] ?? ''); }
+    else if (m[3]) paint(m[3], m[3][0] === '-' ? 'bad' : 'cash');
+    else { const n = Number(m[5]); out.append(m[4]); if (n < 0) paint(m[5], 'cash'); else if (n > 35) paint(m[5], 'bad'); else out.append(m[5]); }
+  }
+  out.append(text.slice(at)); return out;
+}
