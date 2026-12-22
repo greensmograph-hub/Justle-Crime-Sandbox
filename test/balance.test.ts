@@ -6,7 +6,7 @@ import { CHAINS, Player, ROUTES, median } from './players';
  * For a fuller table: VITE_SEEDS=40 npx vitest run test/balance.test.ts --disable-console-intercept
  * VITE_ROUTES=thief,weed limits it to some routes.
  */
-const FULL = !!import.meta.env.VITE_SEEDS, SEEDS = Number(import.meta.env.VITE_SEEDS ?? 5), DAYS = 30;
+const FULL = !!import.meta.env.VITE_SEEDS, SEEDS = Number(import.meta.env.VITE_SEEDS ?? 9), DAYS = 30;
 const only = (import.meta.env.VITE_ROUTES as string | undefined)?.split(',');
 const names = Object.keys(ROUTES).filter(n => !only || only.includes(n));
 const worth: Record<string, number> = {};

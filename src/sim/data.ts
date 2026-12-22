@@ -30,6 +30,8 @@ export const ITEMS: Record<Item, ItemSpec> = {
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Illegal to hold, but not something shops and runners trade in. */
 const UNTRADED: Item[] = ['parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file'];
+/** Goods nobody in the city makes. */
+export const FOREIGN: Item[] = ['whisky', 'cigars', 'watches', 'guns'];
 /** Everything with a street price that moves with local supply and demand. */
 export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 

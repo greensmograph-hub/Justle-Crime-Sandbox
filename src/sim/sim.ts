@@ -14,7 +14,7 @@ import { workplace } from './smuggling';
 import { contraband } from './laws';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, ONLINE,
+  BANK_HOURS, BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Gang, type Item, type Tier,
 } from './data';
 
@@ -56,6 +56,8 @@ export type Tone = 'info' | 'good' | 'bad';
 export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
+/** Chance in trade. Foreign goods have their own, so that the rest of a city's economy runs the same with or without them. */
+const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (FOREIGN.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (FOREIGN.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 const emptyBag = () => Object.fromEntries(ITEM_KEYS.map(k => [k, 0])) as Bag;
 
 export const GOALS: { text: string; hint: string; done: (s: Sim) => boolean }[] = [
@@ -127,7 +129,7 @@ export class Sim {
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       const demand: Biz['demand'] = {};
-      for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * rng.range(0.6, 1));
+      for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * roll(rng, k as Item, 0.6, 1, l.id));
       biz.push({
         lot: l.id, owner, status: l.biz === 'home' ? 'owned' : 'free', faction: l.biz === 'home' ? 0 : -1, since: 0, demand, tier: 'standard', tierUntil: 0,
         goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0,
@@ -155,7 +157,7 @@ export class Sim {
       version: 4, online: newOnline(), seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
       influence: city.corners.map(() => [0, 0, 0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, 25, 25, 25, 25],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
-      market: city.districts.map(() => Object.fromEntries(PRODUCTS.map(k => [k, rng.range(0.85, 1.15)]))),
+      market: city.districts.map(d => Object.fromEntries(PRODUCTS.map(k => [k, roll(rng, k, 0.85, 1.15, d.id)]))),
       wealth: city.districts.map(x => ({ downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05 })[x.kind]), gangCash: [0, 1500, 1500, 1500, 1500],
       jobs: [], nextJob: 1, raid: null, robbed: {}, weapons: { bat: false, pistol: false, ammo: 0 }, health: 100, stats: {}, goal: 0, won: false, x: {} as Extras,
     };
@@ -198,7 +200,7 @@ export class Sim {
       s.people.push(p);
       // They know the two nearest shopkeepers, so somebody can vouch for you here too.
       for (const q of [...old].sort((q, r) => { const b = at(q.lot), c = at(r.lot); return dist2(a.x, a.z, b.x, b.z) - dist2(a.x, a.z, c.x, c.z); }).slice(0, 2)) { const good = rng.chance(0.82); p.links.push({ id: q.id, good }); q.links.push({ id, good }); }
-      const demand: Biz['demand'] = {}; for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * rng.range(0.6, 1));
+      const demand: Biz['demand'] = {}; for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * roll(rng, k as Item, 0.6, 1, l.id));
       s.biz.push({ lot: l.id, owner: id, status: 'free', faction: -1, since: s.day, demand, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0 });
     }
   }
@@ -902,7 +904,7 @@ export class Sim {
     for (let d = 0; d < s.wealth.length; d++) {
       const base = { downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05 }[city.districts[d].kind], health = 1 - (shut[d] / Math.max(1, all[d])) * 0.8 - s.heat[d] / 260;
       s.wealth[d] = clamp(s.wealth[d] + (base * (health + 0.1) - s.wealth[d]) * 0.12 + rng.range(-0.02, 0.02), 0.45, 1.6);
-      for (const k of PRODUCTS) s.market[d][k] = clamp(s.market[d][k]! + (0.75 + 0.3 * s.wealth[d] - s.market[d][k]!) * 0.18 + rng.range(-0.05, 0.05), 0.5, 1.6);
+      for (const k of PRODUCTS) s.market[d][k] = clamp(s.market[d][k]! + (0.75 + 0.3 * s.wealth[d] - s.market[d][k]!) * 0.18 + roll(rng, k, -0.05, 0.05, s.seed + s.day * 31 + d), 0.5, 1.6);
     }
   }
   /** People fall out and make up without you. */
