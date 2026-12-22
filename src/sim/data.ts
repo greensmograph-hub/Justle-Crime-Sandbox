@@ -3,9 +3,9 @@ import type { UnitKind } from '../world/interior';
 
 /** All tuning numbers live here. */
 export type Item =
-  | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' // supplies
-  | 'weed' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' // product
-  | 'parcel';
+  | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' // supplies
+  | 'weed' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
+  | 'parcel' | 'ride'; // never sold: a job's parcel, and a stolen car waiting on a lift
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -17,25 +17,33 @@ export const ITEMS: Record<Item, ItemSpec> = {
   hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
   sheets: it('Uncut bills', 70, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
-  parcel: it('Parcel', 0, true, 1, true, 0xd0a070),
+  tees: it('Blank tees', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
+  knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
+  parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Everything with a street price that moves with local supply and demand. */
-export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && k !== 'parcel');
+export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && k !== 'parcel' && k !== 'ride');
 
-export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number }
+export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
-  corner: { label: 'Corner store', sells: ['snacks', 'sugar'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6 }, value: 2600, income: 90, launder: 500 },
+  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6 }, value: 2600, income: 90, launder: 500 },
   garden: { label: 'Garden supply', sells: ['kit', 'sugar'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
-  print: { label: 'Print shop', sells: ['paper', 'ink', 'cards'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
-  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, ids: 5 }, value: 4800, income: 160, launder: 900 },
+  print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
+  bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, ids: 5, chains: 3 }, value: 4800, income: 160, launder: 900 },
   diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5 }, value: 3800, income: 140, launder: 700 },
-  laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6 }, value: 5200, income: 80, launder: 2400 },
-  pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4 }, value: 4200, income: 120, launder: 800 },
-  garage: { label: 'Garage', sells: [], buys: { hot: 3, parts: 10, hooch: 6 }, value: 4600, income: 130, launder: 700 },
-  barber: { label: 'Barber', sells: [], buys: { weed: 9, bootlegs: 12, ids: 5 }, value: 2400, income: 80, launder: 500 },
-  phones: { label: 'Electronics', sells: ['shells', 'discs'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
+  laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10 }, value: 5200, income: 80, launder: 2400 },
+  pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5 }, value: 4200, income: 120, launder: 800 },
+  garage: { label: 'Garage', sells: [], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12 }, value: 4600, income: 130, launder: 700 },
+  barber: { label: 'Barber', sells: [], buys: { weed: 9, bootlegs: 12, ids: 5, knockoffs: 14 }, value: 2400, income: 80, launder: 500 },
+  phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6 }, value: 2800, income: 90, launder: 600 },
+  streetwear: { label: 'Streetwear shop', sells: ['tees', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6 }, value: 3600, income: 130, launder: 800, works: 'press' },
+  jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, hot: 4, sheets: 3 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
+  chop: { label: 'Chop shop', sells: [], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4 }, value: 5000, income: 140, launder: 900, works: 'lift' },
+  miner: { label: 'Crypto mine', sells: ['shells'], buys: { parts: 10, hot: 3, vapes: 6 }, value: 4400, income: 120, launder: 1000, works: 'rig' },
+  clicks: { label: 'Click farm', sells: ['sims', 'cards'], buys: { burners: 12, ids: 6, vapes: 5 }, value: 3800, income: 120, launder: 700, works: 'phonewall' },
+  render: { label: 'Render farm', sells: ['discs'], buys: { edibles: 8, vapes: 8, bootlegs: 8 }, value: 5200, income: 150, launder: 900, works: 'node' },
   bank: { label: 'Bank', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
   home: { label: 'Safehouse', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
 };
@@ -54,11 +62,15 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   paper and ink > uncut bills > cash; paper and blank cards > fake IDs
  *   blank discs > bootleg discs
  *   hot goods > phone parts > burner phones (with shells)
+ *   blank tees (with paper for transfers) > knockoffs
+ *   hot goods > melted gold > fake chains (with glass stones)
+ *   stolen cars > car parts, on a lift in a garage or chop shop
+ *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server';
-export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe }
+export type FurnKind = 'planter' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cooler' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server';
+export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number } }
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Grow kit in, 10 weed out', recipe: { needs: { kit: 1 }, hours: 5, out: { weed: 10 }, cash: 0, verb: 'Growing' } },
   oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 10 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 10 }, cash: 0, verb: 'Baking' } },
@@ -71,6 +83,14 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   burner: { name: 'Disc tower', cost: 350, w: 0.6, d: 0.7, h: 1.2, note: '10 blank discs in, 10 bootlegs out', recipe: { needs: { discs: 10 }, hours: 2, out: { bootlegs: 10 }, cash: 0, verb: 'Burning' } },
   strip: { name: 'Strip bench', cost: 250, w: 1.4, d: 0.7, h: 0.95, note: '2 hot goods in, 8 phone parts out', recipe: { needs: { hot: 2 }, hours: 2, out: { parts: 8 }, cash: 0, verb: 'Stripping' } },
   lab: { name: 'Phone lab', cost: 750, w: 1.4, d: 0.8, h: 1.2, note: '4 parts and 4 shells in, 4 burner phones out', recipe: { needs: { parts: 4, shells: 4 }, hours: 4, out: { burners: 4 }, cash: 0, verb: 'Assembling' } },
+  press: { name: 'Shirt press', cost: 400, w: 1.1, d: 0.8, h: 1.2, note: '10 blank tees and 1 bond paper in, 10 knockoff tees out', recipe: { needs: { tees: 10, paper: 1 }, hours: 3, out: { knockoffs: 10 }, cash: 0, verb: 'Pressing' } },
+  crucible: { name: 'Gold crucible', cost: 450, w: 0.8, d: 0.8, h: 1.1, note: '3 hot goods in, 2 melted gold out', recipe: { needs: { hot: 3 }, hours: 2, out: { gold: 2 }, cash: 0, verb: 'Melting' } },
+  setter: { name: "Jeweler's bench", cost: 700, w: 1.3, d: 0.7, h: 1.2, note: '1 melted gold and 4 glass stones in, 4 fake chains out', recipe: { needs: { gold: 1, stones: 4 }, hours: 4, out: { chains: 4 }, cash: 0, verb: 'Setting' } },
+  lift: { name: 'Car lift', cost: 900, w: 2, d: 2.6, h: 1.9, note: '1 stolen car in, 9 car parts out. Only takes cars in a garage or chop shop you own', recipe: { needs: { ride: 1 }, hours: 5, out: { carparts: 9 }, cash: 0, verb: 'Stripping' } },
+  phonewall: { name: 'Phone wall', cost: 600, w: 1.4, d: 0.5, h: 1.8, note: '4 SIM cards in, 30 clicks out. Spend clicks on your phone', recipe: { needs: { sims: 4 }, hours: 5, out: {}, cash: 0, clicks: 30, verb: 'Clicking' } },
+  rig: { name: 'Mining rig', cost: 850, w: 0.9, d: 0.6, h: 1.3, note: 'Mines about 2 coins a day. $16 of power a day', runs: { power: 16 } },
+  node: { name: 'Render node', cost: 1000, w: 0.6, d: 0.8, h: 1.8, note: 'Renders 240 frames a day while you have a contract. $20 of power a day', runs: { power: 20 } },
+  cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew' },
   bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep until morning' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },
@@ -104,3 +124,12 @@ export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */
 export const CHOP_PAY: [number, number] = [110, 200];
 export const TRUCE = 800;
+/** Chop shops pay better than garages. */
+export const CHOP_SHOP_BONUS = 1.25;
+/** A shop runs its own trade's machine this much faster. */
+export const TRADE_PACE = 1.25;
+export const ONLINE = {
+  coinPrice: 42, coinRange: [8, 180] as [number, number], coinsPerDay: 2, exchangeFee: 0.03, kioskFee: 0.12, kioskCap: 500,
+  clickPay: 5, clickWear: 0.0004, /** Phone walls pause here, so they never burn SIM cards for nothing. */ clickCap: 900, hypeCost: 60, hypeDays: 3, hypeBoost: 1.5, buryCost: 60, buryHeat: 25,
+  framesPerDay: 240, framePay: 0.45, maxGigs: 3, roomCooling: 4, coolerCooling: 6,
+};

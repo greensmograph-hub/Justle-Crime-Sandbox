@@ -16,7 +16,7 @@ export interface Input { x: number; z: number; run: boolean; jump: boolean; brak
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; fade(text: string): void; save(): void;
 }
 const HEAVY = (k: { n: number } | null) => (k ? 0.82 : 1);
 
@@ -181,6 +181,7 @@ export class Game {
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep until morning', act: () => this.sleep(), alt: box(f) });
       else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest for an hour', act: () => { this.sim.advance(1); s.health = Math.min(100, s.health + 25); this.hooks.fade('An hour passes.'); }, alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
+      else if (spec.runs) out.push({ ...t, label: `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
     }
     for (const d of this.doors.all.values()) {

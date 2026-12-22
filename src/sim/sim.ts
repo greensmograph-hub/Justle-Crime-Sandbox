@@ -2,9 +2,10 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM,
-  TIERS, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
+  BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM, ONLINE,
+  TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
 } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
@@ -30,7 +31,7 @@ export interface Biz {
 export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
 export interface Raid { biz: number; gang: 1 | 2; eta: number; active: boolean }
 export interface State {
-  version: 3; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
+  version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
   people: Person[]; biz: Biz[]; influence: [number, number, number][]; heat: number[]; bribedUntil: number[]; hostility: [number, number, number];
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
@@ -123,7 +124,7 @@ export class Sim {
     }
 
     const s: State = {
-      version: 3, seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
+      version: 4, online: newOnline(), seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
       influence: city.corners.map(() => [0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, 25, 25],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
       market: city.districts.map(() => Object.fromEntries(PRODUCTS.map(k => [k, rng.range(0.85, 1.15)]))),
@@ -488,16 +489,19 @@ export class Sim {
     b.store[k] -= n; this.give({ item: k, furn: null, n }, at);
     return ok(`Took ${n} ${ITEMS[k].name.toLowerCase()}.`);
   }
+  private clicksFull(f: Furn) { return !!FURN[f.kind].recipe?.clicks && this.state.online.clicks >= ONLINE.clickCap; }
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r) return;
     if (f.left > 0) {
       f.left -= h;
-      if (f.left <= 1e-6) { f.left = 0; f.done++; this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
+      if (f.left <= 1e-6 && r.clicks) { f.left = 0; this.state.online.clicks += r.clicks; }
+      else if (f.left <= 1e-6) { f.left = 0; f.done++; this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
     }
     // Machines stop when three batches are waiting to be emptied.
-    if (f.left <= 0 && f.done < 3 && (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!)) {
+    if (f.left <= 0 && f.done < 3 && !this.clicksFull(f) && (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!)) {
       for (const k of Object.keys(r.needs) as Item[]) f.load[k]! -= r.needs[k]!;
-      f.left = r.hours;
+      const b = this.bizAt(f.lot);
+      f.left = r.hours / (b && BIZ[this.kind(b)].works === f.kind ? TRADE_PACE : 1);
     }
   }
   /** Ordered on the phone, flown in by courier drone. */
@@ -644,11 +648,18 @@ export class Sim {
     this.state.dirty -= 300; b.till += 300; this.feel(this.state.people[b.owner], 14, 'You kept their shop open');
     return ok("They won't forget it.");
   }
-  /** Each garage only has room for one car a day. */
+  /** A lift in this shop with room for another car, if it is yours. */
+  freeLift(b: Biz) { return b.faction === 0 && ['garage', 'chop'].includes(this.kind(b)) ? this.furnIn(b.lot).find(f => f.kind === 'lift' && (f.load.ride ?? 0) < 3) : undefined; }
+  /** Each garage only has room for one car a day. Your own lifts strip cars for parts instead. */
   chopCar(b: Biz): Result {
+    const lift = this.freeLift(b);
+    if (lift) {
+      lift.load.ride = (lift.load.ride ?? 0) + 1; this.work(lift, 0); this.crime(this.district(b.lot), 5); this.bump('cars'); this.bump('started');
+      return ok(`On the lift. ${lift.load.ride ? `${lift.load.ride} waiting behind it.` : `Parts in ${Math.ceil(lift.left)} hours.`}`);
+    }
     if (b.chopDay === this.state.day) return no('The bay is full. Try again tomorrow.');
     if (!this.canDeal(b)) return no("They don't know you well enough for that.");
-    const pay = this.rng.int(...CHOP_PAY); b.chopDay = this.state.day;
+    const pay = Math.round(this.rng.int(...CHOP_PAY) * (this.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1)); b.chopDay = this.state.day;
     this.state.dirty += pay; this.crime(this.district(b.lot), 5); this.bump('cars');
     this.feel(this.state.people[b.owner], 2, 'You brought in a car');
     return ok(`Stripped by morning. ${money(pay)}.`);
@@ -680,6 +691,7 @@ export class Sim {
       if (b.wash > 0) { const n = Math.min(b.wash, (BIZ[this.kind(b)].launder / 24) * h); b.wash -= n; s.bank += n * (1 - LAUNDER_CUT); }
     }
     for (const f of s.furn) this.work(f, h);
+    runOnline(this, h);
     for (const o of s.orders) {
       o.eta -= h;
       if (o.eta <= 0) { s.crates.push({ id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
@@ -726,7 +738,7 @@ export class Sim {
         const n = Object.values(r.out).reduce((a, c) => a + c, 0) * f.done;
         if (n <= this.storeRoom(b)) { for (const k of Object.keys(r.out) as Item[]) b.store[k] += r.out[k]! * f.done; s.dirty += r.cash * f.done; f.done = 0; }
       }
-      if (f.left > 0) continue;
+      if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[];
       for (const k of keys) {
         const lack = r.needs[k]! - (f.load[k] ?? 0) - b.store[k], cost = Math.ceil(lack * ITEMS[k].price * 1.15);
@@ -750,7 +762,7 @@ export class Sim {
       if (b.protect && b.faction === -1) { if (this.control(this.lot(b).corner) === 0) { tribute += PROTECTION; b.till -= PROTECTION; } else b.protect = false; }
     }
     s.bank = Math.max(0, s.bank - s.biz.reduce((n, b) => { const u = unitOf(this.city, b.lot); return n + (u ? UNITS[u.kind].upkeep : 0); }, 0));
-    this.economy(); this.gossip();
+    dailyOnline(this, this.rng); this.economy(); this.gossip();
     s.bank += clean; s.dirty += tribute;
     const crew = this.crew();
     for (const p of crew) {
@@ -761,7 +773,7 @@ export class Sim {
     if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} protection, ${money(crew.length * WAGE)} wages`);
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
-  footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160); }
+  footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1); }
   private glut(d: number, k: Item, n: number) {
     const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * 0.0004);
   }
