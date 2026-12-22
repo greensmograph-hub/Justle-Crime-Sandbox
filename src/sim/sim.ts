@@ -4,6 +4,7 @@ import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '.
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { finishBatch, progress, trimmed, yieldOf } from './craft';
+import { dealt } from './feds';
 import { asTimePasses, eachDay, eachHour, fillExtras, onCrime, onLoss, type Extras } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
 import { lastTable, loseBank } from './gambling';
@@ -324,7 +325,7 @@ export class Sim {
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
     b.dealDay = this.state.day;
     this.crime(this.district(b.lot), 1.5);
-    return ok(`Sold ${n} for ${money(total)}.`);
+    return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
   sellStreet(p: Person): Result {
     if (this.carrying('weed') < 1) return no("You're not holding.");
@@ -688,6 +689,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
+    dealt(this, k, n);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -773,7 +775,7 @@ export class Sim {
       from.store[item] -= n; b.demand[item]! -= n;
       if (this.rng.chance(s.heat[d] / 400)) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
       const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); this.crime(d, 1);
+      s.dirty += total; this.bump('earned', total); this.crime(d, 1); dealt(this, item, n);
       return;
     }
   }

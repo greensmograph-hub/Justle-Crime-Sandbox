@@ -18,7 +18,7 @@ describe('ways to play', () => {
     worth[name] = mid(p => p.worth[DAYS - 1]);
     if (FULL) {
       const top = (k: 'spent' | 'cash') => { const sum: Record<string, number> = {}; for (const p of ps) for (const m in p[k]) sum[m] = (sum[m] ?? 0) + p[k][m] / SEEDS; return Object.entries(sum).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${m} ${Math.round(v)}`).join(', '); };
-      console.log(`${name}: day 5 ${mid(p => p.worth[4])}, day 10 ${mid(p => p.worth[9])}, day 20 ${mid(p => p.worth[19])}, day ${DAYS} ${worth[name]} (${Math.round(Math.min(...end))} to ${Math.round(Math.max(...end))}), first shop day ${mid(p => p.firstShop)}, corners ${mid(p => p.s.corners(0))}, busts ${mid(p => p.busts)}\n  hours: ${top('spent')}\n  cash: ${top('cash')}`);
+      console.log(`${name}: day 5 ${mid(p => p.worth[4])}, day 10 ${mid(p => p.worth[9])}, day 20 ${mid(p => p.worth[19])}, day ${DAYS} ${worth[name]} (${Math.round(Math.min(...end))} to ${Math.round(Math.max(...end))}), first shop day ${mid(p => p.firstShop)}, corners ${mid(p => p.s.corners(0))}, busts ${mid(p => p.busts)}, searches ${mid(p => p.searches)}, file ${ps[0].file.join(' ')}\n  hours: ${top('spent')}\n  cash: ${top('cash')}`);
     }
     // Growth all the way through, a first shop inside three weeks, and no city where the route goes broke.
     expect(mid(p => p.worth[9])).toBeGreaterThan(mid(p => p.worth[4]));
