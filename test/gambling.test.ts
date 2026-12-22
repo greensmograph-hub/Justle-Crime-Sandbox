@@ -102,6 +102,14 @@ describe('at the tables', () => {
       for (const p of [...PLACES[k].players, ...(PLACES[k].dealer ? [PLACES[k].dealer!] : [])]) { expect(p.x).toBeGreaterThan(0.2); expect(p.x).toBeLessThan(FURN[k].w - 0.2); expect(p.z).toBeGreaterThan(0.2); expect(p.z).toBeLessThan(FURN[k].d - 0.1); }
     }
   });
+  it('has everybody already at the tables when the player walks in', () => {
+    const g = street(7920), s = g.sim, lot = s.city.home, r = mainRoom(s.city, lot), f = lotFrame(s.city.lots[lotOf(lot)]); s.state.furn = [];
+    const t = table(s, lot, 'cardtable', (r.u0 + r.u1) / 2, 3); t.rot = 1; denAt(s, lot).bank = 5000; s.state.day = 2; s.state.hour = 19.5; s.advance(1); const [x, z] = f.at((r.u0 + r.u1) / 2, 5.5), c = f.at(t.u, t.v);
+    stand(g, x, placeY(s.city, lot), z); g.player.yaw = Math.atan2(-(c[0] - x), -(c[1] - z)); gamblingPlay.step!(g, 0.5);
+    const seated = () => g.crowd.list.filter(a => a.role === 'gambler').length; expect(denAt(s, lot).crowd).toBeGreaterThan(1); expect(seated()).toBe(Math.min(4, denAt(s, lot).crowd));
+    // Somebody new does not appear in front of the player.
+    g.crowd.list = []; gamblingPlay.step!(g, 0.5); gamblingPlay.step!(g, 0.5); expect(seated()).toBe(0);
+  });
   it('seats the people who are playing, sends them home, and brings the police in on the player', () => {
     const g = street(7920), s = g.sim, lot = s.city.home, r = mainRoom(s.city, lot), f = lotFrame(s.city.lots[lotOf(lot)]); s.state.furn = [];
     const t = table(s, lot, 'cardtable', (r.u0 + r.u1) / 2, 3); t.rot = 1; denAt(s, lot).bank = 5000; s.state.day = 2; s.state.hour = 19.5; const [x, z] = f.at((r.u0 + r.u1) / 2, 5.5); stand(g, x, placeY(s.city, lot), z); s.advance(1);

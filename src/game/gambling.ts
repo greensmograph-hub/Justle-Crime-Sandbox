@@ -15,9 +15,9 @@ import type { Car } from './traffic';
 const HANDED: CarKind[] = ['hatch', 'cruiser', 'coupe'];
 /** Most people drawn on one floor, matching test/budget.test.ts, and seconds before somebody turns up in plain view. */
 const FULL = 16, WAIT = 5;
-interface House { people: Map<string, Actor>; waited: Map<string, number>; cars: Map<object, Car>; clock: number }
+interface House { people: Map<string, Actor>; waited: Map<string, number>; cars: Map<object, Car>; /** Houses whose floor was loaded at the last look. */ loaded: Set<number>; clock: number }
 const houses = new WeakMap<Game, House>();
-const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { people: new Map(), waited: new Map(), cars: new Map(), clock: 0 })); return h; };
+const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { people: new Map(), waited: new Map(), cars: new Map(), loaded: new Set(), clock: 0 })); return h; };
 
 /** A spot at a table in the world, and the way somebody there faces. Matches how RoomView turns furniture. */
 export function spotAt(g: Game, f: Furn, s: Place) {
@@ -28,14 +28,16 @@ const inView = (g: Game, x: number, y: number, z: number) => { const p = g.playe
 
 /** Seats the people the simulation says are playing, wherever their floor is loaded. */
 function seatPeople(g: Game, h: House, passed: number) {
-  const { sim } = g, wanted = new Map<string, { f: Furn; s: Place; who: number; dealer: boolean; nest: string }>();
+  const { sim } = g, wanted = new Map<string, { f: Furn; s: Place; who: number; dealer: boolean; nest: string; fresh: boolean }>(), loaded = new Set<number>();
   for (const lot of denLots(sim)) {
-    const b = lotOf(lot), n = placeLevel(g.city, lot); if (!g.interiors.active.get(b)?.floors.has(n) || whyShut(sim, lot)) continue;
+    const b = lotOf(lot), n = placeLevel(g.city, lot); if (!g.interiors.active.get(b)?.floors.has(n)) continue;
+    // Whoever was already playing is there from the first look. Only newcomers wait to be out of sight.
+    loaded.add(lot); const fresh = !h.loaded.has(lot); if (whyShut(sim, lot)) continue;
     const nest = `${b}:${n}`, mine = new Set(h.people.values()); let room = FULL - g.crowd.list.filter(a => a.nest === nest && !mine.has(a)).length, left = denAt(sim, lot).crowd; const regulars = inRoom(sim, lot).map(r => r.who), tables = running(sim, lot);
-    for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, dealer: true, nest }); room--; } }
-    for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, dealer: false, nest }); });
+    for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, dealer: true, nest, fresh }); room--; } }
+    for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, dealer: false, nest, fresh }); });
   }
-  const list = new Set(g.crowd.list);
+  h.loaded = loaded; const list = new Set(g.crowd.list);
   for (const [k, a] of h.people) {
     if (!list.has(a) || (a.mode !== 'stand' && a.mode !== 'walk')) { h.people.delete(k); continue; } // gone with their floor, hurt, or running
     const w = wanted.get(k), same = w && Math.abs(spotAt(g, w.f, w.s).x - a.x) + Math.abs(spotAt(g, w.f, w.s).z - a.z) < 0.05 && (w.who < 0 || w.who === (a.person?.id ?? -1) || g.crowd.list.some(o => o.person?.id === w.who));
@@ -43,7 +45,7 @@ function seatPeople(g: Game, h: House, passed: number) {
   }
   for (const [k, w] of wanted) {
     if (h.people.has(k)) continue;
-    const q = spotAt(g, w.f, w.s), t = (h.waited.get(k) ?? 0) + passed; if (inView(g, q.x, q.y, q.z) && t < WAIT) { h.waited.set(k, t); continue; }
+    const q = spotAt(g, w.f, w.s), t = (h.waited.get(k) ?? 0) + passed; if (!w.fresh && inView(g, q.x, q.y, q.z) && t < WAIT) { h.waited.set(k, t); continue; }
     h.waited.delete(k); const who = w.who >= 0 && !g.crowd.list.some(a => a.person?.id === w.who) ? sim.state.people[w.who] : null, a = g.crowd.make('resident', q.x, q.z, who, lotOf(w.f.lot));
     Object.assign(a, { y: q.y, floor: q.y, nest: w.nest, role: w.dealer ? 'dealer' : 'gambler', yaw: q.yaw, rest: q.yaw, seat: w.s.seat, place: w.f.lot }); h.people.set(k, a);
   }
