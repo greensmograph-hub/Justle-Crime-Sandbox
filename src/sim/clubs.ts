@@ -21,7 +21,7 @@ export interface Clubs { halls: Record<number, Hall>; /** Police on their way to
 /** The hooks the rest of the simulation calls. See features.ts. */
 export const clubs = {
   fresh: (): Clubs => ({ halls: {}, raid: null, raided: -1 }),
-  hour: sim => hourlyClubs(sim, sim.rng), day: sim => dailyClubs(sim, sim.rng), flow: (sim, hours) => flowClubs(sim, hours),
+  hour: sim => hourlyClubs(sim, sim.rng), day: sim => dailyClubs(sim, sim.rng), turf: (sim, target) => turfClubs(sim, target), flow: (sim, hours) => flowClubs(sim, hours),
 } satisfies Feature<Clubs>;
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -51,7 +51,7 @@ export const menu = (sim: Sim, lot: number): Item[] => CLUB_SIZES[hallAt(sim, lo
 export const inStock = (sim: Sim, lot: number): Item[] => { const b = sim.bizAt(lot); return b ? menu(sim, lot).filter(k => b.store[k] >= 1) : []; };
 /** What a guest pays for one of these. */
 export function clubPrice(sim: Sim, lot: number, k: Item) {
-  const h = hallAt(sim, lot); return Math.round(ITEMS[k].price * DOOR_PRICES[h.price].mult * (h.venue ? VENUES[h.venue].price : 1) * (sim.state.market[sim.district(lot)][k] ?? 1));
+  const h = hallAt(sim, lot); return Math.round(ITEMS[k].price * DOOR_PRICES[h.price].mult * (h.venue ? VENUES[h.venue].price : 1) * (sim.state.market[sim.district(lot)][k] ?? 1) * sim.bend('price', undefined, lot));
 }
 /** Why a club is not serving, or null if it is. */
 export function whyQuiet(sim: Sim, lot: number): string | null {
@@ -125,7 +125,7 @@ function serve(sim: Sim, rng: Rng, lot: number, h: Hall, hour: number) {
   }
   h.till += took; h.took += took; if (sold) { sim.bump('clubSold', sold); sim.bump('earned', took); }
   h.name = clamp(h.name + h.crowd * 0.02, 0, 100);
-  const under = lot > 999 ? 0.75 : 1; sim.crime(sim.district(lot), h.crowd * CLUB.heat * under * (m && knackOf(m) === 'quiet' ? 1 - skillOf(sim, m) * 0.15 : 1));
+  const under = lot > 999 ? 0.75 : 1; sim.crime(sim.district(lot), h.crowd * CLUB.heat * under * (m && knackOf(m) === 'quiet' ? 1 - skillOf(sim, m) * 0.15 : 1), m ?? undefined);
   if (rng.chance(h.crowd * CLUB.fight)) {
     if (sim.guards(b).length) { sim.say(`Your guard threw a drunk out of ${sim.lotName(lot)} before it got ugly`, 'good'); return; }
     const bill = Math.min(h.till, rng.int(40, 140)); h.till -= bill; h.took -= bill; h.name = Math.max(0, h.name - 8); sim.crime(sim.district(lot), 3);
@@ -142,7 +142,7 @@ function restock(sim: Sim, rng: Rng, lot: number) {
       if (from === b || from.status !== 'owned' || from.store[k] < 1 || (pieces(sim, from.lot, 'clubbar') && menu(sim, from.lot).includes(k))) continue;
       const kept = sim.furnIn(from.lot).reduce((n, f) => n + 2 * (FURN[f.kind].recipe?.needs[k] ?? 0), 0), n = Math.floor(Math.min(want, from.store[k] - kept)); if (n < 1) continue;
       from.store[k] -= n; left -= n; want -= n;
-      if (rng.chance(sim.state.heat[sim.district(lot)] / 500)) { sim.say(`${m.first} was stopped on the way to ${sim.lotName(lot)} and lost ${n} ${ITEMS[k].name.toLowerCase()}`, 'bad'); return; }
+      if (rng.chance((sim.state.heat[sim.district(lot)] / 500) * sim.bend('heat', m))) { sim.say(`${m.first} was stopped on the way to ${sim.lotName(lot)} and lost ${n} ${ITEMS[k].name.toLowerCase()}`, 'bad'); return; }
       b.store[k] += n; if (want < 1) break;
     }
   }
@@ -166,12 +166,15 @@ function closeUp(sim: Sim, lot: number, h: Hall) {
 export function respectOf(sim: Sim, lot: number): [number, number, number] {
   const h = hallAt(sim, lot), k = h.busy * (h.venue ? VENUES[h.venue].respect : 1); return CLUB_SIZES[h.size].respect.map(n => n * k) as [number, number, number];
 }
+function turfClubs(sim: Sim, target: number[][]) {
+  for (const lot of clubLots(sim)) {
+    const [own, beside, far] = respectOf(sim, lot), at = sim.lot(sim.bizAt(lot)!).corner, ring = new Set(sim.city.corners[at].adj), next = new Set([...ring].flatMap(c => sim.city.corners[c].adj)); next.delete(at); for (const c of ring) next.delete(c);
+    target[at][0] += own; for (const c of ring) target[c][0] += beside; for (const c of next) target[c][0] += far;
+  }
+}
 function dailyClubs(sim: Sim, rng: Rng) {
   const s = sim.state, C = s.x.clubs;
   for (const lot of clubLots(sim)) {
-    // Corners move 40% of the way to their new balance each morning, so this settles at the full amount.
-    const [own, beside, far] = respectOf(sim, lot), at = sim.lot(sim.bizAt(lot)!).corner, ring = new Set(sim.city.corners[at].adj), next = new Set([...ring].flatMap(c => sim.city.corners[c].adj)); next.delete(at); for (const c of ring) next.delete(c);
-    s.influence[at][0] += own * 0.4; for (const c of ring) s.influence[c][0] += beside * 0.4; for (const c of next) s.influence[c][0] += far * 0.4;
     const h = hallAt(sim, lot), b = sim.bizAt(lot)!;
     if (C.raid || s.x.gambling.raid?.lot === lot || !h.open || h.shutUntil > sim.now() || !h.seen && !h.crowd || !rng.chance(searchRisk(sim, lot))) continue;
     C.raid = { lot, eta: CLUB.warning };

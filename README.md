@@ -88,7 +88,17 @@ A feature is three small files that share a name: rules in `src/sim`, the street
 - **Shared numbers:** `src/sim/needs.ts` answers how the player is doing. Games of skill use `dexterity`, sprinting and climbing ask `athletic`, trust is scaled by `charm`, and every arrest goes through `sim.busted()`, which uses `arrestTerms`.
 - **Mini games** implement `MiniGame` and start with `game.startMini`.
 
-`test/features.test.ts` checks the hooks and that old saves load.
+- **Numbers that several features change** go through `sim.bend(what, person?, lot?)`, the product of every feature's `bend` hook. Traits, laws, captains and upgrades scale wages, prices, heat, fights and so on this way, without editing `sim.ts` or knowing about each other. The list is `Bend` in `src/sim/features.ts`; add to it when a new number is shared.
+- **Agreeing to things:** `sim.trustFor(ask, person)` is the trust somebody wants, moved by `wants` hooks. A `refuses` hook is a flat no. Never compare `rel` with a `TRUST_TO_` constant.
+- **Other shared hooks:** `ready` runs once a game is made or loaded and may add people. `turf` adds respect to corners. `shift` takes over a crew member's hour, for somebody in hospital, in jail or driving. `crewRoom` adds places on the payroll.
+- **Phone:** put rows on an existing page with `page` before adding a tab. Crew cards have `crew`, and `about` adds to what is known about anybody.
+- **Imports:** a file in `src/sim` may import running code from `data.ts` and from other features, but only types from `sim.ts` and `features.ts`. Those two load the features, so anything else goes round in a circle.
+
+`test/features.test.ts` checks that old saves load, and `test/persona.test.ts` checks the shared hooks.
+
+## Personalities
+
+Everybody has two traits from `QUIRKS` in `src/sim/persona.ts`, worked out from their id and looks. Nothing about them is saved except how many the player has noticed, by talking to them. Traits come in opposite pairs that cancel out over a city, and the test checks that. `quirksOf(person)` and `is(person, quirk)` answer for code; `seenOf` is what the player knows.
 
 ## Energy, style and arrests
 
@@ -117,6 +127,19 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
+
+## Clubs
+
+After City of Gangsters' speakeasies: a room of the player's own that sells their goods for about twice the street price, for as long as it is stocked. Rules in `src/sim/clubs.ts`, numbers in `data.ts` (`CLUB`, `CLUB_SIZES`, `VENUES`, `DOOR_PRICES`), the room in `src/game/clubs.ts`, screens in `src/ui/clubs.ts`, models in `src/render/club.ts`. Checked by `test/clubs.test.ts`.
+
+- **A club** is any place of the player's with a club bar in it. Cellar clubs that belong to the city can be bought at their door; their place id is 99000 plus the lot.
+- **Stock** is what is on the place's racks. A bar stores 40 units (`stores` in `FURN`, which any furniture may have). A manager fetches more from the player's other racks and sends the till over at closing. Running dry costs reputation.
+- **The crowd** depends on the homes nearby, wealth, heat, music, comfort, reputation and prices. Furniture and size limit how many fit, and without a manager twelve is the most.
+- **Growing** takes furniture, cash and days of building: back-room bar, lounge, nightclub, then a dance hall, music hall or supper club. Bigger ones sell more kinds of goods.
+- **Respect** from last night goes through the `turf` hook to the club's corner and those around it.
+- **Tables** in the same room get a quarter of the crowd, and share its manager. **Police** raid where heat passes 45, with two hours' warning if somebody is on watch. Closed doors mean they find nothing.
+- `src/game/seating.ts` puts people at furniture, for clubs and gambling houses alike, up to 16 on a floor. Places are in `CLUB_PLACES`.
+- The `club` route in `test/players.ts` plays it for the economy check.
 
 ## Police and passers-by
 

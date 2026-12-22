@@ -55,17 +55,16 @@ export function openClub(g: Game, panel: Panel, lot: number) {
   });
 }
 
-/** Clubs on the phone, and at the counter of a shop that has one. */
+/** Clubs on the phone's Empire page, and at the counter of a shop that has one. */
 export const clubsScreen: Screen = {
-  tab: {
-    name: 'Clubs', tone: 'you', show: g => clubLots(g.sim).length > 0,
-    rows(g) {
-      const { sim } = g, lots = clubLots(sim), rows: Row[] = [{ h: 'Clubs', tone: 'you', n: lots.length }];
+  page: {
+    Empire(g) {
+      const { sim } = g, lots = clubLots(sim); if (!lots.length) return []; const rows: Row[] = [{ h: 'Clubs', tone: 'you', n: lots.length }];
       for (const lot of lots) {
         const h = hallAt(sim, lot), b = sim.bizAt(lot)!, stock = menu(sim, lot).reduce((n, k) => n + b.store[k], 0);
         rows.push({ label: `${titleOf(h)}, ${sim.lotName(lot)}`, note: `${whyQuiet(sim, lot) ?? `open, ${h.crowd} inside`} · ${stock} in stock · ${money(h.till)} in the till · last night ${profit(h.made)}`, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: sim.lotName(lot) }; return 'Marked on your map.'; } });
       }
-      rows.push({ p: 'Stock, prices and building work are handled at the club itself. A manager keeps the racks full from your other places.' }); return rows;
+      return rows;
     },
   },
   shop: (g, b, _p, panel) => (b.faction === 0 && clubLots(g.sim).includes(b.lot) ? [{ label: 'Run the club', main: true, run: () => openClub(g, panel, b.lot) }] : []),

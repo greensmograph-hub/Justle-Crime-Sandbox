@@ -296,12 +296,12 @@ export class Game {
     });
   }
   leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }
-  /** Keep furniture solid. */
+  /** Keep furniture solid. A dance floor is only a few centimetres high, so people walk over it. */
   syncRooms(force = false) {
     const s = this.sim.state, key = s.furn.map(f => `${f.id}:${f.u}:${f.v}:${f.rot}`).join();
     if (!force && key === this.furnKey) return;
     this.furnKey = key;
-    this.walls.extra = s.furn.map(f => {
+    this.walls.extra = s.furn.filter(f => FURN[f.kind].h > 0.1).map(f => {
       const spec = FURN[f.kind], y = placeY(this.city, f.lot), fr = lotFrame(this.city.lots[lotOf(f.lot)]), [w, d] = f.rot % 2 ? [spec.d, spec.w] : [spec.w, spec.d], [ax, az] = fr.at(f.u - w / 2, f.v - d / 2), [bx, bz] = fr.at(f.u + w / 2, f.v + d / 2);
       return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: y, y1: y + 0.02 + spec.h };
     });

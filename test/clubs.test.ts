@@ -9,7 +9,7 @@ import { denAt, pull } from '../src/sim/gambling';
 import { Sim, type Furn, type Person } from '../src/sim/sim';
 import { lotFrame, lotOf } from '../src/world/city';
 import { cellarClub, mainRoom, placeY, unitOf } from '../src/world/interior';
-import { put as stand, street } from './street';
+import { pass, put as stand, street } from './street';
 
 const piece = (s: Sim, lot: number, kind: FurnKind, u = 0, v = 0): Furn => { const f: Furn = { id: s.state.nextId++, kind, lot, u, v, rot: 0, load: {}, left: 0, done: 0 }; s.state.furn.push(f); return f; };
 /** A club at home with these pieces besides its bar, and this on the racks. */
@@ -97,6 +97,12 @@ describe('in the room', () => {
       expect(b.min.x, k).toBeGreaterThan(-0.1); expect(b.max.x, k).toBeLessThan(q.w + 0.1); expect(b.max.z - b.min.z, k).toBeLessThan(q.d + 0.2);
       for (const p of [...CLUB_PLACES[k].guests, ...CLUB_PLACES[k].staff]) { expect(p.x).toBeGreaterThan(0.1); expect(p.x).toBeLessThan(q.w - 0.1); expect(p.z).toBeGreaterThan(0.1); expect(p.z).toBeLessThan(q.d - 0.1); }
     }
+  });
+  it('lets people walk and dance on the dance floor, and stay there', () => {
+    const g = street(7920), s = g.sim, lot = s.city.home, r = mainRoom(s.city, lot), u = (r.u0 + r.u1) / 2, f = lotFrame(s.city.lots[lotOf(lot)]); s.state.furn = [];
+    piece(s, lot, 'clubbar', u, 1.5); piece(s, lot, 'dancefloor', u, 4.5); g.syncRooms(true); expect(g.walls.extra.length).toBe(1);
+    s.bizAt(lot)!.store.hooch = 40; const h = hallAt(s, lot); s.state.day = 2; s.state.hour = 22.5; const [x, z] = f.at(u, 7.2); stand(g, x, placeY(s.city, lot), z); s.advance(1); h.crowd = 8; clubsPlay.step!(g, 0.5);
+    const dancing = () => g.crowd.list.filter(a => a.role === 'dancer'), was = dancing(); expect(was.length).toBeGreaterThan(1); for (let i = 0; i < 30; i++) { pass(g); clubsPlay.step!(g, 0.1); } expect(dancing()).toEqual(was);
   });
   it('shows the crowd the simulation counted, and brings the police in on the player', () => {
     const g = street(7920), s = g.sim, lot = s.city.home, r = mainRoom(s.city, lot), f = lotFrame(s.city.lots[lotOf(lot)]); s.state.furn = [];

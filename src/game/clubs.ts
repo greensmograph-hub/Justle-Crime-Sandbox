@@ -19,7 +19,7 @@ function fill(g: Game, h: Seated, passed: number) {
     const on = floorOf(g, h, lot); if (!on) continue;
     loaded.add(lot); if (whyQuiet(sim, lot)) continue;
     // Tables in the same room need people of their own, and a floor only holds so many.
-    const { nest, fresh } = on, list = sim.furnIn(lot).filter(f => FURN[f.kind].club); let room = Math.min(on.room, tablesIn(sim, lot).length ? 10 : 16), left = hallAt(sim, lot).crowd;
+    const { nest, fresh } = on, list = sim.furnIn(lot).filter(f => FURN[f.kind].club); let room = Math.min(on.room, 16 - Math.min(6, sim.state.x.gambling.dens[lot]?.crowd ?? 0)), left = hallAt(sim, lot).crowd;
     for (const f of list) CLUB_PLACES[f.kind as ClubKind].staff.forEach((s, i) => { if (room > 0) { room--; wanted.set(`${f.id}:s${i}`, { f, s, who: -1, role: 'staff', nest, fresh }); } });
     for (let i = 0; i < 6; i++) for (const f of list) { const p = CLUB_PLACES[f.kind as ClubKind], s = p.guests[i]; if (!s || left < 1 || room < 1) continue; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: -1, role: p.dancing ? 'dancer' : 'guest', nest, fresh }); }
   }

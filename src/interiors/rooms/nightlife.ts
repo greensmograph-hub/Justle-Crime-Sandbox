@@ -102,7 +102,10 @@ const den: Style = (k, pad, sit) => {
 export const NIGHTLIFE: Partial<Record<RoomKind, Decorator>> = {
   club: k => {
     // Yours is an empty cellar with its lights on. The rest is up to you.
-    if (k.bare) { neon(k); neon(k, ['front']); for (let i = 0; i < 3; i++) k.lamp(((i + 0.5) * k.w) / 3, k.d * 0.6, 0.35, 0.35, [0xffc0d8, 0xc0d8ff, 0xe0c8ff][i]); return; }
+    if (k.bare) {
+      neon(k); neon(k, ['front']); for (let i = 0; i < 6; i++) k.lamp((((i % 3) + 0.5) * k.w) / 3, k.d * (i < 3 ? 0.28 : 0.72), 0.6, 0.6, [0xffd0b0, 0xffb8d0, 0xd0c0ff][(i + (i > 2 ? 1 : 0)) % 3]);
+      for (const [i, c] of [0xff3a80, 0x3aa0ff].entries()) { const f = k.frame(i ? 'left' : 'right', 0.4, 0, k.d - 0.8, 0.05); f.face(0, k.ceil - 0.16, k.d - 0.8, k.ceil - 0.1, 0.02, k.flat(c, 1)); } return;
+    }
     const kind = k.rng.pick([disco, disco, live, cabaret, den]), pad = k.rng.pick(PADS); let room = 10;
     // Keep the ways in clear, all the way to the middle of the room.
     const door = k.level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.3 && o.u > k.room.u0 && o.u < k.room.u1); if (door) { const u = door.u - k.room.u0; k.claim(u - 0.6, k.d - 2, u + 0.6, k.d); }
