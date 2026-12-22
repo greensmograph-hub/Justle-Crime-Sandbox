@@ -17,7 +17,7 @@ describe('city generation', () => {
       expect(seen.size).toBe(c.corners.length);
       for (const k of ['bar', 'garden', 'corner', 'diner', 'print', 'laundry', 'pawn', 'garage', 'bank']) expect(c.lots.some(l => l.biz === k), `${seed} ${k}`).toBe(true);
       expect(c.lots.filter(l => l.biz === 'home')).toHaveLength(1);
-      for (const l of c.lots) { const f = lotFrame(l); expect(f.w).toBeGreaterThan(5); expect(f.d).toBeGreaterThan(5); }
+      for (const l of c.lots) if (!l.mark) { const f = lotFrame(l); expect(f.w).toBeGreaterThan(5); expect(f.d).toBeGreaterThan(5); }
     }
   });
   it('does not overlap buildings', () => {

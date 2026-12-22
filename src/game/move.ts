@@ -8,7 +8,7 @@ import type { Game, Input } from './game';
 import type { Car } from './traffic';
 
 /** The player on foot: how they move and what they see. */
-const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse']);
+const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut', 'turbine', 'lighthouse']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse', 'nave']);
 /** What the player is walking on, for footsteps. */
 function surface(g: Game): Surface {
   const p = g.player, r = g.roomAt(p.x, p.z, p.y);

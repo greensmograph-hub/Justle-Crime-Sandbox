@@ -93,7 +93,7 @@ export class Sim {
       people.push(p);
       return p;
     };
-    const homes = city.lots.filter(l => !l.biz && !l.slant);
+    const homes = city.lots.filter(l => !l.biz && !l.slant && !l.mark);
     for (const l of city.lots) {
       if (!l.biz || l.slant) continue;
       const spec = BIZ[l.biz], owner = l.biz === 'home' ? -1 : person('owner', l.id).id;

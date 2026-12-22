@@ -198,6 +198,11 @@ export class Game {
     doorTargets(this, near, out);
     const here = this.interiors.at(p.x, p.z);
     if (here?.plan.lift && levelAt(p.y) < here.plan.lot.floors) { const q = this.interiors.landing(here.plan.lot.id, levelAt(p.y)); if (near(q.x, q.z, 1.8)) { out.push({ x: q.button.x, y: p.y + 1.15, z: q.button.z, label: 'Call the lift', act: () => this.hooks.lift(here.plan.lot.id) }); } }
+    // The ladder in a lighthouse goes straight up to the gallery.
+    for (const l of this.city.lots) if (l.mark === 'lighthouse' && Math.hypot(p.x - (l.x0 + l.x1) / 2, p.z - (l.z0 + l.z1) / 2) < 2.6) {
+      const f = lotFrame(l), up = p.y > 10, [x, z] = f.at(f.w / 2, up ? 0.62 : f.d - 0.5), climb = (u: number, v: number, y: number, yaw: number) => { const [px, pz] = f.at(u, v); Object.assign(this.player, { x: px, y, z: pz, vy: 0, lag: 0, yaw }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); };
+      if (up || onLot(l, p.x, p.z)) out.push({ x, y: p.y + 1.1, z, label: up ? 'Climb down' : 'Climb to the light', act: () => (up ? climb(f.w / 2, f.d - 1.15, CURB, 0) : climb(f.w / 2, 0.36, CURB + 13.2, 0)) });
+    }
     carTargets(this, near, out);
     return out;
   }

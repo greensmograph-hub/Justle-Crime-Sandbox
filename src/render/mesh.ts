@@ -57,6 +57,16 @@ export class MeshBuilder {
       for (let k = 2; k < kept.length; k++) this.tri(kept[0], kept[k - 1], kept[k]);
     }
   }
+  /** Cuts an upright-sided hole through whatever was drawn since a mark. */
+  carve(from: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+    const sides: [axis: number, at: number, dir: number][] = [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1], [2, z0, 1], [2, z1, -1]], old = this.idx.slice(from, this.ni), lo = [x0, y0, z0], hi = [x1, y1, z1]; this.ni = from;
+    for (let i = 0; i < old.length; i += 3) {
+      const t = [old[i], old[i + 1], old[i + 2]], at = (n: number, k: number) => this.pos[n * 3 + k];
+      if (lo.some((v, k) => t.every(n => at(n, k) <= v + 1e-4)) || hi.some((v, k) => t.every(n => at(n, k) >= v - 1e-4))) { this.tri(t[0], t[1], t[2]); continue; }
+      // Whatever lies outside one side of the hole is kept, and the rest goes on to the next side.
+      let rest = t; for (const [axis, v, dir] of sides) { const out: number[] = [], into: number[] = []; rest.forEach((p, k) => { const q = rest[(k + 1) % rest.length], a = (at(p, axis) - v) * dir, b = (at(q, axis) - v) * dir; (a >= 0 ? into : out).push(p); if (a >= 0 !== b >= 0) { const n = this.between(p, q, a / (a - b)); into.push(n); out.push(n); } }); for (let k = 2; k < out.length; k++) this.tri(out[0], out[k - 1], out[k]); rest = into; if (rest.length < 3) break; }
+    }
+  }
   /** A new corner part of the way from one to another. */
   private between(p: number, q: number, t: number): number {
     const mix = (a: ArrayLike<number>, w: number, k: number) => a[p * w + k] + (a[q * w + k] - a[p * w + k]) * t, n = this.vert(mix(this.pos, 3, 0), mix(this.pos, 3, 1), mix(this.pos, 3, 2), mix(this.uv, 2, 0), mix(this.uv, 2, 1), 1);

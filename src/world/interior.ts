@@ -11,7 +11,8 @@ import { shopBlocked } from './fixtures';
 export type RoomKind =
   | 'shop' | 'stock' | 'vault' | 'lobby' | 'passage' | 'corridor' | 'stairs' | 'hut' | 'staff'
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
-  | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup';
+  | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
+  | 'nave' | 'turbine' | 'clockroom' | 'lighthouse';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup';
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number }
@@ -32,7 +33,7 @@ export const levelAt = (y: number) => (y < -0.6 ? -1 : y < 2.9 ? 0 : Math.floor(
 const cache = new WeakMap<City, Map<number, Plan>>();
 export function planOf(city: City, lotId: number): Plan {
   let m = cache.get(city); if (!m) cache.set(city, (m = new Map()));
-  let p = m.get(lotId); if (!p) m.set(lotId, (p = city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId])));
+  let p = m.get(lotId); if (!p) m.set(lotId, (p = city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId])));
   return p;
 }
 export const unitOf = (city: City, place: number): Unit | undefined => planOf(city, lotOf(place)).units.get(place);
@@ -153,6 +154,26 @@ function plan(city: City, l: Lot): Plan {
 function name(p: Plan) {
   const letter = new Map<number, number>();
   for (const u of p.units.values()) { const i = letter.get(u.level) ?? 0; letter.set(u.level, i + 1); u.name = `${u.level < 0 ? 'B' : u.level + 1}${String.fromCharCode(65 + i)}`; }
+}
+
+/** The landmarks you can go inside. Each is one big room, except for the clock tower, which has a stair up past its keepers' rooms to the back of the clock. */
+function marked(l: Lot): Plan {
+  const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0 }; let level!: Level;
+  const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
+  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  if (l.mark === 'church') room('nave', WALL, WALL, R, B);
+  else if (l.mark === 'lighthouse') room('lighthouse', WALL, WALL, R, B);
+  else if (l.mark === 'powerplant') {
+    const c = R - 4.6; room('turbine', WALL, WALL, c - 0.12, B); room('office', c, WALL, R, 5.4); room('electrical', c, 5.52, R, B); door('staff', c - 0.06, 3.6, 'v'); door('staff', c - 0.06, 8, 'v');
+  } else {
+    for (let n = 0; n < l.floors; n++) {
+      if (n) open(n, 2.9); room('stairs', WALL, k.s0, 2.75, k.back); room('corridor', WALL, k.c0, R, k.c1); room((['staff', 'breakroom', 'office', 'lockup', 'study', 'electrical', 'lockup'] as const)[n], SIDE, k.s0, R, B);
+      door(null, 1.55, k.s0 - 0.06, 'u', 2.4); door('inner', 4.6, k.s0 - 0.06, 'u');
+    }
+    open(l.floors, 6.6); room('hut', WALL, k.s0, 2.75, k.back); room('clockroom', WALL, WALL, R, k.c1); room('clockroom', SIDE, k.s0, R, B); door(null, 1.55, k.s0 - 0.06, 'u', 1.4); door(null, (SIDE + R) / 2, k.s0 - 0.06, 'u', R - SIDE);
+  }
+  return p;
 }
 
 /**

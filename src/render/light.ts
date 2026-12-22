@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUND_FLOOR, FLOOR, type City } from '../world/city';
+import type { City } from '../world/city';
 
 /** How many ceiling lamps can shape the light of the rooms round the player at once. */
 export const ROOM_LAMPS = 10;
@@ -15,7 +15,7 @@ export const lightUniforms = {
   /** The street lamp nearest to each spot, seen from above, and the area the picture covers: x, z, 1 / width, 1 / depth. */
   uLamps: { value: null as THREE.DataTexture | null }, uLampArea: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** Ceiling lamps near the player: x, y, z and strength. */
-  uRoom: { value: Array.from({ length: ROOM_LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRoomOn: { value: 0 }, uRoofY: { value: 0 },
+  uRoom: { value: Array.from({ length: ROOM_LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRoomOn: { value: 0 }, uRoofY: { value: 0 }, /** How far below itself a ceiling lamp still shines. */ uTall: { value: 3.7 },
 };
 
 /**
@@ -27,7 +27,7 @@ export const HAZE = /* glsl */ `
   vec3 haze(vec3 dir) { return mix(uFog, uZenith, smoothstep(0.04, 0.62, dir.y)) + uSunCol * pow(max(0.0, dot(dir, uSun)), 7.0) * 0.22; }`;
 export const LIGHT = /* glsl */ `
   precision highp sampler2DShadow;
-  uniform vec3 uAmbient; uniform float uNight, uShadeOn, uRoomOn, uRoofY; uniform mat4 uShadeM; uniform sampler2DShadow uShade; uniform sampler2D uLamps;
+  uniform vec3 uAmbient; uniform float uNight, uShadeOn, uRoomOn, uRoofY, uTall; uniform mat4 uShadeM; uniform sampler2DShadow uShade; uniform sampler2D uLamps;
   uniform vec4 uLampArea, uLot; uniform vec3 uSlant; uniform vec4 uRoom[${ROOM_LAMPS}];
   ${HAZE}
   /** The way a flat face looks, from how its position changes across the screen. */
@@ -50,7 +50,7 @@ export const LIGHT = /* glsl */ `
   float room(vec3 w, vec3 n) {
     if (uRoomOn < 0.01) return 1.0;
     float f = 0.0;
-    for (int i = 0; i < ${ROOM_LAMPS}; i++) { vec3 l = uRoom[i].xyz - w; if (l.y < -0.12 || l.y > 3.7) continue; float q = dot(l, l); f += uRoom[i].w / (1.0 + q * 0.2) * (0.35 + 0.65 * max(0.0, dot(n, l) * inversesqrt(q + 0.01))); }
+    for (int i = 0; i < ${ROOM_LAMPS}; i++) { vec3 l = uRoom[i].xyz - w; if (l.y < -0.12 || l.y > uTall) continue; float q = dot(l, l); f += uRoom[i].w / (1.0 + q * 0.74 / uTall) * (0.35 + 0.65 * max(0.0, dot(n, l) * inversesqrt(q + 0.01))); }
     return mix(1.0, min(1.28, 0.64 + f * 1.1), uRoomOn);
   }
   const vec3 WARM = vec3(1.0, 0.93, 0.78);
@@ -96,10 +96,10 @@ export function lampMap(city: City) {
 
 export interface CeilingLamp { x: number; y: number; z: number; size: number }
 /** Picks the ceiling lamps that matter to somebody standing at `p`. Lamps fade in with distance, so none of them pops. */
-export function lightRooms(lamps: readonly CeilingLamp[], p: { x: number; y: number; z: number }, inside: boolean, floors: number, dt: number) {
+export function lightRooms(lamps: readonly CeilingLamp[], p: { x: number; y: number; z: number }, inside: boolean, high: number, tall: number, dt: number) {
   const u = lightUniforms, near = lamps.map(l => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) + Math.abs(l.y - 2.4 - p.y) * 2 })).sort((q, r) => q.d - r.d), last = near[ROOM_LAMPS]?.d ?? Infinity;
   u.uRoom.value.forEach((v, i) => { const n = near[i]; if (n) v.set(n.l.x, n.l.y, n.l.z, n.l.size * Math.min(1, Math.max(0, (Math.min(20, last) - n.d) / 3))); else v.set(0, -99, 0, 0); });
-  u.uRoomOn.value = THREE.MathUtils.clamp(u.uRoomOn.value + (inside && lamps.length ? dt : -dt) * 2.5, 0, 1); u.uRoofY.value = GROUND_FLOOR + (floors - 1) * FLOOR - 0.05;
+  u.uRoomOn.value = THREE.MathUtils.clamp(u.uRoomOn.value + (inside && lamps.length ? dt : -dt) * 2.5, 0, 1); u.uRoofY.value = high - 0.05; u.uTall.value = tall + 0.7;
 }
 
 /**
