@@ -224,7 +224,7 @@ export function draft(sim: Sim, r: Route, base: number, most = 9) {
 export function startRoute(sim: Sim, r: Route): Result {
   const p = sim.state.people[r.driver], v = vanOf(sim, r.driver);
   if (!p?.crew) return no('Pick a driver first.'); if (away(sim, p)) return no(`${p.first} can't drive: ${plight(sim, p)}.`); if (!v) return no(`${p.first} needs a car or a van.`);
-  if (p.crew === 'guard' || p.crew === 'manager') return no(`${p.first} is busy as a ${p.crew}. Take them off that first.`);
+  if (p.crew === 'guard' || p.crew === 'manager' || p.crew === 'hacker') return no(`${p.first} is busy as a ${p.crew}. Take them off that first.`);
   if (v.taken) return no("You're sitting in it."); if (v.run && !v.run.home) return no(`${p.first} is already on the road.`);
   if (!r.stops.some(s => !s.off)) return no('Add a stop first.');
   v.run = { route: r.id, stop: -1, path: [], wait: 0, state: 'drive', until: sim.now() + 1.01, busy: true, since: -1, rested: false, home: false }; onward(sim, r, v);

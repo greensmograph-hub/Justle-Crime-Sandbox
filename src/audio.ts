@@ -3,7 +3,11 @@
  * buffer once, in small slices between frames, and playing it afterwards only costs a buffer read.
  */
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
-  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank' | 'pour' | 'snip' | 'note1' | 'note2' | 'note3' | 'note4';
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank' | 'pour' | 'snip' | 'note1' | 'note2' | 'note3' | 'note4'
+  /** A computer: its mouse, starting up, a warning and new mail. */
+  | 'click' | 'boot' | 'alert' | 'mail';
+/** A machine that can be heard from across the room. */
+export type Hum = 'hdd' | 'filter' | 'still' | 'tower' | 'printer';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
   /** m/s, 0 when not driving. */
@@ -20,6 +24,8 @@ export interface AudioState {
   indoors?: boolean;
   /** 0 is off, otherwise a station counted from 1. Left out, station 1 plays. Only heard while driving. */
   radio?: number;
+  /** How loud each machine close by is, 0 to 1. */
+  hums?: Partial<Record<Hum, number>>;
 }
 export interface AudioOut {
   /** Call from a user gesture. */
@@ -186,6 +192,17 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   pour: { level: 0.09, variants: 4, bend: 0.12, wave: () => { const f = band(1900, 0.8), g = low(3800); return close(normal(make(0.24, t => g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 2))); } },
   // The singing dome's four bells, far enough apart to tell by ear.
   note1: chimeAt(523), note2: chimeAt(659), note3: chimeAt(784), note4: chimeAt(1047),
+  // A one-button mouse going down and coming back up.
+  click: { level: 0.16, variants: 3, bend: 0.05, wave: () => { const f = band(2900, 2.5), g = low(900); return close(normal(make(0.11, t => f(rnd()) * (decay(t, 0.004) + 0.55 * decay(t - 0.07, 0.003)) + g(rnd()) * 2 * decay(t, 0.006)))); } },
+  // A warm chord from a small speaker, with the drive waking under it.
+  boot: { level: 0.12, variants: 1, bend: 0, gap: 0.5, wave: () => {
+    const f = band(2400, 2), tone = (t: number, hz: number) => Math.min(1, t * 25) * decay(t, 0.45) * (Math.sin(TAU * hz * t) + 0.25 * Math.sin(TAU * hz * 3 * t));
+    return close(normal(make(1.4, t => tone(t, 261.6) + 0.8 * tone(t, 392) + 0.6 * tone(t, 523.3) + 0.5 * (t > 0.3 ? tone(t - 0.3, 784) : 0) + (t < 0.6 && rnd() > 0.99 ? f(rnd()) * 6 : f(0)))));
+  } },
+  // Two flat square beeps.
+  alert: { level: 0.1, variants: 1, bend: 0, gap: 0.3, wave: () => { const f = low(3000); return close(normal(make(0.5, t => f((t * (t < 0.2 ? 880 : 620)) % 1 < 0.5 ? 1 : -1) * (t < 0.16 || (t > 0.22 && t < 0.46) ? 1 : 0)))); } },
+  // Three rising pips.
+  mail: { level: 0.12, variants: 1, bend: 0, gap: 0.4, wave: () => close(normal(make(0.6, t => chime(t, 1046.5, 0.07) + chime(t - 0.1, 1318.5, 0.07) + chime(t - 0.2, 1568, 0.16)))) },
   snip: { level: 0.2, variants: 3, bend: 0.1, wave: () => { const f = band(4300, 2.5); return close(normal(make(0.12, t => f(rnd()) * (0.5 * decay(t, 0.01) + decay(t - 0.045, 0.008))))); } },
   deny: { level: 0.1, variants: 1, bend: 0, gap: 0.1, wave: () => {
     const f = low(1500);
@@ -258,6 +275,46 @@ const BEDS = {
   },
   /** Between stations, while the next one is being recorded. */
   static: () => { const f = band(1700, 0.6), g = low(3); return loop(2, () => f(rnd()) * (0.5 + 6 * Math.abs(g(rnd()))), 0.95); },
+  /** A desktop computer: fan air, a spindle whine and the heads chattering now and then. */
+  hdd: () => {
+    const a = low(700), h = band(2600, 3);
+    let seek = 0, tick = 0;
+    return loop(8, t => {
+      if (seek <= 0 && rnd() > 0.99995) seek = 0.1 + Math.abs(rnd()) * 0.4;
+      seek -= 1 / SR; if (seek > 0 && rnd() > 0.997) tick = 1; tick *= 0.985;
+      return a(rnd()) * 0.7 + 0.035 * Math.sin(TAU * 120 * t) + 0.012 * Math.sin(TAU * 1975 * t) + h(rnd() * tick) * 1.4;
+    }, 0.8);
+  },
+  /** A carbon filter's fan: a calm, low room tone. */
+  filter: () => { const a = low(260), b = low(420); return loop(6, t => b(a(rnd())) * 4 * (1 + 0.04 * Math.sin(TAU * t / 3)) + 0.09 * Math.sin(TAU * 100 * t) + 0.03 * Math.sin(TAU * 200 * t), 0.8); },
+  /** A still on the boil: bubbles of every size over a low simmer. */
+  still: () => {
+    const f = low(380), live: { p: number; hz: number; t: number; size: number }[] = [];
+    return loop(5, () => {
+      if (rnd() > 0.9989) live.push({ p: 0, hz: 180 + Math.abs(rnd()) * 520, t: 0, size: 0.3 + Math.abs(rnd()) * 0.7 });
+      let x = f(rnd()) * 0.5;
+      // Each bubble's pitch rises as it reaches the top.
+      for (let i = live.length - 1; i >= 0; i--) { const b = live[i]; b.t += 1 / SR; b.p += b.hz * (1 + b.t * 14) / SR; x += Math.sin(TAU * b.p) * b.size * Math.min(1, b.t * 600) * decay(b.t, 0.022); if (b.t > 0.11) live.splice(i, 1); }
+      return x;
+    }, 0.8);
+  },
+  /** A disc tower burning: discs spinning up and down, with the laser sled stepping. */
+  tower: () => {
+    const f = band(1500, 1.5), c = band(3800, 4);
+    let p = 0;
+    return loop(6, t => { p += (190 + 45 * Math.sin(TAU * t / 3)) / SR; const step = (t % 0.75) < 0.012 ? 1 : 0; return 0.16 * Math.sin(TAU * p) + 0.07 * Math.sin(TAU * p * 2) + f(rnd()) * 0.35 + c(rnd() * step) * 2.2; }, 0.8);
+  },
+  /** A DTG printer: the head's servo whining across and back, with a clunk as the bed steps on. */
+  printer: () => {
+    const f = low(2200), g = band(900, 2);
+    let p = 0;
+    return loop(4.8, t => {
+      const u = (t % 1.2) / 1.2, moving = u < 0.82, speed = moving ? Math.min(1, u * 9, (0.82 - u) * 9) : 0, back = Math.floor(t / 1.2) % 2;
+      p += ((back ? 420 : 470) * (0.45 + 0.55 * speed)) / SR;
+      const whine = f(1 - 2 * (p % 1)) * speed * 0.55 + g(rnd()) * speed * 0.3, feed = u > 0.86 && u < 0.96 ? f(rnd()) * Math.sin(TAU * 70 * t) * 1.6 : 0;
+      return whine + feed;
+    }, 0.8);
+  },
   /** Four small rotors, never quite in tune. */
   drone: () => {
     const f = low(2600), p = [0, 0, 0, 0], hz = [182, 187, 193, 199];
@@ -269,6 +326,8 @@ const BEDS = {
   },
 };
 type Bed = keyof typeof BEDS;
+/** How loud each machine is when you stand at it. */
+const HUMS: Record<Hum, number> = { hdd: 0.07, filter: 0.08, still: 0.16, tower: 0.09, printer: 0.11 };
 
 /** Things heard now and then from streets away. day, night and dawn are how likely each one is then. */
 const FAR: { day: number; night: number; dawn: number; level: number; wave: () => Plan }[] = [
@@ -548,7 +607,7 @@ export function createAudio(): AudioOut {
       const b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, (r ? r.level : STEPS[surface].level) * volume, 1 + (Math.random() * 2 - 1) * bend, fx);
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, indoors = false, radio = 1 }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, indoors = false, radio = 1, hums = {} }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -571,6 +630,8 @@ export function createAudio(): AudioOut {
       if (on !== station) { if (station >= 0) hold('radio' + station, 0, fx); station = on; }
       if (on >= 0) hold('radio' + on, 0.3, fx, 1, 0.25);
       hold('static', on >= 0 && !ready('radio' + on) ? 0.05 : 0, fx, 1, 0.05);
+
+      for (const [k, level] of Object.entries(HUMS) as [Hum, number][]) hold(k, level * (hums[k] ?? 0), fx, 1, 0.2);
 
       // Outside, thinned by walls or a windscreen.
       const near = indoors ? 0.45 : car ? 0.5 : 1;

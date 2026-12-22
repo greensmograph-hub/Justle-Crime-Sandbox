@@ -2,7 +2,7 @@
 import './computer.css';
 import type { Game } from '../game/game';
 import { BIZ, FURN, ONLINE, SLOTS_PER_COMPUTER } from '../sim/data';
-import { HACK, computers, installAntivirus } from '../sim/hacking';
+import { HACK, addAntivirus, avBill, avLevel, computers, cutAntivirus, cyberCrew, hackRisk, pcMakes, riskText } from '../sim/hacking';
 import { idleRooms, isMachine, lacking, slotsFor, slotsUsed, wiring, type Machine } from '../sim/hardware';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig, workload } from '../sim/online';
 import { money, type Furn, type Sim } from '../sim/sim';
@@ -66,15 +66,25 @@ function machineRows(sim: Sim, pc: Furn): Row[] {
     ...(own.length ? [{ h: 'Running on their own', tone: 'plain' } as Row, ...own.map(f => line(f, machineStatus(sim, f)))] : []),
     ...(idle.length ? [{ h: 'Not connected', tone: 'bad' } as Row, ...idle.map(f => line(f, lacking(sim, f)))] : []),
     { h: 'All your computers', tone: 'goal', n: computers(sim).length },
-    ...computers(sim).map((c): Row => ({ p: `${sim.lotName(c.lot)}${c.id === pc.id ? ' (this one)' : ''}: ${slotsUsed(sim, c.id)} / ${SLOTS_PER_COMPUTER} slots, ${c.av ? 'protected' : 'NO anti-virus'}` }))];
+    ...computers(sim).map((c): Row => ({ p: `${sim.lotName(c.lot)}${c.id === pc.id ? ' (this one)' : ''}: ${slotsUsed(sim, c.id)} / ${SLOTS_PER_COMPUTER} slots, ${riskText(hackRisk(sim, c))} hack risk, anti-virus level ${avLevel(c)}` }))];
+}
+
+function riskRows(sim: Sim, pc: Furn): Row[] {
+  const level = avLevel(pc), risk = hackRisk(sim, pc), makes = pcMakes(sim, pc), crew = cyberCrew(sim, pc.lot), bill = avBill(sim);
+  return [{ h: 'Hack risk', tone: risk >= 0.08 ? 'bad' : 'cash', n: `${riskText(risk)} a day` },
+    { p: `Machines on this computer make about ${money(makes)} a day. The more they make, the more hackers want in. They take coin, clicks or rendered frames.` },
+    { p: crew ? `${Math.min(crew, HACK.hacker.most)} of your crew on Cyber here ${crew === 1 ? 'is' : 'are'} helping.` : 'Nobody is on Cyber here. Give a crew member the Cyber job at this place to lower the risk.' },
+    { h: 'Anti-virus', tone: level ? 'cash' : 'bad', n: `level ${level} of ${HACK.av.levels}` },
+    { p: `Each level halves the risk and costs ${money(HACK.av.fee)} a day. It never gets to zero.${pc.av ? ' Your old licence is the first level, free for good.' : ''}` },
+    { label: level >= HACK.av.levels ? 'Fully protected' : `Add a level · ${money(HACK.av.fee)} a day`, note: 'This computer only. The first day is paid now', off: level >= HACK.av.levels || sim.state.bank + sim.state.dirty < HACK.av.fee, run: () => addAntivirus(sim, pc.id) },
+    ...(pc.subs ? [{ label: 'Cancel a level', run: () => cutAntivirus(sim, pc.id) }] : []),
+    ...(bill ? [{ p: `All your computers together: ${money(bill)} a day.` }] : [])];
 }
 
 function virusRows(sim: Sim, pc: Furn): Row[] {
   const h = sim.state.x.hacking, alert = h.unseen[pc.id];
   return [...(alert ? [{ h: 'Intrusion detected', tone: 'bad' } as Row, { p: alert }, { label: 'OK', run: () => { delete h.unseen[pc.id]; } }] : []),
-    { h: 'This computer', tone: pc.av ? 'cash' : 'bad', n: pc.av ? 'Protected' : 'Not protected' },
-    { p: pc.av ? 'Anti-virus is running. Nobody gets in through this computer.' : `Hackers can get in through this computer and take coin, clicks or rendered frames. About a ${Math.round(HACK.daily * 100)}% chance each day.` },
-    { label: pc.av ? 'Anti-virus: installed' : `Install anti-virus · $${HACK.antivirus}`, note: 'Covers this computer only', off: !!pc.av || sim.state.bank + sim.state.dirty < HACK.antivirus, run: () => installAntivirus(sim, pc.id) },
+    ...riskRows(sim, pc),
     { h: 'Break-ins', tone: 'plain' }, ...(h.log.length ? h.log.map((l): Row => ({ p: `Day ${l.day}: ${l.text}` })) : [{ p: 'None so far.' }])];
 }
 
@@ -107,6 +117,6 @@ export function computerView(g: Game, id: number, state: { app: App }): View {
   if (!pc) return { title: 'No signal', skin: 'pc', close: 'Step away', rows: [{ p: 'This computer is gone.' }] };
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
   const rows = state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : virusRows(sim, pc);
-  return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: pc.av ? '' : 'Warning: this computer has no anti-virus.',
-    tabs: (Object.keys(APPS) as App[]).map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; } })), rows };
+  return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) ? '' : 'Warning: this computer has no anti-virus.',
+    tabs: (Object.keys(APPS) as App[]).map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
 }

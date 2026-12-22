@@ -37,7 +37,7 @@ import {
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
-export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
+export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
 export type Bag = Record<Item, number>;
 export interface Memory { day: number; text: string; delta: number; /** Trust that still rests on it, which wears off. Without it, a memory is for good. See trust.ts. */ held?: number; /** How often it has happened. */ times?: number }
 export interface Person {
@@ -46,11 +46,11 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer that has anti-virus on it. */ av?: boolean; /** The machine inside has been improved. */ better?: boolean }
-export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'better'>;
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean }
+export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
-  /** A computer with anti-virus, see hacking.ts. */ av?: boolean;
+  /** Anti-virus on a computer, see hacking.ts: a licence bought outright, and daily levels on top. */ av?: boolean; subs?: number;
   /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number; /** Chance each garment of this batch is misprinted, set by the ink when it started. */ flaw?: number;
   /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number }
 export interface Biz {
@@ -79,6 +79,11 @@ export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
 const OWN_LUCK = [...FOREIGN, ...MATERIALS];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
+/** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
+const stowed = (k: Item) => PRODUCTS.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
+const sameSpot = (f: Furn, u: number, v: number) => Math.abs(f.u - u) < 0.01 && Math.abs(f.v - v) < 0.01;
+/** A vent hood that stands over a still. */
+export const onStill = (furn: Furn[], f: Furn) => f.kind === 'vent' && furn.some(o => o.kind === 'still' && o.lot === f.lot && sameSpot(o, f.u, f.v));
 const emptyBag = () => Object.fromEntries(ITEM_KEYS.map(k => [k, 0])) as Bag;
 
 export interface Goal { text: string; hint: string; done: (s: Sim) => boolean }
@@ -513,26 +518,28 @@ export class Sim {
   /** How many more of these the pockets take. Jewelry never runs out of room. */
   pocketRoom(k: Item) { return isJewelry(k) ? Infinity : POCKET - this.pocketUsed(); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + (isJewelry(k) ? 0 : this.state.bag[k]), 0); }
+  /** Says how full, since the limit counts things and not kinds of thing. */
+  private pocketsFull(): Result { return no(`Your pockets are full: ${this.pocketUsed()} of ${POCKET} things.`); }
   spend(k: Item, n: number) {
     const h = this.state.hand;
     if (h?.item === k) { const a = Math.min(h.n, n); h.n -= a; n -= a; if (!h.n) this.state.hand = null; }
     this.state.bag[k] -= n;
   }
   give(c: Held, at: { x: number; y: number; z: number }) {
-    if (!this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }) };
-    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...at });
+    if (!this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }) };
+    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...at });
   }
   pickUp(id: number): Result {
     const s = this.state, i = s.crates.findIndex(c => c.id === id);
     if (i < 0) return no('Gone.');
     if (s.hand) return no('Your hands are full.');
     const c = s.crates[i];
-    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.better && { better: true }) };
+    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }) };
     return ok(this.heldName(s.hand));
   }
   drop(at: { x: number; y: number; z: number }): Crate | null {
     const h = this.state.hand; if (!h) return null;
-    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.better && { better: true }), ...at };
+    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...at };
     this.state.crates.push(c); this.state.hand = null;
     // Old litter goes to make room, but never money.
     if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash')), 1);
@@ -545,7 +552,7 @@ export class Sim {
     if (h?.item === 'cash') return pocketCash(this);
     if (!h?.item || !ITEMS[h.item].pocket) return no("That won't fit in your pockets.");
     const n = Math.min(h.n, this.pocketRoom(h.item!));
-    if (n < 1) return no('Your pockets are full.');
+    if (n < 1) return this.pocketsFull();
     this.state.bag[h.item] += n; h.n -= n; if (!h.n) this.state.hand = null;
     return ok(`Pocketed ${n}.`);
   }
@@ -566,6 +573,7 @@ export class Sim {
     if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 })) return false;
     return this.state.furn.every(f => {
       if (f.lot !== lotId || f.id === ignore) return true;
+      if (kind === 'vent' && f.kind === 'still' && sameSpot(f, u, v)) return true;
       const [fw, fd] = size(f.kind, f.rot);
       return Math.abs(f.u - u) >= (fw + w) / 2 - 0.01 || Math.abs(f.v - v) >= (fd + d) / 2 - 0.01;
     });
@@ -575,7 +583,7 @@ export class Sim {
     if (!h?.furn) return no('Nothing to place.');
     if (!this.fits(lot, h.furn, u, v, rot)) return no("It won't fit there.");
     if (powerShort(this, lot, h.furn)) return no(`Not enough power here. It takes ${drawOf(h.furn)} kW and ${powerFree(this, lot)} is free.`);
-    this.state.furn.push({ id: this.state.nextId++, kind: h.furn, lot, u, v, rot, load: {}, left: 0, done: 0, ...(h.av && { av: true }), ...(h.better ? { better: true } : {}) });
+    this.state.furn.push({ id: this.state.nextId++, kind: h.furn, lot, u, v, rot, load: {}, left: 0, done: 0, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better ? { better: true } : {}) });
     this.state.hand = null; this.bump('placed');
     return ok(`${FURN[h.furn].name} placed.`);
   }
@@ -590,7 +598,7 @@ export class Sim {
     if (f.kind === 'shelf' && this.state.x.cash.rack[f.lot] && this.furnIn(f.lot).filter(q => q.kind === 'shelf').length === 1) return no('Take the cash off the rack first.');
     if (inWork(this, f)) return no('It is being rebuilt. Wait until it is done, or call it off at the workbench.');
     if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no('Clear some stock off the racks first.');
-    s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.better && { better: true }) };
+    s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }) };
     return ok(`${FURN[f.kind].name} boxed up.`);
   }
   /** Put what you are holding into a machine or onto a rack. */
@@ -602,7 +610,7 @@ export class Sim {
       let n = 0;
       const put = (k: Item, want: number) => { const a = Math.max(0, Math.min(want, this.storeRoom(b))); b.store[k] += a; n += a; return a; };
       if (h?.item && h.item !== 'parcel') { h.n -= put(h.item, h.n); if (!h.n) this.state.hand = null; }
-      else if (!h) for (const k of [...PRODUCTS, ...JEWELRY]) this.state.bag[k] -= put(k, this.state.bag[k]);
+      else if (!h) for (const k of ITEM_KEYS.filter(stowed)) this.state.bag[k] -= put(k, this.state.bag[k]);
       return n ? ok(`Stored ${n}.`) : no(h ? 'No room left on the racks.' : 'Nothing to store.');
     }
     if (!r) return no('Nothing happens.');
@@ -646,9 +654,17 @@ export class Sim {
     if (!ITEMS[k].pocket) return no("That won't fit in your pockets.");
     if (b.store[k] < 1) return no('None left.');
     const n = Math.min(want, b.store[k], this.pocketRoom(k));
-    if (n < 1) return no('Your pockets are full.');
+    if (n < 1) return this.pocketsFull();
     b.store[k] -= n; this.state.bag[k] += n;
     return ok(`Pocketed ${n} ${ITEMS[k].name.toLowerCase()}.`);
+  }
+  /** Puts a few small goods of one kind from your pockets onto the racks. */
+  storeFromPocket(b: Biz, k: Item, want: number): Result {
+    if (this.state.bag[k] < 1) return no('None in your pockets.');
+    const n = Math.min(want, this.state.bag[k], this.storeRoom(b));
+    if (n < 1) return no('No room left on the racks.');
+    this.state.bag[k] -= n; b.store[k] += n;
+    return ok(`Stored ${n} ${ITEMS[k].name.toLowerCase()}.`);
   }
   private clicksFull(f: Furn) { return !!FURN[f.kind].recipe?.clicks && this.state.online.clicks >= ONLINE.clickCap; }
   private work(f: Furn, h: number) {

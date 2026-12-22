@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.12.0
+
+- Every computer now shows its chance of a hack each day. The more its machines make, the higher it is (5% with nothing on it, up to 25%).
+- Anti-virus is a subscription in three levels, $10 a day each. Every level halves the risk, and it never reaches zero. A computer that had anti-virus bought outright keeps it as a free first level.
+- New crew job, Cyber: each one posted at a place makes a hack there 35% less likely. A second helps again.
+- Computers hum and tick, click and chime. Carbon filters hum, stills bubble, disc towers spin and DTG printers whine while they work.
+- A vent hood held near a still snaps into place over it.
+- A DTG printer shows its four ink cartridges on top, with a red strip when it is running low.
+- Racks now take supplies from your pockets, all at once or a few at a time. Food stays with you. A full-pockets message says how many things you are carrying.
+
 ## 0.11.0
 
 - Cash drawers slide open, and the bills fly out of them to you.
