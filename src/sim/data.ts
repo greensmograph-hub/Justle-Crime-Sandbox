@@ -222,6 +222,15 @@ export const TRUST_TO_HIRE = 10;
 export const FAVOR_STEP = 12;
 export const FRONT_COST = 400;
 export const PROTECTION = 35;
+/** Fronts and protection. See fronts.ts. */
+export const FRONTS = {
+  /** What each corner a front grew into costs a day, and the most corners it can take. */ corner: 14, most: 4, /** Hours to settle in on the first corner, and more for each one after. */ grow: [20, 6] as [number, number],
+  /** How firmly a front holds the corners it grew into, and those it did not, as a share of its own. */ hold: 0.9, near: 0.1,
+  /** Share of an envelope kept by whoever holds it. */ cut: 0.2, /** Days a front can be short before it closes. */ patience: 7, /** The least a runner goes out for. */ worth: 40,
+  /** What a nervous owner charges to be a front, and the trust an upright one wants. */ nervous: 1.2, kin: 30,
+  /** Trust at which owners pay gladly, at which they start to think about stopping, and the chance each day that they do. */ willing: 15, bitter: -12, defy: 0.04,
+  /** Smashing up a shop: what it costs the owner, days until the fear is gone, and hours it takes the crew. */ damage: 120, memory: 5, errand: 3,
+};
 export const WAGE = 60;
 export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */

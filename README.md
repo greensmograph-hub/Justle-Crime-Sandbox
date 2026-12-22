@@ -229,5 +229,13 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
 
+## Fronts and protection
+Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
+- **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
+- **Envelopes:** protection never reaches the bank by itself. `payDay` puts it at the nearest front, owned shop or home (`dropFor`), less the shop's cut, and `settle` hands it over, to the player or to a runner posted there. A raid or a takeover takes what is waiting. A front that can't cover its costs and isn't visited for a week closes.
+- **Refusing:** `refused` remembers who said no. `grit` is how many visits it takes to change their mind, from their traits, and some never do. A visit is `push`, from smashing four things in the shop or from sending a guard. One a day.
+- **Respect** comes from the `turf` hook. `spreadInfluence` has the shares for homes and shops.
+- Envelopes and wreckage are drawn by `src/render/envelopes.ts`, in two calls.
+
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.
