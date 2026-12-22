@@ -106,7 +106,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
-    for (const l of city.lots) if (l.block === b.id) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
+    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -117,7 +117,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (d.triangles) show(mesh(d), b, lite ? [NEAR, Infinity] : [0, NEAR]);
     }
   }

@@ -47,7 +47,7 @@ describe('city variety', () => {
   it('has walkable quays and piers', () => {
     each(c => {
       for (const p of c.dock.piers) expect(groundHeight(c, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2)).toBe(CURB);
-      expect(c.lots.filter(l => c.blocks[l.block].kind === 'dock')).toHaveLength(8);
+      expect(c.lots.filter(l => !l.mark && c.blocks[l.block].kind === 'dock')).toHaveLength(8);
       c.lots.forEach((l, i) => expect(l.id).toBe(i)); c.blocks.forEach((b, i) => expect(b.id).toBe(i));
     });
   });

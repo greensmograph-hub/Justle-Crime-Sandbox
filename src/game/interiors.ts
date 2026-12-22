@@ -5,7 +5,7 @@ import type { PersonSpot } from '../interiors/kit';
 import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import { uniforms } from '../render/psx';
-import { GROUND_FLOOR, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, type City, type Lot } from '../world/city';
+import { GROUND_FLOOR, MARKS, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
 import { levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
@@ -34,17 +34,18 @@ export class Interiors {
   private box(l: Lot, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) { const f = lotFrame(l), [a, b] = f.at(u0, v0), [c, d] = f.at(u1, v1); return this.walls.add(a, b, c, d, y0, y1); }
   /** A building nobody is in: solid, apart from the shop behind its windows. */
   private shell(l: Lot): Box[] {
-    const { w, d } = lotFrame(l), H = lotHeight(l), D = shopDepth(l), [a, b] = shopSpan(l), out: Box[] = [], put = (u0: number, v0: number, u1: number, v1: number, y0 = 0) => slice(l, u0, v0, u1, v1, (p, q, r, s) => out.push(this.box(l, p, q, r, s, y0, H)));
+    const { w, d } = lotFrame(l), H = this.high(l), D = shopDepth(l), [a, b] = shopSpan(l), out: Box[] = [], put = (u0: number, v0: number, u1: number, v1: number, y0 = 0) => slice(l, u0, v0, u1, v1, (p, q, r, s) => out.push(this.box(l, p, q, r, s, y0, H)));
     if (l.biz) { put(0, 0, a, D); put(b, 0, w, D); put(0, D, w, d); put(a, 0, b, D, GROUND_TOP); } else put(0, 0, w, d);
     return out;
   }
+  private high(l: Lot) { return l.mark ? MARKS[l.mark].h : lotHeight(l); }
   /** The slanted wall, as many thin posts in a row. Close together they feel smooth to walk along, and they stay whether or not the building is loaded. */
   private slope(l: Lot) {
     const { u, v, du, dv, len } = slantOf(l), H = lotHeight(l) + PARAPET, n = Math.ceil(len / 0.2), T = 0.18;
     for (let i = 0; i < n; i++) { const p = (len * i) / n, q = (len * (i + 1)) / n, right = l.slant!.a > 0, e = right ? Math.min(u + du * p, u + du * q) : Math.max(u + du * p, u + du * q), top = Math.min(v + dv * p, v + dv * q); this.box(l, right ? e - T : e, top - T, right ? e : e + T, top, -4, H); }
   }
   private ring(l: Lot): Box[] {
-    const { w, d } = lotFrame(l), H = lotHeight(l), e = WALL - 0.02;
+    const { w, d } = lotFrame(l), H = this.high(l), e = WALL - 0.02;
     if (l.slant) { const s = skeleton(l).u ? w - e : 0, h = H + PARAPET; return [this.box(l, s, 0, s + e, d - 1, -4, h), this.box(l, 0, 0, w, e, GROUND_FLOOR, h)]; }
     return [this.box(l, 0, 0, e, d, -4, H), this.box(l, w - e, 0, w, d, -4, H), this.box(l, 0, d - e, w, d, -4, H), this.box(l, 0, 0, w, e, GROUND_FLOOR, H)];
   }
@@ -80,7 +81,7 @@ export class Interiors {
     if (cut) {
       const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
       if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
-      uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
+      uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); if (l.mark && l.mark !== 'clocktower') uniforms.uShaft.value.set(0, 0, -1, -1); else uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
     } else { uniforms.uLot.value.set(0, 0, -1, -1); uniforms.uShaft.value.set(0, 0, -1, -1); }
   }
   /** Closes the stairwell above and below the floors that are loaded, so nobody sees out through the gap. */
@@ -88,7 +89,7 @@ export class Interiors {
     const ns = a ? [...a.floors.keys()] : [], hi = Math.max(...ns), lo = Math.min(...ns), key = a && ns.length ? `${a.plan.lot.id}:${lo}:${hi}` : '';
     if (key === this.capKey) return;
     this.capKey = key; this.cap.geometry.dispose(); const m = new MeshBuilder();
-    if (a && key) {
+    if (a && key && a.plan.levels.some(v => v.rooms.some(r => r.kind === 'stairs'))) {
       const l = a.plan.lot, f = lotFrame(l), s = skeleton(l), dark = { tex: 'white', color: 0x2a2824, glow: 0.4 } as const, [x, z] = f.at(s.u + WALL, s.back), [p, q] = f.at(s.u + WALL, s.s0 - 0.1), n = s.back - s.s0 + 0.1;
       if (hi < l.floors) m.quad([x, levelY(hi + 1) - 0.02, z], [f.rx * 2.4, 0, f.rz * 2.4], [-f.nx * n, 0, -f.nz * n], 1, 1, dark);
       if (lo > a.plan.low) m.quad([p, levelY(lo) - 1.7, q], [f.rx * 2.4, 0, f.rz * 2.4], [f.nx * n, 0, f.nz * n], 1, 1, dark);

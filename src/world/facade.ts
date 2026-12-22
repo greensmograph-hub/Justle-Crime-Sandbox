@@ -43,13 +43,14 @@ export function groundWalls(l: Lot): { u0: number; u1: number; reps: number }[] 
   if (l.slant) { // the shop, if there is one, is at the square end, and its stockroom looks out of the tip
     const t0 = l.biz ? tipRoom(l)?.[0] ?? 99 : SIDE, [u0, u1] = fromCore(l, t0, reachOf(l, WALL + 0.4)); return u1 - u0 < 1.2 ? [] : [{ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }];
   }
-  if (l.biz) return [];
+  if (l.biz || l.mark) return [];
   const { w } = lotFrame(l), runs = hasLobby(l) ? [[WALL, w / 2 - 0.6], [w / 2 + 0.6, w - WALL]] : [[PASSAGE, w - WALL]];
   return runs.map(([u0, u1]) => ({ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }));
 }
 export const GROUND_TOP = 2.9;
 /** The glass in the front or back wall of one floor, at real heights, so rooms can see out exactly where the street sees in. */
 export function windowsOf(city: City, l: Lot, level: number, back: boolean): Pane[] {
+  if (l.mark) return [];
   const tex = facadeOf(city, l)[1], { w } = lotFrame(l);
   if (level === 0) return back ? [] : groundWalls(l).flatMap(r => panes(tex, r.u0, r.u1, r.reps, 0, GROUND_TOP));
   if (level < 0 || level >= l.floors) return [];

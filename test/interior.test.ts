@@ -8,6 +8,8 @@ const over = (a: Rect, b: Rect) => Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0) >
 /** Rooms you can walk to from the stairs without leaving the floor. */
 function reach(l: Level) {
   const touch = (o: Rect) => l.rooms.filter(r => over(r, o)), seen = new Set(l.rooms.filter(r => r.kind === 'stairs' || r.kind === 'hut'));
+  // A landmark that is one big hall is entered straight from the street.
+  if (!seen.size) for (const o of l.openings) if (o.type === 'street') for (const r of touch(clearance(o, 0.3))) seen.add(r);
   for (let grew = true; grew;) { grew = false; for (const o of l.openings) { const t = touch(clearance(o, 0.3)); if (t.some(r => seen.has(r))) for (const r of t) if (!seen.has(r)) { seen.add(r); grew = true; } } }
   return seen;
 }

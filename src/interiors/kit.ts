@@ -74,6 +74,8 @@ export class Kit {
     for (let i = 0; i < list.length; i++) { const t = list[i]; if (t.u0 < u1 && t.u1 > u0 && t.v0 < v1 && t.v1 > v0) return false; }
     return true;
   }
+  /** Something to bump into that is drawn some other way, or not at all. */
+  block(u0: number, v0: number, u1: number, v1: number, h: number) { const r = this.room, y = this.level.y; this.solid(r.u0 + u0, y, r.v0 + v0, r.u0 + u1, y + h, r.v0 + v1); }
   claim(u0: number, v0: number, u1: number, v1: number) { const r = this.room; this.taken.push({ u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }); }
   /**
    * Finds space for something w wide and d deep against a wall, or returns null when there is none. `gap` leaves

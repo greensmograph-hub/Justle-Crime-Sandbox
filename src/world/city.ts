@@ -21,7 +21,12 @@ export interface Lot {
   biz: BizKind | null; name: string;
   /** Set on the buildings beside an avenue: the lot is only the part of its rectangle on the near side of this line. */
   slant?: Slant;
+  /** Set on the few landmarks you can go inside. */
+  mark?: Marked;
 }
+/** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
+export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 } } as const;
+export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
 export interface Slant { a: number; b: number; c: number }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
@@ -96,7 +101,7 @@ export const WALL = 0.35, PASSAGE = 2.6;
 /** Depths of the shared skeleton at the back of every building: the corridor from c0 to c1, then stairs, lift and back rooms from s0. */
 export function skeleton(l: Lot) {
   // Slanted buildings have their stairs right behind the street door instead, where they are deepest.
-  if (l.slant) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
+  if (l.slant || l.mark) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
   const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL, u: 0 };
 }
 /** How far along the front the stairs start. They keep to the square end of a slanted building, which may be on the right. */
@@ -136,9 +141,9 @@ export const shopCentre = (l: Lot) => { const [a, b] = shopSpan(l); return (a + 
 /** Anything that can be owned has a place id: the lot's own id for its main ground-floor room, plus 1000 for each further unit. */
 export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
-export const hasLobby = (l: Lot) => !l.biz && !l.slant && l.floors >= 5;
+export const hasLobby = (l: Lot) => !l.biz && !l.slant && !l.mark && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
-export const entryU = (l: Lot) => (hasLobby(l) ? lotFrame(l).w / 2 : core(l) + 1.4);
+export const entryU = (l: Lot) => (hasLobby(l) || l.mark ? lotFrame(l).w / 2 : core(l) + 1.4);
 
 const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
@@ -436,6 +441,10 @@ export function generateCity(seed: number): City {
     l.id = w.lot = lots.length; const p = lotPoint(l, 0); l.corner = nearestCorner(p.x, p.z);
     const [a, c] = shopSpan(l); if (c - a > 5.2) { l.biz = tip.weighted(MIX[districts[blocks[w.block].district].kind]); l.name = `${tip.chance(0.5) ? tipNames.first() + "'s" : sx[corners[l.corner].i]} ${tip.pick(SUFFIX[l.biz])}`; }
     lots.push(l);
+  }
+
+  for (const m of landmarks) if (m.kind in MARKS) {
+    const mark = m.kind as Marked, k = MARKS[mark]; lots.push({ id: lots.length, block: m.block, x0: m.x - k.half, x1: m.x + k.half, z0: m.z - k.front, z1: m.z + k.back, face: 0, floors: k.floors, style: 0, tint: 0.5, corner: nearestCorner(m.x, m.z), biz: null, name: m.name, mark });
   }
 
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
