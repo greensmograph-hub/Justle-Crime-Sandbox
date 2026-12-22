@@ -54,7 +54,7 @@ export class HotWire implements MiniGame {
   }
   private wires(j: WireUp) {
     const { g } = this, n = j.ends.length, X = (i: number) => 50 + (i * (W - 100)) / (n - 1), top = 40, end = 186;
-    g.font = '600 14px sans-serif'; g.textAlign = 'center';
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'center';
     for (let pass = 0; pass < n; pass++) {
       const place = pass, lead = j.ends[place], a = X(lead), b = X(place), sway = (lead % 2 ? 1 : -1) * 46, done = j.joined.includes(place), hot = place === j.at;
       const path = () => { g.beginPath(); g.moveTo(a, top); g.bezierCurveTo(a + sway, top + 62, b - sway, end - 66, b, end); };
@@ -65,7 +65,7 @@ export class HotWire implements MiniGame {
       if (done) { g.fillStyle = '#000'; g.fillRect(b - 5, end + 9, 10, 4); }
       if (hot) this.line([[b - 7, 226], [b, 217], [b + 7, 226]], INK, 2);
     }
-    for (let i = 0; i < n; i++) { const want = i < 2; g.font = `${want ? 700 : 400} 15px sans-serif`; const w = g.measureText(LEADS[i]).width + 12; g.fillStyle = want ? INK : 'rgba(0,0,0,.6)'; g.fillRect(X(i) - w / 2, 10, w, 24); g.fillStyle = want ? '#000' : '#cfcfcf'; g.fillText(LEADS[i], X(i), 27); }
+    for (let i = 0; i < n; i++) { const want = i < 2; g.font = '20px "Jersey 10", sans-serif'; const w = g.measureText(LEADS[i]).width + 12; g.fillStyle = want ? INK : 'rgba(0,0,0,.6)'; g.fillRect(X(i) - w / 2, 10, w, 24); g.fillStyle = want ? '#000' : '#cfcfcf'; g.fillText(LEADS[i], X(i), 27); }
   }
   private gauge(j: WireUp) {
     const { g } = this, cx = W / 2, cy = 196, r = 150, A = (v: number) => Math.PI * (1.08 + v * 0.84), arc = (from: number, to: number, c: string, w: number) => { g.beginPath(); g.arc(cx, cy, r, A(from), A(to)); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
@@ -73,6 +73,6 @@ export class HotWire implements MiniGame {
     for (let i = 0; i <= 10; i++) { const a = A(i / 10), k = i % 5 ? 14 : 22; this.line([[cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12)], [cx + Math.cos(a) * (r - 12 - k), cy + Math.sin(a) * (r - 12 - k)]], DIM, 2); }
     const v = Math.min(1, j.revs + (j.turning ? Math.sin(this.t * 60) * 0.012 : 0)), a = A(v); this.line([[cx, cy], [cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6)]], INK, 4);
     g.fillStyle = INK; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
-    g.font = '600 15px sans-serif'; g.textAlign = 'center'; g.fillText(j.slipped < 0.9 ? 'Flooded it' : j.turning ? 'Cranking' : 'Starter', cx, 226);
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.fillText(j.slipped < 0.9 ? 'Flooded it' : j.turning ? 'Cranking' : 'Starter', cx, 226);
   }
 }

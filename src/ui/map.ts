@@ -92,9 +92,9 @@ export class CityMap {
   full(cv: HTMLCanvasElement, game: Game) {
     cv.width = this.base.width; cv.height = this.base.height;
     const g = cv.getContext('2d')!; g.drawImage(this.base, 0, 0); this.overlay(g, game, 1);
-    g.font = '700 26px Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
+    g.font = '38px "Jersey 10", Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
     for (const d of this.city.districts) { const [px, y] = this.px(d.x, d.z), half = g.measureText(d.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
-    g.font = '700 17px Arial'; g.lineWidth = 4;
+    g.font = '28px "Jersey 10", Arial'; g.lineWidth = 4;
     for (const m of this.city.landmarks) { const [px, y] = this.px(m.x, m.z), half = g.measureText(m.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(m.name, x, y); g.fillText(m.name, x, y); }
     const [x, y] = this.px(game.player.x, game.player.z); g.save(); g.translate(x, y); g.rotate(-game.player.yaw); g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill(); g.restore();
   }

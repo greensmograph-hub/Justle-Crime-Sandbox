@@ -1,13 +1,15 @@
 import { clamp } from '../core/rng';
 import type { Game } from '../game/game';
-import { ITEMS } from '../sim/data';
+import { ITEMS, ITEM_KEYS } from '../sim/data';
 import { GOALS, money } from '../sim/sim';
 import { lotOf } from '../world/city';
+import { icon, type Icon } from './icons';
 import type { CityMap } from './map';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Everything written over the street view: clock, money, goal, health, prompts and the small map. */
 export class Hud {
+  private slots = '';
   constructor(private map: CityMap) {}
   private set(id: string, t: string) { const e = $(id); if (e.textContent !== t) e.textContent = t; }
   /** Refreshed ten times a second. */
@@ -18,12 +20,18 @@ export class Hud {
     this.set('dirty', money(s.dirty)); this.set('bank', `${money(s.bank)} in the bank`);
     const goal = GOALS[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${clamp(s.health, 0, 100)}%`;
-    const pocket = Object.entries(s.bag).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
-    this.set('held', [s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : ['', 'Bat', `Pistol, ${s.weapons.ammo} rounds`][g.weapon], pocket && `Pockets: ${pocket}`].filter(Boolean).join(' · '));
+    // Three weapon squares, then whatever is in the pockets.
+    const cell = (k: Icon, corner: string, label: string, on = false) => `<div class="slot${on ? ' on' : ''}" title="${label}"><img src="${icon(k)}" alt="${label}">${corner}</div>`, arms = s.weapons;
+    const loose = ITEM_KEYS.filter(k => s.bag[k] > 0), shown = loose.length > 6 ? loose.slice(0, 5) : loose;
+    const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (arms.bat ? cell('bat', '<small>2</small>', 'Bat', g.weapon === 1) : '') + (arms.pistol ? cell('pistol', `<small>3</small><b>${arms.ammo}</b>`, 'Pistol', g.weapon === 2) : '')
+      + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, ITEMS[k].name)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
+    if (slots !== this.slots) $('slots').innerHTML = this.slots = slots;
+    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     const w = s.raid ? { ...g.city.corners[g.city.lots[lotOf(s.raid.biz)].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
     this.set('way', w ? `${w.label}, ${Math.round(Math.hypot(w.x - g.player.x, w.z - g.player.z))} m` : '');
     this.map.mini($<HTMLCanvasElement>('mini'), g);
+    document.body.classList.toggle('at-wheel', !!g.driving && !g.drone.on);
     const key = (k: string, t: string) => `<kbd>${k}</kbd>${t.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}`;
     const t = g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', 'Get out') : '')
       : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
