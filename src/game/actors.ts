@@ -1,5 +1,5 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, blockAt, groundHeight, lotPoint, outwardYaw, type Block } from '../world/city';
+import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import { lookFor, type Body, type Look } from '../render/dynamic';
 import type { Person } from '../sim/sim';
@@ -9,6 +9,8 @@ export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
 export interface Actor extends Body {
   kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down';
   tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number; via: { x: number; z: number; t: number } | null;
+  /** Height of the floor they are on inside a building, or null at street level. */
+  floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
 }
 const COP: Look = { skin: 0xc89068, hair: 0x16203a, top: 0x24365e, legs: 0x1a2238 };
 const GANG_TOP = [0x3a4a5c, 0x7a1f3a, 0x1f6a5a];
@@ -27,7 +29,7 @@ export class Crowd {
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
       kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: kind === 'cop' ? COP : lookFor(person?.look ?? Math.floor(Math.random() * 1e6)), walk: Math.random() * 6, swing: 0, down: 0,
-      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: 0, climb: 0,
     };
     this.list.push(a);
     return a;
@@ -62,7 +64,7 @@ export class Crowd {
       let who: Person | null = null;
       if (kind === 'civ') {
         const busy = new Set(this.list.map(a => a.person?.id));
-        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id)).sort((q, r) => { const m = lotPoint(city.lots[q.lot], 0), n = lotPoint(city.lots[r.lot], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
+        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id)).sort((q, r) => { const m = lotPoint(city.lots[lotOf(q.lot)], 0), n = lotPoint(city.lots[lotOf(r.lot)], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
         who = locals[Math.floor(Math.random() * Math.min(12, locals.length))] ?? null;
       }
       const a = this.make(kind, x, z, who); a.block = b.id; a.corner = c; a.mode = 'walk'; this.wander(a);
@@ -78,6 +80,7 @@ export class Crowd {
     this.list = this.list.filter(a => {
       const d = dist2(a.x, a.z, p.x, p.z);
       if (a.mode === 'down' && a.timer <= 0) return false;
+      if (a.nest) return true;
       if (a.kind === 'clerk' || a.kind === 'guard' || (a.kind === 'goon' && !a.raider)) {
         const b = sim.bizAt(a.lot);
         if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
@@ -89,7 +92,7 @@ export class Crowd {
     });
     const has = (lot: number, kind: ActorKind) => this.list.some(a => a.lot === lot && a.kind === kind);
     for (const b of sim.state.biz) {
-      const l = city.lots[b.lot], q = lotPoint(l, 0);
+      const l = city.lots[lotOf(b.lot)], q = lotPoint(l, 0);
       if (dist2(q.x, q.z, p.x, p.z) > 48 ** 2 || b.status === 'shut' || sim.isClosed(b)) continue;
       if (b.owner >= 0 && !has(b.lot, 'clerk')) {
         const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l);
@@ -144,21 +147,22 @@ export class Crowd {
       let moved = false;
       if (a.mode === 'walk') {
         // Give way to the player instead of walking through them.
-        if (d2 > 1.4) { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; }
+        if (d2 > 1.4 || Math.abs(a.y - p.y) > 1.5) { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
         if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); } else a.mode = 'stand'; }
       } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
-        if (d2 < 36) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
-        if (a.kind === 'goon' && d2 < 64 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
+        if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
+        else if (d2 < (a.nest ? 9 : 36) && Math.abs(a.y - p.y) < 1.5) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
+        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
         if (a.kind === 'cop' && g.wanted > 0) a.mode = 'fight';
       }
       if (a.kind === 'cop' && a.mode === 'walk' && g.wanted > 0 && d2 < 55 * 55) a.mode = 'fight';
       if (!moved) a.swing = a.swing > 1 ? a.swing : Math.max(0, a.swing - dt * 5);
       // Walkers follow sidewalks and never meet walls, so only free movers pay for collision.
       if (moved && !far && a.mode !== 'walk') g.walls.resolve(a, 0.3, a.y);
-      a.y = far ? 0.15 : groundHeight(g.city, a.x, a.z);
+      a.y = a.floor ?? (far ? 0.15 : groundHeight(g.city, a.x, a.z));
     }
     // Your guards take on anyone attacking nearby.
     for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
@@ -172,9 +176,9 @@ export class Crowd {
     if (a.via && ((a.via.t -= dt) <= 0 || dist2(a.x, a.z, a.via.x, a.via.z) < 0.8)) a.via = null;
     if (!a.via) {
       a.via = { x, z, t: 0.4 };
-      if (!g.walls.clear(a.x, a.z, x, z)) {
-        const room = g.roomAt(x, z), own = g.roomAt(a.x, a.z), out = room ? lotPoint(g.city.lots[room.lot], -1.3) : { x, z };
-        if (own && own.lot !== room?.lot) a.via = { ...lotPoint(g.city.lots[own.lot], -1.3), t: 2 };
+      if (!g.walls.clear(a.x, a.z, x, z, a.y)) {
+        const room = g.roomAt(x, z, a.y), own = g.roomAt(a.x, a.z, a.y), out = room ? lotPoint(g.city.lots[room.building], -1.3) : { x, z };
+        if (own && own.building !== room?.building) a.via = { ...lotPoint(g.city.lots[own.building], -1.3), t: 2 };
         else if (room && g.walls.clear(a.x, a.z, out.x, out.z)) a.via = { ...out, t: 3 };
         else {
           const score = (n: { x: number; z: number }) => Math.sqrt(dist2(a.x, a.z, n.x, n.z)) + 1.3 * Math.sqrt(dist2(n.x, n.z, out.x, out.z));
@@ -185,19 +189,30 @@ export class Crowd {
     }
     this.step(a, a.via.x, a.via.z, speed, dt);
   }
+  /** Take the stairs after somebody. It costs time rather than a path: they turn up where the player would hear them coming. */
+  private follow(a: Actor, dt: number) {
+    const g = this.g, p = g.player, b = g.interiors.at(p.x, p.z);
+    if ((a.climb += dt) < 4 + Math.abs(a.y - p.y) * 0.5 || a.swing > 1) return;
+    a.climb = 0;
+    if (!b) { if (a.floor !== null) { const q = lotPoint(g.city.lots[g.roomAt(a.x, a.z, a.y)?.building ?? 0], -1); if (dist2(q.x, q.z, a.x, a.z) < 900) { a.x = q.x; a.z = q.z; } a.floor = null; } return; }
+    const l = b.plan.lot, k = skeleton(l), [x, z] = lotFrame(l).at(1.5, k.c1 - 0.5), level = b.plan.levels.find(v => Math.abs(v.y - p.y) < 1); if (!level) return;
+    a.x = x; a.z = z; a.floor = level.n ? level.y : null; a.via = null; g.sfx('step');
+  }
   private fight(a: Actor, d: number, dt: number): boolean {
     const g = this.g, p = g.player;
     if (a.kind === 'cop' && g.wanted === 0) { a.mode = a.block >= 0 ? 'walk' : 'stand'; return false; }
     if (a.kind === 'goon' && !a.raider && d > 32) { a.mode = 'stand'; return false; }
-    const target = a.raider && d > 14 ? lotPoint(g.city.lots[a.lot], -0.5) : p;
+    const target = a.raider && d > 14 ? lotPoint(g.city.lots[lotOf(a.lot)], -0.5) : p;
     a.hold -= dt;
-    const armed = a.kind === 'cop' ? g.wanted >= 3 : a.raider, sees = d < 22 && g.walls.clear(a.x, a.z, p.x, p.z);
+    const level = Math.abs(a.y - p.y) < 1.6;
+    if (!level && d < 22) this.follow(a, dt); else a.climb = 0;
+    const armed = a.kind === 'cop' ? g.wanted >= 3 : a.raider, sees = d < 22 && level && g.walls.clear(a.x, a.z, p.x, p.z, a.y);
     if (a.kind === 'cop' && sees) g.seen();
     if (armed && sees && d > 4 && a.hold <= 0 && target === p) {
       a.hold = 1.3 + Math.random(); a.swing = 2; g.sfx('shot', 0.5);
       if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(a.kind === 'cop' ? 9 : 7);
     }
-    if (d < 1.7 && target === p && !g.driving) {
+    if (d < 1.7 && level && target === p && !g.driving) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z));
       if (a.kind === 'cop' && g.wanted < 3) { g.cuff(dt); return false; }
       if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(a.kind === 'cop' ? 12 : 8); }

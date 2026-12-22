@@ -1,0 +1,123 @@
+import type { Rng } from '../core/rng';
+import type { MeshBuilder, Paint } from '../render/mesh';
+import type { lotFrame } from '../world/city';
+import { clearance, hits, type Level, type Opening, type Plan, type Rect, type Room } from '../world/interior';
+
+export type Side = 'front' | 'back' | 'left' | 'right';
+export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number }
+export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer';
+export type BoxSink = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => void;
+
+/** A clear piece of floor against a wall. x runs along the wall from 0 to w, z out into the room from 0 to d. */
+export interface Spot {
+  w: number; d: number;
+  /** A box in the spot's own frame. Solid boxes block people. */
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, side: Paint, top?: Paint, solid?: boolean): void;
+  /** One textured rectangle facing into the room, for screens, posters and cabinet fronts. The cheapest way to add detail. */
+  face(x0: number, y0: number, x1: number, y1: number, z: number, p: Paint): void;
+  /** Somebody standing or working here, facing into the room (or toward the wall). */
+  person(x: number, z: number, role: Role, toWall?: boolean): void;
+}
+
+/**
+ * What a room decorator gets to work with. It keeps doorways clear and stops things overlapping, so a decorator only
+ * says what belongs in the room. Heights are measured from the floor. Everything lands in the floor's single mesh.
+ */
+export class Kit {
+  readonly w: number; readonly d: number; readonly people: PersonSpot[] = [];
+  /** How brightly the room is lit, 0 to 1. Use it as the glow of every paint. */
+  glow = 0.9;
+  private taken: Rect[] = [];
+  constructor(readonly room: Room, readonly level: Level, readonly plan: Plan, readonly rng: Rng, private m: MeshBuilder, private f: ReturnType<typeof lotFrame>, private solid: BoxSink, private windows: Rect[], /** The player owns it: fittings only, no movable furniture. */ readonly bare: boolean) {
+    this.w = room.u1 - room.u0; this.d = room.v1 - room.v0;
+    for (const o of level.openings) { const c = clearance(o, o.type ? 0.95 : 0.4); if (hits(c, room)) this.taken.push(c); }
+  }
+  get ceil() { return this.level.ceil; }
+  paint(tex: Paint['tex'], color = 0xffffff, scale?: number, glow = this.glow): Paint { return { tex, color, glow, scale }; }
+  flat(color: number, glow = this.glow): Paint { return { tex: 'white', color, glow }; }
+  /** A box anywhere in the room, in metres from its front left corner. Does not check for space. */
+  box(u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, side: Paint, top: Paint = side, solid = false) {
+    const { room: r, level: l } = this, [ax, az] = this.f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = this.f.at(r.u0 + u1, r.v0 + v1);
+    this.m.box(Math.min(ax, bx), l.y + y0, Math.min(az, bz), Math.max(ax, bx), l.y + y1, Math.max(az, bz), side, top);
+    if (solid) this.solid(r.u0 + u0, l.y + y0, r.v0 + v0, r.u0 + u1, l.y + y1, r.v0 + v1);
+  }
+  /** Whether a rectangle, in room metres, is still free. */
+  free(u0: number, v0: number, u1: number, v1: number) { const r = this.room, a = { u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }; return u0 >= -0.001 && v0 >= -0.001 && u1 <= this.w + 0.001 && v1 <= this.d + 0.001 && !this.taken.some(t => hits(t, a)); }
+  claim(u0: number, v0: number, u1: number, v1: number) { const r = this.room; this.taken.push({ u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }); }
+  /**
+   * Finds space for something w wide and d deep against a wall, or returns null when there is none. `gap` leaves
+   * walking room in front. Things taller than a window sill stay clear of the glass.
+   */
+  against(w: number, d: number, h = 1, gap = 0, sides: Side[] = this.rng.shuffle<Side>(['left', 'right', 'back', 'front'])): Spot | null {
+    for (const s of sides) {
+      const len = s === 'front' || s === 'back' ? this.w : this.d, room = len - w;
+      if (room < 0) continue;
+      const from = this.rng.next() * room;
+      for (let k = 0; k < 14; k++) {
+        const a = Math.round(((from + (k * room) / 14) % (room + 1e-6)) * 20) / 20, r = this.strip(s, a, 0, a + w, d + gap);
+        if (!this.free(r.u0, r.v0, r.u1, r.v1) || (h > 0.8 && this.glazed(s, a, w))) continue;
+        const c = this.strip(s, a, 0, a + w, d); this.claim(c.u0, c.v0, c.u1, c.v1);
+        return this.spot(s, a, w, d);
+      }
+    }
+    return null;
+  }
+  /** Finds space for something standing free of the walls, with walking room all round. It faces the street. */
+  middle(w: number, d: number, gap = 0.6): Spot | null {
+    for (let k = 0; k < 16; k++) {
+      const u = gap + this.rng.next() * (this.w - w - gap * 2), v = gap + this.rng.next() * (this.d - d - gap * 2);
+      if (u < gap || v < gap || !this.free(u - gap, v - gap, u + w + gap, v + d + gap)) continue;
+      this.claim(u, v, u + w, v + d); return this.frame('back', u, this.d - v - d, w, d);
+    }
+    return null;
+  }
+  /** Fills the room with rows of the same thing, wherever there is space. */
+  rows(w: number, d: number, gapU: number, gapV: number, put: (s: Spot, i: number) => void, max = 12) {
+    const nu = Math.floor((this.w - gapU) / (w + gapU)), nv = Math.floor((this.d - gapV) / (d + gapV)), pu = (this.w - nu * w) / (nu + 1), pv = (this.d - nv * d) / (nv + 1);
+    let i = 0;
+    for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) {
+      const u = pu + a * (w + pu), v = pv + b * (d + pv);
+      if (i >= max || !this.free(u, v, u + w, v + d)) continue;
+      this.claim(u, v, u + w, v + d); put(this.frame('back', u, this.d - v - d, w, d), i++);
+    }
+  }
+  /** Something flat on a wall, such as a poster, a clock or a sign. Takes no floor. */
+  hang(w: number, y0: number, y1: number, p: Paint, sides: Side[] = this.rng.shuffle<Side>(['left', 'right', 'back'])) {
+    for (const s of sides) {
+      const len = s === 'front' || s === 'back' ? this.w : this.d;
+      for (let k = 0; k < 6; k++) {
+        const a = 0.1 + this.rng.next() * (len - w - 0.2), r = this.strip(s, a, 0, a + w, 0.04);
+        if (a < 0.1 || this.taken.some(t => hits(t, { u0: r.u0 + this.room.u0, u1: r.u1 + this.room.u0, v0: r.v0 + this.room.v0, v1: r.v1 + this.room.v0 })) || this.glazed(s, a, w)) continue;
+        this.frame(s, a, 0, w, 0.04).face(0, y0, w, y1, 0.03, p); return true;
+      }
+    }
+    return false;
+  }
+  /** A lit panel on the ceiling. */
+  lamp(u = this.w / 2, v = this.d / 2, w = 0.5, d = 0.5, color = 0xfff4dc) { this.box(u - w / 2, this.ceil - 0.06, v - d / 2, u + w / 2, this.ceil - 0.01, v + d / 2, this.flat(color, 1)); }
+  person(u: number, v: number, role: Role, fu = 0, fv = -1) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv }); }
+
+  private glazed(s: Side, a: number, w: number) { const at = this.room.u0 + a; return (s === 'front' || s === 'back') && this.windows.some(p => p.v0 === (s === 'front' ? 0 : 1) && at < p.u1 && at + w > p.u0); }
+  private strip(s: Side, a0: number, b0: number, a1: number, b1: number): Rect {
+    return s === 'front' ? { u0: a0, u1: a1, v0: b0, v1: b1 } : s === 'back' ? { u0: a0, u1: a1, v0: this.d - b1, v1: this.d - b0 } : s === 'left' ? { u0: b0, u1: b1, v0: a0, v1: a1 } : { u0: this.w - b1, u1: this.w - b0, v0: a0, v1: a1 };
+  }
+  private spot(s: Side, a: number, w: number, d: number) { return this.frame(s, a, 0, w, d); }
+  private frame(s: Side, a: number, b: number, w: number, d: number): Spot {
+    const { room, level } = this;
+    return {
+      w, d,
+      box: (x0, y0, z0, x1, y1, z1, side, top = side, solid = true) => { const r = this.strip(s, a + x0, b + z0, a + x1, b + z1); this.box(r.u0, y0, r.v0, r.u1, y1, r.v1, side, top, solid); },
+      face: (x0, y0, x1, y1, z, p) => {
+        // Drawn left to right as somebody in the room sees it.
+        const flip = s === 'front' || s === 'right', [p0, p1] = flip ? [x1, x0] : [x0, x1], q = (x: number) => { const r = this.strip(s, a + x, b + z, a + x, b + z), [wx, wz] = this.f.at(room.u0 + r.u0, room.v0 + r.v0); return [wx, wz]; };
+        const [ax, az] = q(p0), [bx, bz] = q(p1), len = Math.abs(x1 - x0);
+        this.m.quad([ax, level.y + y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], p.scale ? len / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95);
+      },
+      person: (x, z, role, toWall = false) => { const r = this.strip(s, a + x, b + z, a + x, b + z), k = toWall ? -1 : 1, [fu, fv] = { front: [0, k], back: [0, -k], left: [k, 0], right: [-k, 0] }[s]; this.person(r.u0, r.v0, role, fu, fv); },
+    };
+  }
+}
+export type Decorator = (k: Kit) => void;
+/** Surfaces and lighting for one kind of room. */
+export interface Skin { wall: Omit<Paint, 'glow'>; floor: Omit<Paint, 'glow'>; ceil?: Omit<Paint, 'glow'>; glow: number }
+export type { Opening };

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { FURN, ITEMS, type FurnKind } from '../sim/data';
 import type { Crate, Furn, Held } from '../sim/sim';
-import { lotFrame, type City } from '../world/city';
+import { lotFrame, lotOf, type City } from '../world/city';
+import { placeY } from '../world/interior';
 import { MeshBuilder, type Paint } from './mesh';
 
 export interface Look { skin: number; hair: number; top: number; legs: number }
@@ -124,11 +125,11 @@ export class RoomView {
     this.key = key;
     const m = new MeshBuilder();
     for (const f of list) {
-      const l = city.lots[f.lot], fr = lotFrame(l), left = f.left ? 1 - f.left / FURN[f.kind].recipe!.hours : 0;
+      const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, left = f.left ? 1 - f.left / FURN[f.kind].recipe!.hours : 0;
       furniture(m, f.kind, (u0, y0, v0, u1, y1, v1, side, top) => {
         const turn = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); };
         const [a, b] = turn(u0, v0), [c, d] = turn(u1, v1);
-        m.box(Math.min(a, c), 0.17 + y0, Math.min(b, d), Math.max(a, c), 0.17 + y1, Math.max(b, d), side, top);
+        m.box(Math.min(a, c), y + y0, Math.min(b, d), Math.max(a, c), y + y1, Math.max(b, d), side, top);
       }, { growing: f.left ? Math.max(0.05, left) : 0, done: f.kind === 'shelf' ? Math.ceil(stored(f.lot) / 7) : f.done });
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();

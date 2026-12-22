@@ -26,6 +26,7 @@ export class MeshBuilder {
     this.quad([x0, y1, z1], [w, 0, 0], [0, 0, -d], r(w, top), r(d, top), top, 1);
     if (y0 > 0.3) this.quad([x0, y0, z0], [w, 0, 0], [0, 0, d], r(w, side), r(d, side), side, 0.45);
   }
+  get triangles() { return this.idx.length / 3; }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = this.pos.length / 3;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

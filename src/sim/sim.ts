@@ -1,9 +1,10 @@
 import { Rng, clamp, dist2 } from '../core/rng';
-import { generateCity, lotFrame, lotPoint, shopDepth, type City } from '../world/city';
+import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
+import { floorFree, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import {
-  BIZ, BRIBE, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FLAT_COST, FLAT_UPKEEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM,
-  TIERS, TRUCE, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
+  BIZ, BRIBE, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM,
+  TIERS, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
 } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
@@ -29,12 +30,12 @@ export interface Biz {
 export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
 export interface Raid { biz: number; gang: 1 | 2; eta: number; active: boolean }
 export interface State {
-  version: 2; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
+  version: 3; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
   people: Person[]; biz: Biz[]; influence: [number, number, number][]; heat: number[]; bribedUntil: number[]; hostility: [number, number, number];
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: [number, number, number]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number } | null; at: { x: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
 }
 export type Tone = 'info' | 'good' | 'bad';
@@ -111,9 +112,9 @@ export class Sim {
     for (const p of people) for (const q of people) if (q.id > p.id && q.family === p.family) tie(p, q, true);
     const owners = people.filter(p => p.job === 'owner');
     for (const p of owners) {
-      const a = lotPoint(city.lots[p.lot], 0);
+      const a = lotPoint(city.lots[lotOf(p.lot)], 0);
       const near = owners.filter(q => q !== p).sort((q, r) => {
-        const b = lotPoint(city.lots[q.lot], 0), c = lotPoint(city.lots[r.lot], 0);
+        const b = lotPoint(city.lots[lotOf(q.lot)], 0), c = lotPoint(city.lots[lotOf(r.lot)], 0);
         return dist2(a.x, a.z, b.x, b.z) - dist2(a.x, a.z, c.x, c.z);
       });
       tie(p, near[rng.int(0, 2)], rng.chance(0.82));
@@ -122,7 +123,7 @@ export class Sim {
     }
 
     const s: State = {
-      version: 2, seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
+      version: 3, seed, rng: 0, day: 1, hour: 9, dirty: 180, bank: 0, deposited: 0, bag: emptyBag(), people, biz,
       influence: city.corners.map(() => [0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, 25, 25],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
       market: city.districts.map(() => Object.fromEntries(PRODUCTS.map(k => [k, rng.range(0.85, 1.15)]))),
@@ -132,24 +133,24 @@ export class Sim {
     s.bag.weed = 4;
     const homeLot = city.lots[city.home], hf = lotFrame(homeLot), hd = shopDepth(homeLot);
     const put = (kind: FurnKind, u: number, v: number, rot = 0) => s.furn.push({ id: s.nextId++, kind, lot: homeLot.id, u, v, rot, load: {}, left: 0, done: 0 });
-    put('planter', 1.6, hd - 0.8); put('shelf', hf.w - 1.7, hd - 0.6); put('bed', hf.w - 1.3, 2.6); put('tv', 1.2, 2.2, 1);
-    const [kx, kz] = hf.at(hf.w / 2, hd * 0.55);
+    put('planter', 3.5, hd - 0.8); put('shelf', 5.2, hd - 0.5); put('bed', hf.w - 1.3, 2.4); put('tv', 3.2, 2.2, 1);
+    const [kx, kz] = hf.at(hf.w / 2 + 0.6, hd * 0.55);
     s.crates.push({ id: s.nextId++, item: 'kit', furn: null, n: 2, x: kx, y: 0.15, z: kz });
 
     // A cousin runs the nearest bar, so the first deal always has somewhere to go.
     const hp = lotPoint(city.lots[city.home], 0);
-    const d = (b: Biz) => { const p = lotPoint(city.lots[b.lot], 0); return dist2(p.x, p.z, hp.x, hp.z); };
-    const cousin = people[biz.filter(b => city.lots[b.lot].biz === 'bar').sort((a, b) => d(a) - d(b))[0].owner];
+    const d = (b: Biz) => { const p = lotPoint(city.lots[lotOf(b.lot)], 0); return dist2(p.x, p.z, hp.x, hp.z); };
+    const cousin = people[biz.filter(b => city.lots[lotOf(b.lot)].biz === 'bar').sort((a, b) => d(a) - d(b))[0].owner];
     cousin.rel = 20; cousin.favors = 1; cousin.met = true;
     cousin.memory.push({ day: 0, text: 'Family. You grew up on the same block', delta: 20 });
 
     // Two gangs open in corners of the map away from home.
-    const free = biz.filter(b => !['home', 'bank'].includes(city.lots[b.lot].biz!)).sort((a, b) => d(b) - d(a));
-    const seat1 = free[0], q1 = lotPoint(city.lots[seat1.lot], 0);
-    const from = (b: Biz, x: number, z: number) => { const p = lotPoint(city.lots[b.lot], 0); return dist2(p.x, p.z, x, z); };
+    const free = biz.filter(b => !['home', 'bank'].includes(city.lots[lotOf(b.lot)].biz!)).sort((a, b) => d(b) - d(a));
+    const seat1 = free[0], q1 = lotPoint(city.lots[lotOf(seat1.lot)], 0);
+    const from = (b: Biz, x: number, z: number) => { const p = lotPoint(city.lots[lotOf(b.lot)], 0); return dist2(p.x, p.z, x, z); };
     const seat2 = free.slice(0, 30).sort((a, b) => from(b, q1.x, q1.z) - from(a, q1.x, q1.z))[0];
     ([[1, seat1], [2, seat2]] as [Faction, Biz][]).forEach(([g, seat]) => {
-      const p = lotPoint(city.lots[seat.lot], 0);
+      const p = lotPoint(city.lots[lotOf(seat.lot)], 0);
       free.filter(b => b.faction === -1 && d(b) > 80 ** 2 && people[b.owner] !== cousin).sort((a, b) => from(a, p.x, p.z) - from(b, p.x, p.z)).slice(0, 5)
         .forEach(b => { b.status = 'gang'; b.faction = g; });
     });
@@ -160,10 +161,13 @@ export class Sim {
 
   // ---------- lookups ----------
   say(text: string, tone: Tone = 'info') { this.feed.push({ text, tone }); }
-  lot(b: Biz) { return this.city.lots[b.lot]; }
-  kind(b: Biz) { return this.lot(b).biz ?? 'home'; }
+  lot(b: Biz) { return this.city.lots[lotOf(b.lot)]; }
+  kind(b: Biz) { return b.lot > 999 ? 'home' : this.lot(b).biz ?? 'home'; }
   bizAt(lot: number) { return this.bizByLot.get(lot); }
-  lotName(id: number) { const l = this.city.lots[id]; return l.name || `the flat at ${this.city.corners[l.corner].name}`; }
+  lotName(id: number) {
+    const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = this.city.corners[l.corner].name;
+    return u ? `${UNITS[u.kind].label.toLowerCase()} ${u.name} at ${l.name || at}` : l.name || `the building at ${at}`;
+  }
   name(p: Person) { return `${p.first} ${p.last}`; }
   home() { return this.bizByLot.get(this.city.home)!; }
   owned() { return this.state.biz.filter(b => b.faction === 0); }
@@ -177,7 +181,7 @@ export class Sim {
     return v[best] >= 2.5 ? best : -1;
   }
   factionName(f: Faction | -1) { return f === 0 ? 'You' : f === -1 ? 'Nobody' : this.city.gangs[f - 1]; }
-  district(lot: number) { return this.city.corners[this.city.lots[lot].corner].district; }
+  district(lot: number) { return this.city.corners[this.city.lots[lotOf(lot)].corner].district; }
   now() { return this.state.day * 24 + this.state.hour; }
   isClosed(b: Biz) { return b.closedUntil > this.now(); }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }
@@ -416,11 +420,10 @@ export class Sim {
   storeRoom(b: Biz) { return SHELF_ROOM * this.state.furn.filter(f => f.lot === b.lot && f.kind === 'shelf').length - ITEM_KEYS.reduce((n, k) => n + b.store[k], 0); }
   /** Can this piece stand here? Rooms have walls, a counter and other furniture. */
   fits(lotId: number, kind: FurnKind, u: number, v: number, rot: number, ignore = -1): boolean {
-    const b = this.bizAt(lotId), l = this.city.lots[lotId];
+    const b = this.bizAt(lotId);
     if (!b || b.status !== 'owned') return false;
     const size = (k: FurnKind, r: number) => (r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d]), [w, d] = size(kind, rot);
-    const back = shopDepth(l) - (!l.biz || l.biz === 'home' ? 0 : 2.5);
-    if (u - w / 2 < 0.38 || u + w / 2 > lotFrame(l).w - 0.38 || v - d / 2 < 0.7 || v + d / 2 > back) return false;
+    if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 })) return false;
     return this.state.furn.every(f => {
       if (f.lot !== lotId || f.id === ignore) return true;
       const [fw, fd] = size(f.kind, f.rot);
@@ -504,11 +507,12 @@ export class Sim {
     this.state.dirty -= FURN[furn].cost; this.state.orders.push({ furn, lot, eta: 1 });
     return ok(`${FURN[furn].name} is on its way to ${this.lotName(lot)}.`);
   }
-  /** Any apartment can become another room to fill. Clean money only. */
+  /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
-    if (this.state.bank < FLAT_COST) return no(`You need ${money(FLAT_COST)} in the bank.`);
-    this.state.bank -= FLAT_COST;
+    const cost = UNITS[unitOf(this.city, lot)!.kind].cost;
+    if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
+    this.state.bank -= cost;
     const b: Biz = { lot, owner: -1, status: 'owned', faction: 0, since: this.state.day, demand: {}, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: {}, till: 0, wash: 0, closedUntil: 0 };
     this.state.biz.push(b); this.bizByLot.set(lot, b);
     return ok('The keys are yours. Fill it however you like.');
@@ -527,7 +531,7 @@ export class Sim {
     if (this.jobFrom(p)) return no('You already have a job from them.');
     if (this.state.jobs.length >= 5) return no('Finish what you started first.');
     const others = this.state.biz.filter(b => b.faction === -1 && b.owner !== p.id && b.status !== 'shut' && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
-    const here = lotPoint(this.city.lots[p.lot], 0);
+    const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
     const near = others.sort((a, b) => {
       const q = lotPoint(this.lot(a), 0), r = lotPoint(this.lot(b), 0);
       return dist2(q.x, q.z, here.x, here.z) - dist2(r.x, r.z, here.x, here.z);
@@ -605,15 +609,15 @@ export class Sim {
     this.state.dirty -= fine; this.state.health = 70; this.advance(5);
     return `You wake up patched up at home, ${money(fine)} lighter.`;
   }
-  /** Break into a flat. What is worth taking is left lying in the room. */
+  /** Break into a unit. What is worth taking is left lying in the room. */
   burgle(lot: number): Result {
     const s = this.state;
     if ((s.robbed[lot] ?? -9) > s.day - 4) return no('You were here a few days ago. Nothing left worth taking.');
     s.robbed[lot] = s.day;
-    const l = this.city.lots[lot], f = lotFrame(l), D = shopDepth(l);
+    const f = lotFrame(this.city.lots[lotOf(lot)]), r = mainRoom(this.city, lot), floor = placeY(this.city, lot) + 0.05;
     for (let k = this.rng.int(1, 3); k > 0; k--) {
-      const [x, z] = f.at(f.w / 2 + this.rng.range(-1.6, 1.6), D - this.rng.range(1.2, 2.6)), item = this.rng.weighted<Item>([['hot', 5], ['burners', 1], ['weed', 2], ['discs', 1]]);
-      s.crates.push({ id: s.nextId++, item, furn: null, n: item === 'hot' ? this.rng.int(1, 3) : this.rng.int(2, 6), x, y: 0.2, z });
+      const [x, z] = f.at(this.rng.range(r.u0 + 0.8, r.u1 - 0.8), this.rng.range(r.v0 + 0.8, r.v1 - 0.8)), item = this.rng.weighted<Item>([['hot', 5], ['burners', 1], ['weed', 2], ['discs', 1]]);
+      s.crates.push({ id: s.nextId++, item, furn: null, n: item === 'hot' ? this.rng.int(1, 3) : this.rng.int(2, 6), x, y: floor, z });
     }
     const cash = this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
     const victim = s.people.find(p => p.lot === lot);
@@ -678,7 +682,7 @@ export class Sim {
     for (const f of s.furn) this.work(f, h);
     for (const o of s.orders) {
       o.eta -= h;
-      if (o.eta <= 0) { s.crates.push({ id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[o.lot], -1.6), y: 14 }); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
+      if (o.eta <= 0) { s.crates.push({ id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
     }
     s.orders = s.orders.filter(o => o.eta > 0);
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.max(0, s.heat[i] - 0.9 * h);
@@ -745,7 +749,7 @@ export class Sim {
       if (b.faction === 0 && b.status === 'front') tribute += PROTECTION;
       if (b.protect && b.faction === -1) { if (this.control(this.lot(b).corner) === 0) { tribute += PROTECTION; b.till -= PROTECTION; } else b.protect = false; }
     }
-    s.bank = Math.max(0, s.bank - FLAT_UPKEEP * s.biz.filter(b => this.lot(b).biz === null).length);
+    s.bank = Math.max(0, s.bank - s.biz.reduce((n, b) => { const u = unitOf(this.city, b.lot); return n + (u ? UNITS[u.kind].upkeep : 0); }, 0));
     this.economy(); this.gossip();
     s.bank += clean; s.dirty += tribute;
     const crew = this.crew();

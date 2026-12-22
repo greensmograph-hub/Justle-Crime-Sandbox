@@ -85,7 +85,19 @@ export function lotPoint(l: Lot, v: number): { x: number; z: number } {
   const f = lotFrame(l), [x, z] = f.at(f.w / 2, v);
   return { x, z };
 }
-export const shopDepth = (l: Lot) => Math.min(SHOP_DEPTH, lotFrame(l).d - 1);
+/** Walls are this thick on the street side, and a service passage this wide runs beside every shop to the stairs. */
+export const WALL = 0.35, PASSAGE = 2.6;
+/** Depths of the shared skeleton at the back of every building: the corridor from c0 to c1, then stairs, lift and back rooms from s0. */
+export function skeleton(l: Lot) { const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL }; }
+/** Shops run back to the corridor, or leave a stockroom behind them where there is room for one. */
+export const shopDepth = (l: Lot) => { const D = skeleton(l).c0 - 0.12; return D > 9 ? SHOP_DEPTH : D; };
+export const shopCentre = (l: Lot) => (PASSAGE + lotFrame(l).w - WALL) / 2;
+/** Anything that can be owned has a place id: the lot's own id for its main ground-floor room, plus 1000 for each further unit. */
+export const lotOf = (place: number) => place % 1000;
+/** Big residential and office buildings open into a lobby instead of a passage. */
+export const hasLobby = (l: Lot) => !l.biz && l.floors >= 5;
+/** Where the door from the street to the stairs stands. */
+export const entryU = (l: Lot) => (hasLobby(l) ? lotFrame(l).w / 2 : 1.4);
 
 const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
@@ -244,7 +256,7 @@ export function generateCity(seed: number): City {
     split(x0, x1, (p, q) => add(p, z0, q, z0 + depth, 0));
     split(x0, x1, (p, q) => add(p, z1 - depth, q, z1, 1));
     const iz0 = z0 + depth + 1.8, iz1 = z1 - depth - 1.8;
-    if (iz1 - iz0 >= 9) { add(x0, iz0, x0 + 13, iz1, 2); add(x1 - 13, iz0, x1, iz1, 3); }
+    if (iz1 - iz0 >= 9.2) { add(x0, iz0, x0 + 13, iz1, 2); add(x1 - 13, iz0, x1, iz1, 3); }
     if (cut) wedges.push(...fillTips(b, cut, lots, shape, FLOORS[kind]));
     props.push({ kind: 'crate', x: (x0 + x1) / 2 + rng.range(-4, 4), z: (z0 + z1) / 2, s: 1.2 });
     for (let t = 0; t < 3; t++) props.push({ kind: 'bin', x: rng.range(x0, x1), z: rng.pick([b.z0 + 0.9, b.z1 - 0.9]), s: 1 });
@@ -379,9 +391,9 @@ export function generateCity(seed: number): City {
 
 /** Largest version of a lot that keeps a pavement's width from an avenue, or null if none is big enough to be a room. */
 function trim(r: Strip, face: Facing, cut: Cut): Strip | null {
-  const MIN = 9.2, W = face < 2 ? r.x1 - r.x0 : r.z1 - r.z0, D = face < 2 ? r.z1 - r.z0 : r.x1 - r.x0;
+  const MIN = 9.2, DEEP = 11, W = face < 2 ? r.x1 - r.x0 : r.z1 - r.z0, D = face < 2 ? r.z1 - r.z0 : r.x1 - r.x0;
   let best: Strip | null = null, area = 0;
-  for (let d = D; d >= Math.min(D, MIN); d -= 1) for (let off = 0; W - off >= Math.min(W, MIN); off += 0.6) for (const end of [0, 1]) {
+  for (let d = D; d >= Math.min(D, DEEP); d -= 1) for (let off = 0; W - off >= Math.min(W, MIN); off += 0.6) for (const end of [0, 1]) {
     if ((W - off) * d <= area) continue;
     const a = end ? off : 0, c = end ? 0 : off;
     const s = [{ ...r, x0: r.x0 + a, x1: r.x1 - c, z1: r.z0 + d }, { ...r, x0: r.x0 + a, x1: r.x1 - c, z0: r.z1 - d }, { ...r, z0: r.z0 + a, z1: r.z1 - c, x1: r.x0 + d }, { ...r, z0: r.z0 + a, z1: r.z1 - c, x0: r.x1 - d }][face];

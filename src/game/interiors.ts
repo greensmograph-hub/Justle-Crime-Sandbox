@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import { dist2 } from '../core/rng';
+import { buildLevel } from '../interiors/build';
+import type { PersonSpot } from '../interiors/kit';
+import type { Doors } from '../render/doors';
+import { MeshBuilder } from '../render/mesh';
+import { uniforms } from '../render/psx';
+import { GROUND_FLOOR, PASSAGE, WALL, entryU, lotFrame, lotHeight, shopCentre, shopDepth, skeleton, type City, type Lot } from '../world/city';
+import { GROUND_TOP } from '../world/facade';
+import { levelAt, levelY, planOf, type Level, type Plan, type Room } from '../world/interior';
+import type { Box, Colliders } from './physics';
+
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number }
+interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
+/** Buildings load when their street door is this close, shops a little sooner because they stand open, and go when the player is this far from their walls. */
+const NEAR = 8, SHOP_NEAR = 13, FAR = 18;
+export interface Host {
+  owned(place: number): boolean;
+  /** People belong to a floor and leave with it. */
+  arrive(nest: string, lot: number, spots: PersonSpot[]): void; leave(nest: string): void;
+}
+
+/**
+ * Streams building interiors. Only floors next to the player exist: each is built from its plan in a millisecond or two,
+ * becomes one mesh, and is thrown away afterwards. Every other building is a plain solid box.
+ */
+export class Interiors {
+  readonly group = new THREE.Group(); readonly active = new Map<number, Active>();
+  /** Counters for performance checks. */
+  stats = { built: 0, worst: 0, peak: 0 };
+  private shells = new Map<number, Box[]>(); private cap: THREE.Mesh; private capKey = '';
+  constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) this.shells.set(l.id, this.shell(l)); this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
+
+  private box(l: Lot, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) { const f = lotFrame(l), [a, b] = f.at(u0, v0), [c, d] = f.at(u1, v1); return this.walls.add(a, b, c, d, y0, y1); }
+  /** A building nobody is in: solid, apart from an open shop. */
+  private shell(l: Lot): Box[] {
+    const { w, d } = lotFrame(l), H = lotHeight(l), D = shopDepth(l);
+    return l.biz ? [this.box(l, 0, 0, PASSAGE, D, 0, H), this.box(l, w - WALL, 0, w, D, 0, H), this.box(l, 0, D, w, d, 0, H), this.box(l, PASSAGE, 0, w - WALL, D, GROUND_TOP, H)] : [this.box(l, 0, 0, w, d, 0, H)];
+  }
+  private ring(l: Lot): Box[] {
+    const { w, d } = lotFrame(l), H = lotHeight(l), e = WALL - 0.02;
+    return [this.box(l, 0, 0, e, d, -4, H), this.box(l, w - e, 0, w, d, -4, H), this.box(l, 0, d - e, w, d, -4, H), this.box(l, 0, 0, w, e, GROUND_FLOOR, H)];
+  }
+
+  /** The loaded building over this point, if any. */
+  at(x: number, z: number): Active | null { for (const a of this.active.values()) { const l = a.plan.lot; if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) return a; } return null; }
+  room(lot: number, x: number, y: number, z: number): { room: Room; level: Level; u: number; v: number } | null {
+    const l = this.city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), u = (x - ox) * f.rx + (z - oz) * f.rz, v = (x - ox) * f.nx + (z - oz) * f.nz, n = levelAt(y), level = planOf(this.city, lot).levels.find(k => k.n === n);
+    const room = level?.rooms.find(r => u > r.u0 - 0.1 && u < r.u1 + 0.1 && v > r.v0 - 0.1 && v < r.v1 + 0.1);
+    return room ? { room, level: level!, u, v } : null;
+  }
+
+  /** Call before anything moves. Builds at most one floor a frame, unless the player is standing on one that is missing. */
+  update(p: { x: number; y: number; z: number }) {
+    for (const l of this.city.lots) {
+      const dx = Math.max(l.x0 - p.x, 0, p.x - l.x1), dz = Math.max(l.z0 - p.z, 0, p.z - l.z1), off = Math.max(dx, dz), a = this.active.get(l.id);
+      if (a) { if (off > FAR) this.drop(l.id); continue; }
+      const near = l.biz ? SHOP_NEAR : NEAR; if (off > near) continue;
+      const [x, z] = lotFrame(l).at(l.biz ? shopCentre(l) : entryU(l), 0);
+      if (off === 0 || (p.y < 3 && dist2(x, z, p.x, p.z) < near * near)) { this.walls.remove(this.shells.get(l.id)!); this.active.set(l.id, { plan: planOf(this.city, l.id), ring: this.ring(l), floors: new Map() }); }
+    }
+    let budget = 1, here: Active | null = null;
+    for (const a of this.active.values()) {
+      const l = a.plan.lot, inside = p.x > l.x0 && p.x < l.x1 && p.z > l.z0 && p.z < l.z1, top = l.floors, n = inside ? Math.max(a.plan.low, Math.min(top, levelAt(p.y))) : 0;
+      if (inside) here = a;
+      for (const k of [...a.floors.keys()]) if (Math.abs(k - n) > 1) this.unload(a, k);
+      if (!a.floors.has(n) && (inside || budget-- > 0)) this.load(a, n);
+      if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
+    }
+    const cut = here ?? this.nearest(p); this.capStairs(cut);
+    if (cut) {
+      const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(WALL, s.s0 - 0.1), [c, d] = f.at(2.75, s.back);
+      uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
+    } else { uniforms.uLot.value.set(0, 0, -1, -1); uniforms.uShaft.value.set(0, 0, -1, -1); }
+  }
+  /** Closes the stairwell above and below the floors that are loaded, so nobody sees out through the gap. */
+  private capStairs(a: Active | null) {
+    const ns = a ? [...a.floors.keys()] : [], hi = Math.max(...ns), lo = Math.min(...ns), key = a && ns.length ? `${a.plan.lot.id}:${lo}:${hi}` : '';
+    if (key === this.capKey) return;
+    this.capKey = key; this.cap.geometry.dispose(); const m = new MeshBuilder();
+    if (a && key) {
+      const l = a.plan.lot, f = lotFrame(l), s = skeleton(l), dark = { tex: 'white', color: 0x2a2824, glow: 0.4 } as const, [x, z] = f.at(WALL, s.back), [p, q] = f.at(WALL, s.s0 - 0.1), n = s.back - s.s0 + 0.1;
+      if (hi < l.floors) m.quad([x, levelY(hi + 1) - 0.02, z], [f.rx * 2.4, 0, f.rz * 2.4], [-f.nx * n, 0, -f.nz * n], 1, 1, dark);
+      if (lo > a.plan.low) m.quad([p, levelY(lo) - 1.7, q], [f.rx * 2.4, 0, f.rz * 2.4], [f.nx * n, 0, f.nz * n], 1, 1, dark);
+    }
+    this.cap.geometry = m.build();
+  }
+  private nearest(p: { x: number; z: number }) {
+    let best: Active | null = null, far = Infinity;
+    for (const a of this.active.values()) { const l = a.plan.lot, [x, z] = lotFrame(l).at(entryU(l), 0), d = dist2(x, z, p.x, p.z); if (d < far) { far = d; best = a; } }
+    return best;
+  }
+  private load(a: Active, n: number) {
+    const level = a.plan.levels.find(k => k.n === n); if (!level) return;
+    const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p)), mesh = new THREE.Mesh(b.geometry, this.mat);
+    mesh.matrixAutoUpdate = false; this.group.add(mesh);
+    const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), doors = level.openings.filter(o => o.type && o.type !== 'street');
+    for (const o of doors) this.doors.add(l.id, o, level.y);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), triangles: b.triangles }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
+  }
+  private unload(a: Active, n: number) {
+    const f = a.floors.get(n); if (!f) return;
+    this.group.remove(f.mesh); f.mesh.geometry.dispose(); this.walls.remove(f.boxes); this.doors.remove(f.doors); a.floors.delete(n); this.host.leave(`${a.plan.lot.id}:${n}`);
+  }
+  private drop(id: number) {
+    const a = this.active.get(id)!; for (const n of [...a.floors.keys()]) this.unload(a, n);
+    this.walls.remove(a.ring); this.active.delete(id); this.shells.set(id, this.shell(a.plan.lot));
+    const street = this.doors.all.get(id * 10000 + 9999); if (street) this.doors.set(street, false);
+  }
+  /** Rebuild a floor after something about it changed, such as who owns a room. */
+  refresh(lot: number, n: number) {
+    const a = this.active.get(lot); if (!a?.floors.has(n)) return;
+    const open = a.floors.get(n)!.doors.filter(k => this.doors.all.get(k)?.open);
+    this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true); }
+  }
+  /** Where the lift lets you out on a floor. */
+  landing(lot: number, n: number) { const l = this.city.lots[lot], [x, z] = lotFrame(l).at(3.6, skeleton(l).c1 - 0.6); return { x, y: levelY(n), z }; }
+  clear() { for (const id of [...this.active.keys()]) this.drop(id); }
+}

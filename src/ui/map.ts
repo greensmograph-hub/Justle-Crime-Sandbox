@@ -1,4 +1,4 @@
-import { lotPoint, type City } from '../world/city';
+import { lotOf, lotPoint, type City } from '../world/city';
 import { BIZ } from '../sim/data';
 import type { Game } from '../game/game';
 
@@ -36,11 +36,11 @@ export class CityMap {
     }
     const dot = (x: number, z: number, c: string, r: number) => { const [a, b] = this.px(x, z); g.fillStyle = '#000'; g.fillRect(a - r - 1 / scale, b - r - 1 / scale, 2 * r + 2 / scale, 2 * r + 2 / scale); g.fillStyle = c; g.fillRect(a - r, b - r, 2 * r, 2 * r); };
     for (const b of sim.state.biz) {
-      const p = lotPoint(this.city.lots[b.lot], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
+      const p = lotPoint(this.city.lots[lotOf(b.lot)], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
       if (b.faction >= 0) dot(p.x, p.z, sim.kind(b) === 'home' ? '#ffffff' : TURF[b.faction], 6); else if (known) dot(p.x, p.z, b.status === 'shut' ? '#777' : '#ffe27a', 4);
     }
-    for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[j.target], 0); dot(p.x, p.z, '#ff8a2a', 7); }
-    if (sim.state.raid) { const p = lotPoint(this.city.lots[sim.state.raid.biz], 0); dot(p.x, p.z, '#ff2020', 9); }
+    for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, '#ff8a2a', 7); }
+    if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, '#ff2020', 9); }
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, '#ff50c8', 7);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, '#50e0ff', 4);
     for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down') dot(a.x, a.z, a.kind === 'cop' ? '#4070ff' : '#ff4040', 3);

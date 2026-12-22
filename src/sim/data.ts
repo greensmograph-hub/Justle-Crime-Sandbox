@@ -1,4 +1,5 @@
 import type { BizKind } from '../world/city';
+import type { UnitKind } from '../world/interior';
 
 /** All tuning numbers live here. */
 export type Item =
@@ -83,8 +84,11 @@ export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
 export const SHELF_ROOM = 60;
 export const POCKET = 24;
 export const DRONE_COST = 500;
-export const FLAT_COST = 1200;
-export const FLAT_UPKEEP = 25;
+/** What it costs to buy each kind of unit, in clean money, and to keep it running each day. */
+export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: number }> = {
+  lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Flat', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },
+  loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 },
+};
 
 export const DAY_SECONDS = 480;
 export const DEPOSIT_CAP = 1000;

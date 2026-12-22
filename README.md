@@ -29,3 +29,16 @@ npm test         # city generation and economy tests
 - People, cars, crates and doors are instanced.
 - The picture is drawn at 270 lines and scaled up.
 - Only people near the player exist as characters. Everyone else lives in the simulation.
+
+## Interiors
+
+Every building can be entered and explored from basement to roof. Nothing is stored or downloaded for this: floors are worked out from the city seed.
+
+- `src/world/interior.ts` plans each building as rectangles (rooms) and openings (doors, archways), in the lot's own `u` (right along the front) and `v` (into the building). Every room must be reachable from the stairs, which `test/interior.test.ts` checks.
+- `src/world/city.ts` `skeleton()` fixes the shared core at the back of every building: corridor, stairs, lift, back rooms. Shops leave a passage beside them that leads to it.
+- `src/interiors/build.ts` turns one floor into one mesh, a list of solid boxes and a list of people.
+- `src/interiors/rooms/*.ts` furnish rooms by kind, using the `Kit` in `src/interiors/kit.ts`. The kit keeps doorways clear and stops things overlapping.
+- `src/game/interiors.ts` streams floors. Only the player's floor and its neighbours exist; everything else is a plain solid box.
+- A place id is the lot id for the main ground-floor room, plus 1000 for each further unit. Any unit can be owned, furnished and used for production. `lotOf(place)` gives the building.
+
+Limits, enforced by `test/budget.test.ts`: 6,000 triangles, 500 solid boxes and 16 people a floor, and 72 texture tiles in the whole game. Everything shares one material and one texture array. Prefer tinting an existing tile, and `face` over `box` for detail.

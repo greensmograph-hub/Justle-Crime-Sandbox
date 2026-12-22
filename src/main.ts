@@ -3,7 +3,11 @@ import './style.css';
 import { RADIO_STATIONS, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { Game, type Input } from './game/game';
-import { Doors, buildCity } from './render/cityMesh';
+import { Interiors } from './game/interiors';
+import { buildCity } from './render/cityMesh';
+import { Doors } from './render/doors';
+import { lotOf } from './world/city';
+import { planOf } from './world/interior';
 import { CarView, CrateView, HandsView, PeopleView, RoomView, droneMesh } from './render/dynamic';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
 import { ITEMS } from './sim/data';
@@ -13,7 +17,7 @@ import { Panel } from './ui/panel';
 import { Screens } from './ui/screens';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const SAVE = 'justle-save-2', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
+const SAVE = 'justle-save-3', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
 const held = new Set<string>();
 const VIEW = 150;
@@ -23,23 +27,24 @@ class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(material); private cars = new CarView(material); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private crates = new CrateView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
-  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private hudAt = 0; private saveAt = 30; private city: THREE.Group;
+  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hudAt = 0; private saveAt = 30; private city: THREE.Group;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(),
-      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: l => this.show(() => this.screens.door(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()),
+      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
     });
     this.city = buildCity(this.game.city, material, this.game.walls);
     const doors = new Doors(this.game.city, material, this.game.walls);
-    this.game.start(doors); this.game.syncRooms(true);
+    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => !!this.game.sim.bizAt(p), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
+    this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city);
     this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; };
     this.ghostRoom = new RoomView(this.ghostMat);
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, doors.mesh, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
+    this.scene.add(this.city, this.interiors.group, doors.mesh, this.people.group, this.cars.mesh, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -49,7 +54,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC') };
     this.game.update(dt, i);
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z), radio: this.game.radio });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio });
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
   draw(dt: number, menu: number | null) {
@@ -59,7 +64,7 @@ class Session {
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
     else if (g.driving) { const c = g.driving; camera.position.set(c.x - Math.cos(c.yaw) * 0.35, 1.24, c.z + Math.sin(c.yaw) * 0.35); camera.rotation.set(p.pitch, p.yaw, 0); }
-    else { camera.position.set(p.x, p.y + 1.6 + Math.sin(p.bob * 2) * 0.025, p.z); camera.rotation.set(p.pitch, p.yaw, 0); }
+    else { camera.position.set(p.x, p.y + p.lag + 1.6 + Math.sin(p.bob * 2) * 0.025, p.z); camera.rotation.set(p.pitch, p.yaw, 0); }
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
@@ -67,7 +72,7 @@ class Session {
     const bodies = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     if (d.on) bodies.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: { skin: 0xc89068, hair: 0x1c1814, top: 0x3a4a5c, legs: 0x2c3446 }, walk: 0, swing: 0, down: 0 } as (typeof bodies)[number]);
     this.people.update(bodies); this.cars.update(g.traffic.cars, eye.x, eye.z, far);
-    this.rooms.update(g.city, [...s.furn, ...g.decor], lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
+    this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
@@ -86,7 +91,7 @@ class Session {
     const pocket = Object.entries(s.bag).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
     this.set('held', [s.hand ? `Carrying ${g.sim.heldName(s.hand)}` : ['', 'Bat', `Pistol, ${s.weapons.ammo} rounds`][g.weapon], pocket && `Pockets: ${pocket}`].filter(Boolean).join(' · '));
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
-    const w = s.raid ? { ...g.city.corners[g.city.lots[s.raid.biz].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
+    const w = s.raid ? { ...g.city.corners[g.city.lots[lotOf(s.raid.biz)].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
     this.set('way', w ? `${w.label}, ${Math.round(Math.hypot(w.x - g.player.x, w.z - g.player.z))} m` : '');
     this.map.mini($<HTMLCanvasElement>('mini'), g);
     const key = (k: string, t: string) => `<kbd>${k}</kbd>${t.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}`;
@@ -157,7 +162,7 @@ function frame(now: number) {
 }
 
 let saved: State | null = null;
-try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 2) saved = s; } } catch { saved = null; }
+try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 3) saved = s; } } catch { saved = null; }
 const words = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
 $<HTMLInputElement>('seed').value = `${words[Math.floor(Math.random() * words.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed($<HTMLInputElement>('seed').value)));
@@ -166,4 +171,4 @@ $('continue').onclick = () => begin(null);
 $('new').onclick = () => begin(new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle')));
 resize(); requestAnimationFrame(frame);
 // For automated play-tests.
-Object.assign(window, { justle: { get session() { return session; }, psx, held } });
+Object.assign(window, { justle: { get session() { return session; }, psx, held, planOf } });

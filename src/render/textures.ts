@@ -1,13 +1,22 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { HOME_TILES } from '../interiors/tiles/homes';
+import { NIGHTLIFE_TILES } from '../interiors/tiles/nightlife';
+import { SERVICE_TILES } from '../interiors/tiles/service';
+import { SHOP_TILES } from '../interiors/tiles/shops';
+import { WORK_TILES } from '../interiors/tiles/work';
+import type { Tile } from './tile';
 
 /** Every surface is a 64px tile painted at start-up into one texture array, so the whole city shares a single material. */
-export const LAYERS = [
+const BASE = [
   'white', 'asphalt', 'sidewalk', 'grass', 'brick', 'brickWin', 'panel', 'panelWin', 'tower', 'siding', 'sidingWin', 'metal', 'metalWin',
   'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'face', 'cloth', 'bed', 'crate', 'carSide', 'carFront', 'carTop', 'line', 'paving',
 ] as const;
-export type Layer = (typeof LAYERS)[number];
-export const layer = (n: Layer) => LAYERS.indexOf(n);
+const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES };
+export type Layer = (typeof BASE)[number] | keyof typeof EXTRA;
+export const LAYERS: readonly Layer[] = [...BASE, ...(Object.keys(EXTRA) as (keyof typeof EXTRA)[])];
+const INDEX = new Map(LAYERS.map((n, i) => [n, i]));
+export const layer = (n: Layer) => INDEX.get(n)!;
 const S = 64;
 
 type Ctx = CanvasRenderingContext2D;
@@ -25,6 +34,8 @@ function paint(name: Layer, g: Ctx, rng: Rng) {
     for (let y = 0; y < 16; y++) for (let x = -1; x < 5; x++) { const v = rng.int(150, 205); fill(`rgb(${v},${v - 12},${v - 18})`, x * 16 + (y % 2) * 8, y * 4, 15, 3); }
     noise(120, 0.25);
   };
+  const extra = (EXTRA as Record<string, Tile>)[name];
+  if (extra) { extra({ g, rng, fill, noise }); return; }
   switch (name) {
     case 'white': fill('#fff'); break;
     case 'asphalt': fill('#55565c'); noise(500, 0.22); g.strokeStyle = 'rgba(20,20,24,.5)'; g.beginPath(); g.moveTo(8, 0); g.lineTo(20, 30); g.lineTo(14, 64); g.stroke(); break;

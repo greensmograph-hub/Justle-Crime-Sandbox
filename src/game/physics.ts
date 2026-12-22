@@ -1,27 +1,32 @@
 export interface Box { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number }
 const CELL = 8;
+const cell = (cx: number, cz: number) => (cx + 500) * 1000 + cz + 500;
+/** How high a person can step up without jumping: two stairs, since a body is wider than one. */
+export const STEP = 0.45;
 
 /** Static collision: boxes in a coarse grid, moved against as circles and rays. */
 export class Colliders {
-  readonly boxes: Box[] = [];
   /** Furniture: few enough to test one by one, and replaced whenever a room changes. */
   extra: Box[] = [];
   private grid = new Map<number, Box[]>();
-  private key(cx: number, cz: number) { return (cx + 500) * 1000 + cz + 500; }
+  private cells(b: Box, f: (key: number) => void) {
+    for (let cx = Math.floor(b.x0 / CELL); cx <= Math.floor(b.x1 / CELL); cx++) for (let cz = Math.floor(b.z0 / CELL); cz <= Math.floor(b.z1 / CELL); cz++) f(cell(cx, cz));
+  }
   add(x0: number, z0: number, x1: number, z1: number, y0 = 0, y1 = 50): Box {
     const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), y0, y1 };
-    this.boxes.push(b);
-    for (let cx = Math.floor(b.x0 / CELL); cx <= Math.floor(b.x1 / CELL); cx++) for (let cz = Math.floor(b.z0 / CELL); cz <= Math.floor(b.z1 / CELL); cz++) {
-      const k = this.key(cx, cz), list = this.grid.get(k);
-      if (list) list.push(b); else this.grid.set(k, [b]);
-    }
+    this.cells(b, k => { const list = this.grid.get(k); if (list) list.push(b); else this.grid.set(k, [b]); });
     return b;
   }
-  /** Push a circle out of every box it touches. Returns true if it hit something. */
-  resolve(p: { x: number; z: number }, r: number, y = 0): boolean {
+  remove(boxes: Iterable<Box>) {
+    const gone = new Set(boxes), keys = new Set<number>();
+    for (const b of gone) this.cells(b, k => keys.add(k));
+    for (const k of keys) { const list = this.grid.get(k); if (list) this.grid.set(k, list.filter(b => !gone.has(b))); }
+  }
+  /** Push a circle out of every box it touches, ignoring anything low enough to step onto. Returns true if it hit something. */
+  resolve(p: { x: number; z: number }, r: number, y = 0, step = 0.05): boolean {
     let hit = false;
     const push = (b: Box) => {
-      if (b.y1 <= y + 0.05 || b.y0 >= y + 1.7) return;
+      if (b.y1 <= y + step || b.y0 >= y + 1.7) return;
       const nx = p.x < b.x0 ? b.x0 : p.x > b.x1 ? b.x1 : p.x, nz = p.z < b.z0 ? b.z0 : p.z > b.z1 ? b.z1 : p.z, dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
       if (d2 >= r * r) return;
       hit = true;
@@ -33,36 +38,44 @@ export class Colliders {
     };
     for (const b of this.extra) push(b);
     for (let cx = Math.floor((p.x - r) / CELL); cx <= Math.floor((p.x + r) / CELL); cx++) for (let cz = Math.floor((p.z - r) / CELL); cz <= Math.floor((p.z + r) / CELL); cz++) {
-      const list = this.grid.get(this.key(cx, cz));
-      if (!list) continue;
-      for (const b of list) push(b);
+      const list = this.grid.get(cell(cx, cz));
+      if (list) for (const b of list) push(b);
     }
     return hit;
   }
-  /** Distance along a ray to the first wall, or max. */
+  /** Distance along a ray to the first wall, or max. Walks the grid, so its cost follows its length and not the size of the city. */
   ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number {
     let best = max;
-    for (const b of this.boxes) {
-      if (b.y1 <= b.y0) continue;
+    const test = (b: Box) => {
+      if (b.y1 <= b.y0) return;
       let t0 = 0, t1 = best;
-      for (const [o, d, lo, hi] of [[ox, dx, b.x0, b.x1], [oy, dy, b.y0, b.y1], [oz, dz, b.z0, b.z1]]) {
-        if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { t0 = 1; t1 = 0; break; } continue; }
+      const slab = (o: number, d: number, lo: number, hi: number) => {
+        if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
         const a = (lo - o) / d, c = (hi - o) / d;
-        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
-      }
-      if (t0 < t1) best = t0;
+        t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c)); return t0 < t1;
+      };
+      if (slab(ox, dx, b.x0, b.x1) && slab(oy, dy, b.y0, b.y1) && slab(oz, dz, b.z0, b.z1) && t0 < best) best = t0;
+    };
+    let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
+    const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, nx = Math.abs(dx) < 1e-9 ? Infinity : CELL / Math.abs(dx), nz = Math.abs(dz) < 1e-9 ? Infinity : CELL / Math.abs(dz);
+    let tx = nx === Infinity ? Infinity : ((cx + (dx > 0 ? 1 : 0)) * CELL - ox) / dx, tz = nz === Infinity ? Infinity : ((cz + (dz > 0 ? 1 : 0)) * CELL - oz) / dz;
+    for (let t = 0; t <= best;) {
+      this.grid.get(cell(cx, cz))?.forEach(test);
+      if (tx < tz) { t = tx; tx += nx; cx += sx; } else { t = tz; tz += nz; cz += sz; }
+      if (t === Infinity) break;
     }
     return best;
   }
-  /** Highest flat surface at or below y, for things that fall. */
-  top(x: number, z: number, y: number, floor: number): number {
+  /** Highest flat surface no more than `reach` above y, for things that stand or fall. */
+  top(x: number, z: number, y: number, floor: number, reach = 0.1): number {
     let h = floor;
-    const see = (b: Box) => { if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 <= y + 0.1 && b.y1 > h) h = b.y1; };
-    this.grid.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL)))?.forEach(see); this.extra.forEach(see);
+    const see = (b: Box) => { if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 <= y + reach && b.y1 > h) h = b.y1; };
+    this.grid.get(cell(Math.floor(x / CELL), Math.floor(z / CELL)))?.forEach(see); this.extra.forEach(see);
     return h;
   }
-  clear(ax: number, az: number, bx: number, bz: number) {
+  /** Whether two people at this height could see each other. */
+  clear(ax: number, az: number, bx: number, bz: number, y = 0) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
-    return d < 0.01 || this.ray(ax, 1.4, az, dx / d, 0, dz / d, d) >= d - 0.01;
+    return d < 0.01 || this.ray(ax, y + 1.4, az, dx / d, 0, dz / d, d) >= d - 0.01;
   }
 }

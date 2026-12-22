@@ -9,6 +9,8 @@ export const uniforms = {
   uFog: { value: new THREE.Color(0.5, 0.5, 0.5) },
   uFogFar: { value: 150 },
   uNight: { value: 0 },
+  /** x0, z0, x1, z1 of the building the player is in, and of its stairwell. Ground and roof are cut away there. */
+  uLot: { value: new THREE.Vector4(0, 0, -1, -1) }, uShaft: { value: new THREE.Vector4(0, 0, -1, -1) },
 };
 const SNAP = /* glsl */ `
   vec4 snapped(vec4 p) { if (p.w > 0.0) { p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; } return p; }`;
@@ -20,7 +22,7 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
     vertexShader: /* glsl */ `
       in vec3 aData; // texture layer, glow, how much the instance colour applies
       uniform vec2 uGrid;
-      out vec2 vUv; out vec3 vCol; out float vGlow; out float vDist; flat out float vLayer;
+      out vec2 vUv; out vec3 vCol; out float vGlow; out float vDist; flat out float vLayer; flat out float vCut; out vec2 vGround;
       ${SNAP}
       void main() {
         vec4 p = vec4(position, 1.0);
@@ -32,15 +34,16 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
           vCol *= mix(vec3(1.0), instanceColor, aData.z);
         #endif
         vec4 mv = modelViewMatrix * p;
-        vDist = length(mv.xyz); vUv = uv; vLayer = aData.x; vGlow = aData.y / 255.0;
+        vDist = length(mv.xyz); vUv = uv; vLayer = aData.x; vCut = aData.z; vGround = position.xz; vGlow = aData.y / 255.0;
         gl_Position = snapped(projectionMatrix * mv);
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uTex; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; uniform float uNight;
-      in vec2 vUv; in vec3 vCol; in float vGlow; in float vDist; flat in float vLayer;
+      uniform sampler2DArray uTex; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; uniform float uNight; uniform vec4 uLot; uniform vec4 uShaft;
+      in vec2 vUv; in vec3 vCol; in float vGlow; in float vDist; flat in float vLayer; flat in float vCut; in vec2 vGround;
       out vec4 frag;
       void main() {
+        if (vCut > 1.5) { vec4 r = vCut > 2.5 ? uShaft : uLot; if (all(greaterThan(vGround, r.xy)) && all(lessThan(vGround, r.zw))) discard; }
         vec4 t = texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
         vec3 light = max(uAmbient, vec3(1.0, 0.93, 0.78) * vGlow);
         vec3 c = t.rgb * vCol * light;

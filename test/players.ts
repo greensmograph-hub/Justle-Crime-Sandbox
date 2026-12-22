@@ -1,5 +1,6 @@
 import { Rng, dist2 } from '../src/core/rng';
-import { lotFrame, lotPoint } from '../src/world/city';
+import { lotFrame, lotOf, lotPoint } from '../src/world/city';
+import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
 import {
   BIZ, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
@@ -95,7 +96,7 @@ export class Player {
   }
 
   // ---------- time and place ----------
-  private point(lot: number) { return lotPoint(this.s.city.lots[lot], 0); }
+  private point(lot: number) { return lotPoint(this.s.city.lots[lotOf(lot)], 0); }
   private away(lot: number) {
     const a = this.point(this.at), b = this.point(lot);
     return ((Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) / SPEED / DAY_SECONDS) * 24;
@@ -233,9 +234,12 @@ export class Player {
 
     // Crime.
     if (route.burgle && st.trunk.length < 6) for (const l of s.city.lots) {
-      if (l.biz || s.bizAt(l.id) || (st.robbed[l.id] ?? -9) > st.day - 4) continue;
-      const heat = st.heat[s.district(l.id)];
-      if (heat < 60) add('burgle', l.id, (route.build.strip ? 450 : 200) * (1 - heat / 120), 1, () => this.burgleAt(l.id));
+      if (l.biz) continue;
+      // One home in each building: its ground-floor flat, or the first one upstairs.
+      const place = unitOf(s.city, l.id) ? l.id : [...planOf(s.city, l.id).units.values()].find(u => u.level > 0)!.place;
+      if (s.bizAt(place) || (st.robbed[place] ?? -9) > st.day - 4) continue;
+      const heat = st.heat[s.district(place)];
+      if (heat < 60) add('burgle', place, (route.build.strip ? 450 : 200) * (1 - heat / 120), 1, () => this.burgleAt(place));
     }
     if (route.chop) this.chopMoves(here, add);
     if (route.threaten) for (const b of here) {

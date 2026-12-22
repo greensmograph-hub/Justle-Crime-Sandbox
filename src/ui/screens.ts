@@ -1,6 +1,8 @@
-import { BIZ, BRIBE, CHOP_PAY, DEPOSIT_CAP, DRONE_COST, FLAT_COST, FLAT_UPKEEP, FURN, FURN_KEYS, ITEMS, ITEM_KEYS, PROTECTION, TIERS, TRUCE, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
+import type { Door } from '../render/doors';
+import { unitOf } from '../world/interior';
+import { BIZ, BRIBE, CHOP_PAY, DEPOSIT_CAP, DRONE_COST, FURN, FURN_KEYS, ITEMS, ITEM_KEYS, PROTECTION, TIERS, TRUCE, UNITS, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
 import { GOALS, money, type Biz, type Furn, type Person, type Result, type Role } from '../sim/sim';
-import { lotPoint } from '../world/city';
+import { lotOf, lotPoint } from '../world/city';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import type { CityMap } from './map';
@@ -13,7 +15,7 @@ const list = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).ma
 export class Screens {
   private tab = 'Map'; private shopFor = -1;
   constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean }) {}
-  private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: 1.2, z: p.z - Math.cos(p.yaw) * 0.8 }; }
+  private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
     const { sim } = this.g;
@@ -44,7 +46,7 @@ export class Screens {
     else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') this.mark(j.target); return r; } });
     return rows;
   }
-  mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lot], 0), label: this.g.sim.lotName(lot) }; }
+  mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lotOf(lot)], 0), label: this.g.sim.lotName(lot) }; }
 
   private shop(b: Biz, p: Person): View {
     const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction === 1 || b.faction === 2, d = sim.district(b.lot);
@@ -62,7 +64,7 @@ export class Screens {
       }));
       if (trusted) rows.push({ row: (Object.keys(TIERS) as Tier[]).map(t => ({ label: `${sim.tierOf(b) === t ? '• ' : ''}${TIERS[t].label}`, note: `trust ${signed(TIERS[t].rel)}`, run: () => sim.setTier(b, t) })) });
     }
-    if (k === 'garage') { const c = this.g.lastCar, q = lotPoint(this.g.city.lots[b.lot], 0), near = !!c && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: 'Sell them the car outside', note: near ? `${money(CHOP_PAY[0])} to ${money(CHOP_PAY[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
+    if (k === 'garage') { const c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: 'Sell them the car outside', note: near ? `${money(CHOP_PAY[0])} to ${money(CHOP_PAY[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business' });
     if (mine) rows.push(...this.manage(b));
@@ -132,12 +134,13 @@ export class Screens {
         ...held.map(k => ({ label: ITEMS[k].name, note: `${b.store[k]} stored`, run: () => sim.takeFromStore(b, k, this.at()) })), { p: 'Runners sell from these racks and operators feed machines from them.' }] };
     });
   }
-  door(lot: number) {
-    const { sim } = this.g;
-    this.panel.open(() => ({ title: 'A flat', sub: sim.lotName(lot), rows: [
-      { label: 'Pick the lock', note: 'Three seconds. Watch for witnesses', run: () => { this.g.pickLock(lot); this.panel.close(); } },
-      { label: 'Buy the flat', note: `${money(FLAT_COST)} in the bank, ${money(FLAT_UPKEEP)} a day`, run: () => { const r = sim.buyFlat(lot); if (r.ok) { this.g.doors.set(lot, true); this.g.syncRooms(true); } return r; } }] }));
+  door(d: Door) {
+    const { sim } = this.g, u = unitOf(this.g.city, d.o.place)!, spec = UNITS[u.kind];
+    this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: 'Locked', rows: [
+      { label: 'Pick the lock', note: 'Three seconds. Watch for witnesses', run: () => { this.g.pickLock(d); this.panel.close(); } },
+      { label: 'Buy it', note: `${money(spec.cost)} in the bank, ${money(spec.upkeep)} a day`, off: sim.state.bank < spec.cost, run: () => this.g.buyUnit(d) }] }));
   }
+  lift(lot: number) { this.panel.open(() => ({ title: 'Lift', sub: this.g.city.corners[this.g.city.lots[lot].corner].name, rows: this.g.stops(lot).map(s => ({ label: s.label, note: s.note, run: () => { this.panel.close(); this.g.ride(lot, s.n); } })) })); }
   trunk() {
     const { sim } = this.g;
     this.panel.open(() => ({ title: 'Trunk', sub: `${sim.state.trunk.length} of 8 crates`, rows: sim.state.trunk.length ? sim.state.trunk.map((c, i) => ({ label: sim.heldName(c), note: 'Take out', run: () => sim.fromTrunk(i) })) : [{ p: 'Empty. Carry a crate to the car to load it.' }] }));

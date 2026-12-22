@@ -1,11 +1,14 @@
 import { clamp, dist2 } from '../core/rng';
-import { blockAt, groundHeight, lotFrame, lotPoint, nearestCornerId, shopDepth, type City } from '../world/city';
-import { FURN, ITEMS, type FurnKind } from '../sim/data';
+import { CURB, blockAt, groundHeight, lotFrame, lotOf, lotPoint, nearestCornerId, type City } from '../world/city';
+import { levelAt, placeLevel, placeY, planOf, unitOf, type RoomKind } from '../world/interior';
+import { FURN, ITEMS, UNITS } from '../sim/data';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
-import type { Doors } from '../render/cityMesh';
+import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/dynamic';
 import type { Sfx, Surface } from '../audio';
-import { Colliders } from './physics';
+import { Colliders, STEP } from './physics';
+import type { Interiors } from './interiors';
+import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
 
@@ -13,22 +16,25 @@ export interface Input { x: number; z: number; run: boolean; jump: boolean; brak
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(lot: number): void; trunk(): void; tv(): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; fade(text: string): void; save(): void;
 }
 const HEAVY = (k: { n: number } | null) => (k ? 0.82 : 1);
 
+const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse']);
+
 /** The street-level game: what the player does with their body. Rules and money stay in Sim. */
 export class Game {
-  readonly city: City; readonly walls = new Colliders(); crowd: Crowd; traffic!: Traffic; doors!: Doors;
-  player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0 };
+  readonly city: City; readonly walls = new Colliders(); crowd: Crowd; traffic!: Traffic; doors!: Doors; interiors!: Interiors;
+  player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0, /** Camera lag after a step up or down, so stairs feel smooth. */ lag: 0 };
   driving: Car | null = null; lastCar: Car | null = null;
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0 };
-  picking: { lot: number; t: number } | null = null;
+  picking: { door: Door; t: number } | null = null;
+  /** Units whose locks were picked. They lock again once their floor unloads. */
+  unlocked = new Set<number>();
   waypoint: { x: number; z: number; label: string } | null = null;
-  decor: Furn[] = [];
   private flying = new Map<number, { vx: number; vy: number; vz: number }>();
   private furnKey = ''; private stepAt = 0; private home = { x: 0, z: 0, yaw: 0 };
 
@@ -38,32 +44,36 @@ export class Game {
     this.home = { ...p, yaw };
     Object.assign(this.player, sim.state.at ?? this.home);
   }
-  start(doors: Doors) {
-    this.doors = doors; this.traffic = new Traffic(this);
+  start(doors: Doors, interiors: Interiors) {
+    this.doors = doors; this.interiors = interiors; this.traffic = new Traffic(this);
     this.lastCar = this.sim.state.car ? this.traffic.cars[this.traffic.cars.length - 1] : null;
-    for (const c of this.sim.state.crates) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 });
+    interiors.update(this.player);
   }
+  /** What is underfoot where nothing was built. Inside a loaded building every floor is a solid of its own. */
+  ground(x: number, z: number) { return this.interiors.at(x, z) ? -9 : groundHeight(this.city, x, z); }
   sfx(n: Sfx, v = 1) { this.hooks.sfx(n, v); }
   say(r: Result) { this.hooks.toast(r.text, r.ok ? 'good' : 'bad'); this.sfx(r.ok ? 'pickup' : 'deny'); return r.ok; }
 
   // ---------- where am I ----------
   corner() { return this.city.corners[nearestCornerId(this.city, this.player.x, this.player.z)]; }
   localHeat() { return this.sim.state.heat[this.corner().district]; }
-  roomAt(x: number, z: number): { lot: number; u: number; v: number } | null {
+  /** The room at a point. `lot` is the place id when it belongs to a shop or unit, and -1 in shared halls. */
+  roomAt(x: number, z: number, y = CURB) {
     for (const l of this.city.lots) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) {
-      const f = lotFrame(l), [ox, oz] = f.at(0, 0);
-      return { lot: l.id, u: (x - ox) * f.rx + (z - oz) * f.rz, v: (x - ox) * f.nx + (z - oz) * f.nz };
+      const r = this.interiors.room(l.id, x, y, z);
+      return r && { lot: r.room.place, building: l.id, kind: r.room.kind, u: r.u, v: r.v };
     }
     return null;
   }
   private surface(): Surface {
-    const p = this.player, r = this.roomAt(p.x, p.z), kind = r && this.city.lots[r.lot].biz;
-    if (r) return !kind || kind === 'home' || kind === 'bar' ? 'wood' : 'tile';
+    const p = this.player, r = this.roomAt(p.x, p.z, p.y);
+    if (r) return HARD.has(r.kind) ? 'concrete' : TILED.has(r.kind) || (r.kind === 'shop' && !['home', 'bar'].includes(this.city.lots[r.building].biz!)) ? 'tile' : 'wood';
+    if (p.y > 1) return 'concrete';
     const b = blockAt(this.city, p.x, p.z); if (!b) return groundHeight(this.city, p.x, p.z) ? 'concrete' : 'asphalt';
     const inner = p.x > b.x0 + 2.5 && p.x < b.x1 - 2.5 && p.z > b.z0 + 2.5 && p.z < b.z1 - 2.5;
     return inner && b.kind === 'park' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
   }
-  sheltered() { const r = this.roomAt(this.player.x, this.player.z); return !!r && this.sim.bizAt(r.lot)?.faction === 0; }
+  sheltered() { const p = this.player, r = this.roomAt(p.x, p.z, p.y); return !!r && this.sim.bizAt(r.lot)?.faction === 0; }
   private ahead(d: number) {
     const p = this.player, r = { x: p.x, z: p.z }, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw), k = Math.max(0.2, this.walls.ray(p.x, p.y + 0.8, p.z, dx, 0, dz, d + CRATE_HALF) - CRATE_HALF - 0.05);
     return { x: r.x + dx * k, y: p.y + 0.7, z: r.z + dz * k };
@@ -76,7 +86,7 @@ export class Game {
   commit(severity: number) {
     const p = this.player;
     this.sim.crime(this.corner().district, severity);
-    const eyes = this.crowd.list.some(a => a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && this.walls.clear(a.x, a.z, p.x, p.z));
+    const eyes = this.crowd.list.some(a => a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
   }
   hurtPlayer(n: number) {
@@ -87,7 +97,7 @@ export class Game {
   private respawn(text: string) {
     if (this.sim.state.raid?.active) this.endRaid(false);
     this.leaveCar(); this.drone.on = false; this.picking = null; this.wanted = 0; this.cuffing = 0;
-    Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0 });
+    Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 });
     this.crowd.list = []; this.hooks.fade(text); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
@@ -129,7 +139,7 @@ export class Game {
   }
   private crateStep(dt: number) {
     const { crates } = this.sim.state;
-    for (const c of crates) if (!this.flying.has(c.id) && c.y > 10) this.flying.set(c.id, { vx: 0, vy: -1, vz: 0 }); // drone deliveries
+    for (const c of crates) if (!this.flying.has(c.id) && c.y === 14) this.flying.set(c.id, { vx: 0, vy: -1, vz: 0 }); // drone deliveries
     for (const [id, v] of this.flying) {
       const c = crates.find(k => k.id === id);
       if (!c) { this.flying.delete(id); continue; }
@@ -141,19 +151,19 @@ export class Game {
     }
   }
   private support(c: Crate) {
-    let h = this.walls.top(c.x, c.z, c.y + 0.3, groundHeight(this.city, c.x, c.z));
-    for (const o of this.sim.state.crates) if (o !== c && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + CRATE_HALF * (o.furn ? 2.3 : 1.7); if (t <= c.y + 0.3 && t > h) h = t; }
+    let h = this.walls.top(c.x, c.z, c.y + 0.3, this.ground(c.x, c.z));
+    for (const o of this.sim.state.crates) if (o !== c && Math.abs(o.y - c.y) < 2 && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + CRATE_HALF * (o.furn ? 2.3 : 1.7); if (t <= c.y + 0.3 && t > h) h = t; }
     return h;
   }
   /** Wake crates resting on something that just moved. */
   settle(x: number, z: number) { for (const c of this.sim.state.crates) if (dist2(c.x, c.z, x, z) < 9 && !this.flying.has(c.id)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 }); }
 
   // ---------- what can I use ----------
-  private furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[f.lot]).at(f.u, f.v); return { x, z }; }
+  private furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
   private targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && !a.raider && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
-      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person ? this.sim.name(a.person) : a.kind === 'cop' ? 'the officer' : 'the lookout'}`, act: () => this.hooks.talk(a) });
+      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => this.hooks.talk(a) });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = c.furn ? `${FURN[c.furn].name} (boxed)` : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`;
       out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${name}`, act: () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); } });
@@ -161,7 +171,7 @@ export class Game {
     const box = (f: Furn) => ({ label: 'Box it up', act: () => { const q = this.furnPoint(f); if (this.say(this.sim.unplace(f.id))) this.settle(q.x, q.z); } });
     for (const f of s.furn) {
       const q = this.furnPoint(f); if (!near(q.x, q.z, 2.4)) continue;
-      const spec = FURN[f.kind], r = spec.recipe, t = { x: q.x, y: 0.17 + spec.h * 0.6, z: q.z }, at = () => this.ahead(0.7);
+      const spec = FURN[f.kind], r = spec.recipe, t = { x: q.x, y: q.y + 0.02 + spec.h * 0.6, z: q.z }, at = () => this.ahead(0.7);
       if (r) {
         const wants = s.hand?.item && r.needs[s.hand.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}` : 'Empty';
@@ -173,11 +183,14 @@ export class Game {
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
     }
-    for (const l of this.city.lots) if (!l.biz) {
-      const d = lotPoint(l, 0.05); if (!near(d.x, d.z, 2.3)) continue;
-      const open = this.doors.open.has(l.id), mine = this.sim.bizAt(l.id);
-      out.push({ x: d.x, y: 1.3, z: d.z, label: open ? 'Close the door' : mine ? 'Open your door' : 'Try the door', act: () => { if (open || mine) { this.doors.set(l.id, !open); this.sfx('door'); this.syncRooms(true); } else this.hooks.door(l.id); } });
+    for (const d of this.doors.all.values()) {
+      if (Math.abs(d.y - p.y) > 1.5) continue;
+      const q = this.doors.point(d); if (!near(q.x, q.z, 2.2)) continue;
+      const { place, type } = d.o, mine = place >= 0 && !!this.sim.bizAt(place), locked = type === 'unit' && !mine && !this.unlocked.has(place);
+      out.push({ ...q, label: d.open ? 'Close the door' : locked ? `Try ${unitOf(this.city, place)!.name}` : mine ? 'Open your door' : { street: 'Go in', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) this.hooks.door(d); else { this.doors.set(d, !d.open); this.sfx('door'); } } });
     }
+    const here = this.interiors.at(p.x, p.z);
+    if (here?.plan.lift && levelAt(p.y) < here.plan.lot.floors) { const q = this.interiors.landing(here.plan.lot.id, levelAt(p.y)); if (near(q.x, q.z, 1.8)) { const f = lotFrame(here.plan.lot); out.push({ x: q.x + f.nx * 0.6, y: p.y + 1.15, z: q.z + f.nz * 0.6, label: 'Call the lift', act: () => this.hooks.lift(here.plan.lot.id) }); } }
     if (!s.hand) for (const c of this.traffic.cars) if (near(c.x, c.z, 3)) out.push({ x: c.x, y: 0.9, z: c.z, reach: 3.2, label: c === this.lastCar ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : 'Steal the car', act: () => this.enterCar(c), alt: c === this.lastCar ? { label: 'Open the trunk', act: () => this.hooks.trunk() } : undefined });
     if (s.hand && this.lastCar && near(this.lastCar.x, this.lastCar.z, 3)) out.push({ x: this.lastCar.x, y: 0.9, z: this.lastCar.z, reach: 3.2, label: 'Put it in the trunk', act: () => this.say(this.sim.toTrunk()) });
     return out;
@@ -202,22 +215,27 @@ export class Game {
   useAlt() { if (!this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
-  pickLock(lot: number) { this.picking = { lot, t: 0 }; }
+  pickLock(door: Door) { this.picking = { door, t: 0 }; }
   private lockStep(dt: number) {
     const k = this.picking; if (!k) return;
-    const d = lotPoint(this.city.lots[k.lot], 0);
-    if (dist2(d.x, d.z, this.player.x, this.player.z) > 9) { this.picking = null; return; }
+    const { door } = k, place = door.o.place, q = this.doors.point(door);
+    if (dist2(q.x, q.z, this.player.x, this.player.z) > 9) { this.picking = null; return; }
     if ((k.t += dt) < 3) return;
     this.picking = null;
-    const r = this.sim.burgle(k.lot); this.say(r); if (!r.ok) return;
-    this.doors.set(k.lot, true); this.sfx('door'); this.syncRooms(true);
-    for (const c of this.sim.state.crates.slice(-4)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 });
-    if (Math.random() < 0.35) {
-      const l = this.city.lots[k.lot], q = lotPoint(l, shopDepth(l) - 1.6), a = this.crowd.make('resident', q.x, q.z, this.sim.state.people.find(p => p.lot === k.lot && p.job === 'street' && !p.crew) ?? null, k.lot);
-      a.hold = 5; this.hooks.toast('Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down') this.setWanted(1); }, 5000);
-    }
+    const r = this.sim.burgle(place); this.say(r); if (!r.ok) return;
+    this.unlocked.add(place); this.doors.set(door, true); this.sfx('door');
+    const a = this.crowd.list.find(b => b.place === place && b.mode !== 'down');
+    if (a) { this.hooks.toast('Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down') this.setWanted(1); }, 5000); }
     this.commit(9);
   }
+  buyUnit(door: Door): Result {
+    const r = this.sim.buyFlat(door.o.place);
+    if (r.ok) { const n = placeLevel(this.city, door.o.place); this.interiors.refresh(lotOf(door.o.place), n); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true); }
+    return r;
+  }
+  /** Floors the lift stops at, top first. */
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`).slice(0, 4).join(', ') })).reverse(); }
+  ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   private enterCar(c: Car) {
     if (c.mode === 'traffic') { const a = this.crowd.make('civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = 'flee'; a.hold = 10; }
     if (!c.stolen) { c.stolen = true; this.commit(7); this.sim.state.trunk = c === this.lastCar ? this.sim.state.trunk : []; }
@@ -233,8 +251,8 @@ export class Game {
     if (d.on) { d.on = false; return; }
     if (!this.sim.state.drone) { this.hooks.toast('Buy a drone on your phone first', 'bad'); return; }
     if (this.driving || d.power < 0.15) { this.hooks.toast(this.driving ? 'Not while driving' : 'The drone is charging', 'bad'); return; }
-    const r = this.roomAt(p.x, p.z); if (r) { this.hooks.toast('Take it outside first', 'bad'); return; }
-    Object.assign(d, { on: true, x: p.x, y: 3, z: p.z, yaw: p.yaw, pitch: -0.2 });
+    const r = this.roomAt(p.x, p.z, p.y); if (r) { this.hooks.toast('Take it outside first', 'bad'); return; }
+    Object.assign(d, { on: true, x: p.x, y: p.y + 2.8, z: p.z, yaw: p.yaw, pitch: -0.2 });
   }
   private flyDrone(i: Input, dt: number) {
     const d = this.drone, p = this.player, sp = i.run ? 15 : 9;
@@ -250,7 +268,7 @@ export class Game {
     if (!d.on) { if ((d.wait -= dt) <= 0) { d.wait = 8; if (this.wanted >= 2 || this.localHeat() > 45) { Object.assign(d, { on: true, x: p.x + 50, z: p.z + 30, y: 11, hp: 30, see: 0 }); this.hooks.toast('A police drone is overhead', 'bad'); } } return; }
     const dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l > 5 ? 6.5 : 0, l) * dt;
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
-    const spotted = l < 15 && !this.roomAt(p.x, p.z), h = this.sim.state.hand;
+    const spotted = l < 15 && !this.roomAt(p.x, p.z, p.y), h = this.sim.state.hand;
     if (spotted && this.wanted) this.seen();
     if (spotted && h?.item && ITEMS[h.item].illegal) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
     if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
@@ -259,7 +277,7 @@ export class Game {
   // ---------- raids ----------
   private raidStep() {
     const r = this.sim.state.raid; if (!r) return;
-    const q = lotPoint(this.city.lots[r.biz], -1), d = dist2(q.x, q.z, this.player.x, this.player.z);
+    const q = lotPoint(this.city.lots[lotOf(r.biz)], -1), d = dist2(q.x, q.z, this.player.x, this.player.z);
     if (!r.active) {
       if (d < 45 * 45 && r.eta < 1.5) {
         r.active = true; this.hooks.toast('They are here', 'bad');
@@ -273,24 +291,30 @@ export class Game {
   private endRaid(won: boolean) { this.sim.resolveRaid(won); for (const a of this.crowd.list) if (a.raider && a.mode !== 'down') { a.raider = false; a.mode = 'flee'; a.hold = 20; } }
 
   // ---------- rooms ----------
-  /** Furnish opened flats and keep furniture solid. */
+  /** People who live or work on a floor turn up when it loads. Residents are the same people the simulation knows. */
+  arrive(nest: string, lot: number, spots: PersonSpot[]) {
+    const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id)), folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id));
+    spots.forEach((s, i) => {
+      const [x, z] = f.at(s.u, s.v), who = folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = this.crowd.make('resident', x, z, who, lot);
+      a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw;
+      a.place = this.interiors.room(lot, x, s.y, z)?.room.place ?? -1;
+    });
+  }
+  leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }
+  /** Keep furniture solid. */
   syncRooms(force = false) {
-    const s = this.sim.state, key = s.furn.map(f => `${f.id}:${f.u}:${f.v}:${f.rot}`).join() + [...this.doors.open].join();
+    const s = this.sim.state, key = s.furn.map(f => `${f.id}:${f.u}:${f.v}:${f.rot}`).join();
     if (!force && key === this.furnKey) return;
-    this.furnKey = key; this.decor = [];
-    for (const lot of this.doors.open) if (!this.sim.bizAt(lot)) {
-      const l = this.city.lots[lot], w = lotFrame(l).w, D = shopDepth(l), put = (kind: FurnKind, u: number, v: number, rot = 0) => this.decor.push({ id: -this.decor.length - 1, kind, lot, u, v, rot, load: {}, left: 0, done: 0 });
-      put('bed', w - 1.3, D - 1.3); put('tv', 1.3, D - 0.7); if (w > 8) { put('table', 1.4, 2.4, 1); put('sofa', w - 1, 2.2, 1); }
-    }
-    this.walls.extra = [...s.furn, ...this.decor].map(f => {
-      const spec = FURN[f.kind], fr = lotFrame(this.city.lots[f.lot]), [w, d] = f.rot % 2 ? [spec.d, spec.w] : [spec.w, spec.d], [ax, az] = fr.at(f.u - w / 2, f.v - d / 2), [bx, bz] = fr.at(f.u + w / 2, f.v + d / 2);
-      return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: 0, y1: 0.17 + spec.h };
+    this.furnKey = key;
+    this.walls.extra = s.furn.map(f => {
+      const spec = FURN[f.kind], y = placeY(this.city, f.lot), fr = lotFrame(this.city.lots[lotOf(f.lot)]), [w, d] = f.rot % 2 ? [spec.d, spec.w] : [spec.w, spec.d], [ax, az] = fr.at(f.u - w / 2, f.v - d / 2), [bx, bz] = fr.at(f.u + w / 2, f.v + d / 2);
+      return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: y, y1: y + 0.02 + spec.h };
     });
   }
   private aimGhost() {
     const h = this.sim.state.hand, p = this.player;
     this.ghost = null; if (!h?.furn || this.driving) return;
-    const down = Math.tan(Math.max(0.12, -p.pitch)), d = clamp(1.45 / down, 0.9, 3.6), r = this.roomAt(p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d);
+    const down = Math.tan(Math.max(0.12, -p.pitch)), d = clamp(1.45 / down, 0.9, 3.6), r = this.roomAt(p.x - Math.sin(p.yaw) * d, p.z - Math.cos(p.yaw) * d, p.y);
     if (!r || this.sim.bizAt(r.lot)?.status !== 'owned') return;
     const u = Math.round(r.u * 5) / 5, v = Math.round(r.v * 5) / 5;
     this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot: this.turn, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, this.turn);
@@ -299,27 +323,31 @@ export class Game {
   // ---------- frame ----------
   update(dt: number, i: Input) {
     const p = this.player, s = this.sim.state;
-    this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
+    this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) {
         const c = this.driving; this.traffic.drive(c, -i.z, i.x, i.brake, dt); p.yaw += c.yaw - (this.carYaw ?? c.yaw); this.carYaw = c.yaw;
-        p.x = c.x; p.z = c.z; p.y = 0;
+        p.x = c.x; p.z = c.z; p.y = 0; p.lag = 0;
       } else {
         this.carYaw = null;
         const l = Math.hypot(i.x, i.z) || 1, sp = (i.run ? 6.6 : 4) * HEAVY(s.hand) * (Math.hypot(i.x, i.z) > 0 ? 1 : 0), vx = (Math.cos(p.yaw) * i.x + Math.sin(p.yaw) * i.z) / l, vz = (-Math.sin(p.yaw) * i.x + Math.cos(p.yaw) * i.z) / l;
         p.x += vx * sp * dt; p.z += vz * sp * dt;
-        this.walls.resolve(p, 0.35, p.y); for (const c of this.traffic.cars) { const d2 = dist2(p.x, p.z, c.x, c.z); if (d2 < 9) this.carPush(c); }
-        const floor = this.walls.top(p.x, p.z, p.y, groundHeight(this.city, p.x, p.z)), ground = p.y <= floor + 0.02;
-        if (i.jump && ground) p.vy = 5; p.vy -= 15 * dt; p.y += p.vy * dt; if (p.y <= floor) { p.y = floor; p.vy = 0; }
+        this.walls.resolve(p, 0.35, p.y, STEP); for (const c of this.traffic.cars) { const d2 = dist2(p.x, p.z, c.x, c.z); if (d2 < 9 && p.y > -1) this.carPush(c); }
+        const floor = this.walls.top(p.x, p.z, p.y, this.ground(p.x, p.z), STEP), was = p.y, ground = p.vy > -2.5 && (p.y <= floor + 0.02 || (p.vy <= 0 && p.y - floor < STEP * 0.8));
+        if (i.jump && ground) p.vy = 5; else if (ground) { p.y = floor; p.vy = 0; p.lag += was - floor; }
+        if (!ground || p.vy > 0) {
+          p.vy -= 15 * dt; p.y += p.vy * dt;
+          if (p.y <= floor && p.vy <= 0) { p.y = floor; if (p.vy < -11.5) { this.hurtPlayer((-p.vy - 11) * 11); this.sfx('drop'); } p.vy = 0; }
+        }
+        p.lag *= Math.exp(-dt * 14); if (Math.abs(p.lag) > 0.6) p.lag = 0;
         if (sp && ground) { p.bob += sp * dt * 1.9; if (p.bob > this.stepAt) { this.stepAt = p.bob + Math.PI; this.hooks.sfx('step', 1, this.surface()); } }
       }
     }
     this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); this.lockStep(dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost) this.target = null; else this.aim();
     if (this.wanted && (this.unseen += dt) > 14) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
-    for (const lot of this.doors.open) if (!this.sim.bizAt(lot)) { const q = lotPoint(this.city.lots[lot], 0); if (dist2(q.x, q.z, p.x, p.z) > 1600) { this.doors.set(lot, false); this.syncRooms(true); } }
     if (this.waypoint && dist2(this.waypoint.x, this.waypoint.z, p.x, p.z) < 25) this.waypoint = null;
     for (const m of this.sim.feed.splice(0)) this.hooks.toast(m.text, m.tone);
   }
@@ -333,7 +361,7 @@ export class Game {
   }
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; s.car = c ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color } : null;
     return this.sim.snapshot();
   }
 }
