@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.12.0
+
+- The Empire page on the phone (Tab) now charts your places: totals for power, rack space, cash and risks, what an ordinary day brings in and costs, and a card for each place with bars for power (and what draws it), rack space, cash by where it is, crew against what the place can hide, and each risk covered or not. Click a place's name to mark it on the map.
+- Test tour remembers which version you marked a check on. Older marks show as needing a retest, in the list and in Copy report. Your notes are kept.
+
 ## 0.11.0
 
 - Cash drawers slide open, and the bills fly out of them to you.

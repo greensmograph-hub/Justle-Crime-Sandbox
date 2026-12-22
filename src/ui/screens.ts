@@ -19,12 +19,13 @@ import { bookPace } from '../sim/upgrades';
 import { openBench } from './upgrades';
 import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
-import { safeRows, rackCashRows, bagCashRows, placeCashNote } from './cash';
+import { safeRows, rackCashRows, bagCashRows } from './cash';
+import { envelopeNote, placesChart } from './places';
 import { cashAway, keptAt, washable } from '../sim/cash';
 import { meet, wear, piece, PIECE_KEYS } from '../sim/needs';
 import { isStraight, straightLine } from '../sim/straight';
 import { drawOf, powerShort, powerText, supplyOf } from '../sim/power';
-import { HAZARDS, exposed, hazardOf } from '../sim/risks';
+import { HAZARDS, hazardOf } from '../sim/risks';
 import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { doorstep, workplace } from '../sim/smuggling';
@@ -47,7 +48,6 @@ const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const list = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' and ');
 import { crewThere, crowdNote, workRows } from './posts';
 import { doing, jobLabel } from '../game/posts';
-import { onDuty } from '../sim/posts';
 
 export class Screens {
   private tab = 'Map'; private shopFor = -1;
@@ -242,16 +242,15 @@ export class Screens {
   /** Sitting down at one of your computers. */
   computer(f: Furn) { this.desktop.app = this.g.sim.state.x.hacking.unseen[f.id] ? 'virus' : 'coin'; this.panel.open(() => computerView(this.g, f.id, this.desktop)); }
   private empire(): Row[] {
-    const { sim } = this.g, s = sim.state, rows: Row[] = [...(cashAway(sim) >= 1 ? [{ p: `${money(cashAway(sim))} of your cash is out in crates, on racks and in safes.` }] : [])], payers = s.biz.filter(b => b.protect && b.faction === -1), paying = [...sim.owned().filter(b => b.status === 'front'), ...payers];
-    rows.push({ h: 'Protection money', tone: 'cash', n: `${money(PROTECTION * paying.filter(b => !sim.offline(b) && b.status !== 'shut').length)} a day` });
-    if (!paying.length) rows.push({ p: `Nobody pays yet. A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
-    for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(PROTECTION)} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
-    rows.push({ h: 'Places', n: sim.owned().length });
-    for (const b of sim.owned()) {
+    const { sim } = this.g, s = sim.state, payers = s.biz.filter(b => b.protect && b.faction === -1), paying = [...sim.owned().filter(b => b.status === 'front'), ...payers];
+    const footer = (b: Biz) => {
       const busy = sim.furnIn(b.lot).filter(f => f.left > 0).length, ready = sim.furnIn(b.lot).filter(f => f.done > 0).length;
-      const open = b.status === 'owned' ? exposed(sim, b) : [];
-      rows.push({ label: sim.lotName(b.lot), tone: open.length ? 'bad' : undefined, note: [...(b.status === 'owned' ? [powerText(sim, b.lot)] : []), ...open, sim.isClosed(b) ? 'smashed up' : b.status === 'front' ? `front, pays ${money(PROTECTION)} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', placeCashNote(this.g, b.lot), onDuty(sim, b.lot).length ? crewThere(sim, b) : ''].filter(Boolean).join(' · ') || 'quiet', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
-    }
+      return [sim.isClosed(b) ? 'Smashed up' : '', b.status === 'front' ? `Pays ${money(sim.protection(b))} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', envelopeNote(this.g, b.lot)].filter(Boolean);
+    };
+    const away = cashAway(sim), rows: Row[] = [{ banner: placesChart(this.g, footer, lot => { this.mark(lot); this.phone(); }) }, ...(away >= 1 ? [{ p: `${money(away)} of your cash is out in crates, on racks and in safes.` }] : [])];
+    rows.push({ h: 'Protection money', tone: 'cash', n: `${money(paying.filter(b => !sim.offline(b) && b.status !== 'shut').reduce((n, b) => n + sim.protection(b), 0))} a day` });
+    if (!paying.length) rows.push({ p: `Nobody pays yet. A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
+    for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(sim.protection(b))} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
     rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
     if (!sim.crew().length) rows.push({ p: 'Win over someone on the street, then ask them to work for you.' });
     for (const p of sim.crew()) rows.push({ label: sim.name(p), note: `${standing(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });

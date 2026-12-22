@@ -179,6 +179,52 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #panel footer button:hover { background: #dedede; color: var(--on-ink); }
 @media (max-width: 760px) { #panel .scroll { flex-direction: column; align-items: stretch; } #panel .col { flex: none; } }
 
+/* Charts of your places, across the top of the Empire page. Blue is how full, orange nearly full, red over or unprotected. */
+#panel .scroll:has(> .banner) { flex-wrap: wrap; align-content: flex-start; }
+#panel .banner { flex: 0 0 100%; }
+@media (max-width: 760px) { #panel .scroll:has(> .banner) { flex-wrap: nowrap; } #panel .banner { flex: none; } }
+.places { display: grid; gap: 10px; }
+.places small { display: block; font-size: 20px; color: var(--ink-2); line-height: 1.05; }
+.places .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.places .tile { padding: 7px 9px 8px; border: 1px solid var(--line); background: var(--fill); }
+.places .tile span { display: block; color: var(--ink-2); line-height: 1; }
+.places .tile b { display: block; font-size: 40px; line-height: 1; }
+.places .tile.over { border-left: 4px solid var(--bad); }
+.places h4 { margin: 0 0 6px; font-size: 30px; font-weight: 400; line-height: 1; text-transform: uppercase; }
+.places .flows { display: grid; gap: 3px; }
+.places .flows .meter { grid-template-columns: 130px 1fr 90px; }
+.places .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 8px; align-items: start; }
+@media (max-width: 500px) { .places .cards { grid-template-columns: 1fr; } }
+.places .place { display: grid; gap: 4px; padding: 8px 10px 9px; border: 1px solid var(--line); min-width: 0; }
+#panel .places .place header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0; }
+.places .place header span { color: var(--ink-2); }
+#panel .places .place .name:is(button) { padding: 0; border: 0; background: none; text-align: left; font-size: 30px; line-height: 1; border-bottom: 2px solid transparent; }
+#panel .places .place .name:is(button):hover { border-bottom-color: var(--ink); }
+.places .meter { display: grid; grid-template-columns: 60px 1fr 140px; align-items: center; gap: 8px; }
+.places .meter .name { color: var(--ink-2); }
+.places .meter .value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.places .track, .places .blocks { display: flex; gap: 2px; height: 10px; }
+.places .track { background: rgb(255 255 255 / .14); }
+.places .track i { display: block; min-width: 2px; border-radius: 0 3px 3px 0; }
+.places .fill { background: var(--you); }
+.places .meter.full .fill { background: var(--goal); }
+.places .meter.full .value { color: var(--goal); }
+.places .meter.over .fill { background: var(--bad); }
+.places .meter.over .value, .places small.warn { color: var(--bad); }
+.places .in { background: var(--cash); }
+.places .out { background: var(--bad); }
+.places .safe { background: var(--you); }
+.places .rack { background: repeating-linear-gradient(135deg, var(--bank) 0 3px, #7a6216 3px 5px); }
+.places .floor { background: var(--bad); }
+.places .blocks i { flex: 1; max-width: 34px; }
+.places .blocks .on { background: var(--you); }
+.places .blocks .off { border: 2px solid var(--bad); }
+.places .draws { padding-left: 68px; }
+.places .foot { border-top: 1px solid var(--line); padding-top: 4px; }
+.places .keys { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); }
+.places .keys span { display: flex; align-items: center; gap: 6px; }
+.places .keys i { width: 18px; height: 10px; }
+
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 clamp(20px, 6vw, 90px) clamp(24px, 7vh, 70px); background: linear-gradient(to top, rgb(8 8 8 / .92), rgb(8 8 8 / .35) 60%, rgb(8 8 8 / .1)); backdrop-filter: grayscale(.35); }
 #menu h1 { margin: 0; font: clamp(120px, 24vw, 320px)/.62 var(--font); text-transform: uppercase; }
 #menu p { margin: 30px 0 0; }
@@ -289,6 +335,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #tour nav button i { font-style: normal; width: 12px; }
 #tour nav button.works i { color: var(--cash); }
 #tour nav button.broken i { color: var(--bad); }
+#tour nav button.retest i, #tour .retest, #tourcard em.retest { color: var(--goal); }
 #tour nav button[aria-current=true] { border-color: var(--goal); background: rgb(255 148 32 / .2); }
 #tour .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 #tour .acts .go { background: var(--goal); border-color: var(--goal); color: var(--on-ink); }

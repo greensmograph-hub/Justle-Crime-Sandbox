@@ -121,18 +121,21 @@ export function breakInHome(sim: Sim, b: Biz) {
   if (took) sim.say(`Somebody broke into ${sim.lotName(b.lot)} and took ${took}. A camera, a safe or a guard would help.`, 'bad');
 }
 
-/** What is unprotected in a place, one line for each kind of trouble. */
-export function exposed(sim: Sim, b: Biz): string[] {
-  const here = sim.state.furn.filter(f => f.lot === b.lot), out: string[] = [];
+/** Every kind of trouble a place is open to with what stands in it, and whether something there covers it. */
+export interface Threat { risk: string; covered: boolean; /** What would cover it. */ fix: string }
+export function threats(sim: Sim, b: Biz): Threat[] {
+  const here = sim.state.furn.filter(f => f.lot === b.lot), out: Threat[] = [];
   for (const h of HAZARDS) {
     if (h.guard[0] === 'books' ? !(here.some(f => f.kind === 'server') || b.wash >= RISK.auditFloor) : !here.some(f => h.machines.includes(f.kind))) continue;
-    if (h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k))) continue;
-    out.push(`${h.risk}: no ${h.guard.map(spoken).join(' or ')}`);
+    const covered = h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k));
+    out.push({ risk: h.risk, covered, fix: `no ${h.guard.map(spoken).join(' or ')}` });
   }
-  for (const f of here) if (f.kind === 'press' && (f.load.ink ?? 0) <= 1) { out.push(`misprints: a DTG printer is low on ink`); break; }
-  if (isBackroom(sim, b) && loot(sim, b) > 0 && !here.some(f => f.kind === 'camera') && !guardsAt(sim, b.lot)) out.push('burglars: no camera or guard');
+  if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });
+  if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera') || !!guardsAt(sim, b.lot), fix: 'no camera or guard' });
   return out;
 }
+/** What is unprotected in a place, one line for each kind of trouble. */
+export const exposed = (sim: Sim, b: Biz): string[] => threats(sim, b).filter(t => !t.covered).map(t => `${t.risk}: ${t.fix}`);
 
 export const risks = {
   fresh: (state: State): Risks => ({ n: 0, allow: Object.fromEntries([...new Set(state.furn.map(f => f.lot))].map(lot => [lot, drawAt(state, lot)])) }),

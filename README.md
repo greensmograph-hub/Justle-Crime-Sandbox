@@ -82,7 +82,7 @@ Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 1
 
 ## Test tour
 
-**Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text.
+**Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
 
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.

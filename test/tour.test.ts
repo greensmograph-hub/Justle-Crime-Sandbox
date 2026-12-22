@@ -79,8 +79,11 @@ describe('tour saves', () => {
   });
   it('keeps marks and notes, and reports the broken ones first', () => {
     const box = memory(), m = loadMarks(box); m.notes[CHECKS[0].id] = { mark: 'works' }; m.notes[CHECKS[1].id] = { mark: 'broken', note: 'the sea flickers' }; saveMarks(box, m);
-    const again = loadMarks(box); expect(tally(CHECKS, again)).toEqual({ works: 1, broken: 1, left: CHECKS.length - 2 });
-    const text = report(CHECKS, again); expect(text.indexOf('BROKEN')).toBeLessThan(text.indexOf('WORKS')); expect(text).toContain('the sea flickers');
+    const again = loadMarks(box); expect(tally(CHECKS, again, '1.0.0')).toEqual({ works: 0, broken: 0, retest: 2, left: CHECKS.length - 2 });
+    for (const n of Object.values(again.notes)) n.v = '1.0.0';
+    expect(tally(CHECKS, again, '1.0.0')).toEqual({ works: 1, broken: 1, retest: 0, left: CHECKS.length - 2 });
+    const text = report(CHECKS, again, '1.0.0'); expect(text.indexOf('BROKEN')).toBeLessThan(text.indexOf('WORKS')); expect(text).toContain('the sea flickers');
+    const later = report(CHECKS, again, '1.1.0'); expect(later).toContain('NEEDS RETEST (2)'); expect(later).toContain('(marked broken on 1.0.0)'); expect(later).toContain('the sea flickers'); expect(later).not.toContain('\nBROKEN');
     box.setItem(TOUR_MARKS, 'junk'); expect(loadMarks(box)).toEqual({ notes: {}, current: '' });
   });
 });

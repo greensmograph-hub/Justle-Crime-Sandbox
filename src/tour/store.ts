@@ -1,7 +1,8 @@
 /** What the test tour keeps: its own saved game and your marks, apart from the real save. Plain data, so it can be tested. */
 export const REAL_SAVE = 'justle-save-4', TOUR_SAVE = 'justle-tour-save', TOUR_MARKS = 'justle-tour';
 export type Mark = 'works' | 'broken';
-export interface Note { mark?: Mark; note?: string }
+/** v: the game version the mark was made on. Marks from before this was kept have none. */
+export interface Note { mark?: Mark; note?: string; v?: string }
 export interface Marks { notes: Record<string, Note>; /** The check being tested now. */ current: string }
 export interface Box { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
@@ -13,6 +14,8 @@ export const box: Box = {
 export function loadMarks(from: Box): Marks {
   try { const m = JSON.parse(from.getItem(TOUR_MARKS) ?? '{}') as Partial<Marks>; return { notes: m.notes ?? {}, current: m.current ?? '' }; } catch { return { notes: {}, current: '' }; }
 }
+/** The mark as it counts in this version: one made on an older version wants testing again. */
+export function markOf(n: Note | undefined, version: string): Mark | 'retest' | undefined { return n?.mark ? (n.v === version ? n.mark : 'retest') : undefined; }
 export const saveMarks = (to: Box, m: Marks) => to.setItem(TOUR_MARKS, JSON.stringify(m));
 /** The key a game is saved under. A tour game can never write over the real one. */
 export const saveSlot = (touring: boolean) => (touring ? TOUR_SAVE : REAL_SAVE);
