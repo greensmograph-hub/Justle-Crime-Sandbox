@@ -4,11 +4,19 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 
 ## Branches
 
-- `justle-local-0.9.0`: the 0.9.0 work that was built outside GitHub, as it was before the merge. Reference only.
-- `justle-merged`: that work and all the GitHub branches as one game (0.10.x). It is what is being playtested.
-- `justle-next`: collects the round after that (0.11.0 onward). Base new work on it.
-- Each agent works on its own branch and merges in from there. Never push over another agent's branch.
-- The default branch does not move until the owner has tried the merged version and approved it.
+- The default branch (`claude/project-thread-5ig79p`): the owner's approved version, currently 0.10.1, the merged game.
+- `justle-next`: where both sides' tested updates are collected (0.11.0 onward, not yet approved). Base new work on it.
+- `justle-merged` and `justle-local-0.9.0`: how 0.10.1 and the earlier 0.9.0 work were put together. Reference only.
+- Each agent works on its own branch from `justle-next` and merges back into it after each small, tested update. Never push over another agent's branch, and never force push a shared one.
+- Only the owner approves moving the default branch.
+
+## Who has what
+
+| One agent | The other agent |
+| --- | --- |
+| Crew growth, gangs, clubs, smuggling, politics, Brick and Sparkle | Tab menu charts, banks and safes, computers and hacking, machine sounds, the desktop app, Test tour feedback |
+
+Do not start new features in your areas until the owner's playtest notes on them have come in.
 
 ## What the merge kept
 
