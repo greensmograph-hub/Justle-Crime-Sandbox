@@ -33,7 +33,7 @@ export interface Missions {
 }
 export const BIG = {
   trust: 12, most: 3, /** Days before the same person has something new, and how long an offer stands. */ rest: 4, stands: 5,
-  /** What a job is worth: at first, more for each one done for them (up to three), and for each point of trust past the minimum. */ worth: 300, grows: 110, perTrust: 5,
+  /** What a job is worth: at first, more for each one done for them (up to three), and for each point of trust past the minimum. */ worth: 230, grows: 70, perTrust: 4,
   /** Days to finish each kind. A run is in hours. */ days: { stock: 6, money: 6, turf: 8, car: 4 }, run: 12,
   /** Hours the trouble lasts at a guarded shop, how close the player has to be to meet it, and how far guards are any use. */ siege: 4, near: 40, help: 130,
   tip: 0.82, tipHours: 96, tipTrust: 8,

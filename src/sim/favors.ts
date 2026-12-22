@@ -1,3 +1,4 @@
+import { lotOf } from '../world/city';
 import { giveWeapon } from './arms';
 import { UNITS, BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
 import { pull } from './gambling';
@@ -56,7 +57,7 @@ export function askUnit(sim: Sim, p: Person): Found {
 }
 /** "Where would tables do well?" For somebody whose shop is the player's front, and worth two favors. */
 export function askTables(sim: Sim, p: Person): Found & { walk?: number } {
-  const poor = owes(p, 2); if (poor) return poor; const seen = new Set<number>(), list = unitsNear(sim, p.lot, REACH, k => k !== 'penthouse' && k !== 'lockup').filter(u => { const l = u.place % 1000; if (seen.has(l)) return false; seen.add(l); return true; }); if (!list.length) return no('"Not around here."');
+  const poor = owes(p, 2); if (poor) return poor; const seen = new Set<number>(), list = unitsNear(sim, p.lot, REACH, k => k !== 'penthouse' && k !== 'lockup').filter(u => { const l = lotOf(u.place); if (seen.has(l)) return false; seen.add(l); return true; }); if (!list.length) return no('"Not around here."');
   const best = list.map(u => ({ u, n: pull(sim, u.place) })).sort((a, b) => b.n - a.n)[0]; p.favors -= 2; tip(sim, best.u.place);
   return { ...ok(`"The ${sim.lotName(best.u.place)}. About ${Math.max(1, Math.round(best.n))} players an hour would find it, and it's going for ${cash(sim.unitCost(best.u.place))}."`, best.u.place), walk: best.n };
 }
