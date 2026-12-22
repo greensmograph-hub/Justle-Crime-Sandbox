@@ -306,7 +306,8 @@ export class Player {
       const front = this.point(b.lot);
       const boxes = st.crates.filter(c => c.furn && dist2(c.x, c.z, front.x, front.z) < 100);
       if (boxes.length) { v += 400 * boxes.length; t += ACT * 3 * boxes.length; }
-      for (const k of wares) { const q = Math.min(24, this.loose(k, b) - this.keep(k)); if (q >= 5 && this.onMe(k) < 12) { v += q * this.worthOf(k) * 0.7; t += ACT * 2; } }
+      // Nothing more fits in a full trunk, so what is in it is sold first.
+      if (st.trunk.length < 7) for (const k of wares) { const q = Math.min(24, this.loose(k, b) - this.keep(k)); if (q >= 5 && this.onMe(k) < 12) { v += q * this.worthOf(k) * 0.7; t += ACT * 2; } }
       if (v && (this.stuck.get(b.lot) ?? 0) < s.now()) add('work', b.lot, v, t, () => this.workAt(b, wares));
     }
 

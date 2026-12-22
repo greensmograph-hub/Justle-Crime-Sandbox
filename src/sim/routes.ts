@@ -46,7 +46,7 @@ export const ROUTES = {
   stops: 14, /** Share of the price the driver brings back. */ share: 0.9,
   /** Hours to pull up, and for each order carried out. */ halt: 0.08, order: 0.16, /** Rest after a round where nothing was done. */ slack: 3,
   wear: 0.00006, /** Above this a vehicle is slow, and police notice it. */ worn: 0.5, /** A garage has nothing to do below this. */ fine: 0.3,
-  /** Rival corners are crossed at this pace. */ rival: 0.5, /** Odds of being pulled over at each stop, at full heat, with contraband aboard. */ police: 0.16, hot: 2.2, bribed: 0.15, held: 10, /** Chance that being caught with goods ends in jail. */ arrest: 0.25, fine$: 60,
+  /** Rival corners are crossed at this pace. */ rival: 0.5, /** Odds of being pulled over at each stop, at full heat, with contraband aboard. */ police: 0.16, hot: 2.2, bribed: 0.15, held: 10, fine$: 60,
   repair: [30, 150] as [number, number], ownRepair: 0.4, tow: 2, respray: 150, used: 0.6, /** What dealers and chop shops give for one. */ dealer: 0.25, scrap: 0.4, stolenCap: 150,
   /** Van spaces everybody starts with, for each garage or chop shop owned or held as a front, for a lock-up or warehouse, and for holding the corner by the rail station. */ spaces: { start: 1, owned: 2, front: 1, unit: 1, station: 2 }, /** A runner with a car carries this much more. */ runner: 1.5,
 };
@@ -346,10 +346,10 @@ function pulledOver(sim: Sim, r: Route, v: Van, p: Person, d: number): number {
   const s = sim.state, bad = ITEM_KEYS.filter(k => contraband(sim, k) && (v.cargo[k] ?? 0) > 0), why = (bad.length ? 1 : 0.25) * (v.hot ? ROUTES.hot : 1) * (v.wear > ROUTES.worn ? 1.5 : 1);
   if (!sim.rng.chance((s.heat[d] / 100) * ROUTES.police * why * sim.bend('heat', p) * (s.bribedUntil[d] > sim.now() || looksAway(sim, d) ? ROUTES.bribed : 1))) return 0;
   const where = sim.city.districts[d].name, taken = bad.reduce((n, k) => n + v.cargo[k]!, 0), cash = Math.floor(v.cash);
-  if (v.hot) { sim.say(`${p.first} was pulled over in ${where}. The police took the stolen ${v.kind} and everything in it`, 'bad'); drop(sim, v); v.run = null; if (sim.rng.chance(ROUTES.arrest)) arrest(sim, p); return ROUTES.held; }
+  if (v.hot) { sim.say(`${p.first} was pulled over in ${where}. The police took the stolen ${v.kind} and everything in it`, 'bad'); drop(sim, v); v.run = null; if (sim.rng.chance(CREW.arrest)) arrest(sim, p); return ROUTES.held; }
   if (!taken) { const f = Math.min(ROUTES.fine$, cash); v.cash -= f; sim.say(`${p.first} was pulled over in ${where} and fined ${money(f)}`, 'bad'); return ROUTES.halt * 4; }
   for (const k of bad) v.cargo[k] = 0; v.cash = 0; sim.crime(d, 3, p);
-  sim.say(`${p.first} was pulled over in ${where}. The police took ${taken} goods${cash ? ` and ${money(cash)}` : ''}, and are holding them`, 'bad'); if (sim.rng.chance(ROUTES.arrest)) arrest(sim, p);
+  sim.say(`${p.first} was pulled over in ${where}. The police took ${taken} goods${cash ? ` and ${money(cash)}` : ''}, and are holding them`, 'bad'); if (sim.rng.chance(CREW.arrest)) arrest(sim, p);
   return ROUTES.held;
 }
 
