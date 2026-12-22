@@ -6,6 +6,7 @@ import { planOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { BIZ, ITEMS, type Item } from './data';
 import { giveWeapon } from './arms';
+import { away } from './crew';
 import { isHideout } from './rivals';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
@@ -163,7 +164,7 @@ export function guardEnd(sim: Sim, j: Big, won: boolean) {
   sim.say(`${at(sim, j)} was smashed up, and you weren't there to stop it`, 'bad'); fail(sim, j, 'Their shop was wrecked on your watch');
 }
 /** Guards of the player's posted close enough to help. */
-export const helpers = (sim: Sim, lot: number) => sim.state.people.filter(p => p.crew === 'guard' && p.post >= 0 && apart(sim, p.post, lot) < BIG.help);
+export const helpers = (sim: Sim, lot: number) => sim.state.people.filter(p => p.crew === 'guard' && p.post >= 0 && !away(sim, p) && apart(sim, p.post, lot) < BIG.help);
 function hourlyJobs(sim: Sim) {
   const m = sim.state.x.missions;
   for (const j of [...m.jobs]) {

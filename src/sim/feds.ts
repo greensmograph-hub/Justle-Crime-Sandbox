@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { onLot } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
+import { arrest } from './crew';
 import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import { loseBank, tablesIn } from './gambling';
@@ -79,6 +80,7 @@ export function conductSearch(sim: Sim) {
   for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (contraband(sim, k)) m.load[k] = 0; if (shady(sim, m.kind)) { m.left = 0; m.done = 0; } }
   const den = s.x.gambling.dens[b.lot]; if (den?.open) { loseBank(sim, b.lot); den.crowd = 0; den.shutUntil = Math.max(den.shutUntil, sim.now() + 48); for (const g of s.x.gambling.regulars) if (g.den === b.lot) g.here = false; }
   const taken = machines.slice(0, 3); s.furn = s.furn.filter(m => !taken.includes(m)); b.wash = 0; b.closedUntil = Math.max(b.closedUntil, sim.now() + 24);
+  for (const p of sim.crew()) if (p.post === b.lot && (p.crew === 'operator' || p.crew === 'manager')) { arrest(sim, p); break; }
   evidence(sim, 'found', `What they carried out of ${name}`); sim.report(`Federal agents raided ${name}`);
   sim.say(`Agents raided ${name}. They took ${goods ? `${goods} illegal items` : ''}${goods && taken.length ? ' and ' : ''}${taken.length ? `${taken.length} ${taken.length === 1 ? 'machine' : 'machines'}` : ''}`, 'bad');
 }

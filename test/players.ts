@@ -8,6 +8,7 @@ import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, paw
 import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
 import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
 import { VIAS } from '../src/world/landings';
+import { CREW, POST_KEYS, SKILL_KEYS, away, bail, bailCost, callDoctor, doctorCost, isHurt, inJail, memberOf, missing as lacks, promote, teach, type Skill } from '../src/sim/crew';
 import { capacity, clubLots, clubPrice, emptyTill, expand, hallAt, menu, missing } from '../src/sim/clubs';
 import { claimBig, bigFrom, dropOff, giveBig, guardEnd, handCar, offerFrom, rewardsOf, takeBig, type Big } from '../src/sim/missions';
 import { accept, join, mingle, partyOn, thankHost } from '../src/sim/parties';
@@ -219,7 +220,7 @@ export class Player {
   /** Rooms with machines, or that could have them. */
   private rooms() { return this.s.state.biz.filter(b => b.status === 'owned'); }
   private machines() { return this.s.state.furn.filter(f => FURN[f.kind].recipe); }
-  private manned(lot: number) { return this.s.crew().some(p => p.crew === 'operator' && p.post === lot); }
+  private manned(lot: number) { return this.s.crew().some(p => p.crew === 'operator' && p.post === lot && !away(this.s, p)); }
   private onMe(k: Item) { return this.s.carrying(k) + this.s.state.trunk.reduce((n, c) => n + (c.item === k ? c.n : 0), 0); }
   /** Stock to hold back so the next machine in the chain is never idle. */
   private keep(k: Item) { return (k === 'weed' && this.firstTrade ? SMUGGLING.swaps[0].n : 0) + this.machines().reduce((n, f) => n + 2 * (needsOf(f.kind)[k] ?? 0), 0); }
@@ -352,6 +353,7 @@ export class Player {
       add('takeover', b.lot, 160, 1, () => { if (this.rng.chance(FIGHT)) { s.crime(s.district(b.lot), 6); this.risky(b.lot, s.takeOver(b)); } else { s.downed(); this.at = s.city.home; } });
 
     if (route.house) this.houseMoves(add);
+    this.crewMoves(add);
     if (route.club) this.clubMoves(wares, add);
     if (route.fixer) this.fixerMoves(here, add);
     if (route.smuggle) this.smuggleMoves(add);
@@ -520,6 +522,17 @@ export class Player {
     for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, s.freeLift(b) ? 200 : ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (s.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1), get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), this.rng.chance(FUMBLE) ? 11 : 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
   }
 
+  /** Bail, doctors, skills and promotions, all by phone. */
+  private crewMoves(add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s } = this, st = s.state, likes: Record<string, Skill[]> = { runner: ['quick', 'talker', 'careful'], operator: ['quick', 'solid', 'tough'], guard: ['tough', 'solid', 'careful'], manager: ['solid', 'careful', 'tough'] };
+    for (const p of s.crew()) {
+      const m = memberOf(s, p), spare = st.dirty - 200;
+      if (inJail(s, p) && spare > bailCost(s, p)) add('crew', this.at, 400, ACT, () => { this.did(bail(s, p)); });
+      if (isHurt(s, p) && !inJail(s, p) && !m.doctor && spare > doctorCost(s, p)) add('crew', this.at, 300, ACT, () => { this.did(callDoctor(s, p)); });
+      if (m.points) { const k = [...(likes[p.crew!] ?? []), ...SKILL_KEYS].find(q => (m.skills[q] ?? 0) < CREW.steps); if (k) add('crew', this.at, 300, ACT, () => { this.did(teach(s, p, k)); }); }
+      if (m.level >= CREW.captain && !m.captain) { const post = POST_KEYS.find(k => !lacks(s, p, k) && !s.crew().some(q => memberOf(s, q).captain === k)); if (post) add('crew', this.at, 400, ACT, () => { this.did(promote(s, p, post)); }); }
+    }
+  }
   /** What a house should keep in the bank for the tables it has. */
   private float(lot: number) { return 400 + running(this.s, lot).reduce((n, f) => n + ({ cardtable: 60, slots: 250, blackjack: 350, roulette: 1800, bookdesk: 450 } as Record<string, number>)[f.kind], 0); }
   private houseMoves(add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
@@ -582,6 +595,7 @@ export class Player {
         const free = s.crew().find(p => p.crew === 'idle');
         if (free) add('crew', this.at, 500, ACT, () => { s.assign(free, 'manager', lot); });
         else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
+        else for (const p of st.people) if (p.job === 'street' && !p.crew && p.rel >= -5) add('crew', p.lot, 500, ACT * 4, () => { for (let i = 0; i < 5 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return; if (this.did(s.recruit(p))) s.assign(p, 'manager', lot); });
       }
       if (!next || h.work) continue;
       if (!missing(s, lot, h.size + 1, last ? 'supper' : null).length) { if (st.dirty > next.cost + 300) add('club', lot, 1500, ACT, () => { this.did(expand(s, lot, last ? 'supper' : null)); }); continue; }

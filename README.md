@@ -113,6 +113,17 @@ The rail station and one pier are ways in and out of town. Places come from `src
 
 The platform is solid. The player and the police use the stairs by stepping from the foot to the top, like the lighthouse ladder.
 
+## Crew and captains
+
+Rules and every number are in `src/sim/crew.ts` (`CREW`, `SKILLS`, `POSTS`), the people you see at their posts in `src/game/crew.ts`, and the crew card in `src/ui/crew.ts`. `test/crew.test.ts` checks them, and the simulated players in `test/players.ts` pay bail, send doctors, pick skills and promote.
+
+- **Learning** comes from work: sales, batches, nights at the tables, days on guard and raids. Call `learn(sim, person, experience, deed)` when a new kind of work is done. The first level takes 40, each one after half as much again, and each gives one skill of the player's choosing.
+- **Health** runs from 0 to 100. Below 50 somebody can't work. `wound` takes health off, and somebody who reaches 0 may die for good. Raids, rival gangs and fights in the street all use it. Healing takes time, or a doctor.
+- **Jail** follows some police stops, and raids on gambling houses and by federal agents. `arrest` starts it; bail or time ends it.
+- **The dead** keep their id, with `job: 'gone'` and no ties. Code that looks through `state.people` should pick by job, never assume everybody is alive.
+- **Captains** need level 6 and the right past. Each post has one captain, whose perk scales `bend` for the whole outfit while they are free and fit. `captainFor(sim, post)` finds them, for anything a captain should be able to do.
+- Ask `away(sim, person)` before counting on somebody. `sim.guards`, `managerOf`, `watered` and `helpers` already do, and the `shift` hook covers the hourly rounds.
+
 ## Energy, style and arrests
 
 Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/needs.ts`, and the You page and shop rows in `src/ui/needs.ts`. `test/needs.test.ts` checks them.

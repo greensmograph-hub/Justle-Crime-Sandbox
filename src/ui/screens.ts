@@ -13,6 +13,7 @@ import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
 import { clubLots } from '../sim/clubs';
 import { openClub } from './clubs';
+import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
 import { meet } from '../sim/needs';
 import { accuseRows, agentView } from './feds';
@@ -138,7 +139,7 @@ export class Screens {
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.`; } });
     const jobs: Record<Role, string> = { idle: 'Waiting for something to do.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs every machine from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
-    return { title: sim.name(p), tone: 'you', sub: `Crew · ${money(sim.wage(p))} a day`, rows: [{ row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, { h: 'Posted at' },
+    return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, { h: 'Posted at' },
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return 'Moved.'; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
@@ -228,7 +229,7 @@ export class Screens {
     }
     rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
     if (!sim.crew().length) rows.push({ p: 'Win over someone on the street, then ask them to work for you.' });
-    for (const p of sim.crew()) rows.push({ label: sim.name(p), note: `${p.crew} at ${sim.lotName(p.post)}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
+    for (const p of sim.crew()) rows.push({ label: sim.name(p), note: standing(sim, p), run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
     rows.push({ h: 'Goals', tone: 'goal', n: `${Math.min(s.goal, GOALS.length)} / ${GOALS.length}` }, ...GOALS.map((q, i) => ({ mem: [i < s.goal ? 'done' : i === s.goal ? 'now' : '', q.text] as [string, string] })));
     return rows;

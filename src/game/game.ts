@@ -110,7 +110,7 @@ export class Game {
   commit(severity: number, victim?: Actor) {
     const p = this.player;
     this.sim.crime(this.corner().district, severity);
-    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
+    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
   }
   hurtPlayer(n: number) {

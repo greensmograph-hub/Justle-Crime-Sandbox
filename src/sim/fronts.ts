@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
+import { CREW, away, learn, plight } from './crew';
 import { FRONTS, GANGS } from './data';
 import type { Feature } from './features';
 import { is } from './persona';
@@ -165,7 +166,7 @@ export function push(sim: Sim, b: Biz, force = 1): Result {
 }
 /** Sends somebody from the crew to do it. It takes them a few hours. */
 export function sendCrew(sim: Sim, p: Person, b: Biz): Result {
-  if (!canPush(sim, b)) return no('Not today.'); if (of(sim).errands[p.id]) return no(`${p.first} is already on the way somewhere.`);
+  if (!canPush(sim, b)) return no('Not today.'); if (away(sim, p)) return no(`${p.first} can't go: ${plight(sim, p)}.`); if (of(sim).errands[p.id]) return no(`${p.first} is already on the way somewhere.`);
   of(sim).errands[p.id] = { lot: b.lot, left: FRONTS.errand }; return ok(`${p.first} is on the way to ${sim.lotName(b.lot)}.`);
 }
 export const errandOf = (sim: Sim, p: Person) => of(sim).errands[p.id];
@@ -211,10 +212,10 @@ export const fronts = {
     const s = of(sim), e = s.errands[p.id];
     if (e) {
       if (--e.left > 0) return true; delete s.errands[p.id]; const b = sim.bizAt(e.lot); if (!b || !canPush(sim, b)) return true;
-      const r = push(sim, b, sim.bend('fight', p)); sim.crime(sim.district(b.lot), 9, p); sim.say(`${p.first} paid ${sim.lotName(b.lot)} a visit. ${r.text}`, r.ok ? 'good' : 'info'); return true;
+      const r = push(sim, b, sim.bend('fight', p)); sim.crime(sim.district(b.lot), 9, p); learn(sim, p, CREW.learn.job, 'fights'); sim.say(`${p.first} paid ${sim.lotName(b.lot)} a visit. ${r.text}`, r.ok ? 'good' : 'info'); return true;
     }
     // A runner posted at a front goes round every place with money waiting, one an hour.
     if (p.crew !== 'runner' || !isFront(sim.bizAt(p.post))) return false;
-    const lot = waiting(sim).find(l => tillOf(sim, l) >= FRONTS.worth || (tillOf(sim, l) < 0 && sim.state.dirty >= -tillOf(sim, l))); if (lot !== undefined) settle(sim, lot, p); return true;
+    const lot = waiting(sim).find(l => tillOf(sim, l) >= FRONTS.worth || (tillOf(sim, l) < 0 && sim.state.dirty >= -tillOf(sim, l))); if (lot !== undefined) { settle(sim, lot, p); learn(sim, p, CREW.learn.sale); } return true;
   },
 } satisfies Feature<Rackets>;

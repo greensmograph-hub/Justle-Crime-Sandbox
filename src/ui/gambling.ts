@@ -50,7 +50,7 @@ export function openHouse(g: Game, panel: Panel, lot: number) {
     if (!night && Object.keys(d.last).length) rows.push({ p: `Last night came to ${money(total(d.last))} before running costs.` });
     const drink = b.store.topshelf >= 1 ? 'fake top shelf' : b.store.hooch >= 1 ? 'moonshine' : ''; rows.push({ p: drink ? `Serving ${drink} from the racks. People bet more.` : 'Moonshine or fake top shelf on a rack here makes people bet more. Sofas, lamps and a TV bring more of them in.' });
     rows.push({ h: 'Manager', tone: 'you' });
-    if (m) rows.push({ p: `${sim.name(m)}, level ${skillOf(sim, m)}. ${KNACKS[knackOf(m)].label}: ${KNACKS[knackOf(m)].note.toLowerCase()}. Each morning they top the bank up from your cash or send you what is over.` }, { row: [500, 1000, 2500, 5000].map(n => ({ label: `Keep ${money(n)}`, on: d.float === n, run: () => { d.float = n; return `${m.first} keeps ${money(n)} in the bank.`; } })) });
+    if (m) rows.push({ p: `${sim.name(m)}, house skill ${skillOf(sim, m)} of 3. ${KNACKS[knackOf(m)].label}: ${KNACKS[knackOf(m)].note.toLowerCase()}. Each morning they top the bank up from your cash or send you what is over.` }, { row: [500, 1000, 2500, 5000].map(n => ({ label: `Keep ${money(n)}`, on: d.float === n, run: () => { d.float = n; return `${m.first} keeps ${money(n)} in the bank.`; } })) });
     else {
       rows.push({ p: `Without one only ${GAMBLING.alone} tables run and you move the money yourself.` });
       const crew = sim.crew(); if (!crew.length) rows.push({ p: 'Hire somebody from the street first.' });

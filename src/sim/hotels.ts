@@ -1,6 +1,7 @@
 import { Rng } from '../core/rng';
 import { money } from '../core/money';
 import { hotelsOf } from '../world/hotels';
+import { CREW, away, learn } from './crew';
 import { ITEMS, type Item } from './data';
 import { apart, newcomer } from './missions';
 import type { Person, Result, Sim } from './sim';
@@ -53,8 +54,8 @@ export function hourlyHotels(sim: Sim) {
     const p = s.people[h.who]; if (p.job !== 'street' || p.crew) { h.who = appoint(sim, h.lot, s.day).id; h.deal = null; continue; }
     const d = h.deal; if (!d) continue;
     if (d.runners && d.got < d.n) for (const r of s.people) {
-      if (r.crew !== 'runner' || d.got >= d.n) continue; const b = sim.bizAt(r.post), n = b ? Math.min(Math.round(HOTEL.load * sim.bend('work', r, r.post)), b.store[d.item], d.n - d.got) : 0; if (n < 1) continue;
-      b!.store[d.item] -= n; take(sim, h, n, HOTEL.runnersCut);
+      if (r.crew !== 'runner' || away(sim, r) || d.got >= d.n) continue; const b = sim.bizAt(r.post), n = b ? Math.min(Math.round(HOTEL.load * sim.bend('work', r, r.post)), b.store[d.item], d.n - d.got) : 0; if (n < 1) continue;
+      b!.store[d.item] -= n; take(sim, h, n, HOTEL.runnersCut); learn(sim, r, CREW.learn.sale, 'sales');
     }
     if (sim.now() < d.due) continue;
     if (d.got < d.n && ++d.missed >= HOTEL.strikes) { sim.feel(p, -10, 'You kept their guests waiting'); sim.say(`${sim.lotName(h.lot)} has found another supplier.`, 'bad'); h.deal = null; continue; }

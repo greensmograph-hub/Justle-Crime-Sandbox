@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { looks, startWreck, wreckNote } from '../game/fronts';
 import { around, canPush, closeFront, dailyTake, errandOf, frontAt, grow, growTime, letOff, payersOf, promised, pullBack, refusalOf, sendCrew, settle, tillOf } from '../sim/fronts';
+import { away } from '../sim/crew';
 import { crewAt, crewName, low } from '../sim/rivals';
 import { money, type Biz } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -49,7 +50,7 @@ export const frontsScreen: Screen = {
     return rows;
   },
   crew(g, p) {
-    const { sim } = g, e = errandOf(sim, p); if (p.crew !== 'guard') return [];
+    const { sim } = g, e = errandOf(sim, p); if (p.crew !== 'guard' || away(sim, p)) return [];
     if (e) return [{ p: `On the way to ${sim.lotName(e.lot)} to have a word.` }];
     const all = sim.state.biz.filter(b => canPush(sim, b)).slice(0, 5); if (!all.length) return [];
     return [{ h: 'Send them to smash up', tone: 'bad' }, ...all.map(b => ({ label: sim.lotName(b.lot), note: `${sim.state.people[b.owner].first} won't pay`, run: () => sendCrew(sim, p, b) }))];

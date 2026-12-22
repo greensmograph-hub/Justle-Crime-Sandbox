@@ -3,6 +3,7 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { CREW, ambushed, arrest, away, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { finishBatch, progress, trimmed, yieldOf } from './craft';
 import { asTimePasses, eachDay, eachHour, fillExtras, onClaim, onCrime, onLoss, type Extras, bend, crewRoom, makeReady, onShift, onTurf, refusal, wants, type Ask, type Bend } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk } from './needs';
@@ -28,7 +29,7 @@ export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
 export type Bag = Record<Item, number>;
 export interface Memory { day: number; text: string; delta: number; /** Trust that still rests on it, which wears off. Without it, a memory is for good. See trust.ts. */ held?: number; /** How often it has happened. */ times?: number }
 export interface Person {
-  id: number; first: string; last: string; family: number; job: 'owner' | 'street' | /** In a rival gang or a corner crew, or was until they died. */ 'gang'; lot: number; rel: number; favors: number; progress: number;
+  id: number; first: string; last: string; family: number; job: 'owner' | 'street' | /** In a rival gang or a corner crew, or was until they died. */ 'gang' | /** Dead crew. Their id stays taken, and nothing else of them is left. */ 'gone'; lot: number; rel: number; favors: number; progress: number;
   links: { id: number; good: boolean }[]; memory: Memory[]; met: boolean; chatDay: number; leanDay: number; look: number;
   crew: Role | null; post: number;
 }
@@ -660,7 +661,7 @@ export class Sim {
   /** What somebody on the payroll costs a day, and all of them together. */
   wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot); }
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && !away(this, p)); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
@@ -704,7 +705,7 @@ export class Sim {
       s.crates.push({ id: s.nextId++, item, furn: null, n: item === 'hot' ? this.rng.int(1, 3) : this.rng.int(2, 6), x, y: floor, z });
     }
     const cash = this.rng.int(15, 90); s.dirty += cash; this.crime(this.district(lot), 9); this.bump('burglaries');
-    const victim = from === 'shop' ? undefined : s.people.find(p => p.lot === lot);
+    const victim = from === 'shop' ? undefined : s.people.find(p => p.lot === lot && p.job !== 'gone');
     if (victim && this.rng.chance(0.5)) this.feel(victim, -20, from === 'unit' ? 'You broke into their home' : 'You broke into their back room');
     return ok(`You're in. ${money(cash)} was by the door.`);
   }
@@ -804,11 +805,12 @@ export class Sim {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
-      const n = Math.min(Math.round(5 * this.bend('work', p, p.post)), spare, b.demand[item]!), d = this.district(b.lot);
-      from.store[item] -= n; b.demand[item]! -= n;
-      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
-      const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);
-      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); dealt(this, item, n);
+      const n = Math.min(Math.floor(5 * this.bend('work', p, p.post) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
+      from.store[item] -= n; if (ambushed(this, p, this.lot(b).corner)) return;
+      b.demand[item]! -= n;
+      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p))) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
+      const total = Math.round(n * this.price(b, item) * cutOf(this, p)); this.glut(d, item, n);
+      s.dirty += total; this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); learn(this, p, CREW.learn.sale, 'sales'); dealt(this, item, n);
       return;
     }
   }
@@ -818,8 +820,8 @@ export class Sim {
     for (const f of this.furnIn(b.lot)) {
       const r = FURN[f.kind].recipe; if (!r) continue;
       if (f.done) {
-        const out = yieldOf(f), n = Object.values(out).reduce((a, c) => a + c, 0);
-        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; s.dirty += r.cash * f.done; f.done = 0; f.extra = 0; }
+        const out = yieldOf(f), main = (Object.keys(out) as Item[])[0]; if (main) out[main]! += extraFrom(this, p, out[main]!); const n = Object.values(out).reduce((a, c) => a + c, 0);
+        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; s.dirty += r.cash * f.done; for (let i = 0; i < f.done; i++) learn(this, p, CREW.learn.batch, 'batches'); f.done = 0; f.extra = 0; }
       }
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[];
@@ -915,7 +917,7 @@ export class Sim {
     }
   }
   callRaid(gang: Gang, b: Biz) {
-    this.state.raid = { biz: b.lot, gang, eta: this.has(b.lot, 'camera') ? 8 : 5, active: false };
+    this.state.raid = { biz: b.lot, gang, eta: (this.has(b.lot, 'camera') ? 8 : 5) + (captainFor(this, 'eyes') ? 3 : 0), active: false };
     this.say(`The ${this.factionName(gang)} are coming for ${this.lotName(b.lot)}. Get there.`, 'bad');
   }
   /** Settle a raid. If you weren't there, your guards decide it. */
@@ -927,8 +929,10 @@ export class Sim {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
       this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
+      if (defended) for (const p of guards) learn(this, p, CREW.learn.raid, 'fights'); else fought(this, guards, true, this.lotName(b.lot));
       return;
     }
+    fought(this, guards, false, this.lotName(b.lot));
     b.store = emptyBag(); b.wash = 0; loseBank(this, b.lot);
     for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; }
     b.closedUntil = this.now() + 48;

@@ -1,5 +1,6 @@
 import { clamp, type Rng } from '../core/rng';
 import { CLUB, CLUB_SIZES, DOOR_PRICES, FURN, ITEMS, ITEM_KEYS, VENUES, type ClubKind, type ClubSize, type DoorPrice, type FurnKind, type Item, type Venue } from './data';
+import { CREW, arrest, learn } from './crew';
 import type { Feature } from './features';
 import { around, comfort, knackOf, loseBank, managerOf, skillOf, tablesIn } from './gambling';
 import { contraband, law } from './laws';
@@ -157,7 +158,7 @@ function closeUp(sim: Sim, lot: number, h: Hall) {
   const bill = CLUB_SIZES[h.size].upkeep, short = Math.max(0, bill - h.till); h.till = Math.max(0, h.till - bill); sim.state.dirty = Math.max(0, sim.state.dirty - short); h.made -= bill;
   h.name = clamp(h.name + DOOR_PRICES[h.price].name, 0, 100); let sent = '';
   if (m) {
-    if (!tablesIn(sim, lot).length) sim.state.x.gambling.days[m.id] = (sim.state.x.gambling.days[m.id] ?? 0) + 1; // the tables count their own nights
+    if (!tablesIn(sim, lot).length) { sim.state.x.gambling.days[m.id] = (sim.state.x.gambling.days[m.id] ?? 0) + 1; learn(sim, m, CREW.learn.night, 'nights'); } // the tables count their own nights
     const n = Math.floor(h.till - h.float); if (n >= 1) { h.till -= n; sim.state.dirty += n; sent = ` ${m.first} sent you ${cash(n)}.`; }
   }
   sim.bump('clubNights'); sim.say(`${sim.lotName(lot)} sold ${sold} and ${h.made < 0 ? 'lost' : 'made'} ${cash(h.made)} last night.${sent}`, h.made < 0 ? 'bad' : 'good');
@@ -193,6 +194,7 @@ function flowClubs(sim: Sim, hours: number) {
   if (!h.open) { sim.say(`Police searched ${sim.lotName(r.lot)} and found a quiet room.`, 'good'); return; }
   let n = 0; for (const k of ITEM_KEYS) if (contraband(sim, k)) { n += b.store[k]; b.store[k] = 0; }
   const lost = loseBank(sim, r.lot), den = G.dens[r.lot]; if (den) { den.shutUntil = sim.now() + 48; den.crowd = 0; for (const g of G.regulars) if (g.den === r.lot) g.here = false; }
+  const boss = managerOf(sim, r.lot); if (boss) arrest(sim, boss);
   C.raided = r.lot; h.shutUntil = sim.now() + 48; h.crowd = 0; h.name = Math.max(0, h.name - 15); sim.bump('clubRaids');
   sim.say(`Police raided ${sim.lotName(r.lot)}. They took ${cash(lost)} and ${n} items off the racks. Shut for two days.`, 'bad');
 }
