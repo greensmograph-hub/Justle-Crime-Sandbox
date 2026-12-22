@@ -4,13 +4,14 @@ import { buildLevel } from '../interiors/build';
 import type { PersonSpot } from '../interiors/kit';
 import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
+import type { CeilingLamp } from '../render/light';
 import { uniforms } from '../render/psx';
 import { GROUND_FLOOR, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
 import { levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
-interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number; /** Which rooms were the player's when it was built. */ mine: string }
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; triangles: number; /** Which rooms were the player's when it was built. */ mine: string }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
@@ -28,6 +29,8 @@ export class Interiors {
   readonly group = new THREE.Group(); readonly active = new Map<number, Active>();
   /** Counters for performance checks. */
   stats = { built: 0, worst: 0, peak: 0 };
+  /** The building whose rooms are being lit, and whether the player is in it. */
+  lit: { lot: Lot; inside: boolean; lamps: CeilingLamp[] } | null = null;
   private shells = new Map<number, Box[]>(); private cap: THREE.Mesh; private capKey = '';
   constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) { this.shells.set(l.id, this.shell(l)); if (l.slant) this.slope(l); } this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
 
@@ -77,6 +80,7 @@ export class Interiors {
       if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
     }
     const cut = here ?? this.nearest(p); this.capStairs(cut);
+    this.lit = cut && { lot: cut.plan.lot, inside: cut === here, lamps: [...cut.floors.values()].flatMap(f => f.lamps) };
     if (cut) {
       const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
       if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
@@ -107,7 +111,7 @@ export class Interiors {
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), doors = level.openings.filter(o => o.type && o.type !== 'street');
     for (const o of doors) this.doors.add(l.id, o, level.y);
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), triangles: b.triangles, mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), triangles: b.triangles, mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {
