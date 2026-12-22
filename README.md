@@ -20,6 +20,8 @@ npm test         # city generation and economy tests
 | `src/sim/online.ts` | Coin mining, clicks and render contracts: money that needs power and a phone instead of deliveries |
 | `src/sim/sim.ts` | The empire: trust, trade, turf, crew, rivals, police, time. No rendering, so it can be tested and simulated |
 | `src/game/` | What happens on the street: movement, combat, crowd, traffic, crates, drones |
+| `src/game/walker.ts` | The player's body on foot: speeds, jumping, crouching, sliding, climbing, and the numbers the camera and hands move by. Testable without a screen |
+| `src/render/hands.ts` | First-person hands and their animation. `held.ts` has the shapes they hold |
 | `src/render/` | Texture painting, the PSX shader, city and character meshes |
 | `src/ui/` | Phone, dialogs, map |
 | `src/audio.ts` | All sound, synthesised |
