@@ -1,6 +1,7 @@
 import { Rng } from '../core/rng';
 import { CURB, FLOOR, GROUND_FLOOR, PASSAGE, WALL, entryU, hasLobby, lotFrame, lotHeight, lotOf, shopCentre, shopDepth, skeleton, type City, type Lot } from './city';
 import { styleOf } from './facade';
+import { shopBlocked } from './fixtures';
 
 /**
  * Floor plans. Every building is planned from the city seed alone, so nothing here is stored or loaded: a floor is
@@ -46,7 +47,7 @@ const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
 export function floorFree(city: City, place: number, r: Rect): boolean {
   const p = planOf(city, lotOf(place)), level = p.levels.find(l => l.n === placeLevel(city, place))!, room = level.rooms.find(q => q.place === place && r.u0 > q.u0 + 0.02 && r.u1 < q.u1 - 0.02 && r.v0 > q.v0 + 0.02 && r.v1 < q.v1 - 0.02);
   if (!room || FITTED.includes(room.kind)) return false;
-  if (room.kind === 'shop' && (r.v0 < 0.7 || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5))) return false;
+  if (room.kind === 'shop' && (r.v0 < 0.7 || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
   return level.openings.every(o => !o.type || !hits(clearance(o), r));
 }
 export const hits = (a: Rect, b: Rect) => a.u0 < b.u1 && a.u1 > b.u0 && a.v0 < b.v1 && a.v1 > b.v0;

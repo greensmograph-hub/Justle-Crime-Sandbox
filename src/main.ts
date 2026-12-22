@@ -37,7 +37,7 @@ class Session {
     });
     this.city = buildCity(this.game.city, material, this.game.walls);
     const doors = new Doors(this.game.city, material, this.game.walls);
-    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => !!this.game.sim.bizAt(p), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
+    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city);
     this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted });

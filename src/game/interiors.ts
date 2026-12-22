@@ -10,7 +10,7 @@ import { GROUND_TOP } from '../world/facade';
 import { levelAt, levelY, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
-interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number }
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; triangles: number; /** Which rooms were the player's when it was built. */ mine: string }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because they stand open, and go when the player is this far from their walls. */
 const NEAR = 8, SHOP_NEAR = 13, FAR = 18;
@@ -64,6 +64,8 @@ export class Interiors {
       const l = a.plan.lot, inside = p.x > l.x0 && p.x < l.x1 && p.z > l.z0 && p.z < l.z1, top = l.floors, n = inside ? Math.max(a.plan.low, Math.min(top, levelAt(p.y))) : 0;
       if (inside) here = a;
       for (const k of [...a.floors.keys()]) if (Math.abs(k - n) > 1) this.unload(a, k);
+      // A place that changed hands is refitted: the old owner's things go.
+      for (const [k, f] of a.floors) if (f.mine !== this.mine(a.plan.levels.find(v => v.n === k)!)) { this.refresh(l.id, k); break; }
       if (!a.floors.has(n) && (inside || budget-- > 0)) this.load(a, n);
       if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
     }
@@ -90,13 +92,14 @@ export class Interiors {
     for (const a of this.active.values()) { const l = a.plan.lot, [x, z] = lotFrame(l).at(entryU(l), 0), d = dist2(x, z, p.x, p.z); if (d < far) { far = d; best = a; } }
     return best;
   }
+  private mine(level: Level) { return level.rooms.map(r => (r.place >= 0 && this.host.owned(r.place) ? 1 : 0)).join(''); }
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p)), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), doors = level.openings.filter(o => o.type && o.type !== 'street');
     for (const o of doors) this.doors.add(l.id, o, level.y);
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), triangles: b.triangles }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), triangles: b.triangles, mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {
@@ -109,7 +112,7 @@ export class Interiors {
     const street = this.doors.all.get(id * 10000 + 9999); if (street) this.doors.set(street, false);
   }
   /** Rebuild a floor after something about it changed, such as who owns a room. */
-  refresh(lot: number, n: number) {
+  private refresh(lot: number, n: number) {
     const a = this.active.get(lot); if (!a?.floors.has(n)) return;
     const open = a.floors.get(n)!.doors.filter(k => this.doors.all.get(k)?.open);
     this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true); }
