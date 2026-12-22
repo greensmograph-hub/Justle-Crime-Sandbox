@@ -2,7 +2,7 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotPoint, shopDepth, type City } from '../world/city';
 import { makeNamer } from '../world/names';
 import {
-  BIZ, BRIBE, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FLAT_COST, FLAT_UPKEEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM,
+  BIZ, BRIBE, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FLAT_COST, FLAT_UPKEEP, FRONT_COST, FURN, ITEMS, ITEM_KEYS, LAUNDER_CUT, POCKET, PRODUCTS, PROTECTION, SHELF_ROOM,
   TIERS, TRUCE, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE, type FurnKind, type Item, type Tier,
 } from './data';
 
@@ -13,7 +13,7 @@ export type Bag = Record<Item, number>;
 export interface Memory { day: number; text: string; delta: number }
 export interface Person {
   id: number; first: string; last: string; family: number; job: 'owner' | 'street'; lot: number; rel: number; favors: number; progress: number;
-  links: { id: number; good: boolean }[]; memory: Memory[]; met: boolean; chatDay: number; look: number;
+  links: { id: number; good: boolean }[]; memory: Memory[]; met: boolean; chatDay: number; leanDay: number; look: number;
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
@@ -23,7 +23,7 @@ export type Held = Pick<Crate, 'item' | 'furn' | 'n'>;
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
-  demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number;
+  demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
   protect: boolean; store: Bag; stock: Partial<Record<Item, number>>; till: number; wash: number; closedUntil: number;
 }
 export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
@@ -86,7 +86,7 @@ export class Sim {
     const person = (job: Person['job'], lot: number): Person => {
       if (left <= 0) { family++; left = rng.int(2, 5); last = names.surname(); }
       left--;
-      const p: Person = { id: people.length, first: names.first(), last, family, job, lot, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, look: rng.int(0, 1e6), crew: null, post: -1 };
+      const p: Person = { id: people.length, first: names.first(), last, family, job, lot, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
       people.push(p);
       return p;
     };
@@ -100,7 +100,7 @@ export class Sim {
       for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * rng.range(0.6, 1));
       biz.push({
         lot: l.id, owner, status: l.biz === 'home' ? 'owned' : 'free', faction: l.biz === 'home' ? 0 : -1, since: 0, demand, tier: 'standard', tierUntil: 0,
-        goodwillDay: -1, goodwill: 0, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0,
+        goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0,
       });
     }
     // Ties: relatives, neighbours in trade, a few friends across town, and some grudges.
@@ -234,8 +234,10 @@ export class Sim {
     return ok(`${p.first} knows someone at the precinct. Things quiet down.`);
   }
   threaten(p: Person): Result {
-    this.feel(p, -18, 'You threatened them');
-    const take = this.rng.int(40, 110);
+    if (p.leanDay > this.state.day - 3) return no(`${p.first} has nothing left to give you.`);
+    p.leanDay = this.state.day; this.feel(p, -18, 'You threatened them');
+    const shop = p.job === 'owner' ? this.bizByLot.get(p.lot) : undefined, take = Math.round(shop ? clamp(this.rng.int(60, 180), 0, Math.max(0, shop.till)) : this.rng.int(15, 70));
+    if (shop) shop.till -= take;
     this.state.dirty += take; this.crime(this.district(p.lot), 8);
     return ok(`${p.first} hands over ${money(take)}. People will hear about this.`);
   }
@@ -275,7 +277,9 @@ export class Sim {
     const total = n * this.price(b, item), t = TIERS[this.tierOf(b)];
     this.spend(item, n); b.demand[item]! -= n; this.state.dirty += total; this.glut(this.district(b.lot), item, n);
     this.bump('sales'); this.bump('earned', total);
-    this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
+    // Trust comes from doing business today, not from slicing one sale into ten.
+    if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
+    b.dealDay = this.state.day;
     this.crime(this.district(b.lot), 1.5);
     return ok(`Sold ${n} for ${money(total)}.`);
   }
@@ -505,7 +509,7 @@ export class Sim {
     if (this.bizByLot.has(lot)) return no('Already yours.');
     if (this.state.bank < FLAT_COST) return no(`You need ${money(FLAT_COST)} in the bank.`);
     this.state.bank -= FLAT_COST;
-    const b: Biz = { lot, owner: -1, status: 'owned', faction: 0, since: this.state.day, demand: {}, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, protect: false, store: emptyBag(), stock: {}, till: 0, wash: 0, closedUntil: 0 };
+    const b: Biz = { lot, owner: -1, status: 'owned', faction: 0, since: this.state.day, demand: {}, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: {}, till: 0, wash: 0, closedUntil: 0 };
     this.state.biz.push(b); this.bizByLot.set(lot, b);
     return ok('The keys are yours. Fill it however you like.');
   }
@@ -636,9 +640,11 @@ export class Sim {
     this.state.dirty -= 300; b.till += 300; this.feel(this.state.people[b.owner], 14, 'You kept their shop open');
     return ok("They won't forget it.");
   }
+  /** Each garage only has room for one car a day. */
   chopCar(b: Biz): Result {
+    if (b.chopDay === this.state.day) return no('The bay is full. Try again tomorrow.');
     if (!this.canDeal(b)) return no("They don't know you well enough for that.");
-    const pay = this.rng.int(220, 420);
+    const pay = this.rng.int(...CHOP_PAY); b.chopDay = this.state.day;
     this.state.dirty += pay; this.crime(this.district(b.lot), 5); this.bump('cars');
     this.feel(this.state.people[b.owner], 2, 'You brought in a car');
     return ok(`Stripped by morning. ${money(pay)}.`);
@@ -692,12 +698,14 @@ export class Sim {
   }
   /** Runners work a real route: stock comes from their post, buyers must trust you and still want goods. */
   private runRoute(p: Person) {
-    const from = this.bizAt(p.post) ?? this.home(), s = this.state;
+    const from = this.bizAt(p.post) ?? this.home(), s = this.state, keep: Partial<Record<Item, number>> = {};
+    // Leave two batches of anything the machines here still need.
+    for (const f of this.furnIn(from.lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
     for (const item of [...PRODUCTS].sort((a, b) => ITEMS[b].price - ITEMS[a].price)) {
-      if (from.store[item] < 1) continue;
+      const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
-      const n = Math.min(5, from.store[item], b.demand[item]!), d = this.district(b.lot);
+      const n = Math.min(5, spare, b.demand[item]!), d = this.district(b.lot);
       from.store[item] -= n; b.demand[item]! -= n;
       if (this.rng.chance(s.heat[d] / 400)) { this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); return; }
       const total = Math.round(n * this.price(b, item) * 0.85); this.glut(d, item, n);

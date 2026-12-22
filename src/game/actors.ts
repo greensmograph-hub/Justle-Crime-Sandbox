@@ -1,0 +1,188 @@
+import { clamp, dist2, wrapAngle } from '../core/rng';
+import { SIDEWALK, blockAt, groundHeight, lotPoint, outwardYaw, type Block } from '../world/city';
+import { shopLayout } from '../render/cityMesh';
+import { lookFor, type Body, type Look } from '../render/dynamic';
+import type { Person } from '../sim/sim';
+import type { Game } from './game';
+
+export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'resident';
+export interface Actor extends Body {
+  kind: ActorKind; person: Person | null; lot: number; hp: number; mode: 'walk' | 'stand' | 'flee' | 'fight' | 'down';
+  tx: number; tz: number; corner: number; block: number; speed: number; timer: number; hold: number; gang: 0 | 1 | 2; raider: boolean; tagged: boolean; home: number;
+}
+const COP: Look = { skin: 0xc89068, hair: 0x16203a, top: 0x24365e, legs: 0x1a2238 };
+const GANG_TOP = [0x3a4a5c, 0x7a1f3a, 0x1f6a5a];
+
+/** Everyone near the player. People further off exist only in the simulation. */
+export class Crowd {
+  list: Actor[] = [];
+  private think = 0;
+  /** Gang shops whose guards were beaten, until this hour. */
+  cleared = new Map<number, number>();
+  constructor(private g: Game) {}
+
+  make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
+    const a: Actor = {
+      kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: kind === 'cop' ? COP : lookFor(person?.look ?? Math.floor(Math.random() * 1e6)), walk: Math.random() * 6, swing: 0, down: 0,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1,
+    };
+    this.list.push(a);
+    return a;
+  }
+  goon(x: number, z: number, gang: 1 | 2, lot: number, raider = false) {
+    const a = this.make('goon', x, z, null, lot); a.look = { ...a.look, top: GANG_TOP[gang] }; a.gang = gang; a.raider = raider; a.speed = 3.9;
+    if (raider) a.mode = 'fight';
+    return a;
+  }
+  private cornerPoint(b: Block, c: number): [number, number] {
+    const m = SIDEWALK / 2;
+    return [c === 0 || c === 3 ? b.x0 + m : b.x1 - m, c < 2 ? b.z0 + m : b.z1 - m];
+  }
+  /** Walk round the block, or cross to the next one. Corners run clockwise from the north-west. */
+  private wander(a: Actor) {
+    const { blocks } = this.g.city, b = blocks[a.block];
+    if (Math.random() < 0.3) {
+      const di = a.corner === 0 || a.corner === 3 ? -1 : 1, dj = a.corner < 2 ? -1 : 1, across = Math.random() < 0.5;
+      const n = blocks.find(q => q.i === b.i + (across ? di : 0) && q.j === b.j + (across ? 0 : dj));
+      if (n) { a.block = n.id; a.corner = across ? [1, 0, 3, 2][a.corner] : [3, 2, 1, 0][a.corner]; [a.tx, a.tz] = this.cornerPoint(n, a.corner); return; }
+    }
+    a.corner = (a.corner + (Math.random() < 0.5 ? 1 : 3)) % 4;
+    [a.tx, a.tz] = this.cornerPoint(b, a.corner);
+  }
+  private spawnWalker(kind: 'civ' | 'cop', near: number, far: number) {
+    const { city, player: p, sim } = this.g;
+    for (let t = 0; t < 8; t++) {
+      const b = city.blocks[Math.floor(Math.random() * city.blocks.length)], c = Math.floor(Math.random() * 4), [x, z] = this.cornerPoint(b, c), d = Math.sqrt(dist2(x, z, p.x, p.z));
+      if (d < near || d > far) continue;
+      const ahead = ((x - p.x) * -Math.sin(p.yaw) + (z - p.z) * -Math.cos(p.yaw)) / d;
+      if (ahead > 0.5 && d < 60) continue;
+      let who: Person | null = null;
+      if (kind === 'civ') {
+        const busy = new Set(this.list.map(a => a.person?.id));
+        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id)).sort((q, r) => { const m = lotPoint(city.lots[q.lot], 0), n = lotPoint(city.lots[r.lot], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
+        who = locals[Math.floor(Math.random() * Math.min(12, locals.length))] ?? null;
+      }
+      const a = this.make(kind, x, z, who); a.block = b.id; a.corner = c; a.mode = 'walk'; this.wander(a);
+      if (kind === 'cop' && this.g.wanted > 0) a.mode = 'fight';
+      return a;
+    }
+    return null;
+  }
+
+  /** Bring people in and out as the player moves. Runs a few times a second, not every frame. */
+  private populate() {
+    const { sim, city, player: p } = this.g, night = sim.state.hour < 6 || sim.state.hour > 21, now = sim.now();
+    this.list = this.list.filter(a => {
+      const d = dist2(a.x, a.z, p.x, p.z);
+      if (a.mode === 'down' && a.timer <= 0) return false;
+      if (a.kind === 'clerk' || a.kind === 'guard' || (a.kind === 'goon' && !a.raider)) {
+        const b = sim.bizAt(a.lot);
+        if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
+        if (a.kind === 'clerk') return b.owner === a.person?.id;
+        if (a.kind === 'guard') return a.person?.crew === 'guard' && a.person.post === a.lot;
+        return b.faction === a.gang;
+      }
+      return d < 100 ** 2;
+    });
+    const has = (lot: number, kind: ActorKind) => this.list.some(a => a.lot === lot && a.kind === kind);
+    for (const b of sim.state.biz) {
+      const l = city.lots[b.lot], q = lotPoint(l, 0);
+      if (dist2(q.x, q.z, p.x, p.z) > 48 ** 2 || b.status === 'shut' || sim.isClosed(b)) continue;
+      if (b.owner >= 0 && !has(b.lot, 'clerk')) {
+        const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l);
+      }
+      if ((b.faction === 1 || b.faction === 2) && (this.cleared.get(b.lot) ?? 0) < now && !has(b.lot, 'goon')) for (const side of [-1, 1]) {
+        const o = lotPoint(l, -1.3), y = outwardYaw(l), a = this.goon(o.x + Math.cos(y) * side * 2.6, o.z - Math.sin(y) * side * 2.6, b.faction, b.lot); a.yaw = y; a.home = b.lot;
+      }
+      if (b.faction === 0) sim.guards(b).forEach((w, i) => {
+        if (this.list.some(a => a.person === w)) return;
+        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = 90;
+      });
+    }
+    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop').length;
+    for (let i = civs; i < (night ? 12 : 28) && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
+    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 30 : 40, this.g.wanted ? 60 : 90);
+  }
+
+  hurt(a: Actor, dmg: number, byPlayer: boolean) {
+    const g = this.g;
+    if (a.mode === 'down') return;
+    a.hp -= dmg; g.sfx('hit');
+    if (byPlayer) {
+      if (a.person && !a.person.crew && a.timer <= 0) { g.sim.feel(a.person, -12, 'You attacked them'); a.timer = 30; }
+      if (a.kind === 'goon') { const h = g.sim.state.hostility; h[a.gang] = clamp(h[a.gang] + 4, 0, 100); }
+      if (a.kind === 'cop') g.setWanted(2);
+      else if (a.kind !== 'goon' || !a.raider) g.commit(a.kind === 'goon' ? 4 : 10);
+    }
+    if (a.kind === 'goon' || a.kind === 'cop') { for (const b of this.list) if (b.kind === a.kind && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
+    else if (a.kind !== 'guard') { a.mode = 'flee'; a.hold = 8; }
+    if (a.hp <= 0) {
+      a.mode = 'down'; a.timer = 25; a.swing = 0;
+      if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
+    }
+  }
+  private step(a: Actor, tx: number, tz: number, speed: number, dt: number) {
+    const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
+    if (d < 0.05) return d;
+    a.yaw += wrapAngle(Math.atan2(-dx, -dz) - a.yaw) * Math.min(1, dt * 9);
+    const m = Math.min(d, speed * dt); a.x += (dx / d) * m; a.z += (dz / d) * m;
+    a.walk += speed * dt * 2.6; a.swing = Math.min(1, a.swing + dt * 6);
+    return d;
+  }
+
+  update(dt: number) {
+    const g = this.g, p = g.player;
+    if ((this.think -= dt) <= 0) { this.think = 0.35; this.populate(); }
+    for (const a of this.list) {
+      a.timer = Math.max(0, a.timer - dt);
+      if (a.mode === 'down') { a.down = Math.min(1, a.down + dt * 4); continue; }
+      const d2 = dist2(a.x, a.z, p.x, p.z), far = d2 > 50 * 50;
+      if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
+      let moved = false;
+      if (a.mode === 'walk') {
+        // Give way to the player instead of walking through them.
+        if (d2 > 1.4) { if (this.step(a, a.tx, a.tz, a.speed, dt) < 0.4) this.wander(a); moved = true; }
+      } else if (a.mode === 'flee') {
+        const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
+        if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); } else a.mode = 'stand'; }
+      } else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
+      else {
+        if (d2 < 36) a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 4);
+        if (a.kind === 'goon' && d2 < 64 && g.sim.state.hostility[a.gang] > 60 && !g.sheltered()) a.mode = 'fight';
+        if (a.kind === 'cop' && g.wanted > 0) a.mode = 'fight';
+      }
+      if (a.kind === 'cop' && a.mode === 'walk' && g.wanted > 0 && d2 < 55 * 55) a.mode = 'fight';
+      if (!moved) a.swing = a.swing > 1 ? a.swing : Math.max(0, a.swing - dt * 5);
+      // Walkers follow sidewalks and never meet walls, so only free movers pay for collision.
+      if (moved && !far && a.mode !== 'walk') g.walls.resolve(a, 0.3, a.y);
+      a.y = far ? 0.15 : groundHeight(g.city, a.x, a.z);
+    }
+    // Your guards take on anyone attacking nearby.
+    for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
+      const foe = this.list.find(a => a.kind === 'goon' && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
+      if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); } }
+    }
+  }
+  private fight(a: Actor, d: number, dt: number): boolean {
+    const g = this.g, p = g.player;
+    if (a.kind === 'cop' && g.wanted === 0) { a.mode = a.block >= 0 ? 'walk' : 'stand'; return false; }
+    if (a.kind === 'goon' && !a.raider && d > 32) { a.mode = 'stand'; return false; }
+    const target = a.raider && d > 14 ? lotPoint(g.city.lots[a.lot], -0.5) : p;
+    a.hold -= dt;
+    const armed = a.kind === 'cop' ? g.wanted >= 3 : a.raider, sees = d < 22 && g.walls.clear(a.x, a.z, p.x, p.z);
+    if (a.kind === 'cop' && sees) g.seen();
+    if (armed && sees && d > 4 && a.hold <= 0 && target === p) {
+      a.hold = 1.3 + Math.random(); a.swing = 2; g.sfx('shot', 0.5);
+      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(a.kind === 'cop' ? 9 : 7);
+    }
+    if (d < 1.7 && target === p && !g.driving) {
+      a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z));
+      if (a.kind === 'cop' && g.wanted < 3) { g.cuff(dt); return false; }
+      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; g.hurtPlayer(a.kind === 'cop' ? 12 : 8); }
+      return false;
+    }
+    if (a.raider && target !== p && dist2(a.x, a.z, target.x, target.z) < 2) return false;
+    this.step(a, target.x, target.z, a.kind === 'cop' ? 4.9 : 4.2, dt);
+    return true;
+  }
+}

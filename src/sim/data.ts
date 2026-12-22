@@ -97,4 +97,6 @@ export const FRONT_COST = 400;
 export const PROTECTION = 35;
 export const WAGE = 60;
 export const BRIBE = 220;
+/** What a garage pays for a stolen car, low to high. */
+export const CHOP_PAY: [number, number] = [150, 280];
 export const TRUCE = 800;
