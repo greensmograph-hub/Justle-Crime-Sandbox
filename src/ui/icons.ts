@@ -1,7 +1,8 @@
 import { ITEMS, type Item } from '../sim/data';
+import type { WeaponId } from '../sim/arms';
 import { FINDS, FIND_KEYS, type Find } from '../sim/street';
 
-export type Icon = Item | Find | 'boxed' | 'fist' | 'bat' | 'pistol' | 'top' | 'shoes' | 'chain' | 'car';
+export type Icon = Item | Find | 'boxed' | 'fist' | WeaponId | 'top' | 'shoes' | 'chain' | 'car';
 /**
  * Inventory pictures on a 16 by 16 grid, painted in shades of the item's own colour. Each one is a list of blocks, painted in order:
  * five hex digits for left, top, width, height and shade (0 black, 4 white).
@@ -40,6 +41,7 @@ const ART: Record<Icon, string> = {
   gold: '64413 55622 75214 29413 1a632 99413 8a632 39214 a9214',
   chains: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222',
   carparts: '54682 45a62 63a21 66441 77223 45113 d5113 4a113 da113',
+  strongbox: '25c82 25c13 37a43 66224 74211 b6111 3d211 bd211',
   parcel: '34a92 34a13 74291 74213 57211 9a313',
   ride: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   loot: '24c82 24c13 36474 87474 36411 87411 1cc11 53121 93121',
@@ -54,9 +56,16 @@ const ART: Record<Icon, string> = {
   chain: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222',
   car: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
+  crowbar: 'b1312 d2222 b3222 95232 77232 59232 3b232 1d322 1d113',
+  blade: '1a622 29513 6a122 78324 96324 b4224 d3114 88112',
+  baton: 'c2223 a4223 86222 68222 4a222 2c222 1e121 88321',
+  snub: '35843 35812 47513 b5122 88342 89413 9b241 67221 5a111',
+  shotgun: '05b22 05b13 07b22 07b11 a6432 b8332 ca241 77221',
+  smg: '25a43 25a12 06212 c5321 88242 57342 5a241 47111 89113',
+  rifle: '08b12 07b13 89732 b8332 da222 55513 56321 78111',
   ...(Object.fromEntries(FIND_KEYS.map(k => [k, FINDS[k].art])) as Record<Find, string>),
 };
-const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
+const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, blade: 0xb8c4d0, baton: 0x586478, snub: 0xb0a898, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
   const c = k in ITEMS ? ITEMS[k as Item].color : k in FINDS ? FINDS[k as Find].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;
