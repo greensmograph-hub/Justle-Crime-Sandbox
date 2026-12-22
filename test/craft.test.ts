@@ -87,7 +87,7 @@ describe('batches', () => {
   it('runs both invented chains from supplies to the counter', () => {
     for (const [first, supply, second, extra, out, n] of [['kneader', { clay: 6 }, 'kiln', { paper: 1 }, 'brick', 4], ['trap', { neon: 4 }, 'dome', { stones: 2 }, 'sparkle', 8]] as const) {
       const { s, f } = machine(first, supply); s.advance(6); expect(f.done).toBe(1); s.collect(f, at);
-      Object.assign(f, { kind: second, left: 0, load: {} }); Object.assign(s.state.bag, extra); expect(s.load(f).ok).toBe(true); s.advance(4.1); s.collect(f, at); expect(s.carrying(out)).toBe(n);
+      Object.assign(f, { kind: second, left: 0, load: {} }); Object.assign(s.state.bag, extra); expect(s.load(f).ok).toBe(true); s.advance(4.1); s.collect(f, at); expect(s.carrying(out)).toBeGreaterThanOrEqual(n - 2); expect(s.carrying(out)).toBeLessThanOrEqual(n); // a dome can shatter some
     }
   });
   it('fires faster beside other lit kilns, and catches light best at night', () => {

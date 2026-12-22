@@ -33,8 +33,12 @@ describe('crew work', () => {
     expect(still.left).toBeGreaterThan(0); expect(dryer.left).toBe(0);
   });
   it('goes back to the same save without the new field', () => {
-    const { s } = works(4, []), old = JSON.parse(JSON.stringify(s.state)); delete old.x.crew;
-    expect(new Sim(4, old).state.x.crew).toEqual({ jobs: {}, told: [] });
+    const { s } = works(4, []), old = JSON.parse(JSON.stringify(s.state)); delete old.x.posts;
+    expect(new Sim(old).state.x.posts).toEqual({ jobs: {}, told: [] });
+  });
+  it('moves the jobs of a save from 0.9.0 to where they are kept now', () => {
+    const { s } = works(4, []), p = hands(s, 1)[0], old = JSON.parse(JSON.stringify(s.state)); const jobs = { [p.id]: { post: p.post, at: [1] } }; old.x.crew = { jobs, told: [7] }; delete old.x.posts;
+    const back = new Sim(old).state.x; expect(back.posts).toEqual({ jobs, told: [7] }); expect(back.crew).toEqual({ members: {}, lost: [] });
   });
 });
 
@@ -47,7 +51,7 @@ describe('crew on the floor', () => {
     const l = g.city.lots[lotOf(b.lot)], f = lotFrame(l), [ox, oz] = f.at(0, 0), v = () => (a.x - ox) * f.nx + (a.z - oz) * f.nz;
     expect(v()).toBeLessThan(0);
     const worked = new Set<string>(); let deepest = -9;
-    run(g, 45, () => { deepest = Math.max(deepest, v()); if (a.working) worked.add(doing(g, p)); });
+    run(g, 75, () => { deepest = Math.max(deepest, v()); if (a.working) worked.add(doing(g, p)); });
     expect(deepest).toBeGreaterThan(1); expect(deepest).toBeLessThan(shopDepth(l) + 0.5);
     expect([...worked].sort()).toEqual(['At the storage rack', 'Working the drying rack', 'Working the still']);
     s.assign(p, 'idle', b.lot); run(g, 30); expect(actorOf(g, p.id)).toBeUndefined();

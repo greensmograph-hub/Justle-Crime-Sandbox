@@ -117,7 +117,7 @@ export function settle(sim: Sim, lot: number, by?: Person): Result {
 export function payDay(sim: Sim): number {
   const s = of(sim), places = drops(sim), add = (lot: number, n: number) => { s.tills[lot] = tillOf(sim, lot) + n; }; let sum = 0;
   for (const b of sim.state.biz) {
-    if (b.status === 'shut' || sim.isClosed(b)) continue;
+    if (b.status === 'shut' || sim.offline(b)) continue;
     if (isFront(b)) { const n = sim.protection(b); add(b.lot, n); sum += n; }
     if (!b.protect || b.faction !== -1) continue;
     const p = sim.state.people[b.owner], due = sim.protection(b);
@@ -152,7 +152,7 @@ export function agreed(sim: Sim, b: Biz) {
 }
 export function letOff(sim: Sim, b: Biz): Result { b.protect = false; sim.feel(sim.state.people[b.owner], 2, 'You let them off paying'); return ok('They can hardly believe it.'); }
 /** Whether smashing the shop up again would tell the owner anything new. */
-export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.isClosed(b) && sim.control(sim.lot(b).corner) === 0 && !crewAt(sim, sim.lot(b).corner); };
+export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.offline(b) && sim.control(sim.lot(b).corner) === 0 && !crewAt(sim, sim.lot(b).corner); };
 /** The shop has been smashed up. `force` is how frightening it was, 1 being ordinary. Heat is up to whoever calls this. */
 export function push(sim: Sim, b: Biz, force = 1): Result {
   if (!canPush(sim, b)) return no('They have had enough for one day.');
@@ -184,7 +184,7 @@ export const fronts = {
     const s = of(sim);
     for (const k of Object.keys(s.fronts)) {
       const lot = Number(k), f = frontAt(sim, lot); if (!f) { delete s.fronts[lot]; continue; }
-      if (f.next < 0 || sim.isClosed(sim.bizAt(lot)!)) continue;
+      if (f.next < 0 || sim.offline(sim.bizAt(lot)!)) continue;
       const name = sim.city.corners[f.next].name;
       if (sim.control(f.next) > 0) { sim.say(`The ${sim.factionName(sim.control(f.next))} got to ${name} first`, 'bad'); f.next = -1; f.left = 0; continue; }
       if (--f.left > 0) continue;
@@ -198,7 +198,7 @@ export const fronts = {
   turf(sim, target) {
     // A city still being made has no fronts, and nowhere to keep them yet.
     for (const k of Object.keys(of(sim)?.fronts ?? {})) {
-      const lot = Number(k), f = frontAt(sim, lot), b = sim.bizAt(lot); if (!f || !b || sim.isClosed(b)) continue;
+      const lot = Number(k), f = frontAt(sim, lot), b = sim.bizAt(lot); if (!f || !b || sim.offline(b)) continue;
       for (const c of sim.city.corners[sim.lot(b).corner].adj) target[c][0] += PULL * ((f.grown.includes(c) ? FRONTS.hold : FRONTS.near) - SPILL);
     }
   },

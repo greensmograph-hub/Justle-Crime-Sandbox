@@ -559,7 +559,7 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
 /** Puts Central Booking and a clinic in the lobbies of the two tall buildings nearest home. Older saves get them too, since a lobby holds nothing of anybody's. */
 function civicLobbies(lots: Lot[], blocks: Block[], home: Lot) {
   const hp = lotPoint(home, 0), far = (l: Lot) => { const p = lotPoint(l, 0); return dist2(p.x, p.z, hp.x, hp.z); };
-  const free = lots.filter(l => hasLobby(l) && blocks[l.block].kind !== 'dock' && lotFrame(l).w >= 7).sort((a, b) => far(a) - far(b));
+  const free = lots.filter(l => hasLobby(l) && !l.biz && blocks[l.block].kind !== 'dock' && lotFrame(l).w >= 7).sort((a, b) => far(a) - far(b));
   const station = free[0]; if (!station) return;
   station.civic = 'police'; station.name = 'Central Booking';
   const clinic = free.find(l => l.block !== station.block) ?? free[1]; if (clinic) { clinic.civic = 'clinic'; clinic.name = 'Mercy Street Clinic'; }

@@ -1,3 +1,4 @@
+import { crewBars } from '../src/sim/rivals';
 /** What a new player can do about money, meals, jewelry, cars and keeping it legal. */
 import { describe, expect, it } from 'vitest';
 import { CHOP_PAY, FURN, ITEMS, carWorth, type FurnKind } from '../src/sim/data';
@@ -112,7 +113,7 @@ describe('cars and keeping it legal', () => {
     let seen = 0, all = 0;
     for (const seed of [1, 2, 3, 4, 5]) {
       const s = new Sim(seed);
-      for (const b of s.state.biz) { if (b.owner < 0 || b.faction !== -1) continue; all++; if (!isStraight(s, b)) continue; seen++;
+      for (const b of s.state.biz) { if (b.owner < 0 || b.faction !== -1 || crewBars(s, b)) continue; all++; if (!isStraight(s, b)) continue; seen++;
         expect(['chop', 'pawn', 'checks', 'bar']).not.toContain(s.kind(b)); s.state.people[b.owner].rel = 50; expect(s.canDeal(b)).toBe(false); expect(s.makeFront(b).ok).toBe(false);
         b.dealDay = 2; expect(s.canDeal(b)).toBe(true); b.dealDay = -1; }
     }

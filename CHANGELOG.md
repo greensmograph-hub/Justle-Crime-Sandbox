@@ -2,6 +2,19 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.10.0
+
+The work from GitHub and the 0.9.0 work are now one game.
+
+- From GitHub: crew who level up, get hurt, go to jail and become captains; schemes the captains run; four rival gangs with bosses, safehouses, treaties, weapons and corner crews.
+- From GitHub: fronts that grow corner by corner and protection envelopes; delivery routes and crew vans; smuggling by rail and river; clubs; sergeants, elections and city laws.
+- From GitHub: trust, favors and missions; building upgrades and goods shops make on the side; Brick and Sparkle; city types, a home neighborhood, a past, legacy goals and trophies; more shop sizes, upstairs suites and warehouse halls.
+- New game asks who you are and what kind of city you want, as well as the map and difficulty.
+- The jobs you give crew (which machines an operator looks after, and so on) work as before. Operators, runners and managers are seen walking their rounds.
+- Brick's kneader and kiln can catch fire (vent hood or extinguisher). Sparkle's trap and dome can turn out defective pieces (jeweler's scope). All four take power.
+- Crew keep trading outside a shop's opening hours. Damage still stops them.
+- "Kit" is now soil, seeds and water everywhere.
+
 ## 0.9.0
 
 - Every production line now has a random risk and a way to protect against it. Protection is equipment in the same room, ordered on the phone under Protection:

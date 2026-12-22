@@ -73,7 +73,7 @@ export function whereIs(sim: Sim, o: Outfit, m: Member): number | 'lair' | 'talk
   const now = sim.now(), t = of(sim).talk, h = sim.state.hour; if (m.cell > now) return 'cell';
   if (t?.gang === o.gang && m.boss && now >= t.at) return 'talk';
   const b = m.post >= 0 && (m.boss ? h >= 11 && h < 20 : h >= 10 && h < 22) ? sim.bizAt(m.post) : undefined;
-  return b?.faction === o.gang && !sim.isClosed(b) ? m.post : 'lair';
+  return b?.faction === o.gang && !sim.offline(b) ? m.post : 'lair';
 }
 export const atHome = (sim: Sim, o: Outfit) => o.members.filter(m => whereIs(sim, o, m) === 'lair');
 export const postedAt = (sim: Sim, b: Biz) => (b.faction > 0 ? outfitOf(sim, b.faction as Gang).members.filter(m => whereIs(sim, outfitOf(sim, b.faction as Gang), m) === b.lot) : []);

@@ -143,7 +143,7 @@ export function sellVan(sim: Sim, b: Biz, v: Van): Result {
 function drop(sim: Sim, v: Van) { const H = haul(sim); H.vans = H.vans.filter(x => x !== v); }
 export const mendCost = (v: Van, share = 1) => Math.round((ROUTES.repair[0] + ROUTES.repair[1] * v.wear) * share);
 /** Garages and chop shops mend for anybody they don't dislike, and for less when they are the player's. Null when they won't. */
-export function mendsFor(sim: Sim, b: Biz | undefined): number | null { return !b || !['garage', 'chop'].includes(sim.kind(b)) || sim.isClosed(b) || b.status === 'shut' ? null : b.faction === 0 ? ROUTES.ownRepair : b.faction === -1 && sim.state.people[b.owner].rel >= 0 ? 1 : null; }
+export function mendsFor(sim: Sim, b: Biz | undefined): number | null { return !b || !['garage', 'chop'].includes(sim.kind(b)) || sim.offline(b) || b.status === 'shut' ? null : b.faction === 0 ? ROUTES.ownRepair : b.faction === -1 && sim.state.people[b.owner].rel >= 0 ? 1 : null; }
 function mended(v: Van) { v.wear = 0; if (v.run?.state === 'broken') { v.run.state = 'drive'; v.run.wait = 0; } }
 /** Pays a tow truck to fix it wherever it is, which costs more than a garage. */
 export function tow(sim: Sim, v: Van): Result {
@@ -301,7 +301,7 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
   let n = 0; const held = pulledOver(sim, r, v, p, d); if (held) { stop.last = 'Pulled over'; return held; }
   const did = (text: string) => { said.push(text); n++; };
   if (typeof stop.at === 'string') { const got = hubOf(stop.at)?.visit(sim, v, p); if (got) { did(got.text); r.today += got.earned ?? 0; r.total += got.earned ?? 0; } }
-  else if (!b || b.status === 'shut' || sim.isClosed(b)) said.push('Closed');
+  else if (!b || b.status === 'shut' || sim.offline(b)) said.push('Closed');
   else for (const o of stop.orders) {
     const mine = b.faction === 0 && b.status === 'owned';
     if (o.do === 'settle' && mine) {

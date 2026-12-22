@@ -178,7 +178,7 @@ function makeSides(sim: Sim) {
   for (const b of sim.state.biz) {
     if (b.faction !== 0 || b.status !== 'owned') continue; const l = sideOf(sim, b); if (!l) continue;
     const s = site(sim, b.lot); if (!s.due) { s.due = day + l.days; continue; }
-    if (day < s.due || sim.isClosed(b)) continue; s.due = day + l.days; const g = sideRound(sim, b);
+    if (day < s.due || sim.offline(b)) continue; s.due = day + l.days; const g = sideRound(sim, b);
     // Racks take a couple of rounds and no more, so that machines there never run out of room.
     if (sim.storeRoom(b) >= count(g) && kinds(g).every(k => b.store[k] < g[k]! * BUILD.waits)) { for (const k of kinds(g)) b.store[k] += g[k]!; continue; }
     if (s.rounds >= BUILD.waits) continue; s.rounds++; hold(s, g);
@@ -201,7 +201,7 @@ export const upgrades = {
   flow(sim, hours) {
     const { sites } = sim.state.x.upgrades;
     for (const l in sites) {
-      const lot = Number(l), w = sites[l].work; if (!w || count(w.need)) continue; const b = sim.bizAt(lot); if (!b || b.faction !== 0 || sim.isClosed(b)) continue;
+      const lot = Number(l), w = sites[l].work; if (!w || count(w.need)) continue; const b = sim.bizAt(lot); if (!b || b.faction !== 0 || sim.offline(b)) continue;
       if (w.furn >= 0 && !sim.state.furn.some(f => f.id === w.furn && f.lot === lot)) { callOff(sim, lot); sim.say(`The machine being rebuilt at ${sim.lotName(lot)} is gone`, 'bad'); continue; }
       if ((w.left -= hours * helpers(sim, lot)) <= 1e-6) finish(sim, lot);
     }

@@ -47,7 +47,7 @@ export function dailyParties(sim: Sim) {
 }
 export function hourlyParties(sim: Sim) {
   const m = sim.state.x.missions, p = m.party; if (!p) return; const h = sim.state.people[p.host], t = sim.now() - p.at;
-  const b = p.place < 1000 ? sim.bizAt(p.place) : undefined, off = h.crew || (sim.bizAt(p.place)?.faction ?? -1) >= 0 || (b && (b.status === 'shut' || b.owner !== p.host || sim.isClosed(b)));
+  const b = p.place < 1000 ? sim.bizAt(p.place) : undefined, off = h.crew || (sim.bizAt(p.place)?.faction ?? -1) >= 0 || (b && (b.status === 'shut' || b.owner !== p.host || sim.offline(b)));
   if (off && !p.inside) { if (p.going) sim.say(`${partyName(sim, p)} is off.`); end(sim); return; }
   if (p.going && t >= -2 && t < -1) sim.say(`${partyName(sim, p)} starts in two hours at ${sim.lotName(p.place)}.`);
   if (t < PARTY.hours) return;

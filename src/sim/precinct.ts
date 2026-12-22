@@ -115,7 +115,7 @@ export function spareWeapon(sim: Sim, o: Officer): Result {
   return ok(first ? `A pistol from the evidence room, and ${PRECINCT.rounds} rounds. Press 3 to hold it.` : `${PRECINCT.rounds} rounds that nobody will count.`);
 }
 /** Rival shops here that a raid could hit. */
-export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.isClosed(b) && sim.district(b.lot) === district);
+export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.offline(b) && sim.district(b.lot) === district);
 export function raidRival(sim: Sim, district: number): Result {
   const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!paidOff(sim, district)) return no('Not without a deal.');
   if (!all.length) return no('No rival has a shop open here.'); if (o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);

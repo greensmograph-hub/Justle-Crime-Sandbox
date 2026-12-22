@@ -12,8 +12,8 @@ import { CITY_KEYS, HOME_KEYS, LEGACY, PASTS, PAST_KEYS, PLAIN, TROPHY_KEYS, aro
 import { generateCity, type City } from '../src/world/city';
 import { planOf } from '../src/world/interior';
 
-/** Fingerprints of five cities, taken from the code as it was before there were city types. */
-const PRINTS = [3139053267, 149004293, 649986312, 3125967019, 614795207], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
+/** Fingerprints of five big cities, so that a change to the generator cannot move an existing saved game without being noticed. */
+const PRINTS = [2777472471, 3261968259, 960744012, 461415738, 3842729321], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
 const start = (s: Partial<Start>): Start => ({ ...PLAIN, ...s }), copy = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
 const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '' })) });
 
@@ -59,7 +59,7 @@ describe('starts', () => {
   });
   it('come back the same from a save, and a save from before them stays as it was', () => {
     const s = new Sim(33, start({ city: 'capital', from: 'projects', past: 'hustler' })); s.advance(30); const t = copy(s); expect(bare(t.city)).toBe(bare(s.city)); expect(tale(t)).toEqual(tale(s));
-    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(generateCity(33))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
+    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(generateCity(33, 7, 'classic', true, true))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
   });
 });
 

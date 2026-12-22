@@ -82,7 +82,7 @@ describe('side goods', () => {
   it('come only from shops of your own, the same line every time, and stop when nobody clears them', () => {
     const { s } = start(), b = own(s, 'garage'), other = s.state.biz.find(q => q.faction === -1 && SIDE[s.kind(q)])!, l = sideOf(s, b)!; expect(sideOf(new Sim(11), b)).toEqual(l);
     s.advance(24 * (l.days + 1.1)); expect(site(s, b.lot).waiting).toEqual(sideRound(s, b)); s.advance(24 * l.days * 4); expect(count(site(s, b.lot).waiting)).toBe(count(l.goods) * BUILD.waits); expect(siteAt(s, other.lot)).toBeUndefined();
-    const k = Object.keys(l.goods)[0] as 'pipes'; while (site(s, b.lot).waiting[k]) { expect(takeWaiting(s, b.lot, k, at).ok).toBe(true); s.state.hand = null; } expect(site(s, b.lot).rounds).toBe(0); s.advance(24 * l.days); expect(count(site(s, b.lot).waiting)).toBe(count(l.goods));
+    const k = Object.keys(l.goods)[0] as 'pipes'; while (site(s, b.lot).waiting[k]) { expect(takeWaiting(s, b.lot, k, at).ok).toBe(true); s.state.hand = null; } expect(site(s, b.lot).rounds).toBe(0); b.closedUntil = 0; for (let h = 0; h < 24 * l.days; h++) { s.state.raid = null; s.advance(1); } expect(count(site(s, b.lot).waiting)).toBe(count(l.goods));
   });
   it('go onto a rack with room, but never fill it', () => {
     const { s } = start(), b = own(s, 'garage'), n = count(sideOf(s, b)!.goods); put(s, b.lot, 'shelf'); for (let d = 0; d < 25; d++) { s.state.hostility.fill(0); s.state.raid = null; s.advance(24); } const on = count(b.store); expect(on).toBeGreaterThanOrEqual(n); expect(on).toBeLessThanOrEqual(n * (BUILD.waits + 1)); expect(s.storeRoom(b)).toBeGreaterThan(0); expect(rackWaiting(s, b).ok).toBe(true); expect(count(site(s, b.lot).waiting)).toBe(0);

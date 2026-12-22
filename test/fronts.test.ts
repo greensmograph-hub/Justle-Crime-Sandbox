@@ -1,3 +1,4 @@
+import { isStraight } from '../src/sim/straight';
 import { describe, expect, it } from 'vitest';
 import { FRONTS, FRONT_COST } from '../src/sim/data';
 import { around, canPush, closeFront, dailyTake, dropFor, frontAt, grit, grow, payersOf, pullBack, push, refusalOf, sendCrew, settle, tillOf, waiting } from '../src/sim/fronts';
@@ -14,7 +15,7 @@ const start = (seed: number) => {
 };
 const hold = (s: Sim, b: Biz) => { s.state.influence[s.lot(b).corner] = [60, 0, 0, 0, 0]; return b; };
 const owner = (s: Sim, b: Biz) => s.state.people[b.owner];
-const shop = (s: Sim, has: Quirk[], not: Quirk[] = []) => s.state.biz.find(b => b.faction === -1 && b.owner >= 0 && s.kind(b) !== 'bank' && !crewAt(s, s.lot(b).corner) && !owner(s, b).met && has.every(q => is(owner(s, b), q)) && !not.some(q => is(owner(s, b), q)))!;
+const shop = (s: Sim, has: Quirk[], not: Quirk[] = []) => s.state.biz.find(b => b.faction === -1 && b.owner >= 0 && !isStraight(s, b) && s.kind(b) !== 'bank' && !crewAt(s, s.lot(b).corner) && !owner(s, b).met && has.every(q => is(owner(s, b), q)) && !not.some(q => is(owner(s, b), q)))!;
 
 describe('fronts', () => {
   it('hold their own corner, and only the ones they grow into', () => {

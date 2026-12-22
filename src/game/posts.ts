@@ -1,4 +1,5 @@
 import { dist2, wrapAngle } from '../core/rng';
+import { away } from '../sim/crew';
 import { jobOf, looksAfter, isMachine, racksOf } from '../sim/posts';
 import { ASSIGN, FURN, spoken } from '../sim/data';
 import type { Furn, Person, Role } from '../sim/sim';
@@ -73,6 +74,9 @@ export function beat(g: Game, p: Person): { work: Furn[]; racks: Furn[] } {
 }
 const role = (p: Person) => p.crew === 'operator' || p.crew === 'runner' || p.crew === 'manager';
 const named = (f: Furn) => spoken(f.kind);
+/** Whether this is somebody who goes round at their work, and whether this figure is one already doing so. */
+export const walks = role;
+export const held = (g: Game, a: Actor) => !!a.person && rosters.get(g)?.hands.get(a.person.id)?.actor === a;
 
 /** What to do next: a machine that wants seeing to, then a rack, then on round the rest. */
 function next(g: Game, p: Person, h: Hand) {
@@ -117,6 +121,8 @@ function gone(g: Game, r: Roster, id: number) { const h = r.hands.get(id)!; g.cr
 function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   const { sim } = g, p = sim.state.people[id], a = h.actor;
   if (!g.crowd.list.includes(a)) { r.hands.delete(id); return; }
+  // Locked up, hurt or off on a job, they are not here at all.
+  if (away(sim, p) && a.mode !== 'down') return gone(g, r, id);
   // Hurt or frightened, they are on their own.
   if (a.mode !== 'stand') { a.errand = a.working = false; r.hands.delete(id); r.away.set(id, 30); return; }
   a.working = false;
@@ -161,7 +167,7 @@ export const postsPlay: Play = {
     const r = rosterOf(g), { sim } = g;
     for (const [id, t] of r.away) if (t <= dt) r.away.delete(id); else r.away.set(id, t - dt);
     for (const p of sim.state.people) {
-      if (!p.crew || !role(p) || !floorUp(g, p.post)) continue;
+      if (!p.crew || !role(p) || away(sim, p) || !floorUp(g, p.post)) continue;
       if (!r.hands.has(p.id) && !r.away.has(p.id)) arrive(g, r, p, !r.loaded.has(nestOf(g, p.post)));
     }
     // Floors that are up now, whether or not anybody works on them, so a new arrival there is seen to walk in.
