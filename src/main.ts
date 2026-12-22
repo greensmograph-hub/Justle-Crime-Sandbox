@@ -14,7 +14,7 @@ import { Glass } from './render/glass';
 import { droneMesh } from './render/drones';
 import { CrateView, RoomView } from './render/furniture';
 import { HandsView } from './render/hands';
-import { PeopleView } from './render/people';
+import { PeopleView, type Body } from './render/people';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
 import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
@@ -31,7 +31,7 @@ const VIEW = 150;
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
-  private scene = new THREE.Scene(); private people = new PeopleView(material); private cars = new CarView(material); private rooms = new RoomView(material); private ghostRoom: RoomView;
+  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(material); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private crates = new CrateView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group;
   constructor(sim: Sim) {
@@ -76,9 +76,10 @@ class Session {
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
     for (const m of this.city.children) if (m instanceof THREE.Mesh && m.frustumCulled && m.geometry.boundingSphere) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - eye.x, b.center.z - eye.z) - b.radius < far; }
-    const bodies = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
-    if (d.on) bodies.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, look: { skin: 0xc89068, hair: 0x1c1814, top: 0x3a4a5c, legs: 0x2c3446 }, walk: 0, swing: 0, down: 0 } as (typeof bodies)[number]);
-    this.people.update(bodies); this.cars.update(g.traffic, camera, far, uniforms.uNight.value);
+    const bodies: Body[] = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
+    for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
+    if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
+    this.people.update(bodies, camera, dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
     this.crates.update(s.crates);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
@@ -162,4 +163,4 @@ $('continue').onclick = () => begin(null);
 $('new').onclick = () => begin(new Sim(hashSeed($<HTMLInputElement>('seed').value.trim() || 'justle')));
 resize(); requestAnimationFrame(frame);
 // For automated play-tests.
-Object.assign(window, { justle: { get session() { return session; }, psx, held, planOf } });
+Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf } });

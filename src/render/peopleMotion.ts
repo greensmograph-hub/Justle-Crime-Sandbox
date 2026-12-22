@@ -1,0 +1,95 @@
+import { HEAD } from './peopleData';
+import { BONES, POINTS, bone, i16, point } from './peopleBody';
+
+/** Captured human motion, played back on any body. Positions are metres, rotations quaternions, facing -z. */
+export type Clip = keyof typeof HEAD.clips;
+interface Track { n: number; fps: number; travel: number; q: Int16Array; h: Int16Array }
+const CLIPS = Object.fromEntries(Object.entries(HEAD.clips).map(([k, c]) => [k, { ...c, q: i16(`q.${k}` as never), h: i16(`h.${k}` as never) }])) as unknown as Record<Clip, Track>;
+const DRIVEN = HEAD.driven as readonly number[], PARENT = HEAD.parent as readonly number[], SLOT = new Int8Array(BONES).fill(-1); DRIVEN.forEach((b, i) => { SLOT[b] = i; });
+export const length = (c: Clip) => CLIPS[c].n / CLIPS[c].fps, travel = (c: Clip) => CLIPS[c].travel;
+
+const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const [HIPS, CHEST, NECK, HEADB, ARML, FOREL, HANDL, FINGL, ARMR, FORER, HANDR, FINGR, FOOTL, TOEL, FOOTR, TOER] = ['hips', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'fingL', 'armR', 'foreR', 'handR', 'fingR', 'footL', 'toeL', 'footR', 'toeR'].map(bone);
+const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [point('finger5-1.L____head'), point('finger5-1.R____head')];
+
+/** Something a person is doing with their whole body, and how far into it they are. */
+export interface Doing { clip: Clip; t: number; once?: boolean }
+export interface Pose {
+  a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
+  phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
+}
+const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4);
+
+/** Adds one clip at one moment into the local pose, with a weight. */
+function sample(c: Track, t: number, once: boolean, w: number, first: boolean) {
+  let f = t * c.fps, i: number, j: number;
+  if (once) { f = Math.min(f, c.n - 1.001); i = Math.floor(f); j = i + 1; } else { f = ((f % c.n) + c.n) % c.n; i = Math.floor(f) % c.n; j = (i + 1) % c.n; }
+  const k = f - Math.floor(f), m = DRIVEN.length * 4, q = c.q, ia = i * m, ja = j * m;
+  for (let d = 0; d < DRIVEN.length; d++) {
+    const b = DRIVEN[d] * 4, p = ia + d * 4, r = ja + d * 4, s = q[p] * q[r] + q[p + 1] * q[r + 1] + q[p + 2] * q[r + 2] + q[p + 3] * q[r + 3] < 0 ? -k : k, u = 1 - k;
+    let x = q[p] * u + q[r] * s, y = q[p + 1] * u + q[r + 1] * s, z = q[p + 2] * u + q[r + 2] * s, o = q[p + 3] * u + q[r + 3] * s;
+    let l = w / 32767; if (!first && x * L[b] + y * L[b + 1] + z * L[b + 2] + o * L[b + 3] < 0) l = -l;
+    if (first) { L[b] = x * l; L[b + 1] = y * l; L[b + 2] = z * l; L[b + 3] = o * l; } else { L[b] += x * l; L[b + 1] += y * l; L[b + 2] += z * l; L[b + 3] += o * l; }
+  }
+  for (let d = 0; d < 3; d++) { const v = ((c.h[i * 3 + d] * (1 - k) + c.h[j * 3 + d] * k) / 15000) * w; if (first) hip[d] = v; else hip[d] += v; }
+}
+function mul(out: Float32Array, o: number, a: Float32Array, i: number, b: Float32Array, j: number) {
+  const ax = a[i], ay = a[i + 1], az = a[i + 2], aw = a[i + 3], bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3];
+  out[o] = aw * bx + ax * bw + ay * bz - az * by; out[o + 1] = aw * by - ax * bz + ay * bw + az * bx; out[o + 2] = aw * bz + ax * by - ay * bx + az * bw; out[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
+}
+function turn(x: number, y: number, z: number, angle: number) { const s = Math.sin(angle / 2); A[0] = x * s; A[1] = y * s; A[2] = z * s; A[3] = Math.cos(angle / 2); return A; }
+function norm(q: Float32Array, i: number) { const l = 1 / (Math.sqrt(q[i] * q[i] + q[i + 1] * q[i + 1] + q[i + 2] * q[i + 2] + q[i + 3] * q[i + 3]) || 1); q[i] *= l; q[i + 1] *= l; q[i + 2] *= l; q[i + 3] *= l; }
+/** Points a limb from its resting direction at a target direction, in the body's own space. */
+function point_(b: number, J: Float32Array, next: number, tx: number, ty: number, tz: number, w: number) {
+  let dx = J[next * 3] - J[b * 3], dy = J[next * 3 + 1] - J[b * 3 + 1], dz = J[next * 3 + 2] - J[b * 3 + 2]; const l = Math.hypot(dx, dy, dz) || 1, m = Math.hypot(tx, ty, tz) || 1; dx /= l; dy /= l; dz /= l; tx /= m; ty /= m; tz /= m;
+  D[0] = dy * tz - dz * ty; D[1] = dz * tx - dx * tz; D[2] = dx * ty - dy * tx; D[3] = 1 + dx * tx + dy * ty + dz * tz; norm(D, 0); blend(b, w);
+}
+function blend(b: number, w: number) { const i = b * 4, s = G[i] * D[0] + G[i + 1] * D[1] + G[i + 2] * D[2] + G[i + 3] * D[3] < 0 ? -w : w; for (let k = 0; k < 4; k++) G[i + k] = G[i + k] * (1 - w) + D[k] * s; norm(G, i); }
+
+const PHONE = CLIPS.phone, ARM_R = [bone('clavR'), ARMR, FORER, HANDR, NECK, HEADB];
+/**
+ * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
+ * `J` holds the person's own joints at rest.
+ */
+export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: number, z: number, yaw: number, out: Float32Array, at: number) {
+  const two = p.mix > 0.001;
+  sample(CLIPS[p.a.clip], p.a.t, !!p.a.once, two ? 1 - p.mix : 1, true); if (two) sample(CLIPS[p.b.clip], p.b.t, !!p.b.once, p.mix, false);
+  if (p.phone > 0.01) { // only the arm and head hold the call; the legs carry on
+    const f = Math.floor(p.a.t * 6) % PHONE.n, m = DRIVEN.length * 4;
+    for (const b of ARM_R) { const s = f * m + SLOT[b] * 4, w = p.phone * (b === NECK || b === HEADB ? 0.6 : 1), i = b * 4, q = PHONE.q; const g = (q[s] * L[i] + q[s + 1] * L[i + 1] + q[s + 2] * L[i + 2] + q[s + 3] * L[i + 3] < 0 ? -w : w) / 32767; for (let k = 0; k < 4; k++) L[i + k] = L[i + k] * (1 - w) + q[s + k] * g; }
+  }
+  // Fingers rest half curled, and close into a fist or round a grip.
+  for (const [f, s] of [[FINGL, 0], [FINGR, 1]] as const) {
+    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, c = (0.6 + 0.95 * Math.max(p.fist, s ? Math.max(p.phone * 0.7, p.aim) : p.aim * 0.8)) * (s ? 1 : -1);
+    turn(dx / l, dy / l, dz / l, c); L.set(A, f * 4);
+  }
+  for (let b = 0; b < BONES; b++) { norm(L, b * 4); const q = PARENT[b]; if (q < 0) G.set(L.subarray(0, 4), 0); else mul(G, b * 4, G, q * 4, L, b * 4); }
+  if (p.hurt > 0.01) for (const [b, a] of [[CHEST, 0.35], [NECK, 0.3], [HEADB, 0.45], [ARML, 0.3], [ARMR, 0.3]] as const) { mul(D, 0, turn(1, 0.35 * Math.sign(hash(p.seed) - 0.5), 0, p.hurt * a), 0, G, b * 4); G.set(D, b * 4); }
+  if (p.gaze > 0.01) { // turn the head from where the clip has it toward what they look at
+    const i = HEADB * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], fx = -2 * (qx * qz + qy * w), fy = -2 * (qy * qz - qx * w), fz = -(1 - 2 * (qx * qx + qy * qy)), was = Math.atan2(-fx, -fz), up = Math.asin(Math.max(-1, Math.min(1, fy))), dy = (p.look - was) * p.gaze, du = (p.lookUp - 0.04 - up) * p.gaze;
+    for (const [b, a] of [[NECK, 0.45], [HEADB, 1]] as const) { mul(D, 0, turn(0, 1, 0, dy * a), 0, G, b * 4); G.set(D, b * 4); const y = was + dy * a; mul(D, 0, turn(Math.cos(y), 0, -Math.sin(y), du * a), 0, G, b * 4); G.set(D, b * 4); }
+  }
+  if (p.aim > 0.01) { // both hands on the pistol
+    const u = Math.tan(p.aimPitch), w = p.aim; point_(ARMR, J, FORER, -0.12, -0.12 + u, -1, w); point_(FORER, J, HANDR, -0.3, 0.02 + u, -1, w); G.copyWithin(HANDR * 4, FORER * 4, FORER * 4 + 4); point_(ARML, J, FOREL, 0.42, -0.25 + u, -1, w); point_(FOREL, J, HANDL, 0.62, 0.12 + u, -1, w); G.copyWithin(HANDL * 4, FOREL * 4, FOREL * 4 + 4);
+    // Roll the gun hand so the thumb is on top.
+    for (const [b, r] of [[HANDR, -1], [HANDL, 1]] as const) { const o = b * 4; mul(D, 0, turn(0, 0, -1, r * 0.9 * w), 0, G, o); G.set(D, o); mul(G, (b + 1) * 4, G, o, L, (b + 1) * 4); }
+  }
+  // Joints follow their parents, then the lowest foot is put on the floor.
+  const legs = J[HIPS * 3 + 1] / 0.884; P[0] = J[0] + hip[0] * legs; P[1] = J[1] + hip[1] * legs; P[2] = J[2] + hip[2] * legs;
+  for (let b = 1; b < BONES; b++) {
+    const q = PARENT[b], i = q * 4, vx = J[b * 3] - J[q * 3], vy = J[b * 3 + 1] - J[q * 3 + 1], vz = J[b * 3 + 2] - J[q * 3 + 2], qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
+    P[b * 3] = P[q * 3] + vx + w * tx + qy * tz - qz * ty; P[b * 3 + 1] = P[q * 3 + 1] + vy + w * ty + qz * tx - qx * tz; P[b * 3 + 2] = P[q * 3 + 2] + vz + w * tz + qx * ty - qy * tx;
+  }
+  const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
+  const falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03;
+  const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
+  for (let b = 0; b < BONES; b++) {
+    const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
+    const m0 = 1 - 2 * (qy * qy + qz * qz), m1 = 2 * (qx * qy - qz * w), m2 = 2 * (qx * qz + qy * w), m3 = 2 * (qx * qy + qz * w), m4 = 1 - 2 * (qx * qx + qz * qz), m5 = 2 * (qy * qz - qx * w), m6 = 2 * (qx * qz - qy * w), m7 = 2 * (qy * qz + qx * w), m8 = 1 - 2 * (qx * qx + qy * qy);
+    const tx = P[b * 3] - (m0 * jx + m1 * jy + m2 * jz), ty = P[b * 3 + 1] + lift - (m3 * jx + m4 * jy + m5 * jz), tz = P[b * 3 + 2] - (m6 * jx + m7 * jy + m8 * jz);
+    out[o] = k * (c * m0 + s * m6); out[o + 1] = k * (c * m1 + s * m7); out[o + 2] = k * (c * m2 + s * m8); out[o + 3] = x + k * (c * tx + s * tz);
+    out[o + 4] = k * m3; out[o + 5] = k * m4; out[o + 6] = k * m5; out[o + 7] = y + k * ty;
+    out[o + 8] = k * (c * m6 - s * m0); out[o + 9] = k * (c * m7 - s * m1); out[o + 10] = k * (c * m8 - s * m2); out[o + 11] = z + k * (c * tz - s * tx);
+  }
+}
+void POINTS;
