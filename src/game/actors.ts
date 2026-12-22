@@ -1,7 +1,7 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { SIDEWALK, blockAt, groundHeight, lotOf, lotPoint, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
-import { lookFor, type Body, type Look } from '../render/people';
+import type { Body } from '../render/people';
 import type { Person } from '../sim/sim';
 import type { Game } from './game';
 
@@ -12,8 +12,6 @@ export interface Actor extends Body {
   /** Height of the floor they are on inside a building, or null at street level. */
   floor: number | null; /** The loaded floor they belong to, if any. */ nest: string; place: number; role: string; rest: number; climb: number;
 }
-const COP: Look = { skin: 0xc89068, hair: 0x16203a, top: 0x24365e, legs: 0x1a2238 };
-const GANG_TOP = [0x3a4a5c, 0x7a1f3a, 0x1f6a5a];
 
 /** Everyone near the player. People further off exist only in the simulation. */
 export class Crowd {
@@ -28,14 +26,14 @@ export class Crowd {
   streetPoint(x: number, z: number, min: number) { return this.nodes.filter(n => dist2(n.x, n.z, x, z) > min * min).reduce((a, b) => (dist2(a.x, a.z, x, z) < dist2(b.x, b.z, x, z) ? a : b)); }
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
-      kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: kind === 'cop' ? COP : lookFor(person?.look ?? Math.floor(Math.random() * 1e6)), walk: Math.random() * 6, swing: 0, down: 0,
+      kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
       hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: 0, climb: 0,
     };
     this.list.push(a);
     return a;
   }
   goon(x: number, z: number, gang: 1 | 2, lot: number, raider = false) {
-    const a = this.make('goon', x, z, null, lot); a.look = { ...a.look, top: GANG_TOP[gang] }; a.gang = gang; a.raider = raider; a.speed = 3.9;
+    const a = this.make('goon', x, z, null, lot); a.gang = gang; a.raider = raider; a.speed = 3.9;
     if (raider) a.mode = 'fight';
     return a;
   }
@@ -143,6 +141,7 @@ export class Crowd {
       a.timer = Math.max(0, a.timer - dt);
       if (a.mode === 'down') { a.down = Math.min(1, a.down + dt * 4); continue; }
       const d2 = dist2(a.x, a.z, p.x, p.z), far = d2 > 50 * 50;
+      if (a.mode !== 'fight') a.armed = false;
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
       let moved = false;
       if (a.mode === 'walk') {
@@ -207,6 +206,7 @@ export class Crowd {
     const level = Math.abs(a.y - p.y) < 1.6;
     if (!level && d < 22) this.follow(a, dt); else a.climb = 0;
     const armed = a.kind === 'cop' ? g.wanted >= 3 : a.raider, sees = d < 22 && level && g.walls.clear(a.x, a.z, p.x, p.z, a.y);
+    a.armed = armed && (sees || d < 30);
     if (a.kind === 'cop' && sees) g.seen();
     if (armed && sees && d > 4 && a.hold <= 0 && target === p) {
       a.hold = 1.3 + Math.random(); a.swing = 2; g.sfx('shot', 0.5);

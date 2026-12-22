@@ -1,55 +1,113 @@
 import * as THREE from 'three';
-import { MeshBuilder, type Paint } from './mesh';
+import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bottomId, cutOf, dress, hairId, hatId, legEnd, topId, type Look } from './peopleBody';
+import { lookFor, type Who } from './peopleLooks';
+import { length, solve, travel, type Clip, type Pose } from './peopleMotion';
+import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 
-export interface Look { skin: number; hair: number; top: number; legs: number }
-export interface Body { x: number; y: number; z: number; yaw: number; look: Look; walk: number; swing: number; down: number }
-
-const SKIN = [0xf0c8a0, 0xd8a47c, 0xb07850, 0x8a5a3a, 0x6a4428], HAIR = [0x1c1814, 0x3a2618, 0x6a4a28, 0x8a8078, 0x2a2a30, 0x9a3a28];
-const TOPS = [0x8a2f2a, 0x2f4a6a, 0x3f5a3a, 0xb8a060, 0x5a5a60, 0xc8c4b8, 0x6a3f5a, 0x2a2a2e, 0xc07038], LEGS = [0x2c3446, 0x3a3630, 0x1e1e22, 0x5a5648, 0x44546a];
-export function lookFor(seed: number): Look {
-  const n = (k: number, m: number) => Math.floor(Math.abs(Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % m);
-  return { skin: SKIN[n(1, SKIN.length)], hair: HAIR[n(2, HAIR.length)], top: TOPS[n(3, TOPS.length)], legs: LEGS[n(4, LEGS.length)] };
+/** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
+export interface Body {
+  x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
+  kind?: string; role?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; floor?: number | null; nest?: string;
 }
+export const MAX = 72;
+/** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
+export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18 }, MIDDLE = { metres: 34, most: 40 };
 
-const MAX = 72;
-type Part = 'torso' | 'head' | 'hair' | 'armL' | 'armR' | 'legL' | 'legR';
-const JOINT: Record<Part, [number, number, number]> = { torso: [0, 0.82, 0], head: [0, 1.46, 0], hair: [0, 1.46, 0], armL: [-0.29, 1.42, 0], armR: [0.29, 1.42, 0], legL: [-0.12, 0.84, 0], legR: [0.12, 0.84, 0] };
+interface Slot {
+  body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
+  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; call: boolean; blink: number; idle: number;
+}
+const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
-/** Every person on screen, in seven draw calls. */
+/** Every person on screen in four draw calls: one for each level of detail, and their shadows. */
 export class PeopleView {
-  readonly group = new THREE.Group();
-  private parts = {} as Record<Part, THREE.InstancedMesh>;
-  constructor(mat: THREE.Material) {
-    const geo = (f: (m: MeshBuilder) => void) => { const m = new MeshBuilder(); f(m); return m.build(); }, cloth: Paint = { tex: 'cloth', tint: 1 }, plain: Paint = { tex: 'white', tint: 1 };
-    const G: Record<Part, THREE.BufferGeometry> = {
-      torso: geo(m => m.box(-0.22, 0, -0.13, 0.22, 0.63, 0.13, cloth)),
-      head: geo(m => m.box(-0.13, 0.02, -0.14, 0.13, 0.3, 0.13, plain, plain, { tex: 'face', tint: 1 })),
-      hair: geo(m => { m.box(-0.145, 0.25, -0.15, 0.145, 0.36, 0.15, plain); m.box(-0.145, 0.1, 0.06, 0.145, 0.25, 0.15, plain); }),
-      armL: geo(m => m.box(-0.07, -0.6, -0.08, 0.07, 0, 0.08, cloth)), armR: geo(m => m.box(-0.07, -0.6, -0.08, 0.07, 0, 0.08, cloth)),
-      legL: geo(m => m.box(-0.09, -0.84, -0.1, 0.09, 0, 0.1, cloth)), legR: geo(m => m.box(-0.09, -0.84, -0.1, 0.09, 0, 0.1, cloth)),
-    };
-    for (const k of Object.keys(G) as Part[]) {
-      const m = new THREE.InstancedMesh(G[k], mat, MAX);
-      m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0;
-      this.parts[k] = m; this.group.add(m);
-    }
+  readonly group = new THREE.Group(); triangles = 0;
+  private shape = new THREE.DataArrayTexture(new Float32Array(WIDE * HIGH * 4 * MAX), WIDE, HIGH, MAX); private pose = new THREE.DataTexture(new Float32Array(ROW * MAX * 4), ROW, MAX, THREE.RGBAFormat, THREE.FloatType);
+  private lods: { geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; mesh: THREE.Mesh }[]; private shade: THREE.InstancedMesh; private M = new THREE.Matrix4();
+  private slots: Slot[] = []; private at = new Map<Body, Slot>(); private frame = 0; private view = new THREE.Frustum(); private PV = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3);
+  constructor() {
+    const face = new THREE.DataTexture(FACE.map(), FACE.size, FACE.size); face.magFilter = THREE.LinearFilter; face.minFilter = THREE.LinearMipmapLinearFilter; face.generateMipmaps = true; face.needsUpdate = true;
+    this.shape.type = THREE.FloatType; this.shape.needsUpdate = true; this.pose.needsUpdate = true;
+    const mat = peopleMaterial(this.shape, this.pose, face), attr = (a: Float32Array | Uint8Array, n: number, unit = false) => new THREE.BufferAttribute(a, n, unit), shared = { aRef: attr(FIXED.ref, 3), aInfo: attr(FIXED.info, 3), aBone: attr(FIXED.bones, 4), aWeight: attr(FIXED.weights, 4, true) };
+    this.lods = LODS.map(index => {
+      const geo = new THREE.InstancedBufferGeometry(), slots = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); slots.setUsage(THREE.DynamicDrawUsage);
+      for (const [k, a] of Object.entries(shared)) geo.setAttribute(k, a);
+      geo.setAttribute('aSlot', slots); geo.setIndex(new THREE.BufferAttribute(index, 1)); geo.instanceCount = 0;
+      const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; this.group.add(mesh); return { geo, slots, mesh };
+    });
+    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial(), MAX); this.shade.frustumCulled = false; this.shade.count = 0; this.shade.renderOrder = 1; this.group.add(this.shade);
   }
-  private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private T = new THREE.Matrix4(); private C = new THREE.Color();
-  update(list: Body[]) {
-    const n = Math.min(list.length, MAX);
-    for (let i = 0; i < n; i++) {
-      const b = list[i], s = Math.sin(b.walk) * 0.65 * Math.min(1, b.swing);
-      this.B.makeRotationY(b.yaw).setPosition(b.x, b.y + b.down * 0.15, b.z);
-      if (b.down) this.B.multiply(this.T.makeRotationX((-Math.PI / 2) * b.down));
-      const punch = b.swing > 1 ? -1.5 : 0;
-      for (const k in this.parts) {
-        const p = k as Part, j = JOINT[p], rot = p === 'legL' || p === 'armR' ? (p === 'armR' && punch ? punch : s) : p === 'legR' || p === 'armL' ? -s : 0;
-        this.M.makeRotationX(rot).setPosition(j[0], j[1], j[2]).premultiply(this.B);
-        const m = this.parts[p];
-        m.setMatrixAt(i, this.M);
-        m.setColorAt(i, this.C.setHex(p === 'head' ? b.look.skin : p === 'hair' ? b.look.hair : p[0] === 'l' ? b.look.legs : b.look.top));
-      }
-    }
-    for (const k in this.parts) { const m = this.parts[k as Part]; m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+  private claim(b: Body): Slot | null {
+    let s = this.at.get(b); if (s) return s;
+    s = this.slots.find(q => q.used < this.frame - 1);
+    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
+    if (s.body) this.at.delete(s.body);
+    this.at.set(b, s); const h = hash(b.look);
+    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false });
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h };
+    return s;
   }
+  /** Works out a person's body and clothes, once, when they first come into view. */
+  private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first }, k = s.who = lookFor(who), slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
+    const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
+    this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
+    const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
+    s.stride = walks[Math.floor(h * 97) % walks.length]; s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length]; s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
+    if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.4) s.stand = 'talk';
+    // Colours and cuts never change, so they are written once, after the bones.
+    const d = this.pose.image.data as Float32Array, at = (slot * ROW + BONES * 3) * 4, put = (i: number, c: number, a: number) => { d[at + i * 4] = ((c >> 16) & 255) / 255; d[at + i * 4 + 1] = ((c >> 8) & 255) / 255; d[at + i * 4 + 2] = (c & 255) / 255; d[at + i * 4 + 3] = a; };
+    const cut = cutOf(k.top); put(0, k.skin, k.female ? 1 : 0); put(1, k.hair, 0); put(2, k.topColor, topId(k.top)); put(3, k.under, cut.sleeve); put(4, k.bottomColor, bottomId(k.bottom)); put(5, k.shoes, legEnd(k.bottom)); put(6, k.hatColor, hatId(k.hat)); put(7, k.lips, k.lips ? 1 : 0); put(8, k.eyes, k.beard);
+    d.set([hairId(k.hairKind), k.shades, 0, 0, cut.neck, cut.hem > 0.98 || k.bottom === 'skirt' || k.bottom === 'dress' ? 1 : 0, h, old ? 1 : 0], at + 36);
+  }
+  /** Chooses what a person's body is doing from how they are moving and what they are up to. */
+  private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {
+    const p = s.pose, dx = b.x - s.x, dz = b.z - s.z, gone = Math.hypot(dx, dz), step = dt > 0 && gone < 2 ? gone / dt : 0; s.x = b.x; s.z = b.z;
+    s.speed = s.fresh ? step : damp(s.speed, step, 1 - Math.exp(-dt * 10)); if (gone < 2) s.idle += dt;
+    const fighting = b.mode === 'fight' && !b.armed && b.kind !== 'cop'; let clip: Clip;
+    if (b.down > 0) clip = 'fall'; else if (b.swing > 1 && s.swing <= b.swing - 0.2 && !b.armed) { clip = 'punch'; s.act = length('punch') / 1.7; }
+    else if (s.act > 0 && s.speed < 1.5) clip = 'punch';
+    else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else clip = s.stand;
+    if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
+    s.swing = b.swing; s.act = Math.max(0, s.act - dt);
+    if (clip !== p.b.clip || s.fresh) {
+      // Strides keep in step with each other; everything else starts from its own beginning.
+      const from = p.mix > 0.5 ? p.b : p.a, gait = (c: Clip) => travel(c) > 0, t = gait(clip) && gait(from.clip) ? (from.t / length(from.clip)) * length(clip) : clip === 'fall' || clip === 'punch' ? 0 : s.idle * 0.9 + s.seed * 7;
+      p.a = { ...from }; p.b = { clip, t: s.fresh ? s.idle : t, once: clip === 'fall' || clip === 'punch' }; p.mix = s.fresh ? 1 : 0; if (s.fresh && b.down >= 1) p.b.t = 9;
+    }
+    p.mix = Math.min(1, p.mix + dt / (clip === 'punch' ? 0.07 : clip === 'fall' ? 0.12 : 0.24));
+    for (const d of [p.a, p.b]) { const l = travel(d.clip); d.t += l ? ((gone < 2 ? gone : 0) / (l * s.tall)) * length(d.clip) : dt * (d.clip === 'punch' ? 1.7 : d.clip === 'fall' ? 1.25 : d.clip === 'dance' ? 1.15 : 1); }
+    if (p.mix >= 1) p.a = { ...p.b };
+    const k = 1 - Math.exp(-dt * 9), alive = b.down ? 0 : 1, toX = eye.x - b.x, toZ = eye.z - b.z, far = Math.hypot(toX, toZ), up = eye.y - b.y - 1.58 * s.tall, off = wrap(Math.atan2(-toX, -toZ) - b.yaw), notice = alive && Math.abs(up) < 1.5 && far < (b.mode === 'fight' ? 20 : b.kind === 'civ' ? 3.2 : 6) && Math.abs(off) < 1.7 && b.role !== 'dancer';
+    p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
+    p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' ? 1 : 0, k);
+    if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
+    s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
+  }
+  update(list: Body[], camera: THREE.Camera, dt: number) {
+    this.frame++; const eye = camera.position, d = this.pose.image.data as Float32Array, near: Slot[] = []; let fresh = 0;
+    this.view.setFromProjectionMatrix(this.PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const b of list) { const s = this.at.get(b); if (s) s.used = this.frame; }
+    for (const b of list) {
+      const s = this.claim(b); if (!s) continue; s.used = this.frame;
+      // A room full of people is dressed over a few frames, so opening a door never stutters.
+      if (!s.ready) { if (fresh++ >= 5) continue; this.outfit(s, b, null); }
+      this.animate(s, b, dt, eye);
+      this.ball.center.set(b.x, b.y + 0.9, b.z); if (this.view.intersectsSphere(this.ball)) near.push(s);
+    }
+    const far = (s: Slot) => (s.body!.x - eye.x) ** 2 + (s.body!.z - eye.z) ** 2 + (s.body!.y - eye.y) ** 2; near.sort((a, b) => far(a) - far(b));
+    const count = [0, 0, 0]; this.triangles = 0; let shades = 0;
+    for (const s of near) {
+      const b = s.body!, slot = this.slots.indexOf(s), at = slot * ROW * 4, r = Math.sqrt(far(s)), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
+      solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at);
+      const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.floor != null || b.nest || (b.kind === 'clerk') ? 0.88 : 0; d[x + 2] = s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
+      this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
+      if (r < 40) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
+    }
+    this.lods.forEach((l, i) => { l.geo.instanceCount = count[i]; l.mesh.visible = count[i] > 0; l.slots.needsUpdate = true; });
+    this.shade.count = shades; this.shade.visible = shades > 0; this.shade.instanceMatrix.needsUpdate = true; this.pose.needsUpdate = true;
+  }
+  /** Lets the next city start with nobody in it. */
+  dispose() { this.shape.dispose(); this.pose.dispose(); }
 }
+void BODY;

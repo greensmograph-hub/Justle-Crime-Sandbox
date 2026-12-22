@@ -31,6 +31,18 @@ npm test         # city generation and economy tests
 - The picture is drawn at 270 lines and scaled up.
 - Only people near the player exist as characters. Everyone else lives in the simulation.
 
+## People
+
+Everyone is a blend of measured human shapes (sex, age, build, ancestry and a dozen facial features) on one shared mesh, moved by captured human motion. Nothing is downloaded: it all lives in `src/render/peopleData.ts`, which `tools/people` generates.
+
+- `src/render/peopleLooks.ts` decides who somebody is and how they dress, from their number, job and gang. Change outfits here.
+- `src/render/peopleBody.ts` turns that into vertices once, when they come into view: body, clothes, hair, hat.
+- `src/render/peopleMotion.ts` plays clips, blends them, and adds looking, aiming, phone calls and flinching.
+- `src/render/peopleShader.ts` skins the bodies on the graphics card and paints skin, hair and clothes without textures, apart from one 128 pixel face map.
+- `src/render/people.ts` picks what each person's body is doing from how they move. The rest of the game only sets position, `mode`, `swing`, `down` and `armed`.
+
+Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
+
 ## Interiors
 
 Every building can be entered and explored from basement to roof. Nothing is stored or downloaded for this: floors are worked out from the city seed.
