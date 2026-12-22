@@ -150,7 +150,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen) session.step(dt); else if (!playing) { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen) session.step(dt); else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }

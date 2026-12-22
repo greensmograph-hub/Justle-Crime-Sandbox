@@ -22,6 +22,11 @@ export class Colliders {
     for (const b of gone) this.cells(b, k => keys.add(k));
     for (const k of keys) { const list = this.grid.get(k); if (list) this.grid.set(k, list.filter(b => !gone.has(b))); }
   }
+  /** Every box near a rectangle of floor. Large ones may come up more than once. */
+  within(x0: number, z0: number, x1: number, z1: number, f: (b: Box) => void) {
+    for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) this.grid.get(cell(cx, cz))?.forEach(f);
+    this.extra.forEach(f);
+  }
   /** Push a circle out of every box it touches, ignoring anything low enough to step onto. Returns true if it hit something. */
   resolve(p: { x: number; z: number }, r: number, y = 0, step = 0.05, tall = 1.7): boolean {
     let hit = false;
