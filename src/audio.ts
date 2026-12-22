@@ -3,7 +3,7 @@
  * buffer once, in small slices between frames, and playing it afterwards only costs a buffer read.
  */
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
-  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank';
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank' | 'pour' | 'snip';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
   /** m/s, 0 when not driving. */
@@ -181,6 +181,9 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   slip: { level: 0.18, variants: 2, bend: 0.08, wave: () => { const f = band(1500, 4); return close(normal(make(0.18, t => f(rnd()) * (decay(t, 0.012) + 0.7 * decay(t - 0.05, 0.01) + 0.5 * decay(t - 0.09, 0.012))))); } },
   snap: { level: 0.4, variants: 1, bend: 0.04, wave: () => { const f = band(3400, 1.5); return close(normal(make(0.35, t => f(rnd()) * 2 * decay(t, 0.01) + bell(t - 0.02, 2300, 0.07) + 0.6 * bell(t - 0.13, 3100, 0.05)))); } },
   unlock: { level: 0.3, variants: 1, bend: 0.02, wave: () => { const f = band(1300, 2), g = low(500); return close(normal(make(0.3, t => f(rnd()) * decay(t, 0.012) + (f(rnd()) * 1.6 + g(rnd()) * 3) * decay(t - 0.12, 0.02) + Math.sin(TAU * 140 * t) * decay(t - 0.12, 0.03)))); } },
+  // Soil, water and heat all sound as a short rush, repeated for as long as it goes on.
+  pour: { level: 0.09, variants: 4, bend: 0.12, wave: () => { const f = band(1900, 0.8), g = low(3800); return close(normal(make(0.24, t => g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 2))); } },
+  snip: { level: 0.2, variants: 3, bend: 0.1, wave: () => { const f = band(4300, 2.5); return close(normal(make(0.12, t => f(rnd()) * (0.5 * decay(t, 0.01) + decay(t - 0.045, 0.008))))); } },
   deny: { level: 0.1, variants: 1, bend: 0, gap: 0.1, wave: () => {
     const f = low(1500);
     return close(normal(make(0.26, t => f((t * 165) % 1 < 0.5 ? 1 : -1) * (t < 0.08 || (t > 0.12 && t < 0.24) ? 1 : 0))));

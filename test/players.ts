@@ -2,6 +2,7 @@ import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
+import { canWork, watered, wetness, workByHand } from '../src/sim/craft';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
   BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
@@ -19,6 +20,8 @@ export const SPEED = 9; // metres a second, a mix of walking and driving
 export const THEFT = 1; // game hours to get a door open and an engine running, about twenty real seconds
 export const FUMBLE = 0.2; // chance of setting a car alarm off on the way
 export const ACT = 0.1; // game hours for one interaction, about two real seconds
+export const HANDS = 0.5; // game hours for one job by hand, about ten real seconds
+export const SKILL = 0.8; // how well those jobs usually go
 export const WAKE = 8, AWAKE = 16; // up at eight, in bed at midnight
 export const CAUGHT = 0.12; // chance of a bust for each crime in a district at full heat
 export const SAFE_HEAT = 35; // below this, police never catch you
@@ -33,6 +36,8 @@ export interface Route {
   fronts?: number;
   /** Buy shops outright, best first. */
   buys?: 'income' | 'laundry';
+  /** Works batches by hand: plants, trims, watches the heat, fills to the line. */
+  hands?: boolean;
   /** Most machines to run. */
   machines?: number;
 }
@@ -45,6 +50,8 @@ export const ROUTES: Record<string, Route> = {
   weed: chain({ planter: 1 }),
   edibles: chain({ planter: 1, oven: 1 }),
   vapes: chain({ planter: 1, vaper: 1 }),
+  jars: chain({ planter: 1, dryer: 1 }),
+  handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
   moonshine: chain({ still: 1 }),
   topshelf: chain({ still: 2, bottler: 1 }),
   counterfeit: chain({ printer: 2, cutter: 1 }),
@@ -59,7 +66,7 @@ export const ROUTES: Record<string, Route> = {
   renderfarm: chain({ node: 1 }),
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'edibles', 'vapes', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
@@ -340,8 +347,10 @@ export class Player {
       if (this.did(s.pickUp(c.id)) && !this.did(s.place(b.lot, ...spot))) s.drop(this.spot);
     }
     const mine = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe), rack = s.furnIn(b.lot).find(f => f.kind === 'shelf');
-    if (!manned) for (const f of mine) if (f.done) { this.did(s.collect(f, this.spot)); this.freeHands(); }
+    if (!manned) for (const f of mine) if (f.done) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
     for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if (!manned || ITEMS[k].illegal) this.feed(b, f, k);
+    if (this.route.hands) for (const f of mine) if (canWork(f)) { this.pass(HANDS); workByHand(f, SKILL); }
+    for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.7 && !watered(s, b.lot)) { this.pass(HANDS / 2); f.wet = 0.9; }
     // Load up to sell, and rack the rest where a crew can use it.
     this.freeHands();
     for (const k of wares.sort((x, y) => ITEMS[y].price - ITEMS[x].price)) {
