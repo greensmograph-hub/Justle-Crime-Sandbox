@@ -22,7 +22,7 @@ import { HOTEL, hotelPrice, orderSize, signHotel, supply, tastesOf } from '../sr
 import { ask, asksFor, denAt, denLots, forgive, managerOf, putBank, running, tablesIn, takeBank, throwOut, type Gambler } from '../src/sim/gambling';
 import { cashAway, keptAt, pocketRoom, takeKept } from '../src/sim/cash';
 import { wiring } from '../src/sim/hardware';
-import { HACK, installAntivirus, unprotected } from '../src/sim/hacking';
+import { HACK, addAntivirus, unprotected } from '../src/sim/hacking';
 import { FLEET, buyVan, draft, forecourt, giveKeys, haul, mendCost, newRoute, noSpace, startRoute, tow, vanOf } from '../src/sim/routes';
 import { refusal } from '../src/sim/features';
 import { around, canPush, cornerCost, dailyTake, frontAt, grit, grow, push, refusalOf, settle, tillOf, waiting } from '../src/sim/fronts';
@@ -740,7 +740,7 @@ export class Player {
       if (b) add('machines', at, 1000, ACT, () => { this.did(s.order(k, b.lot)); });
     }
     // A sensible player protects each computer once it is worth something.
-    for (const pc of unprotected(s)) if (st.bank + st.dirty > HACK.antivirus * 3) installAntivirus(s, pc.id);
+    for (const pc of unprotected(s)) if (st.bank + st.dirty > HACK.av.fee * 40) addAntivirus(s, pc.id);
     // and puts in whatever protects the machines it runs.
     for (const b of this.rooms()) {
       const here = s.furnIn(b.lot);

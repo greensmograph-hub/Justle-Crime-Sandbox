@@ -196,7 +196,7 @@ export const crew = {
   },
   day(sim) {
     const s = sim.state;
-    for (const p of sim.crew()) if (p.crew === 'guard' && !away(sim, p)) learn(sim, p, CREW.learn.shift, 'shifts');
+    for (const p of sim.crew()) if ((p.crew === 'guard' || p.crew === 'hacker') && !away(sim, p)) learn(sim, p, CREW.learn.shift, 'shifts');
     for (const l of mine(sim).lost) if (l.support > 0) {
       const p = s.people[l.id];
       if (s.dirty < CREW.support) { l.support = 0; for (const q of kinOf(sim, l)) sim.feel(q, -8, `You stopped paying ${p.first}'s family`, false); sim.say(`You couldn't pay the ${p.last} family`, 'bad'); continue; }
