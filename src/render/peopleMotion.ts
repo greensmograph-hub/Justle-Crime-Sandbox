@@ -18,7 +18,7 @@ export interface Doing { clip: Clip; t: number; once?: boolean }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
-  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number;
 }
 const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4);
 
@@ -88,6 +88,9 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     const u = Math.tan(p.aimPitch), w = p.aim; point_(ARMR, J, FORER, -0.12, -0.12 + u, -1, w); point_(FORER, J, HANDR, -0.3, 0.02 + u, -1, w); G.copyWithin(HANDR * 4, FORER * 4, FORER * 4 + 4); point_(ARML, J, FOREL, 0.42, -0.25 + u, -1, w); point_(FOREL, J, HANDL, 0.62, 0.12 + u, -1, w); G.copyWithin(HANDL * 4, FOREL * 4, FOREL * 4 + 4);
     // Roll the gun hand so the thumb is on top.
     for (const [b, r] of [[HANDR, -1], [HANDL, 1]] as const) { const o = b * 4; mul(D, 0, turn(0, 0, -1, r * 0.9 * w), 0, G, o); G.set(D, o); mul(G, (b + 1) * 4, G, o, L, (b + 1) * 4); }
+  }
+  if (p.yield > 0.01) for (const [arm, fore, hand, fing, s] of [[ARML, FOREL, HANDL, FINGL, -1], [ARMR, FORER, HANDR, FINGR, 1]] as const) {
+    const w = p.yield; point_(arm, J, fore, s, 0.12 + 0.12 * p.seed, -0.3, w); point_(fore, J, hand, s * 0.22, 1, -0.22, w); D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
   const legs = J[HIPS * 3 + 1] / 0.884, falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, seatY = p.seat / tall + 0.105;
   if (p.sit > 0.01) {
