@@ -1,8 +1,9 @@
 import type { Door } from '../render/doors';
 import { unitOf } from '../world/interior';
-import { BIZ, BRIBE, CHOP_PAY, DEPOSIT_CAP, DRONE_COST, FURN, FURN_KEYS, ITEMS, ITEM_KEYS, PROTECTION, TIERS, TRUCE, UNITS, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
+import { BIZ, BRIBE, CHOP_PAY, CHOP_SHOP_BONUS, DEPOSIT_CAP, DRONE_COST, FURN, FURN_KEYS, ITEMS, ITEM_KEYS, ONLINE, PROTECTION, TIERS, TRUCE, UNITS, WAGE, type FurnKind, type Item, type Tier } from '../sim/data';
 import { GOALS, money, type Biz, type Furn, type Person, type Result, type Role } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
+import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig } from '../sim/online';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import type { CityMap } from './map';
@@ -64,7 +65,7 @@ export class Screens {
       }));
       if (trusted) rows.push({ row: (Object.keys(TIERS) as Tier[]).map(t => ({ label: `${sim.tierOf(b) === t ? '• ' : ''}${TIERS[t].label}`, note: `trust ${signed(TIERS[t].rel)}`, run: () => sim.setTier(b, t) })) });
     }
-    if (k === 'garage') { const c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: 'Sell them the car outside', note: near ? `${money(CHOP_PAY[0])} to ${money(CHOP_PAY[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
+    if (k === 'garage' || k === 'chop') { const lift = sim.freeLift(b), pay = CHOP_PAY.map(n => Math.round(n * (k === 'chop' ? CHOP_SHOP_BONUS : 1))); const c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18; rows.push({ label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || !sim.canDeal(b), run: () => { const r = sim.chopCar(b); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } }); }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business' });
     if (mine) rows.push(...this.manage(b));
@@ -151,7 +152,7 @@ export class Screens {
   phone(tab?: string) {
     if (tab) this.tab = tab;
     this.panel.open(() => {
-      const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Empire: () => this.empire(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
+      const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
       return { title: 'Phone', sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, on: n === this.tab, go: () => { this.tab = n; } })), rows: pages[this.tab]() };
     });
   }
@@ -160,6 +161,26 @@ export class Screens {
     cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
     return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv }, { h: 'Turf' }, ...([0, 1, 2] as const).map(f => ({ p: `${sim.factionName(f)} (${['blue', 'red', 'green'][f]}): ${sim.corners(f)} of ${this.g.city.corners.length} corners` })),
       { h: 'Districts' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
+  }
+  /** Mining, clicks and render contracts, wherever the machines are. */
+  private online(): Row[] {
+    const { sim } = this.g, s = sim.state, o = s.online, count = (k: FurnKind) => s.furn.filter(f => f.kind === k).length, rigs = count('rig'), nodes = count('node'), walls = count('phonewall'), rows: Row[] = [];
+    const change = Math.round((o.coinPrice / o.coinWas - 1) * 100), here = this.g.corner().district, place = this.g.city.districts[here].name;
+    if (o.dark) rows.push({ p: 'The power is off. Rigs and nodes start again once you have money.' });
+    for (const lot of new Set(s.furn.filter(f => FURN[f.kind].runs).map(f => f.lot))) { const c = cooling(sim, lot); if (c.pace < 1) rows.push({ p: `${sim.lotName(lot)} is overheating: ${c.hot} machines, cooling for ${c.room}. Running at ${Math.round(c.pace * 100)}%.` }); }
+    rows.push({ h: 'Coin' }, { p: `1 coin is ${money(o.coinPrice)}, ${change < 0 ? 'down' : 'up'} ${Math.abs(change)}% since yesterday. You hold ${o.coins.toFixed(2)}. ${rigs ? `${rigs} ${rigs === 1 ? 'rig' : 'rigs'} mining.` : 'Order a mining rig to start.'}` },
+      { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Sell all' : `Sell ${n}`, note: money(Math.min(n, o.coins) * o.coinPrice * (1 - ONLINE.exchangeFee)), off: o.coins < 0.01, run: () => sellCoins(sim, n) })) });
+    if (hasKiosk(sim)) rows.push({ label: `Turn ${money(ONLINE.kioskCap - o.bought)} of cash into coin`, note: `Your mine's kiosk keeps ${ONLINE.kioskFee * 100}%`, off: s.dirty < 1 || o.bought >= ONLINE.kioskCap, run: () => buyCoins(sim, ONLINE.kioskCap) });
+    rows.push({ h: 'Clicks' }, { p: `${o.clicks} clicks${o.clicks >= ONLINE.clickCap ? ', so your phone walls are paused until you spend some' : ''}. Ad networks pay ${Math.round(o.clickRate * 100)}% of full rate today. ${walls ? `${walls} phone ${walls === 1 ? 'wall' : 'walls'}.` : 'Order a phone wall to start.'}` },
+      { row: [50, 1e9].map(n => ({ label: n > 1e6 ? 'Sell all to ad networks' : `Sell ${n}`, note: money(clickQuote(sim, Math.min(n, o.clicks)).pay), off: o.clicks < 1, run: () => sellClicks(sim, n) })) },
+      { label: `Bury the news in ${place}`, note: `${ONLINE.buryCost} clicks · heat -${ONLINE.buryHeat}`, off: o.clicks < ONLINE.buryCost || s.heat[here] < 1, run: () => buryNews(sim, here) },
+      ...sim.owned().filter(b => sim.kind(b) !== 'home').map(b => { const on = (o.hype[b.lot] ?? 0) > sim.now(); return { label: `Hype ${sim.lotName(b.lot)}`, note: on ? 'Talk of the town' : `${ONLINE.hypeCost} clicks · busier for ${ONLINE.hypeDays} days`, off: on || o.clicks < ONLINE.hypeCost, run: () => hypeShop(sim, b) }; }));
+    const taken = o.gigs.filter(g => g.taken), open = o.gigs.filter(g => !g.taken);
+    rows.push({ h: 'Render contracts' }, { p: nodes ? `${nodes} ${nodes === 1 ? 'node' : 'nodes'}, about ${Math.round(renderPower(sim))} frames a day. Contracts run one at a time.` : 'Order a render node to start.' },
+      ...taken.map(g => ({ p: `${g.client}: ${Math.floor(g.frames - g.left)} of ${g.frames} frames, ${Math.max(0, Math.ceil(g.due - sim.now()))}h left, pays ${money(g.pay)}` })),
+      ...open.map(g => ({ label: `${g.frames} frames for ${g.client}`, note: `${money(g.pay)} to the bank · ${g.days} days`, off: !nodes || taken.length >= ONLINE.maxGigs, run: () => takeGig(sim, g.id) })));
+    if (!open.length) rows.push({ p: 'New contracts come in every morning.' });
+    return rows;
   }
   private empire(): Row[] {
     const { sim } = this.g, s = sim.state, rows: Row[] = [{ h: 'Places' }];
@@ -184,12 +205,13 @@ export class Screens {
     const buy = (k: FurnKind): Action => ({ label: `${FURN[k].name} · ${money(FURN[k].cost)}`, note: FURN[k].note, off: sim.state.dirty < FURN[k].cost, run: () => sim.order(k, this.shopFor) });
     return [{ p: 'A courier drone drops it outside in about an hour. Carry it in and place it.' }, ...(places.length > 1 ? [{ h: 'Deliver to' }, ...places.map(b => ({ label: `${b.lot === this.shopFor ? '• ' : ''}${sim.lotName(b.lot)}`, run: () => { this.shopFor = b.lot; } }))] : []),
       ...(sim.state.orders.length ? [{ p: `On the way: ${sim.state.orders.map(o => FURN[o.furn].name.toLowerCase()).join(', ')}` }] : []),
-      { h: 'Machines' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(buy), { h: 'Room and security' }, ...FURN_KEYS.filter(k => !FURN[k].recipe).map(buy),
+      { h: 'Machines' }, ...FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy), { h: 'Room and security' }, ...FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs).map(buy),
       { h: 'Gadgets' }, { label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, note: 'Scout ahead and tag guards', off: sim.state.drone || sim.state.dirty < DRONE_COST, run: () => sim.buyDrone() }];
   }
   private help(): Row[] {
     const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, bat, pistol'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Run'], ['T', 'Change the car radio'], ['Space', 'Jump or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
-    return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.cash ? money(r.cash) : list(r.out)}` }; }),
+    return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
+      { p: 'Mining rigs make coin and render nodes finish contracts. Both need only power and cooling. Shops run the machine of their own trade 25% faster.' },
       { h: 'Picture' }, { row: [180, 270, 400, 720].map(n => ({ label: `${this.actions.lines() === n ? '• ' : ''}${n} lines`, run: () => this.actions.setLines(n) })) }, { label: this.actions.mute() ? 'Sound: off' : 'Sound: on', run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
       { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }];
   }

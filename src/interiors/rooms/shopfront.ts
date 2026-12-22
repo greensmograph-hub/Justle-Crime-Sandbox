@@ -34,6 +34,12 @@ const PLAIN = [0xe8dcc0, 0xc8d8cc, 0xd8c0b8, 0xc4ccd8], LOOKS: Partial<Record<Bi
   video: [{ wall: { tex: 'plaster', color: 0x7080c0 }, floor: { tex: 'cloth', color: 0x5a3a6a, scale: 1.6 }, glow: 0.92 }, { wall: { tex: 'plaster', color: 0xd89048 }, floor: { tex: 'cloth', color: 0x34406a, scale: 1.6 }, glow: 0.9 }],
   garden: [{ wall: { tex: 'siding', color: 0xd0e0c0, scale: 2.4 }, floor: { tex: 'sidewalk', color: 0xc0bcb0 }, glow: 0.95 }, { wall: { tex: 'wood', color: 0xd0c0a0, scale: 2.4 }, floor: { tex: 'paving', color: 0xd8d0c8 }, glow: 0.92 }],
   print: [{ wall: { tex: 'plaster', color: 0xe8ecf0 }, floor: { tex: 'cloth', color: 0x7a8090, scale: 1.6 }, glow: 1 }, { wall: { tex: 'brick', color: 0xe0d0c0, scale: 3 }, floor: { tex: 'wood', color: 0xc8b8a0 }, glow: 0.92 }],
+  streetwear: [{ wall: { tex: 'brick', color: 0xe8e4e0, scale: 3 }, floor: { tex: 'sidewalk', color: 0xc8c8c8 }, glow: 1 }, { wall: { tex: 'plaster', color: 0x4a4a58 }, floor: { tex: 'wood', color: 0xb8a088 }, ceil: 0x2a2a32, glow: 0.85 }],
+  jewelry: [{ wall: { tex: 'panel', color: 0xe8dcd0, scale: 2.8 }, floor: { tex: 'cloth', color: 0x6a3a4a, scale: 1.6 }, glow: 1 }, { wall: { tex: 'plaster', color: 0x3a5a5a }, floor: { tex: 'tiles', color: 0xe8e4dc, scale: 3 }, glow: 0.95 }],
+  chop: [{ wall: { tex: 'metal', color: 0xa8a49c, scale: 3 }, floor: { tex: 'asphalt', color: 0xc8c8c8 }, glow: 0.74 }],
+  miner: [{ wall: { tex: 'metal', color: 0x8894a4, scale: 3 }, floor: { tex: 'sidewalk', color: 0x9098a0 }, ceil: 0x30343c, glow: 0.7 }],
+  clicks: [{ wall: { tex: 'plaster', color: 0xa8b8c0 }, floor: { tex: 'cloth', color: 0x4a5460, scale: 1.6 }, glow: 0.82 }],
+  render: [{ wall: { tex: 'plaster', color: 0x5a6074 }, floor: { tex: 'cloth', color: 0x343a4c, scale: 1.6 }, ceil: 0x282c38, glow: 0.8 }],
   bank: [{ wall: { tex: 'panel', color: 0xf0e4c8, scale: 2.8 }, floor: { tex: 'tiles', color: 0xf0e8dc, scale: 4 }, glow: 0.98 }],
 };
 /** Walls, floor and brightness of a shop. Costs nothing: the same quads with other surfaces. */
@@ -131,6 +137,12 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       else { const n = Math.max(1, Math.floor((lane - 0.8) / 0.9)); o.box(W - 0.7, 0.8, W, 0.8 + n * 0.9, 0, 2, F(0xd8dcdc), undefined, true); onRight(0.85, 0.15, 0.75 + n * 0.9, 1.65, P('bottles', 0xd8f0ff, 0.9, 1), W - 0.72); onRight(0.82, 1.7, 0.78 + n * 0.9, 1.95, F(accent, 1), W - 0.72); }
       break;
     }
+    case 'streetwear': counter(F(0x26262c), P('wood', 0xd8c0a0)); back(0.2, 0.3, E, 2.1, P('cloth', 0x4a4a58, 1.5)); for (let u = 0.4, i = 0; u < E - 0.6; u += 0.8, i++) back(u, 1, u + 0.55, 1.75, P('cloth', [accent, 0xe8e4dc, 0x26262c][i % 3]), 0.05); sign(accent); till(); break;
+    case 'jewelry': counter(P('wood', 0x6a3a34, 1.4), P('jewels', 0xffffff, 0.6, 1)); back(0.2, 0.6, E, 2, P('jewels', 0xffffff, 0.9, 1)); sign(0x3a2a30, 0xffd880); till(); break;
+    case 'chop': counter(P('metal', 0x8a8c88, 1.4), P('metal', 0xa8a8a4)); back(0.2, 0.9, E, 2.2, P('tools', 0xffffff, 1.4)); sign(0xc8a020, 0x2a2824); till(); break;
+    case 'miner': counter(P('metal', 0x3a4048, 1.4), F(0x24282e)); back(0.2, 0.1, E, 2.1, P('gpus', 0xffffff, 0.9, 1)); sign(0x1c2a24, 0x60ffa0); till(); break;
+    case 'clicks': counter(F(0xb8c0c8), F(0x5a646e)); back(0.2, 0.3, E, 2.1, P('phoneGrid', 0xffffff, 0.9, 1)); sign(0x2f5a98); till(); break;
+    case 'render': counter(F(0x3a4058), F(0x23273a)); back(0.2, 0.1, E * 0.45, 2.1, P('gpus', 0xa8c0ff, 0.9, 1)); back(E * 0.5, 0.9, E, 2, F(0x5080c0, 1)); sign(0x283048, 0x90c0ff); till(); break;
     default: counter(P('wood', 0xffffff, 1.5), F(0x6a5648));
   }
 }

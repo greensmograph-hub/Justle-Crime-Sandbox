@@ -32,7 +32,7 @@ class Session {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
       sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '.45'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(),
-      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()),
+      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
     });
     this.city = buildCity(this.game.city, material, this.game.walls);

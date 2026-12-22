@@ -4,6 +4,7 @@ import { HOME_TILES } from '../interiors/tiles/homes';
 import { NIGHTLIFE_TILES } from '../interiors/tiles/nightlife';
 import { SERVICE_TILES } from '../interiors/tiles/service';
 import { SHOP_TILES } from '../interiors/tiles/shops';
+import { TRADE_TILES } from '../interiors/tiles/trades';
 import { WORK_TILES } from '../interiors/tiles/work';
 import type { Tile } from './tile';
 
@@ -12,7 +13,7 @@ const BASE = [
   'white', 'asphalt', 'sidewalk', 'grass', 'brick', 'brickWin', 'panel', 'panelWin', 'tower', 'siding', 'sidingWin', 'metal', 'metalWin',
   'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'face', 'cloth', 'bed', 'crate', 'carSide', 'carFront', 'carTop', 'line', 'paving',
 ] as const;
-const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES };
+const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES, ...TRADE_TILES };
 export type Layer = (typeof BASE)[number] | keyof typeof EXTRA;
 export const LAYERS: readonly Layer[] = [...BASE, ...(Object.keys(EXTRA) as (keyof typeof EXTRA)[])];
 const INDEX = new Map(LAYERS.map((n, i) => [n, i]));

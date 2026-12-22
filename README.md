@@ -17,6 +17,7 @@ npm test         # city generation and economy tests
 | --- | --- |
 | `src/world/` | City generation. Plain data, deterministic per seed |
 | `src/sim/data.ts` | Every tuning number: goods, shops, machines, costs |
+| `src/sim/online.ts` | Coin mining, clicks and render contracts: money that needs power and a phone instead of deliveries |
 | `src/sim/sim.ts` | The empire: trust, trade, turf, crew, rivals, police, time. No rendering, so it can be tested and simulated |
 | `src/game/` | What happens on the street: movement, combat, crowd, traffic, crates, drones |
 | `src/render/` | Texture painting, the PSX shader, city and character meshes |

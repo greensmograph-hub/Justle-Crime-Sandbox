@@ -2,8 +2,9 @@ import { Rng, dist2 } from '../src/core/rng';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
 import { planOf, unitOf } from '../src/world/interior';
 import { Sim, type Biz, type Furn, type Result } from '../src/sim/sim';
+import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import {
-  BIZ, CHOP_PAY, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, DAY_SECONDS, DEPOSIT_CAP, FURN, ITEMS, ONLINE, PROTECTION, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_SELL_UP, WAGE,
   type FurnKind, type Item, type Tier,
 } from '../src/sim/data';
 
@@ -48,9 +49,15 @@ export const ROUTES: Record<string, Route> = {
   ids: chain({ laminator: 1 }),
   bootlegs: chain({ burner: 1 }),
   phones: chain({ strip: 1, lab: 3 }, { burgle: true }),
+  streetwear: chain({ press: 1 }),
+  jewelry: chain({ crucible: 1, setter: 2 }, { burgle: true }),
+  chopshop: { build: { lift: 1 }, machines: 8, jobs: true, chop: true, fronts: 3, buys: 'income' },
+  crypto: chain({ rig: 1 }),
+  clickfarm: chain({ phonewall: 1 }),
+  renderfarm: chain({ node: 1 }),
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'edibles', 'vapes', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones'];
+export const CHAINS = ['weed', 'edibles', 'vapes', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
@@ -158,7 +165,7 @@ export class Player {
   }
   private margin(kind: FurnKind) {
     const r = FURN[kind].recipe!;
-    return r.cash + keys<Item>(r.out).reduce((n, k) => n + r.out[k]! * this.worthOf(k), 0) - keys<Item>(r.needs).reduce((n, k) => n + r.needs[k]! * ITEMS[k].price, 0);
+    return r.cash + (r.clicks ?? 0) * 3.5 + keys<Item>(r.out).reduce((n, k) => n + r.out[k]! * this.worthOf(k), 0) - keys<Item>(r.needs).reduce((n, k) => n + r.needs[k]! * ITEMS[k].price, 0);
   }
   /** Put a crate from the trunk in your hands if it holds this. */
   private fetch(k: Item) {
@@ -193,6 +200,13 @@ export class Player {
       const v = this.spare(k) * ITEMS[k].price * 0.65;
       if (v <= st.gangCash[g]) add('wholesale', b.lot, v * 0.8, ACT * 2, () => { for (let i = 0; i < 9 && this.spare(k) > 0; i++) if ((s.carrying(k) < 1 && !this.fetch(k)) || !this.risky(b.lot, s.wholesale(g, k))) break; });
     }
+
+    // Money made online needs a phone, not a trip.
+    const o = st.online, coins = o.coins * o.coinPrice, dump = Math.min(o.clicks, Math.max(0, (o.clickRate - 0.55) / ONLINE.clickWear)), ads = clickQuote(s, dump);
+    if (coins > 60 && o.coinPrice > 30) add('online', this.at, coins, ACT, () => { this.did(sellCoins(s, 1e9)); });
+    if (ads.pay > 100) add('online', this.at, ads.pay, ACT, () => { this.did(sellClicks(s, dump)); });
+    const power = renderPower(s), owed = o.gigs.reduce((n, g) => n + (g.taken ? g.left : 0), 0);
+    if (power) for (const g of o.gigs) if (!g.taken && o.gigs.filter(x => x.taken).length < 3 && owed + g.frames < power * g.days * 0.9) add('online', this.at, g.pay, ACT, () => { this.did(takeGig(s, g.id)); });
 
     // Work the machines, and unpack anything delivered.
     for (const b of this.rooms()) {
@@ -236,10 +250,11 @@ export class Player {
     if (route.burgle && st.trunk.length < 6) for (const l of s.city.lots) {
       if (l.biz) continue;
       // One home in each building: its ground-floor flat, or the first one upstairs.
-      const place = unitOf(s.city, l.id) ? l.id : [...planOf(s.city, l.id).units.values()].find(u => u.level > 0)!.place;
+      const place = unitOf(s.city, l.id) ? l.id : [...planOf(s.city, l.id).units.values()].find(u => u.level > 0)?.place;
+      if (place === undefined) continue;
       if (s.bizAt(place) || (st.robbed[place] ?? -9) > st.day - 4) continue;
       const heat = st.heat[s.district(place)];
-      if (heat < 60) add('burgle', place, (route.build.strip ? 450 : 200) * (1 - heat / 120), 1, () => this.burgleAt(place));
+      if (heat < 60) add('burgle', place, (route.build.strip || route.build.crucible ? 450 : 200) * (1 - heat / 120), 1, () => this.burgleAt(place));
     }
     if (route.chop) this.chopMoves(here, add);
     if (route.threaten) for (const b of here) {
@@ -369,13 +384,13 @@ export class Player {
   /** Each parked car can be taken once every three days. */
   private chopMoves(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
     const { s } = this, p = this.point(this.at);
-    if (s.state.trunk.length) return; // a stolen car comes with its own, empty trunk
-    const shops = here.filter(b => s.kind(b) === 'garage' && s.canDeal(b) && b.chopDay !== s.state.day); if (!shops.length) return;
+    if (s.state.trunk.length && !this.machines().some(f => f.kind === 'lift')) return; // a stolen car comes with its own, empty trunk
+    const shops = here.filter(b => (s.kind(b) === 'garage' || s.kind(b) === 'chop') && s.canDeal(b) && (b.chopDay !== s.state.day || s.freeLift(b))); if (!shops.length) return;
     let car = -1, near = 1e9;
     s.city.parked.forEach((c, i) => { const d = Math.abs(c.x - p.x) + Math.abs(c.z - p.z); if (d < near && (this.taken.get(i) ?? -9) < s.state.day - 3) { near = d; car = i; } });
     if (car < 0) return;
     const get = (near / SPEED / DAY_SECONDS) * 24 + ACT * 2;
-    for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, (CHOP_PAY[0] + CHOP_PAY[1]) / 2, get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
+    for (const b of shops) if (s.state.heat[s.district(b.lot)] < 70) add('chop', b.lot, s.freeLift(b) ? 200 : ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (s.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1), get + ACT * 2, () => { this.taken.set(car, s.state.day); this.pass(get); s.crime(s.district(b.lot), 7); this.risky(b.lot, s.chopCar(b)); this.greet(b); });
   }
 
   // ---------- growing ----------
@@ -390,6 +405,7 @@ export class Player {
     return this.rooms().find(b => {
       const coming = st.orders.filter(o => o.lot === b.lot).length + st.crates.filter(c => c.furn).length, key = `${b.lot}${kind}`, count = this.s.furnIn(b.lot).length;
       if (coming > 1 || count >= 14 || this.full.get(key) === count) return false;
+      if (kind === 'lift' && !['garage', 'chop'].includes(this.s.kind(b))) return false;
       if (this.space(b.lot, kind)) return true;
       this.full.set(key, count); return false;
     });
@@ -407,6 +423,7 @@ export class Player {
       const k = kinds.sort((a, b) => made(a) / route.build[a]! - made(b) / route.build[b]!)[0], b = st.dirty >= FURN[k].cost + 60 + wages ? this.roomFor(k) : undefined;
       if (b) add('machines', at, 1000, ACT, () => { this.did(s.order(k, b.lot)); });
     }
+    for (const b of this.rooms()) { const c = cooling(s, b.lot); if (c.hot > c.room && st.dirty > 450 && !st.orders.some(q => q.furn === 'cooler') && !st.crates.some(q => q.furn === 'cooler') && this.space(b.lot, 'cooler')) add('machines', at, 950, ACT, () => { this.did(s.order('cooler', b.lot)); }); }
     // One operator and one runner for each busy room.
     for (const b of this.rooms()) {
       const n = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe).length;
@@ -468,7 +485,8 @@ export class Player {
       const p = s.state.people[b.owner], k = s.kind(b);
       if (!p || b.faction > 0 || b.status === 'owned' || k === 'bank' || p.rel < -5) continue;
       const v = ((BIZ[k].income * s.footfall(b) + (route.buys === 'laundry' ? BIZ[k].launder * 0.03 : 0)) / s.buyValue(b)) * (1 + Math.max(0, p.rel) / 40);
-      if (v > top) { top = v; best = b; }
+      const w = route.build.lift && (k === 'garage' || k === 'chop') ? v * 3 : v;
+      if (w > top) { top = w; best = b; }
     }
     return best;
   }

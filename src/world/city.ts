@@ -6,7 +6,7 @@ export const NX = 7, NZ = 7;
 export const ROAD_HALF = 5, SIDEWALK = 3, CURB = 0.15, GROUND_FLOOR = 3.6, FLOOR = 3.2, SHOP_DEPTH = 7;
 
 export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse';
-export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'bank' | 'home';
+export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'home';
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
@@ -101,16 +101,17 @@ export const entryU = (l: Lot) => (hasLobby(l) ? lotFrame(l).w / 2 : 1.4);
 
 const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
-  downtown: [['bar', 3], ['diner', 3], ['print', 2], ['barber', 1], ['corner', 2], ['phones', 2]],
-  oldtown: [['bar', 3], ['diner', 2], ['barber', 2], ['pawn', 2], ['corner', 3], ['laundry', 1], ['video', 2]],
-  projects: [['corner', 4], ['laundry', 2], ['barber', 2], ['pawn', 1], ['diner', 1], ['video', 1], ['phones', 1]],
-  industrial: [['garage', 3], ['garden', 2], ['print', 2], ['bar', 1]],
+  downtown: [['bar', 3], ['diner', 3], ['print', 2], ['barber', 1], ['corner', 2], ['phones', 2], ['jewelry', 2], ['streetwear', 1], ['render', 1]],
+  oldtown: [['bar', 3], ['diner', 2], ['barber', 2], ['pawn', 2], ['corner', 3], ['laundry', 1], ['video', 2], ['streetwear', 2], ['jewelry', 1]],
+  projects: [['corner', 4], ['laundry', 2], ['barber', 2], ['pawn', 1], ['diner', 1], ['video', 1], ['phones', 1], ['streetwear', 1], ['clicks', 1]],
+  industrial: [['garage', 3], ['garden', 2], ['print', 2], ['bar', 1], ['chop', 2], ['miner', 1], ['render', 1], ['clicks', 1]],
   rowhouse: [['corner', 3], ['garden', 2], ['diner', 1], ['laundry', 1], ['barber', 1], ['video', 1]],
 };
 const SUFFIX: Record<BizKind, string[]> = {
   corner: ['Deli', 'Mini Mart', 'Grocery'], garden: ['Garden Supply', 'Hydro & Seed'], print: ['Print & Copy', 'Paper Co'], phones: ['Phones & Pagers', 'Electronics', 'Net Cafe'], video: ['Video Rental', 'Video & Games'],
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
-  pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], home: ['Your place'],
+  pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'],
+  streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'], home: ['Your place'],
 };
 
 export function generateCity(seed: number): City {
@@ -379,8 +380,8 @@ export function generateCity(seed: number): City {
     return dist2(a.x, a.z, hp.x, hp.z) - dist2(c.x, c.z, hp.x, hp.z);
   });
   const forced = new Set<number>();
-  (['bar', 'garden', 'corner', 'diner', 'print', 'laundry', 'pawn', 'garage', 'bank', 'phones'] as BizKind[]).forEach((k, n) => {
-    const l = near.slice(n < 3 ? 0 : 6).find(l2 => !forced.has(l2.id))!;
+  (['bar', 'garden', 'corner', 'diner', 'print', 'laundry', 'pawn', 'garage', 'bank', 'phones', 'chop', 'streetwear', 'clicks', 'miner', 'render', 'jewelry'] as BizKind[]).forEach((k, n) => {
+    const l = near.slice(n < 3 ? 0 : n < 10 ? 6 : 6 + (n - 9) * 5).find(l2 => !forced.has(l2.id))!;
     l.biz = k; forced.add(l.id);
   });
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
