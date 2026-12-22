@@ -17,6 +17,7 @@ import { droneMesh } from './render/drones';
 import { CrateView, RoomView } from './render/furniture';
 import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
+import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
 import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
@@ -27,6 +28,9 @@ import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SAVE = 'justle-save-4', store = { get: () => { try { return localStorage.getItem(SAVE); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(SAVE, v); } catch { /* private mode: play on without saving */ } } };
+/** Choices about the picture, kept apart from the saved game. */
+const options = { shadows: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
+const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
 const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
@@ -36,7 +40,7 @@ class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private crates = new CrateView(material); private hands = new HandsView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
-  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group;
+  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'));
     this.game = new Game(sim, {
@@ -50,15 +54,16 @@ class Session {
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted });
+    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); } });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; };
     this.ghostRoom = new RoomView(this.ghostMat);
+    this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
     this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.ghostRoom.mesh, this.myDrone, this.copDrone, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
-  dispose() { this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  dispose() { this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 
   step(dt: number) {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
@@ -88,7 +93,8 @@ class Session {
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     this.hands.update(dt, s.hand, g.weapon, p, g.body, !!g.driving || d.on || menu !== null);
-    psx.render(this.scene, camera);
+    const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
+    psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
   }
 }

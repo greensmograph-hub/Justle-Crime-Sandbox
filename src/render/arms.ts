@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as data from './handsData';
+import { LIGHT } from './light';
 import { uniforms } from './psx';
 
 const bytes = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
@@ -82,12 +83,12 @@ function skinMaterial(map: THREE.Texture, skin: number) {
     glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSkin: { value: map }, uTint: { value: new THREE.Vector3(s.r / 0.635, s.g / 0.451, s.b / 0.357) } },
     vertexShader: /* glsl */ `out vec2 vUv; out vec3 vN; out vec3 vView;
       void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vView = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uSkin; uniform vec3 uAmbient, uTint; in vec2 vUv; in vec3 vN; in vec3 vView; out vec4 frag;
+    fragmentShader: /* glsl */ `${LIGHT} uniform sampler2D uSkin; uniform vec3 uTint; in vec2 vUv; in vec3 vN; in vec3 vView; out vec4 frag;
       void main() {
         vec3 n = normalize(vN), sun = normalize(vec3(0.42, 0.78, 0.46)), fill = normalize(vec3(-0.5, 0.35, -0.7)), view = normalize(vView);
         float k = dot(n, sun), wrap = max(0.0, k * 0.72 + 0.28); vec3 lit = vec3(0.40 + 0.20 * (0.5 + 0.5 * n.y) + 0.62 * wrap + 0.14 * max(0.0, dot(n, fill)));
         lit += vec3(0.055, 0.008, 0.0) * smoothstep(-0.5, 0.15, k) * smoothstep(0.75, 0.1, k); float gloss = 0.07 * pow(max(0.0, dot(n, normalize(sun + view))), 24.0);
-        frag = vec4((texture(uSkin, vUv).rgb * uTint * lit + gloss) * max(uAmbient, vec3(1.0, 0.93, 0.78) * 0.45), 1.0);
+        frag = vec4((texture(uSkin, vUv).rgb * uTint * lit + gloss) * max(lightAt(cameraPosition, vec3(0.0, 1.0, 0.0), 0.0), vec3(0.3, 0.28, 0.25)), 1.0);
       }`,
   });
 }

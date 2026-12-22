@@ -3,6 +3,8 @@ import { Rng } from '../core/rng';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, NX, NZ, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
+import { frontKind } from '../world/fixtures';
+import { litter } from '../world/litter';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
@@ -10,7 +12,10 @@ import { Colliders } from '../game/physics';
 import { CityBuilder, FACE, flatPaint, upward } from './cityKit';
 import { billboard, landmark, quay } from './landmarks';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
+import { Decals, heap } from './decals';
+import { HAZE, lampMap } from './light';
 import { glowMaterial, uniforms } from './psx';
+import { sky } from './sky';
 import { disc } from './models';
 import { dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
@@ -30,6 +35,7 @@ const NEAR = 40;
 const show = (m: THREE.Mesh, at: Strip, range: [number, number] = [0, Infinity]) => { m.userData.seen = { at, range }; };
 /** Hides the blocks that are lost in the fog, and picks how finely the rest are drawn. */
 export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: number) {
+  (city.userData.decals as Decals | undefined)?.update(eye);
   for (const m of city.children) if (m.userData.seen) { const { at, range } = m.userData.seen as { at: Strip; range: [number, number] }, d = Math.hypot(Math.max(at.x0 - eye.x, 0, eye.x - at.x1), Math.max(at.z0 - eye.z, 0, eye.z - at.z1)); m.visible = d < far && d >= range[0] && d < range[1]; }
 }
 
@@ -86,17 +92,19 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       ground.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line', color: 0xd0d8e8 });
     }
   }
-  const slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT };
+  /** Paving is kept clean downtown and has been left to darken elsewhere. */
+  const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
-  mesh(ground).frustumCulled = false;
+  const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
 
   /** Is there open space beside this building, rather than a neighbour? */
   const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
+  const { marks, heaps } = litter(city);
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   // One mesh per block, so off-screen blocks cost nothing.
   for (const b of city.blocks) {
-    const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind;
+    const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
     if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
     else if (b.kind === 'built' || b.kind === 'dock') m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
     if (b.kind === 'dock') quay(m, city, b);
@@ -112,17 +120,18 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     // The rail viaduct is drawn with the block on its east or south side.
     if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls); }
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
-    show(mesh(m), b);
+    const main = mesh(m); show(main, b); main.userData.shade = true;
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
       for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
-      if (d.triangles) show(mesh(d), b, lite ? [NEAR, Infinity] : [0, NEAR]);
+      if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
+      if (d.triangles) { const small = mesh(d); show(small, b, lite ? [NEAR, Infinity] : [0, NEAR]); small.userData.shade = lite; } // the plain version is enough to cast a shadow
     }
   }
 
-  group.add(signs(city), lampPools(city), train(city, material));
+  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), glows(city, glass), train(city, material));
   return group;
 }
 
@@ -326,10 +335,10 @@ function drawAd(g: CanvasRenderingContext2D, n: number, x: number, y: number, w:
 function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } },
-    vertexShader: /* glsl */ `uniform vec2 uGrid; out vec2 vUv; out float vDist;
-      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vUv = uv; vDist = length(mv.xyz); vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec3 uAmbient; uniform vec3 uFog; uniform float uFogFar; in vec2 vUv; in float vDist; out vec4 frag;
-      void main() { float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(texture(uMap, vUv).rgb * max(uAmbient, vec3(0.88, 0.84, 0.74)), uFog, f * f), 1.0); }`,
+    vertexShader: /* glsl */ `uniform vec2 uGrid; out vec2 vUv; out float vDist; out vec3 vWorld;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vWorld = position; vUv = uv; vDist = length(mv.xyz); vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p; }`,
+    fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec3 uDay; uniform float uFogFar; ${HAZE} in vec2 vUv; in float vDist; in vec3 vWorld; out vec4 frag;
+      void main() { float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(texture(uMap, vUv).rgb * max(uDay, vec3(0.88, 0.84, 0.74)), haze((vWorld - cameraPosition) / vDist), f * f), 1.0); }`,
   });
 }
 
@@ -364,11 +373,19 @@ function signs(city: City): THREE.Mesh {
   return mesh;
 }
 
-function lampPools(city: City): THREE.InstancedMesh {
-  const lamps = city.props.filter(p => p.kind === 'lamp'), geo = new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
-  const m = new THREE.InstancedMesh(geo, glowMaterial(), lamps.length), M = new THREE.Matrix4();
-  lamps.forEach((p, i) => m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 0.04, p.z)));
-  m.frustumCulled = false; m.renderOrder = 2;
+/** Halos round the street lamps, and light from open shops on the pavement in front of them. */
+function glows(city: City, glass: Glass): THREE.InstancedMesh {
+  const lamps = city.props.filter(p => p.kind === 'lamp'), shops = city.lots.filter(l => l.biz && l.biz !== 'home' && !['blank', 'roller'].includes(frontKind(l))), n = lamps.length + shops.length, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const kind = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aKind', kind);
+  const m = new THREE.InstancedMesh(geo, glowMaterial(), n), M = new THREE.Matrix4(), C = new THREE.Color(), spill = new Map<number, [number, number]>();
+  lamps.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 4.95, p.z)); m.setColorAt(i, C.setHex(0xffb860)); });
+  shops.forEach((l, k) => {
+    // One metre deep into the pavement for each of its three, brightest at the glass.
+    const i = lamps.length + k, f = lotFrame(l), [a, b] = shopSpan(l), w = b - a + 0.6, [x, z] = f.at((a + b) / 2, -1.45), hue = l.biz === 'bar' ? 0xff7a50 : l.biz === 'phones' || l.biz === 'video' ? 0x9ac0ff : 0xffdca0;
+    kind.setX(i, 1); spill.set(l.id, [i, hue]); m.setColorAt(i, C.setHex(hue)); m.setMatrixAt(i, M.set(f.rx * w, 0, -f.nx * 2.9, x, 0, 1, 0, CURB + 0.03, f.rz * w, 0, -f.nz * 2.9, z, 0, 0, 0, 1));
+  });
+  glass.onPaper = (lot, shut) => { const s = spill.get(lot); if (s) { m.setColorAt(s[0], C.setHex(shut ? 0 : s[1])); m.instanceColor!.needsUpdate = true; } };
+  m.frustumCulled = false; m.renderOrder = 3;
   return m;
 }
 

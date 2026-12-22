@@ -35,6 +35,8 @@ export class Kit {
   readonly w: number; readonly d: number; people: PersonSpot[] = [];
   /** How brightly the room is lit, 0 to 1. Use it as the glow of every paint. */
   glow = 0.9;
+  /** Ceiling lamps, in lot metres, which the light of the room follows. */
+  lamps: { u: number; v: number; y: number; size: number }[] = [];
   private taken: Rect[] = []; private slant?: Slant;
   /** Once the floor's mesh has this many triangles, what follows is drawn more simply. */
   limit = Infinity;
@@ -47,7 +49,7 @@ export class Kit {
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.taken = this.taken; z.people = this.people; z.glow = this.glow; z.limit = this.limit; return z;
+    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; return z;
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
@@ -131,6 +133,7 @@ export class Kit {
     // In a corner building, a light that would hang past the slanted wall moves in toward the stairs.
     if (this.slant) { const l = this.plan.lot, r = this.room, in0 = this.slant.a > 0 ? 0 : this.w; for (let i = 0; i < 12 && !(within(l, r.u0 + u - w / 2, r.v0 + v + d / 2, WALL) && within(l, r.u0 + u + w / 2, r.v0 + v + d / 2, WALL)); i++) { u += (in0 - u) * 0.15; v *= 0.85; } }
     const { f, room: r } = this, [x, z] = f.at(r.u0 + u - w / 2, r.v0 + v + d / 2);
+    this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + this.ceil - 0.03, size: 0.55 + Math.min(0.6, w * d * 1.2) });
     this.m.quad([x, this.level.y + this.ceil - 0.03, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
   }
   person(u: number, v: number, role: Role, fu = 0, fv = -1, seat?: number) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv, seat }); }

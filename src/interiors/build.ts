@@ -16,14 +16,14 @@ const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMA
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
-export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; triangles: number }
+export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
 /** Triangles a floor may use before its rooms start drawing things more simply. */
 const FULL = 5200, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), c0 = k.u, m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [];
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), c0 = k.u, m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
@@ -84,7 +84,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (baked) { kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, FULL - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; DECOR[r.kind]?.(kit); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
+      const from = m.mark; kit.glow = glow; DECOR[r.kind]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
@@ -96,7 +96,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
-  return { geometry: m.build(), solids, people, triangles: m.triangles };
+  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles };
 
   function corners(r: Rect): Pt[] { return [[r.u0, r.v0], [r.u1, r.v0], [r.u1, r.v1], [r.u0, r.v1]]; }
   /** Directions along the slanted wall and out through it. */
