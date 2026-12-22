@@ -52,7 +52,7 @@ function paint(name: Layer, g: Ctx, rng: Rng) {
     case 'face': fill('#fff'); fill('#e6e0dc', 0, 48, 64, 16); fill('#1c1a1a', 14, 26, 10, 7); fill('#1c1a1a', 40, 26, 10, 7); fill('#fff', 16, 27, 3, 3); fill('#fff', 42, 27, 3, 3); fill('#6b5a55', 12, 20, 14, 3); fill('#6b5a55', 38, 20, 14, 3); fill('#c9b9b2', 28, 30, 8, 12); fill('#7a4a45', 22, 48, 20, 4); break;
     case 'cloth': fill('#f0f0f0'); noise(200, 0.14); fill('rgba(0,0,0,.25)', 31, 0, 2, 64); fill('rgba(0,0,0,.18)', 0, 0, 64, 5); break;
     case 'bed': fill('#6d7f8f'); noise(120, 0.15); fill('#e2ddd0', 4, 2, 56, 16); break;
-    case 'crate': fill('#a47e4e'); for (let y = 0; y < 5; y++) fill('#79592f', 0, y * 13, 64, 2); fill('#8a6738', 0, 0, 6, 64); fill('#8a6738', 58, 0, 6, 64); noise(100, 0.2); break;
+    case 'crate': fill('#cfa877'); for (let y = 0; y < 5; y++) fill('#94713f', 0, y * 13, 64, 2); fill('#b18a55', 0, 0, 6, 64); fill('#b18a55', 58, 0, 6, 64); noise(100, 0.2); break;
     case 'carSide': fill('#f4f4f4'); fill('rgba(0,0,0,.3)', 0, 52, 64, 12); fill('rgba(0,0,0,.35)', 31, 0, 1, 52); fill('#444', 36, 16, 6, 2); break;
     case 'carFront': fill('#f4f4f4'); fill('#2a2a2c', 16, 22, 32, 18); fill('#fff6d0', 3, 22, 11, 11); fill('#fff6d0', 50, 22, 11, 11); fill('#55565a', 0, 48, 64, 10); break;
     case 'carTop': fill('#f4f4f4'); noise(60, 0.1); break;

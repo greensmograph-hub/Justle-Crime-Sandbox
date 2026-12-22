@@ -1,10 +1,10 @@
 import { clamp, dist2 } from '../core/rng';
-import { groundHeight, lotFrame, lotPoint, nearestCornerId, shopDepth, type City } from '../world/city';
+import { blockAt, groundHeight, lotFrame, lotPoint, nearestCornerId, shopDepth, type City } from '../world/city';
 import { FURN, ITEMS, type FurnKind } from '../sim/data';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Doors } from '../render/cityMesh';
 import { CRATE_HALF } from '../render/dynamic';
-import type { Sfx } from '../audio';
+import type { Sfx, Surface } from '../audio';
 import { Colliders } from './physics';
 import { Crowd, type Actor } from './actors';
 import { Traffic, type Car } from './traffic';
@@ -12,7 +12,7 @@ import { Traffic, type Car } from './traffic';
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number }
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number }
 export interface Hooks {
-  sfx(n: Sfx, v?: number): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
+  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void;
   talk(a: Actor): void; rack(f: Furn): void; door(lot: number): void; trunk(): void; tv(): void; fade(text: string): void; save(): void;
 }
 const HEAVY = (k: { n: number } | null) => (k ? 0.82 : 1);
@@ -22,7 +22,7 @@ export class Game {
   readonly city: City; readonly walls = new Colliders(); crowd: Crowd; traffic!: Traffic; doors!: Doors;
   player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0 };
   driving: Car | null = null; lastCar: Car | null = null;
-  weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
+  radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0 };
@@ -55,6 +55,13 @@ export class Game {
       return { lot: l.id, u: (x - ox) * f.rx + (z - oz) * f.rz, v: (x - ox) * f.nx + (z - oz) * f.nz };
     }
     return null;
+  }
+  private surface(): Surface {
+    const p = this.player, r = this.roomAt(p.x, p.z), kind = r && this.city.lots[r.lot].biz;
+    if (r) return !kind || kind === 'home' || kind === 'bar' ? 'wood' : 'tile';
+    const b = blockAt(this.city, p.x, p.z); if (!b) return groundHeight(this.city, p.x, p.z) ? 'concrete' : 'asphalt';
+    const inner = p.x > b.x0 + 2.5 && p.x < b.x1 - 2.5 && p.z > b.z0 + 2.5 && p.z < b.z1 - 2.5;
+    return inner && b.kind === 'park' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
   }
   sheltered() { const r = this.roomAt(this.player.x, this.player.z); return !!r && this.sim.bizAt(r.lot)?.faction === 0; }
   private ahead(d: number) {
@@ -256,8 +263,8 @@ export class Game {
     if (!r.active) {
       if (d < 45 * 45 && r.eta < 1.5) {
         r.active = true; this.hooks.toast('They are here', 'bad');
-        const yaw = Math.random() * 6;
-        for (let i = 0; i < 3 + Math.min(2, Math.floor(this.sim.corners(0) / 10)); i++) { const s = { x: q.x + Math.cos(yaw + i * 0.4) * 24, z: q.z + Math.sin(yaw + i * 0.4) * 24 }; this.walls.resolve(s, 0.4, 0); this.crowd.goon(s.x, s.z, r.gang, r.biz, true); }
+        const from = this.crowd.streetPoint(q.x, q.z, 18), n = 3 + Math.min(2, Math.floor(this.sim.corners(0) / 10));
+        for (let i = 0; i < n; i++) { const s = { x: from.x + (i % 3) * 0.9, z: from.z + Math.floor(i / 3) * 0.9 }; this.walls.resolve(s, 0.4, 0); this.crowd.goon(s.x, s.z, r.gang, r.biz, true); }
       }
       return;
     }
@@ -306,7 +313,7 @@ export class Game {
         this.walls.resolve(p, 0.35, p.y); for (const c of this.traffic.cars) { const d2 = dist2(p.x, p.z, c.x, c.z); if (d2 < 9) this.carPush(c); }
         const floor = this.walls.top(p.x, p.z, p.y, groundHeight(this.city, p.x, p.z)), ground = p.y <= floor + 0.02;
         if (i.jump && ground) p.vy = 5; p.vy -= 15 * dt; p.y += p.vy * dt; if (p.y <= floor) { p.y = floor; p.vy = 0; }
-        if (sp && ground) { p.bob += sp * dt * 1.9; if (p.bob > this.stepAt) { this.stepAt = p.bob + Math.PI; this.sfx('step'); } }
+        if (sp && ground) { p.bob += sp * dt * 1.9; if (p.bob > this.stepAt) { this.stepAt = p.bob + Math.PI; this.hooks.sfx('step', 1, this.surface()); } }
       }
     }
     this.crowd.update(dt); this.traffic.update(dt); this.crateStep(dt); this.lockStep(dt); this.policeDrone(dt); this.raidStep(); this.syncRooms(); this.aimGhost();

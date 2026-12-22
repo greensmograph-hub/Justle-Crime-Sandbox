@@ -46,7 +46,7 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
         vec3 c = t.rgb * vCol * light;
         if (t.a < 0.6) {
           vec2 cell = floor(vUv);
-          float lit = step(0.52, fract(sin(dot(cell, vec2(12.9898, 78.233)) + vCol.g * 91.7) * 43758.5453));
+          float lit = step(0.52, fract(sin(dot(cell, vec2(12.9898, 78.233)) + floor(vCol.g * 24.0 + 0.5) * 3.7) * 43758.5453));
           c = mix(t.rgb * (light + 0.12), vec3(1.0, 0.78, 0.42), lit * uNight);
         }
         float f = clamp(vDist / uFogFar, 0.0, 1.0);
