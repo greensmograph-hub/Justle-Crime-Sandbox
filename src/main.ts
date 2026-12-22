@@ -6,7 +6,7 @@ import { driveCamera } from './game/drive';
 import { Game, type Input } from './game/game';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
-import { buildCity } from './render/cityMesh';
+import { buildCity, cullCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
 import { loadCars } from './render/carModels';
@@ -77,7 +77,7 @@ class Session {
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    for (const m of this.city.children) if (m instanceof THREE.Mesh && m.frustumCulled && m.geometry.boundingSphere) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - eye.x, b.center.z - eye.z) - b.radius < far; }
+    cullCity(this.city, eye, far);
     const bodies: Body[] = g.crowd.list.filter(a => (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110);
     for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
