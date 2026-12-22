@@ -23,6 +23,7 @@ import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
 import { inSlot } from './sim/arms';
+import { builtSoFar } from './sim/upgrades';
 import { ARRESTS, dexterity, me, piece, type Self, type ArrestLevel } from './sim/needs';
 import { Sim, type State } from './sim/sim';
 import { Hud } from './ui/hud';
@@ -94,7 +95,7 @@ class Session {
     for (const a of g.crowd.list) a.indoors = !!a.nest || a.floor !== null || a.kind === 'clerk' || (!!a.visit && !!this.interiors.at(a.x, a.z));
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
-    this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; });
+    this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot));
     this.crates.update(s.crates); this.envelopes.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;

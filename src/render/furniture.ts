@@ -27,14 +27,22 @@ function lying(n: 'hammer' | 'crowbar' | 'flashlight'): Baked {
  * Furniture you buy and place. It stands with its back at z = 0 and its front toward you, w by d from FURN.
  * `growing` is how far the current batch has got, and `done` how many finished batches wait to be collected.
  */
-export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean }) {
+export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean; better?: boolean }) {
   const { w, d, h } = FURN[kind], { growing, done } = state, rnd = steady(kind.length * 977 + kind.charCodeAt(0)), wood = a.tex('grain', 0xc09468, 1), steel = a.tex('steel', 0xa8acb0, 1), dark = a.flat(0x26282c), chrome = a.flat(0xc4c8cc), on = growing > 0, lamp = a.flat(on ? 0x50ff70 : 0x803020, 1), c = w / 2;
   /** Lamps and dials on a panel's face. */
   const panel = (x: number, y: number, z: number, wide = 0.24) => { a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
   /** A hand tool lying on its side. */
   const lay = (n: 'hammer' | 'crowbar' | 'flashlight', x: number, y: number, z: number, turn: number) => a.at(x, y, z, turn).model(lying(n), 0, 0, 0, a.tex('kit'));
   const bench = (y: number, top = wood) => { M.table(a, w, d, y, top, a.tex('steel', 0x5c6268, 1), true); a.box(0.06, 0.2, 0.08, w - 0.06, 0.23, d - 0.08, a.tex('steel', 0x80868c, 1)); };
+  // An improved machine has a frame of new pipes behind it, with a gauge on top.
+  if (state.better) { const p = a.flat(0xd09050), t = h + 0.16; for (const x of [0.05, w - 0.05]) { a.tube(x, 0, 0.03, x, t, 0.03, 0.022, p, 0.022, 6); for (const y of [h * 0.35, h * 0.8]) a.tube(x, y, 0.03, x, y + 0.05, 0.03, 0.032, chrome, 0.032, 6, true); } a.tube(0.05, t, 0.03, w - 0.05, t, 0.03, 0.022, p, 0.022, 6); M.disc(a, c, t + 0.02, 0.05, 0.07, 0, 0.085, a.flat(0xf0ece0), 9); a.tube(c, t + 0.02, 0.09, c + 0.035, t + 0.055, 0.09, 0.006, a.flat(0xc03020), 0.004, 3); }
   switch (kind) {
+    case 'workbench': { // plans, a vice and a hammer on top. What has been brought in lies underneath, and the work takes shape at the back
+      const y = h - 0.05; bench(y, a.tex('grain', 0xb8824e, 1)); a.quad([0.5, y + 0.004, d - 0.06], [1.05, y + 0.004, d - 0.1], [1.0, y + 0.004, 0.22], [0.45, y + 0.004, 0.26], a.flat(0x2f62a8)); for (let i = 0; i < 4; i++) a.quad([0.55, y + 0.007, 0.56 - i * 0.075], [0.93 - (i % 2) * 0.16, y + 0.007, 0.55 - i * 0.075], [0.93 - (i % 2) * 0.16, y + 0.007, 0.54 - i * 0.075], [0.55, y + 0.007, 0.55 - i * 0.075], a.flat(0xd8e8f8));
+      a.block(0.1, y, d - 0.22, 0.32, y + 0.08, d - 0.02, a.flat(0x3a6a8a), undefined, 0.012); a.block(0.12, y + 0.08, d - 0.1, 0.3, y + 0.15, d - 0.05, chrome, undefined, 0.008); a.block(0.12, y + 0.08, d - 0.18, 0.3, y + 0.15, d - 0.13, chrome, undefined, 0.008); a.tube(0.21, y + 0.05, d - 0.02, 0.21, y + 0.05, d + 0.09, 0.014, chrome, 0.014, 6, true); lay('hammer', 1.2, y, 0.38, 0.5);
+      if (done) { for (let i = 0; i < Math.min(done, 3) * 2; i++) a.block(0.12, 0.235 + Math.floor(i / 3) * 0.075, 0.12 + (i % 3) * 0.16, w - 0.12, 0.3 + Math.floor(i / 3) * 0.075, 0.26 + (i % 3) * 0.16, a.tex('grain', i % 2 ? 0xd8b080 : 0xc89c68, 0.6), undefined, 0.006); }
+      if (done > 3) { const n = done - 3, m = a.tex('steel', 0xb0b8c0, 1); a.block(0.4, y, 0.04, 1.5, y + 0.05, 0.16, wood, undefined, 0.006); for (let i = 0; i <= n; i++) a.block(0.42 + i * 0.21, y + 0.05, 0.06, 0.47 + i * 0.21, y + 0.42, 0.14, wood, undefined, 0.006); if (n > 2) a.block(0.4, y + 0.42, 0.04, 1.5, y + 0.47, 0.16, wood, undefined, 0.006); if (n > 3) a.block(0.42, y + 0.07, 0.03, 1.0, y + 0.4, 0.05, m, undefined, 0.004); } break;
+    }
     case 'planter': {
       const plank = a.tex('grain', 0xb08458, 0.9), soil = a.flat(state.dry ? 0x8a6c4a : 0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
       for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, a.tex('grain', 0x906a44, 0.9)); a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
@@ -130,11 +138,11 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
 export class RoomView {
   readonly mesh: THREE.Mesh; private key = '';
   constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; }
-  update(city: City, list: Furn[], stored: (lot: number) => number) {
+  update(city: City, list: Furn[], stored: (lot: number) => number, built: (lot: number) => number = () => 0) {
     // A batch is redrawn in tenths, which is often enough to see a plant grow.
-    const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (FURN[f.kind].stores ? Math.ceil(stored(f.lot) / 7) : f.done);
+    const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'workbench' ? built(f.lot) : FURN[f.kind].stores ? Math.ceil(stored(f.lot) / 7) : f.done);
     const dry = (f: Furn) => f.kind === 'planter' && wetness(f) < CRAFT.thirsty;
-    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)}`).join('|');
+    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)},${!!f.better}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const m = new MeshBuilder();
@@ -142,7 +150,7 @@ export class RoomView {
       const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, { w, d } = FURN[f.kind];
       // Pieces are drawn from their back left corner, and face away from the back of the room until they are turned.
       const at = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); }, [ox, oz] = at(-w / 2, d / 2), [xx, xz] = at(1 - w / 2, d / 2), [zx, zz] = at(-w / 2, d / 2 - 1);
-      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f) });
+      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f), better: f.better });
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
   }

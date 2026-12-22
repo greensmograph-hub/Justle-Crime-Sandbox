@@ -19,9 +19,10 @@ import { refusal } from '../src/sim/features';
 import { around, canPush, cornerCost, dailyTake, frontAt, grit, grow, push, refusalOf, settle, tillOf, waiting } from '../src/sim/fronts';
 import { conductSearch, drawsAgents, payLawyer, stageOf } from '../src/sim/feds';
 import { clickQuote, cooling, renderPower, sellClicks, sellCoins, takeGig } from '../src/sim/online';
+import { blocked, cantHelp, cantImprove, count, deliver, improve, lendHand, siteAt, startUpgrade, takeWaiting } from '../src/sim/upgrades';
 import {
-  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FEDS, FURN, ITEMS, ONLINE, PROTECTION, SMUGGLING,
-  type FurnKind, type Gang, type Item, type Tier,
+  BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CLUB, CLUB_KEYS, CLUB_SIZES, DAY_SECONDS, FEDS, FURN, ITEMS, ONLINE, PROTECTION, MATERIALS, SMUGGLING, UPGRADES,
+  type FurnKind, type Gang, type Item, type Tier, type UpgradeId,
 } from '../src/sim/data';
 import { crewAt, permit } from '../src/sim/rivals';
 
@@ -77,6 +78,8 @@ export interface Route {
   club?: boolean;
   /** Takes bigger jobs, goes to evenings out and supplies hotels. */
   fixer?: boolean;
+  /** Puts a workbench in every place with machines, builds upgrades and collects what shops make on the side. */
+  builds?: boolean;
   /** Most machines to run. */
   machines?: number;
 }
@@ -112,6 +115,7 @@ export const ROUTES: Record<string, Route> = {
   gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
   smuggler: { build: { planter: 1 }, machines: 8, jobs: true, fronts: 3, buys: 'income', smuggle: true },
   club: chain({ still: 2, bottler: 1, planter: 1 }, { club: true }),
+  builder: chain({ planter: 1, dryer: 1 }, { builds: true }),
   fixer: { build: { planter: 1, dryer: 1 }, machines: 6, jobs: true, fronts: 4, buys: 'income', fixer: true },
 };
 /** Production routes, whose machines are what set them apart. */
@@ -363,6 +367,7 @@ export class Player {
     if (route.vans) this.vanMoves(here, add);
     if (route.club) this.clubMoves(wares, add);
     if (route.fixer) this.fixerMoves(here, add);
+    if (route.builds) this.upgradeMoves(here, add);
     if (route.smuggle) this.smuggleMoves(add);
     // A smuggler saves up for the first way in before putting money into anything else.
     const saving = route.smuggle && !st.x.smuggling.open.sea; this.growth(here, wares, saving ? (label, ...m) => { if (!['fronts', 'shops', 'bank', 'launder'].includes(label)) add(label, ...m); } : add);
@@ -649,6 +654,25 @@ export class Player {
       if (!d && want && p.rel >= HOTEL.trust && this.machines().length > 3) add('hotels', h.lot, orderSize(h, want) * ITEMS[want].price, ACT, () => { this.did(signHotel(s, h, want)); });
       if (!d && want && p.rel < HOTEL.trust && p.chatDay !== st.day && st.dirty > 300) add('hotels', h.lot, 120, ACT * 2, () => { this.did(s.chat(p)); this.did(s.gift(p)); });
     }
+  }
+  /** What a builder puts in first. */
+  private readonly plans: UpgradeId[] = ['line', 'filters', 'wiring', 'racks'];
+  private upgradeMoves(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
+    const { s } = this, st = s.state, want: Partial<Record<Item, number>> = {}, spareCash = st.dirty - s.payroll() * 2 - 500;
+    for (const b of this.rooms()) {
+      const w = siteAt(s, b.lot), busy = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe), shop = BIZ[s.kind(b)].income > 0;
+      if (w?.work && count(w.work.need)) {
+        const { need } = w.work, have = keys<Item>(need).filter(k => this.onMe(k) > 0); for (const k of keys<Item>(need)) want[k] = (want[k] ?? 0) + need[k]!;
+        if (have.length) add('building', b.lot, 300 * have.length, ACT * 3 * have.length, () => { for (const k of have) for (let i = 0; i < 6 && w.work && need[k]; i++) { if (s.carrying(k) < 1 && !this.fetch(k)) break; if (!this.did(deliver(s, b.lot))) break; } this.freeHands(); });
+      } else if (w?.work && !cantHelp(s, b.lot)) add('building', b.lot, 60, HANDS, () => { this.pass(HANDS); this.did(lendHand(s, b.lot, SKILL)); });
+      if (w && count(w.waiting)) for (const k of keys<Item>(w.waiting)) if (st.trunk.length < 5 && (this.supplies()[k] || want[k])) add('side goods', b.lot, w.waiting[k]! * ITEMS[k].price, ACT * 2, () => { this.freeHands(); this.did(takeWaiting(s, b.lot, k, this.spot)); this.freeHands(); });
+      if (w?.work || spareCash < 0 || (busy.length < 4 && !shop)) continue;
+      if (!s.has(b.lot, 'workbench')) { if (!st.orders.some(o => o.furn === 'workbench') && !st.crates.some(c => c.furn === 'workbench') && this.space(b.lot, 'workbench')) add('building', this.at, 400, ACT, () => { this.did(s.order('workbench', b.lot)); }); continue; }
+      const next = busy.find(f => !cantImprove(s, f)), id = ([...(busy.length >= 4 ? this.plans : []), ...(shop ? ['refit' as const] : [])]).find(k => !blocked(s, b, k) && UPGRADES[k].cost < spareCash);
+      if (id) add('building', b.lot, 400, ACT, () => { this.did(startUpgrade(s, b, id)); }); else if (next) add('building', b.lot, 300, ACT, () => { this.did(improve(s, next)); });
+    }
+    const lacks = (k: Item) => (want[k] ?? 0) - this.onMe(k);
+    for (const b of here) if (b.faction <= 0 && st.trunk.length < 6) { const got = MATERIALS.filter(k => lacks(k) > 0 && (b.stock[k] ?? 0) >= 1 && BIZ[s.kind(b)].sells.includes(k) && st.dirty > s.shelfPrice(b, k) * 4); if (got.length) add('materials', b.lot, 250 * got.length, ACT * 2 * got.length, () => { for (const k of got) for (let i = 0; i < 2 && lacks(k) > 0; i++) { this.freeHands(); if (!this.did(s.buyGoods(b, k, lacks(k), this.spot))) break; } this.freeHands(); }); }
   }
   private settle(r: Gambler) {
     const { s } = this; if (r.stuck < 0) { this.did(throwOut(s, r)); return; }

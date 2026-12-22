@@ -1,4 +1,5 @@
 import { clamp, type Rng } from '../core/rng';
+import { hiddenGoods, quiet } from './upgrades';
 import { CLUB, CLUB_SIZES, DOOR_PRICES, FURN, ITEMS, ITEM_KEYS, VENUES, type ClubKind, type ClubSize, type DoorPrice, type FurnKind, type Item, type Venue } from './data';
 import { CREW, arrest, learn } from './crew';
 import type { Feature } from './features';
@@ -186,13 +187,13 @@ function dailyClubs(sim: Sim, rng: Rng) {
 }
 /** Whether somebody or something there would see the police coming. */
 export const warned = (sim: Sim, b: Biz) => sim.guards(b).length > 0 || sim.has(b.lot, 'camera') || !!managerOf(sim, b.lot);
-export function searchRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - CLUB.raidHeat) / 160, 0, 0.3) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
+export function searchRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - CLUB.raidHeat) / 160, 0, 0.3) * quiet(sim, lot) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
 function flowClubs(sim: Sim, hours: number) {
   const C = sim.state.x.clubs, r = C.raid; if (!r || (r.eta -= hours) > 0) return;
   C.raid = null; const b = sim.bizAt(r.lot); if (!b || !clubLots(sim).includes(r.lot)) return;
   const h = hallAt(sim, r.lot), d = sim.district(r.lot), G = sim.state.x.gambling; sim.state.heat[d] = Math.max(0, sim.state.heat[d] - 25);
   if (!h.open) { sim.say(`Police searched ${sim.lotName(r.lot)} and found a quiet room.`, 'good'); return; }
-  let n = 0; for (const k of ITEM_KEYS) if (contraband(sim, k)) { n += b.store[k]; b.store[k] = 0; }
+  let n = 0; const safe = hiddenGoods(sim, b); for (const k of ITEM_KEYS) if (contraband(sim, k)) { n += b.store[k] - (safe[k] ?? 0); b.store[k] = safe[k] ?? 0; }
   const lost = loseBank(sim, r.lot), den = G.dens[r.lot]; if (den) { den.shutUntil = sim.now() + 48; den.crowd = 0; for (const g of G.regulars) if (g.den === r.lot) g.here = false; }
   const boss = managerOf(sim, r.lot); if (boss) arrest(sim, boss);
   C.raided = r.lot; h.shutUntil = sim.now() + 48; h.crowd = 0; h.name = Math.max(0, h.name - 15); sim.bump('clubRaids');

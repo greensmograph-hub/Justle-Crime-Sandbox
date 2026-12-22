@@ -13,6 +13,8 @@ import { swatch, type CityMap, type Mark } from './map';
 import type { Action, Panel, Row, View } from './panel';
 import { clubLots } from '../sim/clubs';
 import { openClub } from './clubs';
+import { bookPace } from '../sim/upgrades';
+import { openBench } from './upgrades';
 import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
 import { meet } from '../sim/needs';
@@ -103,7 +105,7 @@ export class Screens {
   private manage(b: Biz): Row[] {
     const { sim } = this.g, s = sim.state, rows: Row[] = [];
     if (b.status === 'front') return [{ p: 'Your front. It holds this corner, pays you, and keeps the envelopes from shops nearby. Buy it outright to launder cash and furnish the room.' }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) }];
-    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder)} a day less 10%.` });
+    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder * bookPace(sim, b.lot))} a day less 10%.` });
     rows.push({ row: [200, 1000, 1e9].map(n => ({ label: n > 1e6 ? 'Launder all it can' : `Launder ${money(n)}`, main: n > 1e6, off: s.dirty < 1 || sim.washRoom(b) < 1, run: () => sim.launder(b, n) })) });
     return rows;
   }
@@ -143,6 +145,7 @@ export class Screens {
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return 'Moved.'; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
+    if (f.kind === 'workbench') return openBench(this.g, this.panel, f.lot);
     if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
     if (FURN[f.kind].game) return openHouse(this.g, this.panel, f.lot);
     const { sim } = this.g, b = sim.bizAt(f.lot)!;

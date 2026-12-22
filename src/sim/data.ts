@@ -4,6 +4,7 @@ import type { UnitKind } from '../world/interior';
 /** All tuning numbers live here. */
 export type Item =
   | 'kit' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' | 'clay' | 'neon' // supplies
+  | 'lumber' | 'bricks' | 'pipes' | 'sheet' // building materials, for upgrades: see upgrades.ts
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'slab' | 'brick' | 'shimmer' | 'sparkle' // Brick and Sparkle, both made up, with what they are made from
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
@@ -25,6 +26,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   knockoffs: it('Knockoff tees', 27, true, 20, true, 0xe05a7a), gold: it('Melted gold', 88, true, 8, true, 0xf0c040), chains: it('Fake chains', 58, true, 12, true, 0xffe080), carparts: it('Car parts', 27, true, 9, false, 0x909aa4),
   whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
   clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Dead neon', 10, false, 12, false, 0x9ad0e8),
+  lumber: it('Lumber', 12, false, 10, false, 0xc89058), bricks: it('Bricks', 8, false, 12, false, 0xb0604a), pipes: it('Pipes', 14, false, 8, false, 0x8fa8b8), sheet: it('Sheet metal', 16, false, 8, false, 0xa8b0bc),
   slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 110, true, 8, false, 0xe8402a), shimmer: it('Shimmer', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle', 58, true, 16, true, 0xff80e8),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
   strongbox: it('Strongbox', 0, true, 1, false, 0x5a6270),
@@ -35,25 +37,27 @@ export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 const UNTRADED: Item[] = ['parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file'];
 /** Goods nobody in the city makes. */
 export const FOREIGN: Item[] = ['whisky', 'cigars', 'watches', 'guns'];
+/** What upgrades are built from. Shops sell them, and some of your own turn them out on the side. */
+export const MATERIALS: Item[] = ['lumber', 'bricks', 'pipes', 'sheet'];
 /** Everything with a street price that moves with local supply and demand. */
 export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
   corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8 }, value: 2600, income: 90, launder: 500 },
-  garden: { label: 'Garden supply', sells: ['kit', 'sugar', 'clay'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
+  garden: { label: 'Garden supply', sells: ['kit', 'sugar', 'clay', 'lumber', 'bricks'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 7, whisky: 10 }, value: 4800, income: 160, launder: 900 },
   diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
   laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10, brick: 6 }, value: 5200, income: 80, launder: 2400 },
   pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5, watches: 5, guns: 3 }, value: 4200, income: 120, launder: 800 },
-  garage: { label: 'Garage', sells: ['clay'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8 }, value: 4600, income: 130, launder: 700 },
+  garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8 }, value: 4600, income: 130, launder: 700 },
   barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, cigars: 8 }, value: 2400, income: 80, launder: 500 },
   phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims', 'neon'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6, shimmer: 12 }, value: 2800, income: 90, launder: 600 },
   streetwear: { label: 'Streetwear shop', sells: ['tees', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6, sparkle: 10 }, value: 3600, income: 130, launder: 800, works: 'press' },
   jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, hot: 4, sheets: 3, watches: 7 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
-  chop: { label: 'Chop shop', sells: [], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4, guns: 2 }, value: 5000, income: 140, launder: 900, works: 'lift' },
+  chop: { label: 'Chop shop', sells: ['sheet', 'pipes'], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4, guns: 2 }, value: 5000, income: 140, launder: 900, works: 'lift' },
   miner: { label: 'Crypto mine', sells: ['shells'], buys: { parts: 10, hot: 3, vapes: 6 }, value: 4400, income: 120, launder: 1000, works: 'rig' },
   clicks: { label: 'Click farm', sells: ['sims', 'cards'], buys: { burners: 12, ids: 6, vapes: 5 }, value: 3800, income: 120, launder: 700, works: 'phonewall' },
   render: { label: 'Render farm', sells: ['discs'], buys: { edibles: 8, vapes: 8, bootlegs: 8 }, value: 5200, income: 150, launder: 900, works: 'node' },
@@ -83,7 +87,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | GameKind | ClubKind;
+export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'server' | 'workbench' | GameKind | ClubKind;
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number } }
 export const FURN: Record<FurnKind, FurnSpec> = {
@@ -120,6 +124,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early and helps hold them off' },
   server: { name: 'Ledger AI', cost: 1400, w: 0.7, d: 0.8, h: 1.7, note: 'Launders spare cash here every day by itself' },
+  workbench: { name: 'Workbench', cost: 90, w: 1.6, d: 0.7, h: 0.95, note: 'Plan and build upgrades for the place it stands in' },
   cardtable: { name: 'Card table', cost: 350, w: 2.1, d: 2.1, h: 0.78, note: 'Seats 4. They play each other and you keep a cut, so the house never loses', game: true },
   slots: { name: 'Slot machine', cost: 420, w: 0.75, d: 1.25, h: 1.7, note: 'Seats 1. Small bets, slow and steady', game: true },
   blackjack: { name: 'Blackjack table', cost: 900, w: 2.2, d: 1.9, h: 0.95, note: 'Seats 4. Good money with some bad nights. Watch for card counters', game: true },
@@ -296,4 +301,52 @@ export const SMUGGLING = {
   /** Kinds asked for each day, dollars' worth of each at city prices, and what they pay. */ exports: { goods: ['weed', 'edibles', 'jars', 'vapes', 'hooch', 'topshelf', 'bootlegs', 'knockoffs', 'carparts', 'ids'] as Item[], kinds: 4, worth: 600, pays: 1.25 },
   /** What the patrol wants, real seconds before it is back, seconds each locker takes, rounds in a box, rounds in the gun, handguns in a case, and heat for each gun. */
   armory: { cost: 500, time: 45, each: 7, rounds: 24, loaded: 12, guns: 5, heat: 6 },
+};
+
+/** Upgrades for a place. Cash and materials go in, then it takes hours of work. See upgrades.ts. */
+export type UpgradeId = 'racks' | 'wiring' | 'line' | 'filters' | 'walls' | 'hidden' | 'doors' | 'refit' | 'office' | 'stock' | 'depot';
+export interface UpgradeSpec { name: string; note: string; cost: number; needs: Partial<Record<Item, number>>; hours: number; /** Only in a real shop, not in a flat or a lock-up. */ shop?: boolean }
+const up = (name: string, note: string, cost: number, hours: number, needs: UpgradeSpec['needs'], shop = false): UpgradeSpec => ({ name, note, cost, hours, needs, shop });
+export const UPGRADES: Record<UpgradeId, UpgradeSpec> = {
+  wiring: up('Heavy wiring', 'Machines here run 10% faster', 700, 12, { pipes: 8, sheet: 4 }),
+  line: up('Production line', 'Every batch here comes out 10% bigger', 600, 12, { lumber: 8, sheet: 6 }),
+  filters: up('Recovery filters', 'Machines here use 10% fewer supplies', 400, 8, { pipes: 10, sheet: 2 }),
+  racks: up('Tall racks', 'Racks and club bars here hold half as much again', 300, 8, { lumber: 12, pipes: 4 }),
+  walls: up('Soundproof walls', 'Police raid clubs and tables here half as often, and machines here add half as much to the federal file', 600, 14, { lumber: 10, bricks: 12 }),
+  hidden: up('Hidden room', 'The 40 most valuable units on the racks are never found, by police, agents or raiders', 800, 16, { bricks: 16, lumber: 8 }),
+  doors: up('Steel shutters', 'Raids by rival gangs fail more often when you are not there', 500, 8, { sheet: 10, pipes: 4 }),
+  refit: up('Shop refit', 'The shop earns 20% more', 900, 14, { lumber: 12, bricks: 6 }, true),
+  office: up('Back office', 'The books here can launder 25% more', 700, 10, { lumber: 10, bricks: 4 }, true),
+  stock: up('Bigger stockroom', 'The shop turns out half as many side goods again', 350, 8, { lumber: 8, pipes: 2 }, true),
+  depot: up('Storage depot', 'Racks here hold three times as much, but no machines, tables or bars, and no other upgrades', 1000, 18, { lumber: 16, bricks: 12 }),
+};
+export const UPGRADE_KEYS = Object.keys(UPGRADES) as UpgradeId[];
+export const BUILD = {
+  /** How many upgrades fit, by the size of the main room in square metres. */ slots: [[0, 2], [35, 3], [70, 4]] as [number, number][],
+  pace: 1.1, more: 0.1, saves: 0.1, racks: 1.5, depot: 3, quiet: 0.5, hides: 40, doors: 0.25, refit: 1.2, office: 1.25, stock: 1.5,
+  /** Somebody on the payroll posted there makes the work go this much faster. */ helped: 1.5,
+  /** Working on it yourself: how often for each job, the most each time takes off, as a share of the whole, and hours in between. */ turns: 3, turn: 0.2, rest: 2,
+  /** An improved machine: how much bigger its batches are, its price as a share of a new one, sheet metal and pipes for each $100 of that price, and hours. */ better: 0.25, share: 0.8, sheet: 0.8, pipes: 0.6, hours: 8,
+  /** Rounds of side goods that wait to be picked up before the shop stops making them. */ waits: 2,
+};
+/** What a shop of the player's own turns out by itself, and every how many days. Each shop has one of its kind's lines, for good. */
+export interface SideLine { goods: Partial<Record<Item, number>>; days: number }
+const side = (days: number, goods: SideLine['goods']): SideLine => ({ days, goods });
+export const SIDE: Partial<Record<BizKind, SideLine[]>> = {
+  corner: [side(3, { snacks: 20 }), side(3, { sugar: 14 }), side(4, { sims: 12 })],
+  garden: [side(3, { lumber: 6 }), side(3, { bricks: 8 }), side(4, { kit: 3 })],
+  print: [side(3, { paper: 3 }), side(3, { cards: 9 }), side(4, { ink: 2 })],
+  bar: [side(3, { sugar: 14 }), side(4, { stones: 14 })],
+  diner: [side(3, { snacks: 18 }), side(3, { sugar: 14 })],
+  laundry: [side(3, { tees: 14 })],
+  pawn: [side(4, { stones: 14 }), side(4, { shells: 14 })],
+  garage: [side(3, { pipes: 5 }), side(3, { sheet: 4 }), side(4, { clay: 11 })],
+  phones: [side(3, { shells: 12 }), side(3, { discs: 34 }), side(4, { neon: 9 })],
+  video: [side(3, { discs: 34 })],
+  streetwear: [side(3, { tees: 14 }), side(4, { paper: 3 })],
+  jewelry: [side(3, { stones: 14 })],
+  chop: [side(3, { sheet: 5 }), side(4, { pipes: 4, sheet: 3 })],
+  miner: [side(4, { shells: 14 }), side(4, { neon: 9 })],
+  clicks: [side(3, { sims: 10 }), side(3, { cards: 9 })],
+  render: [side(3, { discs: 34 })],
 };

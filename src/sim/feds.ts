@@ -3,6 +3,7 @@ import { Rng, clamp } from '../core/rng';
 import { onLot } from '../world/city';
 import { levelAt, placeLevel, planOf } from '../world/interior';
 import { arrest } from './crew';
+import { hiddenGoods, quiet } from './upgrades';
 import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import { loseBank, tablesIn } from './gambling';
@@ -66,7 +67,8 @@ const mine = (sim: Sim) => sim.state.biz.filter(b => b.faction === 0 && b.status
 const cratesIn = (sim: Sim, lot: number) => { const l = sim.city.lots[lot % 1000], n = placeLevel(sim.city, lot); return sim.state.crates.filter(c => c.item && contraband(sim, c.item) && onLot(l, c.x, c.z) && levelAt(c.y) === n); };
 /** What a search of a place would turn up right now. */
 export function evidenceAt(sim: Sim, b: Biz) {
-  const goods = ITEM_KEYS.reduce((n, k) => n + (contraband(sim, k) ? b.store[k] : 0), 0) + cratesIn(sim, b.lot).reduce((n, c) => n + c.n, 0), here = sim.state.furn.filter(f => f.lot === b.lot);
+  const safe = hiddenGoods(sim, b);
+  const goods = ITEM_KEYS.reduce((n, k) => n + (contraband(sim, k) ? b.store[k] - (safe[k] ?? 0) : 0), 0) + cratesIn(sim, b.lot).reduce((n, c) => n + c.n, 0), here = sim.state.furn.filter(f => f.lot === b.lot);
   const inside = here.reduce((n, f) => n + (Object.keys(f.load) as Item[]).reduce((m, k) => m + (contraband(sim, k) ? f.load[k]! : 0), 0), 0);
   return { goods: goods + inside, machines: [...here.filter(f => shady(sim, f.kind)), ...games(sim, b.lot)] };
 }
@@ -76,7 +78,7 @@ export function conductSearch(sim: Sim) {
   const b = sim.bizAt(r.lot); if (!b || b.faction !== 0) return;
   const { goods, machines } = evidenceAt(sim, b), found = goods + machines.length > 0, name = sim.lotName(b.lot); f.searched = { lot: r.lot, found, n: f.searched.n + 1 };
   if (!found) { add(sim, -FEDS.clean); sim.report(`Federal agents searched ${name} and left with nothing`); sim.say(`Agents searched ${name} and found nothing. Their case took a beating`, 'good'); return; }
-  const gone = new Set(cratesIn(sim, b.lot)); s.crates = s.crates.filter(c => !gone.has(c)); for (const k of ITEM_KEYS) if (contraband(sim, k)) b.store[k] = 0;
+  const gone = new Set(cratesIn(sim, b.lot)); s.crates = s.crates.filter(c => !gone.has(c)); const safe = hiddenGoods(sim, b); for (const k of ITEM_KEYS) if (contraband(sim, k)) b.store[k] = safe[k] ?? 0;
   for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (contraband(sim, k)) m.load[k] = 0; if (shady(sim, m.kind)) { m.left = 0; m.done = 0; } }
   const den = s.x.gambling.dens[b.lot]; if (den?.open) { loseBank(sim, b.lot); den.crowd = 0; den.shutUntil = Math.max(den.shutUntil, sim.now() + 48); for (const g of s.x.gambling.regulars) if (g.den === b.lot) g.here = false; }
   const taken = machines.slice(0, 3); s.furn = s.furn.filter(m => !taken.includes(m)); b.wash = 0; b.closedUntil = Math.max(b.closedUntil, sim.now() + 24);
@@ -88,7 +90,7 @@ export function conductSearch(sim: Sim) {
 /** Once a day the file gains what an operation this size cannot hide, and loses what time wears away. */
 function review(sim: Sim) {
   const s = sim.state, f = s.x.feds, rng = new Rng((s.seed ^ Math.imul(s.day + 11, 0x9e3779b1)) >>> 0), places = mine(sim), heat = s.heat.reduce((a, b) => a + b, 0) / s.heat.length;
-  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine + sim.state.furn.filter(m => m.lot === b.lot && m.left > 0 && drawsAgents(m.kind)).length * FEDS.hot + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty - 5000) * FEDS.cash);
+  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine * quiet(sim, b.lot) + sim.state.furn.filter(m => m.lot === b.lot && m.left > 0 && drawsAgents(m.kind)).length * FEDS.hot * quiet(sim, b.lot) + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty - 5000) * FEDS.cash);
   let sum = size - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);
   if (f.watch >= 0) { const b = sim.bizAt(f.watch); if (b?.faction === 0) sum += running(sim, f.watch) ? FEDS.watched : -FEDS.idle; }
   if (f.rat >= 0) sum += FEDS.talks;

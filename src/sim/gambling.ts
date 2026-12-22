@@ -1,3 +1,4 @@
+import { quiet } from './upgrades';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
 import { ASKS, BIZ, CHOP_PAY, CLUB, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
@@ -250,7 +251,7 @@ function join(sim: Sim, rng: Rng, lot: number) {
 }
 
 // ---------- police ----------
-export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (law(sim).gaming || paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
+export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (law(sim).gaming || paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * quiet(sim, lot) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
 function raids(sim: Sim, rng: Rng, lot: number, d: Den) {
   const G = sim.state.x.gambling, b = sim.bizAt(lot)!; if (G.raid || !d.open || d.shutUntil > sim.now() || !Object.keys(d.tonight).length || !rng.chance(raidRisk(sim, lot))) return;
   G.raid = { lot, eta: GAMBLING.warning };

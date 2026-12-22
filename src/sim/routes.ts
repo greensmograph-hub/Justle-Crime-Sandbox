@@ -1,7 +1,7 @@
 import { money } from '../core/money';
 import { clamp, dist2, hashSeed } from '../core/rng';
 import { DOCK_DEPTH, ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type City } from '../world/city';
-import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, PRODUCTS, TIERS, type Gang, type Item } from './data';
+import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, TIERS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { denAt, denLots, putBank, takeBank } from './gambling';
 import { frontAt, payersOf, settle, tillOf } from './fronts';
@@ -325,7 +325,7 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
       // Shops like a delivery that turns up when it should.
       if (b.faction === -1 && b.dealDay !== s.day) { b.dealDay = s.day; sim.feel(s.people[b.owner], TIERS[sim.tierOf(b)].rel, 'Your van came by, as agreed'); }
     } else if (o.do === 'buy' && b.faction <= 0) {
-      let got = 0; for (const k of o.item ? [o.item] : BIZ[sim.kind(b)].sells) {
+      let got = 0; for (const k of o.item ? [o.item] : BIZ[sim.kind(b)].sells.filter(q => !MATERIALS.includes(q))) {
         const each = sim.shelfPrice(b, k), a = Math.floor(Math.min(b.stock[k] ?? 0, roomIn(v), v.cash / each, o.rule === 'upto' ? o.n - (v.cargo[k] ?? 0) : Infinity)); if (a < 1) continue;
         b.stock[k]! -= a; v.cash -= a * each; b.till += a * each * 0.4; v.cargo[k] = (v.cargo[k] ?? 0) + a; got += a;
       }

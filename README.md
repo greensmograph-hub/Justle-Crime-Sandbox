@@ -273,5 +273,14 @@ Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screen
 - **Respect** comes from the `turf` hook. `spreadInfluence` has the shares for homes and shops.
 - Envelopes and wreckage are drawn by `src/render/envelopes.ts`, in two calls.
 
+## Building upgrades and side goods
+After City of Gangsters. Rules are in `src/sim/upgrades.ts`, the workbench and hammering in `src/game/upgrades.ts`, the screens in `src/ui/upgrades.ts`, and every number in `UPGRADES`, `BUILD` and `SIDE` in `src/sim/data.ts`. Checked by `test/upgrades.test.ts`, and the `builder` route in `test/players.ts` lives with it.
+- **Materials** are lumber, bricks, pipes and sheet metal (`MATERIALS`). Garden supply shops, garages and chop shops sell them. Routes that buy everything leave them alone. They are drawn from a dice roll of their own (`OWN_LUCK` in `sim.ts`), so adding one does not change what the rest of a city stocks.
+- **Work:** a workbench plans one job at a time for the place it stands in. Cash is paid at the start, materials come from the player's hands or off the racks, then it takes hours. Crew posted there and hammering it yourself make it quicker. Calling it off gives the materials back.
+- **Upgrades** belong to a place, which has room for two to four by its size (`slots`). To add one, put it in `UPGRADES` and give it an effect: a small function near the top of `upgrades.ts` that `sim.ts` asks, or the `bend` hook. A depot triples the racks and rules out machines and other upgrades.
+- **Improved machines** turn out a quarter more. `skillFor` says which skill it takes. Skills never lock the ordinary machine. `better` travels with a machine when it is boxed up, so anything that moves furniture has to pass it on.
+- **Extra goods** come in whole units. What is left over waits in `part` on the machine, and what filters save waits in `saved`, so nothing is lost to rounding.
+- **Side goods:** a shop the player owns outright makes a line of its own every few days (`SIDE`, picked by `sideOf` from the seed). They go on a rack there while it holds less than two rounds, and otherwise wait for pick up. After two rounds the shop stops until somebody comes.
+
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

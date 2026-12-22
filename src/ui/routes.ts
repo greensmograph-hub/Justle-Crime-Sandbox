@@ -1,7 +1,7 @@
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { carOf } from '../game/routes';
-import { BIZ, FURN, ITEMS, ITEM_KEYS, PRODUCTS, type Item } from '../sim/data';
+import { BIZ, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, type Item } from '../sim/data';
 import { FLEET, ROUTES, addStop, buyVan, doing, draft, editStops, emptyInto, forecourt, giveKeys, haul, keepStolen, load, mendAt, mendCost, mendsFor, newRoute, noSpace, order, ordersAt, parking, pointOf, respray, roomIn, routeOf, running, scrapRoute, sellPrice, sellVan, startRoute, stopName, stopRoute, takeOut, tow, vanOf, way, STOPS, type Do, type Order, type Route, type Rule, type Stop, type Van } from '../sim/routes';
 import { money, type Person } from '../sim/sim';
 import { lotOf, lotPoint, onLot } from '../world/city';
@@ -109,7 +109,7 @@ function openStop(g: Game, panel: Panel, r: Route, s: Stop, picked = 0) {
       if (rules) rows.push({ h: 'How much', tone: 'cash' }, { row: rules.map(([rule, label]) => ({ label, on: o.rule === rule, run: () => { o.rule = rule; if (rule !== 'all' && !o.n) o.n = 20; } })) });
       if (rules && o.rule !== 'all') rows.push({ row: AMOUNTS.map(n => ({ label: String(n), on: o.n === n, run: () => { o.n = n; } })) });
       if (o.do === 'house') rows.push({ h: 'How much', tone: 'cash' }, { row: BANKS.map(n => ({ label: money(n), on: o.n === n, run: () => { o.n = n; } })) }, { p: 'The driver fills it up from the cash in the van, or brings out what is over.' });
-      if (goods.length) rows.push({ h: 'Which goods', tone: 'bank' }, { label: o.do === 'load' ? 'Everything for sale, keeping what the machines need' : o.do === 'sell' ? 'Whatever they want' : 'Everything', on: !o.item, run: () => { o.item = null; } }, ...goods.map((k): Action => ({ icon: k, label: ITEMS[k].name, on: o.item === k, note: o.do === 'sell' && b ? `${money(sim.price(b, k) * ROUTES.share)} each · wants ${b.demand[k] ?? 0}` : o.do === 'buy' && b ? `${money(sim.shelfPrice(b, k))} each · ${b.stock[k] ?? 0} in stock` : b ? `${b.store[k]} here` : undefined, run: () => { o.item = k; } })));
+      if (goods.length) rows.push({ h: 'Which goods', tone: 'bank' }, { label: o.do === 'load' ? 'Everything for sale, keeping what the machines need' : o.do === 'sell' ? 'Whatever they want' : o.do === 'buy' && goods.some(k => MATERIALS.includes(k)) ? 'Everything but building materials' : 'Everything', on: !o.item, run: () => { o.item = null; } }, ...goods.map((k): Action => ({ icon: k, label: ITEMS[k].name, on: o.item === k, note: o.do === 'sell' && b ? `${money(sim.price(b, k) * ROUTES.share)} each · wants ${b.demand[k] ?? 0}` : o.do === 'buy' && b ? `${money(sim.shelfPrice(b, k))} each · ${b.stock[k] ?? 0} in stock` : b ? `${b.store[k]} here` : undefined, run: () => { o.item = k; } })));
       rows.push({ row: [{ label: 'Do it sooner', off: at < 1, run: () => { s.orders.splice(at - 1, 0, ...s.orders.splice(at, 1)); at--; } }, { label: 'Drop this order', tone: 'bad', run: () => { s.orders.splice(at, 1); } }] });
     }
     rows.push({ h: 'Add an order', tone: 'you' }, ...can.map((d): Action => ({ label: LABEL[d], off: s.orders.length >= 6, note: { settle: `Keeps ${money(r.float)} for buying`, wash: b && sim.kind(b) === 'bank' ? 'Up to what the bank takes in a day' : 'Through the books here', repair: 'Only when it needs it', collect: 'Or leave them cash if they are short' }[d as string], run: () => { s.orders.push(order(d, null, 'all', d === 'house' ? 1000 : 0)); at = s.orders.length - 1; } })));

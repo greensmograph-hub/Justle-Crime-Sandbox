@@ -47,6 +47,8 @@ export function finishBatch(f: Furn) {
 }
 /** Extra goods from trimming the plants that are ready, instead of pulling them up. */
 export const trimmed = (f: Furn, score: number) => Math.round(units(f) * f.done * CRAFT.trim * score);
+/** Cash from a machine that makes money, with whatever upgrades added to it. */
+export const cashOf = (f: Furn) => { const r = FURN[f.kind].recipe; return r?.cash ? r.cash * f.done + (f.extra ?? 0) : 0; };
 /** What emptying a machine gives, with any extra from work by hand. */
 export function yieldOf(f: Furn): Partial<Record<Item, number>> {
   const out = { ...FURN[f.kind].recipe?.out }; let extra = f.extra ?? 0;
