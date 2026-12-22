@@ -24,7 +24,7 @@ export interface Spot { x: number; z: number; yaw: number }
 export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
 export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number }
-/** A diagonal street between two corners, crossing one block. Not in `edges` or `adj`. */
+/** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
@@ -41,7 +41,7 @@ export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { 
 export interface City {
   seed: number; districts: District[]; corners: Corner[]; blocks: Block[]; lots: Lot[]; alleys: Strip[];
   parked: Spot[]; props: Prop[]; gangs: string[]; roadX: number[]; roadZ: number[]; home: number;
-  /** Open road edges, as pairs of corner ids. */
+  /** Open road edges, as pairs of corner ids. Avenue edges join corners that differ in both i and j. */
   edges: [number, number][];
   avenues: Avenue[]; rail: Rail; landmarks: Landmark[]; billboards: Billboard[]; wedges: Wedge[]; dock: Dock;
 }
@@ -190,6 +190,8 @@ export function generateCity(seed: number): City {
       : { x0: A.x + ROAD_HALF, x1: B.x - ROAD_HALF, z0: A.z - ROAD_HALF, z1: A.z + ROAD_HALF });
   }
 
+  for (const v of avenues) { corners[v.a].adj.push(v.b); corners[v.b].adj.push(v.a); }
+
   const blocks: Block[] = [], lots: Lot[] = [], props: Prop[] = [], parked: Spot[] = [], billboards: Billboard[] = [], wedges: Wedge[] = [];
   const nearestCorner = (x: number, z: number) => corners.reduce((b, c) => (dist2(x, z, c.x, c.z) < dist2(x, z, b.x, b.z) ? c : b)).id;
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -277,7 +279,7 @@ export function generateCity(seed: number): City {
     }
     const put = (kind: PropKind, t: number, q: number, s = 1, face: Facing = seaward) => { const p = point(t, q); props.push({ kind, ...p, s, face, tint: shape.next() }); };
     const centre = (l0 + l1) / 2, pier = pierAt.includes(k), hoist = k === craneAt;
-    if (hoist) landmarks.push({ kind: 'crane', name: `${wharf} Crane`, ...point(centre + 11, 29), y: CURB, block: b.id });
+    if (hoist) landmarks.push({ kind: 'crane', name: `${wharf} Crane`, ...point(centre + 11, 26.6), y: CURB, block: b.id });
     for (let t = l0 + 4; t < l1 - 3; t += 7.4) for (const q of [21.5, 25]) if (shape.chance(0.62) && !(hoist && Math.abs(t - centre - 11) < 9)) put('container', t, q, shape.chance(0.35) ? 2 : 1);
     for (let t = a + 3; t < c - 1; t += 6) if (!pier || Math.abs(t - centre) > 5) put('bollard', t, DOCK_DEPTH - 0.8);
     for (const t of [l0 + 2, l1 - 2]) put('lamp', t, 31);
@@ -325,7 +327,7 @@ export function generateCity(seed: number): City {
     const kerb = (k: PropKind, room = 0.8) => {
       for (let n = 0; n < 4; n++) {
         const f = shape.int(0, 3) as Facing, u = f < 2 ? shape.range(b.x0 + 5, b.x1 - 5) : shape.range(b.z0 + 5, b.z1 - 5);
-        const [x, z] = [[u, b.z0 + 0.95], [u, b.z1 - 0.95], [b.x0 + 0.95, u], [b.x1 - 0.95, u]][f];
+        const [x, z] = [[u, b.z0 + 0.8], [u, b.z1 - 0.8], [b.x0 + 0.8, u], [b.x1 - 0.8, u]][f];
         if (!mine.some(l => { const d = lotPoint(l, 0); return dist2(d.x, d.z, x, z) < 6.5; }) && drop(k, x, z, room, f)) return;
       }
     };
@@ -371,7 +373,7 @@ export function generateCity(seed: number): City {
   });
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
 
-  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values()],
+  return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs: [names.gang(), names.gang()], roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock };
 }
 
@@ -414,7 +416,7 @@ function fillTips(b: Block, cut: Cut, lots: Lot[], rng: Rng, [f0, f1]: [number, 
 export const PLATFORM = 34;
 /** Where the station's stairs stand on the pavement. */
 export function stationStairs(r: Rail): Strip {
-  const p0 = r.at + ROAD_HALF + 0.15, p1 = p0 + 1.25, q0 = r.station - 5, q1 = r.station + 5;
+  const p0 = r.at + ROAD_HALF + 0.15, p1 = p0 + 1.1, q0 = r.station - 5, q1 = r.station + 5;
   return r.axis === 'z' ? { x0: p0, x1: p1, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: p0, z1: p1 };
 }
 

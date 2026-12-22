@@ -105,6 +105,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   railEnds(ground, city.rail, axisEnds(city));
   for (const [a, b] of city.edges) {
     const A = city.corners[a], B = city.corners[b], v = A.i === B.i, len = v ? B.z - A.z : B.x - A.x;
+    if (!v && A.j !== B.j) continue;
     for (let t = 9; t < len - 9; t += 7) {
       const x = v ? A.x - 0.08 : A.x + t, z = v ? A.z + t : A.z - 0.08, w = v ? 0.16 : 3, d = v ? 3 : 0.16;
       ground.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line' });
@@ -123,11 +124,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   for (const b of city.blocks) {
     const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind;
     if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
-    else m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
+    else if (b.kind === 'built' || b.kind === 'dock') m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
     if (b.kind === 'dock') quay(m, city, b);
     else if (b.kind !== 'built') {
-      const w = b.x1 - b.x0 - 5, d = b.z1 - b.z0 - 5;
-      m.quad([b.x0 + 2.5, CURB + 0.02, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
+      // Pavement goes around the middle, not under it: vertex snapping makes stacked flat surfaces flicker.
+      const w = b.x1 - b.x0 - 5, d = b.z1 - b.z0 - 5, e = 2.5;
+      m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
+      m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
     }
     for (const l of city.lots) if (l.block === b.id) building(m, l, FACADE[kind][l.style], TINTS[kind], walls, rng);
     for (const w of city.wedges) if (w.block === b.id) flatiron(m, w, FACADE[kind][w.style], TINTS[kind], walls);
@@ -280,7 +283,7 @@ function billboard(m: MeshBuilder, a: Billboard, walls: Colliders) {
   const f = framed(m, a.x, a.z, a.face, 0), W = a.w / 2, onRoof = a.y > 5.5 || a.h < 5, foot = onRoof ? a.y - 1.1 : 0;
   f(-W - 0.15, a.y - 0.15, 0.02, W + 0.15, a.y + a.h + 0.15, 0.25, AD_FRAME, AD_FRAME);
   for (const u of [-W * 0.7, W * 0.7]) { const [x0, z0, x1, z1] = f(u - 0.14, foot, 0.25, u + 0.14, a.y + a.h, 0.55, AD_FRAME); if (!onRoof) walls.add(x0, z0, x1, z1, 0, a.y + a.h); }
-  f(-W, a.y - 0.4, -0.9, W, a.y - 0.3, 0, { tex: 'metal', color: 0x6a6c6e }); for (const u of [-W * 0.6, 0, W * 0.6]) f(u - 0.2, a.y - 0.3, -0.9, u + 0.2, a.y - 0.12, -0.6, flatPaint(0xfff0c8, 1));
+  f(-W, a.y - 0.75, -0.9, W, a.y - 0.65, 0, { tex: 'metal', color: 0x6a6c6e }); for (const u of [-W * 0.6, 0, W * 0.6]) f(u - 0.2, a.y - 0.65, -0.9, u + 0.2, a.y - 0.47, -0.6, flatPaint(0xfff0c8, 1));
 }
 
 const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'metal', color: 0x5a7a70, scale: 3 };
