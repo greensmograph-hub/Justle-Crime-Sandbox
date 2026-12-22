@@ -29,7 +29,7 @@ export const fedsScreen: Screen = {
       rows.push({ h: 'Fight back', tone: 'goal' }, { label: f.indicted ? 'Get the warrant thrown out' : 'Pay a lawyer', note: s.day < f.lawyer ? `Before the judge until day ${f.lawyer}` : `${money(f.indicted ? L.trialCost : L.cost)} from the bank · takes ${f.indicted ? L.trialOff : L.off} off the file`, off: s.day < f.lawyer || !stage, run: () => payLawyer(sim) });
       if (s.hand?.item === 'file') { const l = g.city.lots[lotOf(office)], near = onLot(l, g.player.x, g.player.z); rows.push({ label: 'Burn the case file', tone: 'cash', note: near ? 'Not in their own building' : `Takes ${FEDS.file.off} off the file`, off: near, run: () => burnFile(sim) }); }
       else if (office >= 0 && stage) rows.push({ label: `Their field office, ${unitOf(g.city, office)!.name}`, note: fileThere(sim) ? 'Your file is kept there, behind a good lock' : `They are piecing a new file together until day ${f.stolen}`, run: () => mark(office, 'Federal field office') });
-      rows.push({ p: 'Days without a serious crime shrink the file. So do quiet machines, low heat and less cash lying around. Agents do not take bribes.' });
+      rows.push({ p: 'Days without a serious crime shrink the file. So do quiet machines, low heat and less cash lying around. Making and selling Brick and Sparkle grows it faster than any other trade. Agents do not take bribes.' });
       return rows;
     },
   },

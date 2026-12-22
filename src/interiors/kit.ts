@@ -53,7 +53,7 @@ export class Kit {
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
-  get ceil() { return this.level.ceil; }
+  get ceil() { return this.room.high ?? this.level.ceil; }
   /** The floor, or this room's share of it, holds so much already that extras are better left out. */
   get full() { return this.m.triangles > 9800 || this.m.triangles > this.limit + 900; }
   /** Whether this room has used up its share of the floor's detail. */

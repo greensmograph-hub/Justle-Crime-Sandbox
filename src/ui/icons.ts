@@ -1,7 +1,8 @@
 import { ITEMS, type Item } from '../sim/data';
+import type { WeaponId } from '../sim/arms';
 import { FINDS, FIND_KEYS, type Find } from '../sim/street';
 
-export type Icon = Item | Find | 'boxed' | 'fist' | 'bat' | 'pistol' | 'top' | 'shoes' | 'chain' | 'car';
+export type Icon = Item | Find | 'boxed' | 'fist' | WeaponId | 'top' | 'shoes' | 'chain' | 'car';
 /**
  * Inventory pictures on a 16 by 16 grid, painted in shades of the item's own colour. Each one is a list of blocks, painted in order:
  * five hex digits for left, top, width, height and shade (0 black, 4 white).
@@ -21,6 +22,16 @@ const ART: Record<Icon, string> = {
   stones: '44814 35a23 47832 58632 69422 7a222 55231 95231 74224 68114',
   sims: '436b2 a5292 a4112 57553 77151 59511 45313',
   weed: '71294 35223 46223 57223 b5223 a6223 97223 29322 4a322 b9322 9a322 7a252',
+  clay: '46882 55673 64452 4a811 67224 97114 7a224',
+  lumber: '29c32 29c14 25c32 25c14 2dc22 26211 2a211 c6211 5b711',
+  bricks: '26532 86532 2b332 6b532 cb232 26514 86514 6b514 2b314',
+  pipes: '24c33 24c14 28c33 28c14 2cc22 24131 28131 d4131 d8131',
+  sheet: '35a81 44a82 53a83 53a14 65114 87114 a9114',
+  neon: '42182 b2182 42812 72143 59512 3b911 5c411 63224 93224',
+  slab: '26c62 26c23 2bc11 48322 88422',
+  brick: '24c82 24c23 2bc11 64283 a4283 78222',
+  shimmer: '53612 42812 53614 44891 56224 85214 6a224 99214 68114',
+  sparkle: '72293 27c23 45882 58653 77224 33114 c3114 3c114 cb114',
   jars: '52612 42812 53614 44893 45862 5a613 46213 6c211',
   edibles: '34892 25a72 34813 56221 96221 78221 5a211 aa121',
   vapes: '64592 63513 72314 71211 78334 7d311',
@@ -40,6 +51,11 @@ const ART: Record<Icon, string> = {
   j_fake: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222', j_silver: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222', j_gold: '43122 b3122 34133 c4133 47122 b7122 59123 a9123 6b412 6b434 7c222', j_diamond: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6a634 7c424 7b214',
   j_digital: '61432 6c432 45882 56663 68341 89141', j_steel: '61432 6c432 45882 56663 78111 76121', j_goldwatch: '61432 6c432 45883 56664 78111 76121', j_iced: '61432 6c432 45884 56663 78111 76121 45114 c5114 4c114 cc114',
   j_ring: '56662 67440 74222 72224', j_necklace: '33122 c3122 45122 b5122 57222 97222 79222 7b223', j_watch: '61432 6c432 45882 56663 78111 76121',
+  whisky: '71221 72232 55612 46892 48854 59631 4e811 6a210',
+  cigars: '25c92 25c13 38a21 49132 69133 89132 a9133 49111 69111 89111 a9111 3c811',
+  watches: '61412 62413 45863 46842 57624 78120 78310 6d412 6e411',
+  guns: '24c92 24c13 36a30 37622 87112 48221 3aa30 3b622 8b112 4c121',
+  strongbox: '25c82 25c13 37a43 66224 74211 b6111 3d211 bd211',
   parcel: '34a92 34a13 74291 74213 57211 9a313',
   ride: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   cash: '17e72 17e13 77254 33a41 33a13 74233',
@@ -56,9 +72,16 @@ const ART: Record<Icon, string> = {
   chain: '43122 b3122 34132 c4132 47122 b7122 59122 a9122 6b412 6b434 7c222',
   car: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
+  crowbar: 'b1312 d2222 b3222 95232 77232 59232 3b232 1d322 1d113',
+  blade: '1a622 29513 6a122 78324 96324 b4224 d3114 88112',
+  baton: 'c2223 a4223 86222 68222 4a222 2c222 1e121 88321',
+  snub: '35843 35812 47513 b5122 88342 89413 9b241 67221 5a111',
+  shotgun: '05b22 05b13 07b22 07b11 a6432 b8332 ca241 77221',
+  smg: '25a43 25a12 06212 c5321 88242 57342 5a241 47111 89113',
+  rifle: '08b12 07b13 89732 b8332 da222 55513 56321 78111',
   ...(Object.fromEntries(FIND_KEYS.map(k => [k, FINDS[k].art])) as Record<Find, string>),
 };
-const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
+const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, blade: 0xb8c4d0, baton: 0x586478, snub: 0xb0a898, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
   const c = k in ITEMS ? ITEMS[k as Item].color : k in FINDS ? FINDS[k as Find].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;

@@ -5,7 +5,8 @@ import { Sim, type Biz, type Furn, type Person } from '../src/sim/sim';
 import { PLACES, gaming } from '../src/render/gaming';
 import { MeshBuilder } from '../src/render/mesh';
 import { Shape } from '../src/render/shape';
-import { gamblingPlay, spotAt } from '../src/game/gambling';
+import { gamblingPlay } from '../src/game/gambling';
+import { spotAt } from '../src/game/seating';
 import { lotFrame, lotOf } from '../src/world/city';
 import { keptAt } from '../src/sim/cash';
 import { mainRoom, placeY } from '../src/world/interior';
@@ -67,9 +68,9 @@ describe('somebody who owes you', () => {
   });
   it('hands over a business, or leaves town and shuts it', () => {
     let kept = 0, ran = 0;
-    for (let i = 0; i < 30; i++) { const { s, lot } = house(400 + i, ['slots']), r = debtor(s, lot, 'owner', 2000), b: Biz = s.bizAt(s.state.people[r.who].lot)!; expect(ask(s, r, 'shop').ok).toBe(true); expect(r.debt).toBe(0); expect(ask(s, r, 'cash').ok).toBe(false); s.advance(24 * 5);
+    for (let i = 0; i < 90; i++) { const { s, lot } = house(400 + i, ['slots']), r = debtor(s, lot, 'owner', 2000), b: Biz = s.bizAt(s.state.people[r.who].lot)!; expect(ask(s, r, 'shop').ok).toBe(true); expect(r.debt).toBe(0); expect(ask(s, r, 'cash').ok).toBe(false); s.advance(24 * 5);
       if (b.faction === 0) { kept++; expect(b.status).toBe('owned'); expect(r.promise).toBeNull(); } else if (!s.state.x.gambling.regulars.includes(r)) ran++; }
-    expect(kept).toBeGreaterThan(9); expect(ran).toBeGreaterThan(4);
+    expect(kept).toBeGreaterThan(27); expect(ran).toBeGreaterThan(12);
   });
   it('pays in cash, goods, cars and work', () => {
     const done = new Set<string>();

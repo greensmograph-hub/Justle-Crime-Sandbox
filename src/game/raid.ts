@@ -2,6 +2,7 @@
  * A rival gang raid as it happens in the street. They drive over, get out, go for the shop, and whoever is left gets
  * back in and drives off. Whether it was beaten back is settled by the simulation.
  */
+import type { Gang } from '../sim/data';
 import { dist2 } from '../core/rng';
 import { ROAD_HALF, lotOf, lotPoint, type City } from '../world/city';
 import type { Actor } from './actors';
@@ -16,7 +17,7 @@ export const RAID = { /** The player has to be this close for the gang to turn u
 const PAINT = [0, 1, 2];
 
 export interface Convoy {
-  car: Car; gang: 1 | 2; lot: number; crew: Actor[];
+  car: Car; gang: Gang; lot: number; crew: Actor[];
   /** drive: on the way. out: getting out. fight: at work. back: making for the car. gone: driving off. */
   phase: 'drive' | 'out' | 'fight' | 'back' | 'gone';
   t: number; /** How many there are to get out. */ size: number;
@@ -45,7 +46,7 @@ function startFrom(g: Game, to: Spot) {
 }
 
 /** Puts a car load of them on the road to a shop. */
-function setOff(g: Game, gang: 1 | 2, lot: number, size: number): Convoy {
+function setOff(g: Game, gang: Gang, lot: number, size: number): Convoy {
   const to = lotPoint(g.city.lots[lotOf(lot)], -4), path = drivingLine(g.city, startFrom(g, to), to), kind: CarKind = size > 4 ? 'van' : 'sedan';
   const [a, b] = path, yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
   const car = g.traffic.leave(a.x, a.z, yaw, kind); Object.assign(car, { x: a.x, z: a.z, color: PAINT[gang], speed: 6 });

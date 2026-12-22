@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
-import { Fill, Heat, PLANTS, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
-import { CRAFT, canWork, workByHand, type Task } from '../src/sim/craft';
+import { Catch, Fill, Heat, Knead, PLANTS, Pack, Pour, Trim, Tune, newJob, type Job } from '../src/game/craftRules';
+import { CRAFT, canWork, progress, workByHand, type Task } from '../src/sim/craft';
 import type { FurnKind } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
 
@@ -19,15 +19,19 @@ function play(j: Job, limit = 90) {
       if (j.under === s && wait <= 0) { j.press(true); j.press(false); wait = 0.35; }
     } else if (j instanceof Heat) { if (wait <= 0) { j.press(j.heat < j.mark); wait = 0.12; } }
     else if (j instanceof Fill) j.press(j.level[j.at] < j.line[j.at] - (j.lumpy ? 0.03 : 0.05));
+    else if (j instanceof Knead) { const due = j.beats.findIndex((b, i) => j.marks[i] === null && b <= j.time + 0.03); if (due >= 0) { j.press(true); j.press(false); } }
+    else if (j instanceof Pack) { if (wait <= 0) { const q = j.queue[0]; if (JSON.stringify(q.cells) !== JSON.stringify(q.home.cells)) j.hit('KeyW'); else if (j.col !== q.home.x) j.hit(j.col < q.home.x ? 'KeyD' : 'KeyA'); else { j.press(true); j.press(false); } wait = 0.35; } }
+    else if (j instanceof Catch) { const m = j.motes.filter(x => !x.soot && !x.gone && j.time >= x.from).sort((a, b) => b.y - a.y)[0]; j.nudge(m && Math.abs(j.at(m) - j.x) > 0.015 ? Math.sign(j.at(m) - j.x) : 0, 0); }
+    else if (j instanceof Tune && !j.singing && wait <= 0) { j.hit(`Digit${j.tune[j.given] + 1}`); wait = 0.45; }
     j.step(DT);
   }
   return { score: j.score, time: t, done: j.done };
 }
 /** Somebody mashing the button without looking. */
 function mash(j: Job) { let t = 0; for (; !j.done && t < 120; t += DT) { j.press(Math.floor(t * 1.7) % 2 === 0); j.nudge(Math.sin(t * 2) > 0 ? 1 : -1, Math.cos(t * 3) > 0 ? 1 : -1); j.step(DT); } return j.score; }
-const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh'];
+const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh', 'knead', 'pack', 'catch', 'tune'];
 const rand = (seed: number) => { const r = new Rng(seed); return () => r.next(); };
-const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
+const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : t === 'knead' ? new Knead(hand, rand(seed)) : t === 'pack' ? new Pack(hand, rand(seed)) : t === 'catch' ? new Catch(hand, rand(seed)) : t === 'tune' ? new Tune(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
 
 describe('jobs by hand', () => {
   it.each(TASKS)('%s rewards care, ends in good time, and gets harder with unsteady hands', t => {
@@ -80,6 +84,18 @@ describe('batches', () => {
     expect(JSON.stringify(s.snapshot())).not.toContain('"kit"');
     expect(s.state.biz.some(b => b.stock.soil! > 0)).toBe(true);
   });
+  it('runs both invented chains from supplies to the counter', () => {
+    for (const [first, supply, second, extra, out, n] of [['kneader', { clay: 6 }, 'kiln', { paper: 1 }, 'brick', 4], ['trap', { neon: 4 }, 'dome', { stones: 2 }, 'sparkle', 8]] as const) {
+      const { s, f } = machine(first, supply); s.advance(6); expect(f.done).toBe(1); s.collect(f, at);
+      Object.assign(f, { kind: second, left: 0, load: {} }); Object.assign(s.state.bag, extra); expect(s.load(f).ok).toBe(true); s.advance(4.1); s.collect(f, at); expect(s.carrying(out)).toBe(n);
+    }
+  });
+  it('fires faster beside other lit kilns, and catches light best at night', () => {
+    const { s, f } = machine('kiln', { slab: 6, paper: 1 }), alone = progress(s, f, 1); s.state.furn.push({ ...f, id: 901, load: {} }); expect(alone).toBe(1); expect(progress(s, f, 1)).toBeCloseTo(1 + CRAFT.warm);
+    for (let i = 0; i < 6; i++) s.state.furn.push({ ...f, id: 902 + i, load: {} }); expect(progress(s, f, 1)).toBeCloseTo(1 + CRAFT.warmest);
+    f.kind = 'trap'; s.state.hour = 23; expect(progress(s, f, 1)).toBe(CRAFT.night); s.state.hour = 12; expect(progress(s, f, 1)).toBe(CRAFT.day);
+  });
+  it('always deals chunks that fill the mould', () => { for (let i = 1; i < 60; i++) { const j = new Pack(1, rand(i)); expect(j.queue).toHaveLength(6); expect(play(j).score).toBe(1); } });
   it('runs weed through the drying rack', () => {
     const { s, f } = machine('dryer', { weed: 8 }); s.advance(4.1); s.collect(f, at); expect(s.carrying('jars')).toBe(8);
     const bar = s.state.biz.find(b => b.owner >= 0 && s.state.people[b.owner].rel === 20)!; expect(s.sell(bar, 'jars').ok).toBe(true);

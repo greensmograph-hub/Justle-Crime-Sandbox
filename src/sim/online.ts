@@ -1,6 +1,8 @@
 import { clamp, type Rng } from '../core/rng';
 import { BIZ, FURN, ONLINE, TRADE_PACE } from './data';
 import { wiring } from './hardware';
+import { skillPace } from './skills';
+import { betterBy, workPace } from './upgrades';
 import type { Biz, Result, Sim } from './sim';
 
 /** Money made over the wire: mined coin, clicks from phone walls, and contracts for render nodes. Plain functions over the Sim's state. */
@@ -32,7 +34,7 @@ export function runOnline(sim: Sim, hours: number) {
     const { runs } = FURN[f.kind]; if (!runs || (f.kind === 'node' && !busy) || !on!.has(f.id)) continue;
     const b = sim.bizAt(f.lot); if (!b || sim.isClosed(b)) continue;
     if (!pace.has(f.lot)) pace.set(f.lot, cooling(sim, f.lot).pace);
-    const k = pace.get(f.lot)! * (BIZ[sim.kind(b)].works === f.kind ? TRADE_PACE : 1) * (hours / 24);
+    const k = pace.get(f.lot)! * (BIZ[sim.kind(b)].works === f.kind ? TRADE_PACE : 1) * skillPace(sim, f.kind) * workPace(sim, f.lot) * betterBy(sim, f) * (hours / 24);
     bill += runs.power * (hours / 24);
     if (f.kind === 'rig') coins += ONLINE.coinsPerDay * k; else frames += ONLINE.framesPerDay * k;
   }
@@ -118,7 +120,7 @@ export function buryNews(sim: Sim, district: number): Result {
 /** Frames your nodes get through in a day, at full tilt. */
 export function renderPower(sim: Sim) {
   const on = wiring(sim).on;
-  return sim.state.furn.reduce((n, f) => { const b = f.kind === 'node' && on.has(f.id) ? sim.bizAt(f.lot) : undefined; return b && !sim.isClosed(b) ? n + ONLINE.framesPerDay * cooling(sim, f.lot).pace * (BIZ[sim.kind(b)].works === 'node' ? TRADE_PACE : 1) : n; }, 0);
+  return sim.state.furn.reduce((n, f) => { const b = f.kind === 'node' && on.has(f.id) ? sim.bizAt(f.lot) : undefined; return b && !sim.isClosed(b) ? n + ONLINE.framesPerDay * cooling(sim, f.lot).pace * (BIZ[sim.kind(b)].works === 'node' ? TRADE_PACE : 1) * workPace(sim, f.lot) * betterBy(sim, f) : n; }, 0);
 }
 export function takeGig(sim: Sim, id: number): Result {
   const { gigs } = sim.state.online, g = gigs.find(x => x.id === id && !x.taken);

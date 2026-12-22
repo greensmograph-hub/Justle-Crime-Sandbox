@@ -1,10 +1,12 @@
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, PASSAGE, WALL, entryU, shopCentre, shopDepth, shopSpan, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
-import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
+import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
+import { hotelsOf } from '../world/hotels';
 import { litter } from '../world/litter';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
@@ -44,7 +46,7 @@ export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: 
 const GROUND_CUT = 2, ROOF_CUT = 3;
 /** Counter and back-room positions, shared by the renderer, collision and interaction. */
 export function shopLayout(l: Lot) {
-  const f = lotFrame(l), D = shopDepth(l), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; };
+  const f = lotFrame(l), D = shopDepth(l), at = (u: number, v: number) => { const [x, z] = f.at(u, shopFrom(l) + v); return { x, z }; };
   return { clerk: at(shopCentre(l), D - 1.1), counter: at(shopCentre(l), D - 2.6), door: at(shopCentre(l), 0), depth: D };
 }
 
@@ -142,7 +144,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 }
 
-const DECK = 6.6, TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
+const TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
 /** Boxes along the line: q runs with the track, p across it from the centre. */
 function railBox(m: MeshBuilder, r: Rail) {
   return (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, side: Paint, top: Paint = side): Strip => {
@@ -173,6 +175,17 @@ function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Collide
     b(i, DECK - 0.1, q - L, o, DECK + 0.95, q + L, { tex: 'wood', scale: 2 }, { tex: 'paving', scale: 3 }); b(edge, DECK + 0.95, q - L, edge + 0.15, DECK + 2, q + L, STEEL);
     b(i, DECK + 3.9, q - L * 0.7, o, DECK + 4.1, q + L * 0.7, roof); b(i + 1.3, DECK + 3.7, q - L * 0.6, i + 1.5, DECK + 3.9, q + L * 0.6, flatPaint(0xffe8b0, 1));
     for (let k = -2; k <= 2; k++) b(edge, DECK + 0.95, q + k * 5.6 - 0.1, edge + 0.15, DECK + 3.9, q + k * 5.6 + 0.1, STEEL);
+  }
+  // The platform the stairs lead to can be walked on. Nobody gets down onto the track, or over the railing.
+  {
+    const q = r.station, wall = (p0: number, q0: number, p1: number, q1: number, y0: number, y1: number, clear = false) => { const s = r.axis === 'z' ? { x0: r.at + p0, x1: r.at + p1, z0: q0, z1: q1 } : { x0: q0, x1: q1, z0: r.at + p0, z1: r.at + p1 }, k = walls.add(s.x0, s.z0, s.x1, s.z1, y0, y1); if (clear) k.clear = true; }, Y = PLATFORM_Y;
+    wall(PLATFORM_IN, q - L, PLATFORM_OUT, q + L, DECK - 0.1, Y); wall(PLATFORM_IN - 0.1, q - L, PLATFORM_IN, q + L, Y, Y + 3, true); wall(PLATFORM_OUT - 0.15, q - L, PLATFORM_OUT, q + L, Y, Y + 1.05); wall(PLATFORM_OUT - 0.05, q - L, PLATFORM_OUT + 0.05, q + L, Y + 1.05, Y + 3, true);
+    for (const e of [-1, 1]) { const k = q + e * L; wall(PLATFORM_IN, k - 0.06, PLATFORM_OUT, k + 0.06, Y, Y + 3, true); b(PLATFORM_IN, Y, k - 0.06, PLATFORM_OUT, Y + 1.05, k + 0.06, STEEL); }
+    for (const k of [-11.2, -5.6, 0, 5.6, 11.2]) b(PLATFORM_IN + 0.02, Y, q + k - 1.2, PLATFORM_IN + 0.14, Y + 0.012, q + k + 1.2, flatPaint(0xe8c040, 0.7));
+    // The railway police's lockers stand against the railing.
+    const a = q + LOCKERS.q, p1 = PLATFORM_OUT - 0.15, p0 = p1 - LOCKERS.deep, w = LOCKERS.long / 5, T = Y + LOCKERS.tall; wall(p0, a, p1, a + LOCKERS.long, Y, T);
+    b(p0, Y, a, p1, T, a + LOCKERS.long, { tex: 'steel', color: 0x3a5068, scale: 2 }); b(p0 - 0.02, T - 0.28, a + 0.1, p0, T - 0.08, a + LOCKERS.long - 0.1, flatPaint(0xe8e4d8, 0.8));
+    for (let i = 0; i < 5; i++) { b(p0 - 0.025, Y + 0.1, a + i * w + 0.04, p0, T - 0.34, a + (i + 1) * w - 0.04, { tex: 'steel', color: 0x4c6680, scale: 2 }); b(p0 - 0.05, Y + 0.9, a + i * w + 0.1, p0 - 0.02, Y + 1.1, a + i * w + 0.15, flatPaint(0xd0d4d8)); for (const h of [1.3, 1.38, 1.46]) b(p0 - 0.03, Y + h, a + i * w + 0.2, p0 - 0.024, Y + h + 0.03, a + (i + 1) * w - 0.2, flatPaint(0x1c2630)); }
   }
   // Stairs down to the pavement, shut behind a gate.
   const st = stationStairs(r), [p0, p1, a, z] = r.axis === 'z' ? [st.x0 - r.at, st.x1 - r.at, st.z0, st.z1] : [st.z0 - r.at, st.z1 - r.at, st.x0, st.x1], N = 9;
@@ -271,16 +284,20 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   }
 
   // Ground floor front: a street door to the stairs, and either a shop front with its own door or a wall with windows.
-  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow };
+  const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow }, bigDoors = baysIn(l);
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
-  if (l.slant) { // whatever is not a door, a window or a shop is plain wall
-    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(l.biz ? [shopSpan(l)] : []), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
+  { // Whatever is not a door, a window or a shop is plain wall.
+    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(streetShop(l) ? [shopSpan(l)] : []), ...bigDoors.map(b => [b.u - b.w / 2, b.u + b.w / 2]), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
     strip(0, f.w, top, G);
-  } else { strip(0, WALL, 0, G); strip(f.w - WALL, f.w, 0, G); strip(WALL, f.w - WALL, top, G); }
+  }
+  // Big doors have a striped lintel and posts to stop a van from taking the wall with it.
+  for (const b of bigDoors) {
+    const p = b.u - b.w / 2, q = b.u + b.w / 2, stripes: Paint = { tex: 'hazard', scale: 0.6 }; strip(p, q, y + BAY_H, top, stripes, b.w / 0.6);
+    for (const u of [p - 0.2, q]) { const [x0, z0] = f.at(u, -0.12), [x1, z1] = f.at(u + 0.2, 0); m.box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), 1.1, Math.max(z0, z1), stripes, flatPaint(0xc8a020)); }
+  }
   strip(door - 0.6, door + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
-  if (door < 2 && !l.slant) { strip(WALL, door - 0.6, 0, top); strip(door + 0.6, PASSAGE, 0, top); }
-  if (!l.biz) return;
+  if (!streetShop(l)) return;
 
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
   const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
@@ -351,16 +368,16 @@ function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
 
 /** All shop signs and adverts share one canvas and one draw call. */
 function signs(city: City): THREE.Mesh {
-  const shops = city.lots.filter(l => l.biz || l.civic), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
+  const inns = new Set(hotelsOf(city).map(h => h.lot)), shops = city.lots.filter(l => l.biz || l.civic || inns.has(l.id)), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
   cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH + Math.ceil(ADS / COLS) * CW / 2);
   const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   g.textAlign = 'center'; g.textBaseline = 'middle';
   shops.forEach((l, i) => {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
     g.fillStyle = l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
-    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase(), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
-    const [a, b] = shopSpan(l), w = l.slant ? Math.min(b - a, 7) : Math.min(f.w - 0.8, 7), u0 = l.slant ? (a + b - w) / 2 : (f.w - w) / 2, n = pos.length / 3;
-    for (const [u, y] of [[u0, 3.12], [u0 + w, 3.12], [u0 + w, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
+    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
+    const [u0, u1] = signSpan(l), n = pos.length / 3;
+    for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   });
@@ -382,7 +399,7 @@ function signs(city: City): THREE.Mesh {
 
 /** Halos round the street lamps, and light from open shops on the pavement in front of them. */
 function glows(city: City, glass: Glass): THREE.InstancedMesh {
-  const lamps = city.props.filter(p => p.kind === 'lamp'), shops = city.lots.filter(l => l.biz && l.biz !== 'home' && !['blank', 'roller'].includes(frontKind(l))), n = lamps.length + shops.length, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const lamps = city.props.filter(p => p.kind === 'lamp'), shops = city.lots.filter(l => streetShop(l) && l.biz !== 'home' && !['blank', 'roller'].includes(frontKind(l))), n = lamps.length + shops.length, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const kind = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aKind', kind);
   const m = new THREE.InstancedMesh(geo, glowMaterial(), n), M = new THREE.Matrix4(), C = new THREE.Color(), spill = new Map<number, [number, number]>();
   lamps.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 4.95, p.z)); m.setColorAt(i, C.setHex(0xffb860)); });

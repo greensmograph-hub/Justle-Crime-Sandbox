@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import { onLot, type City, type Lot } from '../world/city';
 import { boxLimit, strongboxes, strongroom } from '../world/interior';
 import { HEIST, ITEMS } from './data';
+import { CREW, away as unfit, learn as train } from './crew';
 import type { Feature } from './features';
 import { evidence } from './feds';
 import type { Biz, Person, Result, Sim } from './sim';
@@ -105,7 +106,7 @@ export function buyJammer(sim: Sim): Result {
 export function hire(sim: Sim, who: Hand): Result {
   const s = sim.state, h = s.x.heist, cost = HEIST.hire[who];
   if (h.hired.includes(who)) return no('Already in.'); if (h.live) return no('Too late for that.');
-  if (sim.crew().length <= h.hired.length) return no('You need another crew member for that.');
+  if (sim.crew().filter(p => !unfit(sim, p)).length <= h.hired.length) return no('You need another crew member for that.');
   if (s.dirty < cost) return no(`They want ${money(cost)} up front.`);
   s.dirty -= cost; h.hired.push(who); return ok(who === 'lookout' ? 'They will be on the corner, watching the avenue.' : 'They will bring bigger bags.');
 }
@@ -154,6 +155,8 @@ export function endHeist(sim: Sim, away: boolean): string {
     if (boxes) { const full = sim.now() + HEIST.refill * 24; if (l.branch) h.branches[l.id] = full; else h.full = full; }
   }
   if (gold) h.goldGone[l.id] = sim.now() + HEIST.refill * 24;
+  // The keenest of the crew are the ones who came along.
+  if (took && away) for (const p of sim.crew().filter(q => !unfit(sim, q)).sort((p, q) => q.rel - p.rel).slice(0, h.hired.length)) train(sim, p, CREW.learn.job);
   Object.assign(h, idle());
   if (!took) return '';
   if (boxes) h.marked = sim.now() + HEIST.marked;

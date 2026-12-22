@@ -1,9 +1,13 @@
+import { quiet } from './upgrades';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
-import { ASKS, BIZ, CHOP_PAY, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, TRUST_TO_DEAL, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { ASKS, BIZ, CHOP_PAY, CLUB, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { CREW, arrest, away, learn } from './crew';
 import type { Feature } from './features';
 import { keptAt, loseCash, pocketRoom, stow, takeKept, toFloor } from './cash';
 import { missingReport, rollCrook, troubleHour, type Crook } from './crooks';
+import { law } from './laws';
+import { paidOff } from './precinct';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
 /**
@@ -49,7 +53,7 @@ export const denLots = (sim: Sim) => [...new Set(sim.state.furn.filter(f => isGa
 export function denAt(sim: Sim, lot: number): Den {
   return (sim.state.x.gambling.dens[lot] ??= { bank: 0, float: GAMBLING.startFloat, open: true, credit: true, name: 30, shutUntil: 0, book: 0, last: {}, tonight: {}, crowd: 0, served: 0 });
 }
-export const managerOf = (sim: Sim, lot: number): Person | undefined => sim.state.people.find(p => p.crew === 'manager' && p.post === lot);
+export const managerOf = (sim: Sim, lot: number): Person | undefined => sim.state.people.find(p => p.crew === 'manager' && p.post === lot && !away(sim, p));
 export const knackOf = (p: Person): Knack => (Object.keys(KNACKS) as Knack[])[p.id % 3];
 /** 1 to 3: up a step after one week in charge, and again after three. */
 export const skillOf = (sim: Sim, p: Person) => { const d = sim.state.x.gambling.days[p.id] ?? 0; return d >= 21 ? 3 : d >= 7 ? 2 : 1; };
@@ -72,7 +76,7 @@ export const nameWord = (n: number) => (n < 15 ? 'Nobody trusts it' : n < 40 ? '
 
 const reach = new WeakMap<City, Map<number, number>>();
 /** Storeys of housing and work within walking distance. */
-function around(city: City, lot: number) {
+export function around(city: City, lot: number) {
   let m = reach.get(city); if (!m) reach.set(city, (m = new Map())); let n = m.get(lot);
   if (n === undefined) { const a = lotPoint(city.lots[lotOf(lot)], 0); n = 0; for (const l of city.lots) { const b = lotPoint(l, 0); if (dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2) n += l.floors; } m.set(lot, n); }
   return n;
@@ -86,7 +90,8 @@ export function pull(sim: Sim, lot: number) {
   // Houses close together split the same players.
   const rivals = denLots(sim).filter(l => { const b = lotPoint(sim.city.lots[lotOf(l)], 0); return l !== lot && dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2; }).length;
   const rough = inRoom(sim, lot).filter(r => r.trait === 'rough').length;
-  return Math.max(0, around(sim.city, lot) * GAMBLING.draw * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + denAt(sim, lot).name / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
+  // Some of a club's guests try their luck too.
+  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * sim.bend('nightlife') * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + (s.x.gambling.dens[lot]?.name ?? 30) / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
 }
 
 // ---------- money in and out ----------
@@ -104,7 +109,7 @@ export function takeBank(sim: Sim, lot: number, n: number): Result {
   return ok(n > pocket ? `Took ${cash(n)}. ${cash(n - pocket)} won't fit your pockets and is crated up on the floor.` : `Took ${cash(n)}.`);
 }
 /** Everything in the house is taken, by raiders or by police. */
-export function loseBank(sim: Sim, lot: number) { const d = sim.state.x.gambling.dens[lot]; if (!d) return 0; const n = d.bank; d.bank = 0; d.book = 0; return n; }
+export function loseBank(sim: Sim, lot: number) { const club = sim.state.x.clubs.halls[lot], till = club?.till ?? 0; if (club) club.till = 0; const d = sim.state.x.gambling.dens[lot]; if (!d) return till; const n = d.bank + till; d.bank = 0; d.book = 0; return n; }
 
 /** Whether this is the only table left in a house that still has money in it. */
 export function lastTable(sim: Sim, f: Furn) { return isGame(f.kind) && (sim.state.x.gambling.dens[f.lot]?.bank ?? 0) >= 1 && tablesIn(sim, f.lot).length === 1; }
@@ -217,6 +222,7 @@ function closeUp(sim: Sim, lot: number, d: Den) {
   const bill = played ? running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].upkeep, 0) : 0; d.bank = Math.max(0, d.bank - bill);
   d.last = d.tonight; d.tonight = {}; const m = managerOf(sim, lot); let sent = '';
   if (m) {
+    if (played) learn(sim, m, CREW.learn.night, 'nights');
     sim.state.x.gambling.days[m.id] = (sim.state.x.gambling.days[m.id] ?? 0) + 1;
     // Short of the float, the manager takes from the cash kept here, then from your pockets.
     const lack = Math.floor(Math.min(d.float - d.bank, keptAt(sim, lot) + Math.max(0, sim.state.dirty - 200)));
@@ -252,7 +258,7 @@ function dailyGambling(sim: Sim, rng: Rng) {
 /** Somebody from the neighbourhood starts coming every night. */
 function join(sim: Sim, rng: Rng, lot: number) {
   const G = sim.state.x.gambling, a = lotPoint(sim.city.lots[lotOf(lot)], 0), known = new Set(G.regulars.map(r => r.who));
-  const near = sim.state.people.filter(p => { if (p.crew || known.has(p.id) || G.barred[p.id] || p.rel < -15) return false; const b = lotPoint(sim.city.lots[lotOf(p.lot)], 0), shop = p.job === 'owner' ? sim.bizAt(p.lot) : null; return dist2(a.x, a.z, b.x, b.z) < 160 ** 2 && (!shop || (shop.faction === -1 && shop.status === 'free' && sim.kind(shop) !== 'bank')); });
+  const near = sim.state.people.filter(p => { if (p.crew || p.job === 'gang' || p.job === 'gone' || known.has(p.id) || G.barred[p.id] || p.rel < -15) return false; const b = lotPoint(sim.city.lots[lotOf(p.lot)], 0), shop = p.job === 'owner' ? sim.bizAt(p.lot) : null; return dist2(a.x, a.z, b.x, b.z) < 160 ** 2 && (!shop || (shop.faction === -1 && shop.status === 'free' && sim.kind(shop) !== 'bank')); });
   if (!near.length) return;
   const p = rng.weighted(near.map(q => [q, q.job === 'owner' ? 2 : 1] as [Person, number])); p.met = true;
   G.regulars.push({ who: p.id, den: lot, trait: rng.weighted(TRAIT_ODDS), crook: rollCrook(rng), debt: 0, tier: 0, up: 0, purse: 0, here: false, nights: 0, stuck: -1, leaned: false, promise: null });
@@ -260,7 +266,7 @@ function join(sim: Sim, rng: Rng, lot: number) {
 }
 
 // ---------- police ----------
-export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
+export function raidRisk(sim: Sim, lot: number) { const d = sim.district(lot); if (law(sim).gaming || paidOff(sim, d)) return 0; return clamp((sim.state.heat[d] - GAMBLING.raidHeat) / 160, 0, 0.35) * quiet(sim, lot) * (sim.state.bribedUntil[d] > sim.now() ? 0.25 : 1); }
 function raids(sim: Sim, rng: Rng, lot: number, d: Den) {
   const G = sim.state.x.gambling, b = sim.bizAt(lot)!; if (G.raid || !d.open || d.shutUntil > sim.now() || !Object.keys(d.tonight).length || !rng.chance(raidRisk(sim, lot))) return;
   G.raid = { lot, eta: GAMBLING.warning };
@@ -272,8 +278,8 @@ function flowGambling(sim: Sim, h: number) {
   sim.state.heat[sim.district(r.lot)] = Math.max(0, sim.state.heat[sim.district(r.lot)] - 25);
   if (!d.open) { sim.say(`Police searched ${sim.lotName(r.lot)} and found a quiet room.`, 'good'); return; }
   G.raided = r.lot; const lost = loseBank(sim, r.lot) + loseCash(sim, r.lot), t = tablesIn(sim, r.lot).sort((x, y) => FURN[y.kind].cost - FURN[x.kind].cost)[0];
-  sim.state.furn = sim.state.furn.filter(f => f !== t); d.shutUntil = sim.now() + 48; d.crowd = 0; d.name = Math.max(0, d.name - 15); for (const g of inRoom(sim, r.lot)) g.here = false;
-  sim.bump('denRaids');
+  sim.state.furn = sim.state.furn.filter(f => f !== t); d.shutUntil = sim.now() + 48; d.crowd = 0; const club = sim.state.x.clubs.halls[r.lot]; if (club) { club.shutUntil = d.shutUntil; club.crowd = 0; } d.name = Math.max(0, d.name - 15); for (const g of inRoom(sim, r.lot)) g.here = false;
+  sim.bump('denRaids'); const boss = managerOf(sim, r.lot); if (boss) arrest(sim, boss);
   sim.say(`Police raided ${sim.lotName(r.lot)}. They took ${cash(lost)} and the ${FURN[t.kind].name.toLowerCase()}. Shut for two days.`, 'bad');
 }
 
@@ -301,7 +307,7 @@ export function asksFor(sim: Sim, r: Gambler): Ask[] {
   return out;
 }
 /** The most useful shopkeeper they could put in a word with. */
-function vouch(sim: Sim, p: Person) { return p.links.filter(l => l.good).map(l => sim.state.people[l.id]).filter(q => q.job === 'owner' && !q.crew && q.rel < TRUST_TO_DEAL + 4 && (sim.bizAt(q.lot)?.faction ?? 1) === -1).sort((a, b) => value(sim, b) - value(sim, a))[0]; }
+function vouch(sim: Sim, p: Person) { return p.links.filter(l => l.good).map(l => sim.state.people[l.id]).filter(q => q.job === 'owner' && !q.crew && q.rel < sim.trustFor('deal', q) + 4 && (sim.bizAt(q.lot)?.faction ?? 1) === -1).sort((a, b) => value(sim, b) - value(sim, a))[0]; }
 const value = (sim: Sim, p: Person) => { const b = sim.bizAt(p.lot); return b ? BIZ[sim.kind(b)].value : 0; };
 
 export function ask(sim: Sim, r: Gambler, kind: AskKind): Result {

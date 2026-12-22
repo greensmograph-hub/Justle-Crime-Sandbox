@@ -1,6 +1,6 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
-import type { BizKind } from '../../world/city';
+import { BAY_H, WALL, type BizKind } from '../../world/city';
 import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
@@ -218,8 +218,8 @@ const breakroom: Decorator = k => {
 
 // Warehouses.
 /** Pallet racking: `long` metres of shelves, drawn along the spot's x. */
-const rack = (k: Kit, s: Spot, tiers = 3, load = 0.8, tones = CARD, post = 0x2a5a8a, beam = 0xd87a28) => {
-  const w = s.w, d = s.d, gap = 1.95 / tiers; const a = s.art, up = k.paint('steel', post, 1); s.solid(0, 0, 0, w, 2.05, d); for (const x of [0, w - 0.06]) { for (const z of [0, d - 0.06]) a.box(x, 0, z, x + 0.06, 2.05, z + 0.06, up, up, false); for (let i = 0; i < (a.lite ? 0 : 3); i++) a.tube(x + 0.03, 0.15 + i * 0.62, i % 2 ? 0.03 : d - 0.03, x + 0.03, 0.77 + i * 0.62, i % 2 ? d - 0.03 : 0.03, 0.015, up, 0.015, 4); }
+const rack = (k: Kit, s: Spot, tiers = 3, load = 0.8, tones = CARD, post = 0x2a5a8a, beam = 0xd87a28, high = 2.05) => {
+  const w = s.w, d = s.d, gap = (high - 0.1) / tiers; const a = s.art, up = k.paint('steel', post, 1); s.solid(0, 0, 0, w, high, d); for (const x of [0, w - 0.06]) { for (const z of [0, d - 0.06]) a.box(x, 0, z, x + 0.06, high, z + 0.06, up, up, false); for (let i = 0; i < (a.lite ? 0 : Math.floor((high - 0.1) / 0.62)); i++) a.tube(x + 0.03, 0.15 + i * 0.62, i % 2 ? 0.03 : d - 0.03, x + 0.03, 0.77 + i * 0.62, i % 2 ? d - 0.03 : 0.03, 0.015, up, 0.015, 4); }
   for (let t = 0; t < tiers; t++) { const y = 0.06 + t * gap; { const p = k.paint('steel', t ? beam : STEEL, 1); for (const z of [0, d - 0.05]) a.box(0.06, y - 0.03, z, w - 0.06, y + 0.06, z + 0.05, p, p, true); a.box(0.06, y + 0.03, 0.05, w - 0.06, y + 0.058, d - 0.05, k.paint('steel', 0x9a9ea2, 1), undefined, y > 0.4); } let x = 0.12; while (x < w - 0.5) { const n = Math.min(k.rng.range(0.5, 1.1), w - 0.12 - x); if (n > 0.3 && k.rng.chance(load)) { const h = (gap - 0.12) * k.rng.range(0.45, 1), z = k.rng.range(0.03, 0.09); if (h > 0.34 && k.rng.chance(0.4)) { M.carton(a, x, y + 0.06, z, x + n - 0.06, y + 0.06 + h * 0.5, d - z, k.rng.pick(tones)); M.carton(a, x + 0.03, y + 0.06 + h * 0.5, z + 0.02, x + n - 0.1, y + 0.06 + h, d - z - 0.03, k.rng.pick(tones)); } else M.carton(a, x, y + 0.06, z, x + n - 0.06, y + 0.06 + h, d - z, k.rng.pick(tones)); } x += n; } }
 };
 const pallet = (k: Kit, s: Spot) => {
@@ -256,7 +256,40 @@ const WAREHOUSES: Decorator[] = [
   },
 ];
 const pallet0 = (k: Kit, s: Spot) => s.box(0, 0, 0, s.w, 0.1, s.d, k.paint('hazard', 0xffffff, 0.6), k.flat(0x50545a));
+/** Keeps the floor behind a big door clear, and marks it off so that nobody parks a pallet there. */
+const dock = (k: Kit) => {
+  for (const o of k.level.openings) {
+    const u = o.u - k.room.u0, h = o.w / 2; if (o.h !== BAY_H || k.room.v0 > WALL + 0.1 || u < 0 || u > k.w) continue;
+    const deep = Math.min(3, k.d * 0.35), p = k.paint('hazard', 0xffffff, 0.6); k.claim(u - h - 0.2, 0, u + h + 0.2, deep); for (const x of [u - h - 0.1, u + h]) k.box(x, 0.021, 0.1, x + 0.1, 0.045, deep, p, p);
+    // And a way from there to the door at the back.
+    for (const q of k.level.openings) { const a = q.u - k.room.u0; if (q.type && q.along === 'u' && Math.abs(q.v - k.room.v1) < 0.2 && a > 0 && a < k.w) { k.claim(a - 0.45, deep - 1, a + 0.45, k.d); k.claim(Math.min(a, u), deep - 1, Math.max(a, u), deep); } }
+  }
+};
+/** A lamp on a cord. */
+const hanging = (k: Kit, u: number, v: number, y: number) => { const a = k.shape(); a.tube(u, y + 0.25, v, u, k.ceil, v, 0.012, k.flat(DARK), 0.012, 3); a.lathe(u, v, [[0.32, y], [0.12, y + 0.22], [0, y + 0.26]], k.flat(0x3a5a4a), 8); a.box(u - 0.14, y - 0.02, v - 0.14, u + 0.14, y + 0.03, v + 0.14, k.flat(0xfff0d0, 1)); k.light(u, v, y, 1.25); };
+/** A hall two floors high: steel trusses, lamps on cords, racking up to where only a forklift reaches, and a crane or an office that looks down on it. */
+const hall: Decorator = k => {
+  dock(k); const a = k.shape(), steel = k.flat(0x6a4038), T = k.ceil - 0.06, nu = Math.max(1, Math.round(k.w / 5)), nv = Math.max(1, Math.round(k.d / 5.5));
+  for (let i = 0; i <= Math.max(1, Math.round(k.w / 4)); i++) {
+    const u = 0.1 + ((k.w - 0.34) * i) / Math.max(1, Math.round(k.w / 4)), n = Math.max(3, Math.round(k.d / 2)), s = k.d / n; k.box(u, T - 0.12, 0, u + 0.14, T, k.d, steel); k.box(u, T - 0.72, 0, u + 0.14, T - 0.6, k.d, steel);
+    for (let j = 0; j < n; j++) a.tube(u + 0.07, j % 2 ? T - 0.06 : T - 0.66, j * s, u + 0.07, j % 2 ? T - 0.66 : T - 0.06, (j + 1) * s, 0.03, steel, 0.03, 4);
+  }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) hanging(k, ((i + 0.5) * k.w) / nu, ((j + 0.5) * k.d) / nv, 4.4);
+  // The office above the far end watches the floor through a long window.
+  if (k.level.openings.some(o => !o.type && o.along === 'v' && Math.abs(o.u - k.room.u1) < 0.2)) { const s = k.frame('right', k.d * 0.2, 0, k.d * 0.6, 0.05); s.face(0, 4, s.w, 5.3, 0.02, k.flat(0x3a3e42)); const n = Math.max(2, Math.round(s.w / 1.2)), w = s.w / n; for (let i = 0; i < n; i++) s.face(i * w + 0.05, 4.05, (i + 1) * w - 0.05, 5.25, 0.03, k.flat([0xf4e8b8, 0xe8d8a0][i % 2], 1)); }
+  if (k.bare) return;
+  const tall = (s: Spot) => rack(k, s, 4, 0.75, CARD, 0x2a5a8a, 0xd87a28, 4);
+  if (k.rng.chance(0.55)) { // Aisles of racking.
+    if (k.w > k.d * 0.8) spread(k, 2.6, 0.95, 1.5, 1.9, tall, 4); else spread(k, 0.95, 2.6, 1.9, 1.5, s => tall(part(s, 0, 0, 2.6, 0.95, 1)), 4); if (k.w > 6) forklift(k); bay(k);
+  } else { // An open floor under a crane.
+    const v = k.d * 0.55, y = T - 1.35, p = k.flat(0xe0a820); for (const x of [0, k.w - 0.2]) k.box(x, y - 0.1, 0, x + 0.2, y + 0.1, k.d, steel); k.box(0.1, y + 0.1, v - 0.2, k.w - 0.1, y + 0.55, v + 0.2, p); const c = k.w * k.rng.range(0.3, 0.6); k.box(c - 0.3, y - 0.2, v - 0.3, c + 0.3, y + 0.1, v + 0.3, k.flat(0x3a3e42)); a.tube(c, y - 1.4, v, c, y - 0.2, v, 0.02, k.flat(DARK), 0.02, 4); a.box(c - 0.1, y - 1.65, v - 0.05, c + 0.1, y - 1.4, v + 0.05, p);
+    spread(k, 1, 1.15, 0.9, 1.1, s => { if (k.rng.chance(0.75)) pallet(k, s); }, 9); if (k.w > 6) forklift(k);
+  }
+  for (let i = Math.min(3, Math.round(k.w / 6)); i > 0; i--) { const s = k.against(2.4, 0.9, 3, 1); if (s) tall(s); }
+  bench(k); cabinet(k, 0x7a8a80); mount(k, 0.9, 1.1, 1.8, 'cork'); clock(k);
+};
 const warehouse: Decorator = k => {
+  if (k.room.high) return hall(k); dock(k);
   lamps(k, 3.8, 4.5, 1.2, 0.25, 0xfff0d0); for (let u = 1.6; u < k.w - 0.5; u += 3.8) k.box(u, k.ceil - 0.22, 0, u + 0.14, k.ceil - 0.01, k.d, k.flat(0x6a4038)); k.shape().tube(0, k.ceil - 0.31, k.d * 0.22, k.w, k.ceil - 0.31, k.d * 0.22, 0.05, k.flat(0xa83a2a), 0.05, 8); if (k.bare) return;
   k.rng.pick([...WAREHOUSES, ...WAREHOUSES.slice(0, 4)])(k); if (k.w > 9) { const s = k.against(2.4, 0.8, 2.1, 0.9); if (s) rack(k, s, 3, 0.7); } cabinet(k, 0x7a8a80);
   const e = k.against(0.24, 0.2, 1.3, 0.3); if (e) { M.extinguisher(e.art, 0.12, 0.6, 0.09); e.face(0, 1.3, 0.24, 1.6, 0.02, k.flat(0xc82820)); } mount(k, 0.9, 1.1, 1.8, 'cork'); clock(k);

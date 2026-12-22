@@ -23,11 +23,11 @@ export interface Risks {
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
   { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper'] },
-  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler'] },
+  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
   { risk: 'bad burns', guard: ['duplicator'], machines: ['burner'] },
   { risk: 'bricked phones', guard: ['simcheck'], machines: ['lab'] },
-  { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter'] },
+  { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter', 'trap', 'dome'] },
   { risk: 'tracked cars', guard: ['scanner'], machines: ['lift'] },
   { risk: 'audits', guard: ['books'], machines: ['server'] },
 ];
@@ -51,18 +51,18 @@ export function flawChance(sim: Sim, f: Furn): number {
   switch (f.kind) {
     case 'burner': return duplicated(sim, f) ? 0 : RISK.burn;
     case 'lab': return has(sim, f.lot, 'simcheck') ? RISK.checked : RISK.brick;
-    case 'crucible': case 'setter': return has(sim, f.lot, 'scope') ? RISK.checked : RISK.defect;
+    case 'crucible': case 'setter': case 'dome': return has(sim, f.lot, 'scope') ? RISK.checked : RISK.defect;
     case 'press': return f.flaw ?? inkFlaw(f.load.ink ?? 0);
     default: return 0;
   }
 }
-const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', press: 'came out misprinted' };
+const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', dome: 'shattered', press: 'came out misprinted' };
 
 /** A batch has just finished. Applies whatever went wrong with it, and says so. Nothing means it all went well. */
 export function finishRisk(sim: Sim, f: Furn): string {
   const b = sim.bizAt(f.lot), name = spoken(f.kind), at = sim.lotName(f.lot);
   if (!b) return '';
-  if (f.kind === 'still' || f.kind === 'bottler') {
+  if (hazardOf(f.kind)?.risk === 'fire') {
     const rng = dice(sim, 'fire'), vent = has(sim, f.lot, 'vent');
     if (!rng.chance(RISK.fire * (vent ? RISK.vented : 1))) return '';
     if (has(sim, f.lot, 'extinguisher') && rng.chance(RISK.put_out)) { sim.say(`A small fire at the ${name} at ${at}. The extinguisher put it out.`, 'good'); return ''; }

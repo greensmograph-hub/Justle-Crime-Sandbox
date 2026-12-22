@@ -1,3 +1,4 @@
+import { inSlot } from '../sim/arms';
 import { ENERGY, buyRide, carStyle, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
 import type { Result } from '../sim/sim';
 import type { Play } from './features';
@@ -33,5 +34,5 @@ export const needsPlay: Play = {
     const mine = [g.driving, g.lastCar, g.traffic.bought()].filter(c => c && Math.hypot(c.x - g.player.x, c.z - g.player.z) < SEEN);
     s.car = Math.max(0, ...mine.map(c => carStyle(c!.kind, c!.damage, !!c!.bought)));
   },
-  home(g) { if (g.weapon === 1 && !g.sim.state.weapons.bat || g.weapon === 2 && !g.sim.state.weapons.pistol) g.weapon = 0; },
+  home(g) { if (!inSlot(g.sim, g.weapon)) g.weapon = 0; },
 };

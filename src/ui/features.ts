@@ -1,7 +1,7 @@
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import type { Biz, Person } from '../sim/sim';
-import type { Panel, Row } from './panel';
+import type { Panel, Row, View } from './panel';
 import type { Tone } from './tone';
 import { craftScreen } from './craft';
 import { cashScreen } from './cash';
@@ -9,13 +9,34 @@ import { fedsScreen } from './feds';
 import { gamblingScreen } from './gambling';
 import { heistScreen } from './heist';
 import { needsScreen } from './needs';
+import { politicsScreen } from './politics';
 import { streetScreen } from './street';
+import { personaScreen } from './persona';
+import { missionsScreen } from './missions';
+import { crewScreen } from './crew';
+import { frontsScreen } from './fronts';
+import { rivalsScreen } from './rivals';
+import { clubsScreen } from './clubs';
+import { routesScreen } from './routes';
+import { smugglingScreen } from './smuggling';
+import { schemesScreen } from './schemes';
+import { upgradesScreen } from './upgrades';
+import { storyScreen } from './story';
 import { risksScreen } from './risks';
 
+export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
 export interface Screen {
   /** A tab of its own on the phone. Leave it out, or return null from `show`, when there is nothing to see yet. */
   tab?: { name: string; tone: Tone; show?(g: Game): boolean; rows(g: Game, panel: Panel): Row[] };
+  /** The whole screen for talking to somebody who belongs to this feature. The first to answer gets it. */
+  meet?(g: Game, a: Actor): View | null;
+  /** Rows at the end of one of the phone's own pages. Use these first: the phone has room for only a few more tabs. */
+  page?: Partial<Record<Page, (g: Game, panel: Panel) => Row[]>>;
+  /** Rows on the card of somebody on the payroll. */
+  crew?(g: Game, p: Person, panel: Panel): Row[];
+  /** Rows at the top of what is known about anybody, under their memories. */
+  about?(g: Game, p: Person): Row[];
   /** Rows for talking to somebody in the street or in a building. */
   talk?(g: Game, p: Person, a: Actor): Row[];
   /** Rows for a shop, with its owner. The player's own places come here too. */
@@ -25,4 +46,18 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, cashScreen, risksScreen];
+export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
+  missionsScreen,
+  crewScreen,
+  frontsScreen,
+  rivalsScreen,
+  clubsScreen,
+  routesScreen,
+  smugglingScreen,
+  schemesScreen,
+  upgradesScreen,
+  storyScreen,
+  politicsScreen,
+  cashScreen,
+  risksScreen,
+];

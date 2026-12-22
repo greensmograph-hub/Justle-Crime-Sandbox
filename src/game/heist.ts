@@ -5,6 +5,7 @@ import { HEIST } from '../sim/data';
 import { fieldOffice } from '../sim/feds';
 import { CASHBOX, SAFE, bankBiz, banksOf, begin, boxCount, boxesOf, cashboxCount, cutAlarm, drawerFull, emptyBox, emptyDrawer, endHeist, goldIn, guardDown, hasGuard, heistClock, isFull, jobBank, learn, openStrongroom, ring } from '../sim/heist';
 import { keep } from '../sim/street';
+import { lairAt } from '../sim/rivals';
 import { dexterity } from '../sim/needs';
 import { securityOf } from '../sim/burglary';
 import { money, type Result } from '../sim/sim';
@@ -27,6 +28,7 @@ export function lockGrade(g: Game, d: Door): Grade {
   const k = d.lock!;
   if (k.kind === 'vault') return g.sim.state.x.heist.cased.includes('vault') ? GRADES.good : GRADES.vault;
   if (k.kind === 'unit' && k.place === fieldOffice(g.sim)) return GRADES.vault;
+  if (k.kind === 'unit' && lairAt(g.sim, k.place)) return GRADES.good;
   if (k.kind !== 'unit' && g.city.lots[lotOf(k.place)].biz !== 'bank') {
     // Businesses that keep cameras and alarms fit better locks, and the front gets its night lock after hours.
     const t = securityOf(g.city, k.place), b = g.sim.bizAt(k.place);
@@ -74,14 +76,14 @@ export function rob(g: Game): Result {
   const [lo, hi] = HEIST.drawers, take = Math.round(sim.rng.int(lo, hi) * (l.branch ? HEIST.branch : 1));
   openStrongroom(sim, l); layGold(g, l); sim.state.dirty += take; h.loose += take; sim.bump('earned', take); if (!h.cut) alarm(g, l);
   sim.feel(sim.state.people[b.owner], -40, 'You robbed the bank'); setOn(g, l);
-  const p = g.player; for (const a of g.crowd.list) if (a.mode !== 'down' && a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && a.kind !== 'security' && dist2(a.x, a.z, p.x, p.z) < 196) { a.mode = 'flee'; a.hold = 9; }
+  const p = g.player; for (const a of g.crowd.list) if (a.mode !== 'down' && a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && a.kind !== 'security' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < 196) { a.mode = 'flee'; a.hold = 9; }
   return { ok: true, text: `${money(take)} handed over, and the strongroom downstairs is unlocked. There is more in the drawers behind the counter.` };
 }
 
 // ---------- the guard ----------
 const guardOf = (g: Game, l: Lot) => g.crowd.list.find(a => a.kind === 'security' && a.lot === l.id);
 /** Sets a bank's guard on the player, if there is one and they are still standing. */
-function setOn(g: Game, l: Lot) { const a = guardOf(g, l); if (a && a.mode !== 'down' && a.mode !== 'fight') { a.mode = 'fight'; a.weapon = 'pistol'; a.via = null; a.hold = 1.2; g.hooks.toast('The guard is drawing on you', 'bad'); } }
+function setOn(g: Game, l: Lot) { const a = guardOf(g, l); if (a && a.mode !== 'down' && a.mode !== 'fight') { a.mode = 'fight'; a.arms = 'pistol'; a.via = null; a.hold = 1.2; g.hooks.toast('The guard is drawing on you', 'bad'); } }
 /** How long somebody has had a weapon out in front of a guard. */
 const bared = new WeakMap<Game, number>();
 function guards(g: Game, dt: number) {
@@ -91,7 +93,7 @@ function guards(g: Game, dt: number) {
     const b = bankBiz(sim, l), a = guardOf(g, l); if (!b || sim.isClosed(b)) continue;
     if (!a) {
       if (!hasGuard(sim, l)) continue;
-      const f = lotFrame(l), [x, z] = f.at(f.w - 1.1, 1.5), n = g.crowd.make('security', x, z, null, l.id); n.y = CURB; n.yaw = outwardYaw(l); n.weapon = 'pistol';
+      const f = lotFrame(l), [x, z] = f.at(f.w - 1.1, 1.5), n = g.crowd.make('security', x, z, null, l.id); n.y = CURB; n.yaw = outwardYaw(l); n.arms = 'pistol';
       continue;
     }
     if (a.mode === 'down') { guardDown(sim, l); continue; }

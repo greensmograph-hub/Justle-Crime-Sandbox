@@ -2,8 +2,8 @@
 @font-face { font-family: "Jersey 10"; src: url("./ui/fonts/jersey-10.woff2") format("woff2"); }
 /*
  * Dark glass with bold colours that each mean one thing: green for cash and gains, gold for the bank, red for danger, police and contraband,
- * orange for goals and what you can do next, blue for you and your people, pink and teal for the two rival gangs, purple for online work.
- * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1, .gang2, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
+ * orange for goals and what you can do next, blue for you and your people, pink, teal, lime and tan for the four rival gangs, purple for online work.
+ * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1 to .gang4, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
  * Never rely on hue alone: keep a shape, pattern, sign or word beside it.
  * Near-black glass, thin grey frames, corner brackets around whatever is active, a short bar before each heading.
  * Shared pieces for anything new, such as mini games (#minigame is already a panel): .ui-panel, .ui-title, .ui-hint, .ui-bar, .ui-track, kbd.
@@ -13,7 +13,7 @@
   --ink: #fff; --ink-2: #c4c4c4; --ink-3: #8f8f8f; --on-ink: #0a0a0a;
   --glass: rgb(8 8 8 / .82); --glass-deep: rgb(8 8 8 / .86); --fill: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .26);
   --font: "Jersey 10", "Arial Narrow", Arial, sans-serif;
-  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --net: #a97bff; --tone: #fff;
+  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --gang3: #d6ee4a; --gang4: #d2a070; --net: #a97bff; --tone: #fff;
 }
 * { box-sizing: border-box; }
 .cash { --tone: var(--cash); }
@@ -23,6 +23,8 @@
 .you { --tone: var(--you); }
 .gang1 { --tone: var(--gang1); }
 .gang2 { --tone: var(--gang2); }
+.gang3 { --tone: var(--gang3); }
+.gang4 { --tone: var(--gang4); }
 .net { --tone: var(--net); }
 .plain { --tone: #fff; }
 .worth { color: var(--tone); }
@@ -221,11 +223,19 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--ink-2); }
 #menu #small { display: none; }
 #menu.setting > :is(h1, p, #start) { visibility: hidden; }
-#setup { width: min(580px, 94vw); max-height: 94vh; overflow-y: auto; }
+#setup { width: min(660px, 94vw); max-height: 94vh; overflow-y: auto; }
 #setup fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 #setup legend { padding: 0; margin-bottom: 8px; color: var(--goal); }
 #menu #setup p { margin: 8px 0 0; color: var(--ink-2); }
 #menu #setup #overwrite { padding-left: 9px; border-left: 4px solid var(--bad); }
+#setup .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#pickCity { margin-top: 10px; }
+#setup .chips label { padding: 4px 11px 6px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; }
+#setup .chips label:hover { background: rgb(255 255 255 / .16); }
+#setup .chips label:has(:checked) { background: var(--goal); border-color: var(--goal); color: var(--on-ink); }
+#setup .chips label:has(:focus-visible) { outline: 2px solid var(--ink); }
+#setup .chips input { position: absolute; opacity: 0; pointer-events: none; }
+#setup .chips + p { min-height: 2.5em; }
 #arrests { display: grid; gap: 4px; }
 #arrests label { display: flex; gap: 12px; align-items: center; padding: 7px 10px 8px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; }
 #arrests label:hover { background: rgb(255 255 255 / .16); }
@@ -238,7 +248,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #setup button { padding: 9px 18px 10px; border: 1px solid var(--line); background: var(--fill); cursor: pointer; text-transform: uppercase; }
 #setup button:hover { background: var(--ink); color: var(--on-ink); }
 #reroll { margin-left: 8px; }
-#setup .go { display: flex; justify-content: space-between; margin-top: 16px; }
+#setup .go { position: sticky; bottom: -18px; display: flex; justify-content: space-between; margin: 16px 0 -18px; padding: 10px 0 18px; background: #0c0c0c; }
 #setup #begin { background: var(--goal); border-color: var(--goal); color: var(--on-ink); font-size: 30px; line-height: 1; padding: 6px 30px 9px; }
 #minigame .shaky { margin: 8px 0 0; padding-left: 9px; border-left: 4px solid var(--bad); }
 @media (hover: none) { #menu #small { display: block; } }

@@ -6,7 +6,7 @@ import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import type { CeilingLamp } from '../render/light';
 import { uniforms } from '../render/psx';
-import { GROUND_FLOOR, MARKS, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, type City, type Lot } from '../world/city';
+import { GROUND_FLOOR, MARKS, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
 import { levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
@@ -38,7 +38,7 @@ export class Interiors {
   /** A building nobody is in: solid, apart from the shop behind its windows. */
   private shell(l: Lot): Box[] {
     const { w, d } = lotFrame(l), H = this.high(l), D = shopDepth(l), [a, b] = shopSpan(l), out: Box[] = [], put = (u0: number, v0: number, u1: number, v1: number, y0 = 0) => slice(l, u0, v0, u1, v1, (p, q, r, s) => out.push(this.box(l, p, q, r, s, y0, H)));
-    if (l.biz) { put(0, 0, a, D); put(b, 0, w, D); put(0, D, w, d); put(a, 0, b, D, GROUND_TOP); } else put(0, 0, w, d);
+    if (streetShop(l)) { put(0, 0, a, D); put(b, 0, w, D); put(0, D, w, d); put(a, 0, b, D, GROUND_TOP); } else put(0, 0, w, d);
     return out;
   }
   private high(l: Lot) { return l.mark ? MARKS[l.mark].h : lotHeight(l); }
@@ -66,9 +66,8 @@ export class Interiors {
     for (const l of this.city.lots) {
       const dx = Math.max(l.x0 - p.x, 0, p.x - l.x1), dz = Math.max(l.z0 - p.z, 0, p.z - l.z1), off = Math.max(dx, dz), a = this.active.get(l.id);
       if (a) { if (off > FAR) this.drop(l.id); continue; }
-      const near = l.biz ? SHOP_NEAR : NEAR; if (off > near) continue;
-      const [x, z] = lotFrame(l).at(l.biz ? shopCentre(l) : entryU(l), 0);
-      if (off === 0 || (p.y < 3 && dist2(x, z, p.x, p.z) < near * near)) { this.walls.remove(this.shells.get(l.id)!); this.active.set(l.id, { plan: planOf(this.city, l.id), ring: this.ring(l), floors: new Map() }); }
+      const near = streetShop(l) ? SHOP_NEAR : NEAR; if (off > near) continue;
+      if (off === 0 || (p.y < 3 && [streetShop(l) ? shopCentre(l) : entryU(l), ...baysIn(l).map(b => b.u)].some(u => { const [x, z] = lotFrame(l).at(u, 0); return dist2(x, z, p.x, p.z) < near * near; }))) { this.walls.remove(this.shells.get(l.id)!); this.active.set(l.id, { plan: planOf(this.city, l.id), ring: this.ring(l), floors: new Map() }); }
     }
     let budget = 1, here: Active | null = null;
     for (const a of this.active.values()) {
@@ -81,7 +80,7 @@ export class Interiors {
       if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
     }
     const cut = here ?? this.nearest(p); this.capStairs(cut);
-    this.lit = cut && { lot: cut.plan.lot, inside: cut === here, high: this.high(cut.plan.lot), tall: Math.max(...cut.plan.levels.map(v => v.ceil)), lamps: [...cut.floors.values()].flatMap(f => f.lamps) };
+    this.lit = cut && { lot: cut.plan.lot, inside: cut === here, high: this.high(cut.plan.lot), tall: Math.max(...cut.plan.levels.flatMap(v => [v.ceil, ...v.rooms.map(r => r.high ?? 0)])), lamps: [...cut.floors.values()].flatMap(f => f.lamps) };
     if (cut) {
       const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
       if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
@@ -110,7 +109,7 @@ export class Interiors {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p)), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
-    const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), doors = level.openings.filter(o => o.type && o.type !== 'street');
+    const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && !(o.along === 'u' && o.v < WALL));
     for (const o of doors) this.doors.add(l.id, o, level.y);
     a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), triangles: b.triangles, mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);

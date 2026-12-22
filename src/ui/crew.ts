@@ -1,37 +1,58 @@
-import { beat } from '../game/crew';
 import type { Game } from '../game/game';
-import { chainText, giveChain, isMachine, isRack, jobOf, looksAfter, onDuty, racksOf, roomForCrew, toggleStation } from '../sim/crew';
-import { CREW, FURN } from '../sim/data';
-import type { Biz, Person, Sim } from '../sim/sim';
+import { CREW, POSTS, POST_KEYS, SKILLS, SKILL_KEYS, bail, bailCost, callDoctor, doctorCost, hoursToFit, memberOf, missing, nextLevel, plight, promote, supportFamily, teach } from '../sim/crew';
+import { money, type Person, type Sim } from '../sim/sim';
+import type { Screen } from './features';
 import type { Row } from './panel';
 
-/** How full a place is, in words. */
-export function crewThere(sim: Sim, b: Biz) {
-  const n = onDuty(sim, b.lot).length, room = roomForCrew(sim, b);
-  return `${n} of ${room} crew${n > room ? ', draws agents' : ''}`;
+/** "Level 3" or "Enforcer, level 7". */
+export const title = (sim: Sim, p: Person) => { const m = memberOf(sim, p); return m.captain ? `${POSTS[m.captain].label}, level ${m.level}` : `Level ${m.level}`; };
+/** What to say about somebody in a list: trouble first, then anything waiting for the player. */
+export function standing(sim: Sim, p: Person): string {
+  const m = memberOf(sim, p), bad = plight(sim, p); if (bad) return bad;
+  return `${title(sim, p)}, ${p.crew} at ${sim.lotName(p.post)}${m.points ? ' · ready to learn' : m.level >= CREW.captain && !m.captain ? ' · could be a captain' : ''}`;
 }
-export function crowdNote(sim: Sim, lot: number) {
-  const b = sim.bizAt(lot); return b && onDuty(sim, lot).length > roomForCrew(sim, b) ? ' That is more people than this place can hide, and the agents will notice.' : '';
-}
-/** On a worker's card: the line of machines, or the single machines and racks, that are theirs. */
-export function workRows(g: Game, p: Person): Row[] {
-  const { sim } = g; if (p.crew !== 'operator' && p.crew !== 'runner' && p.crew !== 'manager') return [];
-  const here = sim.state.furn.filter(f => f.lot === p.post), counts: Record<string, number> = {};
-  const stations = here.filter(f => isRack(f) || (p.crew === 'operator' && isMachine(f))).map(f => {
-    const n = here.filter(o => o.kind === f.kind).length, i = (counts[f.kind] = (counts[f.kind] ?? 0) + 1);
-    return { f, name: n > 1 ? `${FURN[f.kind].name} ${i}` : FURN[f.kind].name };
-  });
-  const rows: Row[] = [];
-  if (p.crew === 'operator') {
-    const j = jobOf(sim, p), chains = CREW.chains.filter(c => c.id === j?.chain || c.makes.every(k => here.some(f => f.kind === k)));
-    rows.push({ h: 'Works on', n: beat(g, p).work.length }, { label: 'Every machine here', on: !j, run: () => { giveChain(sim, p, null); return `${p.first} looks after everything.`; } },
-      ...chains.map(c => ({ label: c.name, note: chainText(c.makes), on: j?.chain === c.id, run: () => { giveChain(sim, p, c.id); return `${p.first} runs the line.`; } })));
-  }
-  if (stations.length) {
-    const racks = racksOf(sim, p), j = jobOf(sim, p), picked = (id: number) => !!j?.at?.includes(id);
-    rows.push({ h: p.crew === 'operator' ? 'Or pick machines and racks' : 'Works from' },
-      ...stations.map(({ f, name }) => ({ label: name, on: isRack(f) ? picked(f.id) : !!j && looksAfter(sim, p, f), note: isRack(f) ? (racks.includes(f) ? 'fetches and stores here' : '') : f.done ? 'ready to empty' : f.left > 0 ? `running, ${Math.ceil(f.left)}h left` : 'standing idle', run: () => { toggleStation(sim, p, f.id); return 'Changed.'; } })));
-    if (here.some(isRack)) rows.push({ p: 'Racks in one place share their stock. Picking one decides where they stand.' });
+
+/** Trouble they are in, and the ways out of it. Goes at the top of the card. */
+export function troubleRows(g: Game, p: Person): Row[] {
+  const { sim } = g, m = memberOf(sim, p), rows: Row[] = [];
+  if (m.jail) rows.push({ h: 'In jail', tone: 'bad', n: `${Math.max(1, Math.ceil(m.jail - sim.now()))}h` }, { p: 'No work until they are out, on half pay. Left inside, they will hold it against you, and might talk.' },
+    { label: 'Pay the bail', main: true, note: `${money(bailCost(sim, p))} in cash`, off: sim.state.dirty < bailCost(sim, p), run: () => bail(sim, p) });
+  else if (m.health < 100) {
+    const cost = doctorCost(sim, p); rows.push({ h: 'Health', tone: 'bad', n: `${Math.round(m.health)} / 100` }, { p: m.health < CREW.fit ? `Too badly hurt to work, on half pay. Back on their feet in about ${hoursToFit(m)} hours.` : 'Hurt, but working. Another beating could kill them.' },
+      m.doctor ? { p: 'A doctor is looking after them.' } : { label: 'Send a doctor', note: `${money(cost)} · heals four times as fast`, off: sim.state.dirty < cost, run: () => callDoctor(sim, p) });
   }
   return rows;
 }
+/** What they have learned, what comes next, and the posts they could take. */
+function growthRows(g: Game, p: Person): Row[] {
+  const { sim } = g, m = memberOf(sim, p), top = m.level >= CREW.top, rows: Row[] = [{ h: 'Skills', tone: 'you', n: `level ${m.level}` }];
+  rows.push({ p: top ? 'There is nothing left to teach them.' : `${Math.floor(m.xp)} of ${nextLevel(m.level)} experience to level ${m.level + 1}. They learn by working.` });
+  if (m.points) rows.push({ p: `${m.points} ${m.points === 1 ? 'skill' : 'skills'} to choose. Steps in the same one add up.` });
+  for (const k of SKILL_KEYS) {
+    const n = m.skills[k] ?? 0, label = `${SKILLS[k].label} ${n} / ${CREW.steps}`;
+    if (m.points && n < CREW.steps) rows.push({ label, note: SKILLS[k].note, run: () => teach(sim, p, k) }); else if (n) rows.push({ p: `${label}. ${SKILLS[k].note}.` });
+  }
+  if (m.captain) return [...rows, { h: 'Captain', tone: 'goal', n: POSTS[m.captain].label }, { p: `${POSTS[m.captain].note}. It stops while they are hurt or in jail. Your payroll has room for one more.` }];
+  rows.push({ h: 'Captain', tone: 'goal' });
+  if (m.level < CREW.captain) return [...rows, { p: `At level ${CREW.captain} they can run part of your outfit. Which part depends on the work they have done for you.` }];
+  rows.push({ p: `One captain for each post, and it is for good. Captains want ${Math.round(CREW.rank * 100)}% more pay.` });
+  for (const k of POST_KEYS) {
+    const lack = missing(sim, p, k), other = sim.crew().find(q => memberOf(sim, q).captain === k);
+    rows.push({ label: `Make them your ${POSTS[k].label.toLowerCase()}`, note: other ? `${sim.name(other)} has that job` : lack ? `${POSTS[k].note}. ${lack}` : POSTS[k].note, off: !!other || !!lack, run: () => promote(sim, p, k) });
+  }
+  return rows;
+}
+
+/** Crew who learn, get hurt, go to jail and become captains. */
+export const crewScreen: Screen = {
+  crew: (g, p) => growthRows(g, p),
+  page: {
+    Empire(g) {
+      const { sim } = g, { lost } = sim.state.x.crew; if (!lost.length) return [];
+      return [{ h: 'The dead', tone: 'bad', n: lost.length }, ...lost.slice(0, 6).flatMap((l): Row[] => {
+        const p = sim.state.people[l.id], line = { p: `${sim.name(p)}, day ${l.day}, killed ${l.how}.${l.support ? ` Their family gets ${money(CREW.support)} a day for ${l.support} more ${l.support === 1 ? 'day' : 'days'}.` : ''}` };
+        return l.asked || sim.state.day > l.day + 5 ? [line] : [line, { label: `Look after the ${p.last} family`, note: `${money(CREW.support)} a day for ${CREW.days} days. They won't forget it, or forgive you for stopping`, off: sim.state.dirty < CREW.support, run: () => supportFamily(sim, l) }];
+      })];
+    },
+  },
+};

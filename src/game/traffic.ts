@@ -7,9 +7,9 @@ import type { Game } from './game';
 import type { Ride } from '../sim/needs';
 
 export interface Car extends Motion {
-  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
+  /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number }
@@ -40,7 +40,7 @@ export class Traffic {
       c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
       this.cars.push(c);
     }
-    const own = g.sim.state.x.needs.ride; if (own) this.mine(own, own);
+    const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
     const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen }));
   }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
@@ -78,18 +78,14 @@ export class Traffic {
       if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; const d = Math.sqrt(dist2(c.x, c.z, p.x, p.z)); if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8) && d < 60) this.g.sfx('horn', 1 - d / 62); }
       if (c.mode === 'player') continue;
       if (c.knocked) { this.slide(c, dt); continue; }
-      if (c.mode === 'route') { this.follow(c, dt); continue; }
+      if (c.mode === 'route') { this.driven(c, dt); continue; }
       if (c.mode !== 'traffic') continue;
       // Leg 1 runs down the block to the stop line; leg 0 crosses the junction into the next lane.
       const A = city.corners[c.from], B = city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
       const tx = c.leg ? B.x - ux * 6 + ox : A.x + ux * 6 + ox, tz = c.leg ? B.z - uz * 6 + oz : A.z + uz * 6 + oz, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
       if (d < 1.2 || (c.leg && dx * ux + dz * uz < 0)) { if (c.leg) { c.from = c.to; c.to = c.next; c.leg = 0; this.choose(c); } else c.leg = 1; continue; }
       let want = c.leg ? 8.5 : 5;
-      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90;
-      if (close) {
-        const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
-        if (blocked(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && blocked(a.x, a.z, 1.2))) want = 0;
-      }
+      const s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90; if (close && this.blocked(c)) want = 0;
       c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 6) want = 3;
       const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
       c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5)); c.braking = want < c.speed - 0.5;
@@ -104,7 +100,7 @@ export class Traffic {
   }
   /** Somebody drives this car along the streets through these points, and parks at the last one. */
   send(c: Car, path: { x: number; z: number }[]) { c.mode = 'route'; c.path = path.slice(); c.stuck = 0; c.knocked = false; swing(c, () => true, false); }
-  private follow(c: Car, dt: number) {
+  private driven(c: Car, dt: number) {
     const path = c.path!, p = this.g.player;
     while (path.length > 1 && dist2(c.x, c.z, path[0].x, path[0].z) < 6) path.shift();
     const dx = path[0].x - c.x, dz = path[0].z - c.z, d = Math.hypot(dx, dz);
@@ -121,6 +117,30 @@ export class Traffic {
     c.yaw += turn; c.spin = turn / Math.max(dt, 1e-3);
     c.vx = (dx / (d || 1)) * c.speed; c.vz = (dz / (d || 1)) * c.speed; c.x += (dx / (d || 1)) * m; c.z += (dz / (d || 1)) * m; c.y = groundHeight(this.g.city, c.x, c.z);
     c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
+  }
+  /** Somebody or something is right in front of this car. */
+  blocked(c: Car) {
+    const p = this.g.player, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), ahead = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
+    return ahead(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && ahead(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && ahead(a.x, a.z, 1.2));
+  }
+  /** A car of the crew's, wherever it is. */
+  crewCar(id: number, x: number, z: number, yaw: number, kind: CarKind, color: number): Car { const c = Object.assign(this.make(x, z, yaw, color, kind), { stolen: true, open: true, crew: id }); this.cars.push(c); return c; }
+  /** Eases a crew car towards where the simulation has it. Returns how far off it still is. */
+  follow(c: Car, x: number, z: number, dt: number): number {
+    const s = SPECS[c.kind], dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 2.6), was = c.speed;
+    if (d > 30) { Object.assign(c, { x, z, speed: 0, vx: 0, vz: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0 }); return 0; } // time was skipped
+    // Rolling back a little is fine; otherwise the nose points where it goes.
+    const v = (d * k) / Math.max(dt, 1e-3), turn = v > 0.5 ? wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 5) : 0;
+    c.x += dx * k; c.z += dz * k; c.vx = (dx * k) / Math.max(dt, 1e-3); c.vz = (dz * k) / Math.max(dt, 1e-3); c.speed = v; c.yaw = wrapAngle(c.yaw + turn); c.spin = turn / Math.max(dt, 1e-3); c.braking = v < was - 0.03;
+    c.steer += (clamp((-c.spin * (s.front + s.back)) / Math.max(2, v), -0.5, 0.5) - c.steer) * Math.min(1, dt * 8); c.turnF += (v / s.wheel) * dt; c.turnR = c.turnF;
+    if (dist2(c.x, c.z, this.g.player.x, this.g.player.z) < 8100) { this.wheels(c); sway(c, s, clamp((v - was) / Math.max(dt, 1e-3), -6, 6), -c.spin * v, dt); if (c.damage > 0.55) this.trail(c, dt); }
+    return d;
+  }
+  /** The first free place at the kerb, from here along the street. */
+  gap(c: Car, x: number, z: number, yaw: number) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), own = SPECS[c.kind].len / 2;
+    for (const t of [0, 6, -6, 12, -12, 18, -18, 24, -24]) { const at = { x: x + fx * t, z: z + fz * t }; if (!this.cars.some(o => o !== c && o.mode !== 'traffic' && dist2(o.x, o.z, at.x, at.z) < (own + SPECS[o.kind].len / 2 + 0.5) ** 2)) return at; }
+    return { x, z };
   }
   /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
   hinges(dt: number) {

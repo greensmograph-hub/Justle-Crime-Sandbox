@@ -1,6 +1,6 @@
 import { rob } from '../game/heist';
 import type { Game } from '../game/game';
-import { BANK_HOURS, HEIST, ITEMS, WAGE } from '../sim/data';
+import { BANK_HOURS, HEIST, ITEMS } from '../sim/data';
 import { INTEL, askInsider, bankBiz, banksOf, barPrice, boxCount, buyDrill, buyJammer, countOut, fullAt, hire, inBox, isFull, isInsider, jobBank, learn, lootIn, sellBars, theBank, type Hand } from '../sim/heist';
 import { money, type Person } from '../sim/sim';
 import { lotPoint, type Lot, type Wealth } from '../world/city';
@@ -30,7 +30,7 @@ export const heistScreen: Screen = {
       rows.push({ h: 'Two ways in', tone: 'goal' }, { p: 'Quiet: go in by the side door at night. Cut the alarm in the electrical room downstairs, pick the strongroom, drill the boxes and carry the money to your car before somebody checks the line.' }, { p: 'Loud: walk up to the counter by day with a weapon in your hand. The door opens at once, and so does the alarm.' },
         { h: 'What you know', tone: 'you', n: `${h.cased.length} / ${INTEL.length}` }, ...INTEL.map(k => ({ p: `${KNOW[k][0]}: ${h.cased.includes(k) ? KNOWN[k] : KNOW[k][1]}.` })), { p: 'The banker and the banker\'s friends know all of it, if one owes you a favor.' },
         { h: 'Tools', tone: 'goal' }, { p: `Core drill, ${money(ITEMS.drill.price)}: every box needs one. Pawn shops, garages and chop shops keep it under the counter for people they like. It is carried in both hands.` }, { p: `Signal jammer, ${money(ITEMS.jammer.price)}: holds the police back ${HEIST.jammer} seconds, once. Phone shops. You have ${s.bag.jammer}.` },
-        { h: 'Crew for the next job', tone: 'you' }, { p: `Each one takes a crew member of yours (${sim.crew().length} on the payroll at ${money(WAGE)} a day).` }, crew('lookout', 'Lookout on the corner', `Police ${HEIST.lookout} seconds later`), crew('packer', 'Packer with bigger bags', `${Math.round((HEIST.packed - 1) * 100)}% more from each box`));
+        { h: 'Crew for the next job', tone: 'you' }, { p: `Each one takes a crew member of yours (${sim.crew().length} on the payroll, ${money(sim.payroll())} a day).` }, crew('lookout', 'Lookout on the corner', `Police ${HEIST.lookout} seconds later`), crew('packer', 'Packer with bigger bags', `${Math.round((HEIST.packed - 1) * 100)}% more from each box`));
       return rows;
     },
   },

@@ -3,6 +3,7 @@ import { DEFAULTS, type Level, type Options } from '../sim/options';
 import { cornersToWin, money, turf } from '../sim/sim';
 import { MAPS, type MapKind } from '../world/terrain';
 import { ARRESTS, type ArrestLevel } from '../sim/needs';
+import { ANYWHERE, CITIES, CITY_KEYS, HOMES, HOME_KEYS, KIN, PASTS, PAST_KEYS, PLAIN, type Start } from '../sim/story';
 import { generateCity, lotPoint, type City } from '../world/city';
 import { CityMap, mark } from './map';
 
@@ -18,7 +19,7 @@ export function savePrefs(p: Prefs) { try { localStorage.setItem(PREFS, JSON.str
 
 export interface MenuHooks {
   saved: { day: number; cash: number; bank: number; corners: number; total: number } | null;
-  resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ start(seed: string, options: Options, forTour: boolean): void; tour(): void;
+  resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ start(seed: string, options: Options & Start, forTour: boolean): void; tour(): void;
   lines(): number; setLines(n: number): void; sound(): boolean; setSound(on: boolean): void;
 }
 
@@ -27,11 +28,15 @@ const SIZES: Choice<number>[] = [{ value: 5, name: 'Small', note: 'A short walk 
 const MAP: Choice<MapKind>[] = (Object.keys(MAPS) as MapKind[]).map(value => ({ value, ...MAPS[value] }));
 const CASH: Choice<number>[] = [{ value: 180, name: '$180', note: 'Start from nothing' }, { value: 1000, name: '$1,000', note: 'A head start' }, { value: 5000, name: '$5,000', note: 'Machines on day one' }];
 const BANK: Choice<number>[] = [{ value: 0, name: 'Nothing', note: 'Earn it, then deposit it' }, { value: 2500, name: '$2,500', note: 'Enough for a small unit' }, { value: 10000, name: '$10,000', note: 'Buy businesses early' }];
-const RIVAL: Choice<Level>[] = [{ value: 0, name: 'Quiet', note: 'Gangs start small and raid late' }, { value: 1, name: 'Normal', note: 'Two gangs with five fronts each' }, { value: 2, name: 'Ruthless', note: 'Eight fronts each, raids from day 3' }];
+const RIVAL: Choice<Level>[] = [{ value: 0, name: 'Quiet', note: 'Gangs start small and raid late' }, { value: 1, name: 'Normal', note: 'Four gangs, the two older ones with five fronts each' }, { value: 2, name: 'Ruthless', note: 'The older gangs hold eight each, raids from day 3' }];
 const LAW: Choice<Level>[] = [{ value: 0, name: 'Relaxed', note: 'Heat builds slowly, fades fast' }, { value: 1, name: 'Normal', note: 'The usual precinct' }, { value: 2, name: 'Strict', note: 'Heat builds fast and lingers' }];
 const DAY: Choice<number>[] = [{ value: 300, name: 'Short', note: '5 minutes a day' }, { value: 480, name: 'Normal', note: '8 minutes a day' }, { value: 720, name: 'Long', note: '12 minutes a day' }];
 const WIN: Choice<number>[] = [{ value: 0.25, name: 'Quarter', note: 'A short game' }, { value: 0.5, name: 'Half', note: 'The usual goal' }, { value: 0.75, name: 'Three quarters', note: 'A long war' }];
-const STEPS = ['City', 'Money', 'Challenge', 'Start'];
+const TYPE: Choice<Start['city']>[] = CITY_KEYS.map(value => ({ value, name: CITIES[value].name, note: CITIES[value].note }));
+const FROM: Choice<Start['from']>[] = [{ value: null, name: ANYWHERE.name, note: ANYWHERE.note }, ...HOME_KEYS.map(value => ({ value, name: HOMES[value].name, note: `${HOMES[value].note} People from places like it warm to you ${Math.round((KIN - 1) * 100)}% faster.`.trim() }))];
+const PAST: Choice<Start['past']>[] = PAST_KEYS.map(value => ({ value, name: PASTS[value].name, note: PASTS[value].note }));
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const STEPS = ['City', 'You', 'Money', 'Challenge', 'Start'];
 const WORDS = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
 const randomSeed = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
 const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
@@ -41,7 +46,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Ch
 function button(text: string, cls: string, key: string, run: () => void) { const b = el('button', cls, text); b.type = 'button'; b.dataset.key = key; b.onclick = run; return b; }
 
 export class MainMenu {
-  private view: 'title' | 'setup' | 'options' | 'help' = 'title'; private step = 0; private options: Options = { ...DEFAULTS }; private seed = randomSeed();
+  private view: 'title' | 'setup' | 'options' | 'help' = 'title'; private step = 0; private options: Options & Start = { ...DEFAULTS, ...PLAIN }; private seed = randomSeed();
   private city: { of: string; city: City; map: CityMap } | null = null; private busy = false; private forTour = false;
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     addEventListener('keydown', e => {
@@ -87,7 +92,7 @@ export class MainMenu {
 
   private setup() {
     const o = this.options, list = el('ol', 'steps', ...STEPS.map((s, i) => { const li = el('li', '', `${i + 1}. ${s}`); if (i === this.step) li.setAttribute('aria-current', 'step'); return li; }));
-    const body = [() => this.cityStep(), () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
+    const body = [() => this.cityStep(), () => this.youStep(), () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
       () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
         this.field('win', 'Turf needed to win', WIN.map(w => ({ ...w, note: `${cornersToWin(turf(this.preview().city), w.value)} corners` })), o.win, v => { o.win = v; })),
       () => this.review()][this.step]();
@@ -98,8 +103,8 @@ export class MainMenu {
   }
 
   private preview() {
-    const of = `${this.seed}/${this.options.size}/${this.options.map}`;
-    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), this.options.size, this.options.map); this.city = { of, city, map: new CityMap(city) }; }
+    const o = this.options, of = `${this.seed}/${o.size}/${o.map}/${o.city}/${o.from}`;
+    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), o.size, o.map, true, true, o.city, o.from); this.city = { of, city, map: new CityMap(city) }; }
     return this.city;
   }
   private cityStep() {
@@ -115,13 +120,19 @@ export class MainMenu {
     input.onchange = () => { this.seed = input.value.trim() || randomSeed(); input.value = this.seed; paint(); };
     paint();
     const reroll = button('New seed', 'plainbtn', 'reroll', () => { this.seed = randomSeed(); this.draw(); });
-    return el('div', 'split', el('div', '', this.field('map', 'Map', MAP, this.options.map, v => { this.options.map = v; }), this.field('size', 'City size', SIZES, this.options.size, v => { this.options.size = v; }),
-      el('div', 'field', el('h3', '', 'City seed'), el('div', 'seedrow', input, reroll), el('p', '', 'The same map, size and seed always build the same city.'))), figure);
+    return el('div', 'split', el('div', '', this.field('map', 'Map', MAP, this.options.map, v => { this.options.map = v; }), this.field('size', 'City size', SIZES, this.options.size, v => { this.options.size = v; }), this.field('type', 'Kind of city', TYPE, this.options.city, v => { this.options.city = v; }),
+      el('div', 'field', el('h3', '', 'City seed'), el('div', 'seedrow', input, reroll), el('p', '', 'The same map, size, kind of city, home and seed always build the same city.'))), figure);
+  }
+
+  private youStep() {
+    const o = this.options;
+    return el('div', '', this.field('from', 'Where you grew up', FROM, o.from, v => { o.from = v; }), this.field('past', 'Who you were', PAST, o.past, v => { o.past = v; }),
+      button('Surprise me', 'plainbtn', 'surprise', () => { this.seed = randomSeed(); o.city = pick(CITY_KEYS); o.from = pick(FROM).value; o.past = pick(PAST_KEYS); this.draw(); }));
   }
 
   private review() {
     const o = this.options, name = <T>(c: Choice<T>[], v: T) => c.find(x => x.value === v)!.name, list = el('dl', 'summary'), corners = turf(this.preview().city);
-    for (const [k, v] of [['City', `${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['Cash', name(CASH, o.cash)], ['Bank', name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
+    for (const [k, v] of [['City', `${name(TYPE, o.city)}, ${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['You', `${name(PAST, o.past)}, from ${name(FROM, o.from).toLowerCase()}`], ['Cash', name(CASH, o.cash)], ['Bank', name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
       ['To win', `Hold ${cornersToWin(corners, o.win)} of ${corners} corners`]]) list.append(el('dt', '', k), el('dd', '', v));
     const s = this.hooks.saved;
     return el('div', '', list, ...(this.forTour ? [el('p', 'warn', 'A test tour game. Your saved game is not touched.')] : s ? [el('p', 'warn', `Starting replaces your saved game on day ${s.day}.`)] : []));
@@ -140,7 +151,7 @@ export class MainMenu {
       this.back());
   }
   private help() {
-    return this.sheet('How to play', el('p', '', 'Grow, make and sell. Win people over, take corners, and keep the police and two rival gangs off your back. The goal on screen shows what to do next.'),
+    return this.sheet('How to play', el('p', '', 'Grow, make and sell. Win people over, take corners, and keep the police and four rival gangs off your back. The goal on screen shows what to do next.'),
       el('ul', 'keys', ...KEYS.map(([k, t]) => el('li', '', el('kbd', '', k), t))), this.back());
   }
 }

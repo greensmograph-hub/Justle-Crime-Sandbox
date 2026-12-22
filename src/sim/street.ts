@@ -1,5 +1,5 @@
 import { clamp } from '../core/rng';
-import { planOf } from '../world/interior';
+import { planOf, unitOf } from '../world/interior';
 import { lotOf } from '../world/city';
 import type { BizKind } from '../world/city';
 import type { Feature } from './features';
@@ -78,6 +78,8 @@ const mine = (sim: Sim): Street => sim.state.x.street;
 
 /** Where somebody lives: one of the homes in their building, or nothing if it has none. */
 export function homeOf(sim: Sim, p: Person): number | undefined {
+  // Gang members carry the key to their safehouse.
+  if (p.job === 'gang') return unitOf(sim.city, p.lot) ? p.lot : undefined;
   const units = [...planOf(sim.city, lotOf(p.lot)).units.values()].filter(u => ['flat', 'studio', 'loft', 'penthouse'].includes(u.kind));
   return units.length ? (units.find(u => u.place === p.lot) ?? units[p.id % units.length]).place : undefined;
 }
@@ -165,7 +167,7 @@ const THREAT = [0.42, 0.68, 0.94];
 /** 0 to 1: how likely somebody is to stand up to a mugger. Every person has a temper of their own. */
 export function nerveOf(sim: Sim, m: Mark, look: number, weapon: number, alone: boolean) {
   const own = ((Math.imul(look | 0, 2654435761) >>> 0) % 1000) / 1000, name = Math.min(0.2, sim.corners(0) * 0.012 + (sim.state.stats.muggings ?? 0) * 0.004), hour = sim.state.hour, dark = hour < 6 || hour > 20 ? 0.05 : 0;
-  return clamp(1 - THREAT[weapon] - name - dark + own * 0.3 + (m.kind === 'goon' ? 0.35 : 0) + (alone ? -0.05 : 0.08), 0.03, 0.95);
+  return clamp(1 - THREAT[weapon] - name - dark + own * 0.3 + (m.kind === 'goon' ? 0.35 : 0) + (alone ? -0.05 : 0.08) - (m.person ? (sim.bend('scare', m.person) - 1) * 0.3 : 0), 0.03, 0.95);
 }
 export type Stand = 'yield' | 'run' | 'fight';
 /** What somebody does when they are told to hand it over. */

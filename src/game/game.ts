@@ -6,10 +6,13 @@ import { powerShort } from '../sim/power';
 import { hitPower, toughness, ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
 import { isMachine, lacking } from '../sim/hardware';
 import { clamp, dist2 } from '../core/rng';
-import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, skeleton, type City, type Civic } from '../world/city';
+import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, shopLevel, skeleton, type City, type Civic } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS, UNITS } from '../sim/data';
 import { pocketCash, pocketRoom } from '../sim/cash';
+import { contraband } from '../sim/laws';
+import { looksAway } from '../sim/precinct';
+import { WEAPONS, cycle, inSlot } from '../sim/arms';
 import { Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -23,6 +26,7 @@ import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
 import { patience } from './heist';
+import { crackBox } from './rivals';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
@@ -37,7 +41,7 @@ const DRONE = { sight: 14, speed: 5, gives: 14 };
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
 
@@ -65,6 +69,7 @@ export class Game {
   glass: Glass | null = null; private papered = '';
   /** The car load of raiders on its way, at work or leaving. */
   convoy: Convoy | null = null;
+  /** Hour a paid officer last looked away. */ private quietAt = -9;
   /** The mini game being played, if any. */
   mini: Running | null = null;
 
@@ -105,7 +110,10 @@ export class Game {
   }
 
   // ---------- trouble ----------
-  setWanted(n: number) { if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
+  setWanted(n: number) {
+    // A sergeant on the payroll keeps their officers out of small things.
+    if (n === 1 && !this.wanted && looksAway(this.sim, this.corner().district)) { if (this.quietAt < this.sim.now() - 0.2) this.hooks.toast('The officers here are paid to look the other way'); this.quietAt = this.sim.now(); return; }
+    if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
   /** The ground the police are searching, which the maps draw. Getting clear of it shakes them sooner. */
@@ -114,7 +122,7 @@ export class Game {
   commit(severity: number, victim?: Actor): boolean {
     const p = this.player;
     this.sim.crime(this.corner().district, severity); for (const f of PLAYS) f.crime?.(this, severity);
-    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
+    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
     if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
     return eyes;
   }
@@ -141,6 +149,10 @@ export class Game {
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
 
   // ---------- hands ----------
+  /** Takes out what is in a slot. Pressing its key again changes to the next weapon that fits there. */
+  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
+  /** The button is still down, which only matters to guns that keep firing. */
+  hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
     if (this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
@@ -152,23 +164,29 @@ export class Game {
       return;
     }
     if (this.cool > 0) return;
-    const p = this.player, dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch), ey = p.y + this.body.eye;
-    const gun = this.weapon === 2;
-    if (gun && s.weapons.ammo < 1) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
-    this.cool = gun ? 0.28 : this.weapon === 1 ? 0.6 : 0.42; this.hooks.strike(); if (gun) this.body.kick(0.035); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
-    const reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, 70, 'clear') : 2;
-    if (gun) { s.weapons.ammo--; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < 625) { a.mode = 'flee'; a.hold = 7; } }
-    let best: Actor | null = null, bd = reach;
-    for (const a of this.crowd.list) {
-      if (a.mode === 'down') continue;
-      const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
-      if (t <= 0) continue;
-      const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
-      if (k < bd && off < (gun ? 0.38 : 0.75) && h > -0.2 && h < 1.95) { best = a; bd = k; }
+    const p = this.player, id = inSlot(this.sim, this.weapon), w = id && WEAPONS[id], gun = w?.slot === 'gun', ey = p.y + this.body.eye;
+    if (gun && s.weapons.ammo < w.rounds) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
+    this.cool = w ? w.pause : 0.42; this.hooks.strike(); if (gun) this.body.kick(w.kick); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
+    if (gun) { s.weapons.ammo -= w.rounds; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < w.loud ** 2) { a.mode = 'flee'; a.hold = 7; } }
+    const hits = new Map<Actor, number>(); let drone = 0;
+    for (let i = 0; i < (w?.pellets ?? 1); i++) {
+      // Aiming down at a run is as straight as standing: only the gun itself strays.
+      const r = gun ? w.stray * Math.sqrt(Math.random()) : 0, t = Math.random() * Math.PI * 2, yaw = p.yaw + Math.cos(t) * r, pitch = p.pitch + Math.sin(t) * r;
+      const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch), reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, w.reach, 'clear') : w?.reach ?? 2;
+      let best: Actor | null = null, bd = reach;
+      for (const a of this.crowd.list) {
+        if (a.mode === 'down') continue;
+        const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
+        if (t <= 0) continue;
+        const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
+        if (k < bd && off < (gun ? 0.38 : 0.75) && h > -0.2 && h < 1.95) { best = a; bd = k; }
+      }
+      const d = this.police;
+      if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { drone++; continue; } }
+      if (best) hits.set(best, (hits.get(best) ?? 0) + (gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? w.head : w.damage) : (w?.damage ?? 14) * hitPower(this.sim)));
     }
-    const d = this.police;
-    if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { d.hp -= 15; this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } return; } }
-    if (best) this.crowd.hurt(best, gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? 90 : 38) : (this.weapon === 1 ? 30 : 14) * hitPower(this.sim), true);
+    if (drone) { const d = this.police; d.hp -= Math.min(30, drone * 15); this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } }
+    for (const [a, n] of hits) this.crowd.hurt(a, n, true);
   }
   toss(power: number) {
     const p = this.player, c = this.sim.drop(this.ahead(0.7)); if (!c) return;
@@ -201,12 +219,12 @@ export class Game {
   targets(): Target[] {
     const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && a.kind !== 'security' && a.role !== 'mugger' && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
-      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : 'the lookout'}`, act: () => { a.greet = 2.5; this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
+      out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.title ?? (a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : a.gang || a.kind !== 'goon' ? 'the lookout' : 'one of the crew')}`, act: () => { a.greet = 2.5; if (a.use) a.use(); else this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
     for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
       const name = this.sim.heldName(c).toLowerCase();
       const lift = () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); };
       // Small change can go straight into your pockets.
-      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${c.furn ? `${FURN[c.furn].name} (boxed)` : name}`, act: lift, ...(c.item === 'cash' && !s.hand && pocketRoom(this.sim) >= 1 ? { alt: { label: 'Pocket it', act: () => { lift(); this.say(pocketCash(this.sim)); this.settle(c.x, c.z); } } } : {}) });
+      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${c.furn ? `${FURN[c.furn].name} (boxed)` : name}`, act: lift, ...(c.item === 'cash' && !s.hand && pocketRoom(this.sim) >= 1 ? { alt: { label: 'Pocket it', act: () => { lift(); this.say(pocketCash(this.sim)); this.settle(c.x, c.z); } } } : c.item === 'strongbox' ? { alt: { label: 'Crack it open', act: () => crackBox(this, c) } } : {}) });
     }
     const box = (f: Furn) => ({ label: 'Box it up', act: () => { const q = this.furnPoint(f); if (this.say(this.sim.unplace(f.id))) this.settle(q.x, q.z); } });
     for (const f of s.furn) {
@@ -269,7 +287,7 @@ export class Game {
     return r;
   }
   /** Floors the lift stops at, top first. */
-  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`).slice(0, 4).join(', ') })).reverse(); }
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`)].slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;
@@ -301,7 +319,7 @@ export class Game {
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
     const h = this.sim.state.hand;
     if (spotted && this.wanted) this.seen();
-    if (spotted && h?.item && ITEMS[h.item].illegal) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
+    if (spotted && h?.item && contraband(this.sim, h.item)) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
     if (d.lost > DRONE.gives) { d.on = false; d.wait = 30; this.hooks.toast('The drone lost you', 'good'); }
     else if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
   }
@@ -317,12 +335,12 @@ export class Game {
     });
   }
   leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }
-  /** Keep furniture solid. */
+  /** Keep furniture solid. A dance floor is only a few centimetres high, so people walk over it. */
   syncRooms(force = false) {
     const s = this.sim.state, key = s.furn.map(f => `${f.id}:${f.u}:${f.v}:${f.rot}`).join();
     if (!force && key === this.furnKey) return;
     this.furnKey = key;
-    this.walls.extra = s.furn.map(f => {
+    this.walls.extra = s.furn.filter(f => FURN[f.kind].h > 0.1).map(f => {
       const spec = FURN[f.kind], y = placeY(this.city, f.lot), fr = lotFrame(this.city.lots[lotOf(f.lot)]), [w, d] = f.rot % 2 ? [spec.d, spec.w] : [spec.w, spec.d], [ax, az] = fr.at(f.u - w / 2, f.v - d / 2), [bx, bz] = fr.at(f.u + w / 2, f.v + d / 2);
       return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz), y0: y, y1: y + 0.02 + spec.h };
     });

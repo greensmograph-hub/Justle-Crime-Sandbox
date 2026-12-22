@@ -1,13 +1,41 @@
-import type { State, Sim } from './sim';
+import type { Biz, Faction, Person, State, Sim } from './sim';
+import { arms } from './arms';
 import { craft } from './craft';
 import { feds } from './feds';
 import { gambling } from './gambling';
 import { heist } from './heist';
+import { laws } from './laws';
 import { needs } from './needs';
+import { politics } from './politics';
+import { precinct } from './precinct';
 import { street } from './street';
+import { persona } from './persona';
+import { missions } from './missions';
+import { crew } from './crew';
+import { fronts } from './fronts';
+import { rivals } from './rivals';
+import { clubs } from './clubs';
+import { routes } from './routes';
+import { smuggling } from './smuggling';
+import { schemes } from './schemes';
+import { upgrades } from './upgrades';
+import { story } from './story';
+import { layout } from './layout';
+
+/**
+ * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
+ * upgrades add up without knowing about each other. 1 changes nothing.
+ */
+export type Bend =
+  | 'price' /** what buyers pay the player */ | 'cost' /** what shops charge */ | 'gift' /** trust from a present */ | 'gain' | 'loss' /** trust won and lost */ | 'gossip' /** how far news of the player travels */
+  | 'wage' | 'work' /** how much crew get done */ | 'fight' /** crew in a fight */ | 'heat' /** from a crime */ | 'scare' /** cash from a threat */ | 'rat' /** odds of talking to federal agents */
+  | 'property' /** price of a business */ | 'income' /** of shops the player owns */ | 'protection' | 'launder' /** how much a business can wash */ | 'deposit' /** what the bank takes in a day */ | 'bribe' | 'job' /** pay for odd jobs */ | 'fine'
+  | 'port' /** what trains and boats cost, and what foreign buyers hold back */ | 'nightlife' /** how many people clubs and gambling draw */;
+/** Things people agree to only once they trust the player enough. */
+export type Ask = 'deal' | 'front' | 'sellup' | 'hire' | 'protect';
 import { burglary } from './burglary';
 import { cash } from './cash';
-import { crew } from './crew';
+import { posts } from './posts';
 import { hardware } from './hardware';
 import { hacking } from './hacking';
 import { risks } from './risks';
@@ -19,27 +47,68 @@ import { risks } from './risks';
 export interface Feature<T extends object> {
   /** What a new game starts with. Old saves get it too, and fields added later are filled in from here. Plain JSON only. */
   fresh(state: State): T;
+  /** Once a new game is made or a save is loaded, when the city and everything in it can be looked up. May add people, at the end of `state.people`, with random numbers of its own. Must do nothing the second time. */
+  ready?(sim: Sim): void;
   /** Once every in-game hour, and once every morning, after the rest of the simulation. */
   hour?(sim: Sim): void; day?(sim: Sim): void;
   /** As time passes, in in-game hours. Called every frame while playing, and in steps of up to an hour when time skips. Keep it cheap. */
   flow?(sim: Sim, hours: number): void;
   /** After a crime raised the heat of a district by this much. */
   crime?(sim: Sim, district: number, amount: number): void;
+  /** Scales one of the numbers above. `p` is the person it is about, and `lot` the place, when there is one. Called often, so keep it cheap. */
+  bend?(sim: Sim, what: Bend, p?: Person, lot?: number): number;
+  /** Trust somebody wants on top of the usual, which may be negative. And a flat no, as a sentence, whatever the trust. */
+  wants?(sim: Sim, ask: Ask, p: Person): number; refuses?(sim: Sim, ask: Ask, p: Person): string | null;
+  /** Extra places on the payroll. */
+  crewRoom?(sim: Sim): number;
+  /** Adds to the respect each corner is heading for, once a day. `target[corner][faction]`. */
+  turf?(sim: Sim, target: number[][]): void;
+  /** One hour of somebody on the payroll. True if they are spoken for, and their usual work is skipped: in hospital, in jail, out driving. */
+  shift?(sim: Sim, p: Person): boolean;
+  /** After a shop became the player's, however that happened. `from` is the gang that had it, or -1. */
+  claimed?(sim: Sim, b: Biz, from: Faction | -1): void;
   /** After an arrest, and after being knocked out. A returned sentence is added to what the player reads. */
   busted?(sim: Sim): string | void; downed?(sim: Sim): string | void;
 }
 
-export const FEATURES = { needs, heist, feds, craft, street, gambling, burglary, cash, crew, hardware, hacking, risks };
+export const FEATURES = {
+  needs, arms, heist, feds, craft, street, gambling, persona,
+  missions,
+  crew,
+  fronts,
+  rivals,
+  clubs,
+  routes,
+  smuggling,
+  schemes,
+  upgrades,
+  story,
+  laws, precinct, politics,
+  burglary, cash, posts, hardware, hacking, risks,
+  layout,
+};
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
-const all = Object.values(FEATURES) as Feature<object>[];
+const all = Object.values(FEATURES) as Feature<object>[], bends = all.filter(f => f.bend);
 
 /** Gives a save everything it does not have yet, so old saves keep working without a new version. */
 export function fillExtras(s: State) {
   const x = (s.x ??= {} as Extras) as Record<string, object>;
+  // Up to 0.9.0 the jobs given to crew were kept under `crew`, which is now what the crew themselves have become.
+  const old = x.crew as { jobs?: object; told?: number[] } | undefined;
+  if (old?.jobs && !x.posts) { x.posts = { jobs: old.jobs, told: old.told ?? [] }; delete old.jobs; delete old.told; }
   for (const [k, f] of Object.entries(FEATURES)) x[k] = { ...(f as Feature<object>).fresh(s), ...x[k] };
 }
+export const onClaim = (sim: Sim, b: Biz, from: Faction | -1) => { for (const f of all) f.claimed?.(sim, b, from); };
 export const eachHour = (sim: Sim) => { for (const f of all) f.hour?.(sim); };
 export const eachDay = (sim: Sim) => { for (const f of all) f.day?.(sim); };
 export const asTimePasses = (sim: Sim, hours: number) => { for (const f of all) f.flow?.(sim, hours); };
 export const onCrime = (sim: Sim, district: number, amount: number) => { for (const f of all) f.crime?.(sim, district, amount); };
 export const onLoss = (sim: Sim, how: 'busted' | 'downed') => all.map(f => f[how]?.(sim)).filter(Boolean).map(t => ` ${t}`).join('');
+/** Features call this as `sim.bend`, because importing from this file while it loads them would go round in a circle. */
+export const bend = (sim: Sim, what: Bend, p?: Person, lot?: number) => bends.reduce((n, f) => n * f.bend!(sim, what, p, lot), 1);
+export const wants = (sim: Sim, ask: Ask, p: Person) => all.reduce((n, f) => n + (f.wants?.(sim, ask, p) ?? 0), 0);
+export const refusal = (sim: Sim, ask: Ask, p: Person) => all.reduce<string | null>((t, f) => t ?? f.refuses?.(sim, ask, p) ?? null, null);
+export const onTurf = (sim: Sim, target: number[][]) => { for (const f of all) f.turf?.(sim, target); };
+export const onShift = (sim: Sim, p: Person) => all.some(f => f.shift?.(sim, p));
+export const makeReady = (sim: Sim) => { for (const f of all) f.ready?.(sim); };
+export const crewRoom = (sim: Sim) => all.reduce((n, f) => n + (f.crewRoom?.(sim) ?? 0), 0);

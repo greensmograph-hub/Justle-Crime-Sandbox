@@ -7,9 +7,20 @@ import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
 import { needsPlay } from './needs';
+import { politicsPlay } from './politics';
 import { streetPlay } from './street';
-import { securityPlay } from './security';
+import { missionsPlay } from './missions';
 import { crewPlay } from './crew';
+import { frontsPlay } from './fronts';
+import { rivalsPlay } from './rivals';
+import { clubsPlay } from './clubs';
+import { routesPlay } from './routes';
+import { smugglingPlay } from './smuggling';
+import { schemesPlay } from './schemes';
+import { upgradesPlay } from './upgrades';
+import { storyPlay } from './story';
+import { securityPlay } from './security';
+import { postsPlay } from './posts';
 import { guardsPlay } from './guards';
 import { muggerPlay } from './mugger';
 
@@ -30,4 +41,17 @@ export interface Play {
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay, securityPlay, cashPlay, crewPlay, guardsPlay, muggerPlay];
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay,
+  missionsPlay,
+  crewPlay,
+  frontsPlay,
+  rivalsPlay,
+  clubsPlay,
+  routesPlay,
+  smugglingPlay,
+  schemesPlay,
+  upgradesPlay,
+  storyPlay,
+  politicsPlay,
+  securityPlay, cashPlay, postsPlay, guardsPlay, muggerPlay,
+];

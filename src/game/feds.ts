@@ -1,7 +1,9 @@
 import { dist2 } from '../core/rng';
 import { ITEMS } from '../sim/data';
+import { contraband } from '../sim/laws';
+import { officerDown } from '../sim/precinct';
 import { evidence, fieldOffice, fileThere, stageOf } from '../sim/feds';
-import { SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
+import { SIDEWALK, lotFrame, lotOf, lotPoint, nearestCornerId, outwardYaw } from '../world/city';
 import { mainRoom, placeY } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -29,7 +31,7 @@ function watch(g: Game, s: Street) {
 /** A picture of the player with something they should not have goes straight into the file. */
 function photograph(g: Game, s: Street, dt: number) {
   const p = g.player, k = g.sim.state.hand?.item; s.film = Math.max(0, s.film - dt);
-  if (s.film || !k || !ITEMS[k].illegal || g.driving || !g.crowd.list.some(a => isAgent(a) && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 26 * 26 && g.walls.clear(a.x, a.z, p.x, p.z, p.y))) { s.view = 0; return; }
+  if (s.film || !k || !contraband(g.sim, k) || g.driving || !g.crowd.list.some(a => isAgent(a) && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 26 * 26 && g.walls.clear(a.x, a.z, p.x, p.z, p.y))) { s.view = 0; return; }
   if ((s.view += dt) < 1.4) return;
   s.view = 0; s.film = 25; evidence(g.sim, 'photo', `A photograph of you carrying ${ITEMS[k].name.toLowerCase()}`); g.sfx('tick'); g.hooks.toast('An agent took your picture with that in your arms', 'bad');
 }
@@ -64,4 +66,4 @@ export const fedsPlay: Play = {
   home(g) { const s = of(g); pullOut(g, s); s.hunt = 170; },
 };
 /** The player killed somebody with a badge. */
-export const fallen = (g: Game, a: Actor) => evidence(g.sim, isAgent(a) ? 'agent' : 'officer', isAgent(a) ? 'A federal agent was hurt' : 'An officer was hurt');
+export const fallen = (g: Game, a: Actor) => { evidence(g.sim, isAgent(a) ? 'agent' : 'officer', isAgent(a) ? 'A federal agent was hurt' : 'An officer was hurt'); if (!isAgent(a)) officerDown(g.sim, g.city.corners[nearestCornerId(g.city, a.x, a.z)].district); };

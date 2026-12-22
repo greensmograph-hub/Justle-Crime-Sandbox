@@ -38,10 +38,10 @@ describe('lookouts', () => {
   });
   it('arm themselves with fists, bats and now and then a pistol', () => {
     const g = scene('fighting'), count: Record<string, number> = { '': 0, bat: 0, pistol: 0 };
-    for (let i = 0; i < 100; i++) { const a = { weapon: undefined } as unknown as ReturnType<typeof goons>[number]; arm(a, (i + 0.5) / 100); count[a.weapon!]++; }
+    for (let i = 0; i < 100; i++) { const a = {} as ReturnType<typeof goons>[number]; arm(a, (i + 0.5) / 100); count[a.fists ? '' : (a.arms as 'bat' | 'pistol')]++; }
     expect(count.pistol).toBeLessThan(count.bat); expect(count.bat).toBeLessThan(count['']);
     const a = goons(g)[0]; g.crowd.hurt(a, 5, true); run(g, 0.1);
-    for (const q of goons(g)) { expect(q.weapon).not.toBeUndefined(); expect(q.holds).toBe(q.weapon || undefined); }
+    for (const q of goons(g)) { expect(!!q.arms || !!q.fists).toBe(true); expect(!!q.holds).toBe(!!q.arms); }
   });
 });
 

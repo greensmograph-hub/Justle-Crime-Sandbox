@@ -21,7 +21,7 @@ export function sendMugger(g: Game, far = 11): Actor | null {
   for (const turn of [Math.PI, Math.PI - 0.7, Math.PI + 0.7, Math.PI / 2, -Math.PI / 2, 0]) {
     const yaw = p.yaw + turn, x = p.x - Math.sin(yaw) * far, z = p.z - Math.cos(yaw) * far;
     if (!g.walls.clear(p.x, p.z, x, z, p.y) || g.roomAt(x, z, p.y) || g.walls.resolve({ x, z }, 0.4, 0.15)) continue;
-    const a = g.crowd.make('civ', x, z, null); a.role = 'mugger'; a.mode = 'stand'; a.hp = 55; a.weapon = 'bat';
+    const a = g.crowd.make('civ', x, z, null); a.role = 'mugger'; a.mode = 'stand'; a.hp = 55; a.arms = 'bat';
     live(g).m = { a, stage: 'closing', t: 20 }; me(g.sim).jumped = g.sim.now();
     return a;
   }

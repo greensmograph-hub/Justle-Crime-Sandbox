@@ -10,8 +10,8 @@ export function put(k: Kit, side: Side, u: number, v: number, w: number, d: numb
   k.claim(u, v, u1, v1);
   return side === 'back' ? k.frame(side, u, k.d - v1, w, d) : side === 'front' ? k.frame(side, u, v, w, d) : side === 'left' ? k.frame(side, v, u, w, d) : k.frame(side, v, k.w - u1, w, d);
 }
-/** How much more furniture a very wide room needs than an ordinary one. */
-export const scaled = (k: Kit) => Math.min(1.7, Math.max(1, k.w / 12));
+/** How much more furniture a big room needs than an ordinary one. */
+export const scaled = (k: Kit) => Math.min(2, Math.max(1, (k.w * k.d) / 85));
 export interface Zone { u0: number; v0: number; u1: number; v1: number }
 /** Even rows of the same thing across part of a room, with walking room between them. Rooms wider than usual get more than `max`. */
 export function rows(k: Kit, z: Zone, side: Side, w: number, d: number, gapU: number, gapV: number, f: (s: Spot, i: number) => void, max = 12) {
