@@ -5,7 +5,7 @@ import { leaveCar } from '../src/game/drive';
 import { carOf, routesPlay } from '../src/game/routes';
 import { FEATURES, type Feature } from '../src/sim/features';
 import { denAt } from '../src/sim/gambling';
-import { FLEET, PICKUPS, ROUTES, STOPS, addStop, buyVan, doing, draft, editStops, forecourt, giveKeys, haul, keepStolen, load, mendCost, newRoute, order, parking, pointOf, respray, sellPrice, sellVan, startRoute, stopRoute, tow, vanOf, way, type Route, type Van } from '../src/sim/routes';
+import { FLEET, PICKUPS, ROUTES, STOPS, addStop, buyVan, doing, draft, editStops, forecourt, giveKeys, haul, keepStolen, load, mendCost, newRoute, order, ordersAt, parking, pointOf, respray, sellPrice, sellVan, startRoute, stopRoute, tow, vanOf, way, type Route, type Van } from '../src/sim/routes';
 import { Sim, type Biz } from '../src/sim/sim';
 import { street } from './street';
 
@@ -115,5 +115,10 @@ describe('vans in the street', () => {
     const { s } = yard(), garage = s.state.biz.find(b => s.kind(b) === 'garage')!, was = forecourt(s, garage).map(o => o.cost); s.state.x.laws.repealed.levy = 1; forecourt(s, garage).forEach((o, i) => expect(Math.abs(o.cost - was[i] * 0.75)).toBeLessThanOrEqual(5));
     const lost = (legal: boolean) => { let n = 0; for (let i = 0; i < 8; i++) { const { s, r, home } = yard(20 + i), b = buyer(s); if (legal) s.state.x.laws.passed.weed = 1; home.store.weed = 60; addStop(s, r, home.lot); addStop(s, r, b.lot); go(s, r); for (let k = 0; k < 96; k++) { s.state.heat.fill(100); s.advance(0.5); } if (s.feed.some(f => /The police took \d+ goods/.test(f.text))) n++; } return n; };
     expect(lost(false)).toBeGreaterThan(2); expect(lost(true)).toBe(0);
+  });
+  it('collect protection envelopes for the player', () => {
+    const { s, v, r, home } = yard(), front = buyer(s); front.faction = 0; front.status = 'front'; s.state.x.fronts.fronts[front.lot] = { grown: [], most: 2, next: -1, left: 0, red: 0 }; s.state.x.fronts.tills[front.lot] = 120;
+    expect(ordersAt(s, front.lot)).toContain('collect'); r.every = 48; r.float = 0; addStop(s, r, home.lot, [order('settle')]); addStop(s, r, front.lot, [order('collect')]); const cash = s.state.dirty; go(s, r); s.state.hour = 8;
+    for (let i = 0; i < 100 && !r.stops[1].last; i++) { s.state.heat.fill(0); s.advance(0.1); } expect(r.stops[1].last).toContain('Picked up $'); expect(v.cash).toBeGreaterThanOrEqual(120); expect(s.state.x.fronts.tills[front.lot] ?? 0).toBeLessThan(1); expect(s.state.dirty).toBeLessThanOrEqual(cash);
   });
 });

@@ -114,9 +114,11 @@ Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/n
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
 - `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering.
-- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven) and `Fill` (vapes, bottles, jars). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Catch` (light trap) and `Tune` (singing dome). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
+- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. Sparkle: `neon` to `shimmer` in a light trap, which works best at night, then with glass stones to `sparkle` in a singing dome.
+- Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
 ## Gambling houses
 
@@ -127,6 +129,17 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
+
+## Trust, favors and bigger jobs
+
+After City of Gangsters. State in `state.x.missions`, screens in `src/ui/missions.ts`, the street in `src/game/missions.ts`. Checked by `test/missions.test.ts`, and played by the `fixer` route in `test/players.ts`.
+
+- **Memories fade** (`src/sim/trust.ts`). Every change of trust goes through `sim.feel` and becomes a memory that holds that trust. Doing the same thing again renews it. After 3 to 20 days, longer for bigger things, it wears off a little each morning. Loyal people keep the good longer and grudge holders the bad. The crew and the owners of fronts never forget, and trust from before this feature stays.
+- **Favors** (`src/sim/favors.ts`) also buy the best buyer or seller of anything, somebody ready to work, a good word with a friend, an invitation, weapons, and a cheaper shop or room for four days. The owner of a front can find a busy spot for gambling tables, for two favors.
+- **Bigger jobs** (`src/sim/missions.ts`) come from shopkeepers with 12 trust: a large order, a loan, parcels against the clock, a shop to protect at 8 pm, a corner to take, or a certain car. When it is done the player picks one thank-you: cash, two favors, a skill, or sometimes a car, a room or a pistol. Pay is in `BIG`.
+- **Skills** (`src/sim/skills.ts`) make something better and never lock anything. Ask `knows(sim, 'still')` before offering a better version. `skillPace` speeds machines up and `skillBend` goes through the `bend` hook. To add one, add a line to `SKILLS` and say who teaches it.
+- **Evenings out** (`src/sim/parties.ts`): dinner parties, lunch clubs and poker nights, in a real flat, diner or bar with the guests in it. The player pays the host, and style decides how many people will talk. The host teaches a skill or owes a favor afterwards.
+- **Hotels** (`src/sim/hotels.ts`, `src/world/hotels.ts`): two apartment buildings in each city, worked out from the city and never saved. With 15 trust the manager signs a standing order for one product every three days, handed over at the service door behind the stairs or brought by runners. Two missed orders in a row end it.
 
 ## City Hall, precincts and elections
 
@@ -157,8 +170,8 @@ After City of Gangsters: the crew drive rounds the player plans stop by stop. Ru
 - **A van's place in the city is part of the simulation** and moves in `flow`. `Traffic.follow` eases a real car after it. The street can hold a van up through `blocked`, for six seconds at most, and never moves it otherwise.
 - **Drivers** come through the `shift` hook. If another feature's `shift` answers first (hospital, jail), the van waits where it is. `onRoad(sim, person)` says whether somebody is out driving.
 - **Parking:** one car for each of the crew. Vans need spaces, from garages, chop shops, lock-ups, warehouses and the corner by the rail station (`parking`).
-- **Trouble:** wear slows a van from half way and stops it at the end. At each stop police may pull it over, by the heat there, contraband, stolen plates and wear. They take contraband, cash and stolen vans.
-- **Adding stops:** other features push a `Hub` onto `STOPS` for places that are not shops, and a `Pickup` onto `PICKUPS` for money waiting somewhere. While a pickup or any cash order runs, `state.dirty` holds the driver's cash.
+- **Trouble:** wear slows a van from half way and stops it at the end. Rival turf slows it too, unless you have a truce or a pact with that gang. At each stop police may pull it over, by the heat there, contraband, stolen plates and wear. They take contraband, cash and stolen vans.
+- **Adding stops:** other features push a `Hub` onto `STOPS` for places that are not shops, and a `Pickup` onto `PICKUPS` for money waiting somewhere. Protection envelopes are the first one. While a pickup or any cash order runs, `state.dirty` holds the driver's cash.
 - The `haulier` route in `test/players.ts` plays it for the economy check.
 
 ## Police and passers-by
@@ -227,6 +240,14 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
+
+## Fronts and protection
+Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
+- **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
+- **Envelopes:** protection never reaches the bank by itself. `payDay` puts it at the nearest front, owned shop or home (`dropFor`), less the shop's cut, and `settle` hands it over, to the player or to a runner posted there. A raid or a takeover takes what is waiting. A front that can't cover its costs and isn't visited for a week closes.
+- **Refusing:** `refused` remembers who said no. `grit` is how many visits it takes to change their mind, from their traits, and some never do. A visit is `push`, from smashing four things in the shop or from sending a guard. One a day.
+- **Respect** comes from the `turf` hook. `spreadInfluence` has the shares for homes and shops.
+- Envelopes and wreckage are drawn by `src/render/envelopes.ts`, in two calls.
 
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

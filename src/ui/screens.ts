@@ -19,6 +19,8 @@ import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
+import { favorRows, jobRows } from './missions';
+import { memoryText } from '../sim/trust';
 import { openHouse } from './gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
@@ -53,24 +55,13 @@ export class Screens {
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = SCREENS.flatMap(f => f.about?.(this.g, p) ?? []);
-    if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), `${m.text}, day ${m.day}`] as [string, string] })));
+    if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
     const ties = p.links.slice(0, 6).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)}${q.job === 'owner' ? ` (${sim.lotName(q.lot)})` : ''}: ${q.family === p.family ? 'family' : l.good ? 'friend' : 'bad blood'}`; });
     if (ties.length) rows.push({ h: 'Who they know', tone: 'you' }, ...ties.map(t => ({ p: t })));
     return rows;
   }
-  private favorRows(p: Person, district: number): Row[] {
-    const { sim } = this.g; if (p.favors < 1) return [];
-    return [{ h: 'Call in a favor', tone: 'you', n: `${p.first} owes ${p.favors}` },
-      ...sim.introductions(p).slice(0, 5).map(q => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? sim.lotName(q.lot) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'owner') this.mark(q.lot); return r; } })),
-      { label: 'Get the precinct off my back', note: `Heat here is ${Math.round(sim.state.heat[district])}`, off: sim.state.heat[district] < 5, run: () => sim.coolHeat(p, district) }];
-  }
-  private jobRows(p: Person, lot: number): Row[] {
-    const { sim } = this.g, rows: Row[] = [], mine = sim.jobFrom(p);
-    for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
-    if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
-    else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') this.mark(j.target); return r; } });
-    return rows;
-  }
+  private favorRows(p: Person, district: number): Row[] { return favorRows(this.g, this.panel, p, district); }
+  private jobRows(p: Person, lot: number): Row[] { return jobRows(this.g, this.panel, p, lot); }
   mark(lot: number) { this.g.waypoint = { ...lotPoint(this.g.city.lots[lotOf(lot)], 0), label: this.g.sim.lotName(lot) }; }
 
   private shop(b: Biz, p: Person): View {
@@ -97,9 +88,9 @@ export class Screens {
       const g = b.faction as Gang, guarded = this.g.crowd.list.some(a => a.kind === 'goon' && a.home === b.lot && a.mode !== 'down');
       rows.push({ p: `Runs for the ${sim.factionName(g)}.` }, { label: 'You work for me now', tone: 'bad', note: guarded ? 'Deal with the guards first' : 'Take the front', off: guarded, run: () => { const r = sim.takeOver(b); if (r.ok) { p.rel = Math.max(p.rel, 0); this.g.commit(6); } return r; } }, ...gangRows(this.g, g));
     } else {
-      rows.push({ label: 'Make this place my front', note: `${sim.trustFor('front', p)} trust, a favor, ${money(sim.frontCost())} cash`, run: () => sim.makeFront(b) }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) });
+      rows.push({ label: 'Make this place my front', note: `${sim.trustFor('front', p)} trust, a favor, ${sim.frontCost(b) ? `${money(sim.frontCost(b))} cash` : 'no cash, because they pay you already'}`, run: () => sim.makeFront(b) }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) });
       if (b.till < 150) rows.push({ label: 'Lend them $300 to stay open', note: 'They are struggling', run: () => sim.lend(b) });
-      rows.push({ label: b.protect ? 'Paying you protection' : 'Offer protection', note: `${money(sim.protection(b))} a day`, off: b.protect, run: () => sim.askProtection(b) }, { label: 'Empty the register', tone: 'bad', note: 'Threaten them', run: () => { const r = sim.threaten(p); this.g.commit(10); return r; } });
+      rows.push({ label: 'Empty the register', tone: 'bad', note: 'Threaten them', run: () => { const r = sim.threaten(p); this.g.commit(10); return r; } });
     }
     for (const f of SCREENS) rows.push(...(f.shop?.(this.g, b, p, this.panel) ?? []));
     rows.push(...this.known(p));
@@ -107,7 +98,7 @@ export class Screens {
   }
   private manage(b: Biz): Row[] {
     const { sim } = this.g, s = sim.state, rows: Row[] = [];
-    if (b.status === 'front') return [{ p: 'Your front. It spreads respect and pays protection. Buy it outright to launder cash and furnish the room.' }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) }];
+    if (b.status === 'front') return [{ p: 'Your front. It holds this corner, pays you, and keeps the envelopes from shops nearby. Buy it outright to launder cash and furnish the room.' }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) }];
     rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder)} a day less 10%.` });
     rows.push({ row: [200, 1000, 1e9].map(n => ({ label: n > 1e6 ? 'Launder all it can' : `Launder ${money(n)}`, main: n > 1e6, off: s.dirty < 1 || sim.washRoom(b) < 1, run: () => sim.launder(b, n) })) });
     return rows;
@@ -143,7 +134,7 @@ export class Screens {
   }
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.`; } });
-    const jobs: Record<Role, string> = { idle: 'Waiting for something to do.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour.', operator: 'Runs every machine from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
+    const jobs: Record<Role, string> = { idle: 'Waiting for something to do.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs every machine from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
     return { title: sim.name(p), tone: 'you', sub: `Crew · ${money(sim.wage(p))} a day`, rows: [{ row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, { h: 'Posted at' },
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return 'Moved.'; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
@@ -193,7 +184,7 @@ export class Screens {
     cv.className = 'map'; this.map.full(cv, this.g);
     cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
     return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
-      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['lair', 'Rival safehouse'], ['crew', 'Corner crew'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['goal', 'Your marker'], ['car', 'Your car, and in blue the crew\'s'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
+      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['lair', 'Rival safehouse'], ['crew', 'Corner crew'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['envelope', 'Envelopes'], ['goal', 'Your marker'], ['car', 'Your car, and in blue the crew\'s'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
       { h: 'Turf', tone: 'you', n: `${this.g.city.corners.length} corners` }, { el: key(([0, ...GANGS] as Faction[]).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
       { h: 'Districts', tone: 'goal' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
   }
@@ -258,6 +249,7 @@ export class Screens {
     const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, something to swing, a gun. Press 2 or 3 again to change to the next one'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
     return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains', tone: 'cash' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
       { p: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
+      { p: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' },
       { p: 'Mining rigs make coin and render nodes finish contracts. Both need only power and cooling. Shops run the machine of their own trade 25% faster.' },
       { h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
       { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }];

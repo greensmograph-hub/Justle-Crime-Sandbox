@@ -121,12 +121,8 @@ describe('empire', () => {
     s.advance(24);
     expect(s.state.bank).toBeGreaterThan(bank + 440);
   });
-  it('spreads turf from a front', () => {
-    const s = new Sim(11), b = cousinBar(s);
-    s.state.dirty = 1000;
-    expect(s.makeFront(b).ok).toBe(true);
-    s.advance(24 * 4);
-    expect(s.corners(0)).toBeGreaterThan(1);
+  it('lets the cousin be the first front in every city', () => {
+    for (const seed of SEEDS) { const s = new Sim(seed); s.state.dirty = 1000; expect(s.makeFront(cousinBar(s)).ok).toBe(true); }
   });
   it('survives a save and a long unattended run', () => {
     for (const seed of SEEDS.slice(0, 8)) {

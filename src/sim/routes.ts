@@ -1,11 +1,13 @@
 import { money } from '../core/money';
 import { clamp, dist2, hashSeed } from '../core/rng';
 import { ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type City } from '../world/city';
-import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, PRODUCTS, TIERS, type Item } from './data';
+import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, PRODUCTS, TIERS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { denAt, denLots, putBank, takeBank } from './gambling';
+import { frontAt, payersOf, settle, tillOf } from './fronts';
 import { contraband, law } from './laws';
 import { looksAway } from './precinct';
+import { atPeace } from './rivals';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -53,7 +55,9 @@ export interface Hub { id: string; name(sim: Sim): string; /** Where the van pul
 export const STOPS: Hub[] = [];
 /** Money waiting at the player's places, or owed to them, added by the feature that keeps it. `settle` works on `state.dirty`, which holds the driver's cash meanwhile. */
 export interface Pickup { at(sim: Sim, lot: number): boolean; settle(sim: Sim, lot: number, by: Person): Result }
-export const PICKUPS: Pickup[] = [];
+export const PICKUPS: Pickup[] = [
+  { at: (sim, lot) => !!frontAt(sim, lot) || tillOf(sim, lot) !== 0 || (sim.bizAt(lot)?.faction === 0 && payersOf(sim, lot).length > 0), settle: (sim, lot, by) => settle(sim, lot, by) },
+];
 const hubOf = (at: number | string) => STOPS.find(h => h.id === at);
 /** Vans the street is holding up: somebody is standing in front of them. Set every frame, never saved. */
 export const blocked = new Set<number>();
@@ -259,7 +263,7 @@ function move(sim: Sim, v: Van, hours: number) {
       if (!r.stops[run.stop]) { onward(sim, r, v); continue; }
       run.wait = visit(sim, r, v, p); if (!v.run) return; if (run.wait > ROUTES.held - 1) run.state = 'held'; else run.state = 'work'; continue;
     }
-    const d = Math.hypot(next[0] - v.x, next[1] - v.z), turf = sim.control(nearestCornerId(sim.city, next[0], next[1])), pace = FLEET[v.kind].pace * HOUR * slow(v) * (turf > 0 ? ROUTES.rival : 1), far = pace * h;
+    const d = Math.hypot(next[0] - v.x, next[1] - v.z), turf = sim.control(nearestCornerId(sim.city, next[0], next[1])), pace = FLEET[v.kind].pace * HOUR * slow(v) * (turf > 0 && !atPeace(sim, turf as Gang) ? ROUTES.rival : 1), far = pace * h;
     if (d > 0.01) v.yaw = Math.atan2(-(next[0] - v.x), -(next[1] - v.z));
     const go = Math.min(d, far); v.wear += go * ROUTES.wear; h -= go / pace;
     if (go >= d - 1e-6) { v.x = next[0]; v.z = next[1]; run.path.shift(); } else { v.x += ((next[0] - v.x) * go) / d; v.z += ((next[1] - v.z) * go) / d; }

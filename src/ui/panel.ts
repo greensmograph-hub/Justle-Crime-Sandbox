@@ -18,6 +18,8 @@ export class Panel {
   private make: (() => View) | null = null; private msg = ''; private wide = false; private split = '';
   constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void) {}
   get isOpen() { return !!this.make; }
+  /** What is open now, for coming back to it. */
+  get view() { return this.make; }
   open(make: () => View, msg = '') { this.make = make; this.msg = msg; this.draw(true); }
   close() { if (!this.make) return; this.make = null; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
   private act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; this.onAct(r.ok); } this.draw(); }

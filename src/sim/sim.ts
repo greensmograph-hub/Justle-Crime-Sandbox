@@ -10,7 +10,10 @@ import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { ROUTES, vanOf } from './routes';
 import { QUIRKS, notice } from './persona';
-import { fieldOffice, stageOf } from './feds';
+import { agreed, askingPrice, opened, payDay, refused } from './fronts';
+import { dealt, fieldOffice, stageOf } from './feds';
+import { remember } from './trust';
+import { skillPace } from './skills';
 import { contraband } from './laws';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
@@ -23,7 +26,7 @@ export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager';
 export type Bag = Record<Item, number>;
-export interface Memory { day: number; text: string; delta: number }
+export interface Memory { day: number; text: string; delta: number; /** Trust that still rests on it, which wears off. Without it, a memory is for good. See trust.ts. */ held?: number; /** How often it has happened. */ times?: number }
 export interface Person {
   id: number; first: string; last: string; family: number; job: 'owner' | 'street' | /** In a rival gang or a corner crew, or was until they died. */ 'gang'; lot: number; rel: number; favors: number; progress: number;
   links: { id: number; good: boolean }[]; memory: Memory[]; met: boolean; chatDay: number; leanDay: number; look: number;
@@ -66,7 +69,7 @@ export const GOALS: { text: string; hint: string; done: (s: Sim) => boolean }[] 
   { text: 'Put $1,500 in the bank', hint: `The bank takes ${money(DEPOSIT_CAP)} a day, no questions asked.`, done: s => s.state.bank >= 1500 || s.state.biz.some(b => b.status === 'owned') },
   { text: 'Buy a business outright', hint: 'Owned shops launder cash and hide machines. Bank money only.', done: s => s.state.biz.some(b => b.status === 'owned') },
   { text: 'Hire your first crew member', hint: 'Street people with 10 trust will work for you.', done: s => s.crew().length > 0 },
-  { text: 'Control 10 corners', hint: 'Fronts and owned shops spread respect to nearby corners.', done: s => s.corners(0) >= 10 },
+  { text: 'Control 10 corners', hint: 'Talk to the owner of a front about growing into the next corner. Shops you own spread respect by themselves.', done: s => s.corners(0) >= 10 },
   { text: 'Take a rival front', hint: 'Drop the guards, then lean on the clerk.', done: s => (s.state.stats.takeovers ?? 0) > 0 },
   { text: 'Run half the city', hint: 'Hold 32 corners.', done: s => s.corners(0) >= 32 },
 ];
@@ -243,9 +246,7 @@ export class Sim {
     // Trust stays in whole points. A fraction left over counts as a point now and then.
     const real = delta * (delta > 0 ? charm(this) * this.bend('gain', p) : offence(this) * this.bend('loss', p)), whole = Math.trunc(real);
     if (real !== delta) delta = whole + (this.rng.chance(Math.abs(real - whole)) ? Math.sign(real) : 0);
-    p.rel = clamp(p.rel + delta, -50, 50);
-    p.memory.unshift({ day: this.state.day, text, delta });
-    p.memory.length = Math.min(p.memory.length, 6);
+    remember(this, p, delta, text);
     if (delta > 0) {
       p.progress += delta;
       while (p.progress >= FAVOR_STEP) { p.progress -= FAVOR_STEP; if (p.favors < 3) { p.favors++; this.say(`${this.name(p)} owes you a favor`, 'good'); } }
@@ -255,9 +256,7 @@ export class Sim {
     for (const l of p.links) {
       const q = this.state.people[l.id], fam = q.family === p.family, d = Math.round(delta * reach * (fam ? 0.4 : 0.25) * (l.good ? 1 : -1));
       if (!d) continue;
-      q.rel = clamp(q.rel + d, -50, 50);
-      q.memory.unshift({ day: this.state.day, text: `${delta > 0 ? 'You did right by' : 'You crossed'} ${p.first}${fam ? ', their family' : l.good ? ', their friend' : ', their enemy'}`, delta: d });
-      q.memory.length = Math.min(q.memory.length, 6);
+      remember(this, q, d, `${delta > 0 ? 'You did right by' : 'You crossed'} ${p.first}${fam ? ', their family' : l.good ? ', their friend' : ', their enemy'}`);
     }
   }
   chat(p: Person): Result {
@@ -341,7 +340,7 @@ export class Sim {
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
     b.dealDay = this.state.day;
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5, this.keeper(b));
-    return ok(`Sold ${n} for ${money(total)}.`);
+    return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
   sellStreet(p: Person): Result {
     if (this.carrying('weed') < 1) return no("You're not holding.");
@@ -355,18 +354,18 @@ export class Sim {
   }
 
   // ---------- property and turf ----------
-  frontCost() { return FRONT_COST + 150 * Math.max(0, this.owned().length - 1); }
+  frontCost(b?: Biz) { return Math.round((FRONT_COST + 150 * Math.max(0, this.owned().length - 1)) * (b ? askingPrice(b, this.state.people[b.owner]) : 1)); }
   /** A thriving street costs more; a shop that went under goes for half. */
   buyValue(b: Biz) { return Math.round((BIZ[this.kind(b)].value * (b.status === 'front' ? 0.85 : b.status === 'shut' ? 0.5 : 1) * (0.6 + 0.4 * this.state.wealth[this.district(b.lot)]) * this.bend('property', undefined, b.lot)) / 50) * 50; }
   makeFront(b: Biz): Result {
-    const p = this.state.people[b.owner], cost = this.frontCost();
+    const p = this.state.people[b.owner], cost = this.frontCost(b);
     if (b.faction !== -1 || b.status === 'shut') return no('Not possible here.');
     const never = refusal(this, 'front', p); if (never) return no(never);
     if (p.rel < this.trustFor('front', p)) return no(`${p.first} needs to trust you more.`);
     if (p.favors < 1) return no(`${p.first} doesn't owe you a favor yet.`);
     if (this.state.dirty < cost) return no(`You need ${money(cost)} in cash.`);
     this.state.dirty -= cost; p.favors--; this.claim(b, 'front');
-    return ok(`${this.lotName(b.lot)} is your front. Respect will spread from here.`);
+    return ok(`${this.lotName(b.lot)} is your front. Ask ${p.first} about growing into the next corner.`);
   }
   buyOut(b: Biz): Result {
     const p = this.state.people[b.owner], cost = this.buyValue(b);
@@ -378,8 +377,8 @@ export class Sim {
     return ok(`The deed to ${this.lotName(b.lot)} is yours.`);
   }
   private claim(b: Biz, status: 'front' | 'owned') {
-    const from = b.faction; b.status = status; b.faction = 0; b.since = this.state.day; b.protect = false; b.closedUntil = 0;
-    const v = this.state.influence[this.lot(b).corner]; v[0] = Math.max(v[0], 3); onClaim(this, b, from);
+    const from = b.faction, paying = b.protect; b.status = status; b.faction = 0; b.since = this.state.day; b.protect = false; b.closedUntil = 0;
+    const v = this.state.influence[this.lot(b).corner]; v[0] = Math.max(v[0], 3); opened(this, b, paying); onClaim(this, b, from);
   }
   /** A shopkeeper hands their business over, to settle what they owe. */
   signOver(b: Biz, status: 'front' | 'owned') { this.claim(b, status); }
@@ -396,10 +395,9 @@ export class Sim {
   askProtection(b: Biz): Result {
     const p = this.state.people[b.owner];
     if (this.control(this.lot(b).corner) !== 0) return no("This isn't your corner yet.");
-    const never = refusal(this, 'protect', p); if (never) return no(never);
-    if (p.rel < this.trustFor('protect', p)) return no(`${p.first} tells you to get lost.`);
-    b.protect = true; this.feel(p, -2, 'You started taking protection');
-    return ok(`${money(this.protection(b))} a day, as long as you hold the corner.`);
+    const never = refusal(this, 'protect', p); if (never) { refused(this, b); return no(never); }
+    if (p.rel < this.trustFor('protect', p)) { refused(this, b); return no(`${p.first} tells you to get lost.`); }
+    return agreed(this, b);
   }
   /** What a place pays in protection each day. */
   protection(b: Biz) { return Math.round(PROTECTION * this.bend('protection', this.state.people[b.owner], b.lot)); }
@@ -561,7 +559,7 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r) return;
     if (f.left > 0) {
-      f.left -= progress(this, f, h);
+      f.left -= progress(this, f, h) * skillPace(this, f.kind);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; this.state.online.clicks += r.clicks; }
       else if (f.left <= 1e-6) { f.left = 0; f.done++; finishBatch(f); this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good'); }
     }
@@ -721,6 +719,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
+    dealt(this, k, n);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -813,7 +812,7 @@ export class Sim {
   /** Somebody on the payroll sells to a shop. Returns what they bring back, which is `share` of the price. */
   handOver(p: Person, b: Biz, item: Item, n: number, share: number) {
     const d = this.district(b.lot), total = Math.round(n * this.price(b, item) * share);
-    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p);
+    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); if (contraband(this, item)) this.crime(d, 1, p); dealt(this, item, n);
     return total;
   }
   /** Operators run every machine at their post from the racks, so chains feed themselves, and they buy supplies that run out. */
@@ -838,26 +837,24 @@ export class Sim {
   private daily() {
     const s = this.state;
     s.deposited = 0;
-    let clean = 0, tribute = 0;
+    let clean = 0; const tribute = payDay(this);
     for (const b of s.biz) {
       if (b.status === 'shut' || this.isClosed(b)) continue;
       if (b.faction === 0 && b.status === 'owned') {
         clean += Math.round(BIZ[this.kind(b)].income * this.footfall(b) * this.bend('income', undefined, b.lot));
         if (this.has(b.lot, 'server')) { const n = Math.max(0, Math.min(s.dirty - 300, this.washRoom(b))); s.dirty -= n; b.wash += n; }
       }
-      if (b.faction === 0 && b.status === 'front') tribute += this.protection(b);
-      if (b.protect && b.faction === -1) { if (this.control(this.lot(b).corner) === 0) { const n = this.protection(b); tribute += n; b.till -= n; } else b.protect = false; }
     }
     s.bank = Math.max(0, s.bank - s.biz.reduce((n, b) => { const u = unitOf(this.city, b.lot); return n + (u ? UNITS[u.kind].upkeep : 0); }, 0));
     dailyOnline(this, this.rng); this.economy(); this.gossip();
-    s.bank += clean; s.dirty += tribute;
+    s.bank += clean;
     const crew = this.crew(); let paid = 0;
     for (const p of crew) {
       const due = this.wage(p); if (s.dirty >= due) { s.dirty -= due; paid += due; }
       else { p.crew = null; this.feel(p, -8, "You couldn't pay them"); this.say(`${this.name(p)} walked. You couldn't make payroll.`, 'bad'); }
     }
     this.spreadInfluence();
-    if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} protection, ${money(paid)} wages`);
+    if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} in envelopes, ${money(paid)} wages`);
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
   footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1); }
