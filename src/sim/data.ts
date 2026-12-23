@@ -15,7 +15,8 @@ export type Item =
   | 'strongbox' // a gang's savings, locked
   | 'cognac' | 'saffron' | 'emeralds' // only from the longshoremen's hall: see rare.ts
   | 'loot' | 'drill' | 'jammer' | 'file' | 'bars' // bank jobs: bundles of $100, the tools, and a federal case file
-  | 'chip'; // Brick broken small enough to pocket: see CHIPS
+  | 'chip' // Brick broken small enough to pocket: see CHIPS
+  | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl'; // hall only too
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -45,6 +46,8 @@ export const ITEMS: Record<Item, ItemSpec> = {
   cognac: it('Vintage cognac', 420, true, 6, false, 0xd8862a), saffron: it('Red saffron', 220, true, 10, true, 0xc8382a), emeralds: it('Raw emeralds', 650, true, 8, true, 0x2fbf78),
   // New goods go last: saved schemes number the goods by their order here.
   chip: it('Brick chips', 26, true, 40, true, 0xff6a48),
+  coffee: it('Mountain coffee', 120, true, 16, false, 0x8a5a34), sneakers: it('Unreleased sneakers', 280, true, 8, false, 0xf07838), processors: it('Prototype processors', 500, true, 8, true, 0x3a9a78),
+  silk: it('Raw silk', 240, true, 8, false, 0xd8589a), scent: it('French perfume', 260, true, 10, true, 0xe8b0d8), vinyl: it('Import pressings', 110, true, 20, false, 0x5868c8),
 };
 /** Small dealing. One Brick breaks by hand into this many chips, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
@@ -55,7 +58,8 @@ export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 export const isJewelry = (k: Item) => k.startsWith('j_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
 /** Imports that nobody can make and no shop stocks. Only the player gets them, from the longshoremen's hall: see rare.ts. */
-export const RARE: Item[] = ['cognac', 'saffron', 'emeralds'];
+/* Ships bring them three at a time, in this order. */
+export const RARE: Item[] = ['cognac', 'saffron', 'emeralds', 'coffee', 'sneakers', 'processors', 'silk', 'scent', 'vinyl'];
 /** Illegal to hold, but not something shops and runners trade in. */
 const UNTRADED: Item[] = ['cash', 'parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file', 'bars', ...RARE];
 /** Goods nobody in the city makes. */
@@ -117,13 +121,15 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+/** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
+export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
 export type GuardKind = 'filter' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
 /** Kept for show. Earned, never sold: see story.ts. */
 export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number } }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 20 weed out in 16 hours. Water it again, or it grows slowly', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: 16, out: { weed: 20 }, cash: 0, verb: 'Growing' } },
@@ -181,6 +187,10 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   dicetable: { name: 'Dice table', cost: 750, w: 2.6, d: 2.1, h: 0.95, note: 'Seats 6. They all ride the same rolls, so a hot shooter costs you. Watch for loaded dice', game: true },
   housebar: { name: 'House bar', cost: 650, w: 2.4, d: 1.4, h: 1.1, note: 'A bartender for your gambling house. Players stay and bet more, and more of them drink too much' },
   bookdesk: { name: 'Betting desk', cost: 650, w: 1.7, d: 1.4, h: 1.15, note: 'Takes bets on the evening game. One result settles them all at 11 pm', game: true },
+  pooltable: { name: 'Pool table', cost: 450, w: 2.9, d: 2.2, h: 0.86, note: 'Turns a place you own into your pool hall. Seats 2, takes table money, and brings in muscle looking for work', hang: { at: 'hall', seats: 2, fee: 6 } },
+  punchbag: { name: 'Punching bag', cost: 180, w: 1.1, d: 1.4, h: 2.1, note: 'For a pool hall. More muscle turns up, and you learn what they are worth sooner', hang: { at: 'hall', seats: 1, fee: 0 } },
+  arcade: { name: 'Arcade cabinet', cost: 380, w: 0.9, d: 1.6, h: 1.86, note: 'Turns a place you own into your gaming den. Takes coins, and brings in hustlers looking for work', hang: { at: 'den', seats: 1, fee: 7 } },
+  gamedesk: { name: 'LAN desk', cost: 420, w: 1.2, d: 1.6, h: 1.2, note: 'For a gaming den. Seats 1, takes table money, and brings in hackers looking for work', hang: { at: 'den', seats: 1, fee: 7 } },
   clubbar: { name: 'Club bar', cost: 550, w: 2.8, d: 2, h: 1.1, note: 'Turns a room into a club. Room for 6 guests and 40 units of stock', stores: 40, club: { holds: 6 } },
   booth: { name: 'Booth', cost: 220, w: 1.9, d: 1.2, h: 1.15, note: 'Room for 4 club guests', club: { holds: 4 } },
   dancefloor: { name: 'Lit dance floor', cost: 600, w: 2.6, d: 2.6, h: 0.04, note: 'Room for 8 club guests', club: { holds: 8 } },
@@ -199,7 +209,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },
 };
 /** The bigger machines, and what they take in kilowatts. */
-for (const [k, kw] of Object.entries({ dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
+for (const [k, kw] of Object.entries({ dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, arcade: 1, gamedesk: 1, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
 /** A machine's name inside a sentence: lower case, keeping initials such as DTG, SIM and UV. */
 export const spoken = (k: FurnKind) => FURN[k].name.split(' ').map(w => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
@@ -491,4 +501,18 @@ export const SIDE: Partial<Record<BizKind, SideLine[]>> = {
   render: [side(3, { discs: 34 })],
   gas: [side(3, { snacks: 20 }), side(3, { pipes: 5 })], liquor: [side(3, { sugar: 14 }), side(4, { snacks: 24 })], gym: [side(3, { water: 24 })],
   tattoo: [side(4, { ink: 2 })], records: [side(3, { discs: 34 })], arcade: [side(4, { neon: 9 }), side(3, { snacks: 18 })],
+};
+
+/** The player's own pool hall and gaming den, see talent.ts. */
+export const TALENT = {
+  /** The hour each opens. Both close at `closes`, in the small hours. */ opens: { hall: 17, den: 12 }, closes: 2,
+  /** How many pieces run with nobody in charge. */ alone: 2,
+  /** Newcomers looking for work at one place at once, the odds one turns up as it opens, what each piece adds to that, and the most. */ waiting: 3, turns: 0.25, each: 0.08, most: 0.65,
+  /** Days somebody waits to be asked. */ stay: 6,
+  /** Looks it takes to know how good they are, and whether there is a catch. */ grade: 2, catch: 3,
+  /** A game on the house, once a day, for one more look. */ game: 30,
+  /** What signing somebody on costs, by how good they are. */ sign: [80, 200, 420],
+  /** The share with something wrong with them, the days before it shows, and what each catch costs. */ bad: 0.22, after: [2, 4] as [number, number], take: 300, file: 8,
+  /** Odds each night of trouble, with nothing watching and with a camera. A guard on shift stops it. */ trouble: 0.09, watched: 0.02,
+  /** Odds a crew the player knows drops by of an evening, and the trust it brings. */ visit: 0.25, trust: 2,
 };

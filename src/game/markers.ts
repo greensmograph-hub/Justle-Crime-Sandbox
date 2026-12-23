@@ -1,5 +1,6 @@
 import { dist2 } from '../core/rng';
 import { tillOf, waiting } from '../sim/fronts';
+import { accounts } from '../sim/lease';
 import { untouched } from '../sim/smuggling';
 import { lotOf } from '../world/city';
 import { doorOf } from '../sim/missions';
@@ -41,6 +42,8 @@ export function tasks(g: Game): Marker[] {
   if (x.missions.party?.going && !inside(g, x.missions.party.place)) add(doorway(g, x.missions.party.place), 'meet');
   for (const h of x.missions.hotels) if (h.deal && h.deal.got < h.deal.n) add({ ...servicePoint(g, h.lot), y: 2.2 }, 'drop');
   if (s.raid) add(doorway(g, s.raid.biz), 'danger');
+  // A place chained up over unpaid bills, until it is emptied.
+  for (const { place, account } of accounts(sim)) if (account.out !== undefined && !inside(g, place)) add(doorway(g, lotOf(place)), 'danger');
   // A sit-down: the door from outside, the table once in.
   const t = x.rivals.talk;
   if (t && !t.met) { const y = meetY(sim, t); add(t.place < 0 ? { x: t.x, y: 1.6, z: t.z } : inside(g, t.place) ? { x: t.x, y: (y ?? 0) + 1.6, z: t.z } : doorway(g, t.place), 'meet'); }

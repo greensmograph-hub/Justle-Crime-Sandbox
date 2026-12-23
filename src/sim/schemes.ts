@@ -322,7 +322,7 @@ function fail(sim: Sim, r: Run, how: Fate) {
 // ---------- what comes out ----------
 /** Goods for the player: onto the racks as far as they fit, and the rest in crates outside home. */
 function deliver(sim: Sim, item: Item, n: number): string {
-  let left = n; for (const b of sim.owned().filter(q => q.status === 'owned')) { const a = Math.min(left, sim.storeRoom(b)); if (a > 0) { b.store[item] += a; left -= a; } if (left < 1) break; }
+  let left = n; for (const b of sim.owned().filter(q => q.status === 'owned' && !sim.offline(q))) { const a = Math.min(left, sim.storeRoom(b)); if (a > 0) { b.store[item] += a; left -= a; } if (left < 1) break; }
   const racks = n - left, out = Math.min(left, ITEMS[item].crate * A.crates), home = sim.city.home; crates(sim, item, out);
   return `${racks + out} ${lower(item)} ${out ? racks ? `came in. ${out} did not fit on the racks and wait outside ${sim.lotName(home)}` : `wait outside ${sim.lotName(home)}` : 'are on your racks'}${left > out ? `. The rest had to be left behind` : ''}`;
 }

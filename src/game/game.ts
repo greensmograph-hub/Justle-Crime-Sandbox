@@ -1,3 +1,4 @@
+import { rentUnit } from '../sim/lease';
 import { startle } from './animals';
 import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
 import type { WeaponId } from '../sim/arms';
@@ -320,6 +321,11 @@ export class Game {
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
     const r = this.sim.buyFlat(door.o.place);
+    if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true, this.player); }
+    return r;
+  }
+  rentUnit(door: Door): Result {
+    const r = rentUnit(this.sim, door.o.place);
     if (r.ok) { this.interiors.update(this.player); const d = this.doors.all.get(door.key); if (d) this.doors.set(d, true, this.player); }
     return r;
   }

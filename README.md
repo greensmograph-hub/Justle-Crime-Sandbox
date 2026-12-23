@@ -168,7 +168,7 @@ The rail station and one pier are ways in and out of town. Places come from `src
 
 - **Where the contacts are:** indoors, in two rooms near where the goods land that nobody else can have: the station master in a freight office, the dockmaster in the longshoremen's hall. `src/sim/hall.ts` picks an empty warehouse or office once per city and keeps it in the save. `src/game/hall.ts` puts the people in. Both doors are always open.
 - **The longshoremen's hall:** the dock union only sells what is below under rare imports. The steward deals only once somebody has introduced the player: a friend who owes a favor, or the dockmaster for free. They buy whisky, top shelf, cigars and cured jars by the full crate at 30% over street price, with room for four barrels and one more each morning. Selling there while holding its corner is a legacy goal.
-- **Rare imports:** the one thing the hall sells. Every third day a ship brings one crate of vintage cognac, red saffron or raw emeralds (`RARE`), and the steward sells it to the player once they have been introduced. No recipe, shop or gang has them. Bars and barbers buy the cognac, diners and corner stores the saffron, pawn shops and jewelers the emeralds, each up to half a crate a ship, once they trust the player. Rules and numbers are in `src/sim/rare.ts`.
+- **Rare imports:** the one thing the hall sells. Every third day a ship brings three kinds, one crate of each (`RARE`): vintage cognac, red saffron, raw emeralds, mountain coffee, unreleased sneakers, prototype processors, raw silk, French perfume and import pressings, going round in that order. The steward sells them to the player once they have been introduced. No recipe, shop or gang has them. Shops of several kinds buy each, up to half a crate a ship, once they trust the player. Rules, buyers and numbers are in `src/sim/rare.ts`.
 - **Contacts:** a station master and a dockmaster are added to every city, old saves included, with four shopkeepers nearby who can vouch for the player. Each wants trust, a paid officer in that district and $2,000 once.
 - **Seasons:** a year is 12 days in three seasons, from `seasonOf(day)`. Exports: the station master buys four kinds of goods in bulk each day. Guns: the police lockers. Imports: goods sent in by rail. Anything else may ask for the season too.
 - **The docks** trade all year. Plain goods and some cash get better goods back, and after the first trade a boat brings whisky, cigars or watches, one kind a day. `src/render/smuggling.ts` sails it in when a shipment is due.
@@ -286,6 +286,14 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
+
+## Renting and unpaid bills
+
+Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src/game/lease.ts`, the cutting game in `src/game/chaincut.ts` and `src/ui/chaincut.ts`, phone rows in `src/ui/lease.ts`. Checked by `test/lease.test.ts`.
+
+- **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
+- **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
 
 ## Police help
 
@@ -448,6 +456,9 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 ### Hustle crews and hangouts
 
 `src/sim/hangouts.ts`, with the rooms in `src/interiors/rooms/hangouts.ts` and the people in `src/game/hangouts.ts`. The pool hall and the gaming den are ground floor warehouses that nobody else claims, saved by place id and fitted out through `hangoutRooms`, so city generation is untouched. A hustle crew is a `CornerCrew` with `hustle` set: it holds no corner (`crewAt` skips it), its `corner` only names a district and is its key, and it does the works marked `hustle` in `rough.ts`. It is found on the local board (needs a computer) or in the den, never by gossip.
+
+### Your own pool hall and gaming den
+`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

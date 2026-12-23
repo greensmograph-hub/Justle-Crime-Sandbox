@@ -4,10 +4,33 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.64.0
+
+- Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, places chained over unpaid bills, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
+- The lines people say over their heads are bigger.
+
+## 0.63.0
+
+- Spaces can be rented as well as bought: a deposit of two days' rent, then rent from your bank each morning. You can pay what is owed, buy the place or give up the lease from Empire on the phone.
+- Unpaid bills give you three days. A rented place is then chained up. An owned one loses power and water until you pay, and is foreclosed if you owe more than ten days of upkeep.
+- A chain can be cut with bolt cutters. Two days after it goes on, the place is emptied and whatever is still inside is lost. A foreclosed place pays you back half its price less the debt.
+
+## 0.62.0
+
+- Your own pool hall and gaming den: a new Order shelf, Pool & games, sells a pool table, punching bag, arcade cabinet and LAN desk. Any place you own with them takes table money, which is left there as cash at closing.
+- People looking for work turn up: muscle at your hall, hustlers and hackers at your den. Watch them for a few nights or stand them a game to learn how good they are and whether something is wrong with them, then sign them on.
+- Pool tables and arcade cabinets share a room with gambling tables or a club, and bring those more players.
+- Test tour: "Your own pool hall" and "Your own gaming den".
+- Goods no longer change hands with a gang at a shop's front door. One or two of theirs wait with a car in the yard behind a building near their shops, to take what you promised or to stand by the crate you are owed.
+- A deal at a sit-down is final. The boss says it is done, gets up, and walks out to the car, and can't be talked into another.
+
 ## 0.61.0
 
-- Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
-- The lines people say over their heads are bigger.
+- Six more import-only goods off the longshoremen's hall: mountain coffee, unreleased sneakers, prototype processors, raw silk, French perfume and import pressings. Each ship now brings three kinds, one crate of each, and shops of many kinds across the city buy them, including liquor stores, gas stations, gyms, tattoo parlors, record stores and arcades.
+
+## 0.60.2
+
+- A loading bar on the title screen. The buttons come up once everything is ready, the people included, so nobody appears late during play.
 
 ## 0.60.1
 

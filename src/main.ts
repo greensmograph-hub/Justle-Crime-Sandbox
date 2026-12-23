@@ -110,6 +110,8 @@ class Session {
     this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.tracers.group, camera);
   }
   show(f: () => void) { release(); f(); }
+  /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
+  prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
   dispose() { this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 
@@ -181,7 +183,7 @@ function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
   while (box.children.length > 5) box.firstElementChild!.remove();
   setTimeout(() => d.remove(), 3500 + text.length * 35);
 }
-let session: Session, playing = false, last = performance.now(), menuT = 0, free = false;
+let session: Session, ready = false, playing = false, last = performance.now(), menuT = 0, free = false;
 
 function grab() { held.clear(); if (!playing || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
 function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
@@ -227,7 +229,7 @@ canvas.addEventListener('mousedown', e => {
 // The right button aims, so it opens no menu over the game.
 addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.preventDefault(); });
 addEventListener('keydown', e => {
-  if (tour.onKey(e) || !playing) return;
+  if (!ready || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat || g.fallen) return;
@@ -259,6 +261,13 @@ let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
 const prefs = loadPrefs();
 psx.lines = prefs.lines; audio.muted = !prefs.sound;
+/** Moves the loading bar on, and gives the page a chance to show it before the next piece of work holds everything up. */
+function loading(done: number, text: string, seconds = 0.3) {
+  const bar = $('loadBar').firstElementChild as HTMLElement;
+  $('loadText').textContent = text; bar.style.transitionDuration = `${seconds}s`; bar.style.transform = `scaleX(${done})`;
+  return new Promise(r => setTimeout(r, 60));
+}
+await loading(0.3, 'Building the city');
 // A city to look at behind the menu: the saved one, or one nobody will play.
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed(`justle-${Math.floor(Math.random() * 1000)}`)));
 const tour = new Tour({
@@ -277,6 +286,14 @@ const menu = new MainMenu($('menuBody'), {
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
 });
 const part = sessionStorage.getItem('justle-tour-menu'); if (part) { sessionStorage.removeItem('justle-tour-menu'); menu.show(part as 'options' | 'setup', true); }
-resize(); requestAnimationFrame(frame);
+resize();
+await loading(0.4, 'Getting the people ready. The first time can take half a minute.');
+// The bar creeps while the graphics card works, which gives no word of how far along it is. Should it never answer, the game starts anyway.
+void loading(0.95, $('loadText').textContent!, 20);
+await Promise.race([session.prepare(), new Promise(r => setTimeout(r, 90_000))]);
+// One picture behind the bar, which builds whatever is left.
+session.draw(0, menuT);
+await loading(1, 'Ready');
+ready = true; $('menu').classList.remove('loading'); $('menuBody').querySelector<HTMLElement>('[data-first]')?.focus(); last = performance.now(); requestAnimationFrame(frame);
 // For automated play-tests.
 Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf, audio } });

@@ -248,6 +248,12 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #menu p { margin: 30px 0 0; }
 #menu #small { margin-top: 16px; color: var(--ink-2); }
 #menuBody { max-width: 100%; }
+/* The loading bar stands where the buttons will. It moves by transform alone, so it keeps going while the page is busy. */
+#menu:not(.loading) #load, #menu.loading :is(#menuBody, .version) { display: none; }
+#load { width: min(620px, 100%); }
+#load p { margin: 18px 0 8px; color: var(--ink-2); }
+#loadBar { height: 16px; border: 1px solid var(--line); background: var(--glass); overflow: hidden; }
+#loadBar i { display: block; height: 100%; background: var(--goal); transform-origin: left; transform: scaleX(.08); transition: transform .3s ease-out; }
 #menu button { cursor: pointer; }
 #menu .go { background: var(--goal); color: var(--on-ink); border: 1px solid var(--goal); padding: 8px 26px 10px; font-size: 30px; line-height: 1; text-transform: uppercase; }
 #menu .go:hover { background: #ffb052; }
