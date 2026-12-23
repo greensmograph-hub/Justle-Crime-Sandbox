@@ -1,4 +1,5 @@
 import { fireAtPlayer } from './ballistics';
+import { attacked, wrong } from './rescue';
 import { dist2, wrapAngle } from '../core/rng';
 import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
@@ -42,6 +43,8 @@ export interface Actor extends Body {
   /** What a gang member fights with. Unset means their fists, or that they have not had to choose: `fists` tells which. */ arms?: WeaponId; fists?: boolean; /** How fast they run and how well they shoot, against the usual, and the health they started with. */ pace?: number; aim?: number; full?: number;
   /** Where a lookout stands, to walk back to. */ post?: Spot3 & { yaw: number };
   /** Brought in by a feature, which also takes them away. */ kept?: string; /** What they are doing in the room they were put in, which decides their hours there. */ here?: { role: PersonSpot['role']; room?: RoomKind; id: number }; /** Somebody has been through their pockets. */ searched?: boolean;
+  /** Has swung or shot at a player who had done nothing to them. The player has gone for them first. Seconds before they would start anything again, after the police. See rescue.ts. */ attacked?: boolean; wronged?: boolean; cowed?: number;
+  /** Who an officer is going after on the player's behalf. */ after?: Actor;
 }
 interface Spot3 { x: number; y: number; z: number }
 
@@ -166,6 +169,9 @@ export class Crowd {
     return null;
   }
 
+  /** A fresh officer on the beat, round a corner where nobody sees them arrive. */
+  patrol() { return this.spawnWalker('cop', 30, 70); }
+
   /** The height of a business that is up a floor, or false while nobody could see into it. Null for one on the street. */
   private upstairs(lot: number): number | false | null { const n = shopLevel(this.g.city.lots[lotOf(lot)]); return !n ? null : this.g.interiors.active.get(lotOf(lot))?.floors.has(n) ? levelY(n) : false; }
   /** Bring people in and out as the player moves. Runs a few times a second, not every frame. */
@@ -223,7 +229,7 @@ export class Crowd {
     if (a.mode === 'down') return;
     a.hp -= dmg; g.sfx('hit', 1, a);
     // A blow shoves them back and spoils the one they were throwing.
-    if (byPlayer) { this.shove(a, g.player, 0.3); a.windup = 0; a.hold = Math.max(a.hold, 0.45); }
+    if (byPlayer) { wrong(g, a); this.shove(a, g.player, 0.3); a.windup = 0; a.hold = Math.max(a.hold, 0.45); }
     // Whatever happens to somebody on the payroll stays with them. They go down before it kills them outright, most of the time.
     if (a.person?.crew) { const p = a.person; if (byPlayer && a.timer <= 0) g.sim.feel(p, -15, 'You attacked them'); wound(g.sim, p, dmg / (0.9 * g.sim.bend('fight', p)), byPlayer ? 'by your own hand' : `defending ${g.sim.lotName(p.post)}`); if (byPlayer) a.timer = 30; if (!p.crew || away(g.sim, p)) a.hp = 0; }
     if (byPlayer) {
@@ -345,6 +351,8 @@ export class Crowd {
       if (a.kind === 'goon' || a.kind === 'security') a.holds = a.mode === 'fight' && a.arms ? (shoots(a) ? 'pistol' : 'bat') : undefined;
       if (a.mode !== 'stand') { a.seat = 0; a.rest = NaN; }
       a.greet = Math.max(0, a.greet - dt);
+      // Fresh from a run-in with the police, nobody starts it again.
+      if (a.cowed) { a.cowed = Math.max(0, a.cowed - dt); if (a.cowed && a.mode === 'fight') a.mode = 'stand'; }
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
       let moved = false;
       if (a.mode === 'walk') {
@@ -506,6 +514,7 @@ export class Crowd {
     a.armed = armed && (sees || (sure && d < 30));
     if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
       a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
+      if (!cop) attacked(g, a, true);
       const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008 + (a.aim ?? 0);
       fireAtPlayer(g, a, !cop && gun ? a.arms as WeaponId : 'pistol', onTarget, cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
     }
@@ -514,7 +523,7 @@ export class Crowd {
     if (d < (slow ? 2.7 : a.arms && !gun ? BAT.reach : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)); a.via = null;
       if (cop && g.wanted < 3) { g.cuff(dt); return false; }
-      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7, a); }
+      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7, a); if (!cop) attacked(g, a, false); }
       return false;
     }
     if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }
