@@ -80,6 +80,8 @@ export const PICKUPS: Pickup[] = [
 const hubOf = (at: number | string) => STOPS.find(h => h.id === at);
 /** Vans the street is holding up: somebody is standing in front of them. Set every frame, never saved. */
 export const blocked = new Set<number>();
+/** Vans whose driver is on foot. A stop's work goes on, but they don't drive off. Set by the street, never saved. */
+export const afoot = new Set<number>();
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const haul = (sim: Sim): Haulage => sim.state.x.routes;
@@ -278,6 +280,7 @@ function move(sim: Sim, v: Van, hours: number) {
   for (let guard = 0; h > 1e-6 && guard < 60; guard++) {
     if (run.wait > 0) { const t = Math.min(run.wait, h); run.wait -= t; h -= t; if (run.wait > 1e-6) return; const was = run.state; run.wait = 0; run.state = 'drive'; if (was === 'work') { const r = H.list.find(q => q.id === run.route); if (r && !run.home) { onward(sim, r, v); continue; } } }
     const next = run.path[0];
+    if (next && afoot.has(v.id) && hours < 0.05) return;
     if (!next) {
       const r = H.list.find(q => q.id === run.route);
       if (run.home || !r) { v.run = null; park(sim, v, r?.stops[0]?.at ?? null); return; }

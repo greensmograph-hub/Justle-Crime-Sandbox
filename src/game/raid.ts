@@ -60,7 +60,7 @@ export function beside(g: Game, c: Car, i: number) {
   const q = { x: c.x + out * cs + along * sn, z: c.z - out * sn + along * cs }; g.walls.resolve(q, 0.35, 0);
   return q;
 }
-function openDoor(c: Car, i: number) {
+export function openDoor(c: Car, i: number) {
   const side = i % 2 ? 1 : -1;
   swing(c, i < 2 ? frontDoor(side) : p => isDoor(p) && (partsOf(c.kind).some(q => isDoor(q) && q.row! > 0) ? p.row! > 0 : true) && p.side === side, true, 2.5);
 }

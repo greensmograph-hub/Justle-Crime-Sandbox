@@ -3,6 +3,7 @@ import { FURN, type FurnKind } from '../sim/data';
 import type { Person } from '../sim/sim';
 import { lotFrame, lotOf } from '../world/city';
 import { placeLevel, placeY, roomsOf } from '../world/interior';
+import { onRoad } from '../sim/routes';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -30,9 +31,9 @@ function spotFor(g: Game, p: Person, taken: { u: number; v: number }[]): { u: nu
  */
 export function seatCrew(g: Game, walkersApart = false) {
   const { crowd, sim, city } = g, here = (a: Actor) => !!a.person?.crew && a.kind === 'resident';
-  crowd.list = crowd.list.filter(a => !here(a) || (walkersApart && held(g, a)) || a.mode === 'down' || (a.person!.post === a.place && a.person!.crew !== 'guard' && !away(sim, a.person!)));
+  crowd.list = crowd.list.filter(a => !here(a) || (walkersApart && held(g, a)) || a.kept === 'driver' || a.mode === 'down' || (a.person!.post === a.place && a.person!.crew !== 'guard' && !away(sim, a.person!)));
   for (const p of sim.crew()) {
-    if (p.crew === 'guard' || (walkersApart && walks(p)) || away(sim, p) || p.post < 0 || crowd.list.some(a => a.person === p)) continue;
+    if (p.crew === 'guard' || (walkersApart && walks(p)) || away(sim, p) || onRoad(sim, p) || p.post < 0 || crowd.list.some(a => a.person === p)) continue;
     const lot = lotOf(p.post), n = placeLevel(city, p.post); if (!g.interiors.active.get(lot)?.floors.has(n) || sim.bizAt(p.post)?.status !== 'owned') continue;
     const f = lotFrame(city.lots[lot]), [ox, oz] = f.at(0, 0), mates = crowd.list.filter(a => here(a) && a.place === p.post); if (mates.length >= SHOWN) continue;
     const q = spotFor(g, p, [...mates, g.player].map(a => ({ u: (a.x - ox) * f.rx + (a.z - oz) * f.rz, v: (a.x - ox) * f.nx + (a.z - oz) * f.nz }))); if (!q) continue;
