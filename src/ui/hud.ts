@@ -35,7 +35,7 @@ export class Hud {
     const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (one ? cell(one, '<small>2</small>', WEAPONS[one].name, g.weapon === 1) : '') + (two ? cell(two, `<small>3</small><b>${s.weapons.ammo}</b>`, WEAPONS[two].name, g.weapon === 2) : '')
       + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, ITEMS[k].name, false, ITEMS[k].illegal)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
     if (slots !== this.slots) $('slots').innerHTML = this.slots = slots;
-    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}${s.hand.item === 'brick' ? ' · V to break one into chips' : s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
+    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}${s.hand.item === 'brick' ? ' · Cut into chips at a cutting table' : s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     this.tone('law', g.cuffing > 0.1 || g.wanted ? 'bad' : 'goal');
     const notes = SCREENS.flatMap(f => f.hud?.(g) ?? []).map(n => `<span class="${n.tone ?? 'plain'}">${n.text.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join(''); if (notes !== this.notes) $('notes').innerHTML = this.notes = notes;

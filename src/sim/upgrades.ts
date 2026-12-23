@@ -96,7 +96,7 @@ export function startUpgrade(sim: Sim, b: Biz, id: UpgradeId): Result {
 
 // ---------- better machines ----------
 /** Machines no skill speaks of are close enough to ones that have one: a kiln is an oven, and light and glass belong together. */
-const KIN: Partial<Record<FurnKind, SkillId>> = { kneader: 'kitchen', kiln: 'kitchen', trap: 'stones', dome: 'stones' };
+const KIN: Partial<Record<FurnKind, SkillId>> = { cutting: 'kitchen', kneader: 'kitchen', kiln: 'kitchen', trap: 'stones', dome: 'stones' };
 /** The skill it takes to improve a machine, or null if it can't be improved. */
 export const skillFor = (k: FurnKind): SkillId | null => (FURN[k].recipe || FURN[k].runs ? SKILL_KEYS.find(id => skill(id).machines?.includes(k)) ?? KIN[k] ?? null : null);
 export const improvement = (k: FurnKind) => { const c = (FURN[k].cost * BUILD.share) / 100; return { cost: Math.round(c) * 100 || 100, hours: BUILD.hours, needs: { sheet: Math.ceil(c * BUILD.sheet), pipes: Math.ceil(c * BUILD.pipes) } as Goods }; };
