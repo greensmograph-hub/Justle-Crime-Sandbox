@@ -98,7 +98,7 @@ Planning a delivery route uses the same map with the route's column beside it: c
 
 ## Offices and tenants
 
-`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. It also walls private rooms off along the windows of let suites (`manager` and `meeting`), opens neighbouring suites to each other (`Unit.with`, one tenant), and makes each of a corporation's floors one space behind double doors. Every suite keeps its place id, and empty offices are never changed, so saves need nothing. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
 
 ## Test tour
 

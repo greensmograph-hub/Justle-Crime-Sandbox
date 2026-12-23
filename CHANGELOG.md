@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.56.0
+
+- A firm with several floors now has each floor to itself: one open space behind double doors, with reception, rows of cubicles, manager offices along the windows and a conference room.
+- Let offices vary more. Some have a manager office and a meeting room walled off, and some are double size, with two hallway doors into one space. Empty offices for sale are as they were.
+
 ## 0.55.0
 
 - Brick chips, for small deals. Press V while carrying Brick to break one into 5 chips in your pockets, or use the button on the storage rack. Offer chips to people in the street, or sell them at corner stores, barbers, laundromats and garages.
