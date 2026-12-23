@@ -43,7 +43,8 @@ describe('names of shops', () => {
   });
   it('change only in new games', () => {
     const names = (c: City) => shopsOf(c).map(l => l.name), now = new Sim(12), old = JSON.parse(JSON.stringify(now.snapshot())) as State; expect(names(new Sim(old).city)).toEqual(names(now.city));
-    delete old.options!.branded; const plain = new Sim(old), before = generateCity(12, old.options!.size, old.options!.map, true, true, undefined, undefined, true); expect(names(plain.city)).toEqual(names(before)); expect(names(plain.city)).not.toEqual(names(now.city));
+    delete old.options!.branded; const plain = new Sim(old), before = generateCity(12, old.options!.size, old.options!.map, true, true, undefined, undefined, true); const rest = (c: City) => names({ ...c, lots: c.lots.filter(l => !plain.city.lots[l.id].was) }); // old saves get galleries too
+    expect(rest(plain.city)).toEqual(rest(before)); expect(rest(plain.city)).not.toEqual(rest(now.city));
   });
 });
 

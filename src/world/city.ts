@@ -14,7 +14,7 @@ export const GRID = 7;
 export const ROAD_HALF = 5, SIDEWALK = 3, CURB = 0.15, GROUND_FLOOR = 3.6, FLOOR = 3.2, SHOP_DEPTH = 7;
 
 export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse' | 'suburb';
-export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'home';
+export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'gallery' | 'home';
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
@@ -33,7 +33,7 @@ export interface Lot {
   /** A police station or a clinic, in the lobby of a tall building. Nothing that can be owned changes. */
   civic?: Civic;
   /** On banks: a small branch rather than the main bank. */ branch?: boolean;
-  /** The chain it belongs to. */ brand?: BrandId;
+  /** The chain it belongs to. */ brand?: BrandId; /** What the building was laid out for, where a gallery has since moved in. */ was?: BizKind;
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
@@ -189,7 +189,7 @@ const ALL = 99, SIZES: Partial<Record<BizKind, Size>> = {
   clicks: { w: [7, 12], d: [7, 11.4], up: 1 }, render: { w: [6.5, 10.5], d: [6.5, 9.2], up: 1 }, garden: { w: [10, 17], d: [ALL, ALL] }, garage: { w: [12, 20], d: [ALL, ALL] }, chop: { w: [12, 20], d: [ALL, ALL] }, miner: { w: [9, 18], d: [ALL, ALL] },
 };
 /** Grocers are supermarkets, and mini marts lie in between. The rest of the corner stores are small. */
-const sizeOf = (l: Lot): Size | undefined => (l.biz !== 'corner' ? SIZES[l.biz!] : /Grocery/.test(l.name) ? { w: [11, 18], d: [ALL, ALL] } : /Mart/.test(l.name) ? { w: [7.4, 10], d: [7.4, 9.4] } : SIZES.corner);
+const sizeOf = (l: Lot): Size | undefined => ((l.was ?? l.biz) !== 'corner' ? SIZES[(l.was ?? l.biz)!] : /Grocery/.test(l.name) ? { w: [11, 18], d: [ALL, ALL] } : /Mart/.test(l.name) ? { w: [7.4, 10], d: [7.4, 9.4] } : SIZES.corner);
 /** Buildings a save from before sizes differed holds on to, because the player has things in them. And those in the industrial parts of town. Both are kept beside the city, not in it, so a city is still what its seed makes it. */
 const settled = new WeakSet<Lot>(), sheds = new WeakSet<Lot>();
 export const settle = (l: Lot) => { settled.add(l); };
@@ -215,7 +215,7 @@ export function frontDoors(l: Lot): { u: number; place: number; key: number }[] 
 /** A number from 0 to 1 that belongs to this building, for each `n`. Doesn't touch the city's own random numbers. */
 export const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
 /** The floor a business is on: 0 for the street, 1 for an office suite one floor up. */
-export const shopLevel = (l: Lot): 0 | 1 => (l.biz && !l.slant && !l.mark && l.floors > 1 && !settled.has(l) && own(l, 0) < (SIZES[l.biz]?.up ?? 0) ? 1 : 0);
+export const shopLevel = (l: Lot): 0 | 1 => (l.biz && !l.slant && !l.mark && l.floors > 1 && !settled.has(l) && own(l, 0) < (SIZES[l.was ?? l.biz]?.up ?? 0) ? 1 : 0);
 /** Whether there is a shop with a front of its own on the street. */
 export const streetShop = (l: Lot) => !!l.biz && !shopLevel(l);
 /** Narrowest room worth letting, and narrowest worth having at all. */
@@ -270,7 +270,7 @@ const SUFFIX: Record<BizKind, string[]> = {
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
   pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], checks: ['Check Cashing', 'Money Express', 'Cash Advance'],
   streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'],
-  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], home: ['Your place'],
+  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], gallery: ['Gallery'], home: ['Your place'],
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */

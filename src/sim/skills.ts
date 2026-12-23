@@ -7,7 +7,7 @@ import type { Person, Sim } from './sim';
  * Things the player learns from people, as thanks for a bigger job or from the host of an evening. A skill makes something
  * work better and never locks anything: every machine runs without one. Other features ask `knows(sim, 'still')`.
  */
-export interface Skill { name: string; note: string; /** Who can teach it: kinds of shop, or an evening out. */ from: (BizKind | 'dinner' | 'lunch' | 'poker')[]; /** Machines that run faster. */ machines?: FurnKind[]; bend?: Partial<Record<Bend, number>> }
+export interface Skill { name: string; note: string; /** Who can teach it: kinds of shop, or an evening out. */ from: (BizKind | 'dinner' | 'lunch' | 'poker' | 'opening')[]; /** Machines that run faster. */ machines?: FurnKind[]; bend?: Partial<Record<Bend, number>> }
 const sk = (name: string, note: string, from: Skill['from'], more: Pick<Skill, 'machines' | 'bend'>): Skill => ({ name, note, from, ...more });
 export const PACE = 1.15;
 export const SKILLS = {
@@ -25,7 +25,7 @@ export const SKILLS = {
   haggle: sk('Bulk buying', 'Shops charge you 6% less', ['corner'], { bend: { cost: 0.94 } }),
   collector: sk('Firm handshake', 'Protection pays 20% more', ['pawn'], { bend: { protection: 1.2 } }),
   service: sk('Chair-side manner', 'Businesses you own earn 10% more', ['barber'], { bend: { income: 1.1 } }),
-  manners: sk('Table manners', 'People warm to you 10% faster', ['dinner'], { bend: { gain: 1.1 } }),
+  manners: sk('Table manners', 'People warm to you 10% faster', ['dinner', 'opening'], { bend: { gain: 1.1 } }),
   contacts: sk('Good contacts', 'Jobs pay 15% more', ['lunch'], { bend: { job: 1.15 } }),
   poker: sk('Poker face', 'Your crimes draw 10% less heat', ['poker'], { bend: { heat: 0.9 } }),
 } satisfies Record<string, Skill>;

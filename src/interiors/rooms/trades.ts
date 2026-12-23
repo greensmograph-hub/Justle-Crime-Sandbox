@@ -13,6 +13,14 @@ const rack = (k: Kit, tex: 'gpus' | 'phoneGrid', tint = 0xffffff) => (s: Spot) =
 const many = (k: Kit, n: number) => Math.max(1, Math.round(n * Math.min(2.2, Math.max(0.5, (k.w * k.d) / 65))));
 /** Shop floors of the newer business types, by kind. Kept apart from the original shops so both can grow side by side. */
 export const TRADES: Partial<Record<BizKind, Decorator>> = {
+  gallery: k => {
+    // The left wall is kept bare: an owner's own pictures hang there, once the dealer's things have gone. See render/art.ts.
+    const white = k.paint('plaster', 0xf4f0e8, 2);
+    for (let i = many(k, 3); i > 0; i--) { const s = k.against(1.2, 0.1, 2.2, 0.8, ['right']); if (s) M.picture(s.art, 0.1, 1.35, 1, 0.7 + k.rnd() * 0.3, k.paint('wood', i % 2 ? 0xc89a4c : 0x4a3626), k.paint('art', [0xffffff, 0xf0d8c0, 0xc8d8f0][i % 3])); }
+    for (let i = many(k, 1); i > 0; i--) { const p = k.middle(0.7, 0.7, 0.8); if (!p) break; p.box(0.12, 0, 0.12, 0.58, 1, 0.58, white); M.plant(p.art, 0.35, 0.35, 0.45, 0xd8d0c0, k.rnd, 0.16); p.solid(0.12, 0, 0.12, 0.58, 1.5, 0.58); if (i === 1) p.person(1.1, 0.35, 'guest', true); }
+    const t = k.middle(1.3, 0.45, 0.8); if (t) { M.bench(t.art, 1.3, k.paint('wood', 0xa87c50)); t.solid(0, 0, 0, 1.3, 0.45, 0.45); }
+    for (let v = 1.4; v < k.d - 2.4; v += 2.6) k.lamp(k.w / 2, v, 1.2, 0.14, 0xfff4e0);
+  },
   streetwear: k => {
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES) ?? k.against(1.1, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
     const t = k.middle(1.3, 0.7, 0.8); if (t) { M.table(t.art, 1.3, 0.7, 0.6, k.paint('wood', 0xd8c8b0), k.flat(0x24262a), true); t.solid(0, 0, 0, 1.3, 0.6, 0.7); for (let i = 0; i < 4; i++) for (const z of [0.04, 0.37]) M.folded(t.art, 0.07 + i * 0.3, 0.6, z, 0.26, 0.29, k.rng.int(1, 4), [[0xe05a7a, 0x2a2a30, 0xe8c040, 0x5a8ac0][(i + (z > 0.1 ? 1 : 0)) % 4]], k.rnd); }

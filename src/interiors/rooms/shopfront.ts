@@ -49,6 +49,7 @@ const PLAIN = [0xe8dcc0, 0xc8d8cc, 0xd8c0b8, 0xc4ccd8], LOOKS: Partial<Record<Bi
   gym: [{ wall: { tex: 'brick', color: 0xd8ccc4, scale: 3 }, floor: { tex: 'cloth', color: 0x34363c, scale: 1.6 }, glow: 0.92 }, { wall: { tex: 'plaster', color: 0x5a6a80 }, floor: { tex: 'cloth', color: 0x2a2c34, scale: 1.6 }, glow: 0.86 }],
   tattoo: [{ wall: { tex: 'plaster', color: 0x6a3038 }, floor: { tex: 'tiles', color: 0x504c50, scale: 2 }, ceil: 0x2a2428, glow: 0.84 }, { wall: { tex: 'brick', color: 0xb8a8a0, scale: 3 }, floor: { tex: 'wood', color: 0x8a6a54 }, ceil: 0x343034, glow: 0.86 }],
   records: [{ wall: { tex: 'wood', color: 0xc89868, scale: 2.4 }, floor: { tex: 'rug', color: 0xd89868, scale: 3 }, glow: 0.88 }, { wall: { tex: 'plaster', color: 0x486a78 }, floor: { tex: 'wood', color: 0xa88868 }, glow: 0.86 }],
+  gallery: [{ wall: { tex: 'plaster', color: 0xf4f0e8 }, floor: { tex: 'wood', color: 0xc8a070, scale: 2.4 }, glow: 0.98 }],
   arcade: [{ wall: { tex: 'plaster', color: 0x34285a }, floor: { tex: 'rug', color: 0x7050b0, scale: 2.4 }, ceil: 0x181428, glow: 0.62 }],
   bank: [{ wall: { tex: 'panel', color: 0xf0e4c8, scale: 2.8 }, floor: { tex: 'tiles', color: 0xf0e8dc, scale: 4 }, glow: 0.98 }],
 };
@@ -121,6 +122,10 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       onRight(0.9, 1.05, lane, 2.15, F(0xb8d4dc, 1)); o.box(W - 0.35, 0.9, W, lane, 0.82, 0.9, P('wood', 0xc09070), F(0xf0ece4), true); onRight(0.9, 2.2, lane, 2.28, F(0xfff4d8, 1));
       // The pole outside, on the pier beside the open front.
       if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8)); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0)); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0)); break;
+    }
+    case 'gallery': {
+      // A plain desk by the back wall, and nothing on the walls that the owner might want.
+      counter(F(0xe8e4dc), F(0x2c2a2a)); till(W * 0.72); back(0.4, 1.2, Math.min(E, 1.6), 2.2, P('art', 0xffffff, 1.2)); break;
     }
     case 'pawn': {
       counter(F(0x5a5650), F(0xb0ccd0)); front(1.3, 0.35, W - 0.1, 0.95, P('covers', 0xffe8a0, 1.1, 1)); back(0.2, 0.3, E, 2.1, P('shelf', 0xe0d0c0, 1.6)); sign(kind ? 0xc89020 : accent);
