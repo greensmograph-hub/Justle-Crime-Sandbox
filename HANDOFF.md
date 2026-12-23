@@ -23,7 +23,7 @@ Only the Claude project installs builds on the owner's PC.
 
 Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
-A thread in the Claude project is fixing delivery runners, who show on foot and in their van at once and do not get out for pickups and dropoffs. Pull before you change crew posts or routes for job 1, and build your shifts on that fix.
+Delivery drivers are fixed in 0.35.1: while `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave them out, and `src/game/drivers.ts` walks them between the van and each stop. Keep that when you add shifts, and do not draw somebody on a round at their post.
 
 Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
 
