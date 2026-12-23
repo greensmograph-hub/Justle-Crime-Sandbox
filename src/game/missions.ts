@@ -1,3 +1,4 @@
+import { SPECS } from './carPhysics';
 import { dist2 } from '../core/rng';
 import { GANGS, ITEMS, type Gang } from '../sim/data';
 import { supply } from '../sim/hotels';
@@ -96,5 +97,5 @@ export const missionsPlay: Play = {
   home(g) { const s = of(g); if (!s.siege) return; const { job } = s.siege; s.siege = null; if (g.sim.state.x.missions.jobs.includes(job)) guardEnd(g.sim, job, false); },
 };
 /** The car the player left in front of a shop, if it is one that could be handed over. */
-export function carOutside(g: Game, lot: number) { const c = g.lastCar, q = lotPoint(g.city.lots[lotOf(lot)], 0); return c && !c.bought && !g.driving && dist2(c.x, c.z, q.x, q.z) < 18 * 18 ? c : null; }
+export function carOutside(g: Game, lot: number) { const c = g.lastCar, q = lotPoint(g.city.lots[lotOf(lot)], 0); return c && !c.bought && !SPECS[c.kind].bike && !g.driving && dist2(c.x, c.z, q.x, q.z) < 18 * 18 ? c : null; }
 export function takeCar(g: Game) { const c = g.lastCar; if (!c) return; g.traffic.cars.splice(g.traffic.cars.indexOf(c), 1); g.lastCar = null; g.sim.state.trunk = []; }

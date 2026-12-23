@@ -3,7 +3,7 @@ import { clamp, wrapAngle } from '../core/rng';
 import { HotWire } from '../ui/hotwire';
 import { frontDoor, hasTrunk, isDoor, isOpen, partsOf, swing, trunk } from './carDoors';
 import { SPECS } from './carPhysics';
-import { META } from '../render/carData';
+import { KIND } from '../render/vehicles';
 import type { Game, Input, Near, Target } from './game';
 import { SlimJim, WireUp } from './theft';
 import type { Car } from './traffic';
@@ -18,13 +18,18 @@ export function enterCar(g: Game, c: Car) {
   sitIn(g, c);
 }
 /** It is the player's car now, with nothing in the trunk. */
-function takeCar(g: Game, c: Car) { c.stolen = true; c.alarm = 0; if (c !== g.lastCar) g.sim.state.trunk = []; g.lastCar = c; }
+function takeCar(g: Game, c: Car) { c.stolen = true; c.alarm = 0; if (keeps(g, c)) return; if (c !== g.lastCar) g.sim.state.trunk = []; g.lastCar = c; }
+/** A motorcycle has no trunk, so getting on one leaves a loaded car, and its load, as the player's. */
+const keeps = (g: Game, c: Car) => SPECS[c.kind].bike && !!g.lastCar && g.lastCar !== c && g.sim.state.trunk.length > 0;
 function sitIn(g: Game, c: Car) {
+  c.down = false;
   swing(c, () => true, false); swing(c, frontDoor(-1), true, 0.35, 0.8); // the door you came in by falls shut behind you
-  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx('door');
+  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined && !keeps(g, c)) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
 export function breakIn(g: Game, c: Car) {
+  // Nothing to force on a motorcycle: straight to the wires.
+  if (SPECS[c.kind].bike && !c.open) { c.open = true; if (g.commit(7)) c.seen = true; }
   if (c.open) { sitIn(g, c); hotWire(g, c); return; }
   g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
     if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
@@ -48,7 +53,7 @@ export function leaveCar(g: Game, asked = false) {
   // The driver's side, or the other one when that is against a wall.
   for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) { swing(c, frontDoor(Math.sign(s)), true, 0.7, 0.7); break; } }
   g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = g.ground(g.player.x, g.player.z);
-  c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx('door');
+  c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** One frame at the wheel. */
 export function driveStep(g: Game, i: Input, dt: number) {
@@ -65,10 +70,11 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
+    if (spec.bike && s.hand) continue; // no trunk, and both hands are needed to ride
     if (c.crew !== undefined && (s.hand || along > spec.len / 2 - 0.35)) continue; // see routes.ts
     // Behind the car: the trunk.
-    if (along > spec.len / 2 - 0.35 && along < spec.len / 2 + 2.6 && Math.abs(across) < spec.wide / 2 + 0.8 && c.mode === 'parked' && free) {
-      const at = { ...spot(0, 0.95, META.kinds[c.kind].rear - 0.15), reach: 2.9 }, lid = hasTrunk(c.kind), open = isOpen(c, trunk);
+    if (!spec.bike && along > spec.len / 2 - 0.35 && along < spec.len / 2 + 2.6 && Math.abs(across) < spec.wide / 2 + 0.8 && c.mode === 'parked' && free) {
+      const at = { ...spot(0, 0.95, KIND[c.kind].rear - 0.15), reach: 2.9 }, lid = hasTrunk(c.kind), open = isOpen(c, trunk);
       const lift = (hold = Infinity) => { if (!lid) return; if (!open) g.sfx('door'); swing(c, trunk, true, hold); };
       if (s.hand) { if (own) out.push({ ...at, label: 'Put it in the trunk', act: () => { lift(open ? Infinity : 1.6); g.say(g.sim.toTrunk()); } }); continue; }
       const shut = open ? { label: 'Shut the trunk', act: () => swing(c, trunk, false) } : undefined;
@@ -81,7 +87,8 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     // Beside it: the nearest door on this side.
     if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);
-    const label = own || c.stolen ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : c.open ? 'Hot-wire the car' : `Break into the ${spec.name}`;
+    const label = spec.bike ? own || c.stolen ? c.down ? 'Stand it up and ride' : 'Ride' : c.mode === 'traffic' ? 'Drag the rider off' : `Steal the ${spec.name}`
+      : own || c.stolen ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : c.open ? 'Hot-wire the car' : `Break into the ${spec.name}`;
     const at = Math.abs(across) > spec.wide / 2 && door ? spot((side * spec.wide) / 2, 0.95, Math.max(-spec.len / 2, Math.min(spec.len / 2, along))) : { x: c.x, y: c.y + 0.9, z: c.z };
     out.push({ ...at, reach: 3.4, label, act: () => (c.stolen || c.mode === 'traffic' ? enterCar(g, c) : breakIn(g, c)), alt: door && free && c.mode === 'parked' ? { label: open ? 'Shut the door' : 'Open the door', act: () => { if (!open) g.sfx('door'); swing(c, q => q === door, !open); } } : undefined });
   }

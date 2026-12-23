@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { KINDS, SPECS, bounce, driveCar, type CarKind, type Motion, type Pedals } from '../src/game/carPhysics';
 import { LEADS, SlimJim, WireUp } from '../src/game/theft';
 import { isDoor, partsOf, swing, trunk, turnHinges, type Doored } from '../src/game/carDoors';
-import { DATA, META } from '../src/render/carData';
+import { DATA } from '../src/render/carData';
+import { KIND } from '../src/render/vehicles';
 import { UNIT, loadCars } from '../src/render/carModels';
 
 const car = (kind: CarKind, v = 0): Motion => ({ kind, x: 0, z: 0, yaw: 0, vx: 0, vz: -v, spin: 0, speed: v, steer: 0, y: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: 0, turnR: 0, skid: 0, braking: false, reversing: false, damage: 0 });
@@ -33,17 +34,17 @@ it('turns away from the side that was hit', () => {
   const wall = car('sedan', 10); expect(bounce(wall, 1.4, 0, 1)).toBeCloseTo(10); expect(wall.vz).toBeGreaterThan(-0.1);
 });
 it('keeps car models light, whole and the size they drive at', async () => {
-  const m = await loadCars(); expect(DATA.length).toBeLessThan(230_000); expect(m.layers).toBeLessThanOrEqual(40);
+  const m = await loadCars(); expect(DATA.length).toBeLessThan(230_000); expect(m.layers).toBeLessThanOrEqual(48); // 36 car skins and 9 motorcycle ones
   for (const [name, k] of Object.entries(m.kinds)) {
     const s = SPECS[name as CarKind], tris = (g: { index: { count: number } | null } | null) => (g?.index?.count ?? 0) / 3, box = (k.whole.computeBoundingBox(), k.whole.boundingBox!);
     expect(tris(k.whole), name).toBeLessThanOrEqual(850); expect(tris(k.far), name).toBeLessThanOrEqual(1100); expect(tris(k.whole)).toBe(tris(k.open) + k.parts.reduce((a, g) => a + tris(g), 0));
     // The model fits the box it crashes with, give or take a mirror or a roof rack.
-    expect(Math.abs((box.max.z - box.min.z) * UNIT - s.len), name).toBeLessThan(0.3); expect((box.max.x - box.min.x) * UNIT - s.wide, name).toBeLessThan(0.5); if (name !== 'wreck') expect(box.min.y * UNIT, name).toBeGreaterThan(0.05);
+    expect(Math.abs((box.max.z - box.min.z) * UNIT - s.len), name).toBeLessThan(0.3); expect((box.max.x - box.min.x) * UNIT - s.wide, name).toBeLessThan(0.5); if (name !== 'wreck' && !s.bike) expect(box.min.y * UNIT, name).toBeGreaterThan(0.05);
     for (const g of [k.whole, k.open, k.inside, ...k.parts]) if (g) expect(Math.max(...g.index!.array)).toBeLessThan(g.attributes.position.count);
-    for (const skin of META.kinds[name].skins) expect(skin).toBeLessThan(m.layers);
+    for (const skin of KIND[name].skins) expect(skin).toBeLessThan(m.layers);
   }
 });
-it.each(KINDS)('%s has working doors, and a trunk unless it is the old timer', kind => {
+it.each(KINDS.filter(k => !SPECS[k].bike))('%s has working doors, and a trunk unless it is the old timer', kind => {
   const parts = partsOf(kind); expect(parts.filter(p => isDoor(p) && p.row === 0).map(p => p.side).sort()).toEqual([-1, 1]); expect(parts.some(trunk)).toBe(kind !== 'vintage');
   const c: Doored = { kind, hinges: null }; let shut = 0; const run = (t: number) => { for (let i = 0; i < t * 60; i++) turnHinges(c, 1 / 60, () => shut++); };
   swing(c, isDoor, true, 0.5); run(0.4); expect(c.hinges!.filter(h => h.at > 0.9).length).toBe(parts.filter(isDoor).length); run(1.5); expect(c.hinges).toBeNull(); expect(shut).toBe(parts.filter(isDoor).length);
