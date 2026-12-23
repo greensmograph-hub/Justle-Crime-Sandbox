@@ -20,7 +20,9 @@ describe('crew energy', () => {
     s.state.hour = hoursOf(s, p)[0]; expect(tiredness(s, p)).toBe(0); expect(bodyOf(s, p).clean).toBe(1);
   });
   it('wears down in about three days around the clock, and stops there', () => {
-    const [s, p] = worker(7); run(s, 48); expect(tiredness(s, p)).toBe(0); run(s, 48); expect(tiredness(s, p)).toBe(1); run(s, 24 * 8);
+    const [s, p] = worker(7); run(s, 48); expect(tiredness(s, p)).toBe(0); run(s, 48); expect(tiredness(s, p)).toBe(1);
+    // No gang has a grudge, so that the only thing wearing them down is the hours.
+    for (let i = 0; i < 24 * 8; i++) { s.state.hostility.fill(0); run(s, 1); }
     expect(bodyOf(s, p).energy).toBeCloseTo(ENERGY.breath, 0); expect(fatigueOf(bodyOf(s, p).energy)).toBe(1); expect(working(s, p)).toBe(true); expect(handsOf(s, p)).toBeGreaterThan(0.75); expect(bodyOf(s, p).clean).toBeLessThan(0.6);
   });
   it('keeps up with a bed at work, one for each', () => {

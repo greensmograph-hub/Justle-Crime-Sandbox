@@ -31,8 +31,8 @@ describe('a gambling house', () => {
   });
   it('earns on every kind of table over time, and never loses at cards', () => {
     for (const k of GAME_KEYS) {
-      let made = 0, worst = 0; for (let i = 0; i < 8; i++) { const { s, d } = house(100 + i, [k], 60000); let was = d.bank; d.credit = false; nights(s, 25, () => { d.bank += 0; worst = Math.min(worst, d.bank - was); was = d.bank; }); made += d.bank - 60000; }
-      const night = made / 200; expect(night, k).toBeGreaterThan(15); expect(night, k).toBeLessThan(500);
+      let made = 0, worst = 0; for (let i = 0; i < 16; i++) { const { s, d } = house(100 + i, [k], 60000); let was = d.bank; d.credit = false; nights(s, 25, () => { d.bank += 0; worst = Math.min(worst, d.bank - was); was = d.bank; }); made += d.bank - 60000; }
+      const night = made / 400; expect(night, k).toBeGreaterThan(15); expect(night, k).toBeLessThan(500);
       if (k === 'cardtable') expect(worst).toBeGreaterThanOrEqual(-GAMES[k].upkeep); if (k === 'roulette') expect(worst).toBeLessThan(-500);
     }
   });
