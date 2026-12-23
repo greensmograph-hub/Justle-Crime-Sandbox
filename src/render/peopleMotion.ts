@@ -18,7 +18,7 @@ export interface Doing { clip: Clip; t: number; once?: boolean }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
-  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number;
 }
 const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4);
 
@@ -95,6 +95,11 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   if (p.tend > 0.01) for (const [arm, fore, hand, fing, s] of [[ARML, FOREL, HANDL, FINGL, -1], [ARMR, FORER, HANDR, FINGR, 1]] as const) {
     // Each hand in turn: forward and back, up and down.
     const w = p.tend, t = p.time * 5 + (s > 0 ? Math.PI : 0) + p.seed * 7; point_(arm, J, fore, s * 0.18, -1, -0.45 - 0.12 * Math.sin(t), w); point_(fore, J, hand, s * -0.2, -0.05 + 0.22 * Math.sin(t * 1.3), -1, w);
+    D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
+  }
+  if (p.carry > 0.01) for (const [arm, fore, hand, fing, s] of [[ARML, FOREL, HANDL, FINGL, -1], [ARMR, FORER, HANDR, FINGR, 1]] as const) {
+    // Upper arms hang by the ribs and the forearms reach forward, a hand under each side of the load.
+    const w = p.carry; point_(arm, J, fore, s * 0.22, -1, -0.28, w); point_(fore, J, hand, s * -0.04, 0.04, -1, w);
     D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
   const legs = J[HIPS * 3 + 1] / 0.884, falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, seatY = p.seat / tall + 0.105;

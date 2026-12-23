@@ -1,14 +1,20 @@
 import * as THREE from 'three';
-import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bottomId, cutOf, dress, hairId, hatId, legEnd, topId, type Look } from './peopleBody';
+import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, bottomId, cutOf, dress, hairId, hatId, legEnd, topId, type Look } from './peopleBody';
 import { lookFor, type Who } from './peopleLooks';
 import { length, solve, travel, type Clip, type Pose } from './peopleMotion';
 import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
+import type { Item } from '../sim/data';
 
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol';
+  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms. */ carries?: Item;
 }
+/** A crate in somebody's arms, where their hands are this frame. */
+export interface Carried { item: Item; furn: null; x: number; y: number; z: number; yaw: number; size: number }
+const HANDS = [bone('handL'), bone('handR')];
+/** A crate in the arms is a little smaller than one set down. */
+const HELD = 0.8;
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
 export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18 }, MIDDLE = { metres: 34, most: 40 };
@@ -18,13 +24,15 @@ const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   index: number; d2: number;
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
-  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
+  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; /** What was last in their arms, kept while they lower them. */ load?: Item; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
 /** Every person on screen in four draw calls: one for each level of detail, and their shadows. */
 export class PeopleView {
   readonly group = new THREE.Group(); triangles = 0;
+  /** The crates in the arms of the people in view. */
+  readonly carried: Carried[] = [];
   private shape = new THREE.DataArrayTexture(new Float32Array(WIDE * HIGH * 4 * MAX), WIDE, HIGH, MAX); private pose = new THREE.DataTexture(new Float32Array(ROW * MAX * 4), ROW, MAX, THREE.RGBAFormat, THREE.FloatType);
   private lods: { geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; mesh: THREE.Mesh }[]; private shade: THREE.InstancedMesh; private M = new THREE.Matrix4();
   private slots: Slot[] = []; private at = new Map<Body, Slot>(); private frame = 0; private view = new THREE.Frustum(); private PV = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3);
@@ -46,8 +54,8 @@ export class PeopleView {
     if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look);
-    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
-    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0 };
+    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, load: undefined, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0 };
     return s;
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
@@ -88,6 +96,9 @@ export class PeopleView {
     p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' || b.holds === 'bat' ? 1 : 0, k);
     p.yield = damp(p.yield, b.mode === 'held' ? 1 : 0, k);
     p.tend = damp(p.tend, b.working && alive && s.speed < 0.25 ? 1 : 0, k * 0.6); p.time += dt; if (b.working) p.phone = 0;
+    // Running for it, fighting, hands up or at work on something, the arms are wanted elsewhere.
+    const laden = !!b.carries && alive > 0 && !b.working && !b.seat && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held';
+    s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
     if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : s.stand === 'talk' ? 0.35 : 0;
     if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
@@ -105,11 +116,12 @@ export class PeopleView {
       this.ball.center.set(b.x, b.y + 0.9, b.z); if (this.view.intersectsSphere(this.ball)) { s.d2 = (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 + (b.y - eye.y) ** 2; near.push(s); }
     }
     near.sort((a, b) => a.d2 - b.d2);
-    const count = [0, 0, 0]; this.triangles = 0; let shades = 0;
+    const count = [0, 0, 0]; this.triangles = 0; let shades = 0; this.carried.length = 0;
     for (const s of near) {
       const b = s.body!, slot = s.index, at = slot * ROW * 4, r = Math.sqrt(s.d2), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
+      if (s.load && s.pose.carry > 0.5) this.carried.push(this.inArms(s, b, d, at));
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
       if (r < 40) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }
@@ -117,6 +129,12 @@ export class PeopleView {
     this.shade.count = shades; this.shade.visible = shades > 0;
     if (shades > 0) this.shade.instanceMatrix.needsUpdate = true;
     if (near.length > 0) this.pose.needsUpdate = true;
+  }
+  /** Between the two hands, resting on them. */
+  private inArms(s: Slot, b: Body, d: Float32Array, at: number): Carried {
+    let x = 0, y = 0, z = 0;
+    for (const h of HANDS) { const o = at + h * 12, jx = s.points[h * 3], jy = s.points[h * 3 + 1], jz = s.points[h * 3 + 2]; x += (d[o] * jx + d[o + 1] * jy + d[o + 2] * jz + d[o + 3]) / 2; y += (d[o + 4] * jx + d[o + 5] * jy + d[o + 6] * jz + d[o + 7]) / 2; z += (d[o + 8] * jx + d[o + 9] * jy + d[o + 10] * jz + d[o + 11]) / 2; }
+    return { item: s.load!, furn: null, x: x - Math.sin(b.yaw) * 0.08, y: y - 0.07, z: z - Math.cos(b.yaw) * 0.08, yaw: b.yaw, size: HELD };
   }
   /** Lets the next city start with nobody in it. */
   dispose() { this.shape.dispose(); this.pose.dispose(); }

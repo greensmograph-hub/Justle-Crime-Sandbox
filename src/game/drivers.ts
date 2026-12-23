@@ -6,8 +6,9 @@ import { dist2 } from '../core/rng';
 import { shopLayout } from '../render/cityMesh';
 import { away } from '../sim/crew';
 import { isRack } from '../sim/posts';
-import { STOPS, afoot, haul, type Stop, type Van } from '../sim/routes';
+import { STOPS, afoot, haul, type Order, type Stop, type Van } from '../sim/routes';
 import { working } from '../sim/schedule';
+import { ITEM_KEYS, type Item } from '../sim/data';
 import type { Person } from '../sim/sim';
 import { entryU, lotFrame, lotOf, onLot, outwardYaw, shopLevel } from '../world/city';
 import { shopDoor } from '../world/fixtures';
@@ -32,7 +33,7 @@ export interface Walk {
   who: number;
   /** pull: the van is still pulling up. in: walking to the stop. busy: there. back: walking to the van. home: done for the day. */
   stage: 'pull' | 'in' | 'busy' | 'back' | 'home';
-  actor: Actor | null; to: Spot | null; t: number; /** Goods move, so the back is opened. */ crates: boolean; /** Already been by the street door on this leg. */ passed?: boolean;
+  actor: Actor | null; to: Spot | null; t: number; /** Goods move, so the back is opened. */ crates: boolean; /** What they carry to the stop, and what they bring back from it. */ give?: Item; take?: Item; /** Already been by the street door on this leg. */ passed?: boolean;
 }
 /** What the street remembers about a driver, for each van. Nothing here is saved. */
 export interface Driving { walk: Walk | null; /** The stop already walked to. */ done: string; /** Whoever was driving a moment ago, or -1. */ riding: number }
@@ -64,6 +65,12 @@ function goal(g: Game, at: Stop['at']): Spot | null {
   const c = shopLayout(l).clerk, y = outwardYaw(l); return { x: c.x - Math.sin(y) * 1.9, y: wayIn(g, at).y, z: c.z - Math.cos(y) * 1.9, inside: at };
 }
 
+/** The goods that go each way at a stop: in from the van for unloading and selling, out to it for loading and buying. */
+function loads(g: Game, v: Van, stop: { at: Stop['at']; orders: Order[] }): { give?: Item; take?: Item } {
+  const b = typeof stop.at === 'number' ? g.sim.bizAt(stop.at) : undefined, has = (bag?: Partial<Record<Item, number>>) => ITEM_KEYS.find(k => (bag?.[k] ?? 0) > 0);
+  const out = stop.orders.find(o => o.do === 'unload' || o.do === 'sell'), back = stop.orders.find(o => o.do === 'load' || o.do === 'buy');
+  return { give: out && (out.item ?? has(v.cargo) ?? has(b?.store)), take: back && (back.item ?? has(back.do === 'buy' ? b?.stock : b?.store) ?? has(v.cargo)) };
+}
 function appear(g: Game, c: Car, p: Person): Actor {
   const q = beside(g, c, DOOR), a = g.crowd.make('resident', q.x, q.z, p, lotOf(p.post));
   a.y = c.y; a.yaw = a.rest = c.yaw; a.kept = 'driver'; a.role = 'crew'; openDoor(c, DOOR); g.sfx('door', 1, { x: c.x, z: c.z });
@@ -75,7 +82,7 @@ export function dismiss(g: Game, id: number, d: Driving) { if (d.walk) remove(g,
 
 /** Out of the van for good: in at the door of their post if it is close, and otherwise off down the street. */
 function goHome(g: Game, p: Person, c: Car, w: Walk) {
-  const a = w.actor ??= appear(g, c, p); w.stage = 'home'; w.t = 0;
+  const a = w.actor ??= appear(g, c, p); a.carries = undefined; w.stage = 'home'; w.t = 0;
   const lot = p.post >= 0 ? p.post : g.sim.city.home, door = wayIn(g, lotOf(lot));
   if (dist2(a.x, a.z, door.x, door.z) > HOME * HOME) { a.kept = undefined; g.crowd.walkOff(a, lotOf(lot)); w.actor = null; return false; }
   // Where the floor they work on is up, they simply carry on as one of the people there.
@@ -92,14 +99,14 @@ export function driverStep(g: Game, v: Van, c: Car, d: Driving, near: boolean, d
   // A stop has begun, so they get out for it.
   if (run && run.state === 'work' && !run.home) {
     const key = `${run.route}:${run.since}:${run.stop}`, stop = haul(sim).list.find(r => r.id === run.route)?.stops[run.stop];
-    if (stop && d.done !== key && !w) { d.done = key; const to = goal(g, stop.at); if (to) w = d.walk = { who: p.id, stage: 'pull', actor: null, to, t: 0, crates: stop.orders.some(o => o.do === 'load' || o.do === 'unload' || o.do === 'sell' || o.do === 'buy') }; }
+    if (stop && d.done !== key && !w) { d.done = key; const to = goal(g, stop.at); if (to) w = d.walk = { who: p.id, stage: 'pull', actor: null, to, t: 0, crates: stop.orders.some(o => o.do === 'load' || o.do === 'unload' || o.do === 'sell' || o.do === 'buy'), ...loads(g, v, stop) }; }
   }
   // Anybody still standing about when the round begins walks to the van first.
   if (run) {
     const seen = figure(g, p);
     if (seen && seen !== w?.actor) {
       release(g, p); if (w) remove(g, w);
-      Object.assign(seen, { kept: 'driver', nest: '', mode: 'stand', visit: null, seat: 0, via: null, working: false });
+      Object.assign(seen, { kept: 'driver', nest: '', mode: 'stand', visit: null, seat: 0, via: null, working: false, carries: undefined });
       w = d.walk = w ? { ...w, actor: seen, stage: w.stage === 'back' ? 'back' : 'in', t: 0 } : { who: p.id, stage: 'back', actor: seen, to: null, t: 0, crates: false };
     }
   } else if (had === p.id && !w && c.mode === 'parked') { w = d.walk = { who: p.id, stage: 'home', actor: null, to: null, t: 0, crates: false }; if (!goHome(g, p, c, w)) w = d.walk = null; }
@@ -109,15 +116,15 @@ export function driverStep(g: Game, v: Van, c: Car, d: Driving, near: boolean, d
   w.t += dt;
   if (w.stage === 'pull') {
     if (c.speed > 0.6 && w.t < 6) return;
-    w.actor = appear(g, c, p); w.stage = 'in'; w.t = 0; if (w.crates) swing(c, trunk, true, 2); return;
+    w.actor = appear(g, c, p); w.actor.carries = w.give; w.stage = 'in'; w.t = 0; if (w.crates) swing(c, trunk, true, 2); return;
   }
   const a = w.actor;
   if (w.stage === 'busy') {
-    if (a) a.working = true;
+    if (a) { a.working = true; a.carries = undefined; }
     if (w.t < (a ? BUSY : INSIDE)) return;
     // Back out of the door they went in by.
     if (!a) { const q = w.to!, b = w.actor = g.crowd.make('resident', q.x, q.z, p, lotOf(p.post)); b.y = q.y; b.kept = 'driver'; b.role = 'crew'; } else a.working = false;
-    w.stage = 'back'; w.t = 0; w.passed = false; return;
+    w.actor!.carries = w.take; w.stage = 'back'; w.t = 0; w.passed = false; return;
   }
   if (!a) { dismiss(g, v.id, d); return; }
   // The round ended while they were out.
