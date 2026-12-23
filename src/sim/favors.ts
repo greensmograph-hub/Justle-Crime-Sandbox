@@ -41,7 +41,9 @@ export function goodWord(sim: Sim, p: Person, q: Person): Found { const poor = o
 export function askWorker(sim: Sim, p: Person): Found {
   const poor = owes(p); if (poor) return poor; const hotels = sim.state.x.missions.hotels, near = (q: Person) => apart(sim, q.lot, p.lot) - (p.links.some(l => l.good && l.id === q.id) ? 500 : 0);
   const q = sim.state.people.filter(x => x.job === 'street' && !x.crew && x !== p && x.rel > -8 && x.rel < sim.trustFor('hire', x) && !hotels.some(h => h.who === x.id)).sort((a, b) => near(a) - near(b))[0]; if (!q) return no('"Everybody I know has work."');
-  p.favors--; sim.feel(q, Math.max(6, sim.trustFor('hire', q) - q.rel), `${p.first} says you pay on time`, false); notice(sim, q); notice(sim, q);
+  p.favors--; sim.feel(q, Math.max(6, sim.trustFor('hire', q) - q.rel), `${p.first} says you pay on time`, false);
+  // They were promised as ready to join, whatever mood they are in.
+  q.rel = Math.max(q.rel, sim.trustFor('hire', q)); notice(sim, q); notice(sim, q);
   return ok(`"Talk to ${sim.name(q)}, around ${sim.lotName(q.lot)}. ${quirksOf(q).map(k => QUIRKS[k].label).join(' and ')}."`, q.lot);
 }
 const tip = (sim: Sim, lot: number) => { sim.state.x.missions.tips[lot] = sim.now() + BIG.tipHours; };

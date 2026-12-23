@@ -1,3 +1,4 @@
+import { gait } from '../sim/wellbeing';
 import { dist2, wrapAngle } from '../core/rng';
 import { away } from '../sim/crew';
 import { breakOf, dueIn, onBreak, onClock, shiftOf, until } from '../sim/schedule';
@@ -166,7 +167,7 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
     if ((h.work -= dt) <= 0) next(g, p, h);
     return;
   }
-  const there = g.crowd.travel(a, h.goal, h.leaving || h.out ? 2.1 : WALK, dt); a.rest = a.yaw;
+  const there = g.crowd.travel(a, h.goal, (h.leaving || h.out ? 2.1 : WALK) * gait(g.sim, p), dt); a.rest = a.yaw;
   if (!there && (h.spent += dt) > 30) {
     // Stuck. Out of sight they are simply put there, and otherwise they think of something else.
     if (!inView(g, a) && !inView(g, h.goal)) Object.assign(a, { x: h.goal.x, y: h.goal.y, z: h.goal.z, floor: h.goal.y, stairs: null, via: null });

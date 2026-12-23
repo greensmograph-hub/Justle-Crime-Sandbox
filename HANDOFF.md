@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules are done (0.37.0). The jobs left are below, each its own small version. **(suggested)** order: needs for everybody, then the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0) and needs (0.38.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -35,13 +35,9 @@ Lines marked **(suggested)** are the Claude project's ideas, not the owner's wor
 
 See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`. Constraints that still apply to the jobs below: store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.
 
-### 2. Needs for everybody
+### 2. Needs for everybody (done in 0.38.0)
 
-**The owner asked for** people to have needs "just like the player has". Use the player's, in `src/sim/needs.ts` and `src/game/needs.ts`: energy, which runs down while awake and comes back with sleep, coffee and food; meals and their boosts; and style, clean clothes and haircuts where they make sense for somebody else. The player has no hunger meter, so don't invent one without asking.
-
-Proposed with the crew schedules: a worker left around the clock still works, but slows down, makes more mistakes and may ask for more pay.
-
-The constraints under job 1 apply here too **(suggested)**.
+See "Needs for everybody" in the README. There is no hunger meter, because the player has none. The constraints under job 1 were kept.
 
 ### 3. A sit-down is a trade
 

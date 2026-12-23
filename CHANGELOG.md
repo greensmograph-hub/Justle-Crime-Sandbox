@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.38.0
+
+- People have needs like yours now: energy, meals and style.
+- Crew who work days or nights sleep between shifts and stay fresh. Somebody who works around the clock is tired after about three days. They work slower, spoil part of a batch, fight worse and draw more heat, and may ask you for more pay.
+- To help, put a bed or sofa where they work, give them a night off, or bring them coffee. One bed is enough for one person.
+- Buy your crew a meal, and it does for them what it does for you: noodles for steady hands, a burger for a fight, steak to take less damage.
+- Send a runner for a wash and a haircut and they get slightly better prices. Somebody who never goes home ends up filthy and gets worse ones.
+- Everybody else gets tired and dresses their own way too. You can read it when you talk to them. Buy them a coffee once a day, and it means more to somebody who is tired.
+- Test tour: new check "Tired crew".
+
 ## 0.37.0
 
 - Your crew work shifts now. Each worker's card has Days (8 AM to 8 PM), Nights (8 PM to 8 AM) and Around the clock. Half a day costs about 60% of the pay and takes up half a place on your payroll, so two people can split a day at one place.
