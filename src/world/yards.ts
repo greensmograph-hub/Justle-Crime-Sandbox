@@ -2,7 +2,7 @@ import { Rng } from '../core/rng';
 import { SIDEWALK, type Block, type District, type FenceKind, type Lot, type Prop, type Strip } from './city';
 
 /** How far one panel of each reaches along a run, in metres. */
-const REACH: Record<FenceKind, number> = { rails: 2, picket: 2.16, chain: 2.68, slabs: 2.95, brick: 4 };
+const REACH: Record<FenceKind, number> = { rails: 2, picket: 2.16, chain: 2.68, slabs: 2.95, brick: 4, gate: 0, shutgate: 0 };
 
 /**
  * Fences, walls and bushes, added once the rest of the city stands. It draws from its own random numbers, so everything

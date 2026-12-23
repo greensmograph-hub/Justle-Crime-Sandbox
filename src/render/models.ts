@@ -12,6 +12,16 @@ const TAU = Math.PI * 2;
 // ---------- seats ----------
 
 /** Swivel chair on castors, 0.46 square, its back at z = 0 (170). */
+/**
+ * Pieces of furniture that somebody might have left things in. The models that hold things say where their fronts are
+ * while a floor is being built, so what can be searched follows the furniture wherever a room puts it.
+ */
+export type Holds = 'drawers' | 'wardrobe' | 'cupboard' | 'fridge' | 'bookcase' | 'locker' | 'rack';
+export interface Holder { kind: Holds; x: number; y: number; z: number }
+let holders: Holder[] | null = null;
+/** Collects whatever is drawn while `draw` runs. */
+export function holding(draw: () => void): Holder[] { const out: Holder[] = []; holders = out; try { draw(); } finally { holders = null; } return out; }
+export function holds(a: Shape, kind: Holds, x: number, y: number, z: number) { if (!holders) return; const [wx, wy, wz] = a.world(x, y, z); holders.push({ kind, x: wx, y: wy, z: wz }); }
 export function officeChair(a: Shape, color: number, arms = false) {
   const c = 0.23, dark = a.flat(DARK), pad = a.tex('fabric', color, 0.4);
   if (a.lite) { a.box(0.05, 0.04, 0.2, 0.41, 0.09, 0.26, dark); a.box(0.2, 0.04, 0.05, 0.26, 0.09, 0.41, dark); a.tube(c, 0.08, c, c, 0.4, c, 0.028, dark, 0.028, 4); a.block(0.01, 0.4, 0.03, 0.45, 0.5, 0.46, pad, pad, 0.03); a.box(0.2, 0.45, -0.01, 0.26, 0.6, 0.02, dark); a.block(0.03, 0.56, -0.02, 0.43, 0.98, 0.06, pad, pad, 0.03); return; }
@@ -74,7 +84,7 @@ export function bed(a: Shape, w: number, l: number, wood: Paint, linen: number, 
 }
 /** A chest with real drawer fronts and knobs: `cols` across and `rows` down (12 to 16 a drawer). */
 export function drawers(a: Shape, w: number, h: number, d: number, wood: Paint, cols: number, rows: number, knob = 0xb89858, foot = 0.06) {
-  a.block(0, foot, 0, w, h - 0.03, d - 0.015, wood, wood, 0.008); a.block(-0.015, h - 0.03, 0, w + 0.015, h, d + 0.01, wood, wood, 0.01); if (foot) a.box(0.03, 0, 0.03, w - 0.03, foot, d - 0.05, a.flat(0x1e1814));
+  holds(a, 'drawers', w / 2, h * 0.7, d); a.block(0, foot, 0, w, h - 0.03, d - 0.015, wood, wood, 0.008); a.block(-0.015, h - 0.03, 0, w + 0.015, h, d + 0.01, wood, wood, 0.01); if (foot) a.box(0.03, 0, 0.03, w - 0.03, foot, d - 0.05, a.flat(0x1e1814));
   const cw = (w - 0.03) / cols, rh = (h - foot - 0.05) / rows, k = a.flat(knob), face: Paint = { ...wood, color: shade(wood.color ?? 0xffffff, 1.12) };
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const x = 0.015 + i * cw + 0.008, y = foot + 0.01 + j * rh + 0.006; front(a, x, y, x + cw - 0.016, y + rh - 0.012, d - 0.015, 0.018, face); const cx = x + cw / 2 - 0.008, cy = y + rh / 2; if (cw > 0.45) a.tube(cx - 0.06, cy, d + 0.018, cx + 0.06, cy, d + 0.018, 0.008, k, 0.008, 4); else a.tube(cx, cy, d, cx, cy, d + 0.022, 0.01, k, 0.014, 5, true); }
 }
@@ -89,7 +99,7 @@ export function panelled(a: Shape, x0: number, y0: number, x1: number, y1: numbe
   for (let n = 0; n < 4; n++) { const k = (n + 1) % 4, light = [0.9, 1, 1.1, 1][n]; a.quad([...O[n], e], [...O[k], e], [...I[k], e], [...I[n], e], p, 1.03); a.quad([...I[n], e], [...I[k], e], [...K[k], q], [...K[n], q], i, [0.95, 0.85, 0.62, 0.85][n]); a.quad([...O[n], z], [...O[k], z], [...O[k], e], [...O[n], e], p, light); } a.quad([...K[0], q], [...K[1], q], [...K[2], q], [...K[3], q], i);
 }
 /** A bookcase with separate books, w wide, 0.3 deep (150 to 300). `full` is how many shelves are drawn as books, the rest as a painted row. */
-export function bookcase(a: Shape, w: number, h: number, wood: Paint, rnd: () => number) {
+export function bookcase(a: Shape, w: number, h: number, wood: Paint, rnd: () => number) { holds(a, 'bookcase', w / 2, h * 0.55, 0.3);
   const d = 0.29, t = 0.025, n = Math.max(3, Math.round(h / 0.36)), step = (h - 0.08) / n; a.box(0, 0, 0, t, h, d, wood); a.box(w - t, 0, 0, w, h, d, wood); a.block(-0.01, h - 0.03, 0, w + 0.01, h, d + 0.012, wood); a.box(0, 0, 0, w, 0.07, d - 0.02, wood); a.face(t, 0.07, w - t, h - 0.03, 0.012, { ...wood, color: shade(wood.color ?? 0xffffff, 0.5) });
   for (let j = 0; j < n; j++) {
     const y = 0.07 + j * step; a.box(t, y - 0.012, 0.01, w - t, y + 0.012, d, wood, wood, true); let x = t + 0.01;
@@ -183,7 +193,7 @@ export function bath(a: Shape, w: number, d: number, china: Paint) {
   a.quad([t, 0.535, d - t], [w - t, 0.535, d - t], [w - t, 0.535, t], [t, 0.535, t], water); const c = a.flat(CHROME); a.tube(w / 2, 0.57, 0.04, w / 2, 0.72, 0.04, 0.016, c, 0.014, 5); a.tube(w / 2, 0.72, 0.04, w / 2, 0.69, 0.18, 0.014, c, 0.014, 5); for (const e of [-0.12, 0.12]) a.tube(w / 2 + e, 0.57, 0.04, w / 2 + e, 0.65, 0.04, 0.018, c, 0.026, 6, true);
 }
 /** A two-door fridge, w wide and 0.64 deep (about 90). */
-export function fridge(a: Shape, w: number, h: number, color: number) {
+export function fridge(a: Shape, w: number, h: number, color: number) { holds(a, 'fridge', w / 2, h * 0.6, 0.66);
   const c = a.tex('steel', color, 1.4), k = a.flat(CHROME), s = h * 0.66; a.block(0, 0.05, 0, w, h, 0.58, c, c, 0.02); a.box(0.03, 0, 0.05, w - 0.03, 0.06, 0.54, a.flat(DARK)); front(a, 0.004, 0.07, w - 0.004, s - 0.006, 0.58, 0.055, c); front(a, 0.004, s + 0.006, w - 0.004, h - 0.006, 0.58, 0.055, c);
   for (const [p, q] of [[s - 0.42, s - 0.06], [s + 0.05, s + 0.28]]) { a.tube(0.07, p, 0.675, 0.07, q, 0.675, 0.012, k, 0.012, 5); for (const y of [p + 0.02, q - 0.02]) a.tube(0.07, y, 0.63, 0.07, y, 0.675, 0.009, k, 0.009, 4); }
 }
@@ -231,7 +241,7 @@ export function vending(a: Shape, color: number, goods: Paint | null) {
 /** A water cooler with its bottle, 0.36 square (about 110). */
 export function waterCooler(a: Shape) { const c = a.flat(0xe6e8e6), b = a.flat(0x7ab8e0); a.block(0, 0.02, 0, 0.34, 0.95, 0.34, c, c, 0.025); a.face(0.05, 0.55, 0.29, 0.85, 0.343, a.flat(0xb8bcbc)); for (const [x, q] of [[0.1, 0x3068c0], [0.24, 0xc03a30]]) a.tube(x, 0.78, 0.34, x, 0.76, 0.39, 0.014, a.flat(q), 0.012, 5, true); a.block(0.07, 0.56, 0.34, 0.27, 0.575, 0.41, a.flat(0x5a5e60)); a.lathe(0.17, 0.17, [[0.06, 0.95], [0.14, 1.03], [0.145, 1.1], [0.138, 1.12], [0.145, 1.14], [0.145, 1.25], [0.138, 1.27], [0.145, 1.29], [0.13, 1.37], [0, 1.38]], b, 10); }
 /** A thing that hangs off a wall bracket or stands on the floor: rack of steel shelves, w by d by h, `n` shelves (about 100). */
-export function shelving(a: Shape, w: number, d: number, h: number, n: number, color: number) { const m = a.tex('steel', color, 1); for (const x of [0.018, w - 0.018]) for (const z of [0.018, d - 0.018]) a.tube(x, 0, z, x, h, z, 0.018, m, 0.018, 4); for (let i = 0; i < n; i++) { const y = 0.08 + (i * (h - 0.1)) / Math.max(1, n - 1); a.box(0, y, 0, w, y + 0.03, d, m, m, true); } if (!a.lite) { a.tube(0.02, 0.1, 0.01, w - 0.02, h - 0.1, 0.01, 0.007, m, 0.007, 4); a.tube(w - 0.02, 0.1, 0.01, 0.02, h - 0.1, 0.01, 0.007, m, 0.007, 4); } }
+export function shelving(a: Shape, w: number, d: number, h: number, n: number, color: number) { holds(a, 'rack', w / 2, h * 0.6, d); const m = a.tex('steel', color, 1); for (const x of [0.018, w - 0.018]) for (const z of [0.018, d - 0.018]) a.tube(x, 0, z, x, h, z, 0.018, m, 0.018, 4); for (let i = 0; i < n; i++) { const y = 0.08 + (i * (h - 0.1)) / Math.max(1, n - 1); a.box(0, y, 0, w, y + 0.03, d, m, m, true); } if (!a.lite) { a.tube(0.02, 0.1, 0.01, w - 0.02, h - 0.1, 0.01, 0.007, m, 0.007, 4); a.tube(w - 0.02, 0.1, 0.01, 0.02, h - 0.1, 0.01, 0.007, m, 0.007, 4); } }
 
 // ---------- wheels ----------
 
@@ -389,11 +399,11 @@ export function tyre(a: Shape, x: number, y: number, z: number, r = 0.31, h = 0.
 export function washer(a: Shape, x = 0, w = 0.6, h = 0.85, d = 0.56, color = 0xe8e8e4) { const c = a.flat(color), k = a.flat(DARK), cx = x + w / 2, cy = h * 0.46, r = w * 0.33; a.block(x + 0.005, 0.02, 0, x + w - 0.005, h, d, c, c, 0.014); disc(a, cx, cy, d + 0.005, r, r * 0.78, d + 0.045, a.flat(CHROME), 14); disc(a, cx, cy, d + 0.04, r * 0.8, 0, d + 0.015, a.flat(0x34485a), 12); a.block(cx + r * 0.82, cy - 0.05, d + 0.03, cx + r * 1.06, cy + 0.05, d + 0.055, k); a.face(x + 0.04, h - 0.13, x + w - 0.04, h - 0.04, d + 0.004, a.flat(0xb0b4b8)); a.tube(x + w - 0.12, h - 0.085, d, x + w - 0.12, h - 0.085, d + 0.03, 0.03, k, 0.026, 7, true); a.face(x + 0.07, h - 0.11, x + 0.26, h - 0.06, d + 0.008, a.flat(0x40607a)); }
 /** A tall cupboard with panelled doors and handles, w by h by d (about 80). */
 export function wardrobe(a: Shape, w: number, h: number, d: number, wood: Paint, knob = 0xb89858) {
-  const f: Paint = { ...wood, color: shade(wood.color ?? 0xffffff, 1.1) }; a.block(0, 0.05, 0, w, h - 0.03, d - 0.02, wood, wood, 0.006); a.box(0.02, 0, 0.02, w - 0.02, 0.05, d - 0.05, a.flat(0x1e1814)); a.block(-0.02, h - 0.03, 0, w + 0.02, h + 0.02, d + 0.02, wood, wood, 0.015); const n = w > 1.5 ? 3 : 2, s = w / n;
+  holds(a, 'wardrobe', w / 2, Math.min(1.1, h * 0.7), d); const f: Paint = { ...wood, color: shade(wood.color ?? 0xffffff, 1.1) }; a.block(0, 0.05, 0, w, h - 0.03, d - 0.02, wood, wood, 0.006); a.box(0.02, 0, 0.02, w - 0.02, 0.05, d - 0.05, a.flat(0x1e1814)); a.block(-0.02, h - 0.03, 0, w + 0.02, h + 0.02, d + 0.02, wood, wood, 0.015); const n = w > 1.5 ? 3 : 2, s = w / n;
   for (let i = 0; i < n; i++) { const x = i * s + 0.012, e = x + s - 0.024; panelled(a, x, 0.07, e, h * 0.44, d - 0.02, 0.022, 0.07, f); panelled(a, x, h * 0.44 + 0.006, e, h - 0.05, d - 0.02, 0.022, 0.07, f); const X = i % 2 ? x + 0.035 : e - 0.035; a.tube(X, h * 0.4, d + 0.025, X, h * 0.4 + 0.12, d + 0.025, 0.008, a.flat(knob), 0.008, 4); }
 }
 /** One kitchen cupboard front with its panel and handle. `up` hangs the handle at the bottom, for wall units (22). */
-export function cupboard(a: Shape, x0: number, y0: number, x1: number, y1: number, z: number, p: Paint, up = false, left = false) { panelled(a, x0 + 0.004, y0, x1 - 0.004, y1, z, 0.02, Math.min(0.06, (x1 - x0) * 0.14), p); const q = z + 0.02; const X = left ? x0 + 0.035 : x1 - 0.035, y = up ? y0 + 0.04 : y1 - 0.16; a.box(X - 0.007, y, q, X + 0.007, y + 0.12, q + 0.02, a.flat(CHROME), undefined, true); }
+export function cupboard(a: Shape, x0: number, y0: number, x1: number, y1: number, z: number, p: Paint, up = false, left = false) { if (!up) holds(a, 'cupboard', (x0 + x1) / 2, (y0 + y1) / 2, z); panelled(a, x0 + 0.004, y0, x1 - 0.004, y1, z, 0.02, Math.min(0.06, (x1 - x0) * 0.14), p); const q = z + 0.02; const X = left ? x0 + 0.035 : x1 - 0.035, y = up ? y0 + 0.04 : y1 - 0.16; a.box(X - 0.007, y, q, X + 0.007, y + 0.12, q + 0.02, a.flat(CHROME), undefined, true); }
 /** Curtains: a panel with real folds, hung from y1 to y0 (4 a fold). */
 export function curtain(a: Shape, x0: number, x1: number, y0: number, y1: number, z: number, p: Paint) { const w = x1 - x0, n = Math.max(4, Math.round(w / (a.lite ? 0.12 : 0.055))) & ~1; for (let i = 0; i < n; i++) { const A = x0 + (i * w) / n, B = x0 + ((i + 1) * w) / n, f = i % 2 ? [0.05, 0] : [0, 0.05], g = 1.35; a.quad([A, y0, z + f[0] * g], [B, y0, z + f[1] * g], [B, y1, z + f[1]], [A, y1, z + f[0]], { ...p, scale: undefined }, i % 2 ? 0.86 : 1.05); } }
 /** A round glass-topped or slatted fan, seen from the front inside a cage (about 60). */

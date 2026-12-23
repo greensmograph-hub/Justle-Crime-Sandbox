@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRADES, LockRules, TRIES } from '../src/game/lockpick';
 import { storefront } from '../src/render/storefront';
-import { generateCity, shopLevel, shopSpan, streetShop, type Lot } from '../src/world/city';
+import { generateCity, lotFrame, shopLevel, shopSpan, streetShop, type Lot } from '../src/world/city';
 import { shopDoor } from '../src/world/fixtures';
 import { lockOn, planOf, wayThrough } from '../src/world/interior';
 
@@ -34,7 +34,7 @@ describe('getting through doors', () => {
       for (const [from, to] of [[null, goal], [goal, null]]) {
         let p = from ?? { u: 0, v: -1.5 }, n = 0; if (!from) p = wayThrough(c, l.id, 0, null, to, () => false)!;
         for (; n < 40; n++) { const q = wayThrough(c, l.id, 0, p, to, () => false); if (!q) break; p = q; }
-        const inside = p.u > r.u0 - 0.2 && p.u < r.u1 + 0.2 && p.v > r.v0 - 0.2 && p.v < r.v1 + 0.2; if (n === 40 || (to ? !inside : p.v >= 0)) bad.push(`${c.seed}/${l.id} ${r.kind} ${to ? 'in' : 'out'}`);
+        const inside = p.u > r.u0 - 0.2 && p.u < r.u1 + 0.2 && p.v > r.v0 - 0.2 && p.v < r.v1 + 0.2; if (n === 40 || (to ? !inside : p.v >= 0 && p.v <= lotFrame(l).d)) bad.push(`${c.seed}/${l.id} ${r.kind} ${to ? 'in' : 'out'}`);
       }
     }
     expect(bad.slice(0, 10)).toEqual([]);

@@ -1,6 +1,7 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
 import { shapeOf, type CityType } from './types';
+import { backyards } from './backyards';
 import { yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
@@ -57,7 +58,7 @@ export interface Spot { x: number; z: number; yaw: number }
 export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
 /** Things that came with variety. They are drawn in src/render/flavor.ts. */
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
-export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick';
+export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick' | /** Across an alley as wide as the prop's `s`, standing open or shut for good. */ 'gate' | 'shutgate';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
 export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
 /** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
@@ -266,15 +267,15 @@ export const SUFFIX: Record<BizKind, string[]> = {
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
-export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false): City {
-  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false);
+export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false): City {
+  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false, fenced);
   if (!variety || city.landmarks.some(m => m.kind === 'cityhall')) return city;
   // The newer landmarks can take every open block, so such a city is laid out again with one held back for City Hall,
   // unless that would leave the player no home in the neighborhood they asked for.
-  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true);
+  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true, fenced);
   return !homeKind || held.districts[held.corners[held.lots[held.home].corner].district].kind === homeKind ? held : city;
 }
-function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean): City {
+function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean, fenced: boolean): City {
   const NX = size, NZ = size;
   const FL = variety ? FLOORS_NEW : FLOORS, MX = variety ? Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, [...v, ...MIX_NEW[k as DistrictKind]]])) as typeof MIX : MIX;
   const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FL, MX), floorsOf = plan?.floors ?? FL, mixOf = plan?.mix ?? MX;
@@ -651,6 +652,7 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
     if (hall) blocks[hall.block].plaza = true;
     const taken = hall ? (x: number, z: number, g: number) => blocked(x, z, g) || (Math.abs(x - hall.x) < half + 2 + g && z > hall.z - front - 7 - g && z < hall.z) : blocked;
     const made = enliven(more, { seed, type, blocks, lots, alleys, props, parked, landmarks, avenues, dock, roadX, roadZ, kindOf: b => districts[b.district].kind, blocked: taken }); props.push(...made.props); life = made.life;
+    if (fenced) props.push(...backyards({ seed, blocks, districts, lots, props, parked, landmarks, spots: life.spots, blocked }));
   }
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs, roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock, map, water, high, bridges,
