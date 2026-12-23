@@ -10,6 +10,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - A saved game keeps a building as it was if you own something in it, or anything in the game points at a room in it.
 - Test tour: new check "Offices and their tenants".
 
+## 0.22.1
+
+- Goods and small things in shops and homes no longer float. They now sit flat on a counter, table, machine top or the floor, with nothing poking through them. Before, some hung in the air over chairs and other furniture.
+
 ## 0.22.0
 
 - Every building has a street address, shown on a plate over its street door. Numbers run along each street, a hundred to a block, odd on one side and even on the other. Saved games have them too.

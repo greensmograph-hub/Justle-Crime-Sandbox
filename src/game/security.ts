@@ -1,8 +1,9 @@
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
 import { Rng, clamp, wrapAngle } from '../core/rng';
+import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
 import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit } from '../sim/burglary';
-import { FINDS, keep } from '../sim/street';
+import { FINDS, keep, type Find } from '../sim/street';
 import type { Biz } from '../sim/sim';
 import { KeypadView } from '../ui/keypad';
 import { lotFrame, lotOf } from '../world/city';
@@ -115,7 +116,24 @@ function disarm(g: Game, sys: System) {
 
 // ---------- loose things ----------
 export interface Loose { x: number; y: number; z: number; place: number; item: Owned }
-/** Where the owned things lie on the floors that are loaded: on a counter or table where there is one, otherwise on the floor. */
+/** How big each thing lying about is drawn: half across, half back, and height. */
+export function looseSize(kind: Find): [number, number, number] {
+  const r = 0.05 + FINDS[kind].wide * 0.35;
+  return [r, r * 0.7, kind === 'bills' || kind === 'card' || kind === 'photo' ? 0.025 : kind === 'ring' || kind === 'coins' ? 0.035 : 0.08];
+}
+const drawn = new WeakMap<object, Surfaces>();
+/** Everything drawn on a floor, worked out once for as long as the floor is loaded. */
+export function surfacesOf(g: Game, lot: number, n: number): Surfaces {
+  const floor = g.interiors.active.get(lot)!.floors.get(n)!;
+  let s = drawn.get(floor);
+  if (!s) {
+    drawn.set(floor, (s = new Surfaces())); s.add(floor.mesh.geometry);
+    const street = n === 0 ? streetShopMesh(g.city.lots[lot], planOf(g.city, lot).levels.find(v => v.n === 0)!.y) : null;
+    if (street) { s.add(street); street.dispose(); }
+  }
+  return s;
+}
+/** Where the owned things lie on the floors that are loaded: flat on a counter or table where there is one, otherwise on the floor. */
 function findLoose(g: Game): Loose[] {
   const out: Loose[] = [];
   for (const a of g.interiors.active.values()) for (const n of a.floors.keys()) {
@@ -125,14 +143,16 @@ function findLoose(g: Game): Loose[] {
       const rooms = level.rooms.filter(r => r.place === place), main = rooms.find(r => r.kind === 'shop') ?? rooms.reduce((m, r) => ((r.u1 - r.u0) * (r.v1 - r.v0) > (m.u1 - m.u0) * (m.v1 - m.v0) ? r : m));
       const W = main.u1 - main.u0, D = main.v1 - main.v0, shop = main.kind === 'shop';
       for (const item of ownedIn(g.sim, place)) {
-        const u = main.u0 + clamp(0.35 + item.u * (W - 0.7), 0.3, W - 0.3);
-        // In a shop most things are on or behind the counter. Try a few places until one is not inside something tall.
+        const u = main.u0 + clamp(0.35 + item.u * (W - 0.7), 0.3, W - 0.3), surfaces = surfacesOf(g, a.plan.lot.id, n), [hx, hz, tall] = looseSize(item.thing.kind);
+        // In a shop most things are on or behind the counter. Try places further and further from there until one is flat and clear.
         const wanted = shop && item.v < 0.6 ? D - 2.1 : 0.7 + item.v * (D - 1.4);
-        for (const v of [wanted, D - 2.1, D / 2, 1, D - 0.7]) {
-          const [x, z] = f.at(u, main.v0 + clamp(v, 0.4, D - 0.4)), q = { x, z };
-          if (g.walls.resolve(q, 0.06, level.y + 1.3, 0, 0.5)) continue;
-          out.push({ x, z, y: g.walls.top(x, z, level.y, level.y, 1.25), place, item }); break;
-        }
+        const spot = (du: number, v: number) => {
+          const [x, z] = f.at(clamp(u + du, main.u0 + 0.25, main.u1 - 0.25), main.v0 + clamp(v, 0.4, D - 0.4)), y = surfaces.tops(x, z, level.y - 0.05, level.y + 1.25)[0];
+          if (y === undefined || g.walls.resolve({ x, z }, 0.06, y, 0.15, 0.3) || !surfaces.rests(x, y, z, hx, hz, tall)) return false;
+          out.push({ x, y, z, place, item }); return true;
+        };
+        let found = [wanted, D - 2.1, D / 2, 1, D - 0.7].some(v => spot(0, v));
+        for (let r = 0.2; !found && r < Math.max(W, D); r += 0.2) found = [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]].some(([du, dv]) => spot(du, wanted + dv));
       }
     }
   }
@@ -170,7 +190,12 @@ function report(g: Game, seen: ReturnType<typeof witness>) {
 }
 
 // ---------- shelves ----------
-export interface Shelf { x: number; y: number; z: number; place: number; index: number }
+/** `turn` sets the goods out along z rather than along x, to fit the surface they are on. */
+export interface Shelf { x: number; y: number; z: number; place: number; index: number; turn: boolean }
+/** Half the floor that a shelf's goods cover, along and across, and the height of the tallest. */
+export const GOODS = { along: 0.156, across: 0.106, tall: 0.14 };
+/** Goods are set out no lower than this, which keeps them off chair seats and the floor. */
+const COUNTER_HIGH = 0.6;
 const MOST_SHELVES = 7, APART = 1.1;
 const found = new WeakMap<object, Shelf[]>();
 /** The tops of the shop's own fittings that can be reached from the floor: that is where its goods are set out. */
@@ -179,16 +204,22 @@ function shelvesOn(g: Game, floor: object, lot: number): Shelf[] {
   found.set(floor, out = []);
   const b = g.sim.state.biz.find(k => lotOf(k.lot) === lot), l = g.city.lots[lot]; if (!b) return out;
   const level = planOf(g.city, lot).levels.find(v => v.n === 0)!, room = level.rooms.find(r => r.kind === 'shop' && r.place === b.lot); if (!room) return out;
-  const f = lotFrame(l), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; }, y = level.y;
+  const f = lotFrame(l), at = (u: number, v: number) => { const [x, z] = f.at(u, v); return { x, z }; }, y = level.y, surfaces = surfacesOf(g, lot, 0);
   const open = (x: number, z: number) => !g.walls.resolve({ x, z }, 0.2, y, 0.3, 1.7);
-  const spots: Shelf[] = [];
-  for (let v = room.v0 + 0.7; v < room.v1 - 1.5; v += 0.3) for (let u = room.u0 + 0.25; u < room.u1 - 0.2; u += 0.3) {
-    const q = at(u, v), top = g.walls.top(q.x, q.z, y, y, 1.75); if (top - y < 0.4) continue;
+  const spots: [u: number, v: number][] = [];
+  for (let v = room.v0 + 0.5; v < room.v1 - 0.2; v += 0.1) for (let u = room.u0 + 0.2; u < room.u1 - 0.15; u += 0.1) spots.push([u, v]);
+  for (const [u, v] of new Rng(b.lot + 1).shuffle(spots)) {
+    if (out.length >= MOST_SHELVES) break;
+    const q = at(u, v); if (!out.every(o => Math.hypot(o.x - q.x, o.z - q.z) > APART)) continue;
     // Somewhere to stand next to it.
-    if ([[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([du, dv]) => { const p = at(clamp(u + du, room.u0 + 0.25, room.u1 - 0.25), clamp(v + dv, room.v0 + 0.25, room.v1 - 0.25)); return open(p.x, p.z); }))
-      spots.push({ x: q.x, y: top, z: q.z, place: b.lot, index: 0 });
+    if (![[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([du, dv]) => { const p = at(clamp(u + du, room.u0 + 0.25, room.u1 - 0.25), clamp(v + dv, room.v0 + 0.25, room.v1 - 0.25)); return open(p.x, p.z); })) continue;
+    for (const top of surfaces.tops(q.x, q.z, y + COUNTER_HIGH, y + 1.75)) {
+      // Not a surface that is shut up inside something solid.
+      if (g.walls.resolve({ ...q }, 0.02, top, 0.3, 0.4)) continue;
+      const turn = [false, true].find(t => surfaces.rests(q.x, top, q.z, t ? GOODS.across : GOODS.along, t ? GOODS.along : GOODS.across, GOODS.tall));
+      if (turn !== undefined) { out.push({ ...q, y: top, place: b.lot, index: out.length, turn }); break; }
+    }
   }
-  for (const s of new Rng(b.lot + 1).shuffle(spots)) if (out.length < MOST_SHELVES && out.every(o => Math.hypot(o.x - s.x, o.z - s.z) > APART)) out.push({ ...s, index: out.length });
   return out;
 }
 function findShelves(g: Game): Shelf[] {

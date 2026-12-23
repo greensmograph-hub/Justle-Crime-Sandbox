@@ -420,7 +420,7 @@ function directories(city: City): THREE.Mesh {
   const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   g.textBaseline = 'middle';
   boards.forEach(({ l, rows }, i) => {
-    const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l), list = rows.slice(0, 8);
+    const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l), list = rows.length > 8 ? [...rows.slice(0, 7), { suite: '', name: `and ${rows.length - 7} more upstairs` }] : rows;
     g.fillStyle = '#c8b070'; g.fillRect(cx, cy, CW, CH); g.fillStyle = '#17181c'; g.fillRect(cx + 4, cy + 4, CW - 8, CH - 8);
     g.textAlign = 'center'; g.fillStyle = '#f2e6c9'; g.font = '700 22px "Arial Narrow", Arial, sans-serif'; g.fillText(String(addressOf(city, l.id).number), cx + CW / 2, cy + 22);
     g.textAlign = 'left';
