@@ -5,6 +5,7 @@ import { MAPS, type MapKind } from '../world/terrain';
 import { ARRESTS, type ArrestLevel } from '../sim/needs';
 import { ANYWHERE, CITIES, CITY_KEYS, HOMES, HOME_KEYS, KIN, PASTS, PAST_KEYS, PLAIN, type Start } from '../sim/story';
 import { generateCity, lotPoint, type City } from '../world/city';
+import { nameShops } from '../world/shopnames';
 import { CityMap, mark } from './map';
 
 declare const __VERSION__: string;
@@ -104,7 +105,7 @@ export class MainMenu {
 
   private preview() {
     const o = this.options, of = `${this.seed}/${o.size}/${o.map}/${o.city}/${o.from}`;
-    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), o.size, o.map, true, true, o.city, o.from, true); this.city = { of, city, map: new CityMap(city) }; }
+    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), o.size, o.map, true, true, o.city, o.from, true); nameShops(city); this.city = { of, city, map: new CityMap(city) }; }
     return this.city;
   }
   private cityStep() {

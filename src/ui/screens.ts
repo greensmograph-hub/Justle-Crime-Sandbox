@@ -13,6 +13,7 @@ import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
+import { makerOf } from '../world/ads';
 import { addressOf } from '../world/address';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
 import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
@@ -103,8 +104,8 @@ export class Screens {
     const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction > 0, d = sim.district(b.lot);
     rows.push({ h: 'Talk' }, { label: 'Catch up', note: 'Trust +2', off: p.chatDay === s.day, run: () => sim.chat(p) }, ...(gang ? [] : this.jobRows(p, b.lot)));
     if (spec.sells.length) rows.push({ h: 'Buy supplies', tone: 'goal' }, ...spec.sells.map(i => {
-      const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i);
-      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
+      const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
+      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
     }));
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
     if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) });
