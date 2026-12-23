@@ -2,10 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.49.0
+## 0.50.0
 
 - Your workers carry what they move. Operators take crates between their machines and the racks, runners leave with one, and drivers carry them between the van and each stop.
 - Test tour: new check "Workers carrying crates".
+
+## 0.49.0
+
+- Standing orders. With three or more crew, Empire on the phone has a page where you say once how they are looked after: meals or coffee, when to get a night off, what to answer when they want more pay, and washing. It can cover everybody or one line of work, and has a daily spending limit.
+- "Wants a word" is now red, and that person's row is marked.
+- Test tour: new check "Standing orders".
 - Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
 
 ## 0.48.0
