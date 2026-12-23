@@ -80,6 +80,7 @@ const WARES: Partial<Record<BizKind, Ware[]>> = {
   diner: ['snacks', 'sugar', 'candy', 'gum'], bar: ['snacks', 'smokes', 'lighter'], laundry: ['snacks', 'candy', 'tissues'], pawn: ['watch', 'ring', 'camera', 'player', 'necklace'],
   garage: ['carparts', 'lighter', 'water', 'smokes'], barber: ['brush', 'mirror', 'perfume'], phones: ['phone', 'pager', 'player', 'sims', 'shells'], video: ['discs', 'player', 'candy', 'snacks'],
   streetwear: ['tees', 'tees', 'shades'], jewelry: ['ring', 'necklace', 'watch', 'stones'], chop: ['carparts', 'parts'], miner: ['shells', 'parts'], clicks: ['sims', 'cards', 'phone'], render: ['discs', 'player', 'camera'],
+  gas: ['snacks', 'water', 'smokes', 'lighter', 'gum', 'carparts'], liquor: ['snacks', 'smokes', 'lighter', 'gum'], gym: ['water', 'water', 'snacks', 'tissues'], tattoo: ['ink', 'ink', 'mirror', 'lighter'], records: ['discs', 'discs', 'player', 'cards'], arcade: ['candy', 'candy', 'snacks', 'gum', 'cards'],
 };
 /** Each shelf has its own numbers, far from those of the things lying loose. */
 const SHELF = 100, PER_SHELF = 8;

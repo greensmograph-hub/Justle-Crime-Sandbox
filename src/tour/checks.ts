@@ -45,7 +45,7 @@ import { brandOf } from '../world/brands';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type LandmarkKind, type Lot, shopDepth } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type LandmarkKind, type Lot, shopDepth } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
@@ -85,7 +85,7 @@ const nightShop = (hour: number, kinds: BizKind[], tier: number, byThing = false
   let lot = -1;
   return {
     sim: s => {
-      const all = shops(s, (b, k) => b.status === 'free' && kinds.includes(k)), b = all.find(b => securityOf(s.city, b.lot) === tier) ?? all[0] ?? shop(s, ...kinds);
+      const all = shops(s, (b, k) => b.status === 'free' && kinds.includes(k) && streetShop(s.lot(b))), b = all.find(b => securityOf(s.city, b.lot) === tier) ?? all[0] ?? shop(s, ...kinds);
       lot = b.lot; s.state.hour = hour; cash(s, 500);
     },
     place: g => {

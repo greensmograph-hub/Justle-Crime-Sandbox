@@ -57,6 +57,7 @@ function floorOf(g: Game, r: Rect, y: number, at: (u: number, v: number) => [num
   const near = (u: number, v: number) => { let best = -1, least = 0.5; free.forEach((ok, i) => { if (!ok) return; const q = Math.hypot(r.u0 + (i % w) * S - u, r.v0 + Math.floor(i / w) * S - v); if (q < least) { least = q; best = i; } }); return best; };
   /** Whether one point leads to another round a block of furniture. */
   return (u0: number, v0: number, u1: number, v1: number, block: Rect) => {
+    if (u0 > block.u0 && u0 < block.u1 && v0 > block.v0 && v0 < block.v1) return false; // the furniture would stand in the way in
     const from = near(u0, v0), to = near(u1, v1), seen = new Set([from]), todo = [from]; if (from < 0 || to < 0) return false;
     while (todo.length) {
       const i = todo.pop()!; if (i === to) return true;
@@ -73,7 +74,7 @@ function lay(g: Game, t: Talk): Table | null {
     return null;
   }
   const l = g.city.lots[lotOf(t.place)], f = lotFrame(l), [ox, oz] = f.at(0, 0), level = planOf(g.city, l.id).levels.find(k => k.n === 0)!, y = meetY(g.sim, t)!, r = meetRoom(g.sim, t.place), cu = (r.u0 + r.u1) / 2, cv = (r.v0 + r.v1) / 2;
-  const doors = level.openings.filter(o => { const c = clearance(o, 0.3); return o.type && c.u0 < r.u1 && c.u1 > r.u0 && c.v0 < r.v1 && c.v1 > r.v0; }), door = doors.find(o => o.along === 'u' && Math.abs(o.v - r.v1) < 0.2) ?? doors[0];
+  const by = level.openings.filter(o => { const c = clearance(o, 0.3); return c.u0 < r.u1 && c.u1 > r.u0 && c.v0 < r.v1 && c.v1 > r.v0; }), doors = by.filter(o => o.type), door = doors.find(o => o.along === 'u' && Math.abs(o.v - r.v1) < 0.2) ?? doors[0] ?? by[0]; // some back rooms have an archway and no door
   const spots: { u: number; v: number; d: number }[] = []; for (let u = r.u0 + 0.8; u < r.u1 - 0.75; u += 0.1) for (let v = r.v0 + 0.8; v < r.v1 - 0.75; v += 0.1) spots.push({ u, v, d: Math.hypot(u - cu, v - cv) });
   // Just inside the door from the hall.
   const leads = floorOf(g, r, y, (u, v) => f.at(u, v)), inside = door && (door.along === 'u' ? { u: door.u, v: door.v + (door.v > cv ? -0.6 : 0.6) } : { u: door.u + (door.u > cu ? -0.6 : 0.6), v: door.v });

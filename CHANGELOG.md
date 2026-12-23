@@ -15,6 +15,8 @@ These need a new game. Saves you already have keep the city they were made with.
 - Nine fast food chains, seven clothing chains and three gas brands, each with its own colors, sign, fittings and names for what it sells. Prices and effects are the same as before.
 - People have things to do: food carts, buskers, chess, basketball, cookouts, yoga, a card hustle, fishing, dog walking, gardening, building work and more, by day and by night. You can buy a snack, tip a busker or bet on the red card.
 - Cats and dogs you can pet, pigeons, gulls, sparrows and crows that fly up when you come close, and rats after dark. They make sounds too.
+- Fixed: drivers on a route paced back and forth outside a shop that was closed for the hour. They now go to its door and back.
+- Fixed: now and then the table at a sit-down was set right inside the door, so you couldn't get to your chair.
 - Test tour: a new group of checks, "New 9: a livelier city".
 
 ## 0.46.0

@@ -52,7 +52,7 @@ export function litter(city: City): { marks: Mark[]; heaps: Heap[] } {
   const lay = (kind: MarkKind, x: number, z: number, turn = rng.next() * Math.PI * 2, k = rng.range(0.8, 1.25)) => {
     const [w, d] = [SIZE[kind][0] * k, SIZE[kind][1] * k], c = Math.cos(turn), s = Math.sin(turn), y = groundHeight(city, x, z);
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const px = x + (u * w * c + v * d * s) * 0.46, pz = z + (v * d * c - u * w * s) * 0.46; if (groundHeight(city, px, pz) !== y || taken(px, pz)) return; }
-    marks.push({ kind, x, z, y, w, d, turn, shade: rng.next() });
+    marks.push({ kind: city.life && kind === 'chalk' ? 'paint' : kind, x, z, y, w, d, turn, shade: rng.next() }); // the chalk is a hopscotch, and nobody here plays that
   };
   /** How many of something to put down when `n` is the average. */
   const count = (n: number) => Math.floor(n) + (rng.chance(n % 1) ? 1 : 0);
