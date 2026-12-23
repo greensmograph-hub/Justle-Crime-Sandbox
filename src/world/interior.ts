@@ -11,7 +11,7 @@ import { shopBlocked } from './fixtures';
 export type RoomKind =
   | 'shop' | 'stock' | 'vault' | 'lobby' | 'passage' | 'corridor' | 'stairs' | 'hut' | 'staff'
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
-  | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
+  | 'office' | 'manager' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse'
   | 'rotunda' | 'chamber' | 'ward';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
@@ -25,11 +25,17 @@ export type DoorType = 'street' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
-export interface Unit { place: number; kind: UnitKind; level: number; name: string }
+export interface Unit { place: number; kind: UnitKind; level: number; name: string; /** The first suite of the run this one is open to. One tenant has them all. */ with?: number }
 export type Use = 'homes' | 'offices' | 'lofts';
 export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, Unit>; basement: boolean; lift: boolean; low: number; /** Units there would be if shops and warehouses did not take up their floor, for saves from before they did. */ gone: Map<number, UnitKind> }
 
 export const DOOR_H = 2.15, OPEN = 9;
+/** Offices under this are let. The rest stand empty, and can be bought. */
+export const rented = (l: Lot, place: number) => own(l, place) < 0.75;
+/** The floors one firm would fill, were this a building of offices. Level 1 is the second floor. */
+export const firmFloors = (l: Lot) => (l.floors < 4 || l.mark || l.civic || l.slant || isWhole(l) || own(l, 7) >= 0.6 ? null : { from: 1, to: Math.min(l.floors - 1, 2 + Math.floor(own(l, 10) * 6)) });
+/** A firm's double doors, and how deep a row of private rooms is along the windows. */
+export const FIRM_DOOR = 1.8, ROW = 3;
 /** The places in each city where a council member has their office. Filled in once a game is made or loaded, and furnished to match. */
 export const wardOffices = new WeakMap<City, Set<number>>();
 /** Rooms where the player's own furniture never goes, because the fittings are built in. */
@@ -168,14 +174,37 @@ function plan(city: City, l: Lot): Plan {
   /**
    * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
    * their numbers and the new ones get numbers of their own, as do all of them where homes stood. The top floor stays one firm's, with its meeting room.
+   * A let suite may have private rooms walled off along its windows, and two may be open to each other. A firm with a run of
+   * floors has all of each of them open, behind double doors. Empty offices are left as they were, since the player can buy one.
    */
   const suites = (top: boolean, numbered = true) => {
     const W = R - WALL, was = Math.max(1, Math.floor((W + 0.12) / 9)), n = divide && !top && !ghost ? Math.max(was, Math.min(3, Math.floor((W + 0.12) / 4.4))) : was, each = (W - (n - 1) * 0.12) / n;
-    for (let i = 0; i < n; i++) {
-      const a = WALL + i * (each + 0.12), b = a + each, id = unit('office', numbered && i < was ? 0 : suiteId(l, level.n, i)), wide = each > 8.6, m = wide ? b - 3.6 : b;
-      intoHall(room(top ? 'executive' : 'office', a, WALL, m, front, id), 'unit', id);
+    const run = use === 'offices' ? firmFloors(l) : null, firm = !!run && level.n >= run.from && level.n <= run.to;
+    const all = Array.from({ length: n }, (_, i) => {
+      const a = WALL + i * (each + 0.12), id = unit('office', numbered && i < was ? 0 : suiteId(l, level.n, i)), taken = !ghost && divide && !l.civic && (firm || rented(l, id));
+      return { a, b: a + each, id, taken, row: taken && !top && front - WALL >= ROW + 3.4 && (firm || own(l, id + 20) >= 0.3), lead: 0 };
+    });
+    // Which suites are open to the one before.
+    if (!top) for (let i = 1; i < n; i++) { const p = all[i - 1], q = all[i]; if (p.taken && q.taken && (firm || (!p.lead && own(l, p.id + 31) < 0.5))) q.lead = p.lead || p.id; }
+    all.forEach((q, i) => {
+      const { a, b, id } = q, W = b - a, open = q.lead || all[i + 1]?.lead, wide = each > 8.6 && !q.row && !open, m = wide ? b - 3.6 : b, v0 = q.row ? WALL + ROW + 0.12 : WALL;
+      room(top ? 'executive' : 'office', a, v0, m, front, id);
+      door('unit', (a + m) / 2, k.c0 - 0.06, 'u', firm && q.taken ? FIRM_DOOR : 1.05, DOOR_H, id);
       if (wide) { room('meeting', m + 0.12, WALL, b, front, id); door('inner', m + 0.06, front - 1.1, 'v'); }
-    }
+      if (q.row) {
+        // A firm has as many as fit, the first of them its conference room. A smaller tenant has a manager, and somewhere to meet if there is width.
+        const cells = firm ? Math.max(1, Math.floor((W + 0.12) / (i ? 3 : 4.2))) : W >= 6.2 ? 2 : 1, cell = (W - (cells - 1) * 0.12) / cells;
+        for (let c = 0; c < cells; c++) {
+          const u0 = !firm && cells === 2 ? a + c * 3.22 : a + c * (cell + 0.12), u1 = !firm && cells === 2 ? (c ? b : a + 3.1) : u0 + cell;
+          room((firm ? !i && !c : !!c) ? 'meeting' : 'manager', u0, WALL, u1, v0 - 0.12, id); door('inner', (u0 + u1) / 2, v0 - 0.06, 'u', firm ? 1.1 : 0.95);
+        }
+      }
+      if (q.lead) {
+        p.units.get(id)!.with = q.lead;
+        // What is left of the wall between them is a short stub at each end.
+        const from = Math.max(v0, all[i - 1].row ? WALL + ROW + 0.12 : WALL) + 0.5, to = front - 0.5; door(null, a - 0.06, (from + to) / 2, 'v', to - from);
+      }
+    });
   };
 
   for (let n = 1; n < l.floors; n++) {

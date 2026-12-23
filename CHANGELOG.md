@@ -4,6 +4,8 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- A firm with several floors now has each floor to itself: one open space behind double doors, with reception, rows of cubicles, manager offices along the windows and a conference room.
+- Let offices vary more. Some have a manager office and a meeting room walled off, and some are double size, with two hallway doors into one space. Empty offices for sale are as they were.
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 
