@@ -2,10 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.49.0
 
 - Rare imports. Once the longshoremen's hall knows you, the steward sells a crate of vintage cognac, red saffron or raw emeralds off each ship, every third day. Nobody in the city can make them. Bars and barbers, diners and corner stores, pawn shops and jewelers pay well for them, a few at a time.
 - Test tour: new check "Rare imports".
+- Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
 
 ## 0.48.0
 
