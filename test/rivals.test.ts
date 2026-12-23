@@ -93,7 +93,7 @@ describe('corner crews', () => {
     const boss = s.state.people[c.boss]; expect(hireCrew(s, c).ok).toBe(false); boss.rel = 20; boss.favors = 1; for (let i = 0; i < s.state.influence.length; i++) if (i < 20) s.state.influence[i][0] = 9;
     expect(hireCrew(s, c).ok).toBe(true); expect(boss.crew).toBe('idle'); expect(crewAt(s, c.corner)).toBeUndefined(); expect(s.makeFront(b).ok).toBe(true);
   });
-  it('keep rival gangs out', () => { const s = new Sim(1); s.advance(24 * 25); for (const c of s.state.x.rivals.crews) if (c.state === 'here') expect(s.state.biz.some(b => b.faction > 0 && s.lot(b).corner === c.corner)).toBe(false); });
+  it('keep rival gangs out', () => { const s = new Sim(1); s.advance(24 * 25); for (const c of s.state.x.rivals.crews) if (c.state === 'here' && !c.hustle) expect(s.state.biz.some(b => b.faction > 0 && s.lot(b).corner === c.corner)).toBe(false); });
   it('leave for a gym', () => {
     const s = new Sim(1), c = crew(s, 'fists'); s.state.people[c.boss].favors = 1; s.state.dirty = 5000; expect(sendOff(s, c).ok).toBe(true); expect(crewAt(s, c.corner)).toBeUndefined();
   });

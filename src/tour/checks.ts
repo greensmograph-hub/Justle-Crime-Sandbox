@@ -21,6 +21,7 @@ import { cityHall } from '../sim/politics';
 import { hallPlay } from '../game/hall';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
 import { CHAIN, chain, sendWord, tieOf } from '../sim/chain';
+import { HANGOUTS, denOf, hallOf } from '../sim/hangouts';
 import { seeGang } from '../sim/unlocks';
 import { knowsOf } from '../sim/rough';
 import { dig, filesOf, learn as findOut, isBoss } from '../sim/nemesis';
@@ -209,6 +210,14 @@ const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void, by: Furn
     },
   };
 };
+/** Inside a crew hangout at this time of day, with something to lend. */
+const hangout = (which: 'hall' | 'den', hour: number): Jump => ({
+  sim: s => { cash(s, 3000); s.state.hour = hour; s.state.x.unlocks.all = false; s.state.bag.burners = 4; s.state.bag.parts = 12; s.state.bag.discs = 40; s.state.weapons = { bat: true, pistol: true, ammo: 24 }; },
+  place: g => {
+    const place = which === 'hall' ? hallOf(g.sim) : denOf(g.sim), l = g.city.lots[lotOf(place)], r = mainRoom(g.city, place), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.8), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, place);
+    stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz }); mark(g, l, HANGOUTS[which === 'hall' ? 'poolhall' : 'gameden']);
+  },
+});
 /** A gang's shop with two of theirs outside. */
 const lookouts = (weapon = 1, seen = 0): Jump => {
   let lot = -1;
@@ -344,11 +353,17 @@ export const CHECKS: Check[] = [
       go: { sim: s => { cash(s, 500); giveWeapon(s, 'pistol', 60); const f = filesOf(s, 2).find(q => !isBoss(s, q))!; findOut(s, f, 'name'); f.scars = 1; f.alias = 'Lazarus'; f.level = 3; s.state.x.nemesis.due = f.who; s.state.hour = 14; }, place: g => { const l = home(g.sim); stand(g, front(l, 2)); face(g, front(l, 12)); } } },
     { id: 'gh-rankings', title: 'City rankings', todo: 'Open the phone (Tab) and the Rivals tab. Look at City rankings at the top, and click Money, Sales, Corners and People. Close the phone, sell something, and look at Sales again.', expect: 'You are listed with every gang, best first, each in its own color with a number. Your own sales go up at once. Gang figures are rough.', go: flush(12000) },
     { id: 'gh-corner-crews', title: 'Corner crews', todo: 'Walk up to the two people ahead, who hold this corner, and talk to them. Ask to be let in, and look at Work: switch between the jobs and lend them things.', expect: 'You cannot sell there until they allow it or are gone. The chance that a job works starts low and goes up with what you lend. Sleep, and a message says how it went. If it went wrong, what you lent is gone.',
-      go: (() => { let lot = -1; return { sim: (s: Sim) => { cash(s, 3000); s.state.weapons = { bat: true, pistol: true, ammo: 24 }; s.state.bag.burners = 4; seeGang(s, 1, false); lot = s.state.x.rivals.crews[0].lot; }, place: (g: Game) => { const l = g.city.lots[lotOf(lot)]; const y = outwardYaw(l), at = (out: number) => { const q = lotPoint(l, -out); return { x: q.x + Math.cos(y) * 4, y: CURB, z: q.z - Math.sin(y) * 4 }; }; stand(g, at(5.5)); face(g, at(1.7)); mark(g, l, 'Corner crew'); } }; })() },
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { cash(s, 3000); s.state.weapons = { bat: true, pistol: true, ammo: 24 }; s.state.bag.burners = 4; seeGang(s, 1, false); s.state.hour = 13; lot = s.state.x.rivals.crews[0].lot; }, place: (g: Game) => { const l = g.city.lots[lotOf(lot)]; const y = outwardYaw(l), at = (out: number) => { const q = lotPoint(l, -out); return { x: q.x + Math.cos(y) * 4, y: CURB, z: q.z - Math.sin(y) * 4 }; }; stand(g, at(5.5)); face(g, at(1.7)); mark(g, l, 'Corner crew'); } }; })() },
     { id: 'tied-shop', title: 'An exclusive deal with a shop', todo: 'This shopkeeper trusts you. Ask them to buy only from you. If they say no, wait two days and ask again. Then look at what they want and pay, and at the Empire tab.', expect: 'You see the price and the chance of a yes before you ask, and pay only if they agree. After that they pay a little more, want half as much again from the next day on, and the Empire tab lists the shop with the days left.',
       go: atShop(24, 0, 4000, ['bar', 'corner', 'diner', 'barber']) },
     { id: 'crew-gossip', title: 'Hearing about a corner crew', todo: 'Talk to this shopkeeper, who trusts you, and ask who does odd jobs around here. Then open the Rivals tab (Tab) and the map (M).', expect: 'They name somebody and say where to find them. The crew is on the Rivals tab and the map from then on, and was not before.',
       go: (() => { const lots = (s: Sim) => s.state.biz.filter(b => b.owner >= 0 && b.lot < 1000 && b.faction === -1 && b.status === 'free' && !!knowsOf(s, s.state.people[b.owner])); let lot = -1; return { sim: (s: Sim) => { cash(s, 1500); s.state.x.unlocks.all = false; const b = lots(s)[0]; lot = b.lot; openUp(s, b); const p = s.state.people[b.owner]; p.rel = 30; p.met = true; }, place: (g: Game) => counter(g, g.sim.bizAt(lot)!) }; })() },
+    { id: 'pool-hall', title: 'The pool hall', todo: 'It is evening, and you are inside the pool hall. Walk up to the people at the tables and talk to a crew leader. Open the Rivals tab (Tab) and mark the pool hall.', expect: 'Pool tables, a bar and a jukebox. Corner crews you have not met are named as you walk up. They offer the same work they do on their corner, and the pavement on their corner is empty at this hour.',
+      go: hangout('hall', 20) },
+    { id: 'gaming-den', title: 'The gaming den and hustle crews', todo: 'You are inside the gaming den. Talk to one of the people here who has a name. Under Work, try each job and see what they ask to borrow. Lend them something, send them out, and sleep at home.', expect: 'Arcade cabinets, screens and a server rack. Their jobs are Hustle, Scrub, Dig and Press, not Hit, Rob or Hold, and there is no corner to pay for. By morning a message says how it went, and lent phones or parts are gone.',
+      go: hangout('den', 15) },
+    { id: 'local-board', title: 'The local board', todo: 'Sit at the computer in your place and open Board. Write back to whoever is looking for work. Then open the Rivals tab (Tab).', expect: 'A post under a made-up name. Writing back tells you where the den is, and the crew is listed under Hustle crews from then on. It is not on your map or the Rivals tab before.',
+      go: staffed(['computer'], [], s => { s.state.x.unlocks.all = false; }) },
     { id: 'gh-weapons', title: 'New weapons', todo: 'Press 2 again and again for the things to swing, and 3 for the guns. Try them on the two gang members.', expect: 'Each key steps through what you own. Each weapon looks and hits differently, and the guns share their rounds.',
       go: (() => { const g = lookouts(); return { ...g, sim: (s: Sim) => { g.sim!(s); for (const id of ['crowbar', 'blade', 'snub', 'shotgun', 'smg', 'rifle'] as const) giveWeapon(s, id, 12); } }; })() },
     { id: 'gunplay', title: 'Aiming and bullets', todo: 'Press 3 for a gun and hold the right button to aim. Shoot near and far, then from the hip. Press 3 again for the others, and try the rifle. Let them shoot back.', expect: 'The view closes in on the sights and you walk slower. A streak leaves the tip of the gun, with a flash, smoke and a spent casing. Bullets take a moment to arrive and drop over a long way. Walls, pavements and shop windows keep a hole, with dust and chips. Moving makes you harder to hit.',

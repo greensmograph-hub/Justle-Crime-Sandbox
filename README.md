@@ -415,6 +415,11 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
 
+
+### Hustle crews and hangouts
+
+`src/sim/hangouts.ts`, with the rooms in `src/interiors/rooms/hangouts.ts` and the people in `src/game/hangouts.ts`. The pool hall and the gaming den are ground floor warehouses that nobody else claims, saved by place id and fitted out through `hangoutRooms`, so city generation is untouched. A hustle crew is a `CornerCrew` with `hustle` set: it holds no corner (`crewAt` skips it), its `corner` only names a district and is its key, and it does the works marked `hustle` in `rough.ts`. It is found on the local board (needs a computer) or in the den, never by gossip.
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.

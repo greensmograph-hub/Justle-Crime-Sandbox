@@ -30,6 +30,7 @@ import { schedulePlay } from './schedule';
 import { guardsPlay } from './guards';
 import { muggerPlay } from './mugger';
 import { chatterPlay } from './chatter';
+import { hangoutsPlay } from './hangouts';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -61,4 +62,4 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, discoverPlay, chatterPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, discoverPlay, chatterPlay, hangoutsPlay];

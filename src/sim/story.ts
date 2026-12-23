@@ -89,7 +89,7 @@ const stat = (k: string) => (s: Sim) => s.state.stats[k] ?? 0, kindOf = (s: Sim,
 export const worth = (s: Sim) => Math.round(s.state.dirty + s.state.bank + s.state.biz.reduce((n, b) => n + (b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home ? (b.lot > 999 ? s.unitCost(b.lot) : s.buyValue(b)) : 0), 0));
 /** Goods sold in earnest so far. */
 const RANGE = 20, kinds = (s: Sim) => PRODUCTS.filter(k => stat(`sold:${k}`)(s) >= RANGE).length;
-const crews = (s: Sim) => s.state.x.rivals.crews;
+const crews = (s: Sim) => s.state.x.rivals.crews.filter(c => !c.hustle);
 export const LEGACY: Legacy[] = [
   { id: 'rich', text: 'Be worth $150,000', hint: 'Cash, savings and everything you own.', have: worth, want: 150000, cash: true },
   { id: 'turf', text: 'Hold 20 corners', hint: 'Fronts, businesses and clubs all spread respect.', have: s => s.corners(0), want: 20 },

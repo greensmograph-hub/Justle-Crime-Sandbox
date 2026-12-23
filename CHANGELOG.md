@@ -2,6 +2,14 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Corner crews have a pool hall. They stand on their corner from 8 AM to 6 PM and spend the evening at the hall until 2 AM, with pool tables, a bar and a jukebox.
+- Hustle crews: three small crews that work on screens and benches, not corners. Send one to run a hustle online, lose a paper trail, dig up a gang or run off a batch of copied goods. Like corner crews they fail often, do better with what you lend them (burner phones, phone parts, blank discs, a car), and can join you or leave town.
+- They sit in a gaming den from noon to 4 AM. You find them on the local board (the new Board program on your computer, or the phone's Online page), or by walking into the den. Nobody on the street will tell you about them.
+- Both rooms are marked from the Rivals tab once you know somebody who goes there. Saves from before get them.
+- Test tour: new checks "The pool hall", "The gaming den and hustle crews" and "The local board".
+
 ## 0.48.0
 
 - People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.
