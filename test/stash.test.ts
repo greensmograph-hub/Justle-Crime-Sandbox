@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isLocked } from '../src/game/locks';
+import { markers } from '../src/game/features';
 import { bundles, stashPlay } from '../src/game/stash';
 import type { Target } from '../src/game/game';
 import { BIG, bigPlace, bigSpot, bigText, dropFor, dropOff, takeBig, offerFrom, type Big } from '../src/sim/missions';
@@ -62,5 +63,25 @@ describe('a pickup in the street', () => {
       const t = find(g); expect(t, `${seed} ${q.kind} target`).toHaveLength(1); t[0].act(); expect(q.taken).toBe(true); expect(s.carrying('parcel')).toBe(3); done.add(q.kind);
     }
     expect([...done].sort()).toEqual(['back', 'basement', 'car', 'drop']);
+  });
+});
+
+describe('markers for a job', () => {
+  it('stands over the pickup, then over every place the parcels still go', () => {
+    const g = street(10), s = g.sim; s.state.hour = 3; const { j } = job(s);
+    expect(markers(g).map(m => m.kind)).toEqual(['pickup']);
+    collect(s, j); expect(markers(g).map(m => m.kind)).toEqual(['drop', 'drop', 'drop']);
+    dropOff(s, j, j.stops[0]); expect(markers(g)).toHaveLength(2);
+    for (const l of [...j.stops]) dropOff(s, j, l); expect(markers(g).map(m => m.kind)).toEqual(['meet']);
+  });
+});
+
+describe('markers for other tasks', () => {
+  it('covers small jobs, a raid and the player’s own mark', () => {
+    const g = street(10), s = g.sim, p = s.state.people.find(q => q.job === 'owner')!;
+    expect(markers(g)).toHaveLength(0);
+    s.state.jobs.push({ id: 1, giver: p.id, kind: 'deliver', target: s.state.biz.find(b => b.lot !== p.lot)!.lot, item: 'parcel', n: 1, pay: 80, due: s.now() + 9, done: false });
+    s.state.raid = { biz: p.lot, gang: 1, eta: 5, active: false }; g.waypoint = { x: 0, z: 0, label: 'Mine' };
+    expect(markers(g).map(m => m.kind).sort()).toEqual(['danger', 'drop', 'mark']);
   });
 });

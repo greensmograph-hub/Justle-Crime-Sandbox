@@ -49,6 +49,11 @@ function turnUp(g: Game, gang: Gang, yard: Yard, w: Wait) {
   put(c.x - Math.sin(c.yaw) * 3, c.z - Math.cos(c.yaw) * 3);
 }
 export const deliveriesPlay: Play = {
+  // Whoever is waiting for what was promised, or else where they will be. Crates left for the player are marked as crates.
+  markers: g => business(g).flatMap(({ gang, yard }) => {
+    if (!owedTo(g.sim, gang)) return []; const man = g.crowd.list.find(a => a.kept === `hand${gang}` && a.mode === 'stand');
+    return [man ? { x: man.x, y: man.y + 2.1, z: man.z, kind: 'drop' as const } : { x: yard.x, y: 2.2, z: yard.z, kind: 'drop' as const }];
+  }),
   step(g, dt) {
     const s = live(g); if ((s.think -= dt) > 0) return; s.think = 0.4;
     const p = g.player, now = business(g), off = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z);
