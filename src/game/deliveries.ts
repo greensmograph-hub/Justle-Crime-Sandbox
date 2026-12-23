@@ -6,6 +6,7 @@ import type { Play } from './features';
 
 /** Goods promised at a sit-down are handed in at the gang's shop door, see src/sim/barter.ts. A crate in the hands counts. */
 export const deliveriesPlay: Play = {
+  markers: g => GANGS.flatMap(gang => { const d = owedTo(g.sim, gang); if (!d) return []; const q = lotPoint(g.city.lots[lotOf(d.lot)], -1.3); return [{ x: q.x, y: 2.2, z: q.z, kind: 'drop' as const }]; }),
   targets(g, near, out) {
     for (const gang of GANGS) {
       const d = owedTo(g.sim, gang); if (!d || !canDeliver(g.sim, gang)) continue;

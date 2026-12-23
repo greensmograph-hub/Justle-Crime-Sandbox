@@ -388,7 +388,7 @@ function hour(sim: Sim) {
     if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
-  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.directions(d.lot)}`, 'good'); }
+  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z, drop: { x: q.x, z: q.z } }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.directions(d.lot)}`, 'good'); }
   r.drops = r.drops.filter(q => q.at > now);
 }
 

@@ -4,6 +4,9 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
+- The lines people say over their heads are bigger.
+
 ## 0.59.0
 
 - People look far more varied: new faces, builds, heights, skin tones, 28 hairstyles, nine kinds of beard, freckles, scars, tattoos, makeup and dyed hair. Everybody is still a grown adult.
