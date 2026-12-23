@@ -28,6 +28,7 @@ import { QUIRKS, notice } from './persona';
 import { agreed, askingPrice, opened, payDay, refused } from './fronts';
 import { dealt, fieldOffice, stageOf } from './feds';
 import { workplace } from './smuggling';
+import { appetite, isTied } from './tied';
 import { needsWord, vouchHall } from './hall';
 import { remember } from './trust';
 import { skillPace } from './skills';
@@ -1030,9 +1031,9 @@ export class Sim {
         continue;
       }
       // Customers use up what the shop bought from you, and suppliers refill its own shelves.
-      const rival = this.control(this.lot(b).corner), supplied = rival > 0;
+      const rival = this.control(this.lot(b).corner), supplied = rival > 0 && !isTied(this, b.lot);
       for (const i of Object.keys(spec.buys) as Item[]) {
-        const max = spec.buys[i]!, used = Math.ceil(max * 0.45 * foot * (supplied ? 0.6 : 1));
+        const max = Math.round(spec.buys[i]! * appetite(this, b.lot)), used = Math.ceil(max * 0.45 * foot * (supplied ? 0.6 : 1));
         b.demand[i] = Math.min(max, (b.demand[i] ?? 0) + used);
       }
       for (const i of spec.sells) { const max = this.stockMax(i), sold = Math.round(max * roll(rng, i, 0.1, 0.35, s.seed + s.day * 31 + b.lot) * foot); b.stock[i] = clamp((b.stock[i] ?? 0) - sold + Math.ceil(max * 0.35), 0, max); }

@@ -10,6 +10,7 @@ import { GANGS, ITEMS, NEMESIS, RIVALS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import { roomAt } from './hall';
+import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
 import { chill } from './chain';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
@@ -325,7 +326,7 @@ function grow(sim: Sim, o: Outfit) {
   const s = sim.state, g = o.gang, r = of(sim), { rng } = sim, turf = new Set(sim.city.corners.filter(c => sim.control(c.id) === g).map(c => c.id));
   for (const b of shopsOf(sim, g)) turf.add(sim.lot(b).corner);
   if (s.gangCash[g] > RIVALS.growCost && rng.chance(RIVALS.grow * pushOf(sim))) {
-    const open = s.biz.filter(b => { const c = b.lot < 1000 ? sim.lot(b).corner : -1; return b.faction === -1 && b.status === 'free' && sim.kind(b) !== 'bank' && s.people[b.owner].rel < 15 && turf.has(c) && !crewAt(sim, c) && !(dealWith(sim, g, 'turf') && borders(sim, c, 0)); });
+    const open = s.biz.filter(b => { const c = b.lot < 1000 ? sim.lot(b).corner : -1; return b.faction === -1 && b.status === 'free' && sim.kind(b) !== 'bank' && s.people[b.owner].rel < 15 && !isTied(sim, b.lot) && turf.has(c) && !crewAt(sim, c) && !(dealWith(sim, g, 'turf') && borders(sim, c, 0)); });
     if (open.length) { const b = rng.pick(open); b.status = 'gang'; b.faction = g; b.protect = false; s.gangCash[g] -= RIVALS.growCost; sim.report(`${the(sim, g)} moved in on ${sim.lotName(b.lot)}`, [s.people[b.owner]]); }
   }
   if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim) * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }

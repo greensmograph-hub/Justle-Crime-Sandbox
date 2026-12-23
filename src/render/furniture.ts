@@ -175,7 +175,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'cardtable': case 'slots': case 'blackjack': case 'roulette': case 'dicetable': case 'bookdesk': gaming(a, kind); break;
     case 'housebar': houseBar(a); break;
     case 'clubbar': case 'booth': case 'dancefloor': case 'jukebox': case 'decks': case 'stage': club(a, kind, done); break;
-    case 'armchair': case 'hatstand': case 'chess': case 'goldphone': case 'photos': case 'framedbat': case 'guncase': case 'rug': case 'modelship': case 'engine': case 'strongdoor': case 'neonsign': case 'bigwheel': case 'citykey': case 'bust': case 'fishtank': case 'grandclock': case 'statue': trophies(a, kind); break;
+    case 'armchair': case 'hatstand': case 'chess': case 'goldphone': case 'photos': case 'framedbat': case 'guncase': case 'rug': case 'modelship': case 'engine': case 'strongdoor': case 'neonsign': case 'bigwheel': case 'citykey': case 'beertap': case 'bust': case 'fishtank': case 'grandclock': case 'statue': trophies(a, kind); break;
   }
 }
 

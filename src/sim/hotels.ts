@@ -7,6 +7,7 @@ import { CREW, learn } from './crew';
 import { ITEMS, type Item } from './data';
 import { apart, newcomer } from './missions';
 import type { Person, Result, Sim } from './sim';
+import { hotelAppetite } from './tied';
 
 /** Standing orders from the city's two hotels, after City of Gangsters' exclusive hotel deals: a lot of one good product, every three days, for more than any shop pays. */
 export interface HotelDeal { item: Item; n: number; got: number; /** The hour this order closes, when the next one opens. */ due: number; /** Orders filled, and missed in a row. */ filled: number; missed: number; /** Runners bring it from the racks at their post. */ runners: boolean }
@@ -28,7 +29,7 @@ function appoint(sim: Sim, lot: number, turn: number): Person {
 }
 export const deskOf = (sim: Sim, p: Person) => sim.state.x.missions.hotels.find(h => h.who === p.id);
 export const tastesOf = (sim: Sim, h: HotelDesk) => new Rng(sim.state.seed ^ Math.imul(h.lot + 9, 0x2545f491)).shuffle([...TASTES]).slice(0, 3);
-const size = (item: Item, filled: number) => Math.round(Math.min(HOTEL.most, HOTEL.worth + HOTEL.grows * filled) / ITEMS[item].price);
+const size = (item: Item, filled: number, times = 1) => Math.round((Math.min(HOTEL.most, HOTEL.worth + HOTEL.grows * filled) * times) / ITEMS[item].price);
 /** What the hotel pays for one. */
 export const hotelPrice = (sim: Sim, h: HotelDesk, item: Item) => Math.round(ITEMS[item].price * HOTEL.pays * sim.bend('price', sim.state.people[h.who], h.lot));
 export const orderSize = (h: HotelDesk, item: Item) => size(item, h.deal?.filled ?? 0);
@@ -62,6 +63,6 @@ export function hourlyHotels(sim: Sim) {
     if (sim.now() < d.due) continue;
     if (d.got < d.n && ++d.missed >= HOTEL.strikes) { sim.feel(p, -10, 'You kept their guests waiting'); sim.say(`${sim.lotName(h.lot)} has found another supplier.`, 'bad'); h.deal = null; continue; }
     if (d.missed) { sim.feel(p, -4, 'You came up short on an order'); sim.say(`${sim.lotName(h.lot)} came up short. Miss the next order too and the deal is off.`, 'bad'); }
-    d.n = size(d.item, d.filled); d.got = 0; d.due = sim.now() + HOTEL.every;
+    d.n = size(d.item, d.filled, hotelAppetite(sim, h)); d.got = 0; d.due = sim.now() + HOTEL.every;
   }
 }

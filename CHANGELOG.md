@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.44.0
+
+- Exclusive deals: ask a shopkeeper who trusts you to buy only from you. It lasts ten days, and you can renew it in the last two.
+- While it lasts the shop wants 50% more, pays 8% more, and no gang can sell there or move in. A gang that holds the corner won't like it.
+- They may say no, and you see roughly how likely a yes is before you ask. You only pay if they agree. It costs $150 to $700, and less if somebody on your crew is family or a friend of theirs.
+- A hotel can be asked too, once you have filled two of its orders. Its next orders are 40% bigger.
+- The Empire page lists your deals and how long each has left.
+- New legacy goal: be the only supplier of a hotel. New trophy for having nine deals at once: a brass beer tap.
+- Test tour: new check "An exclusive deal with a shop".
+
 ## 0.43.0
 
 - The longshoremen's hall: the dock union has a hall near the pier. They sell nothing and buy only the best: imported whisky, top shelf, cigars and cured jars, by the full barrel, at 30% over street price. There is room for four barrels, and they finish one a day.
