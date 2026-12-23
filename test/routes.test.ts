@@ -165,14 +165,16 @@ describe('the driver at a stop', () => {
       const { g, s, p, v, r } = run(5, shop); go(s, r);
       const figures = () => g.crowd.list.filter(a => a.person === p);
       let most = 0, outings = 0, was = 0, long = 0, stretch = 0, moved = 0, last = { x: v.x, z: v.z }, far = 0;
+      const crates = new Set<string>();
       for (let i = 0; i < 30 * 120; i++) {
         s.state.heat.fill(0); s.tick(1 / 30); g.interiors.update(g.player); g.crowd.update(1 / 30); doorStep(g, 1 / 30); g.traffic.update(1 / 30); routesPlay.step!(g, 1 / 30); postsPlay.step!(g, 1 / 30); seatCrew(g, true);
-        const n = figures().length; most = Math.max(most, n); if (n && !was) outings++; was = n; stretch = n ? stretch + 1 / 30 : 0; long = Math.max(long, stretch);
+        const n = figures().length; const held = figures()[0]?.carries; if (held) crates.add(held); most = Math.max(most, n); if (n && !was) outings++; was = n; stretch = n ? stretch + 1 / 30 : 0; long = Math.max(long, stretch);
         if (n) { const a = figures()[0]; far = Math.max(far, Math.hypot(a.x - v.x, a.z - v.z)); if (v.run) moved += Math.hypot(v.x - last.x, v.z - last.z); }
         last = { x: v.x, z: v.z };
       }
       expect(most).toBe(1); expect(outings).toBeGreaterThan(0); expect(far).toBeGreaterThan(3); expect(long).toBeLessThan(25); // nobody gets stuck on the way
       expect(moved).toBeLessThan(0.5); expect(r.stops[1].last).toContain('Sold');
+      expect([...crates]).toContain('weed'); // in their arms on the way
     }
   });
 });

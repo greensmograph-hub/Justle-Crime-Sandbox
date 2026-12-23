@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.49.0
+
+- Your workers carry what they move. Operators take crates between their machines and the racks, runners leave with one, and drivers carry them between the van and each stop.
+- Test tour: new check "Workers carrying crates".
+
 ## 0.48.0
 
 - People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.

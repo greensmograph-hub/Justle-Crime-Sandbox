@@ -27,6 +27,13 @@ describe('crew work', () => {
     toggleStation(s, p, planter.id); toggleStation(s, p, dryer.id); expect([planter, dryer, still].map(f => looksAfter(s, p, f))).toEqual([false, false, true]);
     s.assign(p, 'operator', s.city.home); expect(looksAfter(s, p, { ...still, lot: s.city.home })).toBe(true);
   });
+  it('carries goods between the machines, the rack and the door', () => {
+    const { g, s, b } = works(4, ['still', 'shelf']), [o, r] = hands(s, 2);
+    Object.assign(b.store, { sugar: 24, weed: 24 }); s.state.dirty = 500; s.assign(o, 'operator', b.lot); s.assign(r, 'runner', b.lot);
+    const held = new Map<number, Set<string>>([[o.id, new Set()], [r.id, new Set()]]); let atWork = 0;
+    run(g, 90, () => { for (const [id, seen] of held) { const a = actorOf(g, id); if (a?.carries) { seen.add(a.carries); if (a.working) atWork++; } } });
+    expect([...held.get(o.id)!]).toContain('sugar'); expect(held.get(r.id)!.size).toBeGreaterThan(0); expect(atWork).toBe(0);
+  });
   it('runs only the machines that are theirs', () => {
     const { s, b, made: [still, dryer] } = works(4, ['still', 'dryer', 'shelf']), p = hands(s, 1)[0];
     Object.assign(b.store, { sugar: 8, weed: 16 }); s.state.dirty = 500; s.assign(p, 'operator', b.lot); giveChain(s, p, 'topshelf'); s.advance(1.01);
