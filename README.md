@@ -287,6 +287,14 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## Renting and unpaid bills
+
+Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src/game/lease.ts`, the cutting game in `src/game/chaincut.ts` and `src/ui/chaincut.ts`, phone rows in `src/ui/lease.ts`. Checked by `test/lease.test.ts`.
+
+- **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
+- **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.
