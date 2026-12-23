@@ -8,6 +8,9 @@ import { Sim, type State } from '../src/sim/sim';
 function sit(temper: Temper = 'careful', dirty = 20000): Sim { const s = new Sim(1), o = outfitOf(s, 1); o.temper = temper; s.state.hostility[1] = 30; s.state.gangCash[1] = 5000; s.state.dirty = dirty; expect(askTalk(s, 1).ok).toBe(true); const t = s.state.x.rivals.talk!; t.at = s.now(); t.met = true; return s; }
 const want = (s: Sim, kind: Deal | null) => { const t = tableOf(s, 1); t.offer = blank(); if (kind) t.offer.deals = [{ kind, against: 0 }]; return t; };
 
+/** A deal is final, so another one takes another sit-down. */
+function again(s: Sim) { expect(askTalk(s, 1).ok).toBe(true); const t = s.state.x.rivals.talk!; t.at = s.now(); t.met = true; }
+
 describe('what is on the table', () => {
   it('starts with what the boss would want, and is not only cash', () => {
     for (const temper of ['hothead', 'careful', 'proud'] as Temper[]) { const s = sit(temper), t = tableOf(s, 1), { give, deals } = t.offer; expect(deals).toHaveLength(1); expect(give.cash).toBeLessThan(weigh(s, 1, t.offer).need * 0.7); expect(give.cut + give.shops.length + give.tips.length + Object.keys(give.goods).length).toBeGreaterThan(0); expect(enough(weigh(s, 1, t.offer))).toBe(true); expect(propose(s, 1).ok, temper).toBe(true); }
@@ -38,11 +41,12 @@ describe('what can be traded', () => {
   it('shops, without breaking the deals between them', () => {
     const s = sit(), t = want(s, 'turf'); while (shopsOf(s, 1).length < 4) { const b = s.state.biz.find(q => q.faction === -1 && q.status === 'free' && q.owner >= 0)!; b.faction = 1; b.status = 'gang'; } s.state.dirty = 90000;
     const b = theirShop(s, 1)!; t.offer.take.shops = [b.lot]; askDemand(s, 1); expect(propose(s, 1).ok).toBe(true); expect(b.faction).toBe(0); expect(b.status).toBe('front'); expect(dealWith(s, 1, 'turf')).toBeDefined(); expect(outfitOf(s, 1).war).toBe(0);
+    again(s);
     const mine = yourShops(s)[0], u = want(s, null); expect(shopWorth(s, mine, true)).toBeGreaterThan(0); u.offer.give.shops = [mine.lot]; expect(propose(s, 1).ok).toBe(true); expect(mine.faction).toBe(1); expect(yourShops(s)).not.toContain(mine);
   });
   it('where another gang sleeps, once', () => {
     const s = sit(); expect(yourTips(s, 1)).toEqual([]); learnLair(s, 2); expect(yourTips(s, 1)).toEqual([2]); want(s, null).offer.give.tips = [2]; expect(propose(s, 1).ok).toBe(true); expect(yourTips(s, 1)).toEqual([]);
-    s.state.x.rivals.feuds['1-3'] = s.state.day; expect(theirTips(s, 1)).toContain(3); const t = want(s, null); t.offer.take.tips = [3]; t.offer.give.cash = 600; expect(propose(s, 1).ok).toBe(true); expect(outfitOf(s, 3).found).toBe(true);
+    again(s); s.state.x.rivals.feuds['1-3'] = s.state.day; expect(theirTips(s, 1)).toContain(3); const t = want(s, null); t.offer.take.tips = [3]; t.offer.give.cash = 600; expect(propose(s, 1).ok).toBe(true); expect(outfitOf(s, 3).found).toBe(true);
   });
   it('a cut every day, which has to be paid', () => {
     const s = sit(), t = want(s, 'turf'); t.offer.give.cut = Math.ceil(weigh(s, 1, t.offer).need / cutWorth(1)); const n = t.offer.give.cut; expect(propose(s, 1).ok).toBe(true); expect(duesWith(s, 1)).toHaveLength(1);
