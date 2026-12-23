@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Box, Colliders } from '../game/physics';
-import { BAY_H, CURB, baysIn, entryU, streetShop, lotFrame, type City, type Lot } from '../world/city';
-import { BACK_KEY, BACK_W, backDoor } from '../world/backdoors';
+import { BAY_H, CURB, baysIn, frontDoors, streetShop, lotFrame, type City, type Lot } from '../world/city';
+import { BACK_W, backDoorsOf } from '../world/backdoors';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H, lockOn, type Lock, type Opening } from '../world/interior';
 import type { Glass } from './glass';
@@ -93,8 +93,8 @@ export class Doors {
   }
   /** The doors a building always has on the street. */
   build(l: Lot) {
-      this.add(l.id, { u: entryU(l), v: 0.06, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: -1, key: STREET_KEY(l.id) }, CURB);
-      const back = backDoor(this.city, l.id); if (back !== undefined) this.add(l.id, { u: back, v: lotFrame(l).d - 0.06, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) }, CURB);
+      for (const q of frontDoors(l)) this.add(l.id, { u: q.u, v: 0.06, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: q.place, key: q.key }, CURB);
+      for (const q of backDoorsOf(this.city, l.id)) this.add(l.id, { u: q.u, v: lotFrame(l).d - 0.06, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: q.place, key: q.key }, CURB);
       for (const b of baysIn(l)) this.add(l.id, { u: b.u, v: 0.06, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key }, CURB);
       if (streetShop(l)) this.add(l.id, { u: shopDoor(l).u, v: 0.06, along: 'u', w: shopDoor(l).w, h: DOOR_H, type: 'shop', place: l.id, key: SHOP_KEY(l.id) }, CURB);
   }

@@ -9,13 +9,17 @@ const BOARDS: Skin['floor'][] = [{ tex: 'wood' }, { tex: 'wood', color: 0xd8c8b8
  * Flats, studios, lofts and penthouses. Every list has five entries, so a home gets the same one in all its rooms:
  * cream, sage, dusty pink, powder blue and ochre.
  */
-export const HOME_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
+export const HOME_SKINS: Partial<Record<RoomKind | 'skyloft' | 'openplan' | 'househall', Skin | Skin[]>> = {
   living: walls('wallpaper', [0xf4e4c4, 0xc0d4b4, 0xe8c0b4, 0xb8ccdc, 0xe4c480], BOARDS, 0.85), studio: walls('plaster', [0xf0e4cc, 0xc4d8bc, 0xe8c8bc, 0xc0d0dc, 0xe4cc98], BOARDS, 0.85),
   bedroom: walls('wallpaper', [0xe4d8c8, 0xb4ccb8, 0xe0b8c0, 0xb0b8d8, 0xd8b888], [{ tex: 'fabric', color: 0x9a8a7c, scale: 2 }, { tex: 'wood', color: 0xd8c8b8 }, { tex: 'fabric', color: 0x8a6a74, scale: 2 }, { tex: 'fabric', color: 0x6a748c, scale: 2 }, { tex: 'wood', color: 0xb89070 }], 0.75),
   kitchen: walls('plaster', [0xf0e8cc, 0xd0dcc4, 0xecd4c8, 0xd0dce4, 0xecd8a8], [{ tex: 'tiles', scale: 2 }, { tex: 'tiles', color: 0xc8e0c8, scale: 2 }, { tex: 'tiles', color: 0xf0c8b8, scale: 1.6 }, { tex: 'tiles', color: 0xb8d0e8, scale: 2 }, { tex: 'tiles', color: 0xe8c898, scale: 1.6 }], 0.95),
   bath: [0xe8e4d8, 0xb8dcc8, 0xecc4c4, 0xb8d4e8, 0xe8d4a8].map(color => ({ wall: { tex: 'tiles', color, scale: 1.4 }, floor: { tex: 'tiles', color: 0xa8b0b0, scale: 0.8 }, glow: 0.95 })),
   study: { wall: { tex: 'wood', color: 0xb08c70, scale: 3 }, floor: { tex: 'wood', color: 0xb89878 }, glow: 0.75 },
   loft: walls('brick', [0xd09080, 0xd8d4cc, 0xb87860, 0xa8a4a8, 0xc8a080], [{ tex: 'wood', color: 0xc8b098 }, { tex: 'sidewalk', color: 0xc0bcb8 }, { tex: 'wood', color: 0x9a7a60 }], 0.85, { tex: 'wood', color: 0x8a7868, scale: 3 }),
+  househall: walls('wallpaper', [0xe8dcc0, 0xc8d4c0, 0xe4c8c0, 0xc4ccd8, 0xe0c890], BOARDS, 0.8),
+  // The tall penthouses: exposed brick and boards under timber, or white walls and pale stone.
+  skyloft: walls('brick', [0xc08870, 0xe0dcd4, 0x9a6a5c, 0x8c8a90, 0xc8a888], [{ tex: 'wood', color: 0xb89878 }, { tex: 'sidewalk', color: 0xb0aca8 }, { tex: 'wood', color: 0x7a5a44 }], 1, { tex: 'wood', color: 0x6a5848, scale: 3 }),
+  openplan: walls('plaster', [0xf8f6f0, 0xe8e8e4, 0x4a4e56, 0xf0e8dc, 0xd8d4cc], [{ tex: 'marble', color: 0xf8f4ec, scale: 2 }, { tex: 'wood', color: 0xd8c4a8 }, { tex: 'sidewalk', color: 0xd0ccc4 }], 1, { tex: 'white', color: 0xf0eee8 }),
   penthouse: walls('plaster', [0xf0ece4, 0xd8dcd8, 0xecd8cc, 0xc4ccd8, 0xe4d4b0], [{ tex: 'marble', color: 0xf0e8dc, scale: 2 }, { tex: 'marble', color: 0x6a6e74, scale: 2 }, { tex: 'wood', color: 0xa87858 }], 1),
 };
 
@@ -130,7 +134,7 @@ class Home {
     const blind = this.look.life === 'hacker' || this.look.life === 'stash', p = k.paint('curtain', this.look.curtain), slats = k.paint('siding', 0xe8e4d8, 0.8);
     groups.forEach((g, i) => {
       if (!this.can(6)) return;
-      const a = Math.max(0, g.a - 0.3), b = Math.min(k.w, g.b + 0.3), s = k.frame(g.side, a, 0, b - a, 0.1), top = Math.min(level.ceil - 0.02, g.y1 + 0.12), wide = Math.min(0.45, (b - a) * 0.28);
+      const a = Math.max(0, g.a - 0.3), b = Math.min(k.w, g.b + 0.3), s = k.frame(g.side, a, 0, b - a, 0.1), top = Math.min(k.ceil - 0.02, g.y1 + 0.12), wide = Math.min(0.45, (b - a) * 0.28);
       if (blind) s.face(0.1, g.y1 - (g.y1 - g.y0) * k.rng.range(0.25, 0.8), b - a - 0.1, top, 0.05, slats);
       else { M.curtain(s.art, 0, wide, 0.1, top - 0.03, 0.02, p); M.curtain(s.art, b - a - wide, b - a, 0.1, top - 0.03, 0.02, p); s.art.tube(0, top - 0.02, 0.05, b - a, top - 0.02, 0.05, 0.018, k.flat(0x6a5040), 0.018, 6, true); }
       const w = Math.min(1.2, g.b - g.a), c = (g.a + g.b - w) / 2, f = k['strip'](g.side, c, 0, c + w, 0.14);
@@ -267,6 +271,17 @@ const units = (h: Home, long: number[], fridge: boolean) => {
 /** Coats, shoes and a mat by the front door. */
 const hallway = (h: Home) => { const { k } = h, s = h.put(40, 1, 0.3, 1.9, 0.2, ['back', 'front', 'left']); if (!s) return; s.box(0, 0, 0, 1, 0.42, 0.3, h.wood); s.face(0.04, 0.05, 0.96, 0.36, 0.31, k.paint('shelf', 0xa09890)); s.face(0, 1.62, 1, 1.72, 0.03, h.wood); for (let i = 0; i < 3; i++) { const x = 0.2 + i * 0.3, b = s.art.at(x, 0, 0.1, Math.PI / 2); s.art.tube(x, 1.67, 0.02, x, 1.68, 0.1, 0.01, k.flat(0xb89858), 0.012, 5, true); if (k.rng.chance(0.75)) M.garment(b, 0, 1.68, 0, k.rng.range(0.7, 0.95), k.rng.pick(CLOTH), 0.09); } };
 
+/** A lamp on a long cord from a high ceiling, down to `y`. */
+const pendant = (h: Home, u: number, v: number, y: number) => { const { k } = h; k.box(u - 0.008, y + 0.18, v - 0.008, u + 0.008, k.ceil - 0.3, v + 0.008, k.flat(BLACK)); k.box(u - 0.2, y, v - 0.2, u + 0.2, y + 0.18, v + 0.2, k.flat(0x2a2a2e), k.flat(0x3a3a40)); k.box(u - 0.15, y - 0.03, v - 0.15, u + 0.15, y, v + 0.15, k.flat(0xffe4a8, 1)); k.light(u, v, y - 0.05, 1); };
+/** Big canvases high up the side walls, which have no windows. */
+const gallery = (h: Home, n: number) => { const { k } = h; for (let i = 0; i < n && h.can(4); i++) { const w = k.rng.range(1.4, 2.4), y = k.rng.range(2.5, 3.3); k.hang(w, y, y + w * 0.7, k.paint('art', k.rng.pick(BRIGHT)), [i % 2 ? 'right' : 'left'], k.paint('grain', 0x2a2420, 0.6)); } };
+/** A stone island with stools along one side. */
+const island = (h: Home) => {
+  const { k, look } = h, s = h.middle(90, 2.4, 1.5) ?? h.middle(90, 1.8, 1.5); if (!s) return; const w = s.w;
+  s.box(0, 0, 0, w, 0.88, 0.8, k.flat(look.cabinet)); s.box(-0.04, 0.88, -0.04, w + 0.04, 0.94, 1, k.paint('marble'), undefined, false);
+  for (let x = 0.2; x < w - 0.4; x += 0.65) { M.stool(s.art, x + 0.16, 1.2, 0.7, look.cloth); s.solid(x, 0, 1.04, x + 0.32, 0.72, 1.36); }
+};
+
 const wrap = (k: Kit, f: (h: Home) => void) => { const h = new Home(k); h.lanes(); f(h); };
 /** Rooms the player can own and refurnish: built-in things always, belongings only while somebody else lives there. */
 const lived = (f: (h: Home) => void): Decorator => k => wrap(k, h => {
@@ -280,7 +295,7 @@ const belongings = (h: Home) => {
   }
 };
 
-export const HOMES: Partial<Record<RoomKind, Decorator>> = {
+export const HOMES: Partial<Record<RoomKind | 'skyloft' | 'openplan' | 'househall', Decorator>> = {
   living: lived(h => { seating(h); if (h.look.life !== 'stash') dining(h); belongings(h); h.resident('main'); h.art(3); standingLamp(h); if (h.k.rng.chance(0.4)) armchair(h); }),
   studio: lived(h => {
     const { k } = h, whole = !k.level.rooms.some(r => r.place === k.room.place && r.kind === 'kitchen');
@@ -316,6 +331,24 @@ export const HOMES: Partial<Record<RoomKind, Decorator>> = {
     if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
     h.art(4); sculpture(h); plant(h); sculpture(h); standingLamp(h); plant(h); armchair(h);
   }),
+  // Loft ceilings: timber trusses, hanging lamps and tall things that use the height.
+  skyloft: lived(h => {
+    const { k, look } = h, { rng } = k;
+    for (let u = 2; u < k.w - 0.5; u += 3.4) { k.box(u, k.ceil - 0.3, 0, u + 0.22, k.ceil, k.d, k.paint('wood', 0x5a4434)); pendant(h, u + 0.11, k.d * 0.5, 3.1); }
+    seating(h, true); for (const f of rng.shuffle([piano, bar, fireplace, (q: Home) => dining(q, true)]).slice(0, 3)) f(h);
+    gallery(h, 3); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
+    shelf(h); shelf(h); sculpture(h); plant(h); standingLamp(h); armchair(h); plant(h);
+  }),
+  // Open plan: an island by the kitchen, a long table, and one big room around them.
+  openplan: lived(h => {
+    const { k, look } = h, { rng } = k;
+    island(h); seating(h, true); dining(h, true); for (const f of rng.shuffle([piano, aquarium, fireplace]).slice(0, 2)) f(h);
+    for (const u of [k.w * 0.3, k.w * 0.7]) { k.box(u - 0.9, 3.4, k.d * 0.5 - 0.05, u + 0.9, 3.45, k.d * 0.5 + 0.05, k.flat(BLACK)); k.box(u - 0.85, 3.37, k.d * 0.5 - 0.04, u + 0.85, 3.4, k.d * 0.5 + 0.04, k.flat(0xfff0c8, 1)); for (const x of [u - 0.8, u + 0.8]) k.box(x - 0.008, 3.45, k.d * 0.5 - 0.008, x + 0.008, k.ceil, k.d * 0.5 + 0.008, k.flat(BLACK)); }
+    gallery(h, 2); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
+    sculpture(h); plant(h); sculpture(h); plant(h); standingLamp(h); armchair(h);
+  }),
+  /** The hall of a house: a light, and coats by the door. */
+  househall: k => wrap(k, h => { k.lamp(k.w / 2, k.d / 2, 0.35, 0.35); if (!k.bare && k.w > 4) hallway(h); }),
   kitchen: k => wrap(k, h => {
     for (let i = 0, n = Math.max(1, Math.round(k.w / 5)); i < n; i++) k.lamp((k.w * (i + 0.5)) / n, k.d / 2, 0.9, 0.25, 0xf4fff0);
     units(h, k.w > 6 ? [3.7, 3, 2.4, 1.9, 1.6] : [2.4, 1.9, 1.6, 1.35], true); if (k.w > 4) units(h, k.w > 7 ? [2.2, 1.5, 0.75] : [1.5, 0.75], false);

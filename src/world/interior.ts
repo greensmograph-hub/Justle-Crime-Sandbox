@@ -1,6 +1,6 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
-import { BACK_KEY, BACK_W, backDoor, staffRoom } from './backdoors';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BACK_W, backDoorsOf, staffRoom } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -26,7 +26,7 @@ export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' |
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
-export interface Unit { place: number; kind: UnitKind; level: number; name: string; /** The first suite of the run this one is open to. One tenant has them all. */ with?: number }
+export interface Unit { /** A kind of its own within `kind`, with its own name and price. */ grade?: 'house' | 'duplex' | Tall; place: number; kind: UnitKind; level: number; name: string; /** The first suite of the run this one is open to. One tenant has them all. */ with?: number }
 export type Use = 'homes' | 'offices' | 'lofts';
 export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, Unit>; basement: boolean; lift: boolean; low: number; /** Units there would be if shops and warehouses did not take up their floor, for saves from before they did. */ gone: Map<number, UnitKind> }
 
@@ -87,31 +87,37 @@ function plan(city: City, l: Lot): Plan {
   const basement = city.blocks[l.block].kind !== 'dock', lift = l.floors >= 5;
   const use: Use = l.grown ? ({ commercial: 'offices', residential: 'homes', industrial: 'lofts' } as const)[l.grown.kind] : l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
   const p: Plan = { lot: l, use, levels: [], units: new Map(), basement, lift, low: basement ? -1 : 0, gone: new Map() };
-  let units = 0, level!: Level, ghost = false;
+  let units = 0, level!: Level, ghost = false, quiet = false;
   const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; if (!ghost) level.rooms.push(r); return r; };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = type === 'unit' ? 1.05 : 0.95, h = type ? DOOR_H : OPEN, place = -1) => { if (!ghost) level.openings.push({ u, v, along, w: wide, h, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  const unit = (kind: UnitKind, place = 0) => { const id = place || l.id + 1000 * ++units; if (ghost) p.gone.set(id, kind); else p.units.set(id, { place: id, kind, level: level.n, name: '' }); return id; };
+  const unit = (kind: UnitKind, place = 0) => { const id = place || l.id + 1000 * ++units; if (ghost) { if (!quiet) p.gone.set(id, kind); } else p.units.set(id, { place: id, kind, level: level.n, name: '' }); return id; };
   /** Goes through the motions of planning something that is not there any more, so that everything after it keeps its number. */
   const skip = (f: () => void) => { ghost = true; f(); ghost = false; };
+  /** The same for what a penthouse took the place of, which no save from before shops came in sizes could point at. */
+  const hush = (f: () => void) => { quiet = true; skip(f); quiet = false; };
   /** Joins two rooms that share an edge into one open space. */
-  const merge = (a: Room, b: Room) => {
-    if (Math.abs(a.v1 - b.v0) < 0.01) { const lo = Math.max(a.u0, b.u0), hi = Math.min(a.u1, b.u1); door(null, (lo + hi) / 2, a.v1, 'u', hi - lo); }
+  const merge = (a: Room, b: Room, h = OPEN) => {
+    if (Math.abs(a.v1 - b.v0) < 0.01) { const lo = Math.max(a.u0, b.u0), hi = Math.min(a.u1, b.u1); door(null, (lo + hi) / 2, a.v1, 'u', hi - lo, h); }
     else { const lo = Math.max(a.v0, b.v0), hi = Math.min(a.v1, b.v1); door(null, a.u1, (lo + hi) / 2, 'v', hi - lo); }
   };
   const front = k.c0 - 0.12, bx = staffRoom(l);
+  /** The doors to the yard, on the ground floor. */
+  const backWay = (to: Level) => { for (const q of backDoorsOf(city, l.id)) to.openings.push({ u: q.u, v: lotFrame(l).d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: q.place, key: q.key }); };
 
   /** A home between the façade and the corridor: a kitchen strip and bathroom by the door, living space at the windows. */
-  const home = (kind: UnitKind, u0: number, u1: number, place = 0) => {
+  const home = (kind: UnitKind, u0: number, u1: number, place = 0, tall: Tall | null = null) => {
     const id = unit(kind, place), W = u1 - u0, s = front - 2.3, b = u1 - 2;
     const kit = room('kitchen', u0, s, b - 0.12, front, id), bath = room('bath', b, s + 0.12, u1, front, id);
     door('unit', (kit.u0 + kit.u1) / 2, k.c0 - 0.06, 'u', 1.05, DOOR_H, id); door('inner', b - 0.06, (bath.v0 + bath.v1) / 2, 'v', 0.8);
     const main: RoomKind = kind === 'loft' ? 'loft' : kind === 'penthouse' ? 'penthouse' : W < 6.6 ? 'studio' : 'living';
-    const beds = main === 'loft' || main === 'studio' ? 0 : W > 11 ? 2 : 1, um = beds === 2 ? u0 + W * 0.46 : beds ? u0 + W * 0.56 : u1;
-    const live = room(main, u0, WALL, um, s, id); merge(live, kit);
+    const beds = main === 'loft' || main === 'studio' ? 0 : W > 11 && tall !== 'open' ? 2 : 1, um = beds === 2 ? u0 + W * 0.46 : beds ? u0 + W * (tall === 'open' ? 0.68 : 0.56) : u1;
+    // Loft ceilings go up through the floor above, over everything along the windows.
+    const high = tall ? level.ceil + FLOOR : undefined;
+    if (tall && !ghost) p.units.get(id)!.grade = tall;
+    const live = room(main, u0, WALL, um, s, id); live.high = high; merge(live, kit, tall ? level.ceil : OPEN);
     if (beds) {
-      const mid = beds === 2 ? (um + u1) / 2 : u1, bed = room('bedroom', um + 0.12, WALL, mid, s, id); door('inner', um + 0.06, s - 0.85, 'v', 0.85);
-      if (beds === 2) { room(kind === 'penthouse' ? 'study' : 'bedroom', mid + 0.12, WALL, u1, s, id); door('inner', mid + 0.06, WALL + 0.95, 'v', 0.85); }
-      void bed;
+      const mid = beds === 2 ? (um + u1) / 2 : u1, bed = room('bedroom', um + 0.12, WALL, mid, s, id); bed.high = high; door('inner', um + 0.06, s - 0.85, 'v', 0.85);
+      if (beds === 2) { room(kind === 'penthouse' ? 'study' : 'bedroom', mid + 0.12, WALL, u1, s, id).high = high; door('inner', mid + 0.06, WALL + 0.95, 'v', 0.85); }
     }
   };
   const split = (u0: number, u1: number, min: number, put: (a: number, b: number, i: number) => void) => { const n = Math.max(1, Math.floor((u1 - u0 + 0.12) / min)), W = (u1 - u0 - (n - 1) * 0.12) / n; for (let i = 0; i < n; i++) put(u0 + i * (W + 0.12), u0 + i * (W + 0.12) + W, i); };
@@ -134,6 +140,41 @@ function plan(city: City, l: Lot): Plan {
       split(WALL, R, 3.4, (a, b, i) => { const kind = cells[Math.min(i, cells.length - 1)], id = kind === 'lockup' ? unit('lockup') : -1; intoHall(room(kind, a, WALL, b, front, id), id < 0 ? kind === 'boiler' ? 'staff' : 'inner' : 'unit', id); });
       intoHall(room('electrical', 2.87, k.s0, R, k.back), 'staff');
     }
+  }
+
+  /**
+   * A house in a suburb, as a walk up is built. A single family's has the front door into the living room, the kitchen
+   * at the back with a door to the yard, and bedrooms upstairs. A duplex is the same split down the middle, with a
+   * front door and a stair at each end. There is no way up onto a pitched roof.
+   */
+  const house = houseOf(l);
+  if (house) {
+    const two = l.floors > 1, halves: [number, number][] = house === 'duplex' ? [[WALL, w / 2 - 0.06], [w / 2 + 0.06, R]] : [[WALL, R]], doors = frontDoors(l);
+    for (let n = 0; n < l.floors; n++) {
+      level = { n, y: levelY(n), ceil: n ? 2.9 : 3.1, rooms: [], openings: [] }; p.levels.push(level);
+      halves.forEach(([a, b], i) => {
+        const id = n ? doors[i].place : unit('flat', doors[i].place);
+        if (!n) p.units.get(id)!.grade = house === 'duplex' ? 'duplex' : 'house';
+        // The stair is against the outer wall, with the hall in front of it.
+        const s0 = i ? b - 2.4 : a, k0 = i ? a : a + 2.52, k1 = i ? b - 2.52 : b;
+        room('stairs', s0, k.s0, s0 + 2.4, k.back); room('corridor', a, k.c0, b, k.c1, id); door(null, s0 + 1.2, k.s0 - 0.06, 'u', 2.4);
+        const inner = (r: Room) => intoHall(r, 'inner', id), arch = (r: Room, wide: number) => door(null, (r.u0 + r.u1) / 2, r.v0 > k.c1 ? k.s0 - 0.06 : k.c0 - 0.06, 'u', Math.min(wide, r.u1 - r.u0 - 0.3));
+        if (!n) {
+          // A bungalow has its bedroom beside the living room, and its bathroom beside the kitchen.
+          const m = two ? b : a + (b - a) * 0.58;
+          arch(room('living', a, WALL, m, front, id), 2.6); if (!two) inner(room('bedroom', m + 0.12, WALL, b, front, id));
+          arch(room('kitchen', k0, k.s0, two ? k1 : k1 - 2.5, k.back, id), 1.6); if (!two) inner(room('bath', k1 - 2.38, k.s0, k1, k.back, id));
+          level.openings.push({ u: doors[i].u, v: WALL / 2, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: id, key: doors[i].key });
+        } else if (house === 'duplex') {
+          inner(room('bedroom', a, WALL, b, front, id)); inner(room('bath', k0, k.s0, k1, k.back, id));
+        } else {
+          const count = b - a > 10.2 ? 3 : 2; split(a, b, (b - a + 0.12) / count - 0.01, (u0, u1, j) => inner(room(j === 2 ? 'study' : 'bedroom', u0, WALL, u1, front, id)));
+          inner(room('bath', k0, k.s0, k0 + 2.3, k.back, id)); inner(room('bedroom', k0 + 2.42, k.s0, k1, k.back, id));
+        }
+      });
+    }
+    backWay(p.levels.find(q => q.n === 0)!);
+    name(p); return p;
   }
 
   const shed = shedOf(l), shop = streetShop(l), divide = !isWhole(l);
@@ -173,7 +214,7 @@ function plan(city: City, l: Lot): Plan {
     }
   }
   intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
-  const out = backDoor(city, l.id); if (out !== undefined) level.openings.push({ u: out, v: lotFrame(l).d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) });
+  backWay(level);
 
   /**
    * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
@@ -211,15 +252,21 @@ function plan(city: City, l: Lot): Plan {
     });
   };
 
+  // A tall enough building's penthouse starts a floor lower and goes up through the top one.
+  const smart = l.floors > 2 && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5))), tall = smart ? tallOf(l) : null;
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
-    const top = n === l.floors - 1 && n > 1, smart = top && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5)));
+    const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;
     // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
-    const taken = n === 1 && (up > 0 || shed === 'hall'), rooms = () => {
-      if (smart) home('penthouse', WALL, R);
-      else if (use === 'offices') suites(top);
+    const taken = n === 1 && (up > 0 || shed === 'hall'), normal = () => {
+      if (use === 'offices') suites(top);
       else if (use === 'lofts' || (top && style === 'oldtown' && rng.chance(0.4))) split(WALL, R, 12, (a, b) => home('loft', a, b));
       else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b));
+    }, rooms = () => {
+      // What would have been where a penthouse goes keeps its numbers to itself.
+      if (lofty) { hush(normal); home('penthouse', WALL, R, 0, tall); }
+      else if (smart && top) { if (tall) hush(normal); else home('penthouse', WALL, R); }
+      else normal();
     };
     // A floor over a shop that is let as offices: the homes that would have been there keep their numbers to themselves.
     const let_ = !taken && !top && n <= business;
@@ -333,7 +380,8 @@ function slanted(city: City, l: Lot): Plan {
 export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop'; place: number }
 /** The lock on a door, or null if it never has one. Shop doors have one, though it is only used when the business is gone. */
 export function lockOn(city: City, lot: number, o: Opening): Lock | null {
-  if (o.type === 'unit') return { id: o.place, kind: 'unit', place: o.place };
+  // The doors of a house go straight into a home, and lock like the door of any other.
+  if (o.type === 'unit' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
   const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));

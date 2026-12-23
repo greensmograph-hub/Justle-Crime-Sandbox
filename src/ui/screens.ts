@@ -10,7 +10,7 @@ import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
 import { openBoard } from './board';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { specOf, BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint, vacant } from '../world/city';
@@ -207,7 +207,7 @@ export class Screens {
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
-    const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind], firm = tenantOf(this.g.city, k.place);
+    const u = unitOf(this.g.city, k.place)!, spec = specOf(u), firm = tenantOf(this.g.city, k.place);
     if (chained(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: 'Bolt cutters. Police who see you will come over', run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
     if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
     const rent = () => rentOf(sim, k.place);

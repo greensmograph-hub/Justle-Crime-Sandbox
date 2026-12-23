@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
@@ -27,7 +27,7 @@ import { openSide, productsOf } from '../world/ads';
 import { brandingOf } from '../world/branding';
 import { disc } from './models';
 import { PALETTES, crown, dressDistrict, houseWalls } from './district';
-import { BACK_W, backDoor } from '../world/backdoors';
+import { BACK_W, backDoorsOf } from '../world/backdoors';
 import { dressBack, dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
 import { streetProp } from './street';
@@ -159,7 +159,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
     let soil: THREE.Mesh | undefined;
     if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = new CityBuilder(); }
-    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoor(city, l.id));
+    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u));
     for (const l of city.landmarks) if (l.block === b.id && l !== site) landmark(m, l, city, walls);
     if (site) { const own = new CityBuilder(), kept = recording(walls); landmark(own, site, city, kept.walls); const q = mesh(own); show(q, b); q.userData.shade = true; growing.sites.set(b.id, { meshes: [q], boxes: kept.boxes, soil: soil! }); }
     else if (soil) growing.sites.set(b.id, { meshes: [], boxes: [], soil });
@@ -172,7 +172,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id && !l.grown), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); const back = backDoor(city, l.id); if (back !== undefined) dressBack(d, l, back, lite);
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
         if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
         roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
@@ -260,7 +260,7 @@ function gardens(m: CityBuilder, city: City, b: Block, slab: Paint) {
   // Each row is cut into strips from the pavement to the middle of the block, so that nothing lies on top of anything else.
   for (const face of [0, 1]) {
     const [z0, z1] = face ? [mid, Z1] : [Z0, mid], cuts: [number, number, Paint, number][] = [];
-    for (const l of city.lots) if (l.block === b.id && l.face === face && l.yard) { const [d] = lotFrame(l).at(entryU(l), 0); cuts.push([d - 0.65, d + 0.65, path, l.yard], [l.x1 + 0.35, l.x1 + 3.55, drive, l.yard + 8]); }
+    for (const l of city.lots) if (l.block === b.id && l.face === face && l.yard) { for (const q of frontDoors(l)) { const [d] = lotFrame(l).at(q.u, 0); cuts.push([d - 0.65, d + 0.65, path, l.yard]); } cuts.push([l.x1 + 0.35, l.x1 + 3.55, drive, l.yard + 8]); }
     let x = X0; for (const [a, c, p, far] of cuts.sort((p, q) => p[0] - q[0])) { const q0 = Math.max(x, a), q1 = Math.min(X1, c), [n0, n1] = face ? [z1 - far, z1] : [z0, z0 + far]; flat(x, z0, q0, z1, lawn); flat(q0, n0, q1, n1, p); if (face) flat(q0, z0, q1, n0, lawn); else flat(q0, n1, q1, z1, lawn); x = Math.max(x, q1); }
     flat(x, z0, X1, z1, lawn);
   }
@@ -363,7 +363,7 @@ function slantedEnd(m: CityBuilder, l: Lot, base: Paint, upper: Paint, H: number
   if (l.floors > 2) { const b = grown(0.08); rim(tri, G - 0.12, b, G - 0.08, stone, 0.5); rim(b, G - 0.08, b, G + 0.14, stone); rim(b, G + 0.14, tri, G + 0.18, stone, 1); }
 }
 const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number, rearDoor?: number) {
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number, rearDoors: number[] = []) {
   const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
@@ -385,12 +385,12 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   if (l.slant) slantedEnd(m, l, base, upper, H);
   else {
     const rear = (u0: number, u1: number, y0 = 0, y1 = G) => m.quad(P(u1, y0, f.d), S(R, u0 - u1), up(y1 - y0), (bays * (u1 - u0)) / f.w, (y1 - y0) / G, base, 0.7, y0 / G), h = BACK_W / 2;
-    if (rearDoor === undefined) rear(0, f.w); else { const top = CURB + DOOR_H, lap = 0.03; rear(0, rearDoor - h, 0, top + lap); rear(rearDoor + h, f.w, 0, top + lap); rear(0, f.w, top); } // they overlap a little, or the sky shows through the seam
+    if (!rearDoors.length) rear(0, f.w); else { const top = CURB + DOOR_H, lap = 0.03; let from = 0; for (const u of [...rearDoors].sort((p, q) => p - q)) { rear(from, u - h, 0, top + lap); from = u + h; } rear(from, f.w, 0, top + lap); rear(0, f.w, top); } // they overlap a little, or the sky shows through the seam
   }
   if (!l.slant) m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
 
-  // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one.
-  {
+  // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one. A house has none.
+  if (!houseOf(l)) {
     const u0 = sk.u + 0.2, u1 = sk.u + 2.9, v0 = sk.s0 - 0.12, v1 = sk.back + 0.15, h = H + 2.5, brick: Paint = { tex: plain, color, scale: 3 }, c = sk.u + 1.55, e = 0.525;
     m.quad(P(u0, H, v0), S(R, c - e - u0), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c + e, H, v0), S(R, u1 - c - e), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c - e, H + DOOR_H, v0), S(R, e * 2), up(2.5 - DOOR_H), 0.4, 0.1, brick, shade);
     m.quad(P(c - e, H, sk.s0 - 0.03), S(R, e * 2), up(DOOR_H), 1, 1, { tex: 'door', color: 0x9aa4a0, tint: ROOF_CUT }, shade);
@@ -401,7 +401,8 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow }, bigDoors = baysIn(l);
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
   { // Whatever is not a door, a window or a shop is plain wall.
-    let from = 0; for (const [p, q] of [[door - 0.6, door + 0.6], ...groundWalls(l).map(g => [g.u0, g.u1]), ...(streetShop(l) ? [shopSpan(l)] : []), ...bigDoors.map(b => [b.u - b.w / 2, b.u + b.w / 2]), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
+    const ways = houseOf(l) ? frontDoors(l).map(q => q.u) : [door];
+    let from = 0; for (const [p, q] of [...ways.map(u => [u - 0.6, u + 0.6]), ...groundWalls(l).map(g => [g.u0, g.u1]), ...(streetShop(l) ? [shopSpan(l)] : []), ...bigDoors.map(b => [b.u - b.w / 2, b.u + b.w / 2]), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
     strip(0, f.w, top, G);
   }
   // Big doors have a striped lintel and posts to stop a van from taking the wall with it.
@@ -409,7 +410,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     const p = b.u - b.w / 2, q = b.u + b.w / 2, stripes: Paint = { tex: 'hazard', scale: 0.6 }; strip(p, q, y + BAY_H, top, stripes, b.w / 0.6);
     for (const u of [p - 0.2, q]) { const [x0, z0] = f.at(u, -0.12), [x1, z1] = f.at(u + 0.2, 0); m.box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), 1.1, Math.max(z0, z1), stripes, flatPaint(0xc8a020)); }
   }
-  strip(door - 0.6, door + 0.6, y + DOOR_H, top);
+  for (const u of houseOf(l) ? frontDoors(l).map(q => q.u) : [door]) strip(u - 0.6, u + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
   if (!streetShop(l)) return;
 
