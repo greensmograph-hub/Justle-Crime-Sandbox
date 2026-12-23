@@ -57,13 +57,25 @@ import type { Start } from '../sim/story';
 import { settle } from '../game/life';
 import { animalPlay, beasts } from '../game/animals';
 import { brandOf } from '../world/brands';
+import { displaysOf, type Hung } from '../world/ads';
+import { brandingOf, kindOf } from '../world/branding';
+import { liveAds } from '../sim/adverts';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type LandmarkKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, blockAt, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type DistrictKind, type LandmarkKind, type Lot } from '../world/city';
 import { backDoors } from '../world/backdoors';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, lineup, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
+
+/** The nearest street shop that fits, or the nearest of all. */
+const lookFor = (g: Game, ok: (l: Lot) => boolean): Lot => { const all = shops(g.sim, () => true).map(b => g.sim.lot(b)).filter(l => streetShop(l)); return all.find(ok) ?? all[0]; };
+/** A shop with others close by on the same side of the street, in this kind of district if there is one. */
+const signRow = (g: Game, kind: DistrictKind) => { const near = (l: Lot) => g.city.lots.filter(o => o.biz && o.block === l.block && o.face === l.face).length; return g.city.lots.filter(l => l.biz && l.biz !== 'home' && streetShop(l) && !l.slant).sort((a, b) => near(b) + +(kindOf(g.city, b) === kind) * 3 - near(a) - +(kindOf(g.city, a) === kind) * 3)[0]; };
+/** In front of something hung on a wall or a roof, looking at it, from as close as there is room to stand. */
+function facing(g: Game, h: Hung, away: number) {
+  const x = h.x + (h.rx * h.w) / 2, z = h.z + (h.rz * h.w) / 2; for (const k of [1, 1.3, 0.8, 1.6, 0.6]) { const q = { x: x + h.nx * away * k, z: z + h.nz * away * k }; if (g.city.lots.some(l => onLot(l, q.x, q.z))) continue; stand(g, { ...q, y: blockAt(g.city, q.x, q.z) ? CURB : 0.02 }); break; } face(g, { x, z, y: h.y + h.h / 2 });
+}
 
 /** In the room, looking at your computer with its prompt showing. */
 function atComputer(g: Game) {
@@ -520,6 +532,7 @@ export const CHECKS: Check[] = [
     { id: 'city-resort', title: 'A resort with a wheel', todo: 'This is a resort. Look at the big wheel and wait a little, then come back after dark.', expect: 'The wheel turns slowly, its cabins stay upright, and it is lit at night.', go: sight('ferris', { size: 9, city: 'resort' }, 26) },
     { id: 'city-trades', title: 'New kinds of shops', todo: 'You are at an arcade counter. Look round and see what they buy. Then find a gym, a tattoo parlor, a record store and a liquor store on the map.', expect: 'Each has its own fittings and its own goods to trade, and can be bought or fronted like other shops.', go: atShop(20, 0, 3000, ['arcade']) },
     { id: 'city-chains', title: 'Fast food chains', todo: 'Look at the sign, go in and read the menu. Then find two more places to eat with different names.', expect: 'Each chain has its own colors, sign, counter and dish names. Prices and boosts work the same as in any diner.', go: finest({}, (_, l) => (l.biz === 'diner' && brandOf(l) ? 1 : 0), 'A fast food chain') },
+    { id: 'takeout', title: 'Food to go', todo: 'Under "Eat something", pick "To go" and buy two dishes. Walk outside, open the phone\'s Bag page and eat one. Then, at a food cart, press X to take one with you and Q to eat it.', expect: 'Buying to go costs the same and gives nothing yet. Each meal waits on the Bag page, up to 4, and gives its energy, health and boost when you eat it. The cart snack goes in your pockets.', go: atShop(20, 0, 300, ['diner'], s => { me(s).energy = 40; }) },
     { id: 'city-clothes', title: 'Clothing chains', todo: 'Look at the front, go in and see what is on the racks. Then find another clothes shop with a different name.', expect: 'The two shops look different and call their clothes by different names. Clothes change your style just as before.', go: finest({}, (_, l) => (l.biz === 'streetwear' && brandOf(l) ? 1 : 0), 'A clothing chain') },
     { id: 'city-cart', title: 'A food cart', todo: 'Buy something at the cart, then stand back and watch the street for a minute.', expect: 'It costs $6 and gives a little energy. The seller stays at the cart, and other people nearby are busy with things of their own.', go: among('cart', 13) },
     { id: 'city-busker', title: 'A busker', todo: 'Listen, then put $2 in the guitar case. Fire a shot in the air if you have a gun.', expect: 'You hear a guitar that fades as you walk away. The busker thanks you, and runs when there is shooting.', go: among('busker', 14) },
@@ -644,6 +657,22 @@ export const CHECKS: Check[] = [
       go: rented(true) },
     { id: 'bills', title: 'Unpaid upkeep', todo: 'You own this backroom and your bank is empty. Sleep at home until the utilities are cut off, then look at Empire on the phone. Put money in the bank and pay.', expect: 'Three days of warnings, then no power: machines stop. Paying brings it back at once. Left until ten days of upkeep are owed, it is foreclosed and chained, and you get half its price back less the debt.',
       go: rented(false, true) },
+  ]),
+  ...group('New 17: signs and adverts', [
+    { id: 'signs-row', title: 'Shop signs that differ', todo: 'Walk along this street and read the signs over the shops, the small ones that stick out over the pavement, the awnings and the lettering on the windows. Then press M and point at the same shops.', expect: 'Every shop has its own logo, colors and lettering, and can be read from across the street. Nothing floats, flickers or covers a door or window. The name on the sign is the name on the map.',
+      go: { sim: s => { s.state.hour = 13; }, place: g => { const l = signRow(g, 'oldtown'); stand(g, front(l, SIDEWALK + 6, -5)); face(g, { ...front(l, 0, 3), y: 3 }); } } },
+    { id: 'signs-neon', title: 'Neon after dark', todo: 'It is night. Walk up to the neon sign in front of you, then along the street, and look for one with a letter that has gone out.', expect: 'Neon and lit boxes glow, painted signs stay darker. A dead letter is dim, and the name can still be read.',
+      go: { sim: s => { s.state.hour = 22; }, place: g => { const l = lookFor(g, q => brandingOf(g.city, q).form === 'neon' && brandingOf(g.city, q).wear > 0.45); stand(g, front(l, SIDEWALK + 5)); face(g, { ...front(l, 0), y: 3.2 }); } } },
+    { id: 'signs-chain', title: 'Chains look the same everywhere', todo: 'Look at the sign of this chain, then follow the marker to another branch.', expect: 'Both branches have the same logo, colors, lettering and awning.',
+      go: { sim: s => { s.state.hour = 13; }, place: g => { const all = g.city.lots.filter(l => l.brand && streetShop(l) && !l.slant), l = all.find(q => all.some(o => o !== q && o.brand === q.brand)) ?? all[0], two = all.find(o => o !== l && o.brand === l.brand) ?? l; stand(g, front(l, SIDEWALK + 5)); face(g, { ...front(l, 0), y: 3.2 }); mark(g, two, two.name); } } },
+    { id: 'ads-street', title: 'Billboards, bus stops and posters', todo: 'Look at the bus stop in front of you, then up at the roofs and along blank side walls as you walk. When an advert names a shop, find its address on the map. Buy supplies in a shop and look at who makes them.', expect: 'Adverts are for products, shops, radio stations and films made up for this city. A shop is at the address its advert gives. Products in adverts are the ones on shop windows and in the supply list.',
+      go: { sim: s => { s.state.hour = 13; }, place: g => { const h = displaysOf(g.city).hung.find(q => q.where === 'bus')!; facing(g, h, 3); } } },
+    { id: 'ads-vote', title: 'Adverts at election time', todo: 'Candidates are campaigning. Read this billboard, look for others, and compare the names with the City page on the phone. Then sleep until the vote on day 14 is over.', expect: 'Billboards, bus stops and posters show the candidates of the ward they are in. After the vote the winners say thank you for a few days, and then the usual adverts come back.',
+      go: { sim: s => { s.state.day = 11; s.state.hour = 12; cash(s, 3000); }, place: g => { const { hung } = displaysOf(g.city), live = liveAds(g.sim, hung).ads(), i = [...live.keys()].find(n => hung[n].where === 'board' && live.get(n)!.kind === 'vote') ?? [...live.keys()][0]; facing(g, hung[i], hung[i].where === 'board' ? 19 : 3); } } },
+    { id: 'ads-yours', title: 'Adverts for your own place', todo: 'You own a shop, and another one nearby has closed for good. Look at this advert, then walk round and look for others.', expect: 'Your shop is advertised near it with its own logo and address. Adverts for the closed shop now say "This space to let".',
+      go: { sim: s => { s.state.hour = 13; own(s, shop(s, 'diner', 'bar', 'records')); for (const h of displaysOf(s.city).hung) if (h.ad.kind === 'shop') { const b = s.bizAt(h.ad.lot!); if (b && b.faction !== 0) { b.status = 'shut'; break; } } }, place: g => { const { hung } = displaysOf(g.city), live = liveAds(g.sim, hung).ads(), i = [...live.keys()].find(n => live.get(n)!.key.startsWith('m:'))!; facing(g, hung[i], hung[i].where === 'board' ? 19 : 3); } } },
+    { id: 'signs-wear', title: 'Old posters, graffiti and painted walls', todo: 'Look at the wall in front of you. Then walk round the older and poorer districts, and look up at brick walls that stand over a lower neighbour.', expect: 'Some posters are torn with the wall showing through, and tags are sprayed beside them. High brick walls carry worn adverts from long ago. None of it floats or flickers.',
+      go: { sim: s => { s.state.hour = 13; }, place: g => { const h = displaysOf(g.city).hung.find(q => q.where === 'poster' && q.torn > 0)!; facing(g, h, 4); } } },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },
