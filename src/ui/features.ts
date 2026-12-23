@@ -52,7 +52,7 @@ export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScr
   missionsScreen,
   wellbeingScreen, crewScreen,
   frontsScreen,
-  rivalsScreen, roughScreen,
+  rivalsScreen,
   clubsScreen,
   routesScreen,
   smugglingScreen,
@@ -61,5 +61,5 @@ export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScr
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen,
+  risksScreen, roughScreen,
 ];

@@ -32,6 +32,6 @@ export function workRows(g: Game, c: CornerCrew): Row[] {
 /** Somebody who trusts the player knows a crew the player hasn't met. */
 function ask(sim: Sim, p: Person): Row[] {
   if (p.crew || p.rel < ROUGH.talk || !knowsOf(sim, p)) return [];
-  return [{ label: 'Who does odd jobs around here?', note: 'The kind you don\'t put in the paper', run: () => askCrew(sim, p) }];
+  return [{ h: 'Word on the street', tone: 'you' }, { label: 'Who does odd jobs around here?', note: 'The kind you don\'t put in the paper', run: () => askCrew(sim, p) }];
 }
 export const roughScreen: Screen = { talk: (g, p) => ask(g.sim, p), shop: (g, b, p) => (b.faction > 0 ? [] : ask(g.sim, p)) };
