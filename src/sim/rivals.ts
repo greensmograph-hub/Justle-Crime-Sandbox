@@ -390,7 +390,7 @@ function hour(sim: Sim) {
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
   for (const d of r.drops.filter(q => q.at <= now)) { // A gang leaves it behind the building, with one of theirs. A corner crew leaves it at the kerb.
-    const q = d.gang ? yardBy(sim.city, d.lot).crate : lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is ${d.gang ? 'behind' : 'outside'} ${sim.directions(d.lot)}`, 'good'); }
+    const q = d.gang ? yardBy(sim.city, d.lot).crate : lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z, drop: { x: q.x, z: q.z } }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is ${d.gang ? 'behind' : 'outside'} ${sim.directions(d.lot)}`, 'good'); }
   r.drops = r.drops.filter(q => q.at > now);
 }
 

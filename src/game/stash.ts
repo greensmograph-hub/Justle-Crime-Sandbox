@@ -6,6 +6,7 @@ import { lotOf } from '../world/city';
 import { mainRoom, placeLevel, placeY, type Lock } from '../world/interior';
 import { isOpen, swing, trunk } from './carDoors';
 import type { Play } from './features';
+import { counter, doorway, inside, type Marker } from './markers';
 import type { Game, Target } from './game';
 import { spotsIn } from './missions';
 import { SPECS } from './carPhysics';
@@ -66,9 +67,27 @@ export function bundles(g: Game): { x: number; y: number; z: number }[] {
   });
 }
 
+/** Over the doorway until the player is in the building, then over the thing itself. */
+function over(g: Game, q: Spot): { x: number; y: number; z: number } {
+  if (!indoors(q)) { const at = place(g, q) ?? { x: q.x, y: 0.15, z: q.z }; return { x: at.x, y: at.y + 1.3, z: at.z }; }
+  const at = inside(g, q.place) ? place(g, q) : null; return at ? { x: at.x, y: at.y + 1.2, z: at.z } : doorway(g, q.lot);
+}
+/** Every pickup still waiting, and, once the goods are in hand, everywhere they still have to go. */
+function marks(g: Game): Marker[] {
+  return jobsOf(g).flatMap((j): Marker[] => {
+    const q = j.pick;
+    if (q && !q.taken) {
+      if (q.kind !== 'car') return [{ ...over(g, q), kind: 'pickup' }];
+      const c = carAt(g, j), at = c ? rear(c) : { x: q.x, y: 1.1, z: q.z }; return [{ x: at.x, y: at.y + 0.9, z: at.z, kind: 'pickup' }];
+    }
+    return j.stops.map(lot => ({ ...(j.drops?.[lot] ? over(g, j.drops[lot]) : counter(g, lot)), kind: 'drop' }));
+  });
+}
+
 function heading(g: Game, j: Big) { if (j.ready || !g.sim.state.x.missions.jobs.includes(j)) return; const q = bigSpot(g.sim, j); g.waypoint = { x: q.x, z: q.z, label: 'Next stop' }; }
 
 export const stashPlay: Play = {
+  markers: marks,
   step(g, dt) {
     const s = live(g); if ((s.clock += dt) < 0.4) return; s.clock = 0;
     for (const j of jobsOf(g)) if (j.pick?.kind === 'car' && !j.pick.taken) carAt(g, j);

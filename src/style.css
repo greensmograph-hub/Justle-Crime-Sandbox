@@ -70,7 +70,7 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 .slot.on, .slot[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: rgb(255 255 255 / .16); }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
-#chatter div { position: absolute; left: 0; top: 0; max-width: 220px; width: max-content; padding: 4px 9px; transform-origin: 50% 100%; text-align: center; font-size: 13px; line-height: 1.3; color: #16161a; background: #f4efe2; border: 2px solid #16161a; border-radius: 8px; }
+#chatter div { position: absolute; left: 0; top: 0; max-width: 270px; width: max-content; padding: 5px 11px; transform-origin: 50% 100%; text-align: center; font-size: 16px; line-height: 1.3; color: #16161a; background: #f4efe2; border: 2px solid #16161a; border-radius: 8px; }
 #chatter div.alarm { background: #ffd9cf; font-weight: 700; }
 #chatter div.status { background: #dfe9ff; }
 #chatter div[hidden] { display: none; }
@@ -333,7 +333,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .theft .slips .gone { background: none; box-shadow: inset 0 0 0 1px var(--bad); }
 .craft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 0 0 8px; border: 1px solid var(--line); }
 .craft .ui-hint { margin-bottom: 8px; }
-.craft .keys { margin: 0; }
+.craft .keys { display: block; margin: 0; }
 .craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }
 
