@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { makeNamer } from '../world/names';
 import type { Lot } from '../world/city';
+import { acquit, heldIn, inJail, memberOf } from './crew';
 import { evidence } from './feds';
 import type { Feature } from './features';
 import { law } from './laws';
@@ -25,7 +26,8 @@ export const PRECINCT = {
   /** Hours after a deal runs out before anybody acts on it, and hours before the end that you are told. */ grace: 12, notice: 24,
   /** Heat above which they can't cover for you, and crimes too serious to overlook. */ limit: 70, serious: 14,
   gift: 100, giftTrust: 5, giftDays: 1, chat: 2, vouch: 14, favor: 12, call: 35, /** Days they won't talk after an officer goes down. */ grudge: 14,
-  rounds: 24, raid: { favors: 2, shut: 48, cash: 400, anger: 12, frees: 0.35 },
+  rounds: 24, /** Losing the case against a captain: cash, and more for each of their levels. */ lose: 200, loseLevel: 50,
+  raid: { favors: 2, shut: 48, cash: 400, anger: 12, frees: 0.35 },
 };
 export interface Officer {
   first: string; last: string; look: number; temper: Temper; rel: number; favors: number; progress: number; met: boolean;
@@ -113,6 +115,17 @@ export function callOff(sim: Sim, district: number): Result {
 export function spareWeapon(sim: Sim, o: Officer): Result {
   const w = sim.state.weapons; if (o.favors < 1) return no('They owe you nothing right now.'); o.favors--; const first = !w.pistol; w.pistol = true; w.ammo += PRECINCT.rounds;
   return ok(first ? `A pistol from the evidence room, and ${PRECINCT.rounds} rounds. Press 3 to hold it.` : `${PRECINCT.rounds} rounds that nobody will count.`);
+}
+/** The player's captains in this precinct's cells. */
+export const captainsHeld = (sim: Sim, district: number) => sim.crew().filter(p => inJail(sim, p) && memberOf(sim, p).captain && heldIn(sim, p) === district);
+export const loseCost = (sim: Sim, o: Officer, p: Person) => Math.round(((PRECINCT.lose + PRECINCT.loseLevel * memberOf(sim, p).level) * TEMPERS[o.temper].cost * sim.bend('bribe')) / 10) * 10;
+/** A sergeant who trusts the player enough to take money makes the case against a captain disappear. It needs no deal, only a favor. */
+export function loseCase(sim: Sim, district: number, p: Person): Result {
+  const o = officerOf(sim, district), s = sim.state, why = refusal(sim, o), cost = loseCost(sim, o, p); if (!captainsHeld(sim, district).includes(p)) return no(`${p.first} is not in a cell here.`);
+  if (why) return no(why); if (o.favors < 1) return no('They owe you nothing right now.'); if (s.dirty < cost) return no(`It takes ${money(cost)} in cash.`);
+  o.favors--; s.dirty -= cost; acquit(sim, p); sim.bump('lostCases');
+  if (o.temper === 'loud') evidence(sim, 'bribe', `${rankName(o)} joked about a missing file`, 0.35);
+  return ok(`"Funny, I can't find the file on ${p.first} anywhere." ${p.first} is out, with nothing on record.`);
 }
 /** Rival shops here that a raid could hit. */
 export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.offline(b) && sim.district(b.lot) === district);

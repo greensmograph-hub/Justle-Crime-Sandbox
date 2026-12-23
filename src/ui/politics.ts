@@ -3,8 +3,9 @@ import type { Game } from '../game/game';
 import { postOf } from '../game/politics';
 import { LAWS, changed, lawOf, type LawId } from '../sim/laws';
 import { ACTS, ACT_KEYS, ELECTION, STYLES, askSeat, blocked, campaign, canAct, changeLaw, cityHall, claimVacant, dayOf, donate, frontsIn, hallName, homeOf, lawBlock, lawList, nameOf, phase, postersLeft, rallyAt, running, seats, speakUp, standOf, until, useFront, vacant, wards, worth, type ActKind, type Ward } from '../sim/politics';
-import { PRECINCT, TEMPERS, callOff, chatWith, dealCost, dealDays, giftTo, introduceTo, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../sim/precinct';
-import { money } from '../sim/sim';
+import { heldIn, memberOf } from '../sim/crew';
+import { PRECINCT, TEMPERS, callOff, captainsHeld, chatWith, dealCost, dealDays, giftTo, introduceTo, loseCase, loseCost, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../sim/precinct';
+import { money, type Person } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
 import { knownCop } from '../sim/unlocks';
@@ -72,10 +73,19 @@ function precinctRows(g: Game): Row[] {
   return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
 }
 
+/** On the card of a captain in jail: who could make the case go away. The sergeant is only named once the player has come across them. */
+export function caseRows(g: Game, p: Person): Row[] {
+  const { sim } = g, d = heldIn(sim, p), o = officerOf(sim, d), where = g.city.districts[d].name; if (!memberOf(sim, p).captain) return [];
+  if (!knownCop(sim, d)) return [{ p: `The ${where} precinct has them. If you knew the sergeant there, and they trusted you, the case could go missing.` }];
+  return [{ p: `The ${where} precinct has them. ${rankName(o)} could lose the case for ${money(loseCost(sim, o, p))} and a favor, which also clears their record.${refusal(sim, o) ? ' They have to trust you more first.' : ''}` }, { label: `Find ${rankName(o)}`, note: 'On their corner from 7 AM to 11 PM', run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) }];
+}
 function sergeant(g: Game, d: number): View {
   const { sim } = g, o = officerOf(sim, d), s = sim.state, T = TEMPERS[o.temper], paid = paidOff(sim, d), left = o.until - sim.now(), why = refusal(sim, o), rows: Row[] = [], R = PRECINCT.raid, prey = targetsIn(sim, d).length; o.met = true;
   rows.push({ p: `${T.label}. ${T.note}. Heat in ${g.city.districts[d].name} is ${Math.round(s.heat[d])}.` },
     { label: 'Pass the time', note: `Trust +${PRECINCT.chat}`, off: o.chatDay === s.day, run: () => chatWith(sim, o) }, { label: 'Give to the benevolent fund', note: `${money(PRECINCT.gift)} cash`, off: o.giftDay === s.day || s.dirty < PRECINCT.gift, run: () => giftTo(sim, o) });
+  const held = captainsHeld(sim, d);
+  if (held.length) rows.push({ h: 'In their cells', tone: 'bad', n: held.length }, { p: why ? `They won't help your captain yet. ${why}` : o.favors < 1 ? 'They would lose the case for you, but they owe you nothing right now.' : 'They can lose the case. Your captain walks out with nothing on record.' },
+    ...held.map((p): Row => ({ label: `Lose the case on ${sim.name(p)}`, main: true, note: `${money(loseCost(sim, o, p))} cash · 1 favor`, off: !!why || o.favors < 1 || s.dirty < loseCost(sim, o, p), run: () => loseCase(sim, d, p) })));
   rows.push({ h: 'The deal', tone: 'bank', n: paid ? `${Math.max(0, Math.ceil(left / 24))} days left` : undefined }, { p: paid ? 'Their officers overlook small crimes, crimes raise less heat here, and gambling houses are left alone. None of it holds once heat passes 70 or somebody gets badly hurt.' : why ?? 'They are ready to talk about money.' },
     { label: paid ? 'Pay for longer' : 'Make a deal', main: true, note: `${money(dealCost(sim, o))} cash · ${dealDays(sim, o)} days`, off: !!why || left > 72, run: () => strikeDeal(sim, d) });
   rows.push({ h: 'Favors', tone: 'you', n: `They owe you ${o.favors}` }, { label: 'Make a report disappear', note: `Heat -${PRECINCT.call} · 1 favor, with a deal`, off: !paid || o.favors < 1 || o.callDay === s.day, run: () => callOff(sim, d) },

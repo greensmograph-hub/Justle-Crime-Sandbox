@@ -4,8 +4,10 @@ import { Rng } from '../core/rng';
 import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
+import { standAt } from '../game/politics';
 import { FURN, type FurnKind } from '../sim/data';
-import { arrest, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
+import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
+import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
 import { landingOf } from '../world/landings';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
@@ -245,6 +247,13 @@ function season(sim: Sim, p: Parameters<typeof learn>[1]) {
   for (const [deed, n] of POSTS.foreman.needs) for (let i = 0; i < n; i++) learn(sim, p, 0, deed);
 }
 
+/** A captain in a cell, seen from in front of the sergeant who could let them go. */
+function cells(): Jump {
+  let d = 0;
+  const base = staffed(['shelf'], ['operator'], s => { const [p] = s.crew(); season(s, p); promote(s, p, 'foreman'); arrest(s, p); d = heldIn(s, p); const o = officerOf(s, d); o.rel = 40; o.favors = 1; o.met = true; s.state.x.unlocks.cops.push(d); });
+  return { sim: base.sim, place: g => { const l = streetPosts(g.sim, d)[0], q = standAt(l), f = outwardYaw(l); outside(g, l); stand(g, { x: q.x - Math.sin(f) * 1.9, y: g.player.y, z: q.z - Math.cos(f) * 1.9 }); face(g, q); mark(g, l, rankName(officerOf(g.sim, d))); } };
+}
+
 // ---------- the list ----------
 type Item = Omit<Check, 'group'>;
 const group = (name: string, list: Item[]): Check[] => list.map(c => ({ ...c, group: name }));
@@ -258,6 +267,7 @@ export const CHECKS: Check[] = [
       go: staffed(['shelf'], ['operator', 'runner'], s => { const [a, b] = s.crew(); arrest(s, a); wound(s, b, 70, 'in a fight'); }) },
     { id: 'gh-captain', title: 'Captains', todo: 'Open the worker\u2019s card from Empire on the phone and make them your Foreman.', expect: 'They become a captain for good, want more pay, and the card says what all your crew gain from it.',
       go: staffed(['still', 'shelf'], ['operator'], s => season(s, s.crew()[0])) },
+    { id: 'gh-lost-case', title: 'A captain in jail', todo: 'One of your captains is in a cell, and the sergeant who has them is ahead of you. Talk to them and have the case lost. Then find your captain under Empire on the phone.', expect: 'The sergeant lists your captain, with a price in cash and a favor. After you pay, the captain is out at once and back at work, and it cost less than bail. Before you pay, their card says which precinct has them.', go: cells() },
     { id: 'gh-schemes', title: 'Schemes', todo: 'You have a Foreman. Open Empire on the phone, find Schemes, start one, then answer the captain\u2019s questions as hours pass.', expect: 'The captain asks what to do at each step, by phone or in the street, each answer has odds and a cost, and the result is reported. A bar shows how far the scheme is, and while the captain is busy a second one counts down this step.',
       go: staffed(['still', 'shelf'], ['operator'], s => { const p = s.crew()[0]; season(s, p); promote(s, p, 'foreman'); s.state.dirty = 30000; }) },
   ]),

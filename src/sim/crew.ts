@@ -17,7 +17,7 @@ export type Post = 'books' | 'closer' | 'enforcer' | 'eyes' | 'mouthpiece' | 'fo
 export interface Member {
   /** Learned since the last level. */ xp: number; level: number; /** Levels not yet turned into a skill. */ points: number; skills: Partial<Record<Skill, number>>; deeds: Partial<Record<Deed, number>>;
   /** 0 to 100. Below CREW.fit they can't work. */ health: number; /** A doctor is looking after them. */ doctor: boolean;
-  /** When they get out of jail, or 0. */ jail: number; captain: Post | null;
+  /** When they get out of jail, or 0. */ jail: number; /** The district whose precinct has them. Not in older saves. */ held?: number; captain: Post | null;
 }
 export interface Lost { id: number; day: number; how: string; /** Days of support the family still has coming, 0 if they get none. */ support: number; /** Whether they were ever offered it. */ asked: boolean }
 export interface Outfit { members: Record<number, Member>; lost: Lost[] }
@@ -29,7 +29,7 @@ export const CREW = {
   fit: 50, /** Health back in an hour, alone and with a doctor. */ heal: 1.2, care: 5, /** Odds that somebody who goes down never gets up. */ dies: 0.35,
   /** Health lost in a raid that was beaten back, and in one that was not. */ won: [5, 40] as const, beaten: [40, 130] as const, /** By a runner who meets a rival gang, and how often that happens at full hostility, for each sale. */ jumped: [35, 130] as const, jump: 0.006,
   /** How often a runner stopped by police is arrested. */ arrest: 0.08, /** Hours inside: the first time, more for each time before, and at most. */ term: 30, again: 18, most: 96,
-  bail: 150, bailLevel: 40, bailAgain: 80, /** What a family gets each day, and for how long. */ support: 40, days: 10,
+  bail: 150, bailLevel: 40, bailAgain: 80, /** A captain is a bigger catch, so bail is this much more. */ bailCaptain: 3, /** What a family gets each day, and for how long. */ support: 40, days: 10,
 };
 export const SKILLS: Record<Skill, { label: string; note: string; bend: Partial<Record<Bend, number>> }> = {
   quick: { label: 'Quick hands', note: 'Runners carry 8% more, operators get 2% more from each batch', bend: { work: 1.08 } },
@@ -159,18 +159,22 @@ export function fought(sim: Sim, guards: Person[], won: boolean, where: string) 
 }
 
 // ---------- jail ----------
-export const bailCost = (sim: Sim, p: Person) => { const m = memberOf(sim, p); return Math.round(((CREW.bail + CREW.bailLevel * (m.level - 1) + CREW.bailAgain * Math.max(0, (m.deeds.arrests ?? 1) - 1)) * sim.bend('fine')) / 10) * 10; };
+export const bailCost = (sim: Sim, p: Person) => { const m = memberOf(sim, p); return Math.round(((CREW.bail + CREW.bailLevel * (m.level - 1) + CREW.bailAgain * Math.max(0, (m.deeds.arrests ?? 1) - 1)) * (m.captain ? CREW.bailCaptain : 1) * sim.bend('fine')) / 10) * 10; };
+/** The district whose police have them: where they worked when they were taken in. */
+export const heldIn = (sim: Sim, p: Person) => memberOf(sim, p).held ?? sim.district(p.post);
 /** Police take somebody in. */
 export function arrest(sim: Sim, p: Person) {
   const m = keep(sim, p); if (m.jail || !p.crew) return;
   const term = Math.min(CREW.most, CREW.term + CREW.again * (m.deeds.arrests ?? 0)) * (captainFor(sim, 'veteran') ? 0.5 : 1);
-  m.deeds.arrests = (m.deeds.arrests ?? 0) + 1; m.jail = sim.now() + term; sim.say(`${sim.name(p)} was arrested. ${money(bailCost(sim, p))} bail, or ${Math.round(term)} hours inside`, 'bad');
+  m.deeds.arrests = (m.deeds.arrests ?? 0) + 1; m.jail = sim.now() + term; m.held = sim.district(p.post); sim.say(`${sim.name(p)} was arrested. ${money(bailCost(sim, p))} bail, or ${Math.round(term)} hours inside`, 'bad');
 }
 export function bail(sim: Sim, p: Person): Result {
   const m = keep(sim, p), cost = bailCost(sim, p); if (!m.jail) return no(`${p.first} is free.`);
   if (sim.state.dirty < cost) return no(`Bail is ${money(cost)} in cash.`);
   sim.state.dirty -= cost; m.jail = 0; sim.feel(p, 6, 'You bailed them out', false); return ok(`${p.first} is out, and won't forget it.`);
 }
+/** The case against them is lost, and with it everything the police had on them. See `loseCase` in precinct.ts. */
+export function acquit(sim: Sim, p: Person) { const m = keep(sim, p); m.jail = 0; m.deeds.arrests = 0; sim.feel(p, 12, 'You made their case go away', false); }
 
 // ---------- at work ----------
 /** What a runner keeps of the price, as a share. */
