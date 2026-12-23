@@ -18,7 +18,7 @@ export function agentView(g: Game): View {
 
 export const fedsScreen: Screen = {
   tab: {
-    name: 'Feds', tone: 'bad', show: g => g.sim.state.x.feds.known,
+    name: 'Feds', tone: 'bad',
     rows(g) {
       const { sim } = g, s = sim.state, f = s.x.feds, stage = stageOf(sim), L = FEDS.lawyer, office = fieldOffice(sim), rows: Row[] = [], mark = (lot: number, label: string) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label }; return 'Marked on your map.'; };
       rows.push({ h: STAGES[stage], tone: 'bad', n: `${Math.round(f.file)} / 100` }, { p: ['They have a name and not much else.', 'They sit outside your places and take pictures. Keep illegal goods out of your arms when they can see you.', `The bank takes only ${money(sim.depositCap())} a day instead of ${money(DEPOSIT_CAP)}, and they are looking for people who will talk.`, 'They ask judges for search warrants. You get a few hours to empty a place. Finding nothing sets them back a long way.', 'There is a warrant for you. They will keep coming until you are caught or a lawyer gets it thrown out.'][stage] });
