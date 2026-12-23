@@ -1,5 +1,5 @@
 import type { Sfx } from '../audio';
-import { Catch, Fill, Heat, Knead, PLANTS, Pack, Pour, Trim, Tune, type Job } from '../game/craftRules';
+import { Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, type Job } from '../game/craftRules';
 import type { MiniGame, Outcome } from '../game/minigame';
 import type { Task } from '../sim/craft';
 import type { FurnKind } from '../sim/data';
@@ -13,12 +13,10 @@ const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)';
 const HINT: Record<Task, string> = {
   sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
-  knead: 'Fold as each ring closes on the clay', pack: 'Fill the mould. Every chunk has a place', catch: 'Catch the falling light. Dodge the black soot', tune: 'Listen, then play it back',
+  knead: 'Fold as each ring closes on the clay', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
 };
-const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', catch: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', tune: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> choose, or <kbd>1</kbd> to <kbd>4</kbd>' };
-const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', tune: 'ring' };
-/** The four bells: a colour, a shape and a number each. */
-const BELLS = [TONES.bank, TONES.gang1, TONES.gang2, TONES.net];
+const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '' };
+const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
   private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0;
@@ -26,7 +24,7 @@ export class CraftView implements MiniGame {
   mount(el: HTMLElement) {
     el.innerHTML = '<div class="craft"><div class="ui-title"></div><div class="ui-hint"></div><canvas role="img"></canvas><div class="ui-hint keys"></div></div>';
     el.querySelector('.ui-title')!.textContent = this.title; this.note = el.querySelector('.ui-hint')!; this.hint = el.querySelector('.keys')!;
-    this.hint.innerHTML = `${KEYS[this.task]} ${this.task === 'catch' ? '' : `<kbd>Click</kbd> or <kbd>Space</kbd> ${PRESS[this.task] ?? 'hold'}`} <kbd>E</kbd> leave it`;
+    this.hint.innerHTML = `${KEYS[this.task]} <kbd>Click</kbd> or <kbd>Space</kbd> ${PRESS[this.task] ?? 'hold'} <kbd>E</kbd> leave it`;
     const cv = el.querySelector('canvas')!, k = Math.min(2, devicePixelRatio || 1); cv.width = W * k; cv.height = H * k; cv.setAttribute('aria-label', this.title); this.g = cv.getContext('2d')!; this.g.scale(k, k); this.draw();
   }
   key(code: string, down: boolean) {
@@ -49,8 +47,8 @@ export class CraftView implements MiniGame {
   private draw() {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
-    else if (j instanceof Knead) this.clay(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Catch) this.lights(j); else if (j instanceof Tune) this.bells(j);
-    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Tune ? (j.singing ? `Listen. Round ${j.round + 1} of 3` : `Play it back, ${Tune.LONG[j.round] - j.given} left`) : HINT[this.task];
+    else if (j instanceof Knead) this.clay(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j);
+    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : HINT[this.task];
     if (text !== this.said) { this.said = text; this.note.textContent = text; this.note.className = `ui-hint${j.done ? ` says ${j.score > 0.3 ? 'cash' : 'bad'}` : ''}`; }
   }
   private box(c: string, x: number, y: number, w: number, h: number) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
@@ -171,28 +169,40 @@ export class CraftView implements MiniGame {
     }
     const left = 1 - j.time / j.limit; this.box('rgba(255,255,255,.18)', 20, 40, 10, 174); this.box(left > 0.25 ? INK : TONES.bad, 20, 40 + 174 * (1 - left), 10, 174 * left);
   }
-  /** Dying neon signs shedding light, and a jar underneath. */
-  private lights(j: Catch) {
-    const { g } = this, Y = (v: number) => 34 + v * 176, X = (v: number) => v * W, wide = j.half * W;
-    for (let i = 0; i < 5; i++) { const c = BELLS[i % 4], x = 20 + i * 100, on = Math.sin(this.t * (9 + i * 3)) + Math.sin(this.t * 23 + i) > -0.9; g.globalAlpha = on ? 1 : 0.3; g.shadowColor = c; g.shadowBlur = on ? 14 : 0; this.line([[x, 22], [x + 24, 12], [x + 50, 24], [x + 80, 14]], c, 5); g.shadowBlur = 0; g.globalAlpha = 1; }
-    j.motes.forEach((m, i) => {
-      if (m.gone || j.time < m.from) return; const x = X(j.at(m)), y = Y(m.y);
-      if (m.soot) { g.fillStyle = '#050505'; g.beginPath(); for (let k = 0; k < 9; k++) { const a = k * 0.7, r = k % 2 ? 8 : 13; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); g.strokeStyle = TONES.bad; g.lineWidth = 2; g.stroke(); return; }
-      const c = BELLS[i % 4], r = 11 + Math.sin(this.t * 12 + i) * 2.5; g.shadowColor = c; g.shadowBlur = 12; g.fillStyle = c; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * 0.785 + this.t, q = k % 2 ? r * 0.35 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); g.shadowBlur = 0; this.box(INK, x - 2, y - 2, 4, 4);
-    });
-    const x = X(j.x), top = Y(Catch.FLOOR), h = H - top - 4; this.box('rgba(200,220,235,.15)', x - wide, top, wide * 2, h); const f = j.caught / Catch.LIGHTS; g.globalAlpha = 0.85; this.box('#c0a0ff', x - wide, top + h * (1 - f), wide * 2, h * f); g.globalAlpha = 1;
-    this.line([[x - wide, top], [x - wide, top + h], [x + wide, top + h], [x + wide, top]], INK, 3); this.box(TONES.goal, x - wide - 5, top - 2, 10, 5); this.box(TONES.goal, x + wide - 5, top - 2, 10, 5);
-    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'right'; g.fillStyle = INK; g.fillText(`${j.caught} / ${Catch.LIGHTS}`, W - 12, 56); if (j.soiled) { g.fillStyle = TONES.bad; g.fillText(`${j.soiled} soot`, W - 12, 78); }
-  }
-  private bells(j: Tune) {
-    const { g } = this; g.beginPath(); g.arc(W / 2, 214, 236, Math.PI, 0); g.fillStyle = 'rgba(160,200,255,.07)'; g.fill(); g.strokeStyle = 'rgba(200,225,255,.35)'; g.lineWidth = 2; g.stroke(); this.box('#4a4e56', 0, 214, W, 16);
-    for (let i = 0; i < 4; i++) {
-      const x = 74 + i * 124, y = 112, on = j.lit === i, c = BELLS[i], swing = on ? Math.sin(this.t * 26) * 0.12 : 0;
-      this.line([[x, 24], [x, y - 40]], '#7a8088', 3); g.save(); g.translate(x, y - 42); g.rotate(swing); g.globalAlpha = on ? 1 : 0.42; if (on) { g.shadowColor = c; g.shadowBlur = 24; } g.fillStyle = c; g.beginPath(); g.moveTo(-10, 0); g.quadraticCurveTo(-20, 46, -38, 68); g.lineTo(38, 68); g.quadraticCurveTo(20, 46, 10, 0); g.fill(); g.shadowBlur = 0; g.globalAlpha = 1;
-      g.fillStyle = '#0a0a0a'; g.beginPath(); if (!i) g.arc(0, 42, 10, 0, 7); else for (let k = 0; k < [0, 3, 4, 10][i]; k++) { const a = (k / [0, 3, 4, 10][i]) * 6.283 - 1.571, r = i === 3 && k % 2 ? 5 : 12; g.lineTo(Math.cos(a) * r, 42 + Math.sin(a) * r); } g.fill(); this.box(on ? INK : '#9aa0a8', -5, 68, 10, 9); g.restore();
-      g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.fillStyle = INK; g.fillText(String(i + 1), x, 172);
-      if (!j.singing && !j.done && j.bell === i) { this.line([[x - 40, 180], [x + 40, 180]], TONES.goal, 4); this.line([[x - 7, 192], [x, 184], [x + 7, 192]], TONES.goal, 3); }
+  /** A chilled tank with crystals growing down strings from five rods, and tongs above them. */
+  private tank(j: Harvest) {
+    const { g } = this, X = (i: number) => 60 + i * 100;
+    this.box('rgba(90,170,220,.16)', 16, 62, W - 32, 150); this.line([[16, 62], [W - 16, 62]], 'rgba(190,230,255,.5)', 2); this.line([[14, 40], [14, 214], [W - 14, 214], [W - 14, 40]], '#8a9098', 4);
+    for (let i = 0; i < 9; i++) { const x = 30 + ((i * 61) % 460), y = 206 - ((this.t * (14 + (i % 3) * 7) + i * 37) % 138); this.box('rgba(200,235,255,.3)', x, y, 3, 3); }
+    for (let i = 0; i < Harvest.RODS; i++) {
+      const x = X(i), c = j.on(i); this.box('#6a7078', x - 34, 30, 68, 7); this.line([[x, 36], [x, 104]], DIM, 1);
+      if (!c) continue;
+      const s = j.size(c), r = 6 + Math.min(1.25, s) * 26, cloud = j.time - c.peak > j.room, ripe = j.ripe(c);
+      this.gem(x, 104 + r * 0.5, r, cloud ? '#8a8692' : '#e06ce0', cloud ? '#b8b4c0' : '#ffd0ff');
+      // The ring closes in on the crystal as it nears full size.
+      g.strokeStyle = ripe ? TONES.cash : cloud ? TONES.bad : 'rgba(255,255,255,.3)'; g.lineWidth = ripe ? 4 : 1.5; g.beginPath(); g.arc(x, 104 + r * 0.5, ripe ? r + 8 : 40 + Math.max(0, 1 - s) * 22, 0, 7); g.stroke();
     }
-    const n = Tune.LONG[Math.min(2, j.round)]; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(W / 2 + (i - (n - 1) / 2) * 22, 204, 6, 0, 7); if (!j.singing && i < j.given) { g.fillStyle = TONES.cash; g.fill(); } else { g.strokeStyle = DIM; g.lineWidth = 2; g.stroke(); } }
+    const x = X(j.rod), dip = j.held ? 22 : 0; this.line([[x - 14, 8 + dip], [x, 24 + dip], [x + 14, 8 + dip]], TONES.goal, 4); this.line([[x - 40, 222], [x + 40, 222]], TONES.goal, 3);
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'right'; g.fillStyle = INK; g.fillText(`${j.got} / ${Harvest.COUNT}`, W - 22, 24);
+  }
+  private gem(x: number, y: number, r: number, c: string, lit: string) {
+    const { g } = this, shape = (pts: number[][], fill: string) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([a, b], i) => (i ? g.lineTo(x + a * r, y + b * r) : g.moveTo(x + a * r, y + b * r))); g.closePath(); g.fill(); };
+    shape([[0, -1], [0.62, -0.4], [0.5, 0.55], [0, 1], [-0.55, 0.45], [-0.6, -0.45]], c); shape([[0, -1], [0.12, 0.1], [-0.6, -0.45]], lit); shape([[0.12, 0.1], [0.5, 0.55], [0, 1]], 'rgba(0,0,0,.28)');
+  }
+  /** A cartridge of six chambers turning under the chute, and the inhalers it has filled. */
+  private press(j: Load) {
+    const { g } = this, cx = W / 2, cy = 142, R = 60, disc = (x: number, y: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    disc(cx, cy, R + 24, '#5c6268'); disc(cx, cy, R + 20, '#3a3e44'); disc(cx, cy, 12, '#8a9098');
+    for (let i = 0; i < Load.CHAMBERS; i++) {
+      const a = ((i - j.turn) / Load.CHAMBERS) * 6.283 - 1.571, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, m = j.chambers[i];
+      disc(x, y, 18, '#14151a'); if (m !== null) { this.gem(x, y, 8 + m * 7, '#e06ce0', '#ffd0ff'); }
+    }
+    const { at, off } = j.under, lined = off <= j.room && j.chambers[at] === null;
+    this.box('#8a9098', cx - 20, 4, 40, 36); this.box('#6a7078', cx - 9, 40, 18, 12); this.box(lined ? TONES.cash : DIM, cx - 24, 52, 48, 3); this.gem(cx, 22, 11, '#e06ce0', '#ffd0ff');
+    if (j.held) this.box('#e06ce0', cx - 4, 56, 8, 14);
+    // Finished inhalers stand in a row.
+    for (let i = 0; i < Load.ROUNDS; i++) { const x = 36 + i * 46, done = i < j.round || (j.done && j.chambers.every(c => c !== null)); g.globalAlpha = done ? 1 : 0.25; this.box('#c8ccd4', x, 130, 18, 52); this.box('#8c98a8', x, 170, 34, 16); this.box('#e06ce0', x + 3, 140, 12, 22); this.box('#4a4e56', x + 2, 122, 14, 8); g.globalAlpha = 1; }
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'right'; g.fillStyle = INK; g.fillText(`${j.marks.length} / ${Load.CHAMBERS * Load.ROUNDS}`, W - 16, 56); if (j.spilt) { g.fillStyle = TONES.bad; g.fillText(`${j.spilt} spilt`, W - 16, 78); }
+    const left = 1 - j.time / Load.LIMIT; this.box('rgba(255,255,255,.18)', W - 26, 92, 10, 122); this.box(left > 0.25 ? INK : TONES.bad, W - 26, 92 + 122 * (1 - left), 10, 122 * left);
   }
 }

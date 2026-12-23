@@ -170,6 +170,7 @@ export class Sim {
     for (const b of s.biz.filter(q => q.lot > 999 && !unitOf(this.city, q.lot))) { s.bank += UNITS.lockup.cost + s.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].cost : 0), 0); s.furn = s.furn.filter(f => f.lot !== b.lot); s.orders = s.orders.filter(o => o.lot !== b.lot); s.biz = s.biz.filter(q => q !== b); for (const p of s.people) if (p.post === b.lot) p.post = this.city.home; if (s.raid?.biz === b.lot) s.raid = null; }
     for (const bag of [s.bag, ...s.biz.map(b => b.store)]) for (const k of ITEM_KEYS) bag[k] ??= 0;
     this.unpackKits();
+    this.swapStones();
     pocketOldJewelry(this);
     for (const b of s.biz) for (const k of BIZ[this.kind(b)].sells) b.stock[k] ??= this.stockMax(k);
     for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
@@ -190,6 +191,10 @@ export class Sim {
       const at = 'x' in c ? (c as Crate) : { x: home[0], y: 0.15, z: home[1] };
       for (const [k, m] of parts) s.crates.push({ id: s.nextId++, item: k, furn: null, n: c.n * m, x: at.x, y: at.y, z: at.z });
     }
+  }
+  /** Sparkle used to be finished with glass stones. Stones left waiting in an inhaler press become blank inhalers. */
+  private swapStones() {
+    for (const f of this.state.furn) if (f.kind === 'dome' && f.load.stones) { f.load.inhaler = (f.load.inhaler ?? 0) + f.load.stones * 4; delete f.load.stones; }
   }
   snapshot(): State { this.state.rng = this.rng.state; return this.state; }
 

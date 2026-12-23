@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.57.0
+
+- Sparkle is made like a crystal drug now. Glint salts grow into raw Sparkle in a crystal tank, and an inhaler press loads it into blank inhalers. The corner store sells the inhalers. The salts are at the garden supply now, not the electronics shop.
+- Two new jobs by hand: lift each crystal from the tank when it is full grown, and drop doses into a turning inhaler cartridge. They replace catching light and the bells.
+- Old saves keep their machines and goods under the new names. Glass stones left in a press become blank inhalers.
+
 ## 0.56.0
 
 - A firm with several floors now has each floor to itself: one open space behind double doors, with reception, rows of cubicles, manager offices along the windows and a conference room.
