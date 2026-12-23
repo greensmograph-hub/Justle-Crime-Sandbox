@@ -52,7 +52,7 @@ function room(sim: Sim, x: number, z: number, not: number): number {
     let best = -1, near = Infinity;
     for (const l of city.lots) {
       // The first lot's warehouse has a number its own door does not know.
-      if (!l.id || l.id === city.home || l.slant || l.mark || (not >= 0 && l.id === lotOf(not))) continue;
+      if (!l.id || l.grown || l.id === city.home || l.slant || l.mark || (not >= 0 && l.id === lotOf(not))) continue;
       const q = lotPoint(l, 0), d = dist2(q.x, q.z, x, z); if (d >= near || s.crates.some(c => onLot(l, c.x, c.z))) continue;
       for (const u of planOf(city, l.id).units.values()) {
         if (!kinds.includes(u.kind) || u.level < 0 || u.place === office || sim.bizAt(u.place) || isHideout(sim, u.place) || placeLevel(city, u.place) !== u.level) continue;

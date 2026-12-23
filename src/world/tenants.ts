@@ -2,7 +2,7 @@
  * The firms that rent the offices. Like addresses they are worked out from the city and never stored. A building with
  * several of them has no one sign: a board by the street door says who is in which suite.
  */
-import { isWhole, lotOf, own, shopLevel, type City, type Lot } from './city';
+import { isWhole, lotOf, own, shopLevel, vacant, type City, type Lot } from './city';
 import { firmFloors, planOf, rented, unitOf, wardOffices } from './interior';
 
 export interface Tenant { place: number; suite: string; name: string }
@@ -20,6 +20,10 @@ export function corporationOf(city: City, l: Lot): Corporation | null {
 
 /** Who rents this office, or null if it is empty or is not an office. */
 export function tenantOf(city: City, place: number): Tenant | null {
+  return place >= 1000 && vacant(city.lots[lotOf(place)], place) ? null : lessee(city, place);
+}
+/** The firm an office is let to, whether or not they have moved in yet. */
+export function lessee(city: City, place: number): Tenant | null {
   if (place < 1000) return null;
   const l = city.lots[lotOf(place)], u = unitOf(city, place);
   if (u?.kind !== 'office' || l.mark || l.civic || isWhole(l)) return null;
@@ -38,8 +42,8 @@ export function directory(city: City, l: Lot): { suite: string; name: string }[]
   // A firm on several floors has one line, by floor.
   // One in two suites has one line as well.
   const theirs = all.reduce<{ suite: string; name: string }[]>((list, t) => { const same = list.find(q => q.name === t.name); if (same) same.suite += `, ${t.suite}`; else list.push({ suite: t.suite, name: t.name }); return list; }, []);
-  const offices = firm ? [{ suite: `${firm.from + 1}-${firm.to + 1}`, name: firm.name }, ...theirs.filter(t => t.name !== firm.name)] : theirs;
-  return [...seats, ...(l.biz && shopLevel(l) ? [{ suite: '2', name: l.name }] : []), ...offices];
+  const offices = firm && all.some(t => t.name === firm.name) ? [{ suite: `${firm.from + 1}-${firm.to + 1}`, name: firm.name }, ...theirs.filter(t => t.name !== firm.name)] : theirs;
+  return [...seats, ...(l.biz && shopLevel(l) && !vacant(l, l.id) ? [{ suite: '2', name: l.name }] : []), ...offices];
 }
 /** Whether a business has its sign on the front of the building. One upstairs that shares with offices is on the board instead. */
-export const ownSign = (city: City, l: Lot) => !!l.biz && !(shopLevel(l) && officeTenants(city, l).length);
+export const ownSign = (city: City, l: Lot) => !!l.biz && !vacant(l, l.id) && !(shopLevel(l) && officeTenants(city, l).length);

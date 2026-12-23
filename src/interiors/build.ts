@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
-import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
+import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
 import { Kit, type PersonSpot, type Skin } from './kit';
@@ -92,7 +92,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); DECOR[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
+      const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
+      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); if (bare) kit.lamp(); else DECOR[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }

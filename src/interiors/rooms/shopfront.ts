@@ -1,7 +1,7 @@
 import { Rng } from '../../core/rng';
 import type { Paint } from '../../render/mesh';
 import { brandOf } from '../../world/brands';
-import { shopDepth, shopFrom, shopLevel, shopSpan, type BizKind, type Lot } from '../../world/city';
+import { shopDepth, shopFrom, shopLevel, shopSpan, type BizKind, type Lot, vacant } from '../../world/city';
 import { COUNTER, casherSafe, tellerDrawers } from '../../world/interior';
 import { shopBlocked, washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
@@ -73,7 +73,7 @@ const room = (l: Lot) => ({ W: shopSpan(l)[1] - shopSpan(l)[0], D: shopDepth(l) 
 
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
-  if (!l.biz || l.biz === 'home') return;
+  if (!l.biz || l.biz === 'home' || vacant(l, l.id)) return;
   const { W, D } = room(l), { v: kind, accent, pad, rng } = shopStyle(l), glow = shopLook(l).glow, E = W - STAFF, c0 = D - COUNTER, c1 = c0 + 0.6, lane = c0 - 0.85, up = shopLevel(l) > 0, L = up ? 1.35 : 0; // up a floor, the way in is in the back wall, left of the counter
   const P = (tex: Paint['tex'], color = 0xffffff, scale?: number, g = glow): Paint => ({ tex, color, scale, glow: g }), F = (color: number, g = glow): Paint => ({ tex: 'white', color, glow: g });
   const back = (u0: number, y0: number, u1: number, y1: number, p: Paint, out = 0.03) => { u0 = Math.max(u0, L); if (u1 - u0 > 0.05) o.face(u0, D - out, u1, D - out, y0, y1, p); };

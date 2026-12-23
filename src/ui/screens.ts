@@ -12,7 +12,7 @@ import { openBoard } from './board';
 import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
-import { lotOf, lotPoint } from '../world/city';
+import { lotOf, lotPoint, vacant } from '../world/city';
 import { addressOf } from '../world/address';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
 import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
@@ -201,7 +201,7 @@ export class Screens {
   door(d: Door) {
     const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: lockGrade(this.g, d).name, run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
     if (k.kind !== 'unit' || k.place === fieldOffice(sim)) {
-      const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : 'Out of business';
+      const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : vacant(this.g.city.lots[k.place % 1000], k.place) ? 'Nobody has moved in yet' : 'Out of business';
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }

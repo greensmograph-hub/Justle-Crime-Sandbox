@@ -1,9 +1,10 @@
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
-import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
+import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant } from '../world/city';
 import { addressOf } from '../world/address';
 import { settleOld } from './layout';
+import { regrow } from './growth';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
@@ -140,7 +141,7 @@ export class Sim {
       this.state = this.populate(seedOrState); this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety); settleOld(this.city, seedOrState);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety); settleOld(this.city, seedOrState); regrow(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -298,6 +299,8 @@ export class Sim {
   lot(b: Biz) { return this.city.lots[lotOf(b.lot)]; }
   kind(b: Biz) { return b.lot > 999 ? 'home' : this.lot(b).biz ?? 'home'; }
   bizAt(lot: number) { return this.bizByLot.get(lot); }
+  /** A business in a building that has just gone up, see growth.ts. */
+  addShop(b: Biz) { this.state.biz.push(b); this.bizByLot.set(b.lot, b); }
   lotName(id: number) {
     const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
     return u ? `${UNITS[u.kind].label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
@@ -1043,6 +1046,8 @@ export class Sim {
     for (const b of s.biz) {
       const k = this.kind(b), spec = BIZ[k], d = this.district(b.lot), foot = this.footfall(b), owner = s.people[b.owner];
       if (k === 'home' || k === 'bank') continue;
+      // A shop nobody has moved into yet is not one that failed.
+      if (vacant(this.lot(b), b.lot)) continue;
       all[d]++;
       if (b.status === 'shut') {
         shut[d]++;

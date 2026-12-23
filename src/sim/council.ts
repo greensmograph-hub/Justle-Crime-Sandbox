@@ -30,7 +30,7 @@ function find(sim: Sim, district: number, used: Set<number>): number {
   let best = -1, least = Infinity;
   for (const l of city.lots) {
     // The first lot's warehouse has a number its own door does not know.
-    if (!l.id || l.mark || l.civic || l.slant || l.id === city.home || hotels.has(l.id) || sim.district(l.id) !== district) continue;
+    if (!l.id || l.grown || l.mark || l.civic || l.slant || l.id === city.home || hotels.has(l.id) || sim.district(l.id) !== district) continue;
     const p = lotPoint(l, 0), off = Math.sqrt(dist2(p.x, p.z, mid.x, mid.z)), plan = planOf(city, l.id);
     for (const u of plan.units.values()) {
       const kind = OFFICE.kinds[u.kind], score = off + (kind ?? 0) + Math.max(0, u.level) * OFFICE.stairs;

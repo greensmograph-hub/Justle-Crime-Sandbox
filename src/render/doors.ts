@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Box, Colliders } from '../game/physics';
-import { BAY_H, CURB, baysIn, entryU, streetShop, lotFrame, type City } from '../world/city';
+import { BAY_H, CURB, baysIn, entryU, streetShop, lotFrame, type City, type Lot } from '../world/city';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H, lockOn, type Lock, type Opening } from '../world/interior';
 import type { Glass } from './glass';
@@ -88,11 +88,13 @@ export class Doors {
     const shops = city.lots.filter(streetShop).length, bays = city.lots.flatMap(baysIn).length;
     this.solid = new Batch(solidLeaf(), mat, city.lots.length + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2); this.barn = new Batch(barnLeaf(), mat, bays * 2 + 1);
     this.group.add(this.barn.mesh, this.solid.mesh, this.glazed.mesh, glass.mesh);
-    for (const l of city.lots) {
+    for (const l of city.lots) this.build(l);
+  }
+  /** The doors a building always has on the street. */
+  build(l: Lot) {
       this.add(l.id, { u: entryU(l), v: 0.06, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: -1, key: STREET_KEY(l.id) }, CURB);
       for (const b of baysIn(l)) this.add(l.id, { u: b.u, v: 0.06, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key }, CURB);
       if (streetShop(l)) this.add(l.id, { u: shopDoor(l).u, v: 0.06, along: 'u', w: shopDoor(l).w, h: DOOR_H, type: 'shop', place: l.id, key: SHOP_KEY(l.id) }, CURB);
-    }
   }
   add(lot: number, o: Opening, y: number) {
     const l = this.city.lots[lot], f = lotFrame(l), h = o.w / 2, [a, b] = o.along === 'u' ? [f.at(o.u - h, o.v - 0.05), f.at(o.u + h, o.v + 0.05)] : [f.at(o.u - 0.05, o.v - h), f.at(o.u + 0.05, o.v + h)];
