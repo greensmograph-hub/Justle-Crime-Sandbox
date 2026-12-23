@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { looks, startWreck, wreckNote } from '../game/fronts';
 import { around, canPush, closeFront, dailyTake, errandOf, frontAt, grow, growTime, letOff, payersOf, promised, pullBack, refusalOf, sendCrew, settle, tillOf } from '../sim/fronts';
+import { isBackroom } from '../sim/risks';
 import { away } from '../sim/crew';
 import { crewAt, crewName, low } from '../sim/rivals';
 import { money, type Biz } from '../sim/sim';
@@ -20,6 +21,8 @@ function purse(g: Game, lot: number): Row[] {
   const rows: Row[] = [{ h: 'Envelopes', tone: 'cash', n: `${signed(dailyTake(g.sim, lot))} a day` }];
   if (n) rows.push({ label: n > 0 ? `Pick up ${money(n)}` : `Cover the ${money(-n)} they are short`, tone: n < 0 ? 'bad' : undefined, main: n > 0, note: n > 0 ? shops : 'Leave it too long and you lose the front', run: () => { const r = settle(g.sim, lot); if (r.ok) g.sfx('cash'); return r; } });
   else rows.push({ p: all ? `Nothing waiting. Envelopes come in at midnight ${shops}.` : 'Nothing waiting, and nobody nearby pays you yet.' });
+  const b = g.sim.bizAt(lot);
+  if (n > 0 && b && isBackroom(g.sim, b)) rows.push({ p: 'Envelopes left lying here overnight can be stolen. A camera or a guard makes that rarer, and money in a safe stays.' });
   return rows;
 }
 /** Growing a front, for the talk with its owner. */

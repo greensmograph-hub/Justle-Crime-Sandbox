@@ -9,6 +9,7 @@ import { onLot, lotOf } from '../world/city';
 import { levelAt, placeLevel } from '../world/interior';
 import { guardsAt } from './crooks';
 import { loseCash, onFloor, onRacks } from './cash';
+import { stealEnvelopes, tillOf } from './fronts';
 import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
 import { evidence } from './feds';
 import type { Feature } from './features';
@@ -110,14 +111,14 @@ const stashed = (sim: Sim, lot: number) => {
   return sim.state.crates.filter(c => c.item && c.item !== 'cash' && ITEMS[c.item].illegal && ITEMS[c.item].price > 0 && onLot(l, c.x, c.z) && levelAt(c.y) === n);
 };
 /** What burglars could carry off right now: anything that is not locked in a safe. */
-export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + onRacks(sim, b.lot) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
+export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + onRacks(sim, b.lot) + Math.max(0, tillOf(sim, b.lot)) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
 export const burglaryChance = (sim: Sim, lot: number) => RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * RISK.guard ** Math.min(2, guardsAt(sim, lot));
 export function breakInHome(sim: Sim, b: Biz) {
-  const cash = loseCash(sim, b.lot); let goods = 0, room = RISK.haul;
+  const envelopes = stealEnvelopes(sim, b.lot), cash = loseCash(sim, b.lot) + envelopes; let goods = 0, room = RISK.haul;
   for (const k of ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0).sort((x, y) => ITEMS[y].price - ITEMS[x].price)) { const n = Math.min(b.store[k], room); b.store[k] -= n; room -= n; goods += n; }
   for (const c of stashed(sim, b.lot)) { const n = Math.min(c.n, room); c.n -= n; room -= n; goods += n; }
   sim.state.crates = sim.state.crates.filter(c => !c.item || c.n > 0);
-  const took = [cash ? money(cash) : '', goods ? `${goods} items` : ''].filter(Boolean).join(' and ');
+  const took = [cash ? `${money(cash)}${envelopes ? ` (${money(envelopes)} of it in envelopes)` : ''}` : '', goods ? `${goods} items` : ''].filter(Boolean).join(' and ');
   if (took) sim.say(`Somebody broke into ${sim.lotName(b.lot)} and took ${took}. A camera, a safe or a guard would help.`, 'bad');
 }
 
