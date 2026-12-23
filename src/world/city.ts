@@ -35,7 +35,7 @@ export type Civic = 'police' | 'clinic';
 export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
-export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 } } as const;
+export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 }, cityhall: { half: 13, front: 8, back: 10, floors: 1, h: 11 } } as const;
 export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
 export interface Slant { a: number; b: number; c: number }
@@ -49,7 +49,7 @@ export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: 
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
-export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane';
+export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'cityhall';
 /** `y` is the height the landmark stands on. */
 export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
@@ -555,11 +555,31 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
   const gangs = [names.gang(), names.gang(), names.gang(), names.gang()];
   civicLobbies(lots, blocks, homeLot);
   moneyHouses(seed, size, lots, blocks, districts, corners, homeLot, banks);
+  cityHallSite(blocks, lots, landmarks, props, parked, billboards, nearestCorner);
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs, roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock, map, water, high, bridges,
     ringed: ring && (map === 'hills' || map === 'forks') };
 }
 
+/**
+ * City Hall stands on a square of its own: a park, or failing that a parking block, that nothing else has claimed, the
+ * nearest to the middle of town. It joins the lists after everything else and draws no random numbers, so every address
+ * stays what it was. A small city with no such block keeps its council where it used to meet.
+ */
+function cityHallSite(blocks: Block[], lots: Lot[], landmarks: Landmark[], props: Prop[], parked: Spot[], billboards: Billboard[], nearestCorner: (x: number, z: number) => number) {
+  const { half, front, back, floors } = MARKS.cityhall, off = (b: Block) => { const m = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 }; return m.x * m.x + m.z * m.z + (b.kind === 'lot' ? 1e7 : 0); };
+  const block = blocks.filter(b => (b.kind === 'park' || b.kind === 'lot') && !b.cut && !landmarks.some(m => m.block === b.id) && b.x1 - b.x0 >= half * 2 + 10 && b.z1 - b.z0 >= front + back + 16).sort((a, b) => off(a) - off(b))[0];
+  if (!block) return;
+  const x = (block.x0 + block.x1) / 2, z = (block.z0 + block.z1) / 2;
+  landmarks.push({ kind: 'cityhall', name: 'City Hall', x, z, y: CURB, block: block.id });
+  lots.push({ id: lots.length, block: block.id, x0: x - half, x1: x + half, z0: z - front, z1: z + back, face: 0, floors, style: 0, tint: 0.5, corner: nearestCorner(x, z), biz: null, name: 'City Hall', mark: 'cityhall' });
+  // The square in front is open: no fence round it, and nothing where the building and its steps are.
+  const inBlock = (p: { x: number; z: number }) => p.x > block.x0 && p.x < block.x1 && p.z > block.z0 && p.z < block.z1;
+  const clear = (p: { x: number; z: number }) => !(Math.abs(p.x - x) < half + 2 && p.z > z - front - 7 && p.z < z + back + 2);
+  props.splice(0, props.length, ...props.filter(p => clear(p) && !(p.kind === 'fence' && inBlock(p))));
+  parked.splice(0, parked.length, ...parked.filter(clear));
+  billboards.splice(0, billboards.length, ...billboards.filter(b => b.block !== block.id));
+}
 /** Puts Central Booking and a clinic in the lobbies of the two tall buildings nearest home. Older saves get them too, since a lobby holds nothing of anybody's. */
 function civicLobbies(lots: Lot[], blocks: Block[], home: Lot) {
   const hp = lotPoint(home, 0), far = (l: Lot) => { const p = lotPoint(l, 0); return dist2(p.x, p.z, hp.x, hp.z); };

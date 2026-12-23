@@ -13,7 +13,8 @@ import { generateCity, type City } from '../src/world/city';
 import { planOf } from '../src/world/interior';
 
 /** Fingerprints of five big cities, so that a change to the generator cannot move an existing saved game without being noticed. */
-const PRINTS = [2777472471, 3261968259, 960744012, 461415738, 3842729321], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
+// Taken again when City Hall got a square of its own: apart from that square, each city was checked to be the same as before.
+const PRINTS = [69778216, 1079246885, 1360151765, 1764782672, 699695308], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
 const start = (s: Partial<Start>): Start => ({ ...PLAIN, ...s }), copy = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
 const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '' })) });
 
