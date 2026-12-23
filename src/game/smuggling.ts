@@ -1,3 +1,4 @@
+import { SPECS } from './carPhysics';
 import { dist2, wrapAngle } from '../core/rng';
 import { SMUGGLING } from '../sim/data';
 import { loot, paidOff, rackName, racks, type Rack, type Shipment, type Source } from '../sim/smuggling';
@@ -19,7 +20,7 @@ export const armoryClock = (g: Game) => of(g).visit;
 /** The patrol is off for a smoke. */
 export function startVisit(g: Game) { of(g).visit = { left: SMUGGLING.armory.time, wait: SMUGGLING.armory.wait, up: false, lockers: racks(g.sim), empty: [], took: false }; }
 /** Goods in the player's hands and pockets, and in their car if they left it close by. */
-export function atHand(g: Game): Source { const c = g.lastCar, p = g.player; return { car: !!c && !g.driving && dist2(c.x, c.z, p.x, p.z) < 25 * 25 }; }
+export function atHand(g: Game): Source { const c = g.lastCar, p = g.player; return { car: !!c && !SPECS[c.kind].bike && !g.driving && dist2(c.x, c.z, p.x, p.z) < 25 * 25 }; }
 
 const upThere = (g: Game) => onPlatform(g.city, g.player);
 const officer = (g: Game, x: number, y: number, z: number, up: boolean, yaw: number) => { const a = g.crowd.make('cop', x, z, null); a.mode = 'stand'; a.yaw = yaw; if (up) a.y = a.floor = y; return a; };

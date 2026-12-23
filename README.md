@@ -443,6 +443,10 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Motorcycles
+
+`roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+
 ## Sound
 
 No sound files: everything is worked out from formulas while the game runs.

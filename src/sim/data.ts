@@ -361,8 +361,10 @@ export const CHOP_PAY: [number, number] = [230, 390];
 export const CAR_TRUST = 22;
 /** How much of the price a totaled car loses, and what is left of it when people saw it being taken. */
 export const CAR_DAMAGE_CUT = 0.7, SEEN_CUT = 0.6;
-export interface CarSale { damage?: number; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }
-export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1);
+export interface CarSale { damage?: number; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }
+export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1) * (car.bike ? BIKE_CUT : 1);
+/** A motorcycle is worth less in parts than a car. */
+export const BIKE_CUT = 0.6;
 export const TRUCE = 800;
 /** Chop shops pay better than garages. */
 export const CHOP_SHOP_BONUS = 1.25;

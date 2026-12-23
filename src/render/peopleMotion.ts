@@ -18,7 +18,7 @@ export interface Doing { clip: Clip; t: number; once?: boolean }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
-  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number;
 }
 const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4), T = new Float32Array(4);
 
@@ -156,11 +156,13 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   const legs = J[HIPS * 3 + 1] / 0.884, seatY = p.seat / tall + 0.105;
   if (p.sit > 0.01) {
     const w = p.sit, knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = p.busy > 0 && p.busy < 1 ? w * p.busy : w, loose = Math.min(0.2, Math.max(0, J[LEGR + 1] - 0.07) * 2.6), reach = p.busy === 1 ? 0.02 : -0.42 + loose; // hands lie on top of the cloth
+    const rides = !!p.astride;
+    if (rides) for (let b = 0; b < BONES; b++) { let q = b; while (q > CHEST) q = PARENT[q]; if (q !== CHEST) continue; mul(D, 0, turn(1, 0, 0, b === NECK || b === HEADB ? -0.12 : -0.32), 0, G, b * 4); G.set(D.subarray(0, 4), b * 4); }
     for (const [thigh, shin, foot, toe, arm, fore, hand, fing, s] of [[THIGHL, SHINL, FOOTL, TOEL, ARML, FOREL, HANDL, FINGL, -1], [THIGHR, SHINR, FOOTR, TOER, ARMR, FORER, HANDR, FINGR, 1]] as const) {
-      point_(thigh, J, shin, s * (0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
+      point_(thigh, J, shin, s * (rides ? 0.34 : 0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, rides ? 0.12 : s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
       for (const b of [foot, toe]) { D.fill(0); D[3] = 1; blend(b, w); }
       const a = s > 0 ? hands * (1 - p.phone) : hands; if (a < 0.01) continue;
-      point_(arm, J, fore, s * 0.16, -1, p.busy === 1 ? -0.42 : -0.3, a); point_(fore, J, hand, s * -0.28, reach, -1, a);
+      point_(arm, J, fore, s * 0.16, -1, rides ? -0.85 : p.busy === 1 ? -0.42 : -0.3, a); point_(fore, J, hand, s * (rides ? -0.02 : -0.28), rides ? -0.25 : reach, -1, a);
       mul(D, 0, G, fore * 4, L, hand * 4); norm(D, 0); D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, a); mul(G, fing * 4, G, hand * 4, L, fing * 4);
     }
   }

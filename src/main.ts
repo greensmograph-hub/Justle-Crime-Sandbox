@@ -27,6 +27,7 @@ import { planOf } from './world/interior';
 import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
+import { riders } from './render/riders';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
 import { ArtView } from './render/art';
@@ -169,6 +170,7 @@ class Session {
       a.indoors = !!a.nest || a.floor !== null || (a.kind === 'clerk' && !a.kept) || (!!a.visit && !!this.interiors.at(a.x, a.z));
     }
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
+    riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies);
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.crates.update(s.crates, this.people.carried); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt);

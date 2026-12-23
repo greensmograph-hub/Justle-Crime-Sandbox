@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Motorcycles. Three of them, a street bike, a sport bike and a steam bike, stand at kerbs and ride in traffic. Steal one with no door to force, or drag the rider off.
+- You can see yourself riding. A bike leans into bends, and a hard crash throws you off it. Parked bikes rest on their stands.
+- Garages sell motorcycles too. Each comes in three paint colors, and chop shops pay less for one than for a car. A bike has no trunk, so your loaded car stays yours while you ride.
+- Test tour: "Motorcycles".
+
 ## 0.67.0
 
 - Art galleries. One or two shops in every city are galleries now, in old saves too. Buy one like any other business and use it to launder money: pay cash for paintings, hang them, and offer them to collectors who pay clean money into your bank, less 15%.

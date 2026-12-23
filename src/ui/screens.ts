@@ -1,3 +1,4 @@
+import { SPECS } from '../game/carPhysics';
 import { takeoutRows } from './needs';
 import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
 import { cutChain } from '../game/locks';
@@ -123,7 +124,7 @@ export class Screens {
     }
     if (k === 'garage' || k === 'chop') {
       const lift = sim.freeLift(b), c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !c.bought && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18, wanted = this.g.wanted;
-      const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
+      const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted, bike: !!c && SPECS[c.kind].bike }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
       const mid = ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (k === 'chop' ? CHOP_SHOP_BONUS : 1), burning = !!c?.harm.fire;
       if (!mine && isStraight(sim, b)) rows.push({ p: 'They only fix cars with papers.' });
       else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : !lift && !sim.takesCars(b) ? `A stolen car takes ${CAR_TRUST} trust here` : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !(lift || sim.takesCars(b)), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });

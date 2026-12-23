@@ -25,6 +25,9 @@ const LANE = 2, PUFFS = 110, TIRES = 12, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
 const DRIVEN = MIX.filter(k => k !== 'wreck');
+/** Motorcycles take the place of a car here and there, street bikes most often. */
+const BIKES: CarKind[] = ['roadster', 'sportbike', 'roadster', 'steambike'];
+const bikeFor = (n: number) => BIKES[Math.abs(n) % BIKES.length];
 /** Longer than this a car needs a free space beside it to park. */
 const LONG = 5.1;
 
@@ -35,6 +38,7 @@ export class Traffic {
   constructor(private g: Game) {
     g.city.parked.forEach((s, i) => {
       let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
+      if ((i * 7 + g.city.seed) % 13 === 4) kind = bikeFor(i + g.city.seed);
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
     for (let i = this.drivers(); i > 0; i--) this.join(i);
@@ -45,7 +49,7 @@ export class Traffic {
   private drivers() { const { roadX, roadZ } = this.g.city; return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
   /** Puts another car on a random stretch of road, at least this far from the player. */
   private join(i: number, clear = 0) {
-    const { g } = this, [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
+    const { g } = this, [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
     Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
     this.choose(c);
     const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
@@ -212,7 +216,7 @@ export class Traffic {
         }
       }
     }
-    for (const [e, h] of others) if (h.hit > 3.5 && e.dent <= 0) this.knock(e, h.hit, h.o, h.nx, h.nz);
+    for (const [e, h] of others) if (h.hit > 3.5 && e.dent <= 0) { this.knock(e, h.hit, h.o, h.nx, h.nz); if (SPECS[e.kind].bike) this.topple(e); }
     if (hit > 3.5 && c.dent <= 0) {
       g.sfx('crash', clamp(hit / 13, 0.25, 1)); const was = c.damage; this.knock(c, hit, at.o, at.nx, at.nz);
       if (was < FIRE.from && c.damage >= FIRE.from) g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
@@ -220,18 +224,28 @@ export class Traffic {
       for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
       if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
       joltCargo(g, c, hit);
-      if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
+      if (s.bike) { if (hit > 8 && g.driving === c) this.thrown(c, hit); }
+      else if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.second) * dt) this.ignite(c);
     this.trail(c, dt); this.runOver(c);
   }
+  /** A motorcycle goes over. Whoever was riding it in traffic picks themself up and runs. */
+  private topple(c: Car) {
+    if (c.down) return;
+    if (c.mode === 'traffic') { const a = this.g.crowd.make('civ', c.x + Math.cos(c.yaw) * -1.3, c.z + Math.sin(c.yaw) * 1.3, null); a.mode = 'flee'; a.hold = 10; c.mode = 'parked'; c.knocked = true; }
+    c.down = true;
+  }
+  /** A hard crash on a motorcycle puts the player on the road. */
+  private thrown(c: Car, hit: number) { leaveCar(this.g); c.down = true; this.g.hooks.toast('You came off the bike', 'bad'); this.g.hurtPlayer(Math.round((hit - 6) * 2.5)); }
   /** One hard knock, `o` metres ahead of the middle, from a surface facing (nx, nz): dents, glass and tires. */
   knock(c: Car, hit: number, o: number, nx: number, nz: number) {
     const g = this.g, s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), x = clamp(-(nx * cs - nz * sn), -1, 1), z = clamp((-o - ((nx * sn + nz * cs) * s.wide) / 2) / (s.len / 2), -1, 1), near = dist2(c.x, c.z, g.player.x, g.player.z);
-    c.dent = 0.35; c.damage = Math.min(1, c.damage + ((hit - 3.5) * 0.013) / s.mass);
+    c.dent = 0.35; c.damage = Math.min(1, c.damage + ((hit - 3.5) * 0.013) / Math.max(0.8, s.mass));
     // Drivers who keep to their lane, and the crew, always have four tires.
-    const broke = batter(c.harm, s, c.damage, hit, x, z, c.mode === 'player' || c.mode === 'parked');
-    if (broke.glass.length && near < 900) {
+    const broke = batter(c.harm, s, c.damage, hit, x, z, !s.bike && (c.mode === 'player' || c.mode === 'parked'));
+    if (s.bike) c.harm.glass.fill(0);
+    if (!s.bike && broke.glass.length && near < 900) {
       g.sfx('glass', 1, { x: c.x, z: c.z }); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
       for (let i = 0; i < 10; i++) this.bit('glass', w.x, w.y, w.z, 2.4, 1);
     }
@@ -240,7 +254,7 @@ export class Traffic {
   /** A bullet into a car. `lx` is metres right of its middle and `lz` metres behind it. */
   shoot(c: Car, bite: number, lx: number, lz: number, at: { pane?: number; low?: boolean }) {
     const s = SPECS[c.kind], was = c.damage, x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
-    const hit = shot(c.harm, s, was, bite / s.mass, x, z, at, c.kind !== 'wreck' && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
+    const hit = shot(c.harm, s, was, bite / Math.max(0.8, s.mass), x, z, at, c.kind !== 'wreck' && !s.bike && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
     if (hit.glass >= 0) { this.g.sfx('glass', 0.7, { x: c.x, z: c.z }); const w = this.spot(c, lx, s.tall * 0.75, lz); for (let i = 0; i < 5; i++) this.bit('glass', w.x, w.y, w.z, 2, 0.8); }
     if (hit.tire >= 0) this.shed(c, hit.tire);
     if (!c.stolen && c.mode === 'parked' && c.alarm <= 0) c.alarm = 9;
@@ -310,7 +324,7 @@ export class Traffic {
   wisp(x: number, y: number, z: number) { this.puff(x, y, z, false, 1.6); const q = this.puffs[this.puffs.length - 1]; q.size = 0.3; q.vx *= 0.15; q.vz *= 0.15; q.vy *= 0.6; }
   /** Tyre smoke, black lines on the road, and steam from a wrecked engine. */
   private trail(c: Car, dt: number) {
-    const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), half = s.wide / 2 - 0.15; this.puffAt -= dt;
+    const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), half = s.bike ? 0 : s.wide / 2 - 0.15; this.puffAt -= dt;
     if (c.skid > 0.3) for (const side of [0, 1]) {
       const k = side ? half : -half, x = c.x - fx * s.back - fz * k, z = c.z - fz * s.back + fx * k, last = this.lastMark[side];
       if (this.puffAt <= 0 && c.skid > 0.45) this.puff(x, 0.2, z, false, 0.9);
