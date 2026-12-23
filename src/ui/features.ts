@@ -21,6 +21,7 @@ import { clubsScreen } from './clubs';
 import { routesScreen } from './routes';
 import { smugglingScreen } from './smuggling';
 import { hallScreen } from './hall';
+import { tiedScreen } from './tied';
 import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
@@ -52,7 +53,7 @@ export interface Screen {
 export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, crewScreen,
-  frontsScreen,
+  tiedScreen, frontsScreen,
   rivalsScreen,
   clubsScreen,
   routesScreen,

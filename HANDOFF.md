@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0), corner crews (0.42.0) and the longshoremen's hall (0.43.0) are done. The exclusive deals are left. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0), corner crews (0.42.0), the longshoremen's hall (0.43.0) and exclusive deals (0.44.0) are done. Nothing is left on this list.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -55,15 +55,9 @@ See "What corner crews do for money" in the README, and `src/sim/rough.ts`.
 
 See "Smuggling" in the README, `src/sim/hall.ts` and `src/game/hall.ts`. The smuggling contacts are indoors now: `landingOf(...).contact` is only where drivers stop.
 
-### 7. Exclusive shop deals
+### 7. Exclusive shop deals (done in 0.44.0)
 
-What the guide says:
-
-- You ask a business for an exclusive deal and they accept or not. It runs out after a while and you can ask again.
-- A friendly crew member gets it cheaper, so it costs something.
-- It calls such a shop a tied house. A luxury hotel as a tied house is a legacy goal, and nine at once is an achievement.
-
-The guide does not say what the deal gets you. **(suggested)** The shop buys your goods only from you, and gangs can't sell there while it lasts. The two hotels already have standing orders (`src/sim/hotels.ts`).
+See "Exclusive deals" in the README and `src/sim/tied.ts`.
 
 ## Changed lately
 
