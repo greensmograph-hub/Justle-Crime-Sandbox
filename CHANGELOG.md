@@ -4,8 +4,6 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-- The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
-- Test tour: new check "Police step in when you are attacked".
 - A livelier city, in new games only. Saves you already have keep the city they were made with.
 - Suburbs: a new kind of district, with houses, porches, pitched roofs, lawns, hedges and yards.
 - Every kind of district has its own architecture: gables and shutters in the old town, bay windows on row houses, balconies and murals on the projects, saw-tooth roofs and stacks on factories, fins and lit canopies downtown.
@@ -19,6 +17,23 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Fixed: drivers on a route paced back and forth outside a shop that was closed for the hour. They now go to its door and back.
 - Fixed: now and then the table at a sit-down was set right inside the door, so you couldn't get to your chair.
 - Test tour: a new group of checks, "New 9: a livelier city".
+
+## 0.54.0
+
+- Corner crews have a pool hall. They stand on their corner from 8 AM to 6 PM and spend the evening at the hall until 2 AM, with pool tables, a bar and a jukebox.
+- Hustle crews: three small crews that work on screens and benches, not corners. Send one to run a hustle online, lose a paper trail, dig up a gang or run off a batch of copied goods. Like corner crews they fail often, do better with what you lend them (burner phones, phone parts, blank discs, a car), and can join you or leave town.
+- They sit in a gaming den from noon to 4 AM. You find them on the local board (the new Board program on your computer, or the phone's Online page), or by walking into the den. Nobody on the street will tell you about them.
+- Both rooms are marked from the Rivals tab once you know somebody who goes there. Saves from before get them.
+- Test tour: new checks "The pool hall", "The gaming den and hustle crews" and "The local board".
+
+## 0.53.0
+
+- Gangs come to you too. If you have a guard at a place, a manager or a captain, a gang that wants to talk tells them, and they tell you. Before you answer you can have it looked into, send money ahead, or take that person with you, or turn it down.
+- An angry gang may mean to jump you at the table. Going alone into that is a fight.
+- Test tour: new check "A gang asks for you".
+
+- The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
+- Test tour: new check "Police step in when you are attacked".
 
 ## 0.52.0
 

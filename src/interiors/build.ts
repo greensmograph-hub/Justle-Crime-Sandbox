@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
-import { DOOR_H, levelY, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
+import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
 import { Kit, type PersonSpot, type Skin } from './kit';
 import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
@@ -13,8 +13,9 @@ import { shopFixtures, shopLook } from './rooms/shopfront';
 import { SHOPS, SHOP_SKINS } from './rooms/shops';
 import { HALLS, HALL_SKINS } from './rooms/halls';
 import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
+import { HANGOUTS, HANGOUT_SKINS } from './rooms/hangouts';
 
-const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS };
+const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS };
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
@@ -38,7 +39,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
     // A council member's office is furnished as one, whatever the room was built as.
-    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', look = office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
+    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
     // Halls reach up through the floor above, and have its windows too.
     const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];

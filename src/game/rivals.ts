@@ -5,6 +5,7 @@ import { dexterity } from '../sim/needs';
 import { dig, fileOf, working } from '../sim/nemesis';
 import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
 import { laidUp } from '../sim/rough';
+import { hallOf } from '../sim/hangouts';
 import { JOBS, within } from '../sim/schedule';
 import type { Crate } from '../sim/sim';
 import { LockPick } from '../ui/lockpick';
@@ -35,8 +36,10 @@ const away = (g: Game, lot: number) => { const q = lotPoint(g.city.lots[lotOf(lo
 /** A crew's leader and a friend, in front of the shop on their corner. */
 function corners(g: Game) {
   for (const c of g.sim.state.x.rivals.crews) {
-    const key = `crew${c.corner}`, d = away(g, c.lot), there = kept(g, key).filter(a => a.mode !== 'down'); if (c.state !== 'here' || laidUp(g.sim, c) || d > FAR || (!within(g.sim.state.hour, JOBS.corner) && there.every(a => unseen(g, a)))) { if (there.length && !there.some(a => a.mode === 'fight' && d < FAR)) dismiss(g, key); continue; }
-    if (d > NEAR || kept(g, key).length || !within(g.sim.state.hour, JOBS.corner)) continue;
+    const key = `crew${c.corner}`, d = away(g, c.lot), there = kept(g, key).filter(a => a.mode !== 'down'), hours = hallOf(g.sim) < 0 ? JOBS.corner : JOBS.street;
+    // Hustle crews are never on the pavement, and at night the others are at the pool hall, see hangouts.ts.
+    if (c.hustle) continue; if (c.state !== 'here' || laidUp(g.sim, c) || d > FAR || (!within(g.sim.state.hour, hours) && there.every(a => unseen(g, a)))) { if (there.length && !there.some(a => a.mode === 'fight' && d < FAR)) dismiss(g, key); continue; }
+    if (d > NEAR || kept(g, key).length || !within(g.sim.state.hour, hours)) continue;
     g.crowd.name(outside(g, c.lot, 3.4, 0, key), c.boss, c.taste === 'fists' ? 'bat' : 'blade', false); outside(g, c.lot, 4.6, 0, key, 2.1).yaw += 1.2;
   }
 }
