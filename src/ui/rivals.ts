@@ -10,7 +10,7 @@ import type { Row, View } from './panel';
 import { sideTone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
-const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.lotName(lot) }; };
+const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; };
 /** In a word, how a gang stands with the player. */
 export function stance(sim: Sim, o: Outfit) {
   const h = sim.state.hostility[o.gang]; if (o.gone) return o.looted ? 'finished' : 'nobody left'; if (o.war) return 'at war with you';

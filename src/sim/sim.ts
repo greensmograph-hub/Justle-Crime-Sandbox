@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
+import { addressOf } from '../world/address';
 import { settleOld } from './layout';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
@@ -287,9 +288,11 @@ export class Sim {
   kind(b: Biz) { return b.lot > 999 ? 'home' : this.lot(b).biz ?? 'home'; }
   bizAt(lot: number) { return this.bizByLot.get(lot); }
   lotName(id: number) {
-    const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = this.city.corners[l.corner].name;
-    return u ? `${UNITS[u.kind].label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || `the building at ${at}`;
+    const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
+    return u ? `${UNITS[u.kind].label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
   }
+  /** What the building is called and where it is, for anything that sends you there. */
+  directions(id: number) { const name = this.lotName(id), at = addressOf(this.city, lotOf(id)).text; return name.includes(at) ? name : `${name}, ${at}`; }
   name(p: Person) { return `${p.first} ${p.last}`; }
   home() { return this.bizByLot.get(this.city.home)!; }
   owned() { return this.state.biz.filter(b => b.faction === 0); }
@@ -741,8 +744,8 @@ export class Sim {
     return ok(this.jobText(j));
   }
   jobText(j: Job) {
-    const g = this.state.people[j.giver], at = this.lotName(j.target);
-    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect what ${at} owes ${g.first}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
+    const g = this.state.people[j.giver], at = this.directions(j.target), name = this.lotName(j.target), where = addressOf(this.city, lotOf(j.target)).text;
+    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect what ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
   }
   /** Load what you're holding into the car you last drove. */
   toTrunk(): Result {

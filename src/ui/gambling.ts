@@ -84,7 +84,7 @@ export function openHouse(g: Game, panel: Panel, lot: number) {
   });
 }
 const about = (g: Game, p: Person): Row[] => { const r = debtorOf(g.sim, p); return r ? debtRows(g, r) : []; };
-const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.lotName(lot) }; return 'Marked on your map.'; };
+const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; return 'Marked on your map.'; };
 
 /** Gambling houses on the phone, and debts in conversation. */
 export const gamblingScreen: Screen = {
