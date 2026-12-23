@@ -9,7 +9,8 @@ const R = 0.35, CELL = 0.1;
 
 /** Doors on a floor that somebody coming off the stairs, or in from the street where there are none, could not walk to, because something solid is in the way. */
 function cutOff(level: Level, solids: Solid[]): Opening[] {
-  const u1 = Math.max(...level.rooms.map(r => r.u1)) + 0.5, v1 = Math.max(...level.rooms.map(r => r.v1)) + 0.5, W = Math.ceil(u1 / CELL), D = Math.ceil(v1 / CELL), shut = new Uint8Array(W * D);
+  // Far enough past the back wall to stand outside a back door.
+  const u1 = Math.max(...level.rooms.map(r => r.u1)) + 0.5, v1 = Math.max(...level.rooms.map(r => r.v1)) + 1, W = Math.ceil(u1 / CELL), D = Math.ceil(v1 / CELL), shut = new Uint8Array(W * D);
   for (const s of solids) {
     if (s.y1 <= level.y + STEP || s.y0 >= level.y + 1.7) continue;
     for (let j = Math.max(0, Math.floor((s.v0 - R) / CELL)); j <= Math.min(D - 1, Math.ceil((s.v1 + R) / CELL)); j++) for (let i = Math.max(0, Math.floor((s.u0 - R) / CELL)); i <= Math.min(W - 1, Math.ceil((s.u1 + R) / CELL)); i++) {

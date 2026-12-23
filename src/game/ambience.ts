@@ -11,6 +11,7 @@ import type { Game } from './game';
 import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
 import { surfaceAt } from './move';
+import { steamSounds } from './steam';
 
 /**
  * What there is to hear in the city at any moment. Everything that sounds is a point with a loudness. The loudest few
@@ -70,7 +71,7 @@ export class Ambience {
   update(dt: number, ear: Point, fx: number, fz: number, night: number): Part {
     const { ears, g } = this; this.clock += dt; ears.place(ear, fx, fz, dt); this.steps(); this.bells(dt); this.drops(dt);
     if ((this.fast -= dt) > 0) return this.out; this.fast = 0.05;
-    if ((this.slow -= 0.05) <= 0) { this.slow = 0.25; this.still = []; this.city(night); this.rooms(); machineHums(g, ears, this.still); lifeSounds(g, ears, this.still); }
+    if ((this.slow -= 0.05) <= 0) { this.slow = 0.25; this.still = []; this.city(night); this.rooms(); machineHums(g, ears, this.still); lifeSounds(g, ears, this.still); steamSounds(g.city, ears, this.still); }
     const list = [...this.still]; this.traffic(list); this.train(list); this.stats.points = list.length;
     this.out = { sources: this.loudest(list), air: this.air(night), outside: ears.outside, space: ears.space, yaw: Math.atan2(-fx, -fz) }; return this.out;
   }
