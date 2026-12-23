@@ -1,5 +1,6 @@
 import type { City, Landmark } from '../world/city';
 import { BRANDS, brandOf } from '../world/brands';
+import { brandingOf } from '../world/branding';
 import type { Colliders } from '../game/physics';
 import { polyWalls, ring, type CityBuilder } from './cityKit';
 import { emblem } from './flavor';
@@ -111,7 +112,7 @@ export function sight(m: CityBuilder, l: Landmark, city: City, walls: Colliders)
       { const g = a.at(W + 3.4, 0, -D + 0.4, Math.PI); g.block(-0.35, 0, -0.25, 0.35, 1.4, 0.25, a.flat(0xd83828), undefined, 0.03); g.face(-0.25, 0.95, 0.25, 1.25, 0.26, g.flat(0xf0f0e8)); letters(g, 'AIR', 0, 1.02, 0.265, 0.16, g.flat(0x202020)); g.lathe(0, 0.3, [[0.24, 0.5], [0.28, 0.56], [0.24, 0.62]], dark, 10); solid(W + 3, -D + 0.1, W + 3.8, -D + 0.7, 0, 1.4); } break;
     }
     case 'strip': {
-      const post = a.tex('steel', 0x9a9c98, 1.6); for (const u of [-1.2, 1.2]) a.box(u - 0.14, 0, -0.14, u + 0.14, 7.4, 0.14, post); solid(-1.4, -0.25, 1.4, 0.25, 0, 7.4); a.box(-1.7, 5.7, -0.3, 1.7, 7.4, 0.3, a.flat(0xc83a2a)); const row = city.lots.filter(o => o.block === l.block && o.face === 0 && o.biz && o.floors === 1); for (const g of [a, f]) { letters(g, 'PLAZA', 0, 6.2, 0.32, 0.75, lit(0xfff0c8)); row.slice(0, 5).forEach((o, i) => { const b = brandOf(o), h = 5.05 - i * 0.72; g.box(-1.5, h, 0.05, 1.5, h + 0.62, 0.2, g.flat(b?.board ?? [0x2a4a78, 0x3a6a4a, 0x7a2a5a, 0xc87820, 0x3a3a48][i], 0.95)); letters(g, (b?.name ?? o.biz!).split(' ')[0].slice(0, 9), 0, h + 0.16, 0.21, 0.32, lit(b?.ink ?? 0xf4ecd8)); }); } a.block(-2.2, 0, -0.8, 2.2, 0.5, 0.8, a.tex('brick', 0xb07860, 2), a.tex('leaves', 0xc0e0a0, 0.7), 0.03); solid(-2.2, -0.8, 2.2, 0.8, 0, 0.5); break;
+      const post = a.tex('steel', 0x9a9c98, 1.6); for (const u of [-1.2, 1.2]) a.box(u - 0.14, 0, -0.14, u + 0.14, 7.4, 0.14, post); solid(-1.4, -0.25, 1.4, 0.25, 0, 7.4); a.box(-1.7, 5.7, -0.3, 1.7, 7.4, 0.3, a.flat(0xc83a2a)); const row = city.lots.filter(o => o.block === l.block && o.face === 0 && o.biz && o.floors === 1); for (const g of [a, f]) { letters(g, 'PLAZA', 0, 6.2, 0.32, 0.75, lit(0xfff0c8)); row.slice(0, 5).forEach((o, i) => { const b = brandingOf(city, o), h = 5.05 - i * 0.72; g.box(-1.5, h, 0.05, 1.5, h + 0.62, 0.2, g.flat(b.board, 0.95)); letters(g, (b.main.split(' ').find(t => t.length < 9 && t.toLowerCase() !== 'the') ?? b.word).replace(/[^\w ]/g, ''), 0, h + 0.16, 0.21, 0.32, lit(b.ink)); }); } a.block(-2.2, 0, -0.8, 2.2, 0.5, 0.8, a.tex('brick', 0xb07860, 2), a.tex('leaves', 0xc0e0a0, 0.7), 0.03); solid(-2.2, -0.8, 2.2, 0.8, 0, 0.5); break;
     }
     case 'garage': {
       const con = a.tex('panel', 0xb8b4aa, 4), floor = a.tex('sidewalk', 0x9a9894, 4), line = a.flat(0xe8e4d0), yel = a.flat(0xe0b020), S = 4.4, H = 3.1, T = 0.3, back = D - S, R0 = -W + 4.2, R1 = W - 4.2, rng = (i: number) => ((city.seed ^ (i * 2654435761)) >>> 0) % 100;

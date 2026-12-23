@@ -2,6 +2,7 @@ import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
+import { nameShops } from '../world/shopnames';
 import { addressOf } from '../world/address';
 import { settleOld } from './layout';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
@@ -37,10 +38,8 @@ import { batchDone, batchStarted, betterBy, bookPace, hiddenGoods, inWork, isDep
 import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
-import {
-  BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
-  TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier,
-} from './data';
+import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
+  TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 export type Faction = 0 | Gang; // 0 is the player
@@ -134,13 +133,13 @@ export class Sim {
     const { city: type, from, past, ...options } = chosen, start: Start = { ...PLAIN, ...(type && { city: type }), ...(from && { from }), ...(past && { past }) };
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
-      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true);
+      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true;
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced); settleOld(this.city, seedOrState);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced); if (this.options.branded) nameShops(this.city); settleOld(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -300,7 +299,7 @@ export class Sim {
   bizAt(lot: number) { return this.bizByLot.get(lot); }
   lotName(id: number) {
     const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
-    return u ? `${UNITS[u.kind].label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
+    return u ? `${specOf(u).label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
   }
   /** What the building is called and where it is, for anything that sends you there. */
   directions(id: number) { const name = this.lotName(id), at = addressOf(this.city, lotOf(id)).text; return name.includes(at) ? name : `${name}, ${at}`; }
@@ -732,7 +731,7 @@ export class Sim {
     return ok(`${FURN[furn].name} is on its way to ${this.lotName(lot)}.`);
   }
   /** Warehouses are priced by their floor space, since they come in every size. */
-  unitCost(lot: number) { const { kind } = unitOf(this.city, lot)!, size = kind === 'warehouse' ? Math.min(2, Math.max(0.45, this.space(lot) / 110)) : 1; return Math.round(Math.round((UNITS[kind].cost * size) / 50) * 50 * this.bend('property', undefined, lot)); }
+  unitCost(lot: number) { const u = unitOf(this.city, lot)!, { kind } = u, size = kind === 'warehouse' ? Math.min(2, Math.max(0.45, this.space(lot) / 110)) : 1; return Math.round(Math.round((specOf(u).cost * size) / 50) * 50 * this.bend('property', undefined, lot)); }
   /** Floor space of a place, in square metres. */
   space(lot: number) { return Math.round(roomsOf(this.city, lot).reduce((n, r) => n + (r.u1 - r.u0) * (r.v1 - r.v0), 0)); }
   /** Any unit in any building can become another place to fill. Clean money only. */
