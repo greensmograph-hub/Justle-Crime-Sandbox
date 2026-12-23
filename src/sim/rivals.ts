@@ -14,6 +14,7 @@ import { roomAt } from './hall';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
 import { chill } from './chain';
+import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
 import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
@@ -355,7 +356,8 @@ function mood(sim: Sim, o: Outfit) {
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
-  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
+  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; // With somebody of the player's to walk up to, the word comes through them instead, see outreach.ts.
+    if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
   const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
