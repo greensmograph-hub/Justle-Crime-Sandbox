@@ -4,6 +4,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
+- Brick is now cut into chips only at the cutting table. V and the storage rack no longer break it by hand.
+- Test tour: a new check, "The cutting table", and "Brick chips for small deals" is now about selling them.
+
 ## 0.59.0
 
 - People look far more varied: new faces, builds, heights, skin tones, 28 hairstyles, nine kinds of beard, freckles, scars, tattoos, makeup and dyed hair. Everybody is still a grown adult.
