@@ -41,7 +41,7 @@ const WORN: Record<DistrictKind, [number, number]> = { downtown: [0, 0.3], subur
 /** The word on a sign that sticks out over the pavement. */
 export const WORD: Partial<Record<BizKind, string>> = {
   corner: 'DELI', garden: 'SEEDS', print: 'COPIES', bar: 'BAR', diner: 'EAT', laundry: 'WASH', pawn: 'PAWN', garage: 'AUTO', barber: 'CUTS', phones: 'PHONES', video: 'VIDEO', streetwear: 'WEAR', jewelry: 'GOLD', chop: 'PARTS', bank: 'BANK', checks: 'CASH',
-  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', render: 'FX', clicks: 'WEB', miner: 'DATA',
+  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', gallery: 'ART', render: 'FX', clicks: 'WEB', miner: 'DATA',
 };
 const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glass: string[] }>> = {
   corner: { slogans: ['Open when they aren\'t', 'You forgot the milk', 'Everything but the change', 'We know your sandwich'], awning: ['COLD DRINKS · SNACKS · PHONE CARDS', 'SANDWICHES · COFFEE · MILK', 'GROCERIES · ICE · NEWSPAPERS'], glass: ['HOT COFFEE', 'COLD SODA', 'SANDWICHES', 'PHONE CARDS'] },
@@ -67,6 +67,7 @@ const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glas
   tattoo: { slogans: ['Think it over first', 'It only hurts today', 'Mom will get used to it', 'Spelling checked twice'], awning: ['CUSTOM WORK · COVER-UPS'], glass: ['WALK-INS', 'COVER-UPS', 'OVER 18 ONLY'] },
   records: { slogans: ['Louder in here', 'Flip through it', 'You had to be there', 'We heard them first'], awning: ['NEW · USED · RARE'], glass: ['WE BUY LPs', 'TAPES', 'IMPORTS'] },
   arcade: { slogans: ['One more game', 'Bring quarters', 'Beat the machine', 'Loud on purpose'], awning: ['GAMES · PRIZES · SODA'], glass: ['4 PLAYS 1.00', 'PINBALL', 'PRIZES'] },
+  gallery: { slogans: ['Look closer', 'Somebody will love it', 'Art holds its value', 'No touching'], awning: ['PAINTINGS · PRINTS · OPENINGS'], glass: ['BY APPT.', 'NEW WORK', 'OPENINGS'] },
   bank: { slogans: ['Slow and steady', 'Your money sleeps here', 'Behind every door, a thicker door'], awning: [], glass: [] },
   checks: { slogans: ['Paid is paid', 'Money before Monday', 'We cash what they won\'t'], awning: ['CHECKS CASHED · BILLS PAID'], glass: ['CHECKS CASHED', 'BILLS PAID', 'MONEY ORDERS'] },
 };
@@ -79,7 +80,7 @@ const CHAIN: Record<BrandId, string> = {
 const CHAIN_LOGO: Partial<Record<BrandId, Logo>> = { gulch: 'drop', comet: 'star', pronto: 'gas' };
 const TYPES: [Lettering, number][] = [['block', 4], ['narrow', 4], ['serif', 3], ['slab', 3], ['script', 2], ['round', 2]];
 /** Words that say what a place does. A name that ends in one has it set small. */
-const TRADES = ['Garden Supply', 'Hydro & Seed', 'Print & Copy', 'Paper Co', 'Phones & Pagers', 'Net Cafe', 'Video Rental', 'Video & Games', 'Wash & Fold', 'Cash & Gold', 'Body Shop', 'Tire & Brake', 'Savings Bank', 'Check Cashing', 'Money Express', 'Cash Advance', 'Gold & Ice', 'Auto Salvage', 'Used Parts', 'Data Works', 'Hash House', 'Web Marketing', 'Traffic Co', 'Render House', 'Digital FX', 'Wine & Spirits', 'Bottle Shop', 'Iron House', 'Boxing Club', 'Ink & Steel', 'Fun Palace', 'Mini Mart', 'Food Mart', 'Print House',
+const TRADES = ['Gallery', 'Garden Supply', 'Hydro & Seed', 'Print & Copy', 'Paper Co', 'Phones & Pagers', 'Net Cafe', 'Video Rental', 'Video & Games', 'Wash & Fold', 'Cash & Gold', 'Body Shop', 'Tire & Brake', 'Savings Bank', 'Check Cashing', 'Money Express', 'Cash Advance', 'Gold & Ice', 'Auto Salvage', 'Used Parts', 'Data Works', 'Hash House', 'Web Marketing', 'Traffic Co', 'Render House', 'Digital FX', 'Wine & Spirits', 'Bottle Shop', 'Iron House', 'Boxing Club', 'Ink & Steel', 'Fun Palace', 'Mini Mart', 'Food Mart', 'Print House',
   'Deli', 'Grocery', 'Electronics', 'Phones', 'Pagers', 'Tavern', 'Lounge', 'Diner', 'Grill', 'Kitchen', 'Luncheonette', 'Laundromat', 'Pawn', 'Auto', 'Garage', 'Barbers', 'Cuts', 'Threads', 'Outfitters', 'Jewelers', 'Salvage', 'Marketing', 'Hosting', 'Liquors', 'Gym', 'Tattoo', 'Records', 'Vinyl', 'Arcade', 'Coffee', 'Pizza', 'Subs', 'Thrift', 'Denim', 'Gas', 'Fuel', 'Holdings', 'Industries', 'Group', 'Financial', 'Systems', 'Media', 'Logistics', 'Pharmaceuticals', 'Clinic', 'Booking'];
 export function parts(name: string): [string, string] {
   const branch = name.indexOf(', '); if (branch > 0) return [name.slice(0, branch), name.slice(branch + 2)];

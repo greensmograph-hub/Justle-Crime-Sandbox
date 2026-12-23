@@ -37,7 +37,7 @@ describe('loose things and shelf goods', () => {
         const [x, z] = lotFrame(l).at(lotFrame(l).w / 2, 3); put(g, x, levelY(n), z); lookAround(g);
         if (!g.interiors.active.get(l.id)?.floors.has(n)) continue;
         const c = check(g, l, n, bad); loose += c.loose; shelves += c.shelves;
-        if (l.biz && g.sim.state.biz.some(b => b.lot === l.id && b.faction !== 0 && b.status !== 'shut') && !['bank', 'checks', 'home'].includes(l.biz)) kinds.set(l.biz, (kinds.get(l.biz) ?? 0) + c.shelves);
+        if (l.biz && g.sim.state.biz.some(b => b.lot === l.id && b.faction !== 0 && b.status !== 'shut') && !['bank', 'checks', 'home', 'gallery'].includes(l.biz)) kinds.set(l.biz, (kinds.get(l.biz) ?? 0) + c.shelves);
       }
     }
     expect(bad.slice(0, 15), `${bad.length} of ${loose + shelves}`).toEqual([]);

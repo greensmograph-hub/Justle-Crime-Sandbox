@@ -55,6 +55,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
           case 'corner': show(side ? 'shelf' : 'crate', 0.45, side ? 1.2 : 0.7); break;
           case 'gas': show(side ? 'crate' : 'shelf', 0.5, 1.1); break;
           case 'liquor': show('bottles', 0.55, 0.9); break;
+          case 'gallery': show('art', 0.9, 1.1); break;
           case 'records': show('covers', 0.6, 0.6); break;
           case 'tattoo': o.slab(a, sill, b, sill + 0.5, 0.08, 0.1, P('curtain', 0x8a2430, 1, glow), inn, 't'); break;
           case 'arcade': o.slab(a, 2, b, 2.3, 0.08, 0.1, F(0xb040ff, 1), F(0x40d0ff, 1), 'b'); break;

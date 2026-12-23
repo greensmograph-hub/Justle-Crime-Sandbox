@@ -19,7 +19,7 @@ export const hoursText = (kind: BizKind) => (kind === 'home' ? 'Always open' : `
 export type Tier = 0 | 1 | 2 | 3;
 const GUARDED: Record<BizKind, Tier> = {
   corner: 0, diner: 0, laundry: 0, barber: 0, garden: 0, home: 0, bank: 0, checks: 2, video: 1, bar: 1, garage: 1, print: 1, streetwear: 1,
-  pawn: 2, phones: 2, chop: 2, miner: 2, clicks: 2, render: 2, jewelry: 3, gas: 1, liquor: 1, gym: 0, tattoo: 0, records: 0, arcade: 1,
+  pawn: 2, phones: 2, chop: 2, miner: 2, clicks: 2, render: 2, jewelry: 3, gas: 1, liquor: 1, gym: 0, tattoo: 0, records: 0, arcade: 1, gallery: 2,
 };
 /** Money buys more security: a step up downtown, and a step down in the projects. */
 export function securityOf(city: City, lot: number): Tier {
