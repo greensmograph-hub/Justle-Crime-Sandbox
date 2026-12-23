@@ -13,10 +13,14 @@ const GRAIN = 64;
 let grain: THREE.Data3DTexture | null = null;
 function grainTexture() {
   if (grain) return grain;
-  const rng = new Rng(7), data = new Uint8Array(GRAIN ** 3);
-  for (let i = 0; i < data.length; i++) data[i] = rng.int(0, 255);
+  const rng = new Rng(7), one = new Uint8Array(GRAIN ** 3), data = new Uint8Array(GRAIN ** 3 * 4), M = GRAIN - 1;
+  for (let i = 0; i < one.length; i++) one[i] = rng.int(0, 255);
+  // Each point also holds its neighbours across and down, so that `folds` in the shader reads two points and not eight.
+  for (let z = 0, i = 0; z < GRAIN; z++) for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++)
+    for (let c = 0; c < 4; c++, i++) data[i] = one[z * GRAIN * GRAIN + ((y + (c >> 1)) & M) * GRAIN + ((x + (c & 1)) & M)];
   const t = grain = new THREE.Data3DTexture(data, GRAIN, GRAIN, GRAIN);
-  t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  // The smaller copies are what grain too fine to see fades into.
+  t.format = THREE.RGBAFormat; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true;
   return t;
 }
 /** Skins the bodies on the graphics card and paints skin, hair and clothes from where each point sits on the body, so there are no clothing textures at all. */
@@ -64,16 +68,16 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       uniform highp sampler3D uNoise;
       /** How much of the body one pixel covers, in metres. Everything finer than that has to fade out, or it sparkles. */
       float foot;
+      float footLod; // which of the smaller copies of the grain matches a pixel
       /** Soft random grain at x. \`fine\` is how many grains there are to a metre: it fades to an even 0.5 once they are smaller than a pixel.
           The blend stays just short of 0 and 1. Some graphics cards read the wrong neighbour right on a grid point, and drew lines of light and dark specks there. */
-      float noise(vec3 x, float fine) { vec3 i = floor(x), f = clamp(x - i, 0.0, 1.0); f = 0.004 + 0.992 * f * f * (3.0 - 2.0 * f); return mix(textureLod(uNoise, (i + f + 0.5) / ${GRAIN}.0, 0.0).r, 0.5, smoothstep(0.3, 0.9, fine * foot)); }
+      float noise(vec3 x, float fine) { vec3 i = floor(x), f = clamp(x - i, 0.0, 1.0); f = 0.004 + 0.992 * f * f * (3.0 - 2.0 * f); return textureLod(uNoise, (i + f + 0.5) / ${GRAIN}.0, footLod + log2(fine)).r; }
       /** 1 while a pattern that repeats this many times a metre can be seen, 0 when it is too fine. */
-      float seen(float fine) { return 1.0 - smoothstep(0.16, 0.36, fine * foot); }
+      float seen(float fine) { return clamp(1.8 - foot * (fine * 5.0), 0.0, 1.0); }
       /** The folds of cloth, for light. Graphics cards blend a texture in 256 steps, which shows as specks once it is turned into slopes, so this one blends by itself. Keep it to the two calls at the end. */
       float folds(vec3 x) {
-        ivec3 i = ivec3(floor(x)); vec3 f = clamp(x - floor(x), 0.0, 1.0); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); vec4 a, b;
-        for (int k = 0; k < 4; k++) { ivec3 q = i + ivec3(k & 1, k >> 1, 0); a[k] = texelFetch(uNoise, q & ${GRAIN - 1}, 0).r; b[k] = texelFetch(uNoise, (q + ivec3(0, 0, 1)) & ${GRAIN - 1}, 0).r; }
-        vec4 m = mix(a, b, f.z); vec2 n = mix(m.xz, m.yw, f.x); return mix(n.x, n.y, f.y);
+        ivec3 i = ivec3(floor(x)); vec3 f = clamp(x - floor(x), 0.0, 1.0); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        vec4 m = mix(texelFetch(uNoise, i & ${GRAIN - 1}, 0), texelFetch(uNoise, (i + ivec3(0, 0, 1)) & ${GRAIN - 1}, 0), f.z); vec2 n = mix(m.xz, m.yw, f.x); return mix(n.x, n.y, f.y);
       }
       float band(float x, float a, float b) { float w = fwidth(x) * 0.7 + 1e-5; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
       float hairline(float a, float f) { return 0.068 + mix(0.009, -0.012, f) * exp(-pow((a - 0.62) / mix(0.2, 0.45, f), 2.0)) - 0.034 * smoothstep(0.75, 1.3, a) - 0.109 * smoothstep(1.8, 2.3, a); }
@@ -112,7 +116,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       void main() {
         vec4 A = row(0), H = row(1), T = row(2), U = row(3), B = row(4), S = row(5), C = row(6), L = row(7), E = row(8), X = row(9), Y = row(10), O = row(11), R = row(12), W = row(13), K = row(14), Z = row(15), V = row(22);
         vec3 skin = A.rgb, col = skin; float glow = H.a, arm = vInfo.y, ao = vInfo.z, x = vRef.x, y = vRef.y, z = vRef.z, ax = abs(x), seed = Y.z, spec = 0.0, tight = 30.0, isSkin = 0.0; vec3 at1 = vec3(0.0), at2 = vec3(0.0); vec2 deep = vec2(0.0); // where in the folds this is, large ones and small ones, and how deep they are
-        foot = max(length(dFdx(vPos)), length(dFdy(vPos)));
+        foot = max(length(dFdx(vPos)), length(dFdy(vPos))); footLod = log2(foot + 1e-6) + 1.7;
         int top = int(T.a + 0.5), bottom = int(B.a + 0.5), hair = int(X.x + 0.5), hat = int(C.a + 0.5), opens = int(O.x + 0.5), closes = int(O.y + 0.5), mat = int(O.z + 0.5), print = int(O.w + 0.5), flags = int(R.a + 0.5), pockets = int(W.z + 0.5), nw = int(K.a + 0.5), shoe = int(Z.x + 0.5), ink = int(Z.w + 0.5), legs = int(W.w + 0.5), bag = int(row(18).a + 0.5), crownIs = int(V.y + 0.5), glasses = int(X.y + 0.5);
         int legMat = legs / 32, legPrint = legs % 32, sleeves = flags % 4; bool rib = (flags & 4) > 0, shirt = (flags & 8) > 0;
         vec3 view = cameraPosition - vPos; float dist = length(view), near = 1.0 - smoothstep(9.0, 22.0, dist); view /= dist;
@@ -246,9 +250,16 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
               if (shoe == 8 && abs(z + 0.13) < 0.012 && y > 0.05) col = vec3(0.75, 0.62, 0.3);
             }
           }
-          else if (leg) {
-            isSkin = 0.0; vec3 q3 = vec3(x, y, z); float cx = mix(0.18, 0.105, clamp((y - 0.08) / 0.8, 0.0, 1.0)), out1 = ax - cx, w = noise(vec3(x * 16.0, y * 9.0 + seed, z * 16.0), 16.0), knee = exp(-pow((y - 0.49) / 0.09, 2.0)), hemK = smoothstep(0.32, 0.06, y) * (bareLeg || bottom == 6 || bottom == 9 ? 0.0 : 1.0); bool long_ = S.a < 0.2;
-            col = top == 25 ? T.rgb : B.rgb; if (legPrint > 0 && top != 25) col = pattern(legPrint, vec2(out1, y), q3, col, R.rgb, U.rgb, seed);
+          else if (leg || covered) {
+          // What is printed on it, worked out once for trousers and tops. A second call of \`pattern\` adds seconds to the start-up on Windows.
+          vec3 q3 = vec3(x, y, z); float cx = mix(0.18, 0.105, clamp((y - 0.08) / 0.8, 0.0, 1.0)), out1 = ax - cx; bool plainArm = limb && sleeves > 0;
+          int pk = 0; vec2 pw = vec2(out1, y); vec3 pa = B.rgb;
+          if (leg) { if (top != 25) pk = legPrint; }
+          else { pa = T.rgb; pw = limb ? vec2(z * 1.2, arm * 0.42) : vec2(x, y); if (!plainArm && (print < 8 || print == 11 || print > 14 && print < 18)) pk = print; }
+          vec3 printed = pk > 0 ? pattern(pk, pw, q3, pa, R.rgb, U.rgb, seed) : pa;
+          if (leg) {
+            isSkin = 0.0; float w = noise(vec3(x * 16.0, y * 9.0 + seed, z * 16.0), 16.0), knee = exp(-pow((y - 0.49) / 0.09, 2.0)), hemK = smoothstep(0.32, 0.06, y) * (bareLeg || bottom == 6 || bottom == 9 ? 0.0 : 1.0); bool long_ = S.a < 0.2;
+            col = top == 25 ? T.rgb : printed;
             at1 = vec3(x * 14.0, y * 8.0 + seed, z * 14.0); at2 = vec3(x * 10.0, y * 24.0, z * 10.0 + seed); deep = vec2(0.8, 0.8 * (hemK + knee * 0.6 + exp(-pow((y - 0.86) / 0.05, 2.0)) * 0.7));
             if (legMat == 5 && top != 25) { col *= 0.86 + 0.28 * (noise(vec3(x, y, z) * 260.0, 260.0) - 0.5) + 0.14 + 0.06; col = mix(col, col * 1.35 + 0.05, (knee * 0.5 + smoothstep(0.86, 0.68, y) * smoothstep(0.42, 0.6, y) * 0.6) * (front ? 1.0 : 0.35)); if (front && y > 0.86) { float p = y - (0.955 - (ax - 0.07) * 0.55); col *= 1.0 - 0.45 * band(p, -0.004, 0.002) * step(0.07, ax); if (ax < 0.006) col *= 0.7; } if (back && y > 0.80 && y < 0.90 && ax > 0.045 && ax < 0.125) col *= 1.0 - 0.3 * (1.0 - band(ax, 0.05, 0.12) * band(y, 0.806, 0.893)); }
             if (legMat == 2) { spec = 0.20; tight = 14.0; } if (legMat == 3 && bottom != 6) { spec = 0.05; tight = 8.0; }
@@ -260,12 +271,12 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             col *= 1.0 - 0.35 * band(y, S.a, S.a + 0.008);
             if (y > 0.965 && waist > 0.99 && top != 25) { bool belt = !bareLeg && bottom != 6 && bottom != 9 && bottom != 10; col = bag == 5 || bag == 7 ? vec3(0.045) : belt ? mix(vec3(0.10, 0.07, 0.05), S.rgb * 0.6, 0.4) : col * 0.85; spec = 0.15; if (front && ax < 0.02 && belt) { col = bag == 5 ? vec3(0.4) : vec3(0.62, 0.58, 0.48); spec = 0.6; } }
             if (bag == 4 && y > 0.955 && y < 1.0) col = vec3(0.36, 0.22, 0.11);
-          } else if (covered) {
-            isSkin = 0.0; vec3 q3 = vec3(x, y, z), base = limb && sleeves == 1 ? U.rgb : limb && sleeves == 2 ? R.rgb : T.rgb; vec2 q2 = limb ? vec2(z * 1.2, arm * 0.42) : vec2(x, y); col = base; bool plainArm = limb && sleeves > 0;
+          } else {
+            isSkin = 0.0; vec3 base = limb && sleeves == 1 ? U.rgb : limb && sleeves == 2 ? R.rgb : T.rgb; col = base;
             float elbow = limb ? exp(-pow((arm - 0.5) / 0.1, 2.0)) : 0.0; at1 = vec3(x * 13.0, y * 8.0 + seed, z * 13.0); at2 = vec3(x * 14.0, y * 24.0, z * 14.0); deep = vec2(1.0, 0.25 + 0.7 * elbow + (limb ? 0.0 : smoothstep(1.12, 1.0, y) * 0.6));
             cut = limb ? sleeve - arm : neck - y; vec2 tx = front ? vec2(-x, y) : vec2(x, y);
             // The pattern of the cloth.
-            if (print > 0 && !plainArm && (print < 8 || print == 11 || print > 14 && print < 18)) col = pattern(print, q2, q3, T.rgb, R.rgb, U.rgb, seed);
+            if (pk > 0) col = printed;
             else if (print == 8 && front && !limb && ax < 0.075 && y > 1.13 && y < 1.27) { float g = noise(vec3(x * 60.0, y * 60.0, seed * 50.0), 60.0), e = 0.04 + foot * 25.0, r = length(vec2(x, y - 1.20)); col = mix(col, R.rgb, (seed > 0.5 ? smoothstep(0.5 - e, 0.5 + e, g) * step(r, 0.066) : max(band(r, 0.045, 0.058), smoothstep(0.55 - e, 0.55 + e, g) * step(r, 0.045))) * 0.9); }
             else if (print == 9 && !limb) { float s = 0.074, n = count(W); col = mix(col, R.rgb, text((tx - vec2(-n * s * 0.5 + s * 0.1, 1.12)) / vec2(s, 0.115), W, true)); if (ax > 0.125) col = R.rgb; }
             else if (print == 10 && !limb) { float n = count(W), s = !front ? 0.031 : n > 4.5 ? 0.0115 : 0.017; vec2 o = front ? vec2(0.074, 1.232) : vec2(0.0, 1.205); col = mix(col, R.rgb, text((tx - vec2(o.x - n * s * 0.5 + s * 0.12, o.y)) / vec2(s, front ? s * 1.6 : 0.052), W, false)); }
@@ -306,6 +317,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             }
             // Round the neck, painted on: ties, chains and cords.
             ao *= 0.72 + 0.28 * smoothstep(0.0, 0.02, cut);
+          }
           } else if (!head && y < 0.16 && shoe != 4 && shoe != 5 && !limb) { col = shoe == 1 || shoe == 8 ? vec3(0.07) : vec3(0.78); isSkin = 0.0; } else if (!head) { ao *= 1.0 - 0.35 * smoothstep(0.03, 0.0, limb ? (sleeve > 0.0 ? arm - sleeve : 1.0) : y - neck); spec = 0.07; if (limb && arm > 1.32) col = mix(col, col * vec3(1.08, 0.94, 0.92), 0.6); }
           // ---------- over the clothes: ties, chains, straps, gloves and watches
           if (!limb && !head || !limb && y < 1.45) {
