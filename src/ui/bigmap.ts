@@ -4,7 +4,8 @@ import { BIZ, GANGS, ITEMS, type Item } from '../sim/data';
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
 import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } from './map';
-import { TONES, sideTone } from './tone';
+import { TONES, sideTone, type Tone } from './tone';
+import { tillOf } from '../sim/fronts';
 import type { Game } from '../game/game';
 
 export const MAX_PINS = 20;
@@ -19,6 +20,10 @@ export function addPin(game: Game, p: Pin) {
   if (pins.length >= MAX_PINS) pins.shift();
   pins.push({ x: p.x, z: p.z, label: p.label }); return true;
 }
+
+type Flag = { text: string; tone?: Tone };
+/** The card by the pointer. `district` is the area it is in, shown under its own heading. */
+type Card = { icon?: Place; title: string; type: string; flags: Flag[]; facts: [string, string][]; hint?: string; district?: number };
 
 const LAYERS: [Layer, string, (Mark | Faction)[]][] = [
   ['yours', 'Your places', ['yours']], ['rivals', 'Rivals', ['rival', 'lair', 'crew', 'goon']], ['people', 'People you know', ['known', 'shut']],
@@ -209,31 +214,70 @@ export class BigMap {
   private hover() {
     const p = this.mouse; if (!p || this.drag?.moved) { this.tip.hidden = true; this.cv.style.cursor = this.drag ? 'grabbing' : ''; return; }
     const b = this.base(p), x = b.x / this.map.k + this.map.x0, z = b.y / this.map.k + this.map.z0, l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
-    const lines = this.about(p, l, { x, z });
-    this.tip.hidden = !lines.length; this.cv.style.cursor = l || this.pinUnder(p) ? 'pointer' : '';
-    if (!lines.length) return;
-    const text = lines.join('\n');
-    if (this.tip.dataset.text !== text) { this.tip.dataset.text = text; this.tip.replaceChildren(...lines.map((t, i) => el(i ? 'span' : 'b', '', t))); }
-    const flipX = p.x + 16 + this.tip.offsetWidth > this.w, flipY = p.y + 16 + this.tip.offsetHeight > this.h;
-    this.tip.style.left = `${flipX ? p.x - 16 - this.tip.offsetWidth : p.x + 16}px`; this.tip.style.top = `${flipY ? p.y - 16 - this.tip.offsetHeight : p.y + 16}px`;
+    const card = this.about(p, l, { x, z });
+    this.tip.hidden = !card; this.cv.style.cursor = l || this.pinUnder(p) ? 'pointer' : '';
+    if (!card) return;
+    const key = JSON.stringify(card);
+    if (this.tip.dataset.card !== key) { this.tip.dataset.card = key; this.tip.replaceChildren(...this.build(card)); }
+    // To the right and below the pointer, unless that runs off the map.
+    const w = this.tip.offsetWidth, h = this.tip.offsetHeight;
+    this.tip.style.left = `${Math.max(4, p.x + 16 + w > this.w ? p.x - 16 - w : p.x + 16)}px`; this.tip.style.top = `${Math.max(4, p.y + 16 + h > this.h ? p.y - 16 - h : p.y + 16)}px`;
   }
-  private about(p: { x: number; y: number }, l: Lot | undefined, at: Spot): string[] {
-    const { sim, city } = this.g, out: string[] = [], pin = this.pinUnder(p);
-    if (pin) return [`Pin: ${pin.label}`, 'Click to go there, right-click to remove'];
+  /** What the card says about this spot: the business and how things stand with it, then the district, kept apart. */
+  private about(p: { x: number; y: number }, l: Lot | undefined, at: Spot): Card | null {
+    const { sim, city } = this.g, pin = this.pinUnder(p);
+    if (pin) return { title: pin.label, type: 'Your pin', flags: [], facts: [], hint: 'Click to go there · Right-click to remove' };
     const close = (q: Spot) => { const [x, y] = this.screen(q.x, q.z); return Math.hypot(p.x - x, p.y - y) < 12; };
     const here = (lot: number) => close(lotPoint(city.lots[lotOf(lot)], 0));
-    if (!this.hide.has('jobs')) for (const j of sim.state.jobs) if (here(j.target)) out.push(sim.jobText(j));
-    if (sim.state.raid && here(sim.state.raid.biz)) out.push(`Raid at ${sim.lotName(sim.state.raid.biz)}`);
+    const flags: Flag[] = [], facts: [string, string][] = [];
+    if (sim.state.raid && (here(sim.state.raid.biz) || (l && lotOf(sim.state.raid.biz) === l.id))) flags.push({ text: 'Being raided', tone: 'bad' });
+    const jobs = this.hide.has('jobs') ? [] : sim.state.jobs.filter(j => here(j.target) || (l && lotOf(j.target) === l.id));
+    for (const j of jobs) { flags.push({ text: 'Job here', tone: 'bank' }); facts.push(['Job', sim.jobText(j)]); }
+    let title = '', type = '', icon: Place | undefined;
     if (l) {
-      const b = l.biz ? sim.bizAt(l.id) : null;
-      out.unshift(l.biz === 'home' ? 'Home' : l.name);
-      if (l.biz && l.biz !== 'home') out.push(`${BIZ[l.biz].label} · ${openAt(l.biz, sim.state.hour) ? 'open' : 'closed'}, ${hoursText(l.biz)}`);
-      if (b && l.biz !== 'home' && b.faction >= 0) out.push(b.faction === 0 ? 'Yours' : `Runs for the ${sim.factionName(b.faction as Faction)}`);
+      icon = l.civic ?? l.biz!; title = l.biz === 'home' ? 'Home' : l.name;
+      type = l.civic ? '' : l.biz === 'home' ? 'Your safehouse' : BIZ[l.biz!].label;
+      const b = l.biz && l.biz !== 'home' ? sim.bizAt(l.id) : null;
+      if (l.biz && l.biz !== 'home') {
+        const open = !!b && b.faction === 0 ? true : openAt(l.biz, sim.state.hour), shut = !!b && (b.status === 'shut' || sim.offline(b));
+        flags.push(shut ? { text: 'Shut down', tone: 'bad' } : open ? { text: 'Open now', tone: 'cash' } : { text: 'Closed now' });
+        facts.push(['Hours', hoursText(l.biz)]);
+      }
+      if (b && l.biz !== 'bank') {
+        const owner = sim.state.people[b.owner];
+        if (b.faction === 0) flags.unshift({ text: b.status === 'front' ? 'Your front' : 'You own it', tone: 'you' });
+        else if (b.faction > 0) flags.unshift({ text: sim.factionName(b.faction as Faction), tone: sideTone(b.faction) });
+        else {
+          flags.unshift({ text: 'Independent' });
+          if (b.protect) flags.push({ text: 'Pays you', tone: 'cash' });
+          if (owner?.met && sim.canDeal(b)) flags.push({ text: 'Will trade', tone: 'cash' });
+        }
+        const n = tillOf(sim, b.lot); if (n >= 1) flags.push({ text: `${money(n)} envelope`, tone: 'cash' }); else if (n <= -1) flags.push({ text: `${money(-n)} short`, tone: 'bad' });
+        if (b.faction !== 0 && owner) facts.push(['Owner', owner.met ? sim.name(owner) : 'Not met yet'], ...(owner.met ? [['Trust', sim.trustWord(owner.rel)] as [string, string]] : []));
+      }
+      if (l.biz) { const f = sim.control(l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
     }
-    // The district nearest, for what the old panel listed under the map.
+    // The district nearest, for what the old panel listed under the map. It is about the area, not the business, so it sits apart.
     const d = city.corners.reduce((a, c) => (Math.hypot(c.x - at.x, c.z - at.z) < Math.hypot(a.x - at.x, a.z - at.z) ? c : a)).district;
-    if (l || out.length) out.push(this.district(d));
-    else if (at.x > city.roadX[0] && at.x < city.roadX[city.roadX.length - 1] && at.z > city.roadZ[0] && at.z < city.roadZ[city.roadZ.length - 1]) out.push(city.districts[d].name, this.district(d).slice(city.districts[d].name.length + 2));
+    const inTown = at.x > city.roadX[0] && at.x < city.roadX[city.roadX.length - 1] && at.z > city.roadZ[0] && at.z < city.roadZ[city.roadZ.length - 1];
+    if (!l && !flags.length && !inTown) return null;
+    return { icon, title, type, flags, facts, district: d };
+  }
+  private build(c: Card): Node[] {
+    const out: Node[] = [];
+    if (c.title) {
+      const names = el('div', '', el('b', '', c.title), ...(c.type ? [el('span', 'type', c.type)] : [])), head = el('div', 'head', names);
+      if (c.icon) { const art = badge(c.icon, 29), cv = document.createElement('canvas'); cv.width = cv.height = art.width; cv.getContext('2d')!.drawImage(art, 0, 0); head.prepend(cv); }
+      out.push(head);
+    }
+    if (c.flags.length) out.push(el('div', 'chips', ...c.flags.map(f => el('em', f.tone ?? '', f.text))));
+    if (c.facts.length) out.push(el('dl', '', ...c.facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)])));
+    if (c.hint) out.push(el('span', 'type', c.hint));
+    if (c.district !== undefined) {
+      const { sim, city } = this.g, id = c.district, m = sim.state.market[id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0];
+      out.push(el('div', 'area', el('span', 'type', 'District'), el('b', '', city.districts[id].name),
+        el('dl', '', el('dt', '', 'Money'), el('dd', '', wealth(sim.state.wealth[id])), el('dt', '', 'Heat'), el('dd', '', `${Math.round(sim.state.heat[id])} of 100`), el('dt', '', 'Sells best'), el('dd', '', `${ITEMS[top].name}, ${money(ITEMS[top].price * m[top]!)}`))));
+    }
     return out;
   }
 }

@@ -26,6 +26,13 @@ function wash(f: number, scale = 1) {
   return w;
 }
 
+/** Fills a shape in a side's colour, and for rivals lays their pattern faintly over it, so it reads without colour too. */
+function tint(g: CanvasRenderingContext2D, f: number, scale: number, strength: number, fill: () => void) {
+  g.globalAlpha = strength; g.fillStyle = TONES[sideTone(f)]; fill();
+  if (f) { g.globalAlpha = 0.3; g.fillStyle = wash(f, scale); fill(); }
+  g.globalAlpha = 1;
+}
+
 export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'envelope' | 'goal' | 'car' | 'goon' | 'cop' | 'lair' | 'crew' | 'pin';
 /** Map markers differ by shape, so they read without colour. On a black edge. */
 const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, envelope: TONES.cash, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad, lair: '#fff', crew: '#fff', pin: TONES.net };
@@ -54,7 +61,7 @@ export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: numb
 /** A legend swatch, drawn by the same code as the map. */
 export function swatch(kind: Mark | Faction) {
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 44; g.fillStyle = PAL.block; g.fillRect(0, 0, 44, 44);
-  if (typeof kind === 'number') { g.fillStyle = wash(kind); g.fillRect(0, 0, 44, 44); } else { g.scale(2, 2); mark(g, kind, 11, 11, 6); }
+  if (typeof kind === 'number') { g.scale(2, 2); tint(g, kind, 1, 0.55, () => g.fillRect(0, 0, 22, 22)); g.strokeStyle = TONES[sideTone(kind)]; g.lineWidth = 2; g.strokeRect(1, 1, 20, 20); } else { g.scale(2, 2); mark(g, kind, 11, 11, 6); }
   return c;
 }
 
@@ -132,11 +139,55 @@ export class CityMap {
   px(x: number, z: number): [number, number] { return [(x - this.x0) * this.k, (z - this.z0) * this.k]; }
   /** Turf, the way to your marker, your places, the raid and tagged threats, in base-map pixels. */
   overlay(g: CanvasRenderingContext2D, game: Game, scale: number) { this.turf(g, game, scale); this.marks(g, game, scale); }
+  /**
+   * Who holds what. A corner holds the buildings nearest it, which is a quarter of each block around it, so those quarters
+   * are tinted and edged, and the buildings on them coloured more strongly. Streets and water are left alone.
+   */
   turf(g: CanvasRenderingContext2D, game: Game, scale: number) {
-    for (const c of this.city.corners) {
-      const f = game.sim.control(c.id); if (f < 0) continue;
-      const [x, y] = this.px(c.x, c.z); g.fillStyle = wash(f, scale); g.fillRect(x - 52, y - 52, 104, 104);
+    const city = this.city, held = city.corners.map(c => game.sim.control(c.id));
+    if (held.every(f => f < 0)) return;
+    const { roadX: X, roadZ: Z } = city, across = Z.length, at = new Map(city.corners.map(c => [c.i * across + c.j, held[c.id]]));
+    // The stretch of ground along one direction that is nearer this road than its neighbours.
+    const reach = (r: number[], i: number) => [i ? (r[i - 1] + r[i]) / 2 : -Infinity, i < r.length - 1 ? (r[i] + r[i + 1]) / 2 : Infinity];
+    const edge = new Path2D(), pieces: { f: number; x: number; y: number; w: number; h: number }[] = [];
+    for (const b of city.blocks) {
+      if (b.kind === 'water' || b.kind === 'hill') continue;
+      for (const c of city.corners) {
+        const f = held[c.id]; if (f < 0) continue;
+        const [l, r] = reach(X, c.i), [t, d] = reach(Z, c.j), x0 = Math.max(b.x0, l), x1 = Math.min(b.x1, r), z0 = Math.max(b.z0, t), z1 = Math.min(b.z1, d);
+        if (x1 - x0 < 0.5 || z1 - z0 < 0.5) continue;
+        const [a, e] = this.px(x0, z0), [p, q] = this.px(x1, z1); pieces.push({ f, x: a, y: e, w: p - a, h: q - e });
+        // An edge is drawn unless the same side holds the ground on the other side of it, in the same block.
+        const same = (di: number, dj: number) => at.get((c.i + di) * across + c.j + dj) === f;
+        if (!(x0 > b.x0 + 0.5 && same(-1, 0))) { edge.moveTo(a, e); edge.lineTo(a, q); }
+        if (!(x1 < b.x1 - 0.5 && same(1, 0))) { edge.moveTo(p, e); edge.lineTo(p, q); }
+        if (!(z0 > b.z0 + 0.5 && same(0, -1))) { edge.moveTo(a, e); edge.lineTo(p, e); }
+        if (!(z1 < b.z1 - 0.5 && same(0, 1))) { edge.moveTo(a, q); edge.lineTo(p, q); }
+      }
     }
+    g.save();
+    for (const p of pieces) tint(g, p.f, scale, 0.24, () => g.fillRect(p.x, p.y, p.w, p.h));
+    const sides = [...new Set(pieces.map(p => p.f))];
+    for (const f of sides) {
+      // Each side's edge is clipped to its own ground, so where two meet the line is half one colour and half the other.
+      g.save(); g.beginPath(); for (const p of pieces) if (p.f === f) g.rect(p.x, p.y, p.w, p.h); g.clip();
+      g.strokeStyle = TONES[sideTone(f)]; g.lineWidth = 5 / Math.max(0.6, scale); g.stroke(edge); g.restore();
+    }
+    // Water, hills and the avenues cut through blocks, so they go back over the tint.
+    const rect = (c: string, q: { x0: number; z0: number; x1: number; z1: number }) => { const [a, e] = this.px(q.x0, q.z0), [p, r] = this.px(q.x1, q.z1); g.fillStyle = c; g.fillRect(a, e, p - a, r - e); };
+    for (const q of city.water) rect(PAL.water, q);
+    for (const q of city.high) rect(PAL.hill, q);
+    g.strokeStyle = PAL.road; g.lineWidth = 10 * this.k;
+    for (const v of city.avenues) { const A = city.corners[v.a], B = city.corners[v.b]; g.beginPath(); g.moveTo(...this.px(A.x, A.z)); g.lineTo(...this.px(B.x, B.z)); g.stroke(); }
+    for (const l of city.lots) {
+      const f = held[l.corner]; if (l.slant || l.mark || f < 0) continue;
+      tint(g, f, scale, 0.55, () => { const [a, e] = this.px(l.x0 + 0.3, l.z0 + 0.3), [p, q] = this.px(l.x1 - 0.3, l.z1 - 0.3); g.fillRect(a, e, p - a, q - e); });
+    }
+    for (const w of city.wedges) {
+      const f = held[city.lots[w.lot].corner]; if (f < 0) continue;
+      tint(g, f, scale, 0.55, () => { g.beginPath(); w.poly.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); });
+    }
+    g.restore();
   }
   /** Everything that is not turf. `shops` off leaves out the marks on businesses, which the full map puts on their pictures. */
   marks(g: CanvasRenderingContext2D, game: Game, scale: number, hide: ReadonlySet<Layer> = new Set(), shops = true) {

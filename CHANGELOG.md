@@ -2,7 +2,7 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.19.0
+## 0.20.0
 
 - The city has its own sound. Traffic, wind in the trees, water, the power station, buzzing lamps and signs, shops, bars, the elevated train, other people's footsteps, church bells and far-off ships are each heard from where they are.
 - Sound fades with distance and loses its high notes on the way. Something far away arrives late, and cars and trains change pitch as they pass.
@@ -13,6 +13,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Machines sound more like what they are, and more of them make a sound.
 - Fixed the sound of breaking glass, which could fail to play.
 - Test tour: new check "The sound of the city". "Computer and machine sounds" is updated, so test it again.
+
+## 0.19.0
+
+- Territory on the map now follows the blocks. Held ground is lightly tinted and edged, its buildings are coloured more strongly, and streets, water and shop pictures stay clear. Rival ground keeps a faint pattern of its own. The small map matches.
+- Pointing at a business now shows a card: its picture, coloured tags for who runs it, whether it is open, trading, protection, envelopes, raids and jobs, then hours, owner, trust and turf. The district's figures sit under their own heading.
 
 ## 0.18.0
 
