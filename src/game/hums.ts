@@ -11,6 +11,7 @@ export interface Emitter extends Point { id: string; loop: Loop; /** How loud it
 const VOICES: Partial<Record<FurnKind, { loop: Loop; level: number; rate?: number; reach?: number; when?: 'working' | 'guests' }>> = {
   computer: { loop: 'hdd', level: 0.07 }, filter: { loop: 'filter', level: 0.08 }, burner: { loop: 'tower', level: 0.09, when: 'working' },
   still: { loop: 'still', level: 0.16, when: 'working' }, press: { loop: 'printer', level: 0.11, when: 'working' }, printer: { loop: 'printer', level: 0.1, rate: 0.82, when: 'working' },
+  jeanssew: { loop: 'printer', level: 0.09, rate: 1.7, when: 'working' }, bagsew: { loop: 'printer', level: 0.09, rate: 1.45, when: 'working' },
   rig: { loop: 'fans', level: 0.09, rate: 1.12 }, node: { loop: 'fans', level: 0.07 }, netrack: { loop: 'fans', level: 0.06, rate: 0.92 }, server: { loop: 'fans', level: 0.05, rate: 0.85 }, drives: { loop: 'hdd', level: 0.06, rate: 1.1 },
   cooler: { loop: 'filter', level: 0.14, rate: 1.3 }, vent: { loop: 'filter', level: 0.06, rate: 1.15 }, pump: { loop: 'fridge', level: 0.05, rate: 1.4 },
   oven: { loop: 'boiler', level: 0.05, rate: 1.3, when: 'working' }, kiln: { loop: 'boiler', level: 0.12, when: 'working' }, crucible: { loop: 'boiler', level: 0.08, rate: 1.2, when: 'working' }, kneader: { loop: 'washer', level: 0.1, rate: 0.8, when: 'working' },

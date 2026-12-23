@@ -27,6 +27,7 @@ export const RARE_TRADE = {
     cognac: ['bar', 'barber', 'liquor'], saffron: ['diner', 'corner'], emeralds: ['pawn', 'jewelry'],
     coffee: ['diner', 'corner', 'gas'], sneakers: ['streetwear', 'gym', 'records'], processors: ['phones', 'miner', 'render', 'clicks'],
     silk: ['streetwear', 'laundry', 'tattoo'], scent: ['barber', 'jewelry', 'gym'], vinyl: ['records', 'video', 'arcade'],
+    designerbag: ['jewelry', 'pawn', 'barber'], designerglasses: ['streetwear', 'jewelry', 'gym'],
   } as Partial<Record<Item, BizKind[]>>,
   /** The most of a crate one shop takes off one ship, as a part of it. */ share: 0.5,
 };

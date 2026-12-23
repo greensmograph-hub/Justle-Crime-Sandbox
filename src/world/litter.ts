@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { backDoor, backStep } from './backdoors';
+import { backDoorsOf, backStep } from './backdoors';
 import { CURB, ROAD_HALF, SIDEWALK, groundHeight, lotFrame, onLot, streetShop, type City, type DistrictKind, type Lot } from './city';
 
 /** Flat things on the ground. The order is the order of the pictures in `src/render/decals.ts`. */
@@ -116,6 +116,6 @@ export function litter(city: City): { marks: Mark[]; heaps: Heap[] } {
     for (let t = 9; t < len - 9; t += 4) for (const q of [-1, 1]) { const [x, z] = at(t + rng.range(-1.5, 1.5), q * (ROAD_HALF - rng.range(0.55, 0.8))), area = kindAt(x, z); if (rng.chance(DIRT[area] * 0.8)) loose(area, x, z); }
   }
   // Nothing is dumped in front of a back door.
-  const steps = city.lots.flatMap(l => { const u = backDoor(city, l.id); return u === undefined ? [] : [backStep(l, u, 1.8, 1.1)]; });
+  const steps = city.lots.flatMap(l => backDoorsOf(city, l.id).map(q => backStep(l, q.u, 1.8, 1.1)));
   return { marks, heaps: heaps.filter(h => !steps.some(s => h.x > s.x0 && h.x < s.x1 && h.z > s.z0 && h.z < s.z1)) };
 }

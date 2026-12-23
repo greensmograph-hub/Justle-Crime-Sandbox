@@ -4,7 +4,7 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { planOf } from '../world/interior';
 import { CREW, POSTS, arrest, captainFor, laidUp, learn, memberOf, plight, wound, type Post, type Skill } from './crew';
-import { FURN, GANGS, HEIST, ITEMS, PRODUCTS, UNITS, type Gang, type Item } from './data';
+import { specOf, FURN, GANGS, HEIST, ITEMS, PRODUCTS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { dealt, evidence, fieldOffice } from './feds';
 import { theBank } from './heist';
@@ -188,7 +188,7 @@ export function targets(sim: Sim, id: SchemeId): Target[] {
       const out: Target[] = s.biz.filter(b => b.status === 'shut' && b.faction < 0 && b.lot < 1000).slice(0, 1).map(b => ({ id: b.lot, label: sim.lotName(b.lot), note: `Shut down, in ${dist(b.lot)}. Worth ${money(sim.buyValue(b))}` })), kinds = new Set<string>();
       for (const l of rng.shuffle([...sim.city.lots])) {
         if (out.length >= 3) break; if (l.mark || l.id === sim.city.home) continue;
-        for (const u of planOf(sim.city, l.id).units.values()) if (['warehouse', 'loft', 'club', 'office'].includes(u.kind) && !kinds.has(u.kind) && freeUnit(sim, u.place)) { kinds.add(u.kind); out.push({ id: u.place, label: sim.lotName(u.place), note: `${UNITS[u.kind].label} in ${dist(u.place)}. Worth ${money(sim.unitCost(u.place))}` }); break; }
+        for (const u of planOf(sim.city, l.id).units.values()) if (['warehouse', 'loft', 'club', 'office'].includes(u.kind) && !kinds.has(u.kind) && freeUnit(sim, u.place)) { kinds.add(u.kind); out.push({ id: u.place, label: sim.lotName(u.place), note: `${specOf(u).label} in ${dist(u.place)}. Worth ${money(sim.unitCost(u.place))}` }); break; }
       }
       return out;
     }
