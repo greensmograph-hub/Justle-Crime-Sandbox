@@ -4,12 +4,18 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-## 0.62.0
+## 0.63.0
 
 - Spaces can be rented as well as bought: a deposit of two days' rent, then rent from your bank each morning. You can pay what is owed, buy the place or give up the lease from Empire on the phone.
 - Unpaid bills give you three days. A rented place is then chained up. An owned one loses power and water until you pay, and is foreclosed if you owe more than ten days of upkeep.
 - A chain can be cut with bolt cutters. Two days after it goes on, the place is emptied and whatever is still inside is lost. A foreclosed place pays you back half its price less the debt.
 
+## 0.62.0
+
+- Your own pool hall and gaming den: a new Order shelf, Pool & games, sells a pool table, punching bag, arcade cabinet and LAN desk. Any place you own with them takes table money, which is left there as cash at closing.
+- People looking for work turn up: muscle at your hall, hustlers and hackers at your den. Watch them for a few nights or stand them a game to learn how good they are and whether something is wrong with them, then sign them on.
+- Pool tables and arcade cabinets share a room with gambling tables or a club, and bring those more players.
+- Test tour: "Your own pool hall" and "Your own gaming den".
 - Goods no longer change hands with a gang at a shop's front door. One or two of theirs wait with a car in the yard behind a building near their shops, to take what you promised or to stand by the crate you are owed.
 - A deal at a sit-down is final. The boss says it is done, gets up, and walks out to the car, and can't be talked into another.
 

@@ -36,6 +36,7 @@ import { layout } from './layout';
 import { council } from './council';
 import { hangouts } from './hangouts';
 import { lease } from './lease';
+import { talent } from './talent';
 import { tally } from './tally';
 
 /**
@@ -105,7 +106,7 @@ export const FEATURES = {
   layout, tally, lease,
   // After everything that takes a room for itself.
   council,
-  hangouts,
+  hangouts, talent,
   // Last, so it sees what everything else has set up.
   unlocks,
 };
