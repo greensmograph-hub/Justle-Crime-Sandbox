@@ -28,7 +28,7 @@ export const UNLOCKS: Unlock[] = [
   { page: 'News', need: 'Wait for the first story to break', met: s => s.state.news.length > 0 },
   { page: 'Online', need: 'Set up a computer or a phone wall in one of your places', met: s => computers(s).length > 0 || s.state.furn.some(f => f.kind === 'rig' || f.kind === 'node' || f.kind === 'phonewall') || s.state.online.coins > 0 || s.state.online.clicks > 0 },
   { page: 'Heist', need: 'Hire your first crew member, or buy a bank tool', met: s => { const h = s.state.x.heist; return banksOf(s.city).length > 0 && (s.crew().length > 0 || h.cased.length > 0 || h.haul > 0 || (['drill', 'jammer', 'loot'] as const).some(k => s.state.bag[k] > 0 || s.state.hand?.item === k || s.state.trunk.some(c => c.item === k))); } },
-  { page: 'Rivals', need: 'Run into a gang on its turf, or get a front or business', met: s => places(s).length > 0 || s.state.x.unlocks.gangs.length > 0 },
+  { page: 'Rivals', need: 'Run into a gang on its turf, or get a front or business', met: s => places(s).length > 0 || s.state.x.unlocks.gangs.length > 0 || s.state.x.unlocks.crews.length > 0 },
   { page: 'Smuggling', need: 'Meet the station master or the dockmaster, or run two businesses', met: s => places(s).length > 1 || (['rail', 'sea'] as const).some(v => { const id = s.state.x.smuggling.who[v]; return id >= 0 && (s.state.people[id].met || s.state.x.smuggling.open[v]); }) },
   { page: 'City', need: 'Buy a business outright', met: s => places(s).some(b => b.status === 'owned') || s.state.x.politics.influence > 0 },
   { page: 'Tables', need: 'Put a gambling table in one of your places', met: s => denLots(s).length > 0 || s.state.x.gambling.regulars.length > 0 || s.state.x.gambling.cars.length > 0 },
@@ -68,7 +68,7 @@ function survey(sim: Sim) {
   for (const c of sim.city.corners) {
     if (!mine.some(m => Math.abs(m.i - c.i) + Math.abs(m.j - c.j) <= 2)) continue;
     const f = sim.control(c.id); if (f > 0 && (GANGS as readonly number[]).includes(f)) seeGang(sim, f as Gang, false);
-    if (sim.state.x.rivals.crews.some(q => q.corner === c.id)) seeCrew(sim, c.id);
+    if (sim.state.x.rivals.crews.some(q => !q.hustle && q.corner === c.id)) seeCrew(sim, c.id);
   }
   for (const m of mine) seeCop(sim, m.district, false);
 }
