@@ -61,7 +61,7 @@ Everything is drawn in code at start-up, so there are almost no files to load.
 
 - `src/render/shape.ts` draws the forms: bevelled blocks, cushions, tubes, turned shapes, leaves. Front is +z, sizes are metres, and shading is baked into the corners.
 - `src/render/models.ts` has the furniture and appliances that rooms share. `src/render/furniture.ts` has the pieces players buy, `goods.ts` a box for each kind of goods, and `held.ts` the weapons.
-- `src/render/street.ts` draws what stands in the street, `landmarks.ts` landmarks, billboards and boats, and `rooftops.ts` ledges, sills, fire escapes and roof plant.
+- `src/render/street.ts` draws what stands in the street, `landmarks.ts` landmarks, billboard frames and boats, and `rooftops.ts` ledges, sills, fire escapes and roof plant.
 - `src/render/surfaces.ts` paints the main tiles.
 - `src/assets/streetFurniture.ts` holds six models and their textures from "Street Furniture" by Kkryy (https://kkryy.itch.io/streetfurniture), CC0 1.0.
 - `src/assets/trees.ts` holds the tree and bush pictures from "PSX / Retro Style Tree Pack" by Elegant Crow (https://elegantcrow.itch.io/psx-retro-style-tree-pack), and `src/assets/fences.ts` the shapes from "PSX Style Walls & Fences" by Valsekamerplant (https://valsekamerplant.itch.io/psx-style-walls-fences), both CC0 1.0. The fence pack's own pictures are left out, because some carry the name of a commercial texture library.
@@ -110,6 +110,19 @@ New games set `options.variety`. Without it a city is drawn as it was before, wh
 - `src/game/animals.ts` moves the animals and `src/render/creatures.ts` draws them, instanced.
 - People in the game are adults, and not old ones. Don't add children, or places meant for them.
 - A test that needs an empty street uses `street(seed)`; pass `lively` for one with its people and animals.
+
+## Brands, signs and adverts
+
+Every business has a brand worked out from the city seed. Nothing about it is saved, so old saves have it too.
+
+- `src/world/branding.ts` is the source: `brandingOf(city, lot)` gives logo, colors, lettering, slogan, kind of sign, awning, window lettering and wear. Branches of a chain share one look through `chainLook`, and offices of a corporation through `firmLook`. Anything that shows a business should ask it, not pick its own colors. Every pair of colors is readable (`legible`, contrast of 3 or more).
+- `src/world/logos.ts` has the logos as nine by nine squares. The map uses the same ones.
+- `src/world/shopnames.ts` names the independent shops of new games (`options.branded`). It writes `Lot.name`, which signs, addresses, the map and the phone all read. Old saves keep their names.
+- `src/world/ads.ts` has the city's own products, films and radio stations, and `displaysOf(city)`: every billboard, bus stop advert, poster, tag and old painted wall. `makerOf(city, item)` says who makes a kind of supplies. Station names must match `RADIO_STATIONS` in `src/audio.ts`.
+- `src/sim/adverts.ts` says what hangs instead when the game has news: candidates, winners, new laws, police notices, the player's places, and space to let where a shop has closed. It is worked out from the state. Name no gang, crew or sergeant there.
+- `src/render/signs.ts` draws the signs and `src/render/adverts.ts` the adverts. `signkit.ts` is shared: a `Sheet` packs pictures onto one texture, `Panels` are flat pieces showing them, and `sheetMaterial` is one light shader.
+- Cost: two textures 2048 wide (up to about 3000 high in a Large city) and one small shader for the whole city, a few thousand triangles, one draw call for all adverts and about one for signs per 110 m square in view. Both are painted while the city is built and go to the graphics card behind the loading bar. A change of adverts repaints a few spare cells (`SPARE`) and sends the sheet again, which happens at most a few times a game week.
+- Everything is made up. Don't add real brands, slogans or people.
 
 ## Addresses
 

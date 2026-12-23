@@ -19,7 +19,7 @@ export const mix = (a: number, b: number, k: number) => [16, 8, 0].reduce((n, s)
 /** The shader of everything on a sheet: fog, vertex snapping and daylight as in the city, holes where the picture has none, and `aLit` for how bright it stays after dark. Leave `aLit` out for the usual. */
 export function sheetMaterial(map: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } }, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -24,
     vertexShader: /* glsl */ `in float aLit; uniform vec2 uGrid; out vec2 vUv; out float vDist; out float vLit; out vec3 vWorld;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vWorld = position; vUv = uv; vLit = aLit > 0.0 ? aLit : 0.88; vDist = length(mv.xyz); vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p; }`,
     fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec3 uDay; uniform float uFogFar; ${HAZE} in vec2 vUv; in float vDist; in float vLit; in vec3 vWorld; out vec4 frag;
