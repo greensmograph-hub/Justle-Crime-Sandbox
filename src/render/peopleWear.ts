@@ -48,10 +48,16 @@ export const TOPS = Object.keys(CUT) as Top[];
 
 /** Ease at the hip, knee and ankle, where the leg ends, and what it is made of. */
 export const LEG = {
-  jeans: [0.006, 0.02, 0.028, 0.07, 'denim'], baggy: [0.012, 0.03, 0.042, 0.055, 'denim'], slacks: [0.008, 0.023, 0.032, 0.065, 'wool'], shorts: [0.01, 0.035, 0.03, 0.5, 'cotton'], skirt: [0.004, 0, 0, 0.93, 'wool'], dress: [0.004, 0, 0, 0.93, 'cotton'], leggings: [0.002, 0.002, 0.002, 0.1, 'satin'],
+  jeans: [0.006, 0.02, 0.028, 0.07, 'denim'], baggy: [0.012, 0.03, 0.042, 0.055, 'denim'], slacks: [0.008, 0.023, 0.032, 0.065, 'wool'], shorts: [0.01, 0.035, 0.03, 0.53, 'cotton'], skirt: [0.004, 0, 0, 0.93, 'wool'], dress: [0.004, 0, 0, 0.93, 'cotton'], leggings: [0.002, 0.002, 0.002, 0.05, 'satin'],
   chinos: [0.007, 0.019, 0.024, 0.07, 'cotton'], cargo: [0.012, 0.028, 0.03, 0.06, 'cotton'], joggers: [0.011, 0.024, 0.008, 0.085, 'cotton'], trackpants: [0.01, 0.022, 0.026, 0.065, 'satin'], leathers: [0.004, 0.007, 0.012, 0.075, 'leather'], hotpants: [0.005, 0.01, 0.01, 0.74, 'denim'], mini: [0.004, 0, 0, 0.93, 'satin'], longskirt: [0.004, 0, 0, 0.93, 'cotton'], flares: [0.005, 0.01, 0.045, 0.05, 'denim'], work: [0.011, 0.026, 0.032, 0.06, 'cotton'],
 } satisfies Record<string, [number, number, number, number, Material]>;
 export type Bottom = keyof typeof LEG;
+/** How far trousers stand from the bone at the knee and at the opening, in metres on a man. What is not here fits the leg. */
+export const WIDTH: Partial<Record<Bottom, [number, number]>> = {
+  jeans: [0.086, 0.080], baggy: [0.112, 0.112], slacks: [0.086, 0.078], chinos: [0.086, 0.078], cargo: [0.100, 0.092], work: [0.096, 0.092], trackpants: [0.096, 0.088], joggers: [0.098, 0.062], flares: [0.080, 0.118], leathers: [0.076, 0.070], shorts: [0.118, 0.118],
+};
+/** How a top hangs: 1 falls straight from the chest and shoulder blades, 0 follows the body. */
+export const FALL: Partial<Record<Top, number>> = { tank: 0.35, bra: 0, crop: 0, turtle: 0.6, waistcoat: 0.55, blouse: 0.7, suit: 0.8, blazer: 0.8 };
 export const BOTTOMS = Object.keys(LEG) as Bottom[];
 /** Bottoms that hang as one tube, and where each ends. */
 export const SKIRT: Partial<Record<Bottom, number>> = { skirt: 0.5, dress: 0.54, mini: 0.68, longskirt: 0.28 };

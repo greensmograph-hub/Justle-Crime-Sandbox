@@ -10,6 +10,9 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - People busy in the street dress for it, each in their own way: ball players in jerseys, builders in hard hats, food vendors, anglers, muralists, street preachers, marchers and yoga classes. The suburbs and the new shops have their own looks too.
 - Rival gangs are told apart by how they dress instead of a color. Each has one signature piece and its own style, every member wears it their own way, and bosses stand out. Corner crews have their own look.
 - Police, federal agents and security guards have several uniforms each, and are still easy to spot.
+- Hands look right: fingers curl toward the palm instead of bending backward, thumbs sit beside the hand, and fists close.
+- People stand and walk on straight legs with their feet flat on the ground, and shoes have flat soles and rounded toes instead of points.
+- Clothes hang like clothes. Trousers have a cut, from tapered and straight to baggy and flared, and fall to the shoe instead of following the leg. Shirts and jackets drop straight from the chest, and sleeves are open tubes with a proper end.
 - Arms keep clear of big bodies and thick coats, and long coats and skirts move around the legs instead of letting them through.
 - Test tour: new checks "Gangs by the way they dress", "Police, agents and security" and "People dressed for the place and the hour".
 

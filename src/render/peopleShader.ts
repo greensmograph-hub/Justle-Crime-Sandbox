@@ -32,7 +32,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             bool right = (leg & 1) == 1, low = leg > 1; int b = (low ? (right ? ${bone('shinR')} : ${bone('shinL')}) : right ? ${bone('thighR')} : ${bone('thighL')}) * 3, at = ${BONES * 3 + LEGS} + (low ? 1 : 0);
             vec4 A = texelFetch(uPose, ivec2(at, s), 0), B = texelFetch(uPose, ivec2(at + 1, s), 0), m0 = texelFetch(uPose, ivec2(b, s), 0), m1 = texelFetch(uPose, ivec2(b + 1, s), 0), m2 = texelFetch(uPose, ivec2(b + 2, s), 0); vec4 a4 = vec4(A.xyz, 1.0), b4 = vec4(B.xyz, 1.0); if (right) { a4.x = -a4.x; b4.x = -b4.x; }
             vec3 a = vec3(dot(m0, a4), dot(m1, a4), dot(m2, a4)), e = vec3(dot(m0, b4), dot(m1, b4), dot(m2, b4)) - a; float len = length(e); e /= len; float h = dot(vPos - a, e) / len; if (h < 0.0 || h > 1.12) continue;
-            vec3 d = vPos - a - e * h * len, w = out_ - e * dot(out_, e); float k = length(w); if (k < 0.35) continue; w /= k; float r = (mix(A.w, B.w, h) + 0.022) * size * smoothstep(0.0, 0.18, h), f = dot(d, w), q = f * f - dot(d, d) + r * r; if (q > 0.0) vPos += w * max(0.0, sqrt(q) - f);
+            vec3 d = vPos - a - e * h * len, w = out_ - e * dot(out_, e); float k = length(w); if (k < 0.35) continue; w /= k; float r = (mix(A.w, B.w, h) + 0.012) * size * smoothstep(0.0, 0.18, h), f = dot(d, w), q = f * f - dot(d, d) + r * r; if (q > 0.0) vPos += w * max(0.0, sqrt(q) - f);
           }
         }
         if (vKind == ${KIND.prop} && texelFetch(uPose, ivec2(${BONES * 3 + 9}, s), 0).z < 0.5) vPos = vec3(r0.w, r1.w, r2.w);
@@ -151,7 +151,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           else { float f = max(abs(p.x), abs(p.z)); col *= 0.9 + 0.1 * noise(p * 9.0); if (bag == 1) { if (abs(p.y + 0.1) < 0.03) col *= 0.45; if (p.z > 0.6 && p.y < -0.1 && abs(p.x) > 0.68 && abs(p.x) < 0.74) col *= 0.6; if (abs(p.y - 0.62) < 0.03) col = vec3(0.55); } else if (abs(p.y - 0.4) < 0.05) col = bag == 3 ? col * 0.6 : vec3(0.5); }
         }
         else {
-          float ang = atan(ax, ${FACE.z.toFixed(4)} - z + 0.02), up = y - 1.568, sleeve = U.a; bool head = y > 1.43 && arm < 0.0, front = z < -0.02, back = !front, limb = arm > -0.15;
+          float ang = atan(ax, ${FACE.z.toFixed(4)} - z + 0.02), up = y - 1.568, sleeve = U.a; if (vKind == ${KIND.cuff}) arm = sleeve - (sleeve > 0.9 ? 0.18 : 0.16) * (1.0 - vInfo.y) - 0.002; bool head = y > 1.43 && arm < 0.0, front = z < -0.02, back = !front, limb = arm > -0.15;
           isSkin = 1.0; vec4 gl = row(17);
           if (limb) { if ((ink & 1) > 0 && arm < 1.0 || (ink & 4) > 0 && arm > 1.02) col = inked(col, vec3(x, y, z), seed); }
           else if (y > 1.38 && y < 1.47 && (ink & 2) > 0 || y <= 1.42 && y > 1.1 && (ink & 16) > 0) col = inked(col, vec3(x, y, z), seed);
@@ -225,7 +225,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             if ((bottom == 2 || bottom == 7) && front) col *= 1.0 + 0.16 * band(abs(ax - cx + 0.004), -1.0, 0.004) * near;
             if ((bottom == 8 || bottom == 16) && out1 > 0.012 && abs(z - 0.02) < 0.052) { float p = band(y, 0.52, 0.64); col *= 1.0 - 0.28 * p * (1.0 - band(y, 0.528, 0.606)) - 0.12 * p; } // cargo pockets
             if (bottom == 16 && front && abs(y - 0.5) < 0.075) col *= 0.86;
-            if (bottom == 10 && abs(z - 0.02) < 0.017 && out1 > 0.02) col = R.rgb; if (bottom == 9 && y < S.a + 0.03) col *= 0.75 + 0.15 * sin(atan(x - cx, z) * 40.0);
+            if (bottom == 10 && out1 > 0.0 && abs((z + 0.012) / max(out1, 0.01)) < 0.26) col = R.rgb; if (bottom == 9 && y < S.a + 0.03) col *= 0.75 + 0.15 * sin(atan(x - cx, z) * 40.0);
             if (print == 19 && (abs(y - 0.36) < 0.022)) col = vec3(0.88, 0.88, 0.74);
             col *= 1.0 - 0.35 * band(y, S.a, S.a + 0.008);
             if (y > 0.965 && waist > 0.99 && top != 25) { bool belt = !bareLeg && bottom != 6 && bottom != 9 && bottom != 10; col = bag == 5 || bag == 7 ? vec3(0.045) : belt ? mix(vec3(0.10, 0.07, 0.05), S.rgb * 0.6, 0.4) : col * 0.85; spec = 0.15; if (front && ax < 0.02 && belt) { col = bag == 5 ? vec3(0.4) : vec3(0.62, 0.58, 0.48); spec = 0.6; } }
@@ -296,7 +296,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           }
           if (limb) {
             if (gl.a > 0.5 && arm > 0.985) { col = gl.rgb * (0.85 + 0.25 * noise(vRef * 90.0)); isSkin = 0.0; spec = 0.2; }
-            float w = row(21).z; if (w > 0.5 && x < 0.0 && arm > 0.935 && arm < 0.985) { col = unpack(w); spec = 0.8; isSkin = 0.0; if (arm > 0.945 && arm < 0.975 && z > -0.165) col = vec3(0.04); }
+            float w = row(21).z; if (w > 0.5 && vKind != ${KIND.cuff} && x < 0.0 && arm > 0.935 && arm < 0.985) { col = unpack(w); spec = 0.8; isSkin = 0.0; if (arm > 0.945 && arm < 0.975 && z > -0.165) col = vec3(0.04); }
           }
           if (isSkin > 0.5) col *= 0.96 + 0.08 * noise(vRef * 55.0);
         }

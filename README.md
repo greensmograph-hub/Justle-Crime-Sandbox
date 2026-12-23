@@ -82,7 +82,7 @@ Everyone is a blend of measured human shapes (sex, age, build, ancestry and abou
 - `src/render/peopleWear.ts` lists every piece and its cut. The order of the lists is what the shader goes by, so add new pieces at the end.
 - `settle` in `peopleLooks.ts` takes back pieces that would push through each other, such as an afro under a cap. `wear` puts chosen clothes on somebody and settles them.
 - `src/render/peoplePaint.ts` writes colors and cuts where the shader reads them.
-- `src/render/peopleBody.ts` turns that into vertices once, when they come into view: body, clothes, hair, hat.
+- `src/render/peopleBody.ts` turns that into vertices once, when they come into view: body, clothes, hair, hat. `loosen` there lets cloth hang from the widest point of the body: `WIDTH` in `peopleWear.ts` has the knee and opening of each kind of trousers, `FALL` how straight each top drops. The last bones, `tipL` and `tipR`, close the fingers and are not in the packed data. `stand` in `peopleMotion.ts` takes the bent knees and rolled ankles out of the captured clips.
 - `src/render/peopleMotion.ts` plays clips, blends them, and adds looking, aiming, phone calls, flinching and sitting.
 - `src/render/peopleShader.ts` skins the bodies on the graphics card and paints skin, hair and clothes without textures, apart from one 128 pixel face map.
 - `src/render/people.ts` picks what each person's body is doing from how they move. The rest of the game only sets position, `mode`, `swing`, `down`, `armed` and `seat`.

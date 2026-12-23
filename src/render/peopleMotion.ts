@@ -1,16 +1,16 @@
 import { HEAD } from './peopleData';
-import { BONES, GIRTH, LEGR, POINTS, bone, i16, point } from './peopleBody';
+import { BONES, GIRTH, LEGR, PARENT, POINTS, bone, i16, point } from './peopleBody';
 
 /** Captured human motion, played back on any body. Positions are metres, rotations quaternions, facing -z. */
 export type Clip = keyof typeof HEAD.clips;
 interface Track { n: number; fps: number; travel: number; q: Int16Array; h: Int16Array }
 const CLIPS = Object.fromEntries(Object.entries(HEAD.clips).map(([k, c]) => [k, { ...c, q: i16(`q.${k}` as never), h: i16(`h.${k}` as never) }])) as unknown as Record<Clip, Track>;
-const DRIVEN = HEAD.driven as readonly number[], PARENT = HEAD.parent as readonly number[], SLOT = new Int8Array(BONES).fill(-1); DRIVEN.forEach((b, i) => { SLOT[b] = i; });
+const DRIVEN = HEAD.driven as readonly number[], SLOT = new Int8Array(BONES).fill(-1); DRIVEN.forEach((b, i) => { SLOT[b] = i; });
 export const length = (c: Clip) => CLIPS[c].n / CLIPS[c].fps, travel = (c: Clip) => CLIPS[c].travel;
 
 const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const [THIGHL, SHINL, THIGHR, SHINR] = ['thighL', 'shinL', 'thighR', 'shinR'].map(bone);
-const [HIPS, CHEST, NECK, HEADB, ARML, FOREL, HANDL, FINGL, ARMR, FORER, HANDR, FINGR, FOOTL, TOEL, FOOTR, TOER] = ['hips', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'fingL', 'armR', 'foreR', 'handR', 'fingR', 'footL', 'toeL', 'footR', 'toeR'].map(bone);
+const [HIPS, CHEST, NECK, HEADB, ARML, FOREL, HANDL, FINGL, ARMR, FORER, HANDR, FINGR, FOOTL, TOEL, FOOTR, TOER, TIPL, TIPR] = ['hips', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'fingL', 'armR', 'foreR', 'handR', 'fingR', 'footL', 'toeL', 'footR', 'toeR', 'tipL', 'tipR'].map(bone);
 const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [point('finger5-1.L____head'), point('finger5-1.R____head')];
 
 /** Something a person is doing with their whole body, and how far into it they are. */
@@ -20,7 +20,7 @@ export interface Pose {
   phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number;
 }
-const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4);
+const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4), T = new Float32Array(4);
 
 /** Adds one clip at one moment into the local pose, with a weight. */
 function sample(c: Track, t: number, once: boolean, w: number, first: boolean) {
@@ -52,6 +52,21 @@ function heading(b: number, J: Float32Array, next: number): [number, number] {
   const dx = vx + w * tx + y * tz - z * ty + Math.sign(J[next * 3]) * 0.08, dz = vz + w * tz + x * ty - y * tx, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l];
 }
 function blend(b: number, w: number) { const i = b * 4, s = G[i] * D[0] + G[i + 1] * D[1] + G[i + 2] * D[2] + G[i + 3] * D[3] < 0 ? -w : w; for (let k = 0; k < 4; k++) G[i + k] = G[i + k] * (1 - w) + D[k] * s; norm(G, i); }
+
+const step = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * The actors were measured with their knees locked, so the clips have everybody standing on bent legs with their feet rolled over.
+ * Straightens a knee that is only a little bent, levels the foot from side to side, and sets it flat when it nearly is. Toes only bend up.
+ */
+function stand(J: Float32Array, thigh: number, shin: number, foot: number, toe: number, w: number) {
+  const way = (b: number, next: number): [number, number, number] => { const i = b * 4, vx = J[next * 3] - J[b * 3], vy = J[next * 3 + 1] - J[b * 3 + 1], vz = J[next * 3 + 2] - J[b * 3 + 2], l = Math.hypot(vx, vy, vz) || 1, x = G[i], y = G[i + 1], z = G[i + 2], q = G[i + 3], tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx); return [(vx + q * tx + y * tz - z * ty) / l, (vy + q * ty + z * tx - x * tz) / l, (vz + q * tz + x * ty - y * tx) / l]; };
+  const [ax, ay, az] = way(shin, foot), [bx, by, bz] = way(thigh, shin), cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx, n = Math.hypot(cx, cy, cz), bent = Math.atan2(n, ax * bx + ay * by + az * bz);
+  if (n > 1e-4) { mul(D, 0, turn(cx / n, cy / n, cz / n, Math.min(0.26, bent * 0.65) * step(1.4, 0.6, bent) * w), 0, G, shin * 4); G.set(D.subarray(0, 4), shin * 4); }
+  const facing = (b: number): [number, number] => { const i = b * 4, x = G[i], y = G[i + 1], z = G[i + 2], q = G[i + 3]; return [Math.atan2(2 * (x * z + y * q), 1 - 2 * (x * x + y * y)), Math.asin(Math.max(-1, Math.min(1, 2 * (x * q - y * z))))]; };
+  const set = (b: number, yaw: number, up: number, k: number) => { const s = Math.sin(yaw / 2), c = Math.cos(yaw / 2), u = Math.sin(up / 2), v = Math.cos(up / 2); D[0] = c * u; D[1] = s * v; D[2] = -s * u; D[3] = c * v; blend(b, k); };
+  const [yaw, tilt] = facing(foot), up = tilt * step(0.12, 0.42, Math.abs(tilt)), level = step(1.35, 1.0, Math.abs(tilt)) * w; set(foot, yaw, up, level);
+  const own = facing(toe)[1]; set(toe, yaw, Math.max(up, Math.min(up + 0.6, up < 0 ? Math.min(0, own) : up)), level);
+}
 
 /** Where every joint ends up, from the turns in `G`. */
 function joints(J: Float32Array, legs: number) {
@@ -85,6 +100,14 @@ function clear(J: Float32Array, arm: number, fore: number, hand: number, fing: n
   if (inside(J, hand, HIPS, 0.036 + thick)) { swing(fore, hand, away, [fore, hand, fing], w); joints(J, J[HIPS * 3 + 1] / 0.884); }
   if (inside(J, fing, HIPS, 0.034)) swing(hand, fing, away, [hand, fing], w);
 }
+/** Captured wrists twist further than a hand can. Keeps the twist within reach and shares it with the forearm, as in a real arm, and keeps the bend small. */
+function wrist(J: Float32Array, fore: number, hand: number) {
+  const h = hand * 4; norm(L, h); let ax = J[hand * 3] - J[fore * 3], ay = J[hand * 3 + 1] - J[fore * 3 + 1], az = J[hand * 3 + 2] - J[fore * 3 + 2]; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
+  const g = L[h + 3] < 0 ? -1 : 1, x = L[h] * g, y = L[h + 1] * g, z = L[h + 2] * g, w = L[h + 3] * g, twist = 2 * Math.atan2(x * ax + y * ay + z * az, w), kept = Math.max(-0.7, Math.min(0.7, twist)) / 2;
+  // What is left once the twist is taken out is the bend.
+  T[0] = x; T[1] = y; T[2] = z; T[3] = w; mul(D, 0, T, 0, turn(ax, ay, az, -twist), 0); const bend = 2 * Math.acos(Math.min(1, Math.abs(D[3]))), m = Math.hypot(D[0], D[1], D[2]) || 1, b = Math.min(0.45, bend) * (D[3] < 0 ? -1 : 1);
+  turn(D[0] / m, D[1] / m, D[2] / m, b); T.set(A); mul(L, h, T, 0, turn(ax, ay, az, kept), 0); T.set(L.subarray(fore * 4, fore * 4 + 4)); mul(L, fore * 4, T, 0, A, 0);
+}
 const PHONE = CLIPS.phone, ARM_R = [bone('clavR'), ARMR, FORER, HANDR, NECK, HEADB];
 /**
  * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
@@ -97,12 +120,15 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     const f = Math.floor(p.a.t * 6) % PHONE.n, m = DRIVEN.length * 4;
     for (const b of ARM_R) { const s = f * m + SLOT[b] * 4, w = p.phone * (b === NECK || b === HEADB ? 0.6 : 1), i = b * 4, q = PHONE.q; const g = (q[s] * L[i] + q[s + 1] * L[i + 1] + q[s + 2] * L[i + 2] + q[s + 3] * L[i + 3] < 0 ? -w : w) / 32767; for (let k = 0; k < 4; k++) L[i + k] = L[i + k] * (1 - w) + q[s + k] * g; }
   }
-  // Fingers rest half curled, and close into a fist or round a grip.
-  for (const [f, s] of [[FINGL, 0], [FINGR, 1]] as const) {
-    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, c = (0.6 + 0.95 * Math.max(p.fist, s ? Math.max(p.phone * 0.7, p.aim) : p.aim * 0.8)) * (s ? 1 : -1);
-    turn(dx / l, dy / l, dz / l, c); L.set(A, f * 4);
+  wrist(J, FOREL, HANDL); wrist(J, FORER, HANDR);
+  // Fingers rest a little curled toward the palm, and close at both joints into a fist or round a grip.
+  for (const [f, tip, s] of [[FINGL, TIPL, 0], [FINGR, TIPR, 1]] as const) {
+    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8), side = s ? -1 : 1;
+    turn(dx / l, dy / l, dz / l, (0.16 + 1.15 * close) * side); L.set(A, f * 4); turn(dx / l, dy / l, dz / l, (0.22 + 1.45 * close) * side); L.set(A, tip * 4);
   }
   for (let b = 0; b < BONES; b++) { norm(L, b * 4); const q = PARENT[b]; if (q < 0) G.set(L.subarray(0, 4), 0); else mul(G, b * 4, G, q * 4, L, b * 4); }
+  const falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0;
+  if (falling < 1) { stand(J, THIGHL, SHINL, FOOTL, TOEL, 1 - falling); stand(J, THIGHR, SHINR, FOOTR, TOER, 1 - falling); }
   if (p.hurt > 0.01) for (const [b, a] of [[CHEST, 0.35], [NECK, 0.3], [HEADB, 0.45], [ARML, 0.3], [ARMR, 0.3]] as const) { mul(D, 0, turn(1, 0.35 * Math.sign(hash(p.seed) - 0.5), 0, p.hurt * a), 0, G, b * 4); G.set(D, b * 4); }
   if (p.gaze > 0.01) { // turn the head from where the clip has it toward what they look at
     const i = HEADB * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], fx = -2 * (qx * qz + qy * w), fy = -2 * (qy * qz - qx * w), fz = -(1 - 2 * (qx * qx + qy * qy)), was = Math.atan2(-fx, -fz), up = Math.asin(Math.max(-1, Math.min(1, fy))), dy = (p.look - was) * p.gaze, du = (p.lookUp - 0.04 - up) * p.gaze;
@@ -126,9 +152,9 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     const w = p.carry; point_(arm, J, fore, s * 0.22, -1, -0.28, w); point_(fore, J, hand, s * -0.04, 0.04, -1, w);
     D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
-  const legs = J[HIPS * 3 + 1] / 0.884, falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0, seatY = p.seat / tall + 0.105;
+  const legs = J[HIPS * 3 + 1] / 0.884, seatY = p.seat / tall + 0.105;
   if (p.sit > 0.01) {
-    const w = p.sit, knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = p.busy > 0 && p.busy < 1 ? w * p.busy : w, reach = p.busy === 1 ? 0.02 : -0.42;
+    const w = p.sit, knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = p.busy > 0 && p.busy < 1 ? w * p.busy : w, loose = Math.min(0.2, Math.max(0, J[LEGR + 1] - 0.07) * 2.6), reach = p.busy === 1 ? 0.02 : -0.42 + loose; // hands lie on top of the cloth
     for (const [thigh, shin, foot, toe, arm, fore, hand, fing, s] of [[THIGHL, SHINL, FOOTL, TOEL, ARML, FOREL, HANDL, FINGL, -1], [THIGHR, SHINR, FOOTR, TOER, ARMR, FORER, HANDR, FINGR, 1]] as const) {
       point_(thigh, J, shin, s * (0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
       for (const b of [foot, toe]) { D.fill(0); D[3] = 1; blend(b, w); }
@@ -145,6 +171,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     G.copyWithin(hand * 4, fore * 4, fore * 4 + 4); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
   if (falling < 1) { joints(J, legs); clear(J, ARML, FOREL, HANDL, FINGL, 1 - falling); clear(J, ARMR, FORER, HANDR, FINGR, 1 - falling); }
+  mul(G, TIPL * 4, G, FINGL * 4, L, TIPL * 4); mul(G, TIPR * 4, G, FINGR * 4, L, TIPR * 4);
   // Joints follow their parents, then the lowest foot is put on the floor.
   joints(J, legs);
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);

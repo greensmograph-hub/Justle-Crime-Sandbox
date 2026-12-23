@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
-import { BODY, BONES, FIXED, LODS, VERTS, bone, dress } from '../src/render/peopleBody';
+import { BODY, BONES, FIXED, LEGR, LODS, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
@@ -13,7 +13,7 @@ const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident
 
 describe('people', () => {
   it('stay inside the drawing budget', () => {
-    expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(860); expect(DETAIL[2]).toBeLessThanOrEqual(400);
+    expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(910); expect(DETAIL[2]).toBeLessThanOrEqual(400);
     expect(NEAR.most * DETAIL[0] + MIDDLE.most * DETAIL[1] + (MAX - NEAR.most - MIDDLE.most) * DETAIL[2]).toBeLessThan(150000);
     expect(new PeopleView().group.children.length).toBeLessThanOrEqual(8);
   });
@@ -78,6 +78,31 @@ describe('people', () => {
       }
     }
     console.log(`${((deep / all) * 100).toFixed(2)}% of hand and forearm points inside the body`, by); expect(deep / all).toBeLessThan(0.002);
+  });
+  it('bend their fingers toward the palm, further in a fist', () => {
+    const v = new Float32Array(VERTS * 4), m = new Float32Array(BONES * 12), { points, tall } = dress(lookFor({ seed: 3, kind: 'civ' }), v);
+    const at = (b: number, n: number) => [0, 1, 2].map(r => m[b * 12 + r * 4] * points[n * 3] + m[b * 12 + r * 4 + 1] * points[n * 3 + 1] + m[b * 12 + r * 4 + 2] * points[n * 3 + 2] + m[b * 12 + r * 4 + 3]), sub = (a: number[], b: number[]) => a.map((x, i) => x - b[i]), dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (const s of ['L', 'R']) {
+      const hand = bone(`hand${s}`), fing = bone(`fing${s}`), tip = bone(`tip${s}`), end = point(`finger3-3.${s}____tail`);
+      // How far the knuckles and then the middle joints are bent toward the palm, in radians.
+      const bent = (fist: number) => {
+        solve({ ...pose('idle', 0.3), fist }, points, tall, 0, 0, 0, 0, m, 0); const back = sub(at(hand, fing), at(hand, hand)), across = sub(at(hand, point(`finger5-1.${s}____head`)), at(hand, point(`finger2-1.${s}____head`))), palm = cross(back, across).map(x => x * (s === 'L' ? -1 : 1)), first = sub(at(fing, tip), at(fing, fing)), last = sub(at(tip, end), at(tip, tip));
+        const angle = (f: number[]) => Math.atan2(dot(f, palm) / Math.hypot(...palm), dot(f, back) / Math.hypot(...back)); return [angle(first), angle(last) - angle(first)];
+      };
+      const [open, openTip] = bent(0), [shut, shutTip] = bent(1); expect(open).toBeGreaterThan(0.05); expect(shut).toBeGreaterThan(open + 0.8); expect(Math.abs(shutTip - openTip)).toBeGreaterThan(0.8);
+    }
+  });
+  it('stand on straight legs with their feet flat', () => {
+    const v = new Float32Array(VERTS * 4), m = new Float32Array(BONES * 12), { points, tall } = dress(lookFor({ seed: 3, kind: 'civ' }), v);
+    for (const c of ['idle', 'talk', 'phone'] as Clip[]) for (const t of [0.1, 0.5, 0.9]) for (const s of ['L', 'R']) {
+      solve(pose(c, t * length(c)), points, tall, 0, 0, 0, 0, m, 0); const at = (n: string) => { const b = bone(n); return [0, 1, 2].map(r => m[b * 12 + r * 4] * points[b * 3] + m[b * 12 + r * 4 + 1] * points[b * 3 + 1] + m[b * 12 + r * 4 + 2] * points[b * 3 + 2] + m[b * 12 + r * 4 + 3]); };
+      const h = at(`thigh${s}`), k = at(`shin${s}`), f = at(`foot${s}`), a = k.map((x, i) => x - h[i]), b = f.map((x, i) => x - k[i]); expect(a.reduce((n, x, i) => n + x * b[i], 0) / Math.hypot(...a) / Math.hypot(...b)).toBeGreaterThan(0.93);
+      expect(m[bone(`foot${s}`) * 12 + 5] / tall).toBeGreaterThan(0.99);
+    }
+  });
+  it('wear trousers with room at the ankle, unless they are leggings', () => {
+    const v = new Float32Array(VERTS * 4), base = lookFor({ seed: 4, kind: 'civ', first: 'Marcus' }), ankle = (bottom: Look['bottom']) => dress(settle({ ...base, female: false, shoe: 'sneaker', bottom }), v).points[LEGR + 2];
+    expect(ankle('jeans')).toBeGreaterThan(ankle('leggings') + 0.015); expect(ankle('baggy')).toBeGreaterThan(ankle('jeans') + 0.01);
   });
   it('keep their feet on the ground and their heads up through every clip', () => {
     const v = new Float32Array(VERTS * 4), { points, tall } = dress(lookFor({ seed: 3, kind: 'civ' }), v), m = new Float32Array(BONES * 12);
