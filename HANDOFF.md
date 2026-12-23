@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0) and corner crews (0.42.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the hall, then the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0), corner crews (0.42.0) and the longshoremen's hall (0.43.0) are done. The exclusive deals are left. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -51,20 +51,9 @@ See "Getting to a boss" in the README, and `src/sim/chain.ts`. Bosses are off th
 
 See "What corner crews do for money" in the README, and `src/sim/rough.ts`.
 
-### 6. A longshoremen's hall
+### 6. A longshoremen's hall (done in 0.43.0)
 
-A dock union that buys in bulk. What the City of Gangsters guide says:
-
-- The hall sells nothing. Somebody has to introduce you before they deal.
-- They buy only the best liquor, by the barrel, and pay well.
-- It is not always by the water.
-- Selling there once while holding its territory is a legacy goal.
-
-**(suggested)** Buy Justle's better goods in bulk, stand it near the pier (`src/world/landings.ts`, `src/sim/smuggling.ts`), and add a legacy goal in `src/sim/story.ts`.
-
-**The owner also asked**, after testing smuggling, for a place where the smuggling contacts can be found, instead of doing business with them outside in random spots. Do it as part of this job. Today the station master and the dockmaster are placed by `src/world/landings.ts`, with rules in `src/sim/smuggling.ts`.
-
-**(suggested)** The river contact is found in the hall, and the rail contact gets a fitting indoor place of their own, if the code suits it. Saved games must keep their contacts.
+See "Smuggling" in the README, `src/sim/hall.ts` and `src/game/hall.ts`. The smuggling contacts are indoors now: `landingOf(...).contact` is only where drivers stop.
 
 ### 7. Exclusive shop deals
 

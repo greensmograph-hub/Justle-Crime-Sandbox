@@ -32,7 +32,7 @@ describe('the station and the docks', () => {
       expect(new Sim(JSON.parse(JSON.stringify(old))).state.people.length).toBe(n);
       const who = VIAS.map(v => contact(s, v)); for (const p of who) { old.people = old.people.filter(q => q.id !== p.id); for (const q of old.people) q.links = q.links.filter(l => l.id !== p.id); } delete (old.x as Partial<State['x']>).smuggling;
       const t = new Sim(old); expect(t.state.people.length).toBe(n); expect(VIAS.map(v => contact(t, v).last)).toEqual(who.map(p => p.last));
-      for (const v of VIAS) { expect(runs(t, contact(t, v))).toBe(v); expect(contact(t, v).links.length).toBeGreaterThan(1); expect(workplace(t, contact(t, v))).toMatch(/station|docks/); }
+      for (const v of VIAS) { expect(runs(t, contact(t, v))).toBe(v); expect(contact(t, v).links.length).toBeGreaterThan(1); expect(workplace(t, contact(t, v))).toMatch(/freight office|longshoremen's hall/); }
       t.advance(24 * 6);
     }
   });
@@ -100,7 +100,7 @@ describe('the police lockers', () => {
     const g = street(13), s = g.sim, st = stationOf(g.city), use = (label: string) => { const t = g.targets().find(q => q.label.includes(label)); expect(t, label).toBeTruthy(); t!.act(); };
     put(g, st.foot.x, st.foot.y, st.foot.z); use('locked'); expect(onPlatform(g.city, g.player)).toBe(false);
     s.state.x.smuggling.open.rail = true; use('Climb'); expect(onPlatform(g.city, g.player)).toBe(true); expect(g.walls.top(g.player.x, g.player.z, g.player.y + 0.3, 0)).toBeCloseTo(st.y, 2);
-    const q = st.lockers[0]; Object.assign(g.player, { x: q.x, z: q.z }); use('Locked'); startVisit(g); const n = s.state.weapons.ammo; g.player.x = st.lockers[3].x; g.player.z = st.lockers[3].z; g.targets().filter(t => t.label.startsWith('Take 24 rounds'))[0].act(); expect(s.state.weapons.ammo).toBe(n + 24); expect(armoryClock(g)).toBe(SMUGGLING.armory.time - SMUGGLING.armory.each);
+    const q = st.lockers[0]; Object.assign(g.player, { x: q.x, z: q.z }); use('Locked'); startVisit(g); const n = s.state.weapons.ammo; g.player.x = st.lockers[3].x; g.player.z = st.lockers[3].z; g.targets().filter(t => t.label.startsWith('Take 24 rounds'))[0].act(); expect(s.state.weapons.ammo).toBe(n + 24); expect(armoryClock(g)!.left).toBe(SMUGGLING.armory.time - SMUGGLING.armory.each);
     for (let i = 0; i < 41 * 10; i++) smugglingPlay.step!(g, 0.1); expect(armoryClock(g)).toBeNull(); expect(g.wanted).toBe(2); expect(g.crowd.list.filter(a => a.kind === 'cop' && onPlatform(g.city, a)).length).toBe(2);
   });
 });
@@ -124,9 +124,6 @@ describe('officers and the platform', () => {
   it('leave once they have been paid', () => {
     const g = street(18), s = g.sim; s.state.dirty = 9000; s.state.x.smuggling.open.rail = true; contact(s, 'rail').rel = 10; day(s, 'imports'); luck(s, true); sendFor(s, 'rail', imports(s, 'rail')[0].item); s.advance(6.5);
     const q = stationOf(g.city).top; put(g, q.x, q.y, q.z); smugglingPlay.step!(g, 0.1); s.state.bribedUntil.fill(s.now() + 20); smugglingPlay.step!(g, 0.1); expect(coming(s, 'rail')!.watched).toBe(false); expect(g.crowd.list.filter(a => a.kind === 'cop').every(a => a.back)).toBe(true);
-  });
-  it('find both contacts at work', () => {
-    const g = street(19); for (const via of VIAS) { const q = landingOf(g.city, via).contact; put(g, q.x + 1.2, q.y, q.z + 1.2); smugglingPlay.step!(g, 1); const a = g.crowd.list.find(o => o.person === contact(g.sim, via))!; expect(a, via).toBeTruthy(); expect(g.walls.resolve({ x: a.x, z: a.z }, 0.3, q.y), `${via} stands free`).toBeFalsy(); }
   });
 });
 

@@ -28,6 +28,7 @@ import { QUIRKS, notice } from './persona';
 import { agreed, askingPrice, opened, payDay, refused } from './fronts';
 import { dealt, fieldOffice, stageOf } from './feds';
 import { workplace } from './smuggling';
+import { needsWord, vouchHall } from './hall';
 import { remember } from './trust';
 import { skillPace } from './skills';
 import { batchDone, batchStarted, betterBy, bookPace, hiddenGoods, inWork, isDepot, rackRoom, shutters, workPace } from './upgrades';
@@ -361,11 +362,11 @@ export class Sim {
     return ok(`${p.first} pockets it with a nod.`);
   }
   /** People this person could vouch for you with. */
-  introductions(p: Person) { return p.links.filter(l => l.good).map(l => this.state.people[l.id]).filter(q => !q.crew && q.rel < this.trustFor('deal', q) + 4); }
+  introductions(p: Person) { return p.links.filter(l => l.good).map(l => this.state.people[l.id]).filter(q => !q.crew && (q.rel < this.trustFor('deal', q) + 4 || needsWord(this, q))); }
   introduce(p: Person, q: Person): Result {
     if (p.favors < 1) return no(`${p.first} doesn't owe you a favor.`);
     p.favors--; this.bump('intros');
-    this.feel(q, 12, `${p.first} vouched for you`, false);
+    this.feel(q, 12, `${p.first} vouched for you`, false); vouchHall(this, q);
     return ok(`${p.first} makes a call. ${this.name(q)} will hear you out.`);
   }
   coolHeat(p: Person, district: number): Result {

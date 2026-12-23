@@ -421,8 +421,8 @@ export const SMUGGLING = {
   },
   swapCost: 250, /** Plain goods for better ones. */ swaps: [{ give: 'weed', n: 40, get: 'jars', m: 44 }, { give: 'hooch', n: 40, get: 'topshelf', m: 40 }, { give: 'bootlegs', n: 60, get: 'knockoffs', m: 44 }, { give: 'parts', n: 36, get: 'burners', m: 18 }] as { give: Item; n: number; get: Item; m: number }[],
   /** Kinds asked for each day, dollars' worth of each at city prices, and what they pay. */ exports: { goods: ['weed', 'edibles', 'jars', 'vapes', 'hooch', 'topshelf', 'bootlegs', 'knockoffs', 'carparts', 'ids'] as Item[], kinds: 4, worth: 600, pays: 1.25 },
-  /** What the patrol wants, real seconds before it is back, seconds each locker takes, rounds in a box, rounds in the gun, handguns in a case, and heat for each gun. */
-  armory: { cost: 500, time: 45, each: 7, rounds: 24, loaded: 12, guns: 5, heat: 6 },
+  /** What the patrol wants, real seconds before it is back, counted from the platform, the time to get there, seconds each locker takes, rounds in a box, rounds in the gun, handguns in a case, and heat for each gun. */
+  armory: { cost: 500, time: 45, wait: 180, each: 7, rounds: 24, loaded: 12, guns: 5, heat: 6 },
 };
 
 /** Upgrades for a place. Cash and materials go in, then it takes hours of work. See upgrades.ts. */

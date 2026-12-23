@@ -1,6 +1,7 @@
 import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
 import type { WeaponId } from '../sim/arms';
 import { tenantOf } from '../world/tenants';
+import { ROOMS, roomAt } from '../sim/hall';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
@@ -320,7 +321,7 @@ export class Game {
     return r;
   }
   /** Floors the lift stops at, top first. */
-  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place); return firm ? `${u.name} ${firm.name}` : `${UNITS[u.kind].label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place), room = roomAt(this.sim, u.place); return room ? ROOMS[room] : firm ? `${u.name} ${firm.name}` : `${UNITS[u.kind].label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;
