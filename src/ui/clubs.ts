@@ -1,6 +1,6 @@
 import type { Game } from '../game/game';
 import { capacity, clubLots, clubPrice, draw, emptyTill, expand, hallAt, holds, menu, missing, respectOf, searchRisk, titleOf, warned, whyQuiet } from '../sim/clubs';
-import { CLUB, CLUB_SIZES, DOOR_PRICES, ITEMS, VENUES, type DoorPrice, type Item, type Venue } from '../sim/data';
+import { CLUB, CLUB_SIZES, DOOR_PRICES, ITEMS, ITEM_KEYS, VENUES, type DoorPrice, type Item, type Venue } from '../sim/data';
 import { knackOf, managerOf, nameWord, skillOf, tablesIn } from '../sim/gambling';
 import { money } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -41,6 +41,7 @@ export function openClub(g: Game, panel: Panel, lot: number) {
     rows.push({ h: 'On sale', tone: 'cash', n: `room for ${sim.storeRoom(b)} more` }, ...menu(sim, lot).map(k => { const have = sim.carrying(k); return {
       icon: k, label: `${ITEMS[k].name}: ${b.store[k] || 'none'}`, note: `${money(clubPrice(sim, lot, k))} each${h.last[k] ? ` · sold ${h.last[k]} last night` : ''}${have ? ` · add your ${have}` : ''}`, off: !have || sim.storeRoom(b) < 1,
       run: () => { const n = Math.min(have, sim.storeRoom(b)); sim.spend(k, n); b.store[k] += n; return `Stocked ${n}.`; } }; }));
+    if (ITEM_KEYS.some(k => b.store[k] > 0)) rows.push({ label: 'Take the stock out', note: 'Sets all of it down by you in crates, so the bar can be packed up', run: () => { const at = g.ahead(0.7), r = sim.crateStock(b, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('drop', 0.5); } return r; } });
     rows.push({ p: m ? `${m.first} brings goods over from your other racks, up to ${CLUB.par} of each.` : 'Carry goods in, or put a manager in charge to fetch them from your other racks. A runner posted here would sell the stock elsewhere.' });
     rows.push(...growth(g, lot));
     rows.push({ h: 'Respect', tone: 'you' }, { p: own ? `Last night earned ${own.toFixed(1)} on this corner${beside ? ` and ${beside.toFixed(1)} on the ones beside it` : ''}. A shop you own gives 9.` : 'A busy night earns respect on the streets around the club.' });

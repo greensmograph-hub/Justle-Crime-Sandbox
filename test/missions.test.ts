@@ -1,3 +1,4 @@
+import { collect } from '../src/sim/stash';
 import { describe, expect, it } from 'vitest';
 import { missionsPlay } from '../src/game/missions';
 import { isLocked } from '../src/game/locks';
@@ -68,9 +69,9 @@ describe('bigger jobs', () => {
     const r = rewardsOf(s, j), cash = r.find(x => x.kind === 'cash')!, was = s.state.dirty; expect(r.length).toBeGreaterThan(1); expect(claimBig(s, j, cash).ok).toBe(true); expect(s.state.dirty).toBeGreaterThan(was); expect(claimBig(s, j, cash).ok).toBe(false); expect(offerFrom(s, p)).toContain('Ask again');
   });
   it('parcels against the clock, which police can take', () => {
-    const s = new Sim(12), { j } = big(s, 'run'); expect(s.carrying('parcel')).toBe(j.n); expect(bigPlace(s, j)).toBe(j.stops[0]); for (const l of [...j.stops]) expect(dropOff(s, j, l).ok).toBe(true); expect(j.ready).toBe(true); expect(s.carrying('parcel')).toBe(0);
+    const s = new Sim(12), { j } = big(s, 'run'); expect(s.carrying('parcel')).toBe(0); collect(s, j); expect(s.carrying('parcel')).toBe(j.n); expect(bigPlace(s, j)).toBe(j.stops[0]); for (const l of [...j.stops]) expect(dropOff(s, j, l).ok).toBe(true); expect(j.ready).toBe(true); expect(s.carrying('parcel')).toBe(0);
     const t = new Sim(12), late = big(t, 'run'), rel = late.p.rel; until(t, late.j.due + 1.5); expect(t.state.x.missions.jobs).toHaveLength(0); expect(t.carrying('parcel')).toBe(0); expect(late.p.rel).toBeLessThan(rel);
-    const u = new Sim(12); big(u, 'run'); u.busted(); expect(u.state.x.missions.jobs).toHaveLength(0); expect(u.carrying('parcel')).toBe(0);
+    const u = new Sim(12); collect(u, big(u, 'run').j); u.busted(); expect(u.state.x.missions.jobs).toHaveLength(0); expect(u.carrying('parcel')).toBe(0);
   });
   it('a loan, a car, and a corner', () => {
     const s = new Sim(13), m = big(s, 'money'); s.state.dirty = m.j.n; expect(giveBig(s, m.j).ok).toBe(true); expect(s.state.dirty).toBe(0); expect(rewardsOf(s, m.j).every(r => r.kind !== 'cash')).toBe(true);

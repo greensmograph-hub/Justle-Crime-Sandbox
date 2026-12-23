@@ -1,3 +1,4 @@
+import { stashOpen } from './stash';
 import { tenantOf } from '../world/tenants';
 import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
@@ -23,7 +24,7 @@ export const officeHours = (hour: number) => within(hour, JOBS.office);
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
-  const k = d.lock; if (!k || g.unlocked.has(k.id) || expected(g, k)) return false;
+  const k = d.lock; if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall and the freight office are open day and night, and a firm's door for business by day.
   if (k.kind === 'unit' && roomAt(g.sim, k.place)) return false;

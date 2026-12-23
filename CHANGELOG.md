@@ -2,6 +2,23 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.47.0
+
+- People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.
+- People no longer walk through walls, fences or posts. It happened most after somebody had run off, and when a worker finished a shift.
+- Test tour: new check "Street chatter".
+
+## 0.46.0
+
+- Bigger jobs that carry goods now start with a pickup: a dead drop by the bins, the trunk of a parked car, a basement lock-up or a shop's back room. Then you take them where they go.
+- A new kind of bigger job: fetch somebody's package and bring it to them.
+- A bigger job no longer points you at a locked door. Where a shop will be shut, or shuts while you are on the way, you leave the parcel at a dead drop.
+- Test tour: new checks "A package in a basement", "Parcels in a car trunk" and "Drop-offs after dark".
+
+## 0.45.1
+
+- You can pack up a stocked club bar. The club menu has a new "Take the stock out" button that sets everything down in crates.
+
 ## 0.45.0
 
 - You choose how long to sleep or rest. A bed or sofa now opens a small menu that shows when you will get up, and your energy and health by then.
