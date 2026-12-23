@@ -1,3 +1,5 @@
+import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
+import { cutChain } from '../game/locks';
 import { tenantOf } from '../world/tenants';
 import { openSpot } from './talent';
 import { checkOver } from './damage';
@@ -205,10 +207,13 @@ export class Screens {
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
     const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind], firm = tenantOf(this.g.city, k.place);
+    if (chained(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: 'Bolt cutters. Police who see you will come over', run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
     if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
+    const rent = () => rentOf(sim, k.place);
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Locked · ${sim.space(k.place)} m²`, rows: [
       pick,
-      { label: 'Buy it', main: true, note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day, ${supplyOf(sim, k.place)} kW of power`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
+      { label: 'Rent it', main: true, note: `${money(rent().deposit)} deposit, then ${money(rent().rent)} a day from the bank, ${supplyOf(sim, k.place)} kW of power. ${LEASE.grace} days to pay late rent before you are evicted`, off: sim.state.bank < rent().deposit, run: () => this.g.rentUnit(d) },
+      { label: 'Buy it', note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day, ${supplyOf(sim, k.place)} kW of power`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
   }
   lift(lot: number) { this.panel.open(() => ({ title: 'Lift', sub: addressOf(this.g.city, lot).text, rows: this.g.stops(lot).map(s => ({ label: s.label, note: s.note, run: () => { this.panel.close(); this.g.ride(lot, s.n); } })) })); }
   trunk() {
@@ -265,7 +270,7 @@ export class Screens {
     const { sim } = this.g, s = sim.state, payers = s.biz.filter(b => b.protect && b.faction === -1), paying = [...sim.owned().filter(b => b.status === 'front'), ...payers];
     const footer = (b: Biz) => {
       const busy = sim.furnIn(b.lot).filter(f => f.left > 0).length, ready = sim.furnIn(b.lot).filter(f => f.done > 0).length;
-      return [sim.isClosed(b) ? 'Smashed up' : '', b.status === 'front' ? `Pays ${money(sim.protection(b))} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', envelopeNote(this.g, b.lot)].filter(Boolean);
+      return [sim.isClosed(b) ? (troubleOf(sim, b.lot) ?? 'Smashed up') : '', b.status === 'front' ? `Pays ${money(sim.protection(b))} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', envelopeNote(this.g, b.lot)].filter(Boolean);
     };
     const rows: Row[] = [{ banner: placesChart(this.g, footer, lot => { this.mark(lot); this.phone(); }) }];
     // A panel shows once there is something in it. A test tour shows them all.
