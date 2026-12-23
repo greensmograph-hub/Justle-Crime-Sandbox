@@ -10,7 +10,10 @@ import { FURN, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
-import { landingOf } from '../world/landings';
+import type { Via } from '../world/landings';
+import { contact } from '../sim/smuggling';
+import { ROOMS, roomFor } from '../sim/hall';
+import { hallPlay } from '../game/hall';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
 import { CHAIN, chain, sendWord, tieOf } from '../sim/chain';
 import { seeGang } from '../sim/unlocks';
@@ -34,7 +37,7 @@ import type { Biz } from '../sim/sim';
 import { me, type ArrestLevel } from '../sim/needs';
 import type { Options } from '../sim/options';
 import type { Sim } from '../sim/sim';
-import { ALARM, cashboxes, planOf, strongroom, tellerDrawers } from '../world/interior';
+import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
 import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot, shopDepth } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
@@ -149,6 +152,12 @@ const sitdown = (ok: (m: Meet) => boolean): Jump => ({
     stand(g, { x, y: CURB, z }); face(g, { x: dx, z: dz });
   },
 });
+/** In the freight office or the hall, a step from whoever runs that way in. */
+function inRoom(g: Game, via: Via) {
+  const place = roomFor(g.sim, via), l = g.city.lots[lotOf(place)], r = mainRoom(g.city, place), [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2), y = placeY(g.city, place);
+  stand(g, { x, y, z }); hallPlay.step!(g, 1); const a = g.crowd.list.find(o => o.person === contact(g.sim, via)); mark(g, l, ROOMS[via]);
+  if (a) standBy(g, { x: a.x, y: y + 1.4, z: a.z }, t => t.label.startsWith('Talk to the'), y);
+}
 const buildings = (sim: Sim, ok: (l: Lot) => boolean) => { const p = lotPoint(home(sim), 0), off = (l: Lot) => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z); return sim.city.lots.filter(ok).sort((a, b) => off(a) - off(b)); };
 
 /** Home with a machine in it and what it takes in your arms. */
@@ -322,8 +331,10 @@ export const CHECKS: Check[] = [
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = shop(s, 'corner', 'laundry', 'video', 'diner'); s.signOver(b, 'front'); lot = b.lot; for (const o of shops(s, o => o.status === 'free' && o.lot !== lot && s.lot(o).corner === s.lot(b).corner)) o.protect = true; cash(s, 3000); s.advance(48); me(s).energy = 100; }, place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, -1.4)); face(g, front(l, -5)); } }; })() },
     { id: 'gh-routes', title: 'Delivery routes and vans', todo: 'Talk at this garage and buy a vehicle. Open Empire on the phone, give your worker its keys, plan a route with two stops and start it.', expect: 'The van shows on the map and drives the round, loading and selling as planned. Your driver is only ever in one place: at each stop they climb out, walk to the door, rack or counter, walk back and climb in, and only then does the van leave. Wear and police checks can stop it.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = shop(s, 'garage', 'chop'); lot = b.lot; openUp(s, b); cash(s, 40000, 20000); const h = own(s, shop(s, 'corner', 'video', 'diner')); h.store.weed = 40; s.assign(hands(s, 1)[0], 'runner', h.lot); }, place: (g: Game) => { counter(g, g.sim.bizAt(lot)!); } }; })() },
-    { id: 'gh-smuggling', title: 'Smuggling by rail and river', todo: 'You are by the rail station. Find the station master and talk to them, then look at the Smuggling tab on the phone and follow its steps. The docks work the same way.', expect: 'The tab lists what is needed to get in. Once in, you can sell in bulk, send for goods and collect the crates when they land.',
-      go: (() => ({ sim: (s: Sim) => { cash(s, 8000, 8000); s.state.bag.weed = 20; }, place: (g: Game) => { const q = landingOf(g.city, 'rail').contact; stand(g, { x: q.x - Math.sin(q.yaw) * 2.5, y: q.y, z: q.z - Math.cos(q.yaw) * 2.5 }); face(g, q); g.waypoint = { x: q.x, z: q.z, label: 'Station master' }; } }))() },
+    { id: 'gh-smuggling', title: 'Smuggling by rail and river', todo: 'You are in the freight office by the rail station. Talk to the station master, then look at the Smuggling tab on the phone and follow its steps. The dockmaster works the same way, from the longshoremen\'s hall by the pier.', expect: 'Both contacts are indoors, in a room that is never locked, and the tab marks it on your map. It lists what is needed to get in. Once in, you can sell in bulk, send for goods and collect the crates when they land.',
+      go: (() => ({ sim: (s: Sim) => { cash(s, 8000, 8000); s.state.bag.weed = 20; }, place: (g: Game) => inRoom(g, 'rail') }))() },
+    { id: 'dock-hall', title: 'The longshoremen\'s hall', todo: 'You are in the hall by the pier with crates of fake top shelf in the car outside. Talk to the hall steward. Then talk to the dockmaster, who knows you, and ask to be introduced. Talk to the steward again and sell.', expect: 'The steward turns you away until somebody has introduced you. After that they buy only whisky, top shelf, cigars and cured jars, by the full barrel and above street price, until the hall is full. There is room for one more barrel each morning.',
+      go: (() => ({ sim: (s: Sim) => { cash(s, 3000); s.state.x.smuggling.open.sea = true; const p = contact(s, 'sea'); p.rel = 15; p.met = true; s.state.trunk = [0, 1, 2].map(() => ({ item: 'topshelf' as const, furn: null, n: 16 })); }, place: (g: Game) => { const l = g.city.lots[lotOf(roomFor(g.sim, 'sea'))]; inRoom(g, 'sea'); g.lastCar = park(g, l, 'sedan'); } }))() },
     { id: 'envelope-burglars', title: 'Envelopes can be stolen', todo: 'Envelopes from earlier are waiting inside your safehouse door. Leave them there and sleep for a week or two, then read the messages. Add a camera, post a guard and compare. Or pick them up and lock the money in a safe.', expect: 'Empire warns there is no camera or guard. Now and then somebody breaks in overnight and takes the envelopes along with any loose cash. Ones that arrived that same night are left until the next. A camera and a guard make it rare, and money in a safe stays.',
       go: { sim: s => { const lot = s.city.home; furnish(s, lot, 'safe'); s.state.x.fronts.tills[lot] = 600; cash(s, 3000); }, place: (g: Game) => atHome(g) } },
   ]),

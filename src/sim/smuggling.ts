@@ -8,6 +8,7 @@ import { giveWeapon, hasWeapon, WEAPONS, type WeaponId } from './arms';
 import { FURN, ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
 import { dealt, evidence, stageOf } from './feds';
+import { ROOMS, buyer, roomFor } from './hall';
 import { contraband, law } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
 
@@ -47,9 +48,10 @@ export const VIA = { rail: { name: 'the station', title: 'Station master', at: '
 export const contact = (sim: Sim, via: Via): Person => sim.state.people[sim.state.x.smuggling.who[via]];
 /** Which way in this person runs, if any. */
 export const runs = (sim: Sim, p: Person): Via | null => VIAS.find(v => sim.state.x.smuggling.who[v] === p.id) ?? null;
-/** Where somebody with a business works, by name, and the spot to walk to. The two contacts have no shop of their own. */
-export const workplace = (sim: Sim, p: Person) => { const v = runs(sim, p); return v ? VIA[v].name : sim.lotName(p.lot); };
-export const doorstep = (sim: Sim, p: Person) => { const v = runs(sim, p); return v ? landingOf(sim.city, v).contact : lotPoint(sim.city.lots[lotOf(p.lot)], 0); };
+/** Where somebody with a business works, by name, and the door to walk to. The two contacts and the hall's buyer have no shop of their own, but a room. */
+const roomOf = (sim: Sim, p: Person): Via | null => runs(sim, p) ?? (buyer(sim) === p ? 'sea' : null);
+export const workplace = (sim: Sim, p: Person) => { const v = roomOf(sim, p); return v ? `the ${ROOMS[v].toLowerCase()}` : sim.lotName(p.lot); };
+export const doorstep = (sim: Sim, p: Person) => { const v = roomOf(sim, p); return lotPoint(sim.city.lots[lotOf(v ? roomFor(sim, v) : p.lot)], 0); };
 const corners = new WeakMap<object, Record<Via, number>>();
 const cornerOf = (sim: Sim, via: Via) => { let c = corners.get(sim.city); if (!c) corners.set(sim.city, c = Object.fromEntries(VIAS.map(v => { const { contact: q } = landingOf(sim.city, v); return [v, nearestCornerId(sim.city, q.x, q.z)]; })) as Record<Via, number>); return c[via]; };
 export const districtOf = (sim: Sim, via: Via) => sim.city.corners[cornerOf(sim, via)].district;
@@ -103,7 +105,7 @@ export function closed(sim: Sim, via: Via): string {
 /** Goods come from your hands and pockets, and the car if it stands close by, or from the racks of a place of yours by driver. */
 export type Source = { car: boolean } | { from: Biz } | { van: Partial<Record<Item, number>> };
 export function have(sim: Sim, k: Item, src: Source) { return 'van' in src ? src.van[k] ?? 0 : 'from' in src ? Math.floor(src.from.store[k]) : sim.carrying(k) + (src.car ? sim.state.trunk.reduce((n, c) => n + (c.item === k ? c.n : 0), 0) : 0); }
-function take(sim: Sim, k: Item, n: number, src: Source) {
+export function spendFrom(sim: Sim, k: Item, n: number, src: Source) {
   const s = sim.state; if ('from' in src) { src.from.store[k] -= n; return; } if ('van' in src) { src.van[k] = (src.van[k] ?? 0) - n; return; }
   const me = Math.min(n, sim.carrying(k)); sim.spend(k, me); n -= me;
   for (const c of s.trunk) if (c.item === k && n > 0) { const a = Math.min(n, c.n); c.n -= a; n -= a; }
@@ -146,7 +148,7 @@ export function swap(sim: Sim, i: number, src: Source, to = -1): Result {
   const w = SMUGGLING.swaps[i], s = sim.state, cost = swapCost(sim) + fare(src) + fare({ to });
   if (have(sim, w.give, src) < w.n) return no(`You need ${w.n} ${lower(w.give)}.`);
   if (s.dirty < cost) return no(`You need ${money(cost)}.`);
-  s.dirty -= cost; take(sim, w.give, w.n, src); s.x.smuggling.swaps++; sim.feel(contact(sim, 'sea'), 3, 'You traded at the docks');
+  s.dirty -= cost; spendFrom(sim, w.give, w.n, src); s.x.smuggling.swaps++; sim.feel(contact(sim, 'sea'), 3, 'You traded at the docks');
   return ok(send(sim, 'sea', w.get, w.m, to));
 }
 /** What the station master buys today, only in the export season. */
@@ -161,7 +163,7 @@ export function sendOut(sim: Sim, item: Item, src: Source): Result {
   const n = Math.min(o.left, have(sim, item, src)), total = n * o.price - fare(src);
   if (n < 1) return no(o.left ? "You don't have any here." : 'The car is full. Come back tomorrow.'); if (total <= 0) return no('That would not even pay the driver.');
   if (x.soldDay !== s.day) { x.soldDay = s.day; x.sold = {}; }
-  take(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; noteSold(sim, 'from' in src ? src.from.lot : OWN, item, n, total); sim.bump('sales'); sim.bump('ships:rail'); sim.bump('earned', total); if (contraband(sim, item)) sim.crime(districtOf(sim, 'rail'), 3); dealt(sim, item, n);
+  spendFrom(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; noteSold(sim, 'from' in src ? src.from.lot : OWN, item, n, total); sim.bump('sales'); sim.bump('ships:rail'); sim.bump('earned', total); if (contraband(sim, item)) sim.crime(districtOf(sim, 'rail'), 3); dealt(sim, item, n);
   sim.feel(contact(sim, 'rail'), 1, `You sent ${n} ${lower(item)} out of town`); return ok(`${n} ${lower(item)} on their way out of town for ${money(total)}.`);
 }
 

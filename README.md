@@ -145,13 +145,15 @@ The new game wizard asks for a type of city, a home neighborhood and a past. All
 
 ## Smuggling
 
-The rail station and one pier are ways in and out of town. Places come from `src/world/landings.ts` (the contacts, the stairs, the platform, the lockers, where crates land), rules from `src/sim/smuggling.ts`, numbers from `SMUGGLING` in `data.ts`.
+The rail station and one pier are ways in and out of town. Places come from `src/world/landings.ts` (the stairs, the platform, the lockers, where crates land), rules from `src/sim/smuggling.ts`, numbers from `SMUGGLING` in `data.ts`.
 
+- **Where the contacts are:** indoors, in two rooms near where the goods land that nobody else can have: the station master in a freight office, the dockmaster in the longshoremen's hall. `src/sim/hall.ts` picks an empty warehouse or office once per city and keeps it in the save. `src/game/hall.ts` puts the people in. Both doors are always open.
+- **The longshoremen's hall:** the dock union sells nothing. The steward deals only once somebody has introduced the player: a friend who owes a favor, or the dockmaster for free. They buy whisky, top shelf, cigars and cured jars by the full crate at 30% over street price, with room for four barrels and one more each morning. Selling there while holding its corner is a legacy goal.
 - **Contacts:** a station master and a dockmaster are added to every city, old saves included, with four shopkeepers nearby who can vouch for the player. Each wants trust, a paid officer in that district and $2,000 once.
 - **Seasons:** a year is 12 days in three seasons, from `seasonOf(day)`. Exports: the station master buys four kinds of goods in bulk each day. Guns: the police lockers. Imports: goods sent in by rail. Anything else may ask for the season too.
 - **The docks** trade all year. Plain goods and some cash get better goods back, and after the first trade a boat brings whisky, cigars or watches, one kind a day. `src/render/smuggling.ts` sails it in when a shipment is due.
 - **Shipments** land as crates that wait 14 hours, or a driver takes them to a place with a rack for $120. `risk` is the chance of police: two officers beside the crates who look away now and then, or a stopped driver. Heat and the federal case raise it. A paid officer and the city law on inspections lower it.
-- **Armory:** $500 sends the patrol away for 45 seconds. One gun a visit, and rounds as long as there is time. Whoever is still on the platform when they return is wanted.
+- **Armory:** $500 sends the patrol away for 45 seconds, counted from when the player is on the platform. One gun a visit, and rounds as long as there is time. Whoever is still on the platform when they return is wanted.
 - **Turf:** holding the station's corner gives 10% better prices and room for one more in the crew. On a gang's corner everything costs 15% more.
 
 The platform is solid. The player and the police use the stairs by stepping from the foot to the top, like the lighthouse ladder.
