@@ -3,7 +3,7 @@ import type { Game } from '../game/game';
 import type { BizKind } from '../world/city';
 import { BIZ, RARE, SMUGGLING, ITEMS, type Item } from '../sim/data';
 import { HALL, ROOMS, barrel, bringIn, buyer, canVouch, hallPrice, hallShut, introducers, roomFor, sellBarrels } from '../sim/hall';
-import { RARE_TRADE, buyRare, daysLeft, rareBuyers, rareCost, rareLot, rareOn, rareRoom, rareShut, rareWanted, sellRare } from '../sim/rare';
+import { RARE_TRADE, buyRare, daysLeft, rareBuyers, rareCost, rareLeft, rareOn, rareRoom, rareShut, rareWanted, sellRare } from '../sim/rare';
 import { depots, have, workplace, type Source } from '../sim/smuggling';
 import { money, type Biz, type Person } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -23,16 +23,17 @@ export function hallRows(g: Game): Row[] {
 }
 /** What the ship brought, and where it can be sold. */
 function offPhone(g: Game): Row[] {
-  const { sim } = g, day = sim.state.day, k = rareOn(day), gone = !!rareShut(sim);
-  return [{ h: 'Rare imports', tone: 'goal', n: `next ship in ${daysLeft(day)} ${daysLeft(day) === 1 ? 'day' : 'days'}` }, { p: gone ? `The ${lower(k)} off this ship is gone.` : `The steward has one crate of ${lower(k)}: ${rareLot(sim)} for ${money(rareCost(sim))}.` },
-    ...RARE.filter(q => q === k || sim.carrying(q)).flatMap(q => rareBuyers(sim, q, g.player).map((b): Row => ({ icon: q, label: `Mark ${sim.lotName(b.lot)}`, note: `${money(sim.price(b, q))} each · takes ${rareRoom(sim, b, q)}${sim.canDeal(b) ? '' : ' · does not trust you yet'}`, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(b.lot)], 0), label: sim.directions(b.lot) }; return 'Marked on your map.'; } }))),
-    { tip: `Nobody in the city can make these. ${RARE.map(q => `${ITEMS[q].name}: ${RARE_TRADE.buyers[q]!.map(s => BIZ[s as BizKind].label.toLowerCase()).join(' or ')}`).join('. ')}.` }];
+  const { sim } = g, day = sim.state.day, left = rareShut(sim) ? [] : rareLeft(sim), want = RARE.filter(q => left.includes(q) || sim.carrying(q));
+  return [{ h: 'Rare imports', tone: 'goal', n: `next ship in ${daysLeft(day)} ${daysLeft(day) === 1 ? 'day' : 'days'}` },
+    { p: left.length ? `The steward has a crate each of ${left.map(k => `${lower(k)} (${ITEMS[k].crate} for ${money(rareCost(sim, k))})`).join(', ')}.` : `There is nothing for you left off this ship. It brought ${rareOn(day).map(lower).join(', ')}.` },
+    ...want.flatMap(q => rareBuyers(sim, q, g.player).map((b): Row => ({ icon: q, label: `Mark ${sim.lotName(b.lot)}`, note: `${ITEMS[q].name} · ${money(sim.price(b, q))} each · takes ${rareRoom(sim, b, q)}${sim.canDeal(b) ? '' : ' · does not trust you yet'}`, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(b.lot)], 0), label: sim.directions(b.lot) }; return 'Marked on your map.'; } }))),
+    { tip: `Nobody in the city can make these, and ${RARE_TRADE.kinds} kinds come in on each ship. ${want.map(q => `${ITEMS[q].name}: ${RARE_TRADE.buyers[q]!.map(s => BIZ[s as BizKind].label.toLowerCase()).join(' or ')}`).join('. ')}${want.length ? '.' : ''}` }];
 }
-/** The one crate the steward sells. */
+/** A crate of each kind the steward still has. */
 function buyRows(g: Game): Row[] {
-  const { sim } = g, day = sim.state.day, k = rareOn(day), why = rareShut(sim), cost = rareCost(sim);
+  const { sim } = g, why = rareShut(sim);
   if (!sim.state.x.hall.vouched) return [];
-  return [{ h: 'Off the ship', tone: 'goal' }, ...(why ? [{ p: why }] : [{ icon: k, label: `Crate of ${rareLot(sim)} ${lower(k)} · ${money(cost)}`, note: `Usually ${money(ITEMS[k].price)} each, and only from here`, off: sim.state.dirty < cost, run: () => { const at = g.ahead(0.7), r = buyRare(sim, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } }])];
+  return [{ h: 'Off the ship', tone: 'goal' }, ...(why ? [{ p: why }] : rareLeft(sim).map((k): Row => { const cost = rareCost(sim, k); return { icon: k, label: `Crate of ${ITEMS[k].crate} ${lower(k)} · ${money(cost)}`, note: `Usually ${money(ITEMS[k].price)} each, and only from here`, off: sim.state.dirty < cost, run: () => { const at = g.ahead(0.7), r = buyRare(sim, k, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } }; }))];
 }
 /** Selling to the steward, from hands, pockets and the car, or from a rack by driver. */
 function sellRows(g: Game): Row[] {
