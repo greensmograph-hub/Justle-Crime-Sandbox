@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.45.1
+
+- You can pack up a stocked club bar. The club menu has a new "Take the stock out" button that sets everything down in crates.
+
 ## 0.45.0
 
 - You choose how long to sleep or rest. A bed or sofa now opens a small menu that shows when you will get up, and your energy and health by then.

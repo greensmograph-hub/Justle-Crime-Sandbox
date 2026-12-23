@@ -608,7 +608,8 @@ export class Sim {
     if (f.kind === 'safe' && (safeCash(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safe || safeGoods(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safeGoods)) return no('Empty the safe first.');
     if (f.kind === 'shelf' && this.state.x.cash.rack[f.lot] && this.furnIn(f.lot).filter(q => q.kind === 'shelf').length === 1) return no('Take the cash off the rack first.');
     if (inWork(this, f)) return no('It is being rebuilt. Wait until it is done, or call it off at the workbench.');
-    if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no('Clear some stock off the racks first.');
+    // A club bar's stock can't be taken off it like a rack's, so say where the button is.
+    if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }) };
     return ok(`${FURN[f.kind].name} boxed up.`);
   }
@@ -659,6 +660,15 @@ export class Sim {
     if (this.state.hand) return no('Your hands are full.');
     b.store[k] -= n; this.give({ item: k, furn: null, n }, at);
     return ok(`Took ${n} ${ITEMS[k].name.toLowerCase()}.`);
+  }
+  /** Sets everything on a place's racks and bar down as crates, leaving your hands free. */
+  crateStock(b: Biz, at: { x: number; y: number; z: number }): Result {
+    let crates = 0;
+    for (const k of ITEM_KEYS) while (b.store[k] > 0) {
+      const n = Math.min(b.store[k], ITEMS[k].crate);
+      b.store[k] -= n; this.state.crates.push({ id: this.state.nextId++, item: k, furn: null, n, ...at }); crates++;
+    }
+    return crates ? ok(`Set down ${crates} ${crates === 1 ? 'crate' : 'crates'}.`) : no('Nothing in stock.');
   }
   /** Take a few small goods off the racks straight into your pockets, without lifting the crate. */
   pocketFromStore(b: Biz, k: Item, want: number): Result {
