@@ -4,7 +4,7 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-## 0.63.0
+## 0.64.0
 
 - Fixed: people in the alleys between blocks sat in mid-air. Their tables and chairs were there all along but were never drawn, and neither were the stalls, planters, tents and strings of lights around them. You see them all now, and can't walk through them.
 - Phone booths, news boxes and mailboxes face the pavement instead of the road.
@@ -14,6 +14,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - New games only: chain link fences split up the yards behind buildings, and the narrow alleys into them have gates. Some gates are locked, but there is always another way through.
 - Fixed: the police sometimes couldn't find their way through a narrow alley to somebody hiding behind the buildings.
 - Test tour: a new group of checks, "New 11: streets and back alleys".
+
+## 0.63.0
+
+- Spaces can be rented as well as bought: a deposit of two days' rent, then rent from your bank each morning. You can pay what is owed, buy the place or give up the lease from Empire on the phone.
+- Unpaid bills give you three days. A rented place is then chained up. An owned one loses power and water until you pay, and is foreclosed if you owe more than ten days of upkeep.
+- A chain can be cut with bolt cutters. Two days after it goes on, the place is emptied and whatever is still inside is lost. A foreclosed place pays you back half its price less the debt.
 
 ## 0.62.0
 

@@ -1,4 +1,6 @@
 import { stashOpen } from './stash';
+import { accountOf, chained, hoursLeft, inPlace } from '../sim/lease';
+import { ChainCut } from '../ui/chaincut';
 import { tenantOf } from '../world/tenants';
 import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
@@ -26,10 +28,13 @@ export const officeHours = (hour: number) => within(hour, JOBS.office);
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
-  const k = d.lock; if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
+  const k = d.lock; if (k?.kind === 'unit') { if (chained(g.sim, k.place)) return !inside(g, k.place); }
+  if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
   if (k.kind === 'unit' && (roomAt(g.sim, k.place) || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
+  // Somebody whose lease ran out while they were in there can still walk out.
+  if (k.kind === 'unit' && !b && inside(g, k.place)) return false;
   if (k.kind === 'unit') return !b && !(officeHours(g.sim.state.hour) && tenantOf(g.city, k.place) && k.place !== fieldOffice(g.sim));
   if (b?.faction === 0) return false;
   if (k.kind !== 'shop') return true; // shops keep their back rooms locked
@@ -38,6 +43,7 @@ export function isLocked(g: Game, d: Door): boolean {
   if (!g.sim.afterHours(b) || lettingOut(g, k.place)) return false;
   const p = g.player, r = g.roomAt(p.x, p.z, p.y); return !(r?.lot === k.place && (r.kind === 'shop' || r.kind === 'stock'));
 }
+const inside = (g: Game, place: number) => inPlace(g.sim, place, g.player);
 export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!, o = lairAt(g.sim, k.place); if (o?.found) return `Safehouse of the ${g.sim.factionName(o.gang)}`; if (officeAt(g.sim, k.place) !== null) return 'Council office'; const hang = hangoutAt(g.sim, k.place); if (hang) return HANGOUTS[hang]; return k.place === fieldOffice(g.sim) ? 'Federal field office' : tenantOf(g.city, k.place)?.name ?? `${UNITS[u.kind].label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };
 
 /** Starts the lock game on a door. */
@@ -54,6 +60,17 @@ const home = (g: Game, door: Door) => { const k = door.lock!; return g.crowd.lis
 function callPolice(g: Game, door: Door) {
   const a = home(g, door); if (!a) return;
   g.hooks.toast(a.kind === 'clerk' ? 'The shopkeeper heard you and is calling the police' : 'Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down' && g.crowd.list.includes(a)) g.setWanted(1); }, 5000);
+}
+/** Starts on the chain of an eviction or foreclosure. Police who see it come over, as at a lock. */
+export function cutChain(g: Game, door: Door) {
+  const k = door.lock; if (!k || k.kind !== 'unit' || g.mini || !chained(g.sim, k.place)) return;
+  g.lockAt = door; g.lockSeen = 0;
+  g.startMini(new ChainCut(lockName(g, door), n => g.sfx(n)), o => {
+    g.lockAt = null;
+    if (o === 'lost') { g.hooks.toast('The cutters slipped and the chain clanged down the hall', 'bad'); g.commit(3); }
+    const a = accountOf(g.sim, k.place); if (o !== 'won' || !a) return;
+    a.cut = true; g.doors.set(door, true, g.player); g.sfx('latch'); g.hooks.toast(`The chain is off. You have ${hoursLeft(g.sim, a)} hours to get your things out`, 'good'); g.hooks.save();
+  });
 }
 /** `quiet` for somebody who has the key: nobody in the hall thinks twice. */
 function breakIn(g: Game, door: Door, quiet = false) {
@@ -88,6 +105,6 @@ export function doorTargets(g: Game, near: Near, out: Target[]) {
     if (Math.abs(d.y - p.y) > 1.5 || !near(d.x, d.z, 2.2)) continue;
     const { type } = d.o, k = d.lock, locked = isLocked(g, d); if (type === 'shop' && !locked) continue; // these push open
     const mine = !!k && !locked && g.sim.bizAt(k.place)?.faction === 0, room = k?.kind === 'unit' ? roomAt(g.sim, k.place) : null, seat = k?.kind === 'unit' && officeAt(g.sim, k.place) !== null;
-    out.push({ ...g.doors.point(d), door: true, label: locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', back: inside(d) ? 'Go out the back' : 'Go in the back way', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
+    out.push({ ...g.doors.point(d), door: true, label: locked && k!.kind === 'unit' && chained(g.sim, k!.place) ? `Chained. ${unitOf(g.city, k!.place)!.name}` : locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', back: inside(d) ? 'Go out the back' : 'Go in the back way', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
   }
 }
