@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { dist2 } from '../core/rng';
-import { armed, cameraYaw, clockOf, closedPlace, CONE, looseThings, shelvesNear, systemOf, type System } from '../game/security';
+import { armed, cameraYaw, clockOf, closedPlace, CONE, looseSize, looseThings, shelvesNear, systemOf, type System } from '../game/security';
 import { shelfStock, wareColor } from '../sim/burglary';
 import { placeY, planOf } from '../world/interior';
 import { DARK, lightUniforms } from './light';
@@ -63,13 +63,13 @@ export class SecurityView {
       this.key = key; const m = new MeshBuilder(), lights = new MeshBuilder();
       // The goods set out on the shelves: one block for each thing that is left.
       for (const { q, stock } of shelves) stock.forEach((unit, i) => {
-        const x = q.x + ((i % 3) - 1) * 0.11, z = q.z + (Math.floor(i / 3) - 0.5) * 0.12, h = 0.1 + (unit.id % 3) * 0.02;
+        const a = ((i % 3) - 1) * 0.11, c = (Math.floor(i / 3) - 0.5) * 0.12, x = q.x + (q.turn ? c : a), z = q.z + (q.turn ? a : c), h = 0.1 + (unit.id % 3) * 0.02;
         m.box(x - 0.042, q.y, z - 0.042, x + 0.042, q.y + h, z + 0.042, flat(wareColor(unit.ware)));
         m.box(x - 0.044, q.y + h * 0.35, z - 0.044, x + 0.044, q.y + h * 0.6, z + 0.044, flat(0xf0ece0));
       });
       for (const q of loose) {
-        const k = q.item.thing.kind, spec = FINDS[k], r = 0.05 + spec.wide * 0.35, h = k === 'bills' || k === 'card' || k === 'photo' ? 0.025 : k === 'ring' || k === 'coins' ? 0.035 : 0.08;
-        m.box(q.x - r, q.y, q.z - r * 0.7, q.x + r, q.y + h, q.z + r * 0.7, flat(spec.color));
+        const k = q.item.thing.kind, [hx, hz, h] = looseSize(k);
+        m.box(q.x - hx, q.y, q.z - hz, q.x + hx, q.y + h, q.z + hz, flat(FINDS[k].color));
       }
       for (const { s, on } of near) {
         if (s.keypad) { const k = s.keypad; m.box(k.x - 0.09, k.y - 0.14, k.z - 0.09, k.x + 0.09, k.y + 0.14, k.z + 0.09, flat(0x3a3e44, 0.5)); lights.box(k.x - 0.05, k.y + 0.15, k.z - 0.05, k.x + 0.05, k.y + 0.2, k.z + 0.05, flat(on ? 0xff3020 : 0x30e060, 1)); }

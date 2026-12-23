@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.21.1
+
+- Goods and small things in shops and homes no longer float. They now sit flat on a counter, table, machine top or the floor, with nothing poking through them. Before, some hung in the air over chairs and other furniture.
+
 ## 0.21.0
 
 - Panels on the phone (Tab) appear once there is something in them: protection money once somebody pays, crew once you hire, routes once you have a vehicle, and so on through Empire, Online, Bag, You, Heist and Tables.
