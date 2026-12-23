@@ -2,6 +2,14 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.23.0
+
+- Office floors are divided into suites, with up to three firms on a floor. Some shops downtown and in the old town now have a floor or two of offices above them, with homes over that.
+- Firms rent most of the offices. A board by the street door lists who is in which suite, and the map and the lift list them too. A business upstairs that shares a building with them is on the board and has no sign of its own on the front.
+- A firm's door is open from 9 to 5 and locked otherwise. Offices a firm rents are not for sale. The empty ones still are.
+- A saved game keeps a building as it was if you own something in it, or anything in the game points at a room in it.
+- Test tour: new check "Offices and their tenants".
+
 ## 0.22.0
 
 - Every building has a street address, shown on a plate over its street door. Numbers run along each street, a hundred to a block, odd on one side and even on the other. Saved games have them too.

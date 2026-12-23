@@ -90,6 +90,10 @@ M, or the Map tab on the phone, fills the screen with the city. The game is paus
 
 `src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
 
+## Offices and tenants
+
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored. `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
+
 ## Test tour
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.

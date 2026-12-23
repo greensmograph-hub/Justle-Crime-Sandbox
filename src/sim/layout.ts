@@ -1,11 +1,12 @@
-import { lotOf, onLot, settle, type City } from '../world/city';
+import { keepWhole, lotOf, onLot, settle, type City } from '../world/city';
 import { planOf, replan } from '../world/interior';
 import type { Feature } from './features';
 import type { Sim, State } from './sim';
 
 /** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
-export interface Layout { keep: number[] }
-export const layout = { fresh: () => ({ keep: [] as number[] }) } satisfies Feature<Layout>;
+/** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
+export interface Layout { keep: number[]; whole?: number[] }
+export const layout = { fresh: (): Layout => ({ keep: [], whole: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -28,4 +29,14 @@ export function settleOld(city: City, s: State) {
     keep = [...lots].sort((a, b) => a - b); (s.x ??= {} as State['x']).layout = { keep };
   }
   for (const id of keep) { settle(city.lots[id]); replan(city, id); }
+  // The same for offices, over every unit there is: any number in the save that could be a room in a building keeps it whole.
+  const x = s.x.layout!;
+  if (!x.whole) {
+    const lots = new Set<number>(), used = numbers(s);
+    for (const b of s.biz) if (b.faction === 0) lots.add(lotOf(b.lot));
+    for (const f of s.furn) lots.add(lotOf(f.lot));
+    for (const l of city.lots) { const p = planOf(city, l.id); if (s.crates.some(c => onLot(l, c.x, c.z)) || [...p.units.keys(), ...p.gone.keys()].some(id => used.has(id))) lots.add(l.id); }
+    x.whole = [...lots].sort((a, b) => a - b);
+  }
+  for (const id of x.whole) { keepWhole(city.lots[id]); replan(city, id); }
 }

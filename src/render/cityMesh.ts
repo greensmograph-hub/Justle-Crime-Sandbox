@@ -1,3 +1,4 @@
+import { directory, ownSign } from '../world/tenants';
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
@@ -136,13 +137,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
       if (d.triangles) { const small = mesh(d); show(small, b, lite ? [NEAR, Infinity] : [0, NEAR]); small.userData.shade = lite; } // the plain version is enough to cast a shadow
     }
   }
 
-  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), glows(city, glass), train(city, material));
+  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), directories(city), glows(city, glass), train(city, material));
   return group;
 }
 
@@ -359,7 +360,7 @@ function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
 
 /** All shop signs and adverts share one canvas and one draw call. */
 function signs(city: City): THREE.Mesh {
-  const inns = new Set(hotelsOf(city).map(h => h.lot)), shops = city.lots.filter(l => l.biz || l.civic || inns.has(l.id)), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
+  const inns = new Set(hotelsOf(city).map(h => h.lot)), shops = city.lots.filter(l => ownSign(city, l) || l.civic || inns.has(l.id)), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
   cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH + Math.ceil(ADS / COLS) * CW / 2);
   const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -401,6 +402,35 @@ function plates(city: City): THREE.Mesh {
     g.font = '700 13px "Arial Narrow", Arial, sans-serif'; g.fillText(a.street.toUpperCase(), cx + CW / 2, cy + 37, CW - 12);
     const u = entryU(l), n = pos.length / 3;
     for (const [du, y] of [[-0.48, 2.22], [0.48, 2.22], [0.48, 2.58], [-0.48, 2.58]]) { const [x, z] = f.at(u + du, -0.08); pos.push(x, CURB + y, z); }
+    const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
+    uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const mesh = new THREE.Mesh(geo, signMaterial(tex));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** The board by the street door of a building with more than one firm in it: who is in which suite. */
+function directories(city: City): THREE.Mesh {
+  const boards = city.lots.map(l => ({ l, rows: directory(city, l) })).filter(b => b.rows.length), COLS = 10, CW = 192, CH = 240, cv = document.createElement('canvas');
+  cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(Math.max(1, Math.ceil(boards.length / COLS)) * CH);
+  const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  g.textBaseline = 'middle';
+  boards.forEach(({ l, rows }, i) => {
+    const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l), list = rows.slice(0, 8);
+    g.fillStyle = '#c8b070'; g.fillRect(cx, cy, CW, CH); g.fillStyle = '#17181c'; g.fillRect(cx + 4, cy + 4, CW - 8, CH - 8);
+    g.textAlign = 'center'; g.fillStyle = '#f2e6c9'; g.font = '700 22px "Arial Narrow", Arial, sans-serif'; g.fillText(String(addressOf(city, l.id).number), cx + CW / 2, cy + 22);
+    g.textAlign = 'left';
+    list.forEach((r, k) => {
+      const y = cy + 52 + k * 23;
+      g.fillStyle = '#e0b850'; g.font = '700 15px "Arial Narrow", Arial, sans-serif'; g.fillText(r.suite, cx + 12, y);
+      g.fillStyle = '#e8ecec'; g.fillText(r.name, cx + 42, y, CW - 52);
+    });
+    const u = entryU(l) - 1.02, n = pos.length / 3;
+    for (const [du, y] of [[-0.36, 1.05], [0.36, 1.05], [0.36, 1.95], [-0.36, 1.95]]) { const [x, z] = f.at(u + du, -0.08); pos.push(x, CURB + y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   });

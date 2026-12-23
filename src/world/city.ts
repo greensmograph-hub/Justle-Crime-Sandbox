@@ -178,8 +178,12 @@ const sizeOf = (l: Lot): Size | undefined => (l.biz !== 'corner' ? SIZES[l.biz!]
 const settled = new WeakSet<Lot>(), sheds = new WeakSet<Lot>();
 export const settle = (l: Lot) => { settled.add(l); };
 export const isSettled = (l: Lot) => settled.has(l);
+/** Buildings a save from before offices were divided holds on to, because something in it points at a room in them. */
+const whole = new WeakSet<Lot>();
+export const keepWhole = (l: Lot) => { whole.add(l); };
+export const isWhole = (l: Lot) => whole.has(l);
 /** A number from 0 to 1 that belongs to this building, for each `n`. Doesn't touch the city's own random numbers. */
-const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
+export const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
 /** The floor a business is on: 0 for the street, 1 for an office suite one floor up. */
 export const shopLevel = (l: Lot): 0 | 1 => (l.biz && !l.slant && !l.mark && l.floors > 1 && !settled.has(l) && own(l, 0) < (SIZES[l.biz]?.up ?? 0) ? 1 : 0);
 /** Whether there is a shop with a front of its own on the street. */
