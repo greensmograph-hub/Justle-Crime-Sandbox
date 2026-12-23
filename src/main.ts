@@ -149,7 +149,7 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
-    this.crates.update(s.crates); this.envelopes.update(g); this.stash.update(g); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
+    this.crates.update(s.crates, this.people.carried); this.envelopes.update(g); this.stash.update(g); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
