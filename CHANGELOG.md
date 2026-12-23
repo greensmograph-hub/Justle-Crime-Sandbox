@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Reduced flickering on road markings, shop floors, signs, car textures, and building details, and steadied moving shadows.
+
 ## 0.27.0
 
 - Cars stop bullets, yours and everyone else's, so you can take cover behind one. Crouch to get your head down.

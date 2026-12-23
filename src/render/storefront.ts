@@ -68,7 +68,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
         if (l.biz === 'pawn') { const k = Math.min(12, Math.floor((b - a) / 0.32)); for (let i = 1; i < k; i++) { const u = a + ((b - a) * i) / k; o.slab(u - 0.015, sill, u + 0.015, 2.3, 0.01, 0.02, F(0x202226), F(0x202226), ''); } }
       }
       // A neon tube beside the door says open.
-      if (rng.chance(0.7)) { const u = g1 + J + 0.2, neon = F(rng.pick([0xff4060, 0x40d0ff, 0x60ff90]), 1), dark = F(0x181a1e); o.slab(u, 1.72, u + 0.62, 2, 0.09, 0.11, neon, dark, ''); o.slab(u + 0.04, 1.76, u + 0.58, 1.96, 0.085, 0.09, dark, dark, ''); for (let i = 0; i < 4; i++) o.slab(u + 0.09 + i * 0.125, 1.8, u + 0.16 + i * 0.125, 1.92, 0.08, 0.085, F(0xfff0e0, 1), dark, ''); }
+      if (rng.chance(0.7)) { const u = g1 + J + 0.2, neon = F(rng.pick([0xff4060, 0x40d0ff, 0x60ff90]), 1), dark = F(0x181a1e); o.slab(u, 1.72, u + 0.62, 2, 0.09, 0.11, neon, dark, ''); o.slab(u + 0.04, 1.76, u + 0.58, 1.96, 0.075, 0.09, dark, dark, ''); for (let i = 0; i < 4; i++) o.slab(u + 0.09 + i * 0.125, 1.8, u + 0.16 + i * 0.125, 1.92, 0.06, 0.075, F(0xfff0e0, 1), dark, ''); }
       break;
     }
     case 'pub':
@@ -98,7 +98,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
     case 'blank': {
       const p = wallOut();
       for (const [a, b] of sides) { windows(a, b, 1.75, 2.2, 1.5, p, p, 0x202830, 0.75); const u = a + (b - a) * 0.5; o.slab(u - 0.4, 0.3, u + 0.4, 0.8, A - 0.03, A, P('grille', 0xa0a4a8), F(0x303338), 'lrt'); }
-      o.slab(g1 + J + 0.12, 1.1, g1 + J + 0.28, 1.4, A - 0.03, A, F(0x26282c), F(0x26282c), 'lrtb'); o.slab(g1 + J + 0.15, 1.3, g1 + J + 0.25, 1.36, A - 0.035, A - 0.03, F(0x50ff90, 1), F(0x26282c), ''); break; // keypad
+      o.slab(g1 + J + 0.12, 1.1, g1 + J + 0.28, 1.4, A - 0.03, A, F(0x26282c), F(0x26282c), 'lrtb'); o.slab(g1 + J + 0.15, 1.3, g1 + J + 0.25, 1.36, A - 0.045, A - 0.03, F(0x50ff90, 1), F(0x26282c), ''); break; // keypad
     }
     case 'house': {
       const p = wallOut();
