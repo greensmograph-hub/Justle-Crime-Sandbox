@@ -21,7 +21,11 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Two jobs left of four, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
+Schedules (0.37.0) and needs (0.38.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
+
+A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
+
+ Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
 Delivery drivers are fixed in 0.35.1: while `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave them out, and `src/game/drivers.ts` walks them between the van and each stop. Keep that when you add shifts, and do not draw somebody on a round at their post.
 
@@ -35,7 +39,29 @@ See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`.
 
 See "Needs for everybody" in the README. There is no hunger meter, because the player has none. The constraints under job 1 were kept.
 
-### 3. A longshoremen's hall
+### 3. A sit-down is a trade
+
+The owner, after testing a sit-down: "Just paying cash to another boss doesn't seem realistic enough. There should be an even exchange or demands from the boss and the player can make there demand and offer with an equal exchange of value between the two sides or one sided, depending on the relationship between the two sides."
+
+Today a deal is one price in cash, sometimes paid to the player. See `terms` and `agree` in `src/sim/rivals.ts`, the table screen in `src/ui/rivals.ts`, and `src/game/sitdown.ts`.
+
+### 4. Gangs are hard to get close to
+
+The owner, after testing the gang members: "These interactions should lean towards being more difficult initially. Rival crew soldiers are naturally aggressive and cautious to strangers." And: "Bosses shouldn't be found standing outside of shops either. To sit down with them, should be requested and go up the chain of command until the boss reaches out to the player for the meet."
+
+Today any of their people can set up a sit-down (`askTalk` in `src/sim/rivals.ts`, rows in `src/ui/rivals.ts`), and a boss stands at a shop from 11 AM to 8 PM (`whereIs` there, placed by `populate` in `src/game/actors.ts`). What people will say about each other is in `src/sim/nemesis.ts`. The murder board and "Go after them" point at where somebody is, so check them when the boss leaves the street.
+
+### 5. Corner crews are a loose, early option
+
+The owner: "Corner crews need a more dynamic approach. They should be revealed through the network of favors and relationships or from running into them in the game world. The player would find out about them from conversation with people in there network."
+
+"Also Corner Crews shouldnt be as efficient and organized as rival crews, so the tasks that players send them on should have a variable rate of failure. Also, corner crews are poorly equipped so they may ask the player for equipment, vehicles and/or weapons to do jobs, and depending on what the player gives them increases the odds they succeed (there odds should be lower by default)."
+
+"Corner Crews are a risky early option for expanding in neighborhoods before the player can establish there own enforcers and soldiers later on."
+
+Today a crew is known once you pass it or deal with it (`seeCrew` in `src/sim/unlocks.ts`, `src/game/discover.ts`), not by word of mouth. The jobs are in `src/sim/rivals.ts`: `orderHit`, which `crewsMorning` settles at a fixed 60%, then `buyTip`, `buyLead`, `calmDown` and `permit`. None of them takes equipment.
+
+### 6. A longshoremen's hall
 
 A dock union that buys in bulk. What the City of Gangsters guide says:
 
@@ -50,7 +76,7 @@ A dock union that buys in bulk. What the City of Gangsters guide says:
 
 **(suggested)** The river contact is found in the hall, and the rail contact gets a fitting indoor place of their own, if the code suits it. Saved games must keep their contacts.
 
-### 4. Exclusive shop deals
+### 7. Exclusive shop deals
 
 What the guide says:
 
