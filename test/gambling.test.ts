@@ -55,8 +55,8 @@ describe('a gambling house', () => {
     const before = pull(s, lot), b = s.state.biz.filter(x => x.lot !== lot).sort((x, y) => Math.abs(s.lot(x).x0 - s.lot(s.home()).x0) + Math.abs(s.lot(x).z0 - s.lot(s.home()).z0) - Math.abs(s.lot(y).x0 - s.lot(s.home()).x0) - Math.abs(s.lot(y).z0 - s.lot(s.home()).z0))[0]; b.faction = 0; b.status = 'owned'; table(s, b.lot, 'slots'); expect(pull(s, lot)).toBeLessThan(before);
   });
   it('gathers regulars who run up debts', () => {
-    let regulars = 0, stuck = 0, owed = 0; for (let i = 0; i < 6; i++) { const { s, lot } = house(300 + i, ['blackjack', 'cardtable'], 20000); runner(s, lot); denAt(s, lot).float = 20000; nights(s, 25); const G = s.state.x.gambling; regulars += G.regulars.length; stuck += G.regulars.filter(r => r.stuck >= 0).length; owed += G.regulars.reduce((n, r) => n + r.debt, 0); for (const r of G.regulars) expect(r.debt).toBeLessThanOrEqual(GAMBLING.credit[r.tier]); }
-    expect(regulars).toBeGreaterThan(18); expect(stuck).toBeGreaterThan(3); expect(owed).toBeGreaterThan(2000);
+    let regulars = 0, stuck = 0, owed = 0; for (let i = 0; i < 24; i++) { const { s, lot } = house(300 + i, ['blackjack', 'cardtable'], 20000); runner(s, lot); denAt(s, lot).float = 20000; nights(s, 25); const G = s.state.x.gambling; regulars += G.regulars.length; stuck += G.regulars.filter(r => r.stuck >= 0).length; owed += G.regulars.reduce((n, r) => n + r.debt, 0); for (const r of G.regulars) expect(r.debt).toBeLessThanOrEqual(GAMBLING.credit[r.tier]); }
+    expect(regulars).toBeGreaterThan(72); expect(stuck).toBeGreaterThan(12); expect(owed).toBeGreaterThan(8000);
   });
 });
 
