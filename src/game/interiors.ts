@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { dist2 } from '../core/rng';
 import { buildLevel, type Cache } from '../interiors/build';
 import type { PersonSpot } from '../interiors/kit';
-import { BACK_KEY, BACK_W, backDoor } from '../world/backdoors';
-import { SHOP_KEY, STREET_KEY, type Doors } from '../render/doors';
+import { BACK_W, backDoorsOf } from '../world/backdoors';
+import { SHOP_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import type { CeilingLamp } from '../render/light';
 import { uniforms } from '../render/psx';
-import { CURB, GROUND_FLOOR, MARKS, WALL, entryU, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, type City, type Lot } from '../world/city';
+import { CURB, GROUND_FLOOR, MARKS, WALL, entryU, frontDoors, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
 import { DOOR_H, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
@@ -51,7 +51,10 @@ export class Interiors {
   private ring(l: Lot): Box[] {
     const { w, d } = lotFrame(l), H = this.high(l), e = WALL - 0.02;
     if (l.slant) { const s = skeleton(l).u ? w - e : 0, h = H + PARAPET; return [this.box(l, s, 0, s + e, d - 1, -4, h), this.box(l, 0, 0, w, e, GROUND_FLOOR, h)]; }
-    const u = backDoor(this.city, l.id), h = BACK_W / 2, back = u === undefined ? [this.box(l, 0, d - e, w, d, -4, H)] : [this.box(l, 0, d - e, u - h, d, -4, H), this.box(l, u + h, d - e, w, d, -4, H), this.box(l, u - h, d - e, u + h, d, CURB + DOOR_H, H), this.box(l, u - h, d - e, u + h, d, -4, 0)];
+    // The back wall, with a gap for each back door.
+    const h = BACK_W / 2, back: Box[] = []; let from = 0;
+    for (const { u } of [...backDoorsOf(this.city, l.id)].sort((p, q) => p.u - q.u)) { back.push(this.box(l, from, d - e, u - h, d, -4, H), this.box(l, u - h, d - e, u + h, d, CURB + DOOR_H, H), this.box(l, u - h, d - e, u + h, d, -4, 0)); from = u + h; }
+    back.push(this.box(l, from, d - e, w, d, -4, H));
     return [this.box(l, 0, 0, e, d, -4, H), this.box(l, w - e, 0, w, d, -4, H), ...back, this.box(l, 0, 0, w, e, GROUND_FLOOR, H)];
   }
 
@@ -64,14 +67,14 @@ export class Interiors {
   }
 
   /** Whether somebody is close to a building's back door. */
-  private behind(l: Lot, p: { x: number; z: number }) { const u = backDoor(this.city, l.id); if (u === undefined) return false; const f = lotFrame(l), [x, z] = f.at(u, f.d); return dist2(x, z, p.x, p.z) < NEAR * NEAR; }
+  private behind(l: Lot, p: { x: number; z: number }) { const f = lotFrame(l); return backDoorsOf(this.city, l.id).some(q => { const [x, z] = f.at(q.u, f.d); return dist2(x, z, p.x, p.z) < NEAR * NEAR; }); }
   /** Call before anything moves. Builds at most one floor a frame, unless the player is standing on one that is missing. */
   update(p: { x: number; y: number; z: number }) {
     for (const l of this.city.lots) {
       const dx = Math.max(l.x0 - p.x, 0, p.x - l.x1), dz = Math.max(l.z0 - p.z, 0, p.z - l.z1), off = Math.max(dx, dz), a = this.active.get(l.id);
       if (a) { if (off > FAR) this.drop(l.id); continue; }
       const near = streetShop(l) ? SHOP_NEAR : NEAR; if (off > near) continue;
-      if (off === 0 || (p.y < 3 && [streetShop(l) ? shopCentre(l) : entryU(l), ...baysIn(l).map(b => b.u)].some(u => { const [x, z] = lotFrame(l).at(u, 0); return dist2(x, z, p.x, p.z) < near * near; })) || (p.y < 3 && this.behind(l, p))) { this.walls.remove(this.shells.get(l.id)!); this.active.set(l.id, { plan: planOf(this.city, l.id), ring: this.ring(l), floors: new Map() }); }
+      if (off === 0 || (p.y < 3 && [...(streetShop(l) ? [shopCentre(l)] : frontDoors(l).map(q => q.u)), ...baysIn(l).map(b => b.u)].some(u => { const [x, z] = lotFrame(l).at(u, 0); return dist2(x, z, p.x, p.z) < near * near; })) || (p.y < 3 && this.behind(l, p))) { this.walls.remove(this.shells.get(l.id)!); this.active.set(l.id, { plan: planOf(this.city, l.id), ring: this.ring(l), floors: new Map() }); }
     }
     let budget = 1, here: Active | null = null;
     for (const a of this.active.values()) {
@@ -105,7 +108,7 @@ export class Interiors {
   }
   private nearest(p: { x: number; z: number }) {
     let best: Active | null = null, far = Infinity;
-    for (const a of this.active.values()) { const l = a.plan.lot, f = lotFrame(l), [x, z] = f.at(entryU(l), 0), u = backDoor(this.city, l.id), [bx, bz] = u === undefined ? [x, z] : f.at(u, f.d), d = Math.min(dist2(x, z, p.x, p.z), dist2(bx, bz, p.x, p.z)); if (d < far) { far = d; best = a; } }
+    for (const a of this.active.values()) { const l = a.plan.lot, f = lotFrame(l), d = Math.min(...[f.at(entryU(l), 0), ...backDoorsOf(this.city, l.id).map(q => f.at(q.u, f.d))].map(([x, z]) => dist2(x, z, p.x, p.z))); if (d < far) { far = d; best = a; } }
     return best;
   }
   private mine(level: Level) { return level.rooms.map(r => (r.place >= 0 && this.host.owned(r.place) ? 1 : 0)).join(''); }
@@ -125,7 +128,7 @@ export class Interiors {
   private drop(id: number) {
     const a = this.active.get(id)!; for (const n of [...a.floors.keys()]) this.unload(a, n);
     this.walls.remove(a.ring); this.active.delete(id); this.shells.set(id, this.shell(a.plan.lot));
-    for (const k of [STREET_KEY(id), SHOP_KEY(id), BACK_KEY(id)]) { const d = this.doors.all.get(k); if (d) this.doors.set(d, false, undefined, true); }
+    for (const k of [...[...frontDoors(this.city.lots[id]), ...backDoorsOf(this.city, id)].map(q => q.key), SHOP_KEY(id)]) { const d = this.doors.all.get(k); if (d) this.doors.set(d, false, undefined, true); }
   }
   /** Rebuild a floor after something about it changed, such as who owns a room. */
   private refresh(lot: number, n: number) {

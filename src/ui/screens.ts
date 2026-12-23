@@ -10,10 +10,11 @@ import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
 import { openBoard } from './board';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { specOf, BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
+import { makerOf } from '../world/ads';
 import { addressOf } from '../world/address';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
 import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
@@ -104,8 +105,8 @@ export class Screens {
     const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction > 0, d = sim.district(b.lot);
     rows.push({ h: 'Talk' }, { label: 'Catch up', note: 'Trust +2', off: p.chatDay === s.day, run: () => sim.chat(p) }, ...(gang ? [] : this.jobRows(p, b.lot)));
     if (spec.sells.length) rows.push({ h: 'Buy supplies', tone: 'goal' }, ...spec.sells.map(i => {
-      const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i);
-      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
+      const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
+      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
     }));
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
     if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) });
@@ -206,7 +207,7 @@ export class Screens {
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
-    const u = unitOf(this.g.city, k.place)!, spec = UNITS[u.kind], firm = tenantOf(this.g.city, k.place);
+    const u = unitOf(this.g.city, k.place)!, spec = specOf(u), firm = tenantOf(this.g.city, k.place);
     if (chained(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: 'Bolt cutters. Police who see you will come over', run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
     if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
     const rent = () => rentOf(sim, k.place);

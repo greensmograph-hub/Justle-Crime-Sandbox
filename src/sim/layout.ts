@@ -1,12 +1,13 @@
-import { keepWhole, lotOf, onLot, settle, type City } from '../world/city';
+import { houseOf, keepPlain, keepWhole, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { planOf, replan } from '../world/interior';
 import type { Feature } from './features';
 import type { Sim, State } from './sim';
 
 /** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
 /** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
-export interface Layout { keep: number[]; whole?: number[] }
-export const layout = { fresh: (): Layout => ({ keep: [], whole: [] }) } satisfies Feature<Layout>;
+/** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
+export interface Layout { keep: number[]; whole?: number[]; plain?: number[] }
+export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -39,4 +40,20 @@ export function settleOld(city: City, s: State) {
     x.whole = [...lots].sort((a, b) => a - b);
   }
   for (const id of x.whole) { keepWhole(city.lots[id]); replan(city, id); }
+  // And for houses and tall penthouses, which changed shape whole: anything of the player's keeps the old rooms, furniture and all.
+  if (!x.plain) {
+    const lots = new Set<number>(), used = numbers(s);
+    for (const b of s.biz) if (b.faction === 0) lots.add(lotOf(b.lot));
+    for (const f of s.furn) lots.add(lotOf(f.lot));
+    x.plain = city.lots.filter(l => {
+      if (!houseOf(l) && !tallOf(l)) return false;
+      const ids = (p: ReturnType<typeof planOf>) => [...p.units.keys(), ...p.gone.keys()], now = planOf(city, l.id);
+      if (!houseOf(l) && ![...now.units.values()].some(u => u.grade)) return false;
+      if (lots.has(l.id) || s.crates.some(c => onLot(l, c.x, c.z))) return true;
+      // Small numbers are everywhere in a save, so only the ids that could not be a count or a building tell.
+      const after = ids(now); keepPlain(l); replan(city, l.id); const before = ids(planOf(city, l.id)); keepPlain(l, false); replan(city, l.id);
+      return [...after, ...before].some(id => id >= 1000 && used.has(id));
+    }).map(l => l.id);
+  }
+  for (const id of x.plain) { keepPlain(city.lots[id]); replan(city, id); }
 }

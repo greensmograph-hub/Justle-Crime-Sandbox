@@ -1,6 +1,6 @@
 import { lotOf } from '../world/city';
 import { giveWeapon } from './arms';
-import { UNITS, BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
+import { specOf, BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
 import { pull } from './gambling';
 import { BIG, apart, tipped, unitsNear } from './missions';
 import { partyName, partyWhen, planParty } from './parties';
@@ -55,7 +55,7 @@ export function askShop(sim: Sim, p: Person): Found {
 /** "Know an empty place?" */
 export function askUnit(sim: Sim, p: Person): Found {
   const poor = owes(p); if (poor) return poor; const list = unitsNear(sim, p.lot, REACH, k => k !== 'penthouse').filter(u => !tipped(sim, u.place)); if (!list.length) return no('"Everything around here is taken."');
-  const u = sim.rng.pick(list.slice(0, 30)); p.favors--; tip(sim, u.place); return ok(`"The ${sim.lotName(u.place)}. ${UNITS[u.kind].label}, going cheap for four days: ${cash(sim.unitCost(u.place))}."`, u.place);
+  const u = sim.rng.pick(list.slice(0, 30)); p.favors--; tip(sim, u.place); return ok(`"The ${sim.lotName(u.place)}. ${specOf(u).label}, going cheap for four days: ${cash(sim.unitCost(u.place))}."`, u.place);
 }
 /** "Where would tables do well?" For somebody whose shop is the player's front, and worth two favors. */
 export function askTables(sim: Sim, p: Person): Found & { walk?: number } {

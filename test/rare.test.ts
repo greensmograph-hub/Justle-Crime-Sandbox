@@ -22,7 +22,7 @@ describe('rare imports', () => {
     for (const k of rareOn(s.state.day)) expect(first).not.toContain(k);
   });
   it('brings every kind round', () => {
-    const seen = new Set([0, 1, 2].flatMap(n => rareOn(1 + n * RARE_TRADE.every)));
+    const seen = new Set([0, 1, 2, 3].flatMap(n => rareOn(1 + n * RARE_TRADE.every)));
     expect(seen.size).toBe(RARE.length);
   });
   it('pays well, and no one shop takes the whole crate', () => {

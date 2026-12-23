@@ -4,9 +4,10 @@ import { ChainCut } from '../ui/chaincut';
 import { tenantOf } from '../world/tenants';
 import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
-import { UNITS } from '../sim/data';
+import { specOf } from '../sim/data';
 import { lairAt } from '../sim/rivals';
 import { officeAt } from '../sim/council';
+import { callAt } from '../sim/pests';
 import { ROOMS, roomAt } from '../sim/hall';
 import { JOBS, within } from '../sim/schedule';
 import { hasKey } from '../sim/street';
@@ -33,6 +34,8 @@ export function isLocked(g: Game, d: Door): boolean {
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
   if (k.kind === 'unit' && (roomAt(g.sim, k.place) || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
+  // Somebody who called about pests lets you in.
+  if (k.kind === 'unit' && !b && callAt(g.sim, k.place)?.taken) return false;
   // Somebody whose lease ran out while they were in there can still walk out.
   if (k.kind === 'unit' && !b && inside(g, k.place)) return false;
   if (k.kind === 'unit') return !b && !(officeHours(g.sim.state.hour) && tenantOf(g.city, k.place) && k.place !== fieldOffice(g.sim));
@@ -44,7 +47,7 @@ export function isLocked(g: Game, d: Door): boolean {
   const p = g.player, r = g.roomAt(p.x, p.z, p.y); return !(r?.lot === k.place && (r.kind === 'shop' || r.kind === 'stock'));
 }
 const inside = (g: Game, place: number) => inPlace(g.sim, place, g.player);
-export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!, o = lairAt(g.sim, k.place); if (o?.found) return `Safehouse of the ${g.sim.factionName(o.gang)}`; if (officeAt(g.sim, k.place) !== null) return 'Council office'; const hang = hangoutAt(g.sim, k.place); if (hang) return HANGOUTS[hang]; return k.place === fieldOffice(g.sim) ? 'Federal field office' : tenantOf(g.city, k.place)?.name ?? `${UNITS[u.kind].label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };
+export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!, o = lairAt(g.sim, k.place); if (o?.found) return `Safehouse of the ${g.sim.factionName(o.gang)}`; if (officeAt(g.sim, k.place) !== null) return 'Council office'; const hang = hangoutAt(g.sim, k.place); if (hang) return HANGOUTS[hang]; return k.place === fieldOffice(g.sim) ? 'Federal field office' : tenantOf(g.city, k.place)?.name ?? `${specOf(u).label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };
 
 /** Starts the lock game on a door. */
 export function pickLock(g: Game, door: Door) {

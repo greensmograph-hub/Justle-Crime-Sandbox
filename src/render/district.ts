@@ -1,4 +1,4 @@
-import { FLOOR, GROUND_FLOOR, lotFrame, skeleton, streetShop, type DistrictKind, type Lot } from '../world/city';
+import { houseOf, FLOOR, GROUND_FLOOR, lotFrame, skeleton, streetShop, type DistrictKind, type Lot } from '../world/city';
 import { baysOf, signSpan } from '../world/facade';
 import { brandOf } from '../world/brands';
 import type { CityType } from '../world/types';
@@ -36,12 +36,11 @@ export function dressDistrict(m: MeshBuilder, l: Lot, kind: DistrictKind, plain:
     }
     case 'oldtown': {
       if (!up) break;
-      // A stepped or arched gable front over the cornice, shutters, and a sign on a bracket.
+      // A stepped or arched gable front over the cornice, shutters. Signs on brackets are in signs.ts.
       const how = l.id % 4, c = w / 2, wall = a.tex(plain, color, 3), stone = pale;
       if (how === 0) for (let i = 0; i < 3; i++) { const r = w * (0.34 - i * 0.1); a.box(c - r, H + 0.3 + i * 0.75, -0.35, c + r, H + 1.05 + i * 0.75, 0.05, wall, stone); }
       else if (how === 1) { const n = 7, R = w * 0.3; for (let i = 0; i < n; i++) { const k = (i / n) * Math.PI, q = ((i + 1) / n) * Math.PI, P = (t: number, z: number) => [c + Math.cos(t) * R, H + 0.3 + Math.sin(t) * 1.6, z]; a.quad(P(k, 0.05), P(q, 0.05), [c, H + 0.3, 0.05], [c, H + 0.3, 0.05], wall); a.quad(P(q, -0.35), P(k, -0.35), [c, H + 0.3, -0.35], [c, H + 0.3, -0.35], wall); a.quad(P(k, 0.08), P(k, -0.38), P(q, -0.38), P(q, 0.08), stone); } M.disc(a, c, H + 0.95, 0.06, 0.36, 0, 0.06, a.flat(0xf4ecd8, 0.9), 12); }
       if (how > 1 && !lite && plain !== 'metal') { const s = a.flat([0x3a5a48, 0x6a3a30, 0x34506a, 0x5a5048][l.id % 16 >> 2]); for (let k = 1; k < Math.min(l.floors, 5); k++) for (let i = 0; i < bays; i++) for (const e of [-1, 1]) { const x = (i + 0.5) * step + e * step * 0.36, y = G + (k - 1) * FLOOR; a.box(x - 0.17, y + 0.75, 0, x + 0.17, y + 2.25, 0.07, s, s, false); } }
-      if (l.biz && rng.chance(0.7)) { const x = Math.min(w - 0.5, signSpan(l)[0] + 0.3), y = 4.7, s = a.flat([0x7a2a24, 0x24503c, 0x24365a, 0x6a4a18][l.id % 4]); a.tube(x, y + 0.9, 0, x, y + 0.9, 1.25, 0.03, iron, 0.03, 4); a.box(x - 0.05, y, 0.35, x + 0.05, y + 0.8, 1.15, s, s, true); a.at(x + 0.055, y, 1.15, Math.PI / 2).face(0.1, 0.12, 0.7, 0.68, 0, a.flat(0xf0d890, 0.9)); a.at(x - 0.055, y, 0.35, -Math.PI / 2).face(0.1, 0.12, 0.7, 0.68, 0, a.flat(0xf0d890, 0.9)); }
       if (!lite && l.id % 5 === 2 && l.floors > 2) for (let i = 0; i < bays; i++) { const x = (i + 0.5) * step, y = G + FLOOR + 0.3; a.box(x - 0.55, y, 0, x + 0.55, y + 0.08, 0.5, iron); for (let j = 0; j <= 6; j++) a.tube(x - 0.5 + j / 6, y, 0.47, x - 0.5 + j / 6, y + 0.55, 0.47, 0.012, iron, 0.012, 3); a.box(x - 0.52, y + 0.53, 0.45, x + 0.52, y + 0.57, 0.49, iron); a.box(x - 0.4, y + 0.08, 0.2, x + 0.4, y + 0.3, 0.42, a.tex('leaves', 0xf0c0c0, 0.6)); }
       break;
     }
@@ -88,8 +87,10 @@ function house(a: ReturnType<typeof overLot>, l: Lot, w: number, d: number, plai
   a.quad([w + over, y - 0.02, z1], [-over, y - 0.02, z1], [-over, y - 0.02, 0], [w + over, y - 0.02, 0], white); a.box(-over, y - 0.16, z1 - 0.04, w + over, y, z1 + 0.02, white);
   { const x = w * (l.id % 2 ? 0.2 : 0.84), b = a.tex('brick', 0xb07860, 2); a.box(x - 0.35, H, c - 0.75, x + 0.35, y + rise + 0.75, c - 0.15, b, a.flat(0x2a2624)); }
   // The porch, over the front door, and steps to it.
-  const p = Math.min(w - 0.3, 3.4 + (l.id % 3) * 2); a.quad([-0.1, 2.72, 2], [p, 2.72, 2], [p, 3.2, 0], [-0.1, 3.2, 0], tile); a.box(-0.1, 2.58, 1.86, p, 2.72, 2, white); a.quad([p, 2.6, 0], [-0.1, 2.6, 0], [-0.1, 2.6, 1.9], [p, 2.6, 1.9], white); for (let x = 0.05; x < p; x += Math.max(1.5, (p - 0.25) / 3)) a.box(x, 0.15, 1.8, x + 0.14, 2.6, 1.94, white); a.tube(0.12, 0.95, 1.87, 0.12, 0.95, 0.05, 0.03, white, 0.03, 4);
-  if (!lite && p > 5) { const s = a.at(p - 1.5, 0.15, 0.35); M.bench(s, 1.3, a.tex('grain', 0xd8d0c0, 1.2), true); } if (rng.chance(0.25)) { const f = a.at(p + 0.1, 2.4, 0.2); f.tube(0, 0, 0, 0.1, 0.9, 1.1, 0.02, white, 0.02, 4); f.quad([0.1, 0.3, 0.4], [0.1, 0.55, 1.05], [0.1, 0.95, 1.05], [0.1, 0.7, 0.4], a.flat([0xc83a3a, 0x3a5a9a, 0xe0b040][l.id % 3])); }
+  // A duplex's porch covers both its doors.
+  const duplex = houseOf(l) === 'duplex', p = duplex ? w + 0.1 : Math.min(w - 0.3, 3.4 + (l.id % 3) * 2);
+  a.quad([-0.1, 2.72, 2], [p, 2.72, 2], [p, 3.2, 0], [-0.1, 3.2, 0], tile); a.box(-0.1, 2.58, 1.86, p, 2.72, 2, white); a.quad([p, 2.6, 0], [-0.1, 2.6, 0], [-0.1, 2.6, 1.9], [p, 2.6, 1.9], white); for (let x = 0.05; x < p; x += Math.max(1.5, (p - 0.25) / 3)) a.box(x, 0.15, 1.8, x + 0.14, 2.6, 1.94, white); a.tube(0.12, 0.95, 1.87, 0.12, 0.95, 0.05, 0.03, white, 0.03, 4);
+  if (!lite && !duplex && p > 5) { const s = a.at(p - 1.5, 0.15, 0.35); M.bench(s, 1.3, a.tex('grain', 0xd8d0c0, 1.2), true); } if (rng.chance(0.25)) { const f = a.at(p + 0.1, 2.4, 0.2); f.tube(0, 0, 0, 0.1, 0.9, 1.1, 0.02, white, 0.02, 4); f.quad([0.1, 0.3, 0.4], [0.1, 0.55, 1.05], [0.1, 0.95, 1.05], [0.1, 0.7, 0.4], a.flat([0xc83a3a, 0x3a5a9a, 0xe0b040][l.id % 3])); }
 }
 /** Keeps people on the roof out of the pitched part. */
 export function houseWalls(l: Lot, walls: Colliders) { const f = lotFrame(l), H = top(l), v1 = skeleton(l).s0 - 1.7, [p, q] = f.at(-0.3, -0.5), [r, s] = f.at(f.w + 0.3, v1); walls.add(Math.min(p, r), Math.min(q, s), Math.max(p, r), Math.max(q, s), H, H + 1.6); }
