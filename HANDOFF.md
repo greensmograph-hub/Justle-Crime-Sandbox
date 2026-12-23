@@ -23,6 +23,8 @@ Only the Claude project installs builds on the owner's PC.
 
 Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
+A thread in the Claude project is fixing delivery runners, who show on foot and in their van at once and do not get out for pickups and dropoffs. Pull before you change crew posts or routes for job 1, and build your shifts on that fix.
+
 Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
 
 ### 1. One schedule system for everybody
@@ -76,6 +78,10 @@ A dock union that buys in bulk. What the City of Gangsters guide says:
 - Selling there once while holding its territory is a legacy goal.
 
 **(suggested)** Buy Justle's better goods in bulk, stand it near the pier (`src/world/landings.ts`, `src/sim/smuggling.ts`), and add a legacy goal in `src/sim/story.ts`.
+
+**The owner also asked**, after testing smuggling, for a place where the smuggling contacts can be found, instead of doing business with them outside in random spots. Do it as part of this job. Today the station master and the dockmaster are placed by `src/world/landings.ts`, with rules in `src/sim/smuggling.ts`.
+
+**(suggested)** The river contact is found in the hall, and the rail contact gets a fitting indoor place of their own, if the code suits it. Saved games must keep their contacts.
 
 ### 4. Exclusive shop deals
 
