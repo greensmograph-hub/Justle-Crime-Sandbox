@@ -70,7 +70,7 @@ describe('goods promised at the table', () => {
     const { s, d } = promise(), word = s.state.x.rivals.word; wait(s, d.due + 1); expect(owedTo(s, 1)).toBeDefined(); expect(d.warned).toBe(true); expect(s.state.x.rivals.word).toBeGreaterThanOrEqual(word);
     const hostility = s.state.hostility[1]; wait(s, d.by + 1); expect(owedTo(s, 1)).toBeUndefined(); expect(s.state.x.rivals.word).toBeLessThan(word); expect(s.state.hostility[1]).toBeGreaterThan(hostility);
   });
-  it('are war when a deal hung on them', () => { const s = sit(), k = shortOf(s, 1)[0], t = want(s, 'turf'); s.state.dirty = 50000; askDemand(s, 1); tableOf(s, 1).offer.give.goods[k] = most(s, 1, k); expect(propose(s, 1).ok).toBe(true); wait(s, owedTo(s, 1)!.by + 1); expect(outfitOf(s, 1).war).toBeGreaterThan(0); });
+  it('are war when a deal hung on them', () => { const s = sit(), k = shortOf(s, 1)[0]; want(s, 'turf'); s.state.dirty = 50000; askDemand(s, 1); tableOf(s, 1).offer.give.goods[k] = most(s, 1, k); expect(propose(s, 1).ok).toBe(true); wait(s, owedTo(s, 1)!.by + 1); expect(outfitOf(s, 1).war).toBeGreaterThan(0); });
   it('survive saving', () => { const { s, d } = promise(); expect(owedTo(new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State), 1)).toEqual(d); });
 });
 it('gives every gang a price for every deal it would make', () => { const s = new Sim(3); for (const g of GANGS) for (const q of terms(s, g)) expect(Number.isFinite(q.price)).toBe(true); });
