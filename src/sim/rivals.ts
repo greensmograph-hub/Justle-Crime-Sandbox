@@ -5,11 +5,12 @@ import { lotOf, lotPoint } from '../world/city';
 import { mainRoom, planOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { WEAPONS, type WeaponId } from './arms';
-import { GANGS, ITEMS, RIVALS, WAGE, type Gang, type Item } from './data';
+import { GANGS, ITEMS, NEMESIS, RIVALS, WAGE, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
+import { buried, crowned, heir, livesOn, working } from './nemesis';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
-import { pickVenue, venueName, wayIn, type Meet } from './sitdown';
+import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
 /**
  * Rival gangs and corner crews. Each gang is a boss and named people who can die for good, a safehouse with its savings, and shops.
@@ -96,7 +97,7 @@ function newFace(sim: Sim, rng: Rng, lot: number): Person {
   s.people.push(p); return p;
 }
 const GUNS: readonly (readonly [WeaponId | null, number])[] = [[null, 3], ['blade', 2], ['bat', 2], ['pistol', 4], ['snub', 3], ['shotgun', 1], ['smg', 1]];
-function join(sim: Sim, rng: Rng, o: Outfit, boss = false) { const p = newFace(sim, rng, o.lair); o.members.push({ who: p.id, boss, post: -1, gun: boss ? rng.pick(['pistol', 'snub', 'smg'] as const) : rng.weighted(GUNS), cell: 0 }); return p; }
+function join(sim: Sim, rng: Rng, o: Outfit, boss = false) { const p = newFace(sim, rng, o.lair), gun = boss ? rng.pick(['pistol', 'snub', 'smg'] as const) : rng.weighted(GUNS); o.members.push({ who: p.id, boss, post: -1, gun, cell: 0 }); return p; }
 /** A flat, loft or warehouse near a shop that nobody else uses. */
 function hideout(sim: Sim, rng: Rng, near: number, wide: boolean): number {
   const { city } = sim, office = fieldOffice(sim), out: number[] = [];
@@ -165,23 +166,24 @@ export function crossed(sim: Sim, g: Gang, n: number) {
 }
 /** Somebody in a gang is dead. The next in line takes over, and the name lives on as long as anybody does. */
 export function die(sim: Sim, o: Outfit, m: Member, byPlayer: boolean) {
-  const p = person(sim, m), r = of(sim); o.members = o.members.filter(q => q !== m);
+  const p = person(sim, m), r = of(sim), led = !!working(sim, o.gang, 'right'); buried(sim, o, m, byPlayer); o.members = o.members.filter(q => q !== m);
   if (byPlayer) { sim.bump('fallen'); o.score += m.boss ? 40 : 18; anger(sim, o.gang, m.boss ? 40 : 15); }
   if (!o.members.length) {
     o.gone = sim.state.day; sim.bump('gangs'); o.looted = false; o.war = 0; o.treaties = []; o.wants = null; if (r.talk?.gang === o.gang) r.talk = null;
     sim.report(`${the(sim, o.gang)} have nobody left`); sim.say(`${sim.name(p)} was the last of ${low(sim, o.gang)}. Empty their safehouse before somebody else picks up the name`, byPlayer ? 'good' : 'info'); return;
   }
   if (m.boss) {
-    const next = o.members[0]; next.boss = true; next.gun ??= 'pistol'; o.temper = new Rng(p.look + next.who).pick(Object.keys(TEMPERS) as Temper[]);
+    const next = heir(sim, o); next.boss = true; crowned(sim, next); next.gun ??= 'pistol'; o.temper = new Rng(p.look + next.who).pick(Object.keys(TEMPERS) as Temper[]);
     if (r.talk?.gang === o.gang) r.talk = null;
     const text = `${sim.name(p)}, who ran ${low(sim, o.gang)}, is dead. ${sim.name(person(sim, next))} is in charge now`; sim.report(text); sim.say(text, byPlayer ? 'good' : 'info');
-    if (byPlayer && !o.war) startWar(sim, o.gang, `${the(sim, o.gang)} are at war with you over ${p.first}`);
+    if (byPlayer && !o.war && led) startWar(sim, o.gang, `${the(sim, o.gang)} are at war with you over ${p.first}`);
   } else sim.report(`${sim.name(p)} of ${low(sim, o.gang)} was killed`, [p]);
 }
-/** The player took somebody down in the street or in a safehouse. */
-export function fell(sim: Sim, who: number) {
-  const q = memberBy(sim, who); if (q) { die(sim, q.o, q.m, true); return; }
+/** The player took somebody down in a safehouse, or in the street, where they might live through it. Says whether they do. */
+export function fell(sim: Sim, who: number, street = false): boolean {
+  const q = memberBy(sim, who); if (q) { if (street && livesOn(sim, q.o, q.m)) return true; die(sim, q.o, q.m, true); return false; }
   const c = crewBy(sim, who); if (c?.state === 'here') { c.state = 'beaten'; sim.bump('crews'); sim.say(`${cap(crewName(sim, c))} is finished. Their things are in ${sim.lotName(c.stash)}`, 'good'); }
+  return false;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A shop became the player's: taken from a gang, or opened close to one. */
@@ -203,12 +205,12 @@ export function askTalk(sim: Sim, g: Gang): Result {
   const m = pickVenue(sim, shopsOf(sim, g)[0]?.lot ?? sim.city.home);
   if (!m) return no('Nowhere in town is neutral enough.');
   const start = now + (o.wants ? 2 : RIVALS.wait); r.talk = { gang: g, ...m, at: start, until: start + RIVALS.stay, theirs: o.wants && { kind: o.wants.kind, against: o.wants.against }, told: false, met: false }; o.wants = null;
-  return ok(`${sim.name(person(sim, boss))} will have a table ${venueName(sim, m)}, from ${clock(start)} to ${clock(start + RIVALS.stay)}. ${wayIn(m)}`);
+  return ok(`${sim.name(person(sim, boss))} will be at a ${seatWord(m)} ${venueName(sim, m)}, from ${clock(start)} to ${clock(start + RIVALS.stay)}. ${wayIn(m)}`);
 }
 /** The room they meant to use turned out to be full. They wait at least three more hours, somewhere else, and the player hears where. */
 export function moveTalk(sim: Sim): { x: number; z: number; label: string } | null {
   const r = of(sim), t = r.talk, m = t && pickVenue(sim, shopsOf(sim, t.gang)[0]?.lot ?? sim.city.home, t); if (!t || !m) return null;
-  Object.assign(t, m, { until: Math.max(t.until, sim.now() + 3) }); sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} moved the sit-down. The table is ${venueName(sim, m)} now`, 'info');
+  Object.assign(t, m, { until: Math.max(t.until, sim.now() + 3) }); sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} moved the sit-down. They are at a ${seatWord(m)} ${venueName(sim, m)} now`, 'info');
   return { x: m.x, z: m.z, label: `Sit-down ${venueName(sim, m)}` };
 }
 export const clock = (t: number) => { const h = Math.floor(t % 24); return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -332,7 +334,7 @@ function grow(sim: Sim, o: Outfit) {
     const open = s.biz.filter(b => { const c = b.lot < 1000 ? sim.lot(b).corner : -1; return b.faction === -1 && b.status === 'free' && sim.kind(b) !== 'bank' && s.people[b.owner].rel < 15 && turf.has(c) && !crewAt(sim, c) && !(dealWith(sim, g, 'turf') && borders(sim, c, 0)); });
     if (open.length) { const b = rng.pick(open); b.status = 'gang'; b.faction = g; b.protect = false; s.gangCash[g] -= RIVALS.growCost; sim.report(`${the(sim, g)} moved in on ${sim.lotName(b.lot)}`, [s.people[b.owner]]); }
   }
-  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim))) { s.gangCash[g] -= RIVALS.hireCost; join(sim, rng, o); }
+  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim) * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
   const crew = crewsHere(sim).find(c => sim.city.corners[c.corner].adj.some(n => turf.has(n)));
   if (crew && rng.chance(RIVALS.oust)) { crew.state = 'gone'; sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
   // Where two gangs meet, the richer one pushes. A pact with the player makes it a real war.
@@ -360,14 +362,14 @@ function mood(sim: Sim, o: Outfit) {
 }
 function raids(sim: Sim) {
   const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
-  const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim))) sim.callRaid(able.gang, sim.rng.pick(targets));
+  const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
 }
 function crewsMorning(sim: Sim) {
   const s = sim.state, { rng } = sim;
   for (const c of crewsHere(sim)) {
     if (c.hit) {
       const g = c.hit, o = outfitOf(sim, g), p = s.people[c.boss], prey = o.members.filter(m => !m.boss); c.hit = 0;
-      if (prey.length && rng.chance(0.6)) { const m = rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15; sim.say(`${p.first} got to ${name}`, 'good'); }
+      if (prey.length && rng.chance(0.6)) { const m = prey.find(q => q.who === s.x.nemesis.mark) ?? rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15; sim.say(`${p.first} got to ${name}`, 'good'); }
       else sim.say(`${p.first} came back with nothing but bruises`, 'bad');
       if (!o.gone && rng.chance(0.25)) { anger(sim, g, 30); sim.say(`${the(sim, g)} know who paid for it`, 'bad'); breakDeals(sim, g, 'you paid for a hit on their people', ['peace', 'pact']); }
     }
@@ -388,7 +390,7 @@ function day(sim: Sim) {
 function hour(sim: Sim) {
   const r = of(sim), t = r.talk, now = sim.now(), s = sim.state;
   if (t) {
-    if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a table ${venueName(sim, t)}`, 'good'); }
+    if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
   for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.lotName(d.lot)}`, 'good'); }

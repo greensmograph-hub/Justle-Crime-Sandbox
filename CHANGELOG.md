@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.29.0
+
+- The people in rival gangs are individuals now. Each has a job, something they are good at and a weak spot: a recruiter, an enforcer, somebody who drinks, somebody who can be bought. Taking one out costs the gang what they did for it.
+- New item, the corkboard (Order, Room, $80). Put it down in any of your places and it becomes a murder board: photos of everybody you know of in each gang, with string between them and what you have found out. Pick somebody to go after, and their usual spot is marked on your map.
+- Nobody is on the board until you know their gang. After that it fills in as you get a look at people, talk to them, fight them or search them, and when shopkeepers near their turf who trust you hear something. You can also ask for a favor, pay a corner crew, or pay one of their own.
+- Somebody you leave for dead in the street may live. They come back tougher, with a scar, a new name and a grudge. Search them and you can make sure they stay down. Whoever puts you down makes a name for themselves.
+- Without a right hand ready to take over, a gang does not go to war over its dead boss.
+- Gang sit-downs in a park or square are on a park bench now, side by side, instead of at a table on the grass.
+- Test tour: "A sit-down in the open" is changed, so test it again. New checks "The murder board", "Getting to know a gang" and "An enemy who came back".
+
 ## 0.28.0
 
 - Gang sit-downs are held at a table. The boss waits in the back room of a shop or in a warehouse, or now and then in a park or a square, and somebody stands guard. Where is picked at random each time, and it is never the pavement or a doorway.

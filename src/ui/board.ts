@@ -1,0 +1,69 @@
+import './board.css';
+import type { Game } from '../game/game';
+import { looksOf } from '../render/board';
+import { GANGS, type Gang } from '../sim/data';
+import { JOBS, STRONG, WEAK, boardName, haunt, isBoss, jobName, known, markFile, onBoard, type File } from '../sim/nemesis';
+import { WEAPONS } from '../sim/arms';
+import { memberBy, outfitOf } from '../sim/rivals';
+import type { Sim } from '../sim/sim';
+import { knownGang } from '../sim/unlocks';
+import { lotOf, lotPoint } from '../world/city';
+import type { Panel, Row, View } from './panel';
+import { sideTone } from './tone';
+
+/** The murder board: everybody the player knows of in each gang, pinned to cork with string between them. The rules are in src/sim/nemesis.ts. */
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+/** A small photo. Without a name it is a blurred shot from across the street. */
+function photo(sim: Sim, f: File): HTMLCanvasElement {
+  const e = document.createElement('canvas'), c = e.getContext('2d')!, k = looksOf(sim, f), named = known(sim, f, 'name'); e.width = 46; e.height = 36; e.setAttribute('aria-hidden', 'true');
+  const box = (col: string, x: number, y: number, w: number, h: number) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  box(named ? '#8a97a0' : '#6c7478', 0, 0, 46, 36); box('#707c84', 0, 20, 46, 1); if (!named) c.filter = 'blur(1.6px) saturate(0.4)';
+  const hair = hex(k.hair), skin = hex(k.skin), big = k.hairKind === 'afro' ? 3 : k.hairKind === 'bald' ? -1 : 1, falls = ['long', 'bob', 'braids'].includes(k.hairKind);
+  if (k.hairKind !== 'bald') box(hair, 16 - big, 6 - big, 14 + big * 2, falls ? 22 : 10 + big);
+  box(hex(k.topColor), 7, 28, 32, 8); box(hex(k.topColor), 10, 26, 26, 3); box(hex(k.under), 20, 26, 6, 5); box(skin, 20, 22, 6, 5); box(skin, 16, 8, 14, 15); box(skin, 18, 23, 10, 1);
+  if (k.hairKind !== 'bald') box(hair, 16, 6, 14, k.hairKind === 'buzz' ? 3 : 4);
+  if (k.hat !== 'none') { box(hex(k.hatColor), 15, 4, 16, 6); if (k.hat === 'cap') box(hex(k.hatColor), 14, 9, 19, 2); }
+  box('#1a1512', 18, 13, 3, 1); box('#1a1512', 25, 13, 3, 1); if (k.shades) { box('#15151a', 17, 14, 5, 3); box('#15151a', 24, 14, 5, 3); box('#15151a', 22, 14, 2, 1); } else { box('#f0ece4', 18, 15, 3, 2); box('#f0ece4', 25, 15, 3, 2); box('#1a1512', 19, 15, 1, 2); box('#1a1512', 26, 15, 1, 2); }
+  c.globalAlpha = 0.35; box('#000', 22, 16, 2, 3); c.globalAlpha = 1; if (k.beard > 0.3) box(hair, 17, 20, 12, 3); box('#7c3a34', 20, 20, 6, 1);
+  if (f.scars) for (let i = 0; i < 5; i++) box('#8c2f2a', 26 + (i >> 1), 13 + i, 1, 1);
+  return e;
+}
+/** The boss on top, and under them the people with a job, then the soldiers, then the dead. */
+const ROW = 124, WIDE = 8;
+function cork(g: Game, gang: Gang, picked: number, pick: (who: number) => void): HTMLElement {
+  const { sim } = g, all = sim.state.x.nemesis.files.filter(f => f.gang === gang && onBoard(sim, f)), place = (f: File) => (f.dead ? 2 : known(sim, f, 'job') && f.job ? 0 : 1), boss = all.filter(f => !f.dead && isBoss(sim, f)), rest = all.filter(f => !boss.includes(f)).sort((a, b) => place(a) - place(b)), rows = [boss, rest.slice(0, WIDE), rest.slice(WIDE)].filter(r => r.length);
+  const box = document.createElement('div'), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); box.className = `cork ${sideTone(gang)}`; box.style.height = `${Math.max(1, rows.length) * ROW + 14}px`; box.append(svg);
+  const at = rows.map((r, j) => r.map((_, i) => ({ x: ((i + 0.5) / r.length) * 100, y: 14 + j * ROW })));
+  rows.forEach((r, j) => r.forEach((f, i) => {
+    const p = at[j][i]; if (j && !f.dead && boss.length) { const up = at[0][0], l = document.createElementNS(NS, 'line'); for (const [k, v] of Object.entries({ x1: `${up.x}%`, y1: up.y, x2: `${p.x}%`, y2: p.y })) l.setAttribute(k, String(v)); svg.append(l); }
+    const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('small'); b.type = 'button'; b.className = `pin${f.dead ? ' dead' : ''}${sim.state.x.nemesis.mark === f.who ? ' marked' : ''}`;
+    b.style.left = `${p.x}%`; b.style.top = `${p.y}px`; b.style.transform = `rotate(${((f.who * 37) % 7) - 3}deg)`; b.setAttribute('aria-pressed', String(f.who === picked));
+    n.textContent = known(sim, f, 'name') ? (f.alias ? `"${f.alias}" ${sim.state.people[f.who].last}` : sim.name(sim.state.people[f.who])) : '?'; s.textContent = f.dead ? 'Dead' : f.hurt ? 'In hospital' : known(sim, f, 'job') ? jobName(sim, f) : 'Job unknown'; b.setAttribute('aria-label', `${boardName(sim, f)}, ${s.textContent}`);
+    b.append(photo(sim, f), n, s); b.onclick = () => pick(f.who); box.append(b);
+  }));
+  if (all.length < 2) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Plenty of room for more faces.'; box.append(p); }
+  return box;
+}
+/** What is known about one of them, and what to do about it. */
+function card(g: Game, f: File): Row[] {
+  const { sim } = g, m = memberBy(sim, f.who)?.m, h = haunt(sim, f), q = (ok: boolean, text: string) => (ok ? text : 'Unknown'), x = sim.state.x.nemesis;
+  const rows: Row[] = [{ h: boardName(sim, f), tone: sideTone(f.gang), n: f.dead ? `died day ${f.dead}` : known(sim, f, 'strong') || f.wins || f.scars ? `level ${f.level}` : undefined }];
+  if (!f.dead) rows.push({ label: x.mark === f.who ? 'Let it go' : 'Go after them', main: x.mark !== f.who, note: x.mark === f.who ? 'They are marked now' : h && h.place >= 0 ? 'Marks where to find them. A corner crew you pay for a hit goes for them first' : 'You need to find out where they spend the day', run: () => { const r = markFile(sim, f); if (x.mark === f.who && h && h.place >= 0) g.waypoint = { ...lotPoint(g.city.lots[lotOf(h.place)], 0), label: boardName(sim, f) }; return r; } });
+  rows.push({ pairs: [['Job', q(known(sim, f, 'job'), `${jobName(sim, f)}${f.job && !isBoss(sim, f) ? `. ${JOBS[f.job].note}` : ''}`)], ['Found', f.dead ? 'In the ground' : f.hurt ? 'In hospital' : m && m.cell > sim.now() ? 'In a cell' : h?.text ?? 'Unknown'], ['Carries', q(known(sim, f, 'gun'), m?.gun ? WEAPONS[m.gun].name : 'Nothing')],
+      ['Good at', q(known(sim, f, 'strong'), `${STRONG[f.strong].label}. ${STRONG[f.strong].note}`)], ['Weak spot', q(known(sim, f, 'weak'), `${WEAK[f.weak].label}. ${WEAK[f.weak].note}`)]] });
+  if (f.grudge >= 30 && !f.dead) rows.push({ chips: [{ text: 'Has it in for you', tone: 'bad' }] });
+  if (f.past.length) rows.push({ h: 'Between you and them' }, ...f.past.map(p => ({ p: `${p}.` })));
+  return rows;
+}
+const at = new WeakMap<Game, { gang: Gang; who: number }>();
+export function openBoard(g: Game, panel: Panel) {
+  const { sim } = g, show = () => panel.open(view);
+  const view = (): View => {
+    const gangs = GANGS.filter(q => knownGang(sim, q) && sim.state.x.nemesis.files.some(f => f.gang === q && onBoard(sim, f))), now = at.get(g) ?? { gang: gangs[0], who: -1 }; if (!gangs.includes(now.gang)) now.gang = gangs[0]; at.set(g, now);
+    if (!gangs.length) return { title: 'Murder board', rows: [{ p: 'Nothing on it yet. Walk through a gang\'s turf and get a look at its people.' }] };
+    const files = sim.state.x.nemesis.files.filter(f => f.gang === now.gang && onBoard(sim, f)), f = files.find(q => q.who === now.who) ?? files.find(q => isBoss(sim, q)) ?? files[0], o = outfitOf(sim, now.gang), n = files.filter(q => !q.dead).length;
+    return { title: 'Murder board', tone: sideTone(now.gang), sub: `The ${sim.factionName(now.gang)} · ${o.gone ? 'nobody left' : `${n} ${n === 1 ? 'person' : 'people'} you know of`}`, tabs: gangs.map(q => ({ name: sim.factionName(q), tone: sideTone(q), on: q === now.gang, go: () => { now.gang = q; now.who = -1; } })),
+      rows: [{ banner: cork(g, now.gang, f.who, who => { now.who = who; show(); }) }, ...card(g, f), { h: 'Finding out more', tone: 'goal' }, { p: 'Get close to them, or fly a drone over their shops. Search the ones you put down.' }, { p: 'Ask shopkeepers near their turf who owe you, pay a corner crew, or find the one who can be bought.' }, { p: 'Shopkeepers there who trust you pass on what they see.' }] };
+  };
+  show();
+}

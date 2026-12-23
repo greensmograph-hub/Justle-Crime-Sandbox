@@ -7,7 +7,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import type { Box } from './physics';
 
-/** A sit-down as it happens: a table with chairs, the boss in one of them, and one empty for the player. Where it is comes from src/sim/sitdown.ts. */
+/** A sit-down as it happens: a table with chairs, the boss in one of them, and one empty for the player. In a park it is a bench. Where it is comes from src/sim/sitdown.ts. */
 export interface Table {
   x: number; y: number; z: number; /** From the boss's side of the table to the player's. */ dx: number; dz: number; outdoors: boolean;
   /** Which talk it was laid for. */ at: number; nest: string; place: number; /** Which of POSTS somebody stands at. */ post: number;
@@ -22,6 +22,10 @@ export const tableOf = (g: Game) => live(g).table;
 export const TABLE = { w: 1.5, d: 0.8, h: 0.75, chair: 0.74, apart: 0.37, seat: 0.46 };
 /** How near the player is when it is laid, and how far off it is cleared away. */
 const NEAR = 45, FAR = 62, EYE = 1.2;
+/** Out in the open there is a park bench instead, and the two of them sit side by side. */
+export const BENCH = { w: 1.8, d: 0.6, seat: 0.45, apart: 0.45 };
+/** Where the boss sits and where the player does, as metres along and out from the middle. */
+export const seats = (t: Pick<Table, 'outdoors'>) => (t.outdoors ? { boss: [-BENCH.apart, -0.04], you: [BENCH.apart, -0.04] } : { boss: [-TABLE.apart, -TABLE.chair], you: [-TABLE.apart, TABLE.chair] }) as { boss: [number, number]; you: [number, number] };
 /** A point beside the table: metres along it to the boss's right, and out toward the player. */
 export const beside = (t: Pick<Table, 'x' | 'z' | 'dx' | 'dz'>, along: number, out: number) => ({ x: t.x - t.dz * along + t.dx * out, z: t.z + t.dx * along + t.dz * out });
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -84,16 +88,17 @@ function arrive(g: Game, s: Live, talk: Talk) {
   // Machines or crates in the way: they send word and wait somewhere else.
   if (!t) { g.waypoint = moveTalk(g.sim); return; }
   s.table = t; const solid = (a0: number, o0: number, a1: number, o1: number, h: number) => { const p = beside(t, a0, o0), q = beside(t, a1, o1); s.boxes.push(g.walls.add(p.x, p.z, q.x, q.z, t.y, t.y + h)); };
-  solid(-TABLE.w / 2, -TABLE.d / 2, TABLE.w / 2, TABLE.d / 2, TABLE.h);
-  for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
+  if (t.outdoors) solid(-BENCH.w / 2, -BENCH.d / 2, BENCH.w / 2, BENCH.d / 2, BENCH.seat);
+  else solid(-TABLE.w / 2, -TABLE.d / 2, TABLE.w / 2, TABLE.d / 2, TABLE.h);
+  if (!t.outdoors) for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
   const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
-  const lead = g.crowd.name(put(-TABLE.apart, -TABLE.chair, TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
+  const lead = g.crowd.name(put(...seats(t).boss, t.outdoors ? BENCH.seat : TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
   const [along, out] = POSTS[t.post]; put(along, out, 0).arms = 'pistol';
 }
-/** Takes the chair across from the boss. Getting up again happens once the talking stops. */
+/** Takes the chair across from the boss, or the other end of the bench. Getting up again happens once the talking stops. */
 function sit(g: Game, boss: Actor) {
   const s = live(g), t = s.table; if (!t || boss.mode !== 'stand') return;
-  const p = g.player; s.up ??= { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; Object.assign(p, beside(t, -TABLE.apart, TABLE.chair), { y: t.y, yaw: yawTo(-t.dx, -t.dz), pitch: 0, vy: 0, lag: 0 }); g.body.eye = EYE;
+  const p = g.player; s.up ??= { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; const at = beside(t, ...seats(t).you), look = beside(t, ...(t.outdoors ? [-BENCH.apart, 0.35] : [-TABLE.apart, -TABLE.chair]) as [number, number]); Object.assign(p, at, { y: t.y, yaw: yawTo(look.x - at.x, look.z - at.z), pitch: 0, vy: 0, lag: 0 }); g.body.eye = EYE;
   g.hooks.talk(boss);
 }
 
@@ -117,7 +122,7 @@ export const sitdownPlay: Play = {
   },
   targets(g, near, out) {
     const t = live(g).table, boss = sitters(g).find(a => a.role === 'boss'); if (!t || !boss || boss.mode !== 'stand' || !talkOn(g)) return;
-    const q = beside(t, -TABLE.apart, TABLE.chair); if (near(q.x, q.z, 2)) out.push({ ...q, y: t.y + 0.6, label: `Sit down with ${boss.person!.first}`, act: () => sit(g, boss) });
+    const q = beside(t, ...seats(t).you); if (near(q.x, q.z, 2)) out.push({ ...q, y: t.y + 0.6, label: `Sit down with ${boss.person!.first}`, act: () => sit(g, boss) });
   },
   home(g) { const s = live(g); s.up = null; clear(g, s); },
 };

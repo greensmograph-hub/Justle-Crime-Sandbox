@@ -1,0 +1,14 @@
+/* The corkboard: photos pinned up, with string between them. */
+.cork { position: relative; background: #a87b4c radial-gradient(#8f6539 1px, transparent 1.4px) 0 0 / 7px 7px; border: 8px solid #4b3322; box-shadow: inset 0 0 24px #0008; overflow: hidden; }
+.cork svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cork svg line { stroke: #c22f2f; stroke-width: 2; }
+#panel .cork button.pin { position: absolute; width: 94px; margin-left: -47px; padding: 5px 5px 3px; background: #efe8d6; color: #1c1a18; border: 0; box-shadow: 1px 3px 6px #0009; text-align: center; font: inherit; font-size: 13px; line-height: 1.05; cursor: pointer; }
+#panel .cork button.pin::before { content: ''; position: absolute; left: 50%; top: -5px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--tone, #c22f2f); box-shadow: 0 2px 2px #0007; }
+#panel .cork button.pin[aria-pressed='true'], #panel .cork button.pin:focus-visible { outline: 3px solid #ff9420; }
+#panel .cork button.pin canvas { display: block; width: 84px; height: 66px; image-rendering: pixelated; }
+#panel .cork button.pin b, #panel .cork button.pin small { display: block; color: #1c1a18; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#panel .cork button.pin small { color: #6b2222; }
+#panel .cork button.pin.dead { filter: saturate(0.3) brightness(0.85); }
+#panel .cork button.pin.dead::after { content: '✕'; position: absolute; left: 0; right: 0; top: 6px; color: #d02020; font-size: 60px; line-height: 1; }
+#panel .cork button.pin.marked { box-shadow: 0 0 0 3px #c22f2f, 1px 3px 6px #0009; }
+.cork .none { position: absolute; inset: auto 0 18px; text-align: center; color: #2a1a0e; }

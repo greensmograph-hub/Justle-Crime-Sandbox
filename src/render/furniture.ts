@@ -44,6 +44,11 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       if (done) { for (let i = 0; i < Math.min(done, 3) * 2; i++) a.block(0.12, 0.235 + Math.floor(i / 3) * 0.075, 0.12 + (i % 3) * 0.16, w - 0.12, 0.3 + Math.floor(i / 3) * 0.075, 0.26 + (i % 3) * 0.16, a.tex('grain', i % 2 ? 0xd8b080 : 0xc89c68, 0.6), undefined, 0.006); }
       if (done > 3) { const n = done - 3, m = a.tex('steel', 0xb0b8c0, 1); a.block(0.4, y, 0.04, 1.5, y + 0.05, 0.16, wood, undefined, 0.006); for (let i = 0; i <= n; i++) a.block(0.42 + i * 0.21, y + 0.05, 0.06, 0.47 + i * 0.21, y + 0.42, 0.14, wood, undefined, 0.006); if (n > 2) a.block(0.4, y + 0.42, 0.04, 1.5, y + 0.47, 0.16, wood, undefined, 0.006); if (n > 3) a.block(0.42, y + 0.07, 0.03, 1.0, y + 0.4, 0.05, m, undefined, 0.004); } break;
     }
+    case 'corkboard': { // cork in a wooden frame, on two posts with feet. src/render/board.ts pins the photos on
+      const z = 0.17, low = 0.82, post = a.tex('grain', 0x7a5234, 1); for (const x of [0.05, w - 0.11]) { a.block(x, 0.05, z - 0.03, x + 0.06, h - 0.04, z + 0.02, post, undefined, 0.006); a.block(x - 0.01, 0, 0, x + 0.07, 0.05, d, post, undefined, 0.01); } a.block(0.08, 0.3, z - 0.02, w - 0.08, 0.35, z + 0.01, post, undefined, 0.006);
+      a.block(0.02, low + 0.02, z, w - 0.02, h - 0.02, z + 0.05, a.flat(0xb88956), post, 0.004); a.block(0, low, z - 0.005, w, low + 0.045, z + 0.075, post, undefined, 0.008); a.block(0, h - 0.045, z - 0.005, w, h, z + 0.075, post, undefined, 0.008); for (const x of [0, w - 0.045]) a.block(x, low, z - 0.005, x + 0.045, h, z + 0.075, post, undefined, 0.008);
+      break;
+    }
     case 'planter': {
       const plank = a.tex('grain', 0xb08458, 0.9), soil = a.flat(state.dry ? 0x8a6c4a : 0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
       for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, a.tex('grain', 0x906a44, 0.9)); a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
