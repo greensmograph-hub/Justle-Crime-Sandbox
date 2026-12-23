@@ -5,6 +5,7 @@
  */
 import { clamp, hashSeed, Rng } from '../core/rng';
 import { away } from './crew';
+import { share } from './schedule';
 import { ONLINE } from './data';
 import type { Feature } from './features';
 import { wiring, type Machine } from './hardware';
@@ -53,10 +54,12 @@ export function pcMakes(sim: Sim, pc: Furn, host = wiring(sim).host): number {
   return sim.state.furn.reduce((n, f) => n + (host.get(f.id) === pc.id ? HACK.makes[f.kind as Machine] : 0), 0);
 }
 export const cyberCrew = (sim: Sim, lot: number) => sim.state.people.filter(p => p.crew === 'hacker' && p.post === lot && !away(sim, p)).length;
+/** How much of a day they cover between them, counted in whole days. */
+const cover = (sim: Sim, lot: number) => sim.state.people.reduce((n, p) => n + (p.crew === 'hacker' && p.post === lot && !away(sim, p) ? share(sim, p) : 0), 0);
 /** The chance a day that this computer is broken into. */
 export function hackRisk(sim: Sim, pc: Furn, host = wiring(sim).host): number {
   const bare = Math.min(HACK.most, HACK.base + pcMakes(sim, pc, host) / HACK.per / 100);
-  return Math.max(HACK.floor, bare * HACK.av.cut ** avLevel(pc) * HACK.hacker.cut ** Math.min(HACK.hacker.most, cyberCrew(sim, pc.lot)));
+  return Math.max(HACK.floor, bare * HACK.av.cut ** avLevel(pc) * HACK.hacker.cut ** Math.min(HACK.hacker.most, cover(sim, pc.lot)));
 }
 export const riskText = (chance: number) => `${chance < 0.095 ? Math.round(chance * 1000) / 10 : Math.round(chance * 100)}%`;
 /** What all the anti-virus subscriptions cost a day. */

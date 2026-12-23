@@ -1,11 +1,12 @@
 import { money } from '../core/money';
 import { RIVALS as MOOD } from './options';
+import { JOBS, crewFull, startsOnDays, within } from './schedule';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
 import { mainRoom, planOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { WEAPONS, type WeaponId } from './arms';
-import { GANGS, ITEMS, NEMESIS, RIVALS, WAGE, type Gang, type Item } from './data';
+import { GANGS, ITEMS, NEMESIS, RIVALS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import { buried, crowned, heir, livesOn, working } from './nemesis';
@@ -74,7 +75,7 @@ export const atPeace = (sim: Sim, g: Gang) => !!(dealWith(sim, g, 'peace') ?? de
 export function whereIs(sim: Sim, o: Outfit, m: Member): number | 'lair' | 'talk' | 'cell' {
   const now = sim.now(), t = of(sim).talk, h = sim.state.hour; if (m.cell > now) return 'cell';
   if (t?.gang === o.gang && m.boss && now >= t.at) return 'talk';
-  const b = m.post >= 0 && (m.boss ? h >= 11 && h < 20 : h >= 10 && h < 22) ? sim.bizAt(m.post) : undefined;
+  const b = m.post >= 0 && within(h, m.boss ? JOBS.boss : JOBS.gang) ? sim.bizAt(m.post) : undefined;
   return b?.faction === o.gang && !sim.offline(b) ? m.post : 'lair';
 }
 export const atHome = (sim: Sim, o: Outfit) => o.members.filter(m => whereIs(sim, o, m) === 'lair');
@@ -310,8 +311,8 @@ export const joinPrice = (sim: Sim, c: CornerCrew) => Math.round(new Rng(sim.sta
 export function hireCrew(sim: Sim, c: CornerCrew): Result {
   const p = sim.state.people[c.boss], cost = joinPrice(sim, c);
   if (p.rel < 10) return no(`${p.first} needs to trust you more.`); if (p.favors < 1) return no(`${p.first} doesn't owe you a favor yet.`);
-  if (sim.crew().length >= sim.crewCap()) return no('Hold more corners to run a bigger crew.'); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`);
-  sim.state.dirty -= cost; p.favors--; c.state = 'gone'; p.job = 'street'; p.crew = 'idle'; p.post = sim.city.home; return ok(`${p.first} works for you now, for ${money(WAGE)} a day. The corner is open.`);
+  if (crewFull(sim)) return no('Hold more corners to run a bigger crew.'); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`);
+  sim.state.dirty -= cost; p.favors--; c.state = 'gone'; p.job = 'street'; p.crew = 'idle'; p.post = sim.city.home; startsOnDays(sim, p); return ok(`${p.first} works for you now, for ${money(sim.wage(p))} a day. The corner is open.`);
 }
 export function sendOff(sim: Sim, c: CornerCrew): Result {
   const p = sim.state.people[c.boss]; if (p.favors < 1) return no(`${p.first} doesn't owe you a favor yet.`); if (sim.state.dirty < RIVALS.leave) return no(`You need ${money(RIVALS.leave)}.`);

@@ -7,6 +7,7 @@ import { shopLayout } from '../render/cityMesh';
 import { away } from '../sim/crew';
 import { isRack } from '../sim/posts';
 import { STOPS, afoot, haul, type Stop, type Van } from '../sim/routes';
+import { working } from '../sim/schedule';
 import type { Person } from '../sim/sim';
 import { entryU, lotFrame, lotOf, onLot, outwardYaw, shopLevel } from '../world/city';
 import { shopDoor } from '../world/fixtures';
@@ -78,7 +79,7 @@ function goHome(g: Game, p: Person, c: Car, w: Walk) {
   const lot = p.post >= 0 ? p.post : g.sim.city.home, door = wayIn(g, lotOf(lot));
   if (dist2(a.x, a.z, door.x, door.z) > HOME * HOME) { a.kept = undefined; g.crowd.walkOff(a, lotOf(lot)); w.actor = null; return false; }
   // Where the floor they work on is up, they simply carry on as one of the people there.
-  if (walks(p) && floorUp(g, p.post)) { a.kept = undefined; release(g, p); w.actor = null; return false; }
+  if (walks(p) && working(g.sim, p) && floorUp(g, p.post)) { a.kept = undefined; release(g, p); w.actor = null; return false; }
   w.to = door; return true;
 }
 

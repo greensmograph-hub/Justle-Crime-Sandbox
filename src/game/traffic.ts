@@ -1,5 +1,6 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
+import { bustle } from '../sim/schedule';
 import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
 import { KINDS, RIM, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
@@ -18,6 +19,8 @@ export interface Puff { x: number; y: number; z: number; vx: number; vy: number;
 /** A tire that has come off and is rolling away, or lying in the road. */
 export interface LooseTire { kind: CarKind; color: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; turn: number; /** 0 upright, up to a quarter turn when it lies flat. */ lean: number }
 export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
+/** Cars come and go no nearer than this. */
+const FAR = 140;
 const LANE = 2, PUFFS = 110, TIRES = 12, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
@@ -34,18 +37,25 @@ export class Traffic {
       let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
-    // 22 drivers in a city of 7 by 7 blocks, and the same crowding at other sizes.
-    const drivers = Math.round((22 * (g.city.roadX.length - 1) * (g.city.roadZ.length - 1)) / 49);
-    for (let i = 0; i < drivers; i++) {
-      const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
-      Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
-      this.choose(c);
-      const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
-      c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
-      this.cars.push(c);
-    }
+    for (let i = this.drivers(); i > 0; i--) this.join(i);
     const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
     const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen }); this.cars.push(c); this.look(c, s.harm); }
+  }
+  /** How many are out driving: 22 in a city of 7 by 7 blocks, the same crowding at other sizes, and fewer by night. */
+  private drivers() { const { roadX, roadZ } = this.g.city; return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
+  /** Puts another car on a random stretch of road, at least this far from the player. */
+  private join(i: number, clear = 0) {
+    const { g } = this, [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
+    Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
+    this.choose(c);
+    const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
+    c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
+    if (!clear || dist2(c.x, c.z, g.player.x, g.player.z) > clear * clear) this.cars.push(c);
+  }
+  /** The roads fill up in the morning and empty at night, one car at a time and well out of sight. */
+  private flow() {
+    const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked), want = this.drivers();
+    if (out.length < want) this.join(Math.floor(Math.random() * 1000), FAR); else if (out.length > want) { const c = out.find(q => dist2(q.x, q.z, p.x, p.z) > FAR * FAR); if (c) this.cars = this.cars.filter(q => q !== c); }
   }
   /** Gives a car the damage it was saved with, or a likely look for its number, and sets it down on the wheels it has. */
   look(c: Car, harm?: Harm) { const was = lostTires(c.harm); c.harm = harm ?? harmFor(c.damage, c.color); if (was + lostTires(c.harm)) this.settle(c); return c; }
@@ -79,7 +89,7 @@ export class Traffic {
   private choose(c: Car) { const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
 
   update(dt: number) {
-    const { city, player: p } = this.g; this.clock += dt;
+    const { city, player: p } = this.g; if (Math.floor(this.clock) !== Math.floor(this.clock + dt)) this.flow(); this.clock += dt;
     for (const c of this.cars) {
       if (c.dent > 0) c.dent -= dt;
       if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8)) this.g.sfx('horn', 1, { x: c.x, z: c.z }); }

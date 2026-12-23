@@ -6,7 +6,7 @@ import { addressOf } from '../world/address';
 import { settleOld } from './layout';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
-import { CREW, ambushed, arrest, away, captainFor, cutOf, extraFrom, fought, learn } from './crew';
+import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { noteMade, noteSold, OWN } from './tally';
 import { cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
 import { DEFAULTS, POLICE, RIVALS, type Options } from './options';
@@ -22,6 +22,7 @@ import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { loseCash, payFrom, safeCash, safeGoods, safesIn, stashHeld, lockGoods, takeKept, washable, pocketCash } from './cash';
 import { openAt } from './burglary';
+import { SCHEDULE, crewFull, handsAt, onClock, shiftOf, startsOnDays, suits, working } from './schedule';
 import { ROUTES, vanOf } from './routes';
 import { QUIRKS, notice } from './persona';
 import { agreed, askingPrice, opened, payDay, refused } from './fronts';
@@ -779,19 +780,20 @@ export class Sim {
   // ---------- crew ----------
   recruit(p: Person): Result {
     if (p.job !== 'street') return no(`${p.first} has a business to run.`);
-    if (this.crew().length >= this.crewCap()) return no('Hold more corners to run a bigger crew.');
+    if (crewFull(this)) return no('Hold more corners to run a bigger crew.');
     const never = refusal(this, 'hire', p); if (never) return no(never);
     if (p.rel < this.trustFor('hire', p)) return no(`${p.first} needs to trust you more.`);
     if (this.state.dirty < 100) return no('You need $100 up front.');
-    this.state.dirty -= 100; p.crew = 'idle'; p.post = this.city.home;
-    return ok(`${p.first} is with you. ${money(this.wage(p))} a day.`);
+    this.state.dirty -= 100; p.crew = 'idle'; p.post = this.city.home; startsOnDays(this, p);
+    return ok(`${p.first} is with you, working days. ${money(this.wage(p))} a day.`);
   }
-  assign(p: Person, role: Role, post = this.city.home) { p.crew = role; p.post = post; }
+  assign(p: Person, role: Role, post = this.city.home) { p.crew = role; p.post = post; suits(this, p, role); }
   dismiss(p: Person) { p.crew = null; this.feel(p, -6, 'You cut them loose'); }
   /** What somebody on the payroll costs a day, and all of them together. */
-  wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post)); }
+  wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post) * (shiftOf(this, p) === 'all' ? 1 : SCHEDULE.pay)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && !away(this, p)); }
+  /** Guards on their shift at a place. */
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p)); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
@@ -925,7 +927,8 @@ export class Sim {
   private hourly() {
     const s = this.state;
     for (const p of this.crew()) {
-      if (onShift(this, p)) continue;
+      // Whoever is off goes home, but a driver finishes the round first.
+      const on = onClock(this, p); if ((!on && !vanOf(this, p)?.run) || onShift(this, p) || !on) continue;
       if (p.crew === 'runner') this.runRoute(p);
       if (p.crew === 'operator') this.tend(p);
     }
@@ -942,7 +945,7 @@ export class Sim {
     for (const f of this.furnIn(from.lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
     for (const item of [...PRODUCTS].sort((a, b) => ITEMS[b].price - ITEMS[a].price)) {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
-      const b = s.biz.filter(x => this.canDeal(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
+      const b = s.biz.filter(x => this.canDeal(x) && !this.isClosed(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
       const car = vanOf(this, p), n = Math.min(Math.floor(5 * this.bend('work', p, p.post) * (car && car.wear < 1 ? ROUTES.runner : 1) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
       from.store[item] -= n; if (car) car.wear = Math.min(1, car.wear + 0.003); if (ambushed(this, p, this.lot(b).corner)) return;
@@ -1070,7 +1073,7 @@ export class Sim {
     const r = this.state.raid; if (!r) return;
     const b = this.bizAt(r.biz)!, guards = this.guards(b);
     this.state.raid = null;
-    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + shutters(this, b.lot))) {
+    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
       this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');

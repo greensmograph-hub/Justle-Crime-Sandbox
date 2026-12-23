@@ -4,6 +4,7 @@ import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
 import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit } from '../sim/burglary';
 import { FINDS, keep, type Find } from '../sim/street';
+import { inRoom } from '../sim/schedule';
 import type { Biz } from '../sim/sim';
 import { KeypadView } from '../ui/keypad';
 import { lotFrame, lotOf } from '../world/city';
@@ -12,6 +13,7 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { KeypadRules } from './keypad';
+import { comeIn, commuting, goHome } from './schedule';
 
 export const ENTRY_DELAY = 60, SWEEP = 0.85, CONE = 0.4, SEE = 9, PERIOD = 7, SPOT = 2.5;
 /** Beam heights above the floor: one to jump over, one to crouch under. */
@@ -241,21 +243,24 @@ export function takeWare(g: Game, shelf: Shelf, unit: Unit): { ok: boolean; text
 /** Whether a place is a business that is not serving anybody: nobody stands about in it, and its lights are off. */
 export const closedPlace = (g: Game, place: number) => { const b = g.sim.bizAt(place); return !!b && b.faction !== 0 && (b.status === 'shut' || g.sim.isClosed(b)); };
 const wasOpen = new WeakSet<Actor>();
-/** Sends the people in closed businesses home, and brings them back at opening time. */
+/** Whether somebody has any business in the room they are in at this hour. */
+const offHours = (g: Game, a: Actor) => closedPlace(g, a.place) || (!!a.here && !inRoom(a.here.role, a.here.room, g.sim.state.hour, a.here.id));
+/** Sends the people in closed businesses, offices and empty homes away, and brings them back when it is time. */
 function hours(g: Game) {
-  const s = live(g), here = inside(g)?.lot ?? -1;
+  const s = live(g);
   const floorOf = (nest: string) => { const [lot, n] = nest.split(':').map(Number); return g.interiors.active.get(lot)?.floors.get(n); };
   g.crowd.list = g.crowd.list.filter(a => {
-    if (a.kind !== 'resident' || !a.nest || a.place < 0 || a.mode === 'down') return true;
-    if (!closedPlace(g, a.place)) { wasOpen.add(a); return true; }
-    // Nobody vanishes in front of the player at closing time.
-    if (a.place === here && wasOpen.has(a)) return true;
+    if (a.kind !== 'resident' || !a.nest || a.place < 0 || a.mode === 'down' || commuting(g, a)) return true;
+    if (!offHours(g, a)) { wasOpen.add(a); return true; }
+    // Nobody vanishes in front of the player at closing time. They finish up and leave.
+    if (wasOpen.has(a) && !goHome(g, a)) return true;
     const floor = floorOf(a.nest); if (floor) s.home.push({ a, floor }); return false;
   });
   s.home = s.home.filter(({ a, floor }) => {
     if (floorOf(a.nest!) !== floor) return false;
-    if (closedPlace(g, a.place)) return true;
-    g.crowd.list.push(a); return false;
+    if (offHours(g, a)) return true;
+    g.crowd.list.push(a); if (a.mode === 'stand' && comeIn(g, a)) return false;
+    g.crowd.list.pop(); return true;
   });
 }
 

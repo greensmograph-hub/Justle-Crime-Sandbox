@@ -5,6 +5,7 @@ import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import { WEAPONS, type WeaponId } from '../sim/arms';
 import { away, memberOf, wound } from '../sim/crew';
+import { bustle, outHours, within, working } from '../sim/schedule';
 import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
 import type { Faction, Gang, Person } from '../sim/sim';
 import type { Thing } from '../sim/street';
@@ -13,10 +14,12 @@ import type { Box } from './physics';
 import type { Game } from './game';
 import { fallen } from './feds';
 import { shapeUp } from './nemesis';
+import { comeIn, goHome } from './schedule';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { onPlatform, stationOf } from '../world/landings';
-import { levelAt, levelY, liftOf, planOf, wayThrough, type Opening } from '../world/interior';
+import type { PersonSpot } from '../interiors/kit';
+import { levelAt, levelY, liftOf, planOf, wayThrough, type Opening, type RoomKind } from '../world/interior';
 import { SHOP_KEY, STREET_KEY } from '../render/doors';
 
 export type ActorKind = 'civ' | 'clerk' | 'cop' | 'goon' | 'guard' | 'security' | 'resident';
@@ -36,7 +39,7 @@ export interface Actor extends Body {
   /** Walking somewhere on a job, so they open the doors in their way. */ errand?: boolean;
   /** What a gang member fights with. Unset means their fists, or that they have not had to choose: `fists` tells which. */ arms?: WeaponId; fists?: boolean; /** How fast they run and how well they shoot, against the usual, and the health they started with. */ pace?: number; aim?: number; full?: number;
   /** Where a lookout stands, to walk back to. */ post?: Spot3 & { yaw: number };
-  /** Brought in by a feature, which also takes them away. */ kept?: string; /** Somebody has been through their pockets. */ searched?: boolean;
+  /** Brought in by a feature, which also takes them away. */ kept?: string; /** What they are doing in the room they were put in, which decides their hours there. */ here?: { role: PersonSpot['role']; room?: RoomKind; id: number }; /** Somebody has been through their pockets. */ searched?: boolean;
 }
 interface Spot3 { x: number; y: number; z: number }
 
@@ -68,6 +71,8 @@ export class Crowd {
   /** Gang shops whose guards were beaten, until this hour. */
   cleared = new Map<number, number>();
   private nodes: { x: number; z: number }[];
+  /** Shops that were near the player last time, where somebody who turns up now is seen to walk in. And when that was. */
+  private near = new Set<number>(); private last = -99;
   private paths: Paths; private clock = 0;
   /** Where the police last knew the player to be. `cleared` once somebody has looked there. */
   private known = { x: 0, y: 0, z: 0, at: -99, cleared: false }; private was = { x: 0, z: 0 };
@@ -150,7 +155,7 @@ export class Crowd {
       let who: Person | null = null;
       if (kind === 'civ') {
         const busy = new Set(this.list.map(a => a.person?.id));
-        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id)).sort((q, r) => { const m = lotPoint(city.lots[lotOf(q.lot)], 0), n = lotPoint(city.lots[lotOf(r.lot)], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
+        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id) && within(sim.state.hour, outHours(q))).sort((q, r) => { const m = lotPoint(city.lots[lotOf(q.lot)], 0), n = lotPoint(city.lots[lotOf(r.lot)], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
         who = locals[Math.floor(Math.random() * Math.min(12, locals.length))] ?? null;
       }
       const a = this.make(kind, x, z, who); a.block = b.id; a.corner = c; a.mode = 'walk'; this.wander(a);
@@ -163,7 +168,7 @@ export class Crowd {
   private upstairs(lot: number): number | false | null { const n = shopLevel(this.g.city.lots[lotOf(lot)]); return !n ? null : this.g.interiors.active.get(lotOf(lot))?.floors.has(n) ? levelY(n) : false; }
   /** Bring people in and out as the player moves. Runs a few times a second, not every frame. */
   private populate() {
-    const { sim, city, player: p } = this.g, night = sim.state.hour < 6 || sim.state.hour > 21, now = sim.now();
+    const { sim, city, player: p } = this.g, now = sim.now(), skipped = Math.abs(now - this.last) > 0.5; this.last = now; if (skipped) this.near.clear();
     this.list = this.list.filter(a => {
       const d = dist2(a.x, a.z, p.x, p.z);
       if (a.mode === 'down' && a.timer <= 0) return false;
@@ -171,34 +176,43 @@ export class Crowd {
       if (a.kind === 'security') return d < 60 ** 2 && (a.mode === 'fight' || !sim.isClosed(sim.bizAt(a.lot)!));
       if (a.kind === 'clerk' || a.kind === 'guard' || (a.kind === 'goon' && a.home >= 0)) {
         const b = sim.bizAt(a.lot);
-        if (!b || d > 60 ** 2 || sim.isClosed(b) || b.status === 'shut') return false;
+        if (!b || d > 60 ** 2 || b.status === 'shut' || sim.offline(b)) return false;
+        // At closing time the shopkeeper walks home with the gang's lookouts, and so does a guard whose shift is over.
+        const off = a.mode !== 'down' && (a.kind === 'clerk' ? sim.afterHours(b) && b.owner === a.person?.id : a.kind === 'goon' ? sim.afterHours(b) && b.faction === a.gang : a.person?.crew === 'guard' && a.person.post === a.lot && !away(sim, a.person) && !working(sim, a.person));
+        if (off) return !skipped && !goHome(this.g, a);
+        if (sim.isClosed(b)) return false;
         if (a.kind === 'clerk') return b.owner === a.person?.id && this.upstairs(a.lot) !== false;
-        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && !away(sim, a.person));
+        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && working(sim, a.person));
         // Named members go home when their hours are up, once nobody is looking.
         return b.faction === a.gang && (!a.person || a.mode === 'down' || a.mode === 'fight' || d < 400 || postedAt(sim, b).some(m => m.who === a.person!.id));
       }
       return d < 100 ** 2;
     });
     const has = (lot: number, kind: ActorKind) => this.list.some(a => a.lot === lot && a.kind === kind);
+    const was = this.near, near = this.near = new Set<number>();
+    // Somebody who turns up while the player is about comes along the pavement, or waits until they can.
+    const enter = (a: Actor) => { if (was.has(a.lot) && !comeIn(this.g, a)) this.list = this.list.filter(o => o !== a); };
     for (const b of sim.state.biz) {
       const l = city.lots[lotOf(b.lot)], q = lotPoint(l, 0);
-      if (dist2(q.x, q.z, p.x, p.z) > 48 ** 2 || b.status === 'shut' || sim.isClosed(b)) continue;
+      if (dist2(q.x, q.z, p.x, p.z) > 48 ** 2) continue; near.add(b.lot);
+      if (b.status === 'shut' || sim.isClosed(b)) continue;
       const up = this.upstairs(b.lot);
       if (b.owner >= 0 && up !== false && !has(b.lot, 'clerk')) {
         const s = shopLayout(l).clerk, a = this.make('clerk', s.x, s.z, sim.state.people[b.owner], b.lot); a.yaw = outwardYaw(l); if (up) a.y = a.floor = up;
+        enter(a);
       }
       if (b.faction > 0 && !outfitOf(sim, b.faction as Gang).gone && (this.cleared.get(b.lot) ?? 0) < now && !has(b.lot, 'goon')) for (const [i, side] of [-1, 1, -1.7].entries()) {
         const m = postedAt(sim, b)[i]; if (i > 1 && !m) break;
-        const o = lotPoint(l, -1.3), y = outwardYaw(l), a = this.goon(o.x + Math.cos(y) * side * 2.6, o.z - Math.sin(y) * side * 2.6, b.faction as Gang, b.lot); a.yaw = y; a.home = b.lot; if (m) this.name(a, m.who, m.gun, m.boss);
+        const o = lotPoint(l, -1.3), y = outwardYaw(l), a = this.goon(o.x + Math.cos(y) * side * 2.6, o.z - Math.sin(y) * side * 2.6, b.faction as Gang, b.lot); a.yaw = y; a.home = b.lot; if (m) this.name(a, m.who, m.gun, m.boss); enter(a);
       }
       if (b.faction === 0) sim.guards(b).forEach((w, i) => {
         // In a house that is open for the night the guard is inside, see gambling.ts.
         if (this.list.some(a => a.person === w) || (sim.state.x.gambling.dens[b.lot]?.crowd ?? 0) > 0) return;
-        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w) * (memberOf(sim, w).health / 100));
+        const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w) * (memberOf(sim, w).health / 100)); enter(a);
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
-    for (let i = civs; i < (night ? 12 : 28) && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
+    for (let i = civs, most = Math.round(28 * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 

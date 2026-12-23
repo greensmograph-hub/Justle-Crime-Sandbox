@@ -24,6 +24,7 @@ import { upgradesPlay } from './upgrades';
 import { storyPlay } from './story';
 import { securityPlay } from './security';
 import { postsPlay } from './posts';
+import { schedulePlay } from './schedule';
 import { guardsPlay } from './guards';
 import { muggerPlay } from './mugger';
 
@@ -57,4 +58,4 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, postsPlay, guardsPlay, muggerPlay, discoverPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, discoverPlay];

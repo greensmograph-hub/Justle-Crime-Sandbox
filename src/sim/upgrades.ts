@@ -1,7 +1,7 @@
 import { money } from '../core/money';
 import { Rng } from '../core/rng';
 import { mainRoom } from '../world/interior';
-import { away } from './crew';
+import { working } from './schedule';
 import { BIZ, BUILD, FURN, ITEMS, ITEM_KEYS, SIDE, UPGRADES, UPGRADE_KEYS, type FurnKind, type Item, type SideLine, type UpgradeId } from './data';
 import type { Feature } from './features';
 import { contraband } from './laws';
@@ -130,7 +130,7 @@ export function deliver(sim: Sim, lot: number): Result {
   return ok(count(w.need) ? `Added ${n}. Still needs ${listGoods(w.need)}.` : `That is everything. About ${Math.ceil(w.left / helpers(sim, lot))} hours to go.`);
 }
 /** Crew posted at a place put their backs into it. */
-const helpers = (sim: Sim, lot: number) => (sim.state.people.some(p => p.crew && p.crew !== 'idle' && p.post === lot && !away(sim, p)) ? BUILD.helped : 1);
+const helpers = (sim: Sim, lot: number) => (sim.state.people.some(p => p.crew && p.crew !== 'idle' && p.post === lot && working(sim, p)) ? BUILD.helped : 1);
 /** Hours until it is done, as things stand. */
 export const hoursLeft = (sim: Sim, lot: number) => { const w = siteAt(sim, lot)?.work; return w ? Math.ceil(w.left / helpers(sim, lot) - 1e-6) : 0; };
 /** How the bench looks: 0 with nothing under way, 1 to 3 as materials come in, 4 to 8 as the work takes shape. */

@@ -4,6 +4,7 @@ import { NEMESIS, type Gang, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
 import { dig, fileOf, working } from '../sim/nemesis';
 import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
+import { JOBS, within } from '../sim/schedule';
 import type { Crate } from '../sim/sim';
 import { LockPick } from '../ui/lockpick';
 import { lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
@@ -13,6 +14,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import { GRADES, shaky } from './lockpick';
 import { breathing, makeSure, shout } from './nemesis';
+import { unseen } from './schedule';
 
 /** Rival gangs at street level: corner crews, ambushes, friends in a fight, and safehouses. The rules are in src/sim/rivals.ts. */
 interface Live { think: number; /** Seconds until the next ambush, and until friends come again. */ ambush: number; help: number; /** The safehouse floor that is loaded and has its people in. */ nest: string; /** Seconds the drone has watched each gang's building. */ watched: number[] }
@@ -32,8 +34,8 @@ const away = (g: Game, lot: number) => { const q = lotPoint(g.city.lots[lotOf(lo
 /** A crew's leader and a friend, in front of the shop on their corner. */
 function corners(g: Game) {
   for (const c of g.sim.state.x.rivals.crews) {
-    const key = `crew${c.corner}`, d = away(g, c.lot), there = kept(g, key).filter(a => a.mode !== 'down'); if (c.state !== 'here' || d > FAR) { if (there.length && !there.some(a => a.mode === 'fight' && d < FAR)) dismiss(g, key); continue; }
-    if (d > NEAR || kept(g, key).length) continue;
+    const key = `crew${c.corner}`, d = away(g, c.lot), there = kept(g, key).filter(a => a.mode !== 'down'); if (c.state !== 'here' || d > FAR || (!within(g.sim.state.hour, JOBS.corner) && there.every(a => unseen(g, a)))) { if (there.length && !there.some(a => a.mode === 'fight' && d < FAR)) dismiss(g, key); continue; }
+    if (d > NEAR || kept(g, key).length || !within(g.sim.state.hour, JOBS.corner)) continue;
     g.crowd.name(outside(g, c.lot, 3.4, 0, key), c.boss, c.taste === 'fists' ? 'bat' : 'blade', false); outside(g, c.lot, 4.6, 0, key, 2.1).yaw += 1.2;
   }
 }

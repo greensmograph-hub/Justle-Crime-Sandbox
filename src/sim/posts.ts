@@ -2,6 +2,7 @@ import { away } from './crew';
 import { unitOf } from '../world/interior';
 import { ASSIGN, FURN, type FurnKind } from './data';
 import type { Feature } from './features';
+import { shiftOf, working } from './schedule';
 import type { Biz, Furn, Person, Sim } from './sim';
 
 /**
@@ -41,10 +42,13 @@ export function toggleStation(sim: Sim, p: Person, id: number) {
   if (at.length) sim.state.x.posts.jobs[p.id] = { post: p.post, at }; else delete sim.state.x.posts.jobs[p.id];
 }
 /** An operator posted here who has a planter to look after waters it. */
-export const waters = (sim: Sim, f: Furn) => sim.state.people.some(p => p.crew === 'operator' && !away(sim, p) && looksAfter(sim, p, f));
+export const waters = (sim: Sim, f: Furn) => sim.state.people.some(p => p.crew === 'operator' && working(sim, p) && looksAfter(sim, p, f));
 
-/** Crew on duty at a place. Anybody off duty is somewhere else. */
-export const onDuty = (sim: Sim, lot: number) => sim.state.people.filter(p => p.crew && p.crew !== 'idle' && p.post === lot && !away(sim, p));
+/** Crew on duty at a place, by day or by night, whichever half has more of them. Anybody off duty is somewhere else. */
+export function onDuty(sim: Sim, lot: number) {
+  const all = sim.state.people.filter(p => p.crew && p.crew !== 'idle' && p.post === lot && !away(sim, p)), [day, night] = (['night', 'day'] as const).map(not => all.filter(p => shiftOf(sim, p) !== not));
+  return night.length > day.length ? night : day;
+}
 /** How many can work at a place before the comings and goings stand out. A busy gambling room hides a couple more. */
 export function roomForCrew(sim: Sim, b: Biz): number {
   const unit = unitOf(sim.city, b.lot), kind = sim.kind(b);

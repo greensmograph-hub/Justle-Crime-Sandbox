@@ -12,6 +12,7 @@ import { street } from './street';
 import { persona } from './persona';
 import { missions } from './missions';
 import { crew } from './crew';
+import { schedule } from './schedule';
 import { fronts } from './fronts';
 import { rivals } from './rivals';
 import { nemesis } from './nemesis';
@@ -78,7 +79,7 @@ export interface Feature<T extends object> {
 export const FEATURES = {
   needs, arms, heist, feds, craft, street, gambling, persona,
   missions,
-  crew,
+  crew, schedule,
   fronts,
   rivals, nemesis,
   clubs,

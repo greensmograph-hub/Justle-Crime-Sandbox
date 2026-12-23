@@ -2,6 +2,17 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.37.0
+
+- Your crew work shifts now. Each worker's card has Days (8 AM to 8 PM), Nights (8 PM to 8 AM) and Around the clock. Half a day costs about 60% of the pay and takes up half a place on your payroll, so two people can split a day at one place.
+- New people start on days. Crew in a game you already have stay around the clock until you change them.
+- Workers walk in when their shift starts, have a smoke outside or go for something to eat halfway through, and walk home at the end.
+- Night work draws less heat, but runners can only sell to shops that are open. A place with nobody there at night is easier to break into, and anybody on shift helps when it is raided. Guards only guard during their shift. Managers work nights, when tables and clubs are open.
+- A driver whose shift ends finishes the round, then rests until the next shift.
+- The rest of the city keeps hours too. Shopkeepers and gang lookouts walk home at closing time instead of vanishing, offices empty in the evening, homes empty by day, and streets and roads get quieter through the night. Muggers prefer the dark.
+- Your phone says when the people you know are usually out.
+- Test tour: new check "Shifts for crew".
+
 ## 0.36.0
 
 - Tracers now start at the tip of the gun in your hands, and at the gun of whoever is shooting at you.

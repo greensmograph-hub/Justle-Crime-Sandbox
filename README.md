@@ -221,6 +221,17 @@ Who works on what and how many a place can hide are in `src/sim/crew.ts` (number
 - The simulation does the earning. An operator only runs the machines `looksAfter` gives them; with nothing chosen that is all of them.
 - To walk anybody somewhere, through doors, in and out of buildings and up stairs, call `crowd.travel(actor, spot, speed, dt)` every frame until it answers true. They have to be in `stand` mode.
 
+## Schedules
+
+Everybody's hours are in one file, `src/sim/schedule.ts`: `HOURS` for each kind of business, `JOBS` for everybody else with a job (office staff, sergeants, candidates, the council clerk, gang bosses and members, corner crews) and `SHIFTS` for crew. Use `within(hour, hours)` to ask whether it is time, since hours may run past midnight.
+
+- **Crew** work days, nights or around the clock. Only this is saved, in `x.schedule.crew`. Somebody who isn't listed works around the clock, which is what older saves get. Anything that puts a person on the payroll calls `startsOnDays`.
+- `working(sim, p)` is on their shift, free and on their feet; `away` in `crew.ts` still means hurt, jailed or busy. `crewUsed` counts half a place for half a day, and `crewFull` says whether there is room for one more half.
+- Pay for half a day is `SCHEDULE.pay` of a whole one. Heat from crew is lower between 8 PM and 6 AM (`SCHEDULE.dark`). Break-ins look at who works nights (`nightWatch`), and raids at who is there right now (`handsAt`).
+- **Drivers** out on a round finish it and then rest at the first stop until their shift (`onward` in `routes.ts`).
+- **Everybody else** is worked out from who they are and the hour: `outHours` for people in the street, `inRoom` for people in offices, homes and other rooms, `bustle` for how full streets and roads are.
+- In the street, `src/game/schedule.ts` walks people in and out: `comeIn` and `goHome`. Whoever the player can't see is simply put in place or taken away. Officers on patrol are out at all hours; only the sergeants go home.
+
 ## Gambling houses
 
 After City of Gangsters: the player owns the tables and the bank, never the luck. Rules in `src/sim/gambling.ts`, numbers in `data.ts` (`GAMES`, `TRAITS`, `KNACKS`, `GAMBLING`, `ASKS`), the room in `src/game/gambling.ts`, screens in `src/ui/gambling.ts`, table models in `src/render/gaming.ts`. Checked by `test/gambling.test.ts`.

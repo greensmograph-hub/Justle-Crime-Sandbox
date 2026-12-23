@@ -1,4 +1,5 @@
 import { quiet } from './upgrades';
+import { crewFull, startsOnDays } from './schedule';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
 import { ASKS, BAR, BIZ, CHOP_PAY, CLUB, DICE, FURN, GAMBLING, GAMES, HOUSE_LEVELS, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
@@ -343,7 +344,7 @@ export function asksFor(sim: Sim, r: Gambler): Ask[] {
   const g = goodsFor(r, r.debt); add('goods', `Get me ${g.n} ${ITEMS[g.item].name.toLowerCase()}`, `worth ${cash(g.n * ITEMS[g.item].price)}`);
   if (free && !shop.protect && sim.control(sim.lot(shop).corner) === 0) add('protect', 'Pay me protection from now on');
   add('car', 'Hand over your car', deep > 0 ? 'something quick' : 'nothing special');
-  if (deep >= ASKS.crew.tier && p.job === 'street' && sim.crew().length < sim.crewCap()) add('crew', 'Come and work for me', 'joins your crew');
+  if (deep >= ASKS.crew.tier && p.job === 'street' && !crewFull(sim)) add('crew', 'Come and work for me', 'joins your crew');
   if (deep >= ASKS.front.tier && free) add('front', `Make ${sim.lotName(p.lot)} my front`);
   if (deep >= ASKS.shop.tier && free) add('shop', `Sign ${sim.lotName(p.lot)} over to me`, `worth ${cash(sim.buyValue(shop))}`);
   return out;
@@ -385,7 +386,7 @@ function comeThrough(sim: Sim, rng: Rng, r: Gambler) {
   const q = r.promise!, s = sim.state, p = s.people[r.who], shop = p.job === 'owner' ? sim.bizAt(p.lot) : undefined; if (!rng.chance(q.chance)) return skip(sim, r);
   const free = !!shop && shop.faction === -1 && shop.status === 'free', name = sim.name(p), at = sim.lotName(r.den); let text = '', kind = q.ask;
   // Things may have changed since they promised. Cash always settles it.
-  if ((['front', 'shop', 'protect'].includes(kind) && !free) || (kind === 'crew' && (p.crew || sim.crew().length >= sim.crewCap()))) kind = 'cash';
+  if ((['front', 'shop', 'protect'].includes(kind) && !free) || (kind === 'crew' && (p.crew || crewFull(sim)))) kind = 'cash';
   const who = kind === 'intro' ? vouch(sim, p) : undefined; if (kind === 'intro' && !who) kind = 'cash';
   if (kind === 'cash') { const n = Math.round(q.debt * rng.range(0.6, 0.9)); s.dirty += n; text = `paid you ${cash(n)}`; }
   else if (kind === 'intro') { sim.feel(who!, 14, `${p.first} vouched for you`, false); text = `put in a word with ${sim.name(who!)}`; }
@@ -395,7 +396,7 @@ function comeThrough(sim: Sim, rng: Rng, r: Gambler) {
     text = `left ${g.n} ${ITEMS[g.item].name.toLowerCase()} outside ${at}`;
   } else if (kind === 'protect') { shop!.protect = true; text = 'pays you protection now'; }
   else if (kind === 'car') { s.x.gambling.cars.push({ lot: r.den, kind: depth(q.debt) }); text = `left their car outside ${at}. It's yours, worth at least ${cash(CHOP_PAY[0])} to a garage`; }
-  else if (kind === 'crew') { p.crew = 'idle'; p.post = sim.city.home; p.rel = Math.max(p.rel, 5); text = 'works for you now'; }
+  else if (kind === 'crew') { p.crew = 'idle'; p.post = sim.city.home; startsOnDays(sim, p); p.rel = Math.max(p.rel, 5); text = 'works for you now'; }
   else { sim.signOver(shop!, kind === 'front' ? 'front' : 'owned'); text = kind === 'front' ? `lets you use ${sim.lotName(p.lot)} as a front` : `signed ${sim.lotName(p.lot)} over to you`; }
   sim.bump('debts'); r.promise = null; r.stuck = -1; r.leaned = false; r.debt = 0;
   sim.say(`${name} ${text}. You're even.`, 'good');

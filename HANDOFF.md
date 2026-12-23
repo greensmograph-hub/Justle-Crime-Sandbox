@@ -21,44 +21,15 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
+Three jobs left of four, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
 Delivery drivers are fixed in 0.35.1: while `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave them out, and `src/game/drivers.ts` walks them between the van and each stop. Keep that when you add shifts, and do not draw somebody on a round at their post.
 
 Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
 
-### 1. One schedule system for everybody
+### 1. One schedule system for everybody (done in 0.37.0)
 
-**The owner asked for** one standard system of schedules that every person in the city uses: crew, shopkeepers, office staff, gang members, guards, police and passers-by. It started with their question whether workers have schedules, because assigned crew work endlessly.
-
-The crew part, which the Claude project proposed and the owner took up:
-
-- Each worker is set to days, nights or around the clock. Two people can split a day, so a big operation needs more crew.
-- They arrive, work, take a smoke or meal break, then walk out and go home when the shift ends.
-- Nights meet fewer witnesses but have fewer open shops to sell to. A place with nobody on shift is easier to rob.
-- New hires start on days. Crew in a saved game stay around the clock until the player changes them, so income does not suddenly drop.
-
-Constraints **(suggested)**:
-
-- Only people with names or jobs need anything stored. A passer-by's day can be worked out from the seed and the hour, so saves and frame rate do not suffer.
-- People out of sight are simulated cheaply. Nobody appears or vanishes in view (`unseen` in `src/game/posts.ts` already does this for crew).
-- Every place that needs staff still works when somebody goes home.
-- It stays right when time jumps, as after sleep or jail (`Sim.advance`).
-- The balance tests cover what crew on shifts earn (`test/balance.test.ts`, routes in `test/players.ts`).
-
-What keeps hours today, to bring into the one system:
-
-| Who or what | Today | Where |
-| --- | --- | --- |
-| Crew | Work every hour for a daily wage. Machines run by themselves | `hourly`, `runRoute`, `tend`, `wage` in `src/sim/sim.ts` |
-| Shops | Open and shut by kind, and the shopkeeper is there while open | `HOURS`, `openAt` in `src/sim/burglary.ts`; `isClosed` in `src/sim/sim.ts` |
-| Office firms | Doors open 9 to 5. The hour does not move the people inside | `officeHours` in `src/game/locks.ts`, `src/world/tenants.ts`, `src/interiors/build.ts` |
-| Gang members | At their shop by day, in the safehouse otherwise | `whereIs` in `src/sim/rivals.ts` |
-| Police sergeants | On their corner from 7 AM to 11 PM | `src/sim/precinct.ts`, `src/game/politics.ts` |
-| Passers-by | Fewer at night | `populate` in `src/game/actors.ts` |
-| Traffic and muggers | No hours | `src/game/traffic.ts`, `src/sim/mugger.ts` |
-
-People are only drawn near the player (`populate`, and the floors in `src/game/interiors.ts`). Everybody else is numbers in the simulation. A feature can already take over a crew member's hour with the `shift` hook (`onShift` in `src/sim/features.ts`); that name is about hospital, jail and driving, not work shifts.
+See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`. Constraints that still apply to the jobs below: store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.
 
 ### 2. Needs for everybody
 
@@ -119,7 +90,8 @@ Things that are easy to trip over:
 - There are two "crew" modules. `crew.ts` (state in `x.crew`) is who crew are: levels, health, jail, captains. `posts.ts` (state in `x.posts`) is the jobs they are given. In the street, `posts.ts` draws operators, runners and managers walking their rounds, and `crew.ts` seats only the others.
 - `data.ts` calls the job assignment numbers `ASSIGN`.
 - Brick's kneader and kiln carry the fire risk, Sparkle's trap and dome the defects risk.
-- Crew keep trading outside a shop's opening hours. `sim.offline` means closed by damage, `isClosed` also means after hours.
+- Runners only sell to shops that are open. `sim.offline` means closed by damage, `isClosed` also means after hours.
+- The `shift` hook is about hospital, jail and driving. Work shifts are `onClock` and `working` in `schedule.ts`.
 
 ## Production chains
 
