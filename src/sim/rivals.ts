@@ -9,7 +9,8 @@ import { WEAPONS, type WeaponId } from './arms';
 import { GANGS, ITEMS, NEMESIS, RIVALS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
-import { buried, crowned, heir, livesOn, working } from './nemesis';
+import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
+import { chill } from './chain';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
 import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
@@ -75,7 +76,8 @@ export const atPeace = (sim: Sim, g: Gang) => !!(dealWith(sim, g, 'peace') ?? de
 export function whereIs(sim: Sim, o: Outfit, m: Member): number | 'lair' | 'talk' | 'cell' {
   const now = sim.now(), t = of(sim).talk, h = sim.state.hour; if (m.cell > now) return 'cell';
   if (t?.gang === o.gang && m.boss && now >= t.at) return 'talk';
-  const b = m.post >= 0 && within(h, m.boss ? JOBS.boss : JOBS.gang) ? sim.bizAt(m.post) : undefined;
+  // The boss keeps off the street. Anybody who wants to see them goes through their people, see chain.ts.
+  const b = !m.boss && m.post >= 0 && within(h, JOBS.gang) ? sim.bizAt(m.post) : undefined;
   return b?.faction === o.gang && !sim.offline(b) ? m.post : 'lair';
 }
 export const atHome = (sim: Sim, o: Outfit) => o.members.filter(m => whereIs(sim, o, m) === 'lair');
@@ -114,8 +116,10 @@ function hideout(sim: Sim, rng: Rng, near: number, wide: boolean): number {
 }
 /** Everybody gets a shop to stand at. One of them minds the safehouse, unless there are too few. */
 export function posts(sim: Sim, o: Outfit) {
-  const shops = shopsOf(sim, o.gang).filter(b => b.status !== 'shut').sort((a, b) => Number(['bar', 'diner'].includes(sim.kind(b))) - Number(['bar', 'diner'].includes(sim.kind(a))) || a.lot - b.lot), rest = o.members.filter(m => !m.boss), boss = bossOf(o);
-  if (boss) boss.post = shops[0]?.lot ?? -1;
+  const shops = shopsOf(sim, o.gang).filter(b => b.status !== 'shut').sort((a, b) => Number(['bar', 'diner'].includes(sim.kind(b))) - Number(['bar', 'diner'].includes(sim.kind(a))) || a.lot - b.lot), boss = bossOf(o);
+  // Whoever matters least stays in, so the people with a job can be found.
+  const weight = (m: Member) => { const j = fileOf(sim, m.who)?.job; return j === 'right' ? 2 : j ? 1 : 0; }, rest = o.members.filter(m => !m.boss).sort((a, b) => weight(a) - weight(b));
+  if (boss) boss.post = -1;
   rest.forEach((m, i) => { m.post = shops.length && (i || rest.length < 3) ? shops[(i + (shops.length > 1 ? 1 : 0)) % shops.length].lot : -1; });
 }
 function settle(sim: Sim, rng: Rng, g: Gang) {
@@ -161,7 +165,7 @@ export function breakDeals(sim: Sim, g: Gang, why: string, kinds: Deal[] = ['tur
 }
 /** The player laid hands on one of them. */
 export function crossed(sim: Sim, g: Gang, n: number) {
-  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n);
+  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n); chill(sim, g);
   if (r.talk?.gang === g && sim.now() >= r.talk.at) { r.talk = null; o.treaties = []; r.word = Math.max(0, r.word - RIVALS.broke); startWar(sim, g, `You drew blood at a sit-down. ${the(sim, g)} want you dead, and nobody trusts your word`); }
   else breakDeals(sim, g, 'you attacked their people', ['peace', 'pact']);
 }
@@ -197,7 +201,7 @@ function claimed(sim: Sim, b: Biz, from: Faction | -1) {
 export const wouldBreak = (sim: Sim, b: Biz) => of(sim).outfits.filter(o => (b.faction === o.gang && o.treaties.some(t => t.until > sim.now())) || (b.faction !== o.gang && dealWith(sim, o.gang, 'turf') && borders(sim, sim.lot(b).corner, o.gang))).map(o => o.gang);
 
 // ---------- sit-downs ----------
-/** Ask any of their people for a sit-down with the boss, at a table somewhere neutral. */
+/** Sets a sit-down with the boss, at a table somewhere neutral. Getting the boss to agree to one is in chain.ts. */
 export function askTalk(sim: Sim, g: Gang): Result {
   const r = of(sim), o = outfitOf(sim, g), boss = bossOf(o), now = sim.now();
   if (r.talk) return no(`You already have a sit-down with ${low(sim, r.talk.gang)}.`);
@@ -357,7 +361,7 @@ function mood(sim: Sim, o: Outfit) {
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
-  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Tell any of their people you heard`, 'good'); }
+  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
   const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;

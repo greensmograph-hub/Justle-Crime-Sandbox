@@ -6,12 +6,14 @@ import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
 import { standAt } from '../game/politics';
-import { FURN, type FurnKind } from '../sim/data';
+import { FURN, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
 import { landingOf } from '../world/landings';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
+import { CHAIN, chain, sendWord, tieOf } from '../sim/chain';
+import { seeGang } from '../sim/unlocks';
 import { dig, filesOf, learn as findOut, isBoss } from '../sim/nemesis';
 import { die, memberBy, shopsOf } from '../sim/rivals';
 import { hotelsOf } from '../world/hotels';
@@ -126,9 +128,13 @@ export function ledge(g: Game): boolean {
   const best = found.sort((a, b) => a.far - b.far)[0]; if (!best) return false;
   stand(g, { x: best.x, y: CURB, z: best.z }); face(g, { x: best.tx, z: best.tz }); return true;
 }
+/** The boss of this gang has asked to see the player. */
+const called = (s: Sim, g: Gang) => Object.assign(tieOf(s, g), { face: 50, step: 'called', at: s.now() + 48 });
+/** Outside a gang's shop where somebody who matters stands. */
+const theirShop = (more: (s: Sim) => void): Jump => { let lot = -1; return { sim: s => { cash(s, 8000); s.state.hour = 13; s.state.hostility[1] = 10; seeGang(s, 1, false); more(s); const who = tieOf(s, 1).who; lot = shopsOf(s, 1).find(b => b.lot < 1000 && filesOf(s, 1).some(f => memberBy(s, f.who)!.m.post === b.lot && (who < 0 || f.who === who)))!.lot; }, place: g => { const l = g.city.lots[lot]; stand(g, front(l, 6)); face(g, front(l, 0)); } }; };
 /** A boss waiting at a table, with the player a few steps from the way in. */
 const sitdown = (ok: (m: Meet) => boolean): Jump => ({
-  sim: s => { const p = lotPoint(home(s), 0), m = venues(s).filter(ok).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; cash(s, 8000); s.state.hour = 15; s.state.x.rivals.talk = { gang: 1, ...m, at: s.now(), until: s.now() + 7, theirs: null, told: true, met: false }; },
+  sim: s => { const p = lotPoint(home(s), 0), m = venues(s).filter(ok).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; cash(s, 8000); s.state.hour = 15; s.state.x.rivals.talk = { gang: 1, ...m, at: s.now(), until: s.now() + 7, theirs: null, told: true, met: false }; seeGang(s, 2, false); called(s, 2); },
   place: g => {
     const m = g.sim.state.x.rivals.talk!;
     if (m.place < 0) { const q = { x: m.x + 7, y: CURB, z: m.z }; g.walls.resolve(q, 0.4, CURB); stand(g, q); face(g, m); return; }
@@ -176,10 +182,10 @@ const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void, by: Furn
   };
 };
 /** A gang's shop with two of theirs outside. */
-const lookouts = (weapon = 1): Jump => {
+const lookouts = (weapon = 1, seen = 0): Jump => {
   let lot = -1;
   return {
-    sim: s => { const b = shops(s, b => b.status === 'gang')[0]; lot = b.lot; openUp(s, b); s.state.weapons = { bat: true, pistol: true, ammo: 48 }; cash(s, 1500); },
+    sim: s => { const b = shops(s, b => b.status === 'gang')[0]; lot = b.lot; openUp(s, b); s.state.weapons = { bat: true, pistol: true, ammo: 48 }; cash(s, 1500); tieOf(s, b.faction as Gang).face = seen; },
     place: g => {
       const b = g.sim.bizAt(lot)!, l = g.sim.lot(b); stand(g, front(l, 1.3, 9)); g.weapon = weapon;
       for (const along of [-2.6, 2.6]) { const q = front(l, 1.3, along), a = g.crowd.goon(q.x, q.z, b.faction as 1 | 2, lot); a.home = lot; face(g, q); a.yaw = g.player.yaw + Math.PI; }
@@ -279,15 +285,17 @@ export const CHECKS: Check[] = [
       go: staffed(['still', 'shelf'], ['operator'], s => { const p = s.crew()[0]; season(s, p); promote(s, p, 'foreman'); s.state.dirty = 30000; }) },
   ]),
   ...group('New 2: gangs and weapons', [
-    { id: 'gh-gangs', title: 'Four rival gangs', todo: 'Open the phone (Tab): look at the Rivals tab and the map (M). Ask a gang for a sit-down, go to it, and try making a deal.', expect: 'There are four gangs, each with a boss and their own places. A sit-down is set at a table in a back room or a warehouse, or on a bench in a park or a square, never on the pavement, and a deal shows what it costs and how long it lasts.', go: flush(8000) },
+    { id: 'gh-gangs', title: 'Four rival gangs', todo: 'Open the phone (Tab): look at the Rivals tab and the map (M). One of their bosses wants to see you: agree to meet, go to it, and try making a deal.', expect: 'There are four gangs, each with a boss and their own places. A sit-down is set at a table in a back room or a warehouse, or on a bench in a park or a square, never on the pavement, and a deal shows what it costs and how long it lasts.', go: flush(8000, s => { seeGang(s, 1, false); called(s, 1); }) },
     { id: 'gh-sitdown-room', title: 'A sit-down in a back room', todo: 'You are in the hall, outside the back room or warehouse where a boss is waiting. Open the door, press E at the empty chair and make a deal. Then close the panel.', expect: 'The door is open for you. The boss sits at a table with chairs and somebody stands guard. You sit down across from them to talk, and get up again afterwards.', go: sitdown(m => m.place >= 0) },
     { id: 'sitdown-trade', title: 'Trading at a sit-down', todo: 'A boss is waiting in the room ahead of you. You have cash and some goods. Sit down with them and look at what they want. Change both sides: add a deal, goods, cash or a cut of your takings, and watch the bar. Try one offer that is too low, then a fair one.', expect: 'The boss opens with a price in more than cash. The bar shows how your side compares with what they want. A poor offer is turned down and costs a chance, and a fair one is done on the spot. The Rivals page lists what you agreed, with any daily cut.', go: (j => ({ ...j, sim: (s: Sim) => { j.sim!(s); Object.assign(s.state.bag, { weed: 20, hooch: 12 }); s.state.hostility[1] = 30; } }))(sitdown(m => m.place >= 0)) },
-    { id: 'gh-sitdown-park', title: 'A sit-down in the open', todo: 'The boss is on a park bench this time. Walk over, sit down next to them and talk. Then ask another gang for a sit-down from the Rivals tab or their people, and see where it is.', expect: 'There is no table outdoors. The bench stands in a park or square, well away from the road and from any door. The next place is picked at random.', go: sitdown(m => m.place < 0) },
+    { id: 'gh-sitdown-park', title: 'A sit-down in the open', todo: 'The boss is on a park bench this time. Walk over, sit down next to them and talk. Then agree to meet the other boss who wants to see you, from the Rivals tab, and see where it is.', expect: 'There is no table outdoors. The bench stands in a park or square, well away from the road and from any door. The next place is picked at random.', go: sitdown(m => m.place < 0) },
     { id: 'gh-murder-board', title: 'The murder board', todo: 'Press E at the corkboard in front of you. Click photos and gang names, and choose "Go after them" for somebody. Then press X to box the board up, and put it down again in another spot.', expect: 'Each gang has its own board, with the boss on top and string down to the rest. Some people have a name, a job and habits written down, others are a blurred photo. People you know nothing about are not shown. The photos on the board in the room match.',
       go: { sim: s => { cash(s, 3000); for (const g of [1, 2, 3] as const) dig(s, g, [0, 16, 9, 4][g]); const f = filesOf(s, 1).find(q => !isBoss(s, q))!; findOut(s, f, 'name'); f.scars = 1; f.alias = 'Stitches'; f.grudge = 80; f.past = ['Day 1: Back on the street, looking for you']; const dead = filesOf(s, 2).find(q => !isBoss(s, q))!, d = memberBy(s, dead.who)!; die(s, d.o, d.m, true); s.state.x.rivals.outfits[1].war = 0; furnish(s, s.city.home, 'corkboard'); },
         place: g => { const f = g.sim.state.furn.find(q => q.kind === 'corkboard')!, q = g.furnPoint(f); stand(g, q); standBy(g, { ...q, y: q.y + 1.2 }, t => t.label.startsWith('Look at the murder'), q.y); } } },
     { id: 'gh-new-face', title: 'Getting to know a gang', todo: 'Stand here a moment and look at the people outside this shop. Talk to one of them and ask what it would take to talk about the others. Then open the Rivals tab (Tab).', expect: 'A message says you have seen a new face. Talking to somebody tells you their name. Somebody who can be bought tells you about others for money, and the rest turn you down.',
-      go: (() => { let lot = -1; return { sim: (s: Sim) => { cash(s, 8000); s.state.hour = 13; lot = shopsOf(s, 1).find(b => b.lot < 1000 && filesOf(s, 1).some(f => memberBy(s, f.who)!.m.post === b.lot))!.lot; }, place: (g: Game) => { const l = g.city.lots[lot]; stand(g, front(l, 5)); face(g, front(l, 0)); } }; })() },
+      go: theirShop(s => { tieOf(s, 1).face = 30; }) },
+    { id: 'gang-strangers', title: 'Gang members who don\'t trust you', todo: 'You are a stranger here. Stand by the door of this shop until the people outside lose patience. Then start this check again and talk to them: pass the time and buy a drink.', expect: 'One walks over and tells you to go, and in about half a minute they attack. Talking makes them easier with you, but they give no name, buy nothing in bulk and carry no message to the boss until they know you. The Rivals tab shows how they see you.', go: theirShop(() => {}) },
+    { id: 'gang-chain', title: 'The way up to a boss', todo: 'One of the people outside this shop agreed to hear you out. Pay them, or hand over the goods they want. Then follow the Rivals tab to the right hand, leave the deposit, and sleep at home until the boss gets in touch. Agree to meet, and go.', expect: 'Each step names the next person and where they stand. No boss stands outside a shop at any hour. The boss contacts you within a day, and you say yes from the Rivals tab or through their people. You get the deposit back when you sit down, and lose it if you stay away.', go: theirShop(s => { const t = tieOf(s, 1); t.face = 40; sendWord(s, 1); s.state.hour = 12; t.at = 0; chain.hour(s); s.state.hour = 13; }) },
     { id: 'gh-nemesis', title: 'An enemy who came back', todo: 'Somebody you once left for dead is coming for you, with a friend. Fight them with the pistol (3), then search whoever goes down.', expect: 'They call out to you by what happened last time. If one of them is still breathing you can make sure they stay down. If they beat you, the message says who did it, and they are tougher next time.',
       go: { sim: s => { cash(s, 500); giveWeapon(s, 'pistol', 60); const f = filesOf(s, 2).find(q => !isBoss(s, q))!; findOut(s, f, 'name'); f.scars = 1; f.alias = 'Lazarus'; f.level = 3; s.state.x.nemesis.due = f.who; s.state.hour = 14; }, place: g => { const l = home(g.sim); stand(g, front(l, 2)); face(g, front(l, 12)); } } },
     { id: 'gh-rankings', title: 'City rankings', todo: 'Open the phone (Tab) and the Rivals tab. Look at City rankings at the top, and click Money, Sales, Corners and People. Close the phone, sell something, and look at Sales again.', expect: 'You are listed with every gang, best first, each in its own color with a number. Your own sales go up at once. Gang figures are rough.', go: flush(12000) },
@@ -498,7 +506,7 @@ export const CHECKS: Check[] = [
       go: { sim: s => { cash(s, 9000); s.state.people.filter(q => q.job === 'street').slice(-6).forEach(p => s.assign(p, 'guard', s.city.home)); Object.assign(s.state.x.feds, { file: 20, known: true }); }, place: atHome } },
     { id: 'turf', title: 'Taking corners', todo: 'Drop both guards, go in and talk to the clerk, then "You work for me now". Wait a day (sleep at home) and check the map.', expect: 'The shop becomes your front, the gang gets angrier, and your corner count goes up over the next day.', go: lookouts(0) },
     { id: 'guard-threats', title: 'Guards who see a threat', todo: 'Walk up to the guarded shop with empty hands, then press 2 to take out the bat. Try it again at another guarded shop: walk in armed, or threaten the clerk.', expect: 'Empty-handed you are left alone. A weapon close by or inside the shop, a threat that upsets the clerk, or violence in front of them brings the guards after you.', go: lookouts(0) },
-    { id: 'loiter', title: 'Hanging about a guarded shop', todo: 'Put no weapon in your hands and stand around by the door for half a minute. Then walk away down the street.', expect: 'One guard walks over after about 18 seconds and tells you to move, then shoves you if you stay. Leave and come back and they react sooner each time; keep it up and they attack.', go: lookouts(0) },
+    { id: 'loiter', title: 'Hanging about a guarded shop', todo: 'This gang has seen you around. Put no weapon in your hands and stand around by the door for half a minute. Then walk away down the street.', expect: 'One guard walks over after about 18 seconds and tells you to move, then shoves you if you stay. Leave and come back and they react sooner each time; keep it up and they attack.', go: lookouts(0, CHAIN.known) },
     { id: 'raid', title: 'Rival gang raid', todo: 'A gang is coming for your shop, marked on screen. Stay near it, watch the street for their car and beat them.', expect: 'They drive up along the streets, stop by the shop and get out. Beat them all, or all but one who runs back and drives off, and the raid is beaten back. Walking far away leaves the shop smashed up and they drive off.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')); lot = b.lot; furnish(s, lot, 'camera'); s.state.weapons = { bat: true, pistol: true, ammo: 48 }; s.callRaid(1, b); s.state.raid!.eta = 1.4; }, place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, 1.6, 8)); face(g, lotPoint(l, 0)); g.weapon = 1; } }; })() },
     { id: 'gambling', title: 'Running a gambling house', todo: 'Press E at the card table. Put money in the bank, leave the doors open, and wait for 6 PM. Try lending, taking money out and watching the tables.', expect: 'People turn up and sit down, the bank goes up and down, and the Tables page on the phone shows the house.', go: house(false) },

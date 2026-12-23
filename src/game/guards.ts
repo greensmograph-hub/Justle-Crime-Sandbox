@@ -3,6 +3,9 @@
  * anyone who hangs about too long.
  */
 import { dist2 } from '../core/rng';
+import { CHAIN, stranger, tieOf } from '../sim/chain';
+import type { Gang } from '../sim/data';
+import { atPeace } from '../sim/rivals';
 import { lotOf, lotPoint } from '../world/city';
 import { arm, type Actor } from './actors';
 import type { Play } from './features';
@@ -15,6 +18,7 @@ export const GUARD = {
   /** Hanging about within this many metres of the door: seconds before one walks over, and before they push. */ loiter: 7, ask: 18, push: 32, again: 10,
   /** Heat builds a second for each second hanging about and cools this fast once away. Each point brings the warning and
    * the shove this much sooner, never under the least, and at the limit they go for the player. */ cool: 0.25, sooner: 0.35, soonest: 4, apart: 5, boil: 70,
+  /** How much faster it builds for somebody the gang doesn't know. */ stranger: 2.2,
 };
 interface Watch { armed: number; waited: number; asked: boolean; /** Seconds since the last shove. */ since: number; trust: number; walker: Actor | null; heat: number }
 const watches = new WeakMap<Game, Map<number, Watch>>();
@@ -47,9 +51,10 @@ function step(g: Game, dt: number) {
     if (rel <= w.trust - GUARD.upset && (inside || near(14))) { w.trust = rel; alarm(g, lot, `${owner.first} calls the lookouts on you`); continue; }
     w.trust = Math.max(w.trust, rel);
     // Hanging about.
-    const by = !g.driving && (inside || (Math.abs(p.y - men[0].post!.y) < 1.6 && dist2(door.x, door.z, p.x, p.z) < GUARD.loiter ** 2));
+    // Somebody the gang trusts can stand around as long as they like. See src/sim/chain.ts.
+    const gang = b.faction as Gang, by = !g.driving && tieOf(g.sim, gang).face < CHAIN.trusted && !atPeace(g.sim, gang) && (inside || (Math.abs(p.y - men[0].post!.y) < 1.6 && dist2(door.x, door.z, p.x, p.z) < GUARD.loiter ** 2));
     // The more they have seen of the player, the less patience they have. It is never shown.
-    w.heat = by ? w.heat + dt : Math.max(0, w.heat - dt * GUARD.cool);
+    w.heat = by ? w.heat + dt * (stranger(g.sim, gang) ? GUARD.stranger : 1) : Math.max(0, w.heat - dt * GUARD.cool);
     if (by && w.heat >= GUARD.boil) { w.heat = GUARD.boil * 0.7; w.waited = 0; w.asked = false; w.walker = null; alarm(g, lot, 'The lookouts have had enough of you'); continue; }
     const ask = Math.max(GUARD.soonest, GUARD.ask - w.heat * GUARD.sooner), push = ask + Math.max(GUARD.apart, GUARD.push - GUARD.ask - w.heat * GUARD.sooner);
     w.since += dt;

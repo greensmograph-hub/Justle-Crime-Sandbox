@@ -93,7 +93,7 @@ function arrive(g: Game, s: Live, talk: Talk) {
   if (!t.outdoors) for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
   const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
   const lead = g.crowd.name(put(...seats(t).boss, t.outdoors ? BENCH.seat : TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
-  const [along, out] = POSTS[t.post]; put(along, out, 0).arms = 'pistol';
+  const [along, out] = POSTS[t.post]; Object.assign(put(along, out, 0), { arms: 'pistol', title: `${boss ? g.sim.state.people[boss.who].first : 'the boss'}'s guard` });
 }
 /** Takes the chair across from the boss, or the other end of the bench. Getting up again happens once the talking stops. */
 function sit(g: Game, boss: Actor) {

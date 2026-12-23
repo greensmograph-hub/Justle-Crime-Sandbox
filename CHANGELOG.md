@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.40.0
+
+- Bosses no longer stand outside shops. They stay in their safehouse, and the only ways to see one are to find it or to be invited.
+- To get a sit-down you work your way up. Become a face their people know, have one of them pass a message, settle with a lieutenant, and leave a deposit with the right hand. Then the boss gets in touch, and you agree to meet from your phone. The Rivals page shows where you stand and who to see next.
+- You get the deposit back when you sit down. Don't answer or don't turn up, and it is gone. Once you have met a boss, one message is enough.
+- Gang members don't trust strangers. Hang around their shop and they come at you in about half a minute, while somebody they trust can stand there all day. They give no names and buy nothing in bulk until they know you.
+- Talk to them, buy drinks, or ask a shopkeeper nearby who owes you a favor to put in a word. Hurting one of them sets you back.
+- Saves from before this remember the gangs you have dealt with.
+- Test tour: new checks "Gang members who don't trust you" and "The way up to a boss".
+
 ## 0.39.0
 
 - A sit-down is a real trade now. Both sides put things on the table: deals, cash, goods, a front, where another gang sleeps, or a cut paid every day for ten days.
