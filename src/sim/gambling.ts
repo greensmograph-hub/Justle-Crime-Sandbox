@@ -114,7 +114,7 @@ export function around(city: City, lot: number) {
   return n;
 }
 /** Furniture that makes people want to stay. */
-const COMFORT: Partial<Record<FurnKind, number>> = { sofa: 0.08, lamp: 0.04, tv: 0.05, table: 0.02 };
+const COMFORT: Partial<Record<FurnKind, number>> = { sofa: 0.08, lamp: 0.04, tv: 0.05, table: 0.02, pooltable: 0.05, arcade: 0.04 };
 export function comfort(sim: Sim, lot: number) { const seen: Record<string, number> = {}; let n = 0; for (const f of sim.state.furn) if (f.lot === lot && COMFORT[f.kind] && (seen[f.kind] = (seen[f.kind] ?? 0) + 1) <= 2) n += COMFORT[f.kind]!; return Math.min(0.3, n); }
 /** How many people would like to play here in an hour. */
 export function pull(sim: Sim, lot: number) {
