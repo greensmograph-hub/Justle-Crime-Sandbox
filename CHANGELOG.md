@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
+
 ## 0.48.0
 
 - People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.
