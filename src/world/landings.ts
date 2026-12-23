@@ -9,7 +9,7 @@ export const DECK = 6.6, PLATFORM_Y = DECK + 0.95, PLATFORM_IN = 2.75, PLATFORM_
 /** The railway police's gun lockers, along the platform from the station's centre: where they start, how long and how deep they are. */
 export const LOCKERS = { q: -15.6, long: 3.2, deep: 0.55, tall: 1.95 };
 export interface Landing {
-  /** Where the person who runs it stands. */ contact: Place;
+  /** Where a driver stops to pick things up, and what the nearest room for the person who runs it is measured from. */ contact: Place;
   /** Where crates are set down, in order. */ slots: Place[];
   /** The ground it covers. Whatever is left here gets cleared away. */ zone: Strip; y: number;
 }

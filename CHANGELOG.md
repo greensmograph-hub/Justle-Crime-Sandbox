@@ -2,6 +2,15 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.43.0
+
+- The longshoremen's hall: the dock union has a hall near the pier. They sell nothing and buy only the best: imported whisky, top shelf, cigars and cured jars, by the full barrel, at 30% over street price. There is room for four barrels, and they finish one a day.
+- They deal with nobody they haven't been introduced to. A friend who owes you a favor can do it, or the dockmaster for free once you are in business together.
+- The smuggling contacts work indoors now. The dockmaster is in the hall and the station master has a freight office near the station. Both doors are always open, and the Smuggling page marks them on your map. Your standing with them carries over from older saves.
+- After you pay the station patrol, their 45 seconds start when you reach the platform. You have three minutes to get there.
+- New legacy goal: sell to the hall while you hold its corner.
+- Test tour: new check "The longshoremen's hall", and "Smuggling by rail and river" now starts in the freight office.
+
 ## 0.42.0
 
 - Corner crews are a cheap, risky way to get things done early on. They can go after somebody in a gang, rob a gang's shop, hold a corner in your name for five days, or find you a crate of something.

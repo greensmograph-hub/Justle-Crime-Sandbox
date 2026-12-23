@@ -28,7 +28,7 @@ export function spotsIn(g: Game, l: Lot, r: Rect, y: number, want: number) {
   return out;
 }
 /** Puts somebody the simulation knows on a floor. If they were walking about somewhere else, they stop doing that. */
-function stand(g: Game, p: Person, lot: number, n: number, place: number, role: string, q: { x: number; z: number }, y: number, yaw: number) {
+export function settle(g: Game, p: Person, lot: number, n: number, place: number, role: string, q: { x: number; z: number }, y: number, yaw: number) {
   g.crowd.list = g.crowd.list.filter(a => a.person !== p || a.kind === 'clerk'); const a = g.crowd.make('resident', q.x, q.z, p, lot);
   return Object.assign(a, { y, floor: y, nest: `${lot}:${n}`, role, yaw, rest: yaw, place });
 }
@@ -48,7 +48,7 @@ function partyStep(g: Game, s: Street) {
   if (!loaded(g, lot, n)) { s.people = []; return; } if (s.people.some(a => g.crowd.list.includes(a))) return;
   const [a, b] = shopSpan(l), room: Rect = shop ? { u0: a, u1: b, v0: shopFrom(l) + 0.6, v1: shopFrom(l) + shopDepth(l) - 2.4 } : mainRoom(g.city, on.place), y = placeY(g.city, on.place), who = [...(shop ? [] : [on.host]), ...on.guests].map(i => g.sim.state.people[i]).filter(q => !q.crew);
   const nest = `${lot}:${n}`, space = FULL - g.crowd.list.filter(o => o.nest === nest && !who.includes(o.person!)).length, spots = spotsIn(g, l, room, y, Math.min(who.length, space)), cx = spots.reduce((t, q) => t + q.x, 0) / spots.length, cz = spots.reduce((t, q) => t + q.z, 0) / spots.length;
-  s.people = spots.map((q, i) => stand(g, who[i], lot, n, on.place, who[i].id === on.host ? 'host' : 'guest', q, y, Math.atan2(-(cx - q.x), -(cz - q.z)) + (dist2(cx, cz, q.x, q.z) < 0.2 ? i : 0)));
+  s.people = spots.map((q, i) => settle(g, who[i], lot, n, on.place, who[i].id === on.host ? 'host' : 'guest', q, y, Math.atan2(-(cx - q.x), -(cz - q.z)) + (dist2(cx, cz, q.x, q.z) < 0.2 ? i : 0)));
 }
 /** The manager is in the lobby, at the desk if there is one. */
 function deskStep(g: Game, s: Street) {
@@ -57,7 +57,7 @@ function deskStep(g: Game, s: Street) {
     const p = g.sim.state.people[h.who], old = s.desks.get(h.lot); if (old && old.person === p && g.crowd.list.includes(old)) continue; if (old && !g.crowd.list.includes(old) && p === old.person) continue; // hurt or run off: back next time the lobby loads
     const l = g.city.lots[h.lot], y = placeY(g.city, h.lot), room = planOf(g.city, h.lot).levels.find(k => k.n === 0)!.rooms.find(r => r.kind === 'lobby')!, clerk = g.crowd.list.find(a => a.nest === `${h.lot}:0` && a.role === 'staff' && g.interiors.room(h.lot, a.x, a.y, a.z)?.room.kind === 'lobby');
     if (clerk) { g.crowd.list = g.crowd.list.filter(a => a.person !== p || a === clerk); clerk.person = p; clerk.look = p.look; clerk.role = 'manager'; s.desks.set(h.lot, clerk); continue; }
-    const q = spotsIn(g, l, room, y, 1)[0]; if (!q) continue; const o = lotPoint(l, 0); s.desks.set(h.lot, stand(g, p, h.lot, 0, -1, 'manager', q, y, Math.atan2(-(o.x - q.x), -(o.z - q.z))));
+    const q = spotsIn(g, l, room, y, 1)[0]; if (!q) continue; const o = lotPoint(l, 0); s.desks.set(h.lot, settle(g, p, h.lot, 0, -1, 'manager', q, y, Math.atan2(-(o.x - q.x), -(o.z - q.z))));
   }
 }
 /** The gang with the most against the player, out of those still around and not bound by a treaty. */
