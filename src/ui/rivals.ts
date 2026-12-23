@@ -5,6 +5,7 @@ import { allKnown, askAbout, boardName, buyNames, buyOut, fileOf, fullName, hear
 import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, inWords, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, tipWorth, verdict, canDeliver, deliver, goodsText, handover, most, owedTo, promisable, waits, weigh, yourShops, yourTips, type Stake } from '../sim/barter';
 import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
 import { venueName, wayIn } from '../sim/sitdown';
+import { OUTREACH, agree, canHear, feelerOf, found, lookInto, sendAhead, takeAlong, turnDown } from '../sim/outreach';
 import { CHAIN, accept, awaited, blocked, calling, deposit, drinks, faceWord, fee, greeted, passTime, payUp, progress, sendWord, stranger, tieOf, vouch, warm } from '../sim/chain';
 import { DEALS, TEMPERS, askLair, borders, bossOf, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, outfitOf, permit, person, sendOff, shopsOf, terms, low, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
@@ -43,6 +44,17 @@ const answer = (g: Game, gang: Gang): Action => {
   const o = outfitOf(g.sim, gang), boss = bossOf(o), t = tieOf(g.sim, gang), left = Math.ceil((o.wants?.until ?? t.at) - g.sim.now());
   return { label: `Agree to meet ${boss ? g.sim.name(person(g.sim, boss)) : 'the boss'}`, main: true, note: `${o.wants ? against(g.sim, o.wants) : 'Somewhere neutral'} · they wait ${left} more ${left === 1 ? 'hour' : 'hours'} for an answer`, off: !!g.sim.state.x.rivals.talk, run: () => { const r = accept(g.sim, gang); if (r.ok) markTalk(g); return r; } };
 };
+/** A gang asking for the player through one of their own people, and what can be done before saying yes. */
+function feelerRows(g: Game, gang: Gang): Row[] {
+  const { sim } = g, f = feelerOf(sim, gang); if (!f) return [];
+  const p = sim.state.people[f.by], boss = bossOf(outfitOf(sim, gang)), left = Math.max(1, Math.ceil(f.until - sim.now()));
+  return [{ p: `${p.first} says ${boss ? sim.name(person(sim, boss)) : 'their boss'} wants to talk. They wait ${left} more ${left === 1 ? 'hour' : 'hours'}.` }, ...(f.known ? [{ p: `"${found(sim, f)}"` }] : []),
+    ...(f.known ? [] : [{ label: `Have ${p.first} find out more`, note: f.asking ? `Back in ${Math.max(1, Math.ceil(f.asking - sim.now()))}h` : `${OUTREACH.ask} hours · what they want, and whether it is safe`, off: !!f.asking || !canHear(sim, p), run: () => lookInto(sim, gang) }]),
+    { label: `Send ${money(OUTREACH.gift)} ahead`, note: f.gift ? 'Sent' : 'They come to the table less angry', off: f.gift || sim.state.dirty < OUTREACH.gift, run: () => sendAhead(sim, gang) },
+    { label: `Bring ${p.first} along`, on: f.backup, note: 'Somebody at your shoulder, in case', run: () => takeAlong(sim, gang) },
+    { label: 'Set the meeting', main: true, off: !!sim.state.x.rivals.talk, note: `Somewhere neutral, in 2 hours`, run: () => { const r = agree(sim, gang); if (r.ok) markTalk(g); return r; } },
+    { label: 'Turn them down', note: 'They will not like it', run: () => turnDown(sim, gang) }];
+}
 /** The way to the boss, as far as whoever the player is talking to can help. */
 function wayUp(g: Game, gang: Gang, p?: Person): Row[] {
   const { sim } = g, r = sim.state.x.rivals, t = r.talk, tie = tieOf(sim, gang), step = p ? awaited(sim, gang, p.id) : null;
@@ -151,7 +163,7 @@ function page(g: Game): Row[] {
       { meters: [{ label: 'Anger', n: sim.state.hostility[f], of: 100, value: `${Math.round(sim.state.hostility[f])}`, tone: sim.state.hostility[f] > 60 ? 'bad' : sim.state.hostility[f] > 35 ? 'goal' : 'cash' }] });
     if (temper) rows.push({ tip: `${temper.label}: ${temper.note[0].toLowerCase()}${temper.note.slice(1)}.` });
     const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ p: `Fighting ${foes.map(q => (knownGang(sim, q) ? low(sim, q) : 'a gang you have not met')).join(' and ')}.` });
-    rows.push(...dealRows(sim, o));
+    rows.push(...dealRows(sim, o), ...feelerRows(g, f));
     if (owedTo(sim, f)) rows.push({ label: 'Goods you owe them', main: true, note: owedText(sim, f), run: () => { mark(g, owedTo(sim, f)!.lot); return 'Marked on your map.'; } });
     for (const d of r.drops.filter(q => q.lot === handover(sim, f))) rows.push({ label: `Collect ${d.n} ${ITEMS[d.item].name.toLowerCase()}`, note: `Outside ${sim.lotName(d.lot)} in ${Math.max(1, Math.ceil(d.at - now))}h`, run: () => { mark(g, d.lot); return 'Marked on your map.'; } });
     // How well they know the player, and how far word to the boss has come.
@@ -168,6 +180,7 @@ function page(g: Game): Row[] {
 export const rivalsScreen: Screen = {
   tab: { name: 'Rivals', tone: 'bad', rows: page },
   talk: (g, p) => whispers(g, p),
+  crew: (g, p) => g.sim.state.x.outreach.feelers.filter(f => f.by === p.id).flatMap(f => [{ h: g.sim.factionName(f.gang), tone: sideTone(f.gang) }, ...feelerRows(g, f.gang)]),
   shop(g, b, p) {
     const { sim } = g, rows: Row[] = whispers(g, p); if (b.faction === 0 || b.lot > 999) return rows;
     const c = crewAt(sim, sim.lot(b).corner), broken = wouldBreak(sim, b);
@@ -179,6 +192,7 @@ export const rivalsScreen: Screen = {
     const { sim } = g, r = sim.state.x.rivals, t = r.talk, now = sim.now(), out: ReturnType<NonNullable<Screen['hud']>> = [];
     if (t && !t.met) out.push({ text: now >= t.at ? `Sit-down with the ${sim.factionName(t.gang)}, ends in ${Math.ceil(t.until - now)}h` : `Sit-down with the ${sim.factionName(t.gang)} in ${Math.ceil(t.at - now)}h`, tone: sideTone(t.gang) });
     for (const d of sim.state.x.barter.owed) out.push({ text: `You owe the ${sim.factionName(d.gang)} ${owedText(sim, d.gang)}`, tone: now < d.due ? sideTone(d.gang) : 'bad' });
+    for (const f of sim.state.x.outreach.feelers) out.push({ text: `${sim.state.people[f.by].first} has word from the ${sim.factionName(f.gang)}`, tone: sideTone(f.gang) });
     const mark = fileOf(sim, sim.state.x.nemesis.mark); if (mark) out.push({ text: `After ${boardName(sim, mark) === 'Name unknown' ? `somebody in the ${sim.factionName(mark.gang)}` : fullName(sim, mark)}`, tone: sideTone(mark.gang) });
     for (const o of r.outfits) if (o.war) out.push({ text: `At war with the ${sim.factionName(o.gang)}`, tone: 'bad' });
     return out;
