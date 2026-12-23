@@ -177,7 +177,7 @@ export class Screens {
   rack(f: Furn) {
     if (f.kind === 'workbench') return openBench(this.g, this.panel, f.lot);
     if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
-    if (FURN[f.kind].game) return openHouse(this.g, this.panel, f.lot);
+    if (FURN[f.kind].game || f.kind === 'housebar') return openHouse(this.g, this.panel, f.lot);
     if (f.kind === 'safe') return this.panel.open(() => ({ title: 'Safe', tone: 'bank', sub: this.g.sim.lotName(f.lot), rows: safeRows(this.g, f.lot, () => this.at()) }));
     const { sim } = this.g, b = sim.bizAt(f.lot)!;
     this.panel.open(() => {

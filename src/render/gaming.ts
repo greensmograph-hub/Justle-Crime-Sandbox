@@ -13,6 +13,8 @@ export const PLACES: Record<GameKind, { players: Place[]; dealer?: Place }> = {
   dicetable: { players: [at(0.55, 1.82, 0, -1), at(1.05, 1.82, 0, -1), at(1.55, 1.82, 0, -1), at(2.05, 1.82, 0, -1), at(0.55, 0.28, 0, 1), at(2.05, 0.28, 0, 1)], dealer: at(1.3, 0.27, 0, 1) },
   bookdesk: { players: [at(0.5, 1.2, 0, -1), at(1.2, 1.2, 0, -1)], dealer: at(0.85, 0.3, 0, 1) },
 };
+/** Where the bartender of a house bar stands. */
+export const BARTENDER: Place = at(1.2, 0.5, 0, 1);
 const CHIPS = [0xd03a34, 0x3868c8, 0x2f9a58, 0xf0ece0, 0x26262a], FELT = 0x2a7a4e;
 
 /** A few chips in a pile (under 40 triangles). */
@@ -23,6 +25,16 @@ function fan(a: Shape, cx: number, cz: number, rx: number, rz: number, y: number
   const p = a.tex('fabric', felt, 0.5), rim = a.flat(0x4a2a1c), P = (t: number, k: number, h: number): [number, number, number] => [cx - Math.cos(t) * rx * k, h, cz + Math.sin(t) * rz * k];
   for (let i = 0; i < n; i++) { const s = (i / n) * Math.PI, e = ((i + 1) / n) * Math.PI; a.quad([cx, y, cz], P(s, 0.92, y), P(e, 0.92, y), [cx, y, cz], p); a.quad(P(s, 0.92, y), P(s, 0.96, y + 0.035), P(e, 0.96, y + 0.035), P(e, 0.92, y), rim); a.quad(P(s, 1, y - 0.07), P(e, 1, y - 0.07), P(e, 0.96, y + 0.035), P(s, 0.96, y + 0.035), rim); a.quad(P(s, 0.8, y - 0.22), P(e, 0.8, y - 0.22), P(e, 1, y - 0.07), P(s, 1, y - 0.07), a.flat(0x2e1a12)); }
   a.quad([cx + rx, y - 0.07, cz], [cx - rx, y - 0.07, cz], [cx - rx, y + 0.01, cz], [cx + rx, y + 0.01, cz], rim);
+}
+
+/** The bar of a gambling house: a shelf of bottles on the wall side, the bartender's gap, and a counter with glasses. */
+export function houseBar(a: Shape) {
+  const wood = a.tex('grain', 0x6a4030, 1), top = a.tex('grain', 0x8a5840, 1), dark = a.flat(0x221e28), brass = a.flat(0xd8a83c);
+  a.block(0, 0, 0, 2.4, 0.9, 0.24, dark, wood, 0.015); a.face(0.04, 0.96, 2.36, 1.9, 0.03, a.flat(0x3a2a48, 0.9)); for (const y of [1.3, 1.62]) a.block(0.04, y, 0.02, 2.36, y + 0.03, 0.2, wood, wood, 0.006);
+  for (let i = 0; i < 12; i++) { const x = 0.22 + (i % 6) * 0.39, y = i < 6 ? 0.9 : 1.33, h = 0.23 + (i % 3) * 0.025; a.lathe(x, 0.11, [[0.045, y], [0.045, y + h * 0.6], [0.015, y + h * 0.78], [0.015, y + h]], a.flat([0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0][(i * 7) % 5]), 4); }
+  a.block(0, 0, 0.78, 2.4, 1.03, 1.14, dark, undefined, 0.02); a.block(-0.02, 1.03, 0.72, 2.42, 1.09, 1.24, wood, top, 0.02); for (let i = 0; i < 4; i++) M.panelled(a, 0.05 + i * 0.59, 0.16, 0.6 + i * 0.59, 0.9, 1.142, 0.015, 0.06, wood);
+  a.tube(0.05, 0.2, 1.24, 2.35, 0.2, 1.24, 0.02, brass, 0.02, 6); for (let i = 0; i < 5; i++) a.lathe(0.3 + i * 0.43, 1.06 - (i % 2) * 0.12, [[0.026, 1.09], [0.034, 1.2], [0, 1.17]], a.flat(0xe0a840, 0.9), 5);
+  M.bottle(a, 1.95, 1.09, 0.9, 0x7a4a1c, 0xf0e4c0, 0.28);
 }
 
 /** The tables and machines of a gambling house. Up to 1,300 triangles each with their seats. */

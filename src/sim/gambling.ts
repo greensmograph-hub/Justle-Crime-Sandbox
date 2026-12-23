@@ -1,7 +1,7 @@
 import { quiet } from './upgrades';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
-import { ASKS, BIZ, CHOP_PAY, CLUB, DICE, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { ASKS, BAR, BIZ, CHOP_PAY, CLUB, DICE, FURN, GAMBLING, GAMES, HOUSE_LEVELS, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import { CREW, arrest, away, learn } from './crew';
 import type { Feature } from './features';
 import { keptAt, loseCash, pocketRoom, stow, takeKept, toFloor } from './cash';
@@ -20,7 +20,7 @@ export interface Den {
   /** Doors open tonight. */ open: boolean; /** Whether regulars may play on your money. */ credit: boolean; /** Reputation, 0 to 100. */ name: number;
   /** Shut by the police, or by a night it could not pay, until this hour. */ shutUntil: number;
   /** Bets on the evening game: how many, and what they come to. */ book: number; /** What each table made last night and is making tonight, by furniture id. */ last: Record<number, number>; tonight: Record<number, number>;
-  /** People at the tables this hour. */ crowd: number; served: number; /** Drinks are poured freely. */ free?: boolean;
+  /** People at the tables this hour. */ crowd: number; served: number; /** Drinks are poured freely. */ free?: boolean; /** How far the house has been built up: an index into HOUSE_LEVELS. */ level?: number;
 }
 export interface Gambler {
   who: number; den: number; trait: Trait; debt: number; /** How far the house trusts them: an index into GAMBLING.credit. */ tier: number;
@@ -61,6 +61,36 @@ export const skillOf = (sim: Sim, p: Person) => { const d = sim.state.x.gambling
 const help = (sim: Sim, lot: number, k: Knack) => { const m = managerOf(sim, lot); return m && knackOf(m) === k ? skillOf(sim, m) * 0.1 : 0; };
 /** The tables that are running: only a couple, unless somebody is there to watch them. */
 export const running = (sim: Sim, lot: number): Furn[] => tablesIn(sim, lot).slice(0, managerOf(sim, lot) ? GAMBLING.managed : GAMBLING.alone);
+// ---------- how big the house is ----------
+export const hasBar = (sim: Sim, lot: number) => sim.has(lot, 'housebar');
+/** What is missing to run a house at this level, or null. */
+export function levelLack(sim: Sim, lot: number, n: number): string | null {
+  const L = HOUSE_LEVELS[n], have = tablesIn(sim, lot).length;
+  if (n && !managerOf(sim, lot)) return 'a manager';
+  if (have < L.tables) return `${L.tables} tables`;
+  return L.bar && !hasBar(sim, lot) ? 'a house bar' : null;
+}
+/** The level a house is running at tonight, which is what it has bought unless something is missing. */
+export function levelOf(sim: Sim, lot: number) { let n = sim.state.x.gambling.dens[lot]?.level ?? 0; while (n > 0 && levelLack(sim, lot, n)) n--; return n; }
+export const houseLevel = (sim: Sim, lot: number) => HOUSE_LEVELS[levelOf(sim, lot)];
+const betBoost = (sim: Sim, lot: number) => houseLevel(sim, lot).bet * (hasBar(sim, lot) ? BAR.bet : 1);
+/** What the bartender and the other staff are paid for a night. */
+export const wages = (sim: Sim, lot: number) => houseLevel(sim, lot).wage + (hasBar(sim, lot) ? BAR.wage : 0);
+/** Pays for the next level out of your pockets and the cash kept in the house. */
+export function raiseHouse(sim: Sim, lot: number): Result {
+  const d = denAt(sim, lot), n = (d.level ?? 0) + 1, L = HOUSE_LEVELS[n]; if (!L) return no('It is as big as a house gets.');
+  if (sim.bizAt(lot)?.faction !== 0) return no('Not yours.');
+  const lack = levelLack(sim, lot, n); if (lack) return no(`A ${L.name.toLowerCase()} needs ${lack}.`);
+  const m = managerOf(sim, lot)!; if (skillOf(sim, m) < L.skill) return no(`${m.first} needs house skill ${L.skill} to run a ${L.name.toLowerCase()}.`);
+  if (sim.state.dirty + keptAt(sim, lot) < L.cost) return no(`That takes ${cash(L.cost)}, from your pockets or the cash kept here.`);
+  const kept = takeKept(sim, lot, Math.min(L.cost, keptAt(sim, lot))); sim.state.dirty -= L.cost - kept; d.level = n; d.name = Math.min(100, d.name + 5);
+  return ok(`${sim.lotName(lot)} is a ${L.name.toLowerCase()} now.`);
+}
+/** Lets the extra staff go. What was paid to build it up is gone. */
+export function lowerHouse(sim: Sim, lot: number): Result {
+  const d = denAt(sim, lot); if (!d.level) return no('It is only a den.');
+  d.level--; return ok(`Back to a ${HOUSE_LEVELS[d.level].name.toLowerCase()}.`);
+}
 export const isNight = (hour: number) => hour >= GAMBLING.opens || hour < GAMBLING.closes;
 /** Why a house is not taking bets, or null if it is. */
 export function whyShut(sim: Sim, lot: number): string | null {
@@ -91,7 +121,7 @@ export function pull(sim: Sim, lot: number) {
   const rivals = denLots(sim).filter(l => { const b = lotPoint(sim.city.lots[lotOf(l)], 0); return l !== lot && dist2(a.x, a.z, b.x, b.z) < GAMBLING.reach ** 2; }).length;
   const rough = inRoom(sim, lot).filter(r => r.trait === 'rough').length;
   // Some of a club's guests try their luck too.
-  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * sim.bend('nightlife') * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + (s.x.gambling.dens[lot]?.name ?? 30) / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) / (1 + rivals * 0.6));
+  return (sim.state.x.clubs.halls[lot]?.crowd ?? 0) * CLUB.gamblers + Math.max(0, around(sim.city, lot) * GAMBLING.draw * law(sim).nightlife * sim.bend('nightlife') * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + (s.x.gambling.dens[lot]?.name ?? 30) / 100) * (1 + comfort(sim, lot) + help(sim, lot, 'host')) * Math.max(0.4, 1 - rough * 0.15) * houseLevel(sim, lot).draw * (hasBar(sim, lot) ? BAR.draw : 1) / (1 + rivals * 0.6));
 }
 
 // ---------- money in and out ----------
@@ -166,16 +196,16 @@ function startNight(sim: Sim, rng: Rng, lot: number, d: Den) {
   }
 }
 function playHour(sim: Sim, rng: Rng, lot: number, d: Den, h: number) {
-  const tables = running(sim, lot), b = sim.bizAt(lot)!, want = pull(sim, lot) * (h >= 20 || h < 1 ? 1.15 : 0.75), edge = 1 - help(sim, lot, 'eye');
+  const tables = running(sim, lot), b = sim.bizAt(lot)!, want = pull(sim, lot) * (h >= 20 || h < 1 ? 1.15 : 0.75), edge = 1 - help(sim, lot, 'eye'), rich = betBoost(sim, lot);
   const waiting = inRoom(sim, lot).filter(r => r.stuck < 0); let walk = Math.round(want * rng.range(0.8, 1.2)), playing = 0;
   for (const f of tables) {
     const g = GAMES[f.kind as GameKind];
-    if (f.kind === 'bookdesk') { if (h >= GAMBLING.opens && h < GAMBLING.settles) { const n = Math.min(8, Math.round(want * 0.6)); for (let i = 0; i < n; i++) d.book += Math.round(roll(rng, g.bet)); playing += Math.min(2, n); } continue; }
+    if (f.kind === 'bookdesk') { if (h >= GAMBLING.opens && h < GAMBLING.settles) { const n = Math.min(8, Math.round(want * 0.6)); for (let i = 0; i < n; i++) d.book += Math.round(roll(rng, g.bet) * rich); playing += Math.min(2, n); } continue; }
     // Drinks from the racks make people stay longer and bet more.
     const seats: (Gambler | undefined)[] = [];
     while (seats.length < g.seats && (waiting.length || walk > 0)) { const r = waiting.length && (walk <= 0 || rng.chance(0.6)) ? waiting.shift() : undefined; if (!r) walk--; seats.push(r); }
     if (f.kind === 'cardtable' && seats.length < 2) { for (const r of seats) if (r) waiting.push(r); continue; }
-    playing += seats.length; const drunk = drinks(d, b, seats.length);
+    playing += seats.length; const drunk = drinks(d, b, seats.length) * rich;
     if (f.kind === 'cardtable') cards(sim, rng, lot, d, f, seats, drunk);
     else if (f.kind === 'dicetable') dice(sim, rng, lot, d, f, seats, drunk, edge);
     else for (const r of seats) {
@@ -187,7 +217,7 @@ function playHour(sim: Sim, rng: Rng, lot: number, d: Den, h: number) {
   troubleHour(sim, rng, lot, d, help(sim, lot, 'eye'));
   d.crowd = playing; d.name = Math.min(100, d.name + playing * 0.03);
   const under = lot > 999 ? 0.75 : 1; // out of sight in a cellar or upstairs, it takes longer for word to reach the police
-  sim.crime(sim.district(lot), playing * GAMBLING.heat * under * (1 - help(sim, lot, 'quiet') * 1.5)); sim.bump('bets', playing);
+  sim.crime(sim.district(lot), playing * GAMBLING.heat * under * houseLevel(sim, lot).heat * (1 - help(sim, lot, 'quiet') * 1.5)); sim.bump('bets', playing);
 }
 /** Everybody puts in, one of them takes it, and the house keeps its cut. Losers on credit are covered by the bank. */
 function cards(sim: Sim, rng: Rng, lot: number, d: Den, f: Furn, seats: (Gambler | undefined)[], drunk: number) {
@@ -231,7 +261,7 @@ function closeUp(sim: Sim, lot: number, d: Den) {
   const total = Object.values(d.tonight).reduce((a, b) => a + b, 0), played = Object.keys(d.tonight).length > 0; d.crowd = 0;
   for (const r of sim.state.x.gambling.regulars) if (r.den === lot) { r.here = false; r.drunk = false; }
   missingReport(sim, lot);
-  const bill = played ? running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].upkeep, 0) : 0; d.bank = Math.max(0, d.bank - bill);
+  const bill = played ? running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].upkeep, 0) + wages(sim, lot) : 0; d.bank = Math.max(0, d.bank - bill);
   d.last = d.tonight; d.tonight = {}; const m = managerOf(sim, lot); let sent = '';
   if (m) {
     if (played) learn(sim, m, CREW.learn.night, 'nights');
@@ -258,7 +288,7 @@ function dailyGambling(sim: Sim, rng: Rng) {
   for (const r of G.regulars) if (r.crook === undefined) r.crook = rollCrook(rng);
   for (const lot of lots) {
     const d = denAt(sim, lot), mine = G.regulars.filter(r => r.den === lot), seats = running(sim, lot).reduce((n, f) => n + GAMES[f.kind as GameKind].seats, 0);
-    if (d.open && d.bank > 0 && Object.keys(d.tonight).length && mine.length < Math.min(GAMBLING.regulars, Math.ceil(seats * 0.8)) && rng.chance(0.35 + d.name / 200)) join(sim, rng, lot);
+    if (d.open && d.bank > 0 && Object.keys(d.tonight).length && mine.length < Math.min(houseLevel(sim, lot).regulars, Math.ceil(seats * 0.8)) && rng.chance(0.35 + d.name / 200)) join(sim, rng, lot);
     raids(sim, rng, lot, d);
   }
   for (const r of [...G.regulars]) {

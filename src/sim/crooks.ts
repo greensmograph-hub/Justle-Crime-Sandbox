@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng';
 import { floorCrates, onRacks, safeOf, safeCash, safesIn, takeKept, stow } from './cash';
-import { HOUSE, ITEMS, ITEM_KEYS } from './data';
+import { BAR, HOUSE, ITEMS, ITEM_KEYS } from './data';
 import type { Den, Gambler } from './gambling';
 import { money } from '../core/money';
 import type { Result, Sim } from './sim';
@@ -50,7 +50,7 @@ export function troubleHour(sim: Sim, rng: Rng, lot: number, d: Den, eye: number
       if (guarded) { const n = giveBack(sim, g); bar(sim, g, HOUSE.barred); sim.say(`${how} ${name} ${g.crook === 'thief' ? 'stealing' : 'cheating'} at ${sim.lotName(lot)}. Your guard walked them out${n ? ` and got ${money(n)} back` : ''}.`, 'good'); continue; }
       sim.say(`${how} ${name} ${g.crook === 'thief' ? 'stealing' : 'cheating'} at ${sim.lotName(lot)}. Decide what happens to them.`, 'bad');
     }
-    if (pouring && !g.drunk && rng.chance(d.free ? HOUSE.drunkFree : HOUSE.drunk)) {
+    if (pouring && !g.drunk && rng.chance((d.free ? HOUSE.drunkFree : HOUSE.drunk) * (sim.has(lot, 'housebar') ? BAR.drunk : 1))) {
       g.drunk = true;
       if (guarded) { g.here = false; g.drunk = false; sim.say(`${name} had too much. Your guard saw them home.`); continue; }
       sim.say(`${name} is drunk at ${sim.lotName(lot)}. Do something before it turns ugly.`, 'bad');

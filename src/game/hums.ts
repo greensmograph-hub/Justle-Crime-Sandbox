@@ -16,7 +16,7 @@ const VOICES: Partial<Record<FurnKind, { loop: Loop; level: number; rate?: numbe
   oven: { loop: 'boiler', level: 0.05, rate: 1.3, when: 'working' }, kiln: { loop: 'boiler', level: 0.12, when: 'working' }, crucible: { loop: 'boiler', level: 0.08, rate: 1.2, when: 'working' }, kneader: { loop: 'washer', level: 0.1, rate: 0.8, when: 'working' },
   tv: { loop: 'tv', level: 0.05 }, grandclock: { loop: 'clock', level: 0.09 }, fishtank: { loop: 'still', level: 0.03, rate: 1.5 }, neonsign: { loop: 'tube', level: 0.03 },
   jukebox: { loop: 'radio0', level: 0.16, reach: 26, when: 'guests' }, decks: { loop: 'club', level: 0.34, reach: 45, when: 'guests' }, stage: { loop: 'club', level: 0.26, rate: 0.94, reach: 40, when: 'guests' }, clubbar: { loop: 'murmur', level: 0.14, reach: 22, when: 'guests' },
-  cardtable: { loop: 'murmur', level: 0.05, when: 'guests' }, roulette: { loop: 'murmur', level: 0.08, rate: 1.05, when: 'guests' }, blackjack: { loop: 'murmur', level: 0.06, rate: 0.97, when: 'guests' }, dicetable: { loop: 'murmur', level: 0.09, rate: 1.1, when: 'guests' },
+  cardtable: { loop: 'murmur', level: 0.05, when: 'guests' }, roulette: { loop: 'murmur', level: 0.08, rate: 1.05, when: 'guests' }, blackjack: { loop: 'murmur', level: 0.06, rate: 0.97, when: 'guests' }, housebar: { loop: 'murmur', level: 0.07, rate: 0.9, when: 'guests' }, dicetable: { loop: 'murmur', level: 0.09, rate: 1.1, when: 'guests' },
 };
 const working = (f: Furn) => f.left > 0;
 /** Guests in a place's club or at its tables. */
