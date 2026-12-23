@@ -31,7 +31,7 @@ export function wishes(type: CityType, map: MapKind, size: number): Wish[] {
     { kind: 'garage', where: ['downtown', 'projects'] }, { kind: 'strip', where: ['suburb', 'projects'] }, { kind: 'canopy', where: ['suburb', 'downtown', 'rowhouse'] },
   ];
   if (b !== 'watertower' && c !== 'watertower') list.push(mark('watertower'));
-  return list.slice(0, size >= BIG ? 12 : size > 5 ? 8 : 5);
+  return list.slice(0, size >= BIG ? 12 : size > 5 ? 8 : 3);
 }
 export const TITLES: Partial<Record<LandmarkKind, string>> = { theater: 'Palace Theater', museum: 'Museum', capitol: 'Capitol', mill: 'Textile Mill', market: 'Market Hall', observatory: 'Observatory', ferris: 'Wheel', arch: 'Gate', fountain: 'Fountain', watertower: 'Water Tower', canopy: 'Gas Station', garage: 'Parking', strip: 'Plaza', site: 'Building Site' };
 
