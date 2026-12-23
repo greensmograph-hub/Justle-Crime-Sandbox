@@ -34,6 +34,7 @@ import { onRacks } from './sim/cash';
 import { CrateView, RoomView } from './render/furniture';
 import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
+import { nameGangs } from './render/wardrobe';
 import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms } from './render/light';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
@@ -77,6 +78,7 @@ class Session {
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
+    nameGangs(sim.city.gangs);
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
@@ -166,8 +168,8 @@ class Session {
 
 /** The player as others see them, in whatever they have on. */
 function outfit({ worn }: Self): Body['wears'] {
-  const top = piece(worn.top ?? 'tee'), suit = worn.top === 'suit', cut = { tee: 'tee', knockoff: 'tee', hoodie: 'hoodie', track: 'track', leather: 'jacket', puffer: 'puffer', suit: 'suit' } as const;
-  return { top: cut[worn.top as keyof typeof cut] ?? 'tee', topColor: top.color, shoes: piece(worn.shoes ?? 'worn').color, hat: 'none', ...(suit ? { bottom: 'slacks', bottomColor: top.color } : {}) };
+  const top = piece(worn.top ?? 'tee'), suit = worn.top === 'suit', cut = { tee: 'tee', knockoff: 'tee', hoodie: 'hoodie', track: 'track', leather: 'leather', puffer: 'puffer', suit: 'suit' } as const;
+  return { top: cut[worn.top as keyof typeof cut] ?? 'tee', topColor: top.color, shoes: piece(worn.shoes ?? 'worn').color, shoe: worn.shoes === 'loafers' ? 'loafer' : 'sneaker', hat: 'none', shades: 0, gloves: 0, mouth: 'none', watch: worn.watch ? piece(worn.watch).color : 0, bottom: suit ? 'slacks' : 'jeans', bottomColor: suit ? top.color : 0x2c3a55, neckwear: worn.chain ? 'chain' : 'none', neckColor: worn.chain ? piece(worn.chain).color : 0 };
 }
 function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
   const box = $('toasts'), d = document.createElement('div'); d.append(rich(text)); d.className = tone; box.append(d);

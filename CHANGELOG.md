@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- People look far more varied: new faces, builds, heights, skin tones, 28 hairstyles, nine kinds of beard, freckles, scars, tattoos, makeup and dyed hair. Everybody is still a grown adult.
+- 38 tops, 17 kinds of trousers and skirts, ten kinds of shoes and 20 hats, with patterns, lettering, leather, denim, fur and knitwear. Bags, tool belts, ties, scarves, chains, watches, gloves, headphones and earrings.
+- Clothes fit the place and the hour. Offices and money downtown, party clothes there after dark, artists in old town, streetwear in the projects, dock hands and mechanics in the industrial district. People at work dress for their trade, from cooks and barbers to hackers and tattooists.
+- Rival gangs are told apart by how they dress instead of a color. Each has one signature piece and its own style, every member wears it their own way, and bosses stand out. Corner crews have their own look.
+- Police, federal agents and security guards have several uniforms each, and are still easy to spot.
+- Arms keep clear of big bodies and thick coats, and long coats and skirts move around the legs instead of letting them through.
+- Test tour: new checks "Gangs by the way they dress", "Police, agents and security" and "People dressed for the place and the hour".
+
 ## 0.55.0
 
 - Brick chips, for small deals. Press V while carrying Brick to break one into 5 chips in your pockets, or use the button on the storage rack. Offer chips to people in the street, or sell them at corner stores, barbers, laundromats and garages.

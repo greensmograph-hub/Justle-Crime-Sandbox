@@ -89,11 +89,12 @@ const ROOMS: Partial<Record<Room, Odds>> = { executive: [['executive', 1]], offi
 export const isNight = (hour = 12) => hour >= 19 || hour < 5.5;
 /** Which racks somebody dresses from. */
 export function racksFor(kind: string, role: string, at: Scene): Odds {
-  const { trade, room, district = 'rowhouse' } = at, night = isNight(at.hour), street = STREET[district][+night];
+  // Upstairs, a room says more than the shop on the ground floor does.
+  const { room, district = 'rowhouse' } = at, trade = kind === 'clerk' || !room || ['shop', 'stock', 'club', 'kitchen', 'staff'].includes(room) ? at.trade : undefined, night = isNight(at.hour), street = STREET[district][+night];
   if (kind === 'clerk') return (trade && KEEPERS[trade]) ?? [['shopkeeper', 1]];
   if (kind === 'guard') return [['minder', 1]];
   switch (role) {
-    case 'politician': return [['politician', 1]]; case 'dancer': return [['dancer', 1]]; case 'crew': return [['crew', 1]]; case 'mugger': return [['drifter', 1], ['street', 2]];
+    case 'politician': return [['politician', 1]]; case 'dancer': return [['dancer', 1]]; case 'crew': return trade && KEEPERS[trade] ? [['crew', 1], ...KEEPERS[trade].map(([k, w]) => [k, w * 0.5] as const)] : [['crew', 1]]; case 'mugger': return [['drifter', 1], ['street', 2]];
     case 'staff': return room === 'club' ? [['bartender', 1]] : (trade && KEEPERS[trade]) ?? [['waiter', 1]];
     case 'worker': return (trade && trade !== 'bank' && KEEPERS[trade]) || (room && ROOMS[room]) || (district === 'industrial' ? ROOMS.warehouse! : ROOMS.office!);
     case 'guest': return room === 'club' ? [['nightout', 5], ['raver', 2], ['moneyed', 1]] : (trade && GUESTS[trade]) ?? street;

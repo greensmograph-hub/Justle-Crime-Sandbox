@@ -1,9 +1,10 @@
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
 import { dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
+import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, nearestCornerId, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
+import type { Scene } from '../render/wardrobe';
 import { WEAPONS, type WeaponId } from '../sim/arms';
 import { away, memberOf, wound } from '../sim/crew';
 import { gait } from '../sim/wellbeing';
@@ -87,11 +88,16 @@ export class Crowd {
   streetPoint(x: number, z: number, min: number) { return this.nodes.filter(n => dist2(n.x, n.z, x, z) > min * min).reduce((a, b) => (dist2(a.x, a.z, x, z) < dist2(b.x, b.z, x, z) ? a : b)); }
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
-      kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
+      at: this.scene(x, z, lot), kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
       hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : kind === 'security' ? 100 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: (1.3 + Math.random() * 0.4) * (person && kind === 'civ' ? gait(this.g.sim, person) : 1), timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: NaN, climb: 0, visit: null, greet: 0, stairs: null, hunt: null, back: false, sees: false, glimpse: Math.random() * 0.15, still: 0, bash: 0, last: null,
     };
     this.list.push(a);
     return a;
+  }
+  /** Where and when somebody turns up, for what they put on that day. */
+  private scene(x: number, z: number, lot: number): Scene {
+    const { city, sim } = this.g, b = lot < 0 ? undefined : sim.bizAt(lot);
+    return { district: city.districts[city.corners[nearestCornerId(city, x, z)].district].kind, hour: sim.now() % 24, trade: b && sim.kind(b) };
   }
   goon(x: number, z: number, gang: Faction, lot: number, raider = false) {
     const a = this.make('goon', x, z, null, lot); a.gang = gang; a.raider = raider; a.speed = 3.9;

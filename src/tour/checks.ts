@@ -48,7 +48,7 @@ import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
 import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
-import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
+import { counter, crate, face, front, furnish, home, lineup, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
 /** In the room, looking at your computer with its prompt showing. */
 function atComputer(g: Game) {
@@ -516,6 +516,14 @@ export const CHECKS: Check[] = [
     { id: 'feds', title: 'The federal case', todo: 'Open the phone (Tab), then Feds. Look for agents outside the marked place. Pay the lawyer. Try walking past the agents holding the crate of weed.', expect: 'The file shows its number and stage, a dark sedan and two agents watch the marked place, the lawyer takes the number down, and a photo adds to it.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')); lot = b.lot; const f = furnish(s, lot, 'planter'); if (f) f.left = 40; cash(s, 3000, 8000); Object.assign(s.state.x.feds, { file: 56, told: 2, known: true, proof: ['Cash that nobody can explain'], watch: lot }); },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, SIDEWALK + 6, -10)); face(g, lotPoint(l, 0)); mark(g, l, 'Watched place'); crate(g.sim, { x: g.player.x + 0.8, y: 0.02, z: g.player.z }, 'weed', 12); } }; })() },
+  ]),
+  ...group('New 9: how people look', [
+    { id: 'gang-dress', title: 'Gangs by the way they dress', todo: 'The four gangs of this city stand in front of you in four groups, each with its boss in front. Walk round them, then look up their names on the phone.', expect: 'Each gang shares one signature piece, such as a hat, a bandana, a chain or dark glasses, and no two members are dressed the same. The bosses stand out. Nothing pokes through coats, hair or hats.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, ([1, 2, 3, 4] as const).flatMap(gang => [0, 1, 2, 3].map(i => ({ kind: 'goon' as const, gang, role: i ? '' : 'boss', look: gang * 1000 + i * 77 })))) } },
+    { id: 'law-dress', title: 'Police, agents and security', todo: 'Look over the officers, federal agents and security guards in front of you.', expect: 'Police are in navy with a badge or POLICE on the back, agents in dark suits or FEDS windbreakers, and guards in grey or black with SECURITY across the back. You can tell them apart from across the street.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [...Array.from({ length: 6 }, (_, i) => ({ kind: 'cop' as const, look: 40 + i * 13 })), ...Array.from({ length: 3 }, (_, i) => ({ kind: 'cop' as const, role: 'agent', look: 90 + i * 17 })), ...Array.from({ length: 5 }, (_, i) => ({ kind: 'security' as const, look: 200 + i * 19 }))]) } },
+    { id: 'street-dress', title: 'People dressed for the place and the hour', todo: 'From left to right stand people from downtown, old town, the projects, the docks and the row houses, by day in front and by night behind.', expect: 'Office clothes downtown and party clothes there after dark, artists in old town, streetwear in the projects, work clothes by the docks. Faces, hair, height and build differ from one to the next, and everybody is an adult.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [12, 23].flatMap(hour => (['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse'] as const).flatMap(district => [0, 1].map(i => ({ kind: 'civ' as const, look: hour * 100 + district.length * 31 + i * 7, at: { district, hour } }))))) } },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },

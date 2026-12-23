@@ -75,16 +75,22 @@ Some tiles may ship inside the built game but must not be shared as files, so th
 
 ## People
 
-Everyone is a blend of measured human shapes (sex, age, build, ancestry and a dozen facial features) on one shared mesh, moved by captured human motion. Nothing is downloaded: it all lives in `src/render/peopleData.ts`, which `tools/people` generates.
+Everyone is a blend of measured human shapes (sex, age, build, ancestry and about forty features of face and body) on one shared mesh, moved by captured human motion. Nothing is downloaded: it all lives in `src/render/peopleData.ts` and `peopleShapes.ts`, which `tools/people` generates.
 
-- `src/render/peopleLooks.ts` decides who somebody is and how they dress, from their number, job and gang. Change outfits here.
+- `src/render/peopleLooks.ts` decides who somebody is from their number: body, face, skin, hair. That never changes. The oldest are middle-aged, and nobody is a child.
+- `src/render/wardrobe.ts` decides what they wear. `RACKS` are sets of pieces to pick from, `STREET` says which racks each district uses by day and by night, `KEEPERS` and `ROOMS` do the same for people at work, `GANGWEAR` is each gang's way of dressing (`mark` is the piece all of them wear), and `COPS`, `AGENTS` and `GUARDS` are the uniforms. Change outfits here. A new gang name needs an entry, or it gets the tracksuits of `Outfit`.
+- `src/render/peopleWear.ts` lists every piece and its cut. The order of the lists is what the shader goes by, so add new pieces at the end.
+- `settle` in `peopleLooks.ts` takes back pieces that would push through each other, such as an afro under a cap. `wear` puts chosen clothes on somebody and settles them.
+- `src/render/peoplePaint.ts` writes colors and cuts where the shader reads them.
 - `src/render/peopleBody.ts` turns that into vertices once, when they come into view: body, clothes, hair, hat.
 - `src/render/peopleMotion.ts` plays clips, blends them, and adds looking, aiming, phone calls, flinching and sitting.
 - `src/render/peopleShader.ts` skins the bodies on the graphics card and paints skin, hair and clothes without textures, apart from one 128 pixel face map.
 - `src/render/people.ts` picks what each person's body is doing from how they move. The rest of the game only sets position, `mode`, `swing`, `down`, `armed` and `seat`.
 - Rooms seat people with `sitter` on a spot, giving the middle of the seat, which way it faces and its height. `atTable` and `atBooth` in `src/interiors/rooms/props.ts` do it for the shared furniture.
 
-Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
+Clipping: `solve` keeps elbows, wrists and hands outside the dressed trunk (`clear` in `peopleMotion.ts`), and the vertex shader pushes coats and skirts out of the way of the legs. To look at clothes up close, run `npx vite` and use `sheet` from `/tools/people/preview/`.
+
+Limits, enforced by `test/people.test.ts`: 3,600 triangles for somebody close, 150,000 for everybody on screen, and 8 draw calls.
 
 ## The map
 
