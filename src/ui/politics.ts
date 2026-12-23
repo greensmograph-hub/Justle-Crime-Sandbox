@@ -7,6 +7,7 @@ import { PRECINCT, TEMPERS, callOff, chatWith, dealCost, dealDays, giftTo, intro
 import { money } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
+import { knownCop } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 
@@ -59,14 +60,16 @@ const effect = (id: LawId) => lawOf(id).note;
 function lawRows(g: Game, here: boolean): Row[] {
   const { sim } = g, all = lawList(sim), row = (id: LawId): Row => { const l = lawOf(id), why = lawBlock(sim, id); return { label: `${l.standing ? 'Repeal the ' : ''}${LAWS[id].name}`, note: `${effect(id)} · ${why && why !== 'Done' ? why : `${l.cost} influence`}`, off: !!why, run: () => changeLaw(sim, id) }; };
   const force = all.filter(id => changed(sim, id)), rows: Row[] = [];
-  rows.push({ h: 'Changed for you', tone: 'cash', n: force.length }, ...(force.length ? force.map(id => ({ p: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}: ${effect(id).toLowerCase()}.${lawOf(id).temp ? ' Until the next candidates are named.' : ''}` })) : [{ chips: [{ text: 'Nothing yet' }] }, { tip: 'Win wards to earn influence, then spend it here.' }]));
+  if (here || force.length || sim.state.x.politics.influence > 0 || sim.state.x.unlocks.all) rows.push({ h: 'Changed for you', tone: 'cash', n: force.length }, ...(force.length ? force.map(id => ({ p: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}: ${effect(id).toLowerCase()}.${lawOf(id).temp ? ' Until the next candidates are named.' : ''}` })) : [{ chips: [{ text: 'Nothing yet' }] }, { tip: 'Win wards to earn influence, then spend it here.' }]));
   if (!here) return rows;
   const left = all.filter(id => !changed(sim, id));
   rows.push({ h: 'Laws you could repeal', tone: 'bank' }, ...left.filter(id => lawOf(id).standing).map(row), { h: 'Laws you could pass', tone: 'goal' }, ...left.filter(id => !lawOf(id).standing && !lawOf(id).temp).map(row), { h: 'Until the next election', tone: 'net' }, ...left.filter(id => lawOf(id).temp).map(row)); return rows;
 }
 function precinctRows(g: Game): Row[] {
   const { sim } = g, now = sim.now();
-  return [{ h: 'Precincts', tone: 'bad' }, { tiles: officers(sim).map((o, d) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
+  const found = officers(sim).map((o, d) => ({ o, d })).filter(q => knownCop(sim, q.d));
+  if (!found.length) return [];
+  return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
 }
 
 function sergeant(g: Game, d: number): View {

@@ -1,6 +1,7 @@
 /** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. */
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
-import { BIZ, GANGS, ITEMS, type Item } from '../sim/data';
+import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
+import { knownGang, seenHolder } from '../sim/unlocks';
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
 import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } from './map';
@@ -113,7 +114,7 @@ export class BigMap {
       const c = document.createElement('canvas'), art = badge(k, 20); c.width = c.height = art.width; c.getContext('2d')!.drawImage(art, 0, 0);
       const b = press(name(k), () => { if (!this.only.delete(k)) this.only.add(k); this.refresh(); }, 'chip shop'); b.prepend(c); b.append(el('small', '', String(n))); b.setAttribute('aria-pressed', String(this.only.has(k))); return b;
     });
-    const sides = ([0, ...GANGS] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f)))));
+    const sides = ([0, ...GANGS.filter(f => knownGang(sim, f))] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f)))));
     const key = el('div', 'keyline', swatch('goal'), 'Marker', swatch('car'), 'Your car', swatch('raid'), 'Raid');
     const districts = el('details', '', el('summary', '', 'Districts'), ...this.g.city.districts.map(d => el('p', '', this.district(d.id))));
     districts.open = this.districtsOpen; districts.ontoggle = () => { this.districtsOpen = districts.open; };
@@ -179,7 +180,8 @@ export class BigMap {
       }
       if (!b) continue;
       const known = b.owner >= 0 && sim.state.people[b.owner]?.met, o = Math.max(6, Math.min(14, size / 2));
-      if (b.faction === 0 ? !this.hide.has('yours') : b.faction > 0 && !this.hide.has('rivals')) mark(g, b.faction ? 'rival' : 'yours', x + o, y - o, 5, TONES[sideTone(b.faction)]);
+      const theirs = b.faction > 0 && knownGang(sim, b.faction as Gang);
+      if (b.faction === 0 ? !this.hide.has('yours') : theirs && !this.hide.has('rivals')) mark(g, b.faction ? 'rival' : 'yours', x + o, y - o, 5, TONES[sideTone(b.faction)]);
       else if (b.faction < 0 && known && !this.hide.has('people')) mark(g, b.status === 'shut' ? 'shut' : 'known', x + o, y - o, 3.5);
     }
     if (!this.hide.has('names')) this.names(g);
@@ -246,7 +248,7 @@ export class BigMap {
       if (b && l.biz !== 'bank') {
         const owner = sim.state.people[b.owner];
         if (b.faction === 0) flags.unshift({ text: b.status === 'front' ? 'Your front' : 'You own it', tone: 'you' });
-        else if (b.faction > 0) flags.unshift({ text: sim.factionName(b.faction as Faction), tone: sideTone(b.faction) });
+        else if (b.faction > 0) { if (knownGang(sim, b.faction as Gang)) flags.unshift({ text: sim.factionName(b.faction as Faction), tone: sideTone(b.faction) }); }
         else {
           flags.unshift({ text: 'Independent' });
           if (b.protect) flags.push({ text: 'Pays you', tone: 'cash' });
@@ -255,7 +257,7 @@ export class BigMap {
         const n = tillOf(sim, b.lot); if (n >= 1) flags.push({ text: `${money(n)} envelope`, tone: 'cash' }); else if (n <= -1) flags.push({ text: `${money(-n)} short`, tone: 'bad' });
         if (b.faction !== 0 && owner) facts.push(['Owner', owner.met ? sim.name(owner) : 'Not met yet'], ...(owner.met ? [['Trust', sim.trustWord(owner.rel)] as [string, string]] : []));
       }
-      if (l.biz) { const f = sim.control(l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
+      if (l.biz) { const f = seenHolder(sim, l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
     }
     // The district nearest, for what the old panel listed under the map. It is about the area, not the business, so it sits apart.
     const d = city.corners.reduce((a, c) => (Math.hypot(c.x - at.x, c.z - at.z) < Math.hypot(a.x - at.x, a.z - at.z) ? c : a)).district;

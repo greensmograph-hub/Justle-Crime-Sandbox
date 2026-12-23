@@ -29,13 +29,12 @@ function you(g: Game): Row[] {
     { chips: [{ text: `Clothes ${Math.round(s.clean * 100)}% clean`, tone: s.clean < 0.5 ? 'bad' : undefined }, s.cut > day ? { text: `Haircut +${HAIRCUT_STYLE}, ${s.cut - day}d`, tone: 'cash' } : { text: 'No haircut' }, s.car >= 1 ? { text: `Car +${Math.round(s.car)}`, tone: 'cash' } : { text: 'No car nearby' }] },
     { tip: r.gain === 1 ? 'People take you as they find you. A haircut, clean clothes and a good car nearby raise your style.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
     { h: 'Wearing', tone: 'goal' },
-    ...SLOTS.map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]} · style ${piece(id).style}${slot === 'chain' || slot === 'watch' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
+    ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]} · style ${piece(id).style}${slot === 'chain' || slot === 'watch' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
-    { h: 'Your car', tone: 'you' },
-    s.ride ? { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(VALET)}, repairs included`, off: sim.state.dirty < VALET, run: () => callCar(g) } : { chips: [{ text: 'No car' }] },
-    ...(s.ride ? [] : [{ tip: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' }]),
+    ...(s.ride ? [{ h: 'Your car', tone: 'you' } as Row, { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(VALET)}, repairs included`, off: sim.state.dirty < VALET, run: () => callCar(g) } as Row]
+      : sim.state.x.unlocks.all ? [{ h: 'Your car', tone: 'you' } as Row, { chips: [{ text: 'No car' }] } as Row, { tip: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' } as Row] : []),
     { h: 'If you are arrested', tone: 'bad', n: ARRESTS[s.arrest].name }, { tip: ARRESTS[s.arrest].note },
   ];
 }

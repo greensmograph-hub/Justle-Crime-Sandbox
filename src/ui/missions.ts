@@ -88,15 +88,17 @@ export const missionsScreen: Screen = {
   page: {
     Empire(g) {
       const { sim } = g, m = sim.state.x.missions, rows: Row[] = [], known = SKILL_KEYS.filter(k => knows(sim, k)), tips = Object.keys(m.tips).map(Number).filter(l => tipped(sim, l) && (sim.bizAt(l)?.faction ?? -1) !== 0);
-      rows.push({ h: 'Bigger jobs', tone: 'goal', n: `${m.jobs.length} / ${BIG.most}` }); if (!m.jobs.length) rows.push({ tip: `Shopkeepers with ${BIG.trust} trust in you have more to ask, and let you choose the thanks: cash, favors, a skill, or something better.` });
+      const all = sim.state.x.unlocks.all;
+      if (all || m.jobs.length) rows.push({ h: 'Bigger jobs', tone: 'goal', n: `${m.jobs.length} / ${BIG.most}` }); if (all && !m.jobs.length) rows.push({ tip: `Shopkeepers with ${BIG.trust} trust in you have more to ask, and let you choose the thanks: cash, favors, a skill, or something better.` });
       for (const j of m.jobs) rows.push({ label: bigText(sim, j), note: j.ready ? up(sim.lotName(bigPlace(sim, j))) : j.kind === 'guard' ? `in ${hoursLeft(sim, j)}h` : `${hoursLeft(sim, j)}h left`, run: () => shown(g, bigPlace(sim, j)) });
-      rows.push({ h: 'Hotels', tone: 'bank' }, ...m.hotels.flatMap((h): Row[] => { const d = h.deal; return [{ label: sim.lotName(h.lot), note: d ? d.got < d.n ? `${d.n - d.got} ${low(d.item)} to go · ${Math.max(0, Math.round(d.due - sim.now()))}h left` : `order filled · next in ${Math.max(0, Math.round(d.due - sim.now()))}h` : `${sim.name(sim.state.people[h.who])} runs it. A big, steady buyer once you have ${HOTEL.trust} trust`, run: () => shown(g, h.lot) }, ...(d ? [runners(g, d)] : [])]; }));
+      const hotels = m.hotels.filter(h => all || h.deal || sim.state.people[h.who].met);
+      if (hotels.length) rows.push({ h: 'Hotels', tone: 'bank' }, ...hotels.flatMap((h): Row[] => { const d = h.deal; return [{ label: sim.lotName(h.lot), note: d ? d.got < d.n ? `${d.n - d.got} ${low(d.item)} to go · ${Math.max(0, Math.round(d.due - sim.now()))}h left` : `order filled · next in ${Math.max(0, Math.round(d.due - sim.now()))}h` : `${sim.name(sim.state.people[h.who])} runs it. A big, steady buyer once you have ${HOTEL.trust} trust`, run: () => shown(g, h.lot) }, ...(d ? [runners(g, d)] : [])]; }));
       if (tips.length) rows.push({ h: 'Tips', tone: 'bank' }, ...tips.map(l => ({ label: up(sim.lotName(l)), note: `${money(sim.bizAt(l) ? sim.buyValue(sim.bizAt(l)!) : sim.unitCost(l))} · ${Math.round(m.tips[l] - sim.now())}h left`, run: () => shown(g, l) })));
-      rows.push({ h: 'What you have learned', tone: 'you', n: `${known.length} / ${SKILL_KEYS.length}` }); if (!known.length) rows.push({ tip: 'Shopkeepers teach their trade as thanks for a bigger job, and hosts have a trick or two. Everything works without, only slower.' });
+      if (all || known.length) rows.push({ h: 'What you have learned', tone: 'you', n: `${known.length} / ${SKILL_KEYS.length}` }); if (all && !known.length) rows.push({ tip: 'Shopkeepers teach their trade as thanks for a bigger job, and hosts have a trick or two. Everything works without, only slower.' });
       return [...rows, ...known.map(k => { const w = m.skills[k]!; return { p: `${skill(k).name}: ${skill(k).note.toLowerCase()}. From ${sim.name(sim.state.people[w.who])}.` }; })];
     },
     People(g) {
-      const { sim } = g, q = sim.state.x.missions.party; if (!q) return [{ h: 'Evenings out', tone: 'you' }, { p: "Nobody has invited you anywhere. Somebody who owes you a favor will know what's going on." }];
+      const { sim } = g, q = sim.state.x.missions.party; if (!q && !sim.state.x.unlocks.all) return []; if (!q) return [{ h: 'Evenings out', tone: 'you' }, { p: "Nobody has invited you anywhere. Somebody who owes you a favor will know what's going on." }];
       const on = partyOn(sim); return [{ h: 'Evenings out', tone: 'you' }, { p: `${partyName(sim, q)}, ${on ? 'on right now' : partyWhen(sim, q)} at ${sim.lotName(q.place)}. ${PARTIES[q.kind].note}. ${money(q.cost)} at the door.` },
         { row: [{ label: "I'll be there", on: q.going, off: q.inside, run: () => { const r = accept(sim); if (r.ok) mark(g, q.place); return r; } }, { label: 'Not this time', on: !q.going, off: q.inside, run: () => accept(sim, false) }] }, { label: 'Mark it on the map', run: () => shown(g, q.place) }];
     },

@@ -27,5 +27,5 @@ function open(g: Game, panel: Panel) {
   });
 }
 export const storyScreen: Screen = {
-  page: { Empire: (g, panel) => { const n = met(g.sim); return [{ h: 'Your story', tone: 'you', n: `${n} / ${goalsOf(g.sim).length}` }, { label: 'Legacy goals and trophies', note: `${fame(n).name} · ${Object.keys(tale(g.sim).trophies).length} trophies`, run: () => open(g, panel) }]; } },
+  page: { Empire: (g, panel) => { const n = met(g.sim); if (!n && !g.sim.state.x.unlocks.all) return []; return [{ h: 'Your story', tone: 'you', n: `${n} / ${goalsOf(g.sim).length}` }, { label: 'Legacy goals and trophies', note: `${fame(n).name} · ${Object.keys(tale(g.sim).trophies).length} trophies`, run: () => open(g, panel) }]; } },
 };

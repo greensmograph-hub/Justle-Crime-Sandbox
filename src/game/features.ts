@@ -1,3 +1,4 @@
+import { discoverPlay } from './discover';
 import type { Actor } from './actors';
 import type { Furn } from '../sim/sim';
 import type { Game, Near, Target } from './game';
@@ -53,5 +54,4 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, postsPlay, guardsPlay, muggerPlay,
-];
+  securityPlay, cashPlay, postsPlay, guardsPlay, muggerPlay, discoverPlay];

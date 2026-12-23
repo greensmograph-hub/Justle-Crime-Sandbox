@@ -4,6 +4,8 @@ import { errands } from '../sim/missions';
 import { tillOf, waiting } from '../sim/fronts';
 import type { Faction } from '../sim/sim';
 import { TONES, sideTone } from './tone';
+import { knownCrew, knownGang, seenHolder } from '../sim/unlocks';
+import type { Gang } from '../sim/data';
 import { route } from '../game/route';
 import type { Game } from '../game/game';
 
@@ -144,7 +146,7 @@ export class CityMap {
    * are tinted and edged, and the buildings on them coloured more strongly. Streets and water are left alone.
    */
   turf(g: CanvasRenderingContext2D, game: Game, scale: number) {
-    const city = this.city, held = city.corners.map(c => game.sim.control(c.id));
+    const city = this.city, held = city.corners.map(c => seenHolder(game.sim, c.id));
     if (held.every(f => f < 0)) return;
     const { roadX: X, roadZ: Z } = city, across = Z.length, at = new Map(city.corners.map(c => [c.i * across + c.j, held[c.id]]));
     // The stretch of ground along one direction that is nearer this road than its neighbours.
@@ -202,10 +204,10 @@ export class CityMap {
     const dot = (x: number, z: number, k: Mark, r: number, ink?: string) => { const [a, b] = this.px(x, z); mark(g, k, a, b, r / Math.sqrt(scale), ink); };
     for (const b of shops ? sim.state.biz : []) {
       const p = lotPoint(this.city.lots[lotOf(b.lot)], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
-      if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
+      if (b.faction === 0 || b.faction > 0 && knownGang(sim, b.faction as Gang)) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
     for (const lot of show('jobs') ? waiting(sim) : []) { const n = tillOf(sim, lot), p = lotPoint(this.city.lots[lotOf(lot)], -1); if (n >= 20 || n < 0) dot(p.x, p.z, 'envelope', 5, n < 0 ? TONES.bad : undefined); }
-    for (const c of show('rivals') ? sim.state.x.rivals.crews : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
+    for (const c of show('rivals') ? sim.state.x.rivals.crews.filter(q => knownCrew(sim, q.corner)) : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
     for (const o of show('rivals') ? sim.state.x.rivals.outfits : []) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
     for (const j of show('jobs') ? sim.state.jobs : []) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
     for (const lot of show('jobs') ? errands(sim) : []) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }

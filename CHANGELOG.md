@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.21.0
+
+- Panels on the phone (Tab) appear once there is something in them: protection money once somebody pays, crew once you hire, routes once you have a vehicle, and so on through Empire, Online, Bag, You, Heist and Tables.
+- Gangs appear on Rivals and on the map only after you have been on their turf or dealt with them. Corner crews appear once you pass them, and a precinct sergeant once you meet them or run into their officers. A message tells you when you find one. Flying the drone scouts too.
+- Saved games start knowing what they have done, and the gangs and sergeants near their own places.
+
 ## 0.20.0
 
 - The city has its own sound. Traffic, wind in the trees, water, the power station, buzzing lamps and signs, shops, bars, the elevated train, other people's footsteps, church bells and far-off ships are each heard from where they are.

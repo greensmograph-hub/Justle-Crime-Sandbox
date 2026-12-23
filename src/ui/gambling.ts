@@ -93,7 +93,7 @@ export const gamblingScreen: Screen = {
     rows(g) {
       const { sim } = g, G = sim.state.x.gambling, rows: Row[] = [{ h: 'Gambling houses', tone: 'bank', n: denLots(sim).length }], owing = G.regulars.filter(r => r.debt >= 1 || r.promise).sort((a, b) => b.debt - a.debt);
       for (const lot of denLots(sim)) { const d = denAt(sim, lot); rows.push({ label: sim.lotName(lot), note: `${whyShut(sim, lot) ?? `open, ${d.crowd} playing`} · ${money(d.bank)} in the bank · last night ${net(total(d.last))}`, run: () => mark(g, lot) }); }
-      rows.push({ h: 'Who owes you', tone: 'goal', n: money(owing.reduce((n, r) => n + r.debt, 0)) }); if (!owing.length) rows.push({ p: 'Nobody yet.' }); else rows.push({ p: 'Talk to them in person, or go through the book at a table in the house.' });
+      if (owing.length || sim.state.x.unlocks.all) rows.push({ h: 'Who owes you', tone: 'goal', n: money(owing.reduce((n, r) => n + r.debt, 0)) }); if (!owing.length && sim.state.x.unlocks.all) rows.push({ p: 'Nobody yet.' }); else if (owing.length) rows.push({ p: 'Talk to them in person, or go through the book at a table in the house.' });
       for (const r of owing) { const p = sim.state.people[r.who]; rows.push({ label: sim.name(p), note: standing(g, r), run: () => mark(g, p.job === 'owner' ? p.lot : r.den) }); }
       for (const c of G.cars) rows.push({ label: 'A car is waiting for you', note: sim.lotName(c.lot), run: () => mark(g, c.lot) });
       return rows;

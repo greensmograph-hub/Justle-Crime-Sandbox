@@ -233,8 +233,8 @@ export class Screens {
     return [...bagCashRows(this.g), { h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
       { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => sim.eat() : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
       ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
-      { h: 'In your hands', tone: 'plain' }, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' },
-      { h: 'Trunk', n: `${s.trunk.length} / 8` }, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 }];
+      ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' }] : []),
+      ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 } as Row] : [])];
   }
   /** A quick view of the online account. The same pages are on every computer's desktop. */
   private online(): Row[] {
@@ -242,8 +242,11 @@ export class Screens {
     return [...warningRows(this.g.sim),
       ...(computers(sim).length ? [{ h: 'Hack risk a day', tone: 'net' as const }, { meters: computers(sim).map(c => { const r = hackRisk(sim, c); return { label: sim.lotName(c.lot), n: r, of: HACK.most, value: `${riskText(r)} · AV ${avLevel(c)}`, tone: r >= 0.08 ? 'bad' as const : 'cash' as const }; }) }, { tip: 'The more a computer\'s machines make, the likelier a hack. Anti-virus levels and crew on Cyber lower it.' }] : []),
       ...(last ? [{ p: `Day ${last.day}: ${last.text}` }] : []),
-      ...coinRows(this.g.sim, true), ...clickRows(this.g, true), ...gigRows(this.g.sim, true)];
+      ...(this.has('rig') || sim.state.online.coins > 0 ? coinRows(sim, true) : []), ...(this.has('phonewall') || sim.state.online.clicks > 0 ? clickRows(this.g, true) : []), ...(this.has('node') || sim.state.online.gigs.some(j => j.taken) ? gigRows(sim, true) : []),
+      ...(sim.state.x.unlocks.all || (['rig', 'phonewall', 'node'] as const).some(k => this.has(k)) || sim.state.online.coins > 0 || sim.state.online.clicks > 0 ? [] : [{ chips: [{ text: 'Add a mining rig, phone wall or render node to earn here' }] }])];
   }
+  /** Whether the player owns one of these, or everything is shown anyway. */
+  private has(k: FurnKind) { const s = this.g.sim.state; return s.x.unlocks.all || s.furn.some(f => f.kind === k); }
   private desktop = { app: 'coin' as App };
   /** Sitting down at one of your computers. */
   computer(f: Furn) { const alert = this.g.sim.state.x.hacking.unseen[f.id]; this.g.sfx(alert ? 'alert' : 'boot'); this.desktop.app = alert ? 'virus' : 'coin'; this.panel.open(() => computerView(this.g, f.id, this.desktop)); }
@@ -254,11 +257,13 @@ export class Screens {
       return [sim.isClosed(b) ? 'Smashed up' : '', b.status === 'front' ? `Pays ${money(sim.protection(b))} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', envelopeNote(this.g, b.lot)].filter(Boolean);
     };
     const rows: Row[] = [{ banner: placesChart(this.g, footer, lot => { this.mark(lot); this.phone(); }) }];
-    rows.push({ h: 'Protection money', tone: 'cash', n: `${money(paying.filter(b => !sim.offline(b) && b.status !== 'shut').reduce((n, b) => n + sim.protection(b), 0))} a day` });
-    if (!paying.length) rows.push({ chips: [{ text: 'Nobody pays yet' }] }, { tip: `A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
+    // A panel shows once there is something in it. A test tour shows them all.
+    const all = s.x.unlocks.all;
+    if (all || paying.length || payers.length) rows.push({ h: 'Protection money', tone: 'cash', n: `${money(paying.filter(b => !sim.offline(b) && b.status !== 'shut').reduce((n, b) => n + sim.protection(b), 0))} a day` });
+    if (all && !paying.length) rows.push({ chips: [{ text: 'Nobody pays yet' }] }, { tip: `A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
     for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(sim.protection(b))} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
-    rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
-    if (!sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
+    if (all || sim.crew().length) rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
+    if (all && !sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
     for (const p of sim.crew()) rows.push({ label: sim.name(p), note: `${standing(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
     const done = Math.min(s.goal, sim.goals.length), next = sim.goals[done];
