@@ -30,6 +30,7 @@ import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
 import { risksScreen } from './risks';
+import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
@@ -67,5 +68,5 @@ export const SCREENS: Screen[] = [leaseScreen, needsScreen, heistScreen, fedsScr
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, artScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen,
 ];

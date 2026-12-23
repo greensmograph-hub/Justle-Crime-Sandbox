@@ -9,6 +9,16 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Some paintings offered to you are forged, unless you pay an appraiser. Cameras and guards stop thieves walking off with them.
 - You can now be invited to openings at other galleries in the city.
 - Test tour: a new check, "Your own art gallery".
+- Rats and roaches indoors, far more often in poor districts than in well-off ones.
+- Pest spray, sold at corner stores and garden supplies. Look at a rat or roach and press E to clear the whole place for some days.
+- Pest control for pay: calls come in under Empire on the phone, and shopkeepers pay if you spray their place while it is open.
+- Crew can be sent to spray, or kept on pest control from their card.
+- Test tour: "Rats, roaches and pest control".
+- Two sewing machines (order them from the phone, under Machines). The denim sewing machine makes knockoff denim from denim cloth and heavy thread, and the bag sewing machine makes knockoff bags from faux leather and bag hardware. The streetwear shop sells the supplies.
+- Sewn goods can come out with crooked seams. A stitching lamp, a new piece under Protect, makes that rare.
+- The knockoff clothes from the DTG printer are now called bootleg t-shirts. The ones you already have are kept.
+- Two new rare imports from the longshoremen's hall: designer bags and designer glasses.
+- Test tour: "Sewing knockoff denim and bags" and "Designer bags and glasses".
 - Meals can be bought to go. Pick "To go" under "Eat something" in any diner, bar or corner store, carry up to 4, and eat them from the Bag page. They keep until eaten.
 - At a food cart, X takes a snack with you in your pockets (Q eats it).
 - Test tour: new check "Food to go".

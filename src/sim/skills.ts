@@ -17,7 +17,7 @@ export const SKILLS = {
   plates: sk('Fine printing', 'Bill printers, cutters and laminators work 15% faster', ['print'], { machines: ['printer', 'cutter', 'laminator'] }),
   solder: sk('Steady solder', 'Strip benches and phone labs work 15% faster', ['phones'], { machines: ['strip', 'lab'] }),
   discs: sk('Speed burning', 'Disc towers work 15% faster', ['video'], { machines: ['burner'] }),
-  cloth: sk('Hot transfers', 'Shirt presses work 15% faster', ['streetwear'], { machines: ['press'] }),
+  cloth: sk('Hot transfers', 'DTG printers and sewing machines work 15% faster', ['streetwear'], { machines: ['press', 'jeanssew', 'bagsew'] }),
   stones: sk('Stone setting', "Gold crucibles and jeweler's benches work 15% faster", ['jewelry'], { machines: ['crucible', 'setter'] }),
   spanner: sk('Quick strip', 'Car lifts work 15% faster', ['garage', 'chop'], { machines: ['lift'] }),
   overclock: sk('Overclocking', 'Mining rigs, render nodes and phone walls do 15% more', ['miner', 'clicks', 'render'], { machines: ['rig', 'node', 'phonewall'] }),
