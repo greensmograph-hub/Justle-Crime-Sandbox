@@ -127,8 +127,8 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           float t = y, a = atan(x, z);
           if (crownIs == 1) { // hair
             float curl = hair == 4 || hair == 15 || hair == 26 ? 1.0 : 0.0, st = curl > 0.5 ? noise(vPos * 0.0 + vec3(x * 17.0, t * 15.0, z * 17.0)) : noise(vec3(a * 26.0, t * 7.0, seed)); col = H.rgb * (0.55 + 0.85 * st); bump = st * (1.0 + curl); spec = curl > 0.5 ? 0.02 : 0.18; tight = 14.0; ao = 0.62 + 0.38 * smoothstep(0.0, 0.35, t);
-            if (row(20).a > 0.5) col = mix(col, row(20).rgb * (0.55 + 0.85 * st), hair == 12 ? 1.0 : smoothstep(0.35, 0.7, t)); if (t < 0.12 && st < 0.5 && hair != 11 && hair != 4) discard; if (!gl_FrontFacing) col *= 0.5;
-          } else if (crownIs == 3) { col = T.rgb; if (print == 4) col = pattern(4, vec2(a * 0.1, t), vec3(x, t, z) * 0.12, T.rgb, R.rgb, U.rgb, seed); if (mat == 4 || mat == 3) spec = 0.15; col *= 1.0 - 0.3 * band(t, 0.05, 0.08); bump = noise(vec3(x * 3.0, t * 4.0, z * 3.0)); if (!gl_FrontFacing) col *= 0.35; }
+            if (row(20).a > 0.5) col = mix(col, row(20).rgb * (0.55 + 0.85 * st), hair == 12 ? 1.0 : smoothstep(0.35, 0.7, t)); if (t < 0.05 && st < 0.4 && hair != 11 && hair != 4) discard; if (gl_FrontFacing) col *= 0.5;
+          } else if (crownIs == 3) { col = T.rgb; if (print == 4) col = pattern(4, vec2(a * 0.1, t), vec3(x, t, z) * 0.12, T.rgb, R.rgb, U.rgb, seed); if (mat == 4 || mat == 3) spec = 0.15; col *= 1.0 - 0.3 * band(t, 0.05, 0.08); bump = noise(vec3(x * 3.0, t * 4.0, z * 3.0)); if (gl_FrontFacing) col *= 0.35; /* the crown is wound facing in, so what faces us from inside is the lining */ }
           else {
             col = C.rgb; float weave = noise(vec3(a * 40.0, t * 60.0, 1.0)); bool brim = t < 0.34;
             if (hat == 5) { col *= 0.92 + 0.12 * weave; if (t > 0.34 && t < 0.56) col = vec3(0.07); } // fedora

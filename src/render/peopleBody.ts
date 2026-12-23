@@ -431,8 +431,9 @@ function crown(k: Look, hx: number, eyeY: number, hz: number, put: Put, reach: R
         for (let r = 0; r < CROWN.rows; r++) { const t = r / 3 - 1, edge = Math.abs(t) > 0.9, w = cup ? 0.033 * [0.75, 1, 0.75][q < 8 ? q - 4 : 12 - q] : 0.011; if (hid) { put(CROWN0 + r * C + q, hx + sg * 0.05 * Number(q !== 8), eyeY - 0.02, hz); continue; }
           if (cup) { const m = q < 8 ? q - 4 : 12 - q; put(CROWN0 + r * C + q, hx + sg * (ex + (edge ? -0.002 : m === 1 ? 0.028 : 0.022)), eyeY + 0.026 - m * 0.034, hz + 0.016 + t * w); } else put(CROWN0 + r * C + q, hx + s * (ex + 0.007 + (edge ? 0 : 0.006)), eyeY + 0.026 + Math.max(0, c) ** 0.85 * (up - 0.026 + (edge ? 0 : 0.007)), hz + 0.012 + t * w); }
         break; }
-      case 'hood': { // open at the face, down to the collar at the back
-        const open = smooth(1.05, 1.5, ang), rim = eyeY + 0.09 - 0.19 * open, h = 0.135; for (let r = 0; r < CROWN.rows; r++) { const t = r / (CROWN.rows - 1), y = rim + (eyeY + h - rim) * Math.sin(t * Math.PI / 2), R = Math.max(reach(an, y, 0.03), 0.06) + 0.017 + 0.012 * Math.max(0, -c); at(r, r === 6 ? 0 : y > eyeY + 0.09 ? Math.min(R, 0.115 * Math.cos(Math.asin(clamp((y - eyeY - 0.06) / 0.08, 0, 0.98)))) + 0.012 : R, y, 0, 0.004); } break; }
+      case 'hood': { // open at the face, down to the collar at the back, and rounded over the top of the head
+        const open = smooth(1.05, 1.5, ang), rim = eyeY + 0.09 - 0.19 * open, mid = Math.max(rim, eyeY + 0.055), crest = eyeY + 0.162, wide = (y: number) => Math.max(reach(an, y, 0.03), 0.06) + 0.017 + 0.012 * Math.max(0, -c);
+        for (let r = 0; r < CROWN.rows; r++) { const half = CROWN.rows >> 1, t = Math.min(1, r / half), phi = (Math.max(0, r - half) / (CROWN.rows - 1 - half)) * (Math.PI / 2), y = r <= half ? rim + (mid - rim) * t : mid + (crest - mid) * Math.sin(phi); at(r, r === CROWN.rows - 1 ? 0 : r <= half ? wide(y) : wide(mid) * Math.cos(phi) ** 0.95, y, 0, 0.004); } break; }
     } else if (hair && k.hat === 'none' || hair === 'puff' && !HAT[k.hat]) {
       const h0 = eyeY + 0.052 - 0.024 * smooth(0.8, 1.5, ang), up = 0.122 + top, n = (r: number) => { const x = Math.sin((q * 7 + r * 13) * 12.9898) * 43758.5; return x - Math.floor(x); };
       for (let r = 0; r < CROWN.rows; r++) {
