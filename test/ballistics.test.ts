@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BoxGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { drawnHit } from '../src/render/drawnHit';
 import { AIM, ballistic, fireAtPlayer, flyRounds, round } from '../src/game/ballistics';
 import type { Game, Input } from '../src/game/game';
 import { SPECS } from '../src/game/carPhysics';
@@ -109,5 +111,21 @@ describe('cars', () => {
     const { g, c } = parked();
     for (let i = 0; i < 200; i++) g.traffic.shoot(c, 38, (Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 4.4, { pane: i % 4, low: i % 2 === 0 });
     expect(c.damage).toBeGreaterThan(0.9); expect(faults(c.damage, c.harm).reduce((n, f) => n + f.share, 0)).toBeCloseTo(c.damage, 1);
+  });
+});
+
+describe('what a shot leaves', () => {
+  it('is queued for the view: a flash at the gun, then where it landed, glass or solid', () => {
+    const { g } = range(20); g.crowd.list = []; const x = g.player.x, z = g.player.z;
+    const pane = g.walls.add(x + 4, z - 2, x + 4.2, z + 2, 0, 3); pane.clear = true; g.walls.add(x + 8, z - 2, x + 8.5, z + 2, 0, 3);
+    run(g, 0.2, { aim: true }); g.attack(); expect(g.shots).toHaveLength(1); run(g, 0.3, { aim: true });
+    expect(g.impacts.map(i => i.on)).toEqual(['glass', 'solid']); expect(g.impacts[0].x).toBeCloseTo(x + 4, 2); expect(g.impacts[1].x).toBeCloseTo(x + 8, 2);
+    for (let i = 0; i < 60; i++) { g.cool = 0; g.sim.state.weapons.ammo = 9; g.attack(); run(g, 0.1); }
+    expect(g.impacts.length).toBeLessThanOrEqual(24); expect(g.shots.length).toBeLessThanOrEqual(24);
+  });
+  it('finds the drawn surface, and which way it faces', () => {
+    const wall = new Mesh(new BoxGeometry(1, 2, 2), new MeshBasicMaterial()); wall.geometry.translate(5, 1, 0); wall.updateMatrixWorld();
+    const hit = drawnHit([wall], new Vector3(3, 1, 0.2), new Vector3(1, 0, 0), 2)!;
+    expect(hit.point.x).toBeCloseTo(4.5); expect(hit.normal.x).toBeCloseTo(-1); expect(drawnHit([wall], new Vector3(3, 1, 0.2), new Vector3(1, 0, 0), 1)).toBeNull();
   });
 });

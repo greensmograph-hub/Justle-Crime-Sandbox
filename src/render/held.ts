@@ -4,6 +4,8 @@ import { LOAD_W, flatPack, load } from './goods';
 import type { MeshBuilder } from './mesh';
 import { Shape } from './shape';
 
+/** Where each gun's barrel ends, up from the grip and ahead of it (ahead is negative z), as drawn below. */
+export const MUZZLES: Partial<Record<WeaponId, [number, number, number]>> = { pistol: [0, 0.062, -0.167], snub: [0, 0.061, -0.131], shotgun: [0, 0.062, -0.441], smg: [0, 0.064, -0.301], rifle: [0, 0.066, -0.721] };
 /**
  * What the player holds, as shapes. The hands in hands.ts carry and move them.
  * A weapon is built around the point the right hand grips: x is right, y is up and -z points ahead. The fingers wrap

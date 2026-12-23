@@ -1,4 +1,4 @@
-import { AIM, ballistic, flyRounds, round, type Impact, type Round } from './ballistics';
+import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
 import type { WeaponId } from '../sim/arms';
 import { tenantOf } from '../world/tenants';
 import type { Shelf } from './security';
@@ -61,7 +61,7 @@ export class Game {
   driving: Car | null = null; lastCar: Car | null = null;
   /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
   aiming = false; ads = 0;
-  rounds: Round[] = []; impacts: Impact[] = [];
+  rounds: Round[] = []; impacts: Impact[] = []; shots: Shot[] = [];
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
@@ -147,7 +147,7 @@ export class Game {
   }
   /** Down they go. The clinic comes once they have hit the ground. */
   private knockOut() {
-    const text = this.sim.downed(); this.rounds = []; leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
+    const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
     this.fallen = { t: 0, text }; this.sfx('punch');
   }
   private fallStep(dt: number) {
@@ -167,7 +167,7 @@ export class Game {
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
   }
   private respawn(text: string, at: Civic) {
-    abandonRaid(this); this.rounds = []; this.aiming = false; this.ads = 0;
+    abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
     leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text} ${where}`); this.hooks.save();
   }
@@ -212,10 +212,12 @@ export class Game {
     const stray = w.stray * (1 - sights * (1 - AIM.stray)) + (AIM.hip + AIM.moving * moving) * (1 - sights);
     // Drawn leaving the muzzle: low and to the right from the hip, just under the eye down the sights.
     const right = 0.16 * (1 - sights), down = 0.14 - 0.08 * sights, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), off: [number, number, number] = [cs * right, -down, -sn * right];
+    // The view moves the flash and the streak to the gun on screen. This is the guess used where there is none to see.
+    queue(this.shots, { x: p.x + off[0], y: ey + off[1], z: p.z + off[2], yaw: p.yaw, pitch: p.pitch, mine: true, casing: id === 'pistol' || id === 'smg' });
     for (let i = 0; i < w.pellets; i++) {
       // A pattern of pellets keeps its own spread however it is held.
       const r = (w.pellets > 1 ? w.stray + (stray - w.stray * (1 - sights * (1 - AIM.stray))) : stray) * Math.sqrt(Math.random()), t = Math.random() * Math.PI * 2;
-      this.rounds.push(round(p.x, ey, p.z, p.yaw + Math.cos(t) * r, p.pitch + Math.sin(t) * r, b, { reach: w.reach, atPlayer: false, damage: w.damage, head: w.head, off }));
+      this.rounds.push(round(p.x, ey, p.z, p.yaw + Math.cos(t) * r, p.pitch + Math.sin(t) * r, b, { reach: w.reach, atPlayer: false, damage: w.damage, head: w.head, off, from: [p.x, ey, p.z] }));
     }
   }
   toss(power: number) {
