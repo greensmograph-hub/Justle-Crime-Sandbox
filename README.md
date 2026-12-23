@@ -287,6 +287,14 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## Renting and unpaid bills
+
+Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src/game/lease.ts`, the cutting game in `src/game/chaincut.ts` and `src/ui/chaincut.ts`, phone rows in `src/ui/lease.ts`. Checked by `test/lease.test.ts`.
+
+- **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
+- **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.
@@ -447,6 +455,9 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 ### Hustle crews and hangouts
 
 `src/sim/hangouts.ts`, with the rooms in `src/interiors/rooms/hangouts.ts` and the people in `src/game/hangouts.ts`. The pool hall and the gaming den are ground floor warehouses that nobody else claims, saved by place id and fitted out through `hangoutRooms`, so city generation is untouched. A hustle crew is a `CornerCrew` with `hustle` set: it holds no corner (`crewAt` skips it), its `corner` only names a district and is its key, and it does the works marked `hustle` in `rough.ts`. It is found on the local board (needs a computer) or in the den, never by gossip.
+
+### Your own pool hall and gaming den
+`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
