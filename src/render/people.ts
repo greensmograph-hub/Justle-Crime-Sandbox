@@ -16,6 +16,7 @@ export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18
 /** Passers-by take one short look at most, and not all of them do. Then they mind their own business for a while. */
 const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
+  index: number; d2: number;
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
   x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
 }
@@ -42,7 +43,7 @@ export class PeopleView {
   private claim(b: Body): Slot | null {
     let s = this.at.get(b); if (s) return s;
     s = this.slots.find(q => q.used < this.frame - 1);
-    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
+    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look);
     Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
@@ -51,7 +52,7 @@ export class PeopleView {
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
-    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first }, k = s.who = { ...lookFor(who), ...b.wears, ...(b.holds ? { prop: b.holds } : {}) }, slot = this.slots.indexOf(s), n = WIDE * HIGH * 4, h = s.seed;
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first }, k = s.who = { ...lookFor(who), ...b.wears, ...(b.holds ? { prop: b.holds } : {}) }, slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
@@ -101,19 +102,21 @@ export class PeopleView {
       // Somebody who has drawn a weapon is dressed again, with it in their hand.
       if (!s.ready || (b.holds && s.who.prop !== b.holds)) { if (fresh++ >= 5 && !s.ready) continue; this.outfit(s, b, null); }
       this.animate(s, b, dt, eye);
-      this.ball.center.set(b.x, b.y + 0.9, b.z); if (this.view.intersectsSphere(this.ball)) near.push(s);
+      this.ball.center.set(b.x, b.y + 0.9, b.z); if (this.view.intersectsSphere(this.ball)) { s.d2 = (b.x - eye.x) ** 2 + (b.z - eye.z) ** 2 + (b.y - eye.y) ** 2; near.push(s); }
     }
-    const far = (s: Slot) => (s.body!.x - eye.x) ** 2 + (s.body!.z - eye.z) ** 2 + (s.body!.y - eye.y) ** 2; near.sort((a, b) => far(a) - far(b));
+    near.sort((a, b) => a.d2 - b.d2);
     const count = [0, 0, 0]; this.triangles = 0; let shades = 0;
     for (const s of near) {
-      const b = s.body!, slot = this.slots.indexOf(s), at = slot * ROW * 4, r = Math.sqrt(far(s)), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
+      const b = s.body!, slot = s.index, at = slot * ROW * 4, r = Math.sqrt(s.d2), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
       if (r < 40) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }
-    this.lods.forEach((l, i) => { l.geo.instanceCount = count[i]; l.mesh.visible = count[i] > 0; l.slots.needsUpdate = true; });
-    this.shade.count = shades; this.shade.visible = shades > 0; this.shade.instanceMatrix.needsUpdate = true; this.pose.needsUpdate = true;
+    this.lods.forEach((l, i) => { l.geo.instanceCount = count[i]; l.mesh.visible = count[i] > 0; if (count[i] > 0) l.slots.needsUpdate = true; });
+    this.shade.count = shades; this.shade.visible = shades > 0;
+    if (shades > 0) this.shade.instanceMatrix.needsUpdate = true;
+    if (near.length > 0) this.pose.needsUpdate = true;
   }
   /** Lets the next city start with nobody in it. */
   dispose() { this.shape.dispose(); this.pose.dispose(); }

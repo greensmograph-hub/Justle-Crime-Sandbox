@@ -2,11 +2,15 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.38.1
+## 0.38.2
 
 - Attack a boss at a sit-down and they no longer vanish when you step back. Badly hurt, they run to a car at the kerb and drive off, from a park bench or a back room.
 - A captain in jail: the two ways out are side by side on their card, bail or the sergeant, with what each costs and whether it stays on their record. You only need one.
 - Waking up at the clinic or Central Booking, what happened is one line to a sentence and stays up longer.
+
+## 0.38.1
+
+- The game does less drawing work each frame: doors and windows that are far off or behind you are skipped, and closed shops' lights cost less.
 
 ## 0.38.0
 
