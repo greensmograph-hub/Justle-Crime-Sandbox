@@ -1,7 +1,8 @@
 import { dist2 } from '../core/rng';
 import { WEAPONS, giveWeapon, type WeaponId } from '../sim/arms';
-import type { Gang, Item } from '../sim/data';
+import { NEMESIS, type Gang, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
+import { dig, fileOf, working } from '../sim/nemesis';
 import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
 import type { Crate } from '../sim/sim';
 import { LockPick } from '../ui/lockpick';
@@ -11,6 +12,7 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { GRADES, shaky } from './lockpick';
+import { breathing, makeSure, shout } from './nemesis';
 
 /** Rival gangs at street level: corner crews, ambushes, friends in a fight, and safehouses. The rules are in src/sim/rivals.ts. */
 interface Live { think: number; /** Seconds until the next ambush, and until friends come again. */ ambush: number; help: number; /** The safehouse floor that is loaded and has its people in. */ nest: string; /** Seconds the drone has watched each gang's building. */ watched: number[] }
@@ -40,9 +42,9 @@ function corners(g: Game) {
 function hunt(g: Game, s: Live, dt: number) {
   const foe = g.sim.state.x.rivals.outfits.filter(o => o.war && o.members.length), p = g.player; if (!foe.length) return;
   if (g.wanted || g.mini || g.driving || g.drone.on || g.sim.state.raid?.active || g.roomAt(p.x, p.z, p.y) || (s.ambush -= dt) > 0) return;
-  s.ambush = AMBUSH[0] + Math.random() * (AMBUSH[1] - AMBUSH[0]); const o = foe[Math.floor(Math.random() * foe.length)], q = g.crowd.streetPoint(p.x, p.z, 24), lead = atHome(g.sim, o).find(m => !m.boss);
-  for (let i = 0; i < 3; i++) { const at = { x: q.x + (i - 1) * 0.9, z: q.z }; g.walls.resolve(at, 0.35, 0.15); const a = g.crowd.goon(at.x, at.z, o.gang, -1); a.kept = 'hunt'; if (!i && lead) g.crowd.name(a, lead.who, lead.gun, false); else a.arms = i === 1 ? 'pistol' : 'bat'; a.mode = 'fight'; }
-  g.hooks.toast(`The ${g.sim.factionName(o.gang)} have found you`, 'bad');
+  s.ambush = AMBUSH[0] + Math.random() * (AMBUSH[1] - AMBUSH[0]); const o = foe[Math.floor(Math.random() * foe.length)], q = g.crowd.streetPoint(p.x, p.z, 24), home = atHome(g.sim, o).filter(m => !m.boss), strong = working(g.sim, o.gang, 'enforcer'), lead = home.find(m => m === strong) ?? home[0], f = lead && fileOf(g.sim, lead.who);
+  for (let i = 0; i < (strong ? 3 : 2); i++) { const at = { x: q.x + (i - 1) * 0.9, z: q.z }; g.walls.resolve(at, 0.35, 0.15); const a = g.crowd.goon(at.x, at.z, o.gang, -1); a.kept = 'hunt'; if (!i && lead) g.crowd.name(a, lead.who, lead.gun, false); else a.arms = i === 1 ? 'pistol' : 'bat'; a.mode = 'fight'; }
+  g.hooks.toast(`The ${g.sim.factionName(o.gang)} have found you`, 'bad'); if (f && (f.scars || f.wins)) shout(g, f);
 }
 /** A gang that stands with the player against another sends two people when it comes to blows. */
 function friends(g: Game, s: Live) {
@@ -114,10 +116,12 @@ function scout(g: Game, s: Live, dt: number) {
 
 // ---------- the fallen ----------
 function pockets(g: Game, a: Actor) {
-  const { sim } = g, named = !!a.person, boss = a.role === 'boss', n = Math.round((boss ? 260 : named ? 70 : 12) * (1 + Math.random())), got = [`$${n}`]; a.searched = true; sim.state.dirty += n; sim.bump('earned', n);
+  const { sim } = g, named = !!a.person, boss = a.role === 'boss', job = a.person && fileOf(sim, a.person.id)?.job, n = Math.round((boss ? 260 : job === 'money' ? 420 : named ? 70 : 12) * (1 + Math.random())), got = [`$${n}`]; a.searched = true; sim.state.dirty += n; sim.bump('earned', n);
   if (a.arms && (named || Math.random() < 0.25)) got.push(`a ${arm(g, a.arms, WEAPONS[a.arms].slot === 'gun' ? 8 : 0)}`); else if (a.arms && WEAPONS[a.arms].slot === 'gun') { sim.state.weapons.ammo += 6; got.push('6 rounds'); }
   g.sfx('cash', 0.6); g.hooks.toast(`You find ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got[got.length - 1]}` : got[0]}`, 'good');
   if (a.gang && named && !outfitOf(sim, a.gang).found && Math.random() < (boss ? 0.8 : 0.35)) { g.hooks.toast('There is an address on them, too', 'good'); g.say(learnLair(sim, a.gang)); }
+  // Their phone is full of people.
+  if (a.gang && (named || Math.random() < 0.3)) { const news = dig(sim, a.gang, named ? NEMESIS.phone : 1, a.person?.id); if (news.length) g.hooks.toast(`From their phone: ${news.join('. ')}`, 'good'); }
 }
 
 export const rivalsPlay: Play = {
@@ -128,7 +132,7 @@ export const rivalsPlay: Play = {
     g.crowd.list = g.crowd.list.filter(a => a.kept !== 'hunt' || a.mode !== 'stand');
   },
   targets(g, near, out) {
-    for (const a of g.crowd.list) if (a.mode === 'down' && a.kind === 'goon' && !a.searched && Math.abs(a.y - g.player.y) < 1.2 && near(a.x, a.z, 1.9)) out.push({ x: a.x, y: a.y + 0.3, z: a.z, label: `Search ${a.person ? a.person.first : 'the body'}`, act: () => pockets(g, a) });
+    for (const a of g.crowd.list) if (a.mode === 'down' && a.kind === 'goon' && (!a.searched || breathing(g, a)) && Math.abs(a.y - g.player.y) < 1.2 && near(a.x, a.z, 1.9)) out.push({ x: a.x, y: a.y + 0.3, z: a.z, label: `Search ${a.person ? a.person.first : 'the body'}`, act: () => pockets(g, a), ...(breathing(g, a) ? a.searched ? { label: `Make sure ${a.person!.first} stays down`, act: () => makeSure(g, a) } : { alt: { label: 'Make sure they stay down', act: () => makeSure(g, a) } } : {}) });
   },
   home(g) { const s = live(g); s.ambush = AMBUSH[1]; s.nest = ''; },
 };

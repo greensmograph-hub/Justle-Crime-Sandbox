@@ -5,6 +5,7 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
+import { openBoard } from './board';
 import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
@@ -175,6 +176,7 @@ export class Screens {
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
+    if (f.kind === 'corkboard') return openBoard(this.g, this.panel);
     if (f.kind === 'workbench') return openBench(this.g, this.panel, f.lot);
     if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
     if (FURN[f.kind].game) return openHouse(this.g, this.panel, f.lot);

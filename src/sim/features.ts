@@ -14,6 +14,7 @@ import { missions } from './missions';
 import { crew } from './crew';
 import { fronts } from './fronts';
 import { rivals } from './rivals';
+import { nemesis } from './nemesis';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { smuggling } from './smuggling';
@@ -77,7 +78,7 @@ export const FEATURES = {
   missions,
   crew,
   fronts,
-  rivals,
+  rivals, nemesis,
   clubs,
   routes,
   smuggling,

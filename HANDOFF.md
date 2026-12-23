@@ -24,9 +24,8 @@ Only the Claude project installs builds on the owner's PC.
 
 Each is its own version. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them.
 
-1. **Rival crew members, like the Nemesis system in Shadow of Mordor.** Each rival crew has named members the player can target. A murder board shows who is in each crew, and details fill in as the player learns more. People and crews stay hidden until discovered, as on the Rivals page now. `Outfit.members` in `src/sim/rivals.ts` and `src/ui/rivals.ts` are the places to start. The owner wants the board to be a corkboard, an item the player can place in any of their own spaces.
-2. **City rankings.** How the player's money and sales compare with each gang's, after City of Gangsters. `worth` in `src/sim/story.ts` and `gangCash` are a starting point.
-3. **Freeing a jailed captain.** Pay a friendly police sergeant to lose the case. Sergeant deals are in `src/sim/precinct.ts`, jail and bail in `src/sim/crew.ts`.
+1. **City rankings.** How the player's money and sales compare with each gang's, after City of Gangsters. `worth` in `src/sim/story.ts` and `gangCash` are a starting point.
+2. **Freeing a jailed captain.** Pay a friendly police sergeant to lose the case. Sergeant deals are in `src/sim/precinct.ts`, jail and bail in `src/sim/crew.ts`.
 
 ## Changed lately
 
@@ -37,6 +36,7 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **Discovery (0.18.0, 0.21.0).** Phone pages and their panels stay hidden until they matter. Gangs, corner crews and sergeants are named only once `knownGang`, `knownCrew` or `knownCop` says so (`src/sim/unlocks.ts`). New pages and panels follow the same rule.
 - **Bullets (0.26.0).** Every shot, by anybody, is a `Round` in `src/game/ballistics.ts` that takes time to arrive and drops. Cars stop them and take damage (0.27.0).
 - **Sit-downs (0.28.0).** `x.rivals.talk` has a `venue` and a `place` instead of a `lot`. Places come from `src/sim/sitdown.ts` and the table from `src/game/sitdown.ts`. Only shop back rooms and ground floor warehouses are used, never an office.
+- **People in gangs (0.29.0).** `x.nemesis.files` has a file on everybody in `Outfit.members`: job, strong and weak points, and what the player knows (`src/sim/nemesis.ts`). Show a name, a job or a place of theirs only through `known`, `boardName` and `haunt`. `fell` with `street` set may leave somebody alive.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
 
 ## What the merge kept

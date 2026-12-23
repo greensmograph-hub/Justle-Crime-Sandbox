@@ -7,7 +7,7 @@ import { crewAt, isHideout } from './rivals';
 import type { Sim } from './sim';
 
 /**
- * Where gangs sit down to talk: at a table in the back room of a shop or in a warehouse, and now and then out in a park or
+ * Where gangs sit down to talk: at a table in the back room of a shop or in a warehouse, and now and then on a bench out in a park or
  * a square. Never on a pavement, and never in front of anybody's door. The table itself is set up by src/game/sitdown.ts.
  */
 export type Venue = 'backroom' | 'warehouse' | 'park' | 'plaza';
@@ -75,5 +75,7 @@ export function venueName(sim: Sim, m: Meet): string {
   return m.venue === 'park' ? `in the park at ${near(city.corners).name}` : `in the square by ${near(city.landmarks).name}`;
 }
 /** How to get to the table. */
-export const wayIn = (m: Meet) => (m.place < 0 ? 'Look for the table on the grass.' : 'Go in at the street door. The door from the hall is open for you.');
+export const wayIn = (m: Meet) => (m.place < 0 ? 'Look for the bench on the grass.' : 'Go in at the street door. The door from the hall is open for you.');
+/** What they wait at. */
+export const seatWord = (m: Meet) => (m.place < 0 ? 'bench' : 'table');
 export const meetY = (sim: Sim, m: Meet) => (m.place < 0 ? null : placeY(sim.city, m.place));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TABLE, beside, expected, sitdownPlay, tableOf } from '../src/game/sitdown';
+import { TABLE, beside, seats, expected, sitdownPlay, tableOf } from '../src/game/sitdown';
 import type { Game, Target } from '../src/game/game';
 import { askTalk, bossOf, moveTalk, outfitOf, type Talk } from '../src/sim/rivals';
 import { CLEAR, meetRoom, pickVenue, venueName, venues, type Meet, type Venue } from '../src/sim/sitdown';
@@ -78,12 +78,12 @@ describe('at the table', () => {
     expect(full.length, full.join()).toBeLessThanOrEqual(2); expect(inside).toBeGreaterThan(20);
   }, 120000);
   const g = street(7920), s = g.sim, near = (x: number, z: number, d: number) => Math.hypot(x - g.player.x, z - g.player.z) < d, targets = () => { const out: Target[] = []; sitdownPlay.targets!(g, near, out); return out; };
-  for (const venue of ['backroom', 'park'] as Venue[]) it(`the boss sits across from an empty chair (${venue})`, () => {
+  for (const venue of ['backroom', 'park'] as Venue[]) it(`the boss sits with a place free for the player (${venue})`, () => {
     const m = venues(s).find(q => q.venue === venue)!, t = turnUp(g, m)!, boss = g.crowd.list.find(a => a.role === 'boss' && a.kept === 'talk')!;
     expect(boss.person!.id).toBe(bossOf(outfitOf(s, 1))!.who); expect(boss.seat).toBeGreaterThan(0); expect(g.crowd.list.filter(a => a.kept === 'talk')).toHaveLength(2);
-    const chair = beside(t, -TABLE.apart, TABLE.chair), stood = { ...beside(t, -TABLE.apart, TABLE.chair + 0.8), y: t.y }; Object.assign(g.player, stood);
+    const chair = beside(t, ...seats(t).you), stood = { ...beside(t, -TABLE.apart, TABLE.chair + 0.8), y: t.y }; Object.assign(g.player, stood);
     let talked: unknown = null; (g as unknown as { hooks: object }).hooks = { ...{}, talk: (a: unknown) => { talked = a; }, toast() {}, sfx() {} }; targets()[0].act();
-    expect(talked).toBe(boss); expect(Math.hypot(g.player.x - chair.x, g.player.z - chair.z)).toBeLessThan(0.01); expect(-Math.sin(g.player.yaw) * t.dx - Math.cos(g.player.yaw) * t.dz).toBeCloseTo(-1);
+    expect(talked).toBe(boss); expect(Math.hypot(g.player.x - chair.x, g.player.z - chair.z)).toBeLessThan(0.01); expect(-Math.sin(g.player.yaw) * (boss.x - chair.x) - Math.cos(g.player.yaw) * (boss.z - chair.z)).toBeGreaterThan(0.7); if (m.place < 0) expect(Math.hypot(boss.x - chair.x, boss.z - chair.z)).toBeLessThan(1);
     // Getting up puts the player back where they stood.
     sitdownPlay.step!(g, 0.01); expect(Math.hypot(g.player.x - stood.x, g.player.z - stood.z)).toBeLessThan(0.01);
     // The table stays until the player has gone, and then nothing is left in the way.
