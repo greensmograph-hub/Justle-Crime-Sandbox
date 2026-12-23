@@ -32,6 +32,8 @@ export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, 
 export const DOOR_H = 2.15, OPEN = 9;
 /** The places in each city where a council member has their office. Filled in once a game is made or loaded, and furnished to match. */
 export const wardOffices = new WeakMap<City, Set<number>>();
+/** Rooms fitted out as somewhere a crew hangs around, by place id. Which they are is in the save, see sim/hangouts.ts. */
+export const hangoutRooms = new WeakMap<City, Map<number, 'poolhall' | 'gameden'>>();
 /** Rooms where the player's own furniture never goes, because the fittings are built in. */
 const FITTED: RoomKind[] = ['kitchen', 'bath'];
 export const levelY = (n: number) => (n < 0 ? CURB - 3 : n === 0 ? CURB : GROUND_FLOOR + (n - 1) * FLOOR);

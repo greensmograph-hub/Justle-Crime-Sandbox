@@ -81,7 +81,7 @@ describe('break-ins', () => {
 describe('the desktop', () => {
   it('draws every app, and clears the alert once it is read', () => {
     const g = street(0), s = g.sim, [pc] = put(s, 'computer'); put(s, 'rig'); s.state.online.coins = 3; breakIn(s, pc, new Rng(2));
-    for (const app of ['coin', 'clicks', 'gigs', 'machines', 'virus'] as App[]) { const v = computerView(g, pc.id, { app }); expect(v.skin).toBe('pc'); expect(v.tabs).toHaveLength(5); expect(v.rows.length).toBeGreaterThan(1); }
+    for (const app of ['coin', 'clicks', 'gigs', 'machines', 'board', 'virus'] as App[]) { const v = computerView(g, pc.id, { app }); expect(v.skin).toBe('pc'); expect(v.tabs).toHaveLength(6); expect(v.rows.length).toBeGreaterThan(1); }
     const v = computerView(g, pc.id, { app: 'virus' }), okay = v.rows.find(r => 'label' in r && r.label === 'OK') as { run: () => void }; okay.run(); expect(s.state.x.hacking.unseen[pc.id]).toBeUndefined();
     expect(computerView(g, -1, { app: 'coin' }).title).toBe('No signal');
   });
