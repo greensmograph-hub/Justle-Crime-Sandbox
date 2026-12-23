@@ -8,6 +8,7 @@ import { Ears, type At, type Path, type Point } from './acoustics';
 import type { Actor } from './actors';
 import { SPECS } from './carPhysics';
 import type { Game } from './game';
+import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
 import { surfaceAt } from './move';
 
@@ -29,12 +30,15 @@ const SHOPS: Partial<Record<BizKind, Tone[]>> = {
   video: [{ loop: 'tv', level: 0.06, when: 'open' }, { loop: 'tube', level: 0.01 }], phones: [{ loop: 'tv', level: 0.03, when: 'open' }, { loop: 'tube', level: 0.012 }], print: [{ loop: 'printer', level: 0.06, when: 'open' }, { loop: 'tube', level: 0.01 }],
   streetwear: [{ loop: 'club', level: 0.07, when: 'open' }], miner: [{ loop: 'fans', level: 0.17, rate: 1.1, reach: 24 }], render: [{ loop: 'fans', level: 0.12, reach: 20 }], clicks: [{ loop: 'fans', level: 0.07, rate: 1.05 }],
   garden: [{ loop: 'filter', level: 0.09, rate: 1.1 }], bank: [{ loop: 'murmur', level: 0.025, when: 'open' }], jewelry: [{ loop: 'clock', level: 0.02 }], pawn: [{ loop: 'clock', level: 0.03 }], checks: [{ loop: 'tube', level: 0.018 }], home: [{ loop: 'fridge', level: 0.03 }],
+  gas: [{ loop: 'fridge', level: 0.07 }, { loop: 'tube', level: 0.014 }], liquor: [{ loop: 'fridge', level: 0.06 }, { loop: 'radio0', level: 0.03, when: 'open' }], gym: [{ loop: 'club', level: 0.05, when: 'open' }, { loop: 'fans', level: 0.03 }],
+  tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
 };
 /** And the other rooms of a building. */
 const ROOMS: Partial<Record<RoomKind, Tone[]>> = {
   kitchen: [{ loop: 'fridge', level: 0.04 }], breakroom: [{ loop: 'fridge', level: 0.06 }], boiler: [{ loop: 'boiler', level: 0.12, reach: 22 }], electrical: [{ loop: 'mains', level: 0.07 }], laundry: [{ loop: 'washer', level: 0.11, when: 'day' }],
   corridor: [{ loop: 'tube', level: 0.014 }], stock: [{ loop: 'tube', level: 0.01 }], lobby: [{ loop: 'filter', level: 0.03, rate: 1.2 }], office: [{ loop: 'fans', level: 0.025, rate: 0.9 }, { loop: 'tube', level: 0.008 }], executive: [{ loop: 'clock', level: 0.02 }],
   warehouse: [{ loop: 'tube', level: 0.016 }], vault: [{ loop: 'mains', level: 0.02 }], turbine: [{ loop: 'turbine', level: 0.26, reach: 60 }], clockroom: [{ loop: 'clock', level: 0.2, reach: 25 }],
+  rotunda: [{ loop: 'murmur', level: 0.05, when: 'day' }], auditorium: [{ loop: 'tv', level: 0.12, reach: 24 }], foyer: [{ loop: 'murmur', level: 0.05, when: 'day' }], capitolhall: [{ loop: 'murmur', level: 0.05, when: 'day' }], gallery: [{ loop: 'filter', level: 0.02 }], millhall: [{ loop: 'turbine', level: 0.12, reach: 40, when: 'day' }], markethall: [{ loop: 'murmur', level: 0.18, reach: 26, when: 'day' }, { loop: 'fridge', level: 0.05 }], dome: [{ loop: 'clock', level: 0.03 }],
   club: [{ loop: 'club', level: 0.42, reach: 45, when: 'night' }, { loop: 'murmur', level: 0.2, reach: 20, when: 'night' }],
 };
 /** One home in three has the television on of an evening. */
@@ -42,7 +46,7 @@ const NEIGHBOUR: Tone = { loop: 'tv', level: 0.07, when: 'evening' }, HOMES = ne
 /** Where water finds its way in, a drop at a time. */
 const DAMP = new Set<RoomKind>(['boiler', 'electrical', 'vault', 'stairs', 'lockup']);
 /** How much of the city's roar each kind of district has, and what the hour adds: least at four in the morning, most at five in the afternoon. */
-const ROAR: Record<DistrictKind, number> = { downtown: 1.25, oldtown: 1, industrial: 0.95, projects: 0.85, rowhouse: 0.65 };
+const ROAR: Record<DistrictKind, number> = { downtown: 1.25, oldtown: 1, industrial: 0.95, projects: 0.85, rowhouse: 0.65, suburb: 0.4 };
 export const bustle = (hour: number) => 0.4 + 0.6 * (0.5 - 0.5 * Math.cos(((hour - 4) / 24) * Math.PI * 2)) + 0.2 * Math.exp(-(((hour - 8) / 1.5) ** 2)) + 0.25 * Math.exp(-(((hour - 17) / 1.8) ** 2));
 const on = (w: Tone['when'], hour: number, biz?: BizKind) => !w || (w === 'open' ? !!biz && openAt(biz, hour) : w === 'night' ? hour >= 20 || hour < 4 : w === 'day' ? hour >= 8 && hour < 21 : hour >= 17.5 && hour < 23.5);
 /** A number from 0 to 1 that always belongs to the same thing. */
@@ -66,7 +70,7 @@ export class Ambience {
   update(dt: number, ear: Point, fx: number, fz: number, night: number): Part {
     const { ears, g } = this; this.clock += dt; ears.place(ear, fx, fz, dt); this.steps(); this.bells(dt); this.drops(dt);
     if ((this.fast -= dt) > 0) return this.out; this.fast = 0.05;
-    if ((this.slow -= 0.05) <= 0) { this.slow = 0.25; this.still = []; this.city(night); this.rooms(); machineHums(g, ears, this.still); }
+    if ((this.slow -= 0.05) <= 0) { this.slow = 0.25; this.still = []; this.city(night); this.rooms(); machineHums(g, ears, this.still); lifeSounds(g, ears, this.still); }
     const list = [...this.still]; this.traffic(list); this.train(list); this.stats.points = list.length;
     this.out = { sources: this.loudest(list), air: this.air(night), outside: ears.outside, space: ears.space, yaw: Math.atan2(-fx, -fz) }; return this.out;
   }
@@ -97,7 +101,7 @@ export class Ambience {
     const { ears, g } = this, { city } = g, b = blockAt(city, ears.x, ears.z), hour = g.sim.state.hour, kind = city.districts[g.corner().district].kind, high = Math.max(0, ears.y - 5);
     // Gusts wander between nothing and a good blow, and it always blows harder up on a roof.
     this.gust = 0.45 + 0.3 * Math.sin(this.clock / 7.3) + 0.2 * Math.sin(this.clock / 3.1 + 1) + 0.12 * Math.sin(this.clock / 1.3);
-    const green = b?.kind === 'park' ? 1 : kind === 'rowhouse' ? 0.7 : kind === 'downtown' || kind === 'industrial' ? 0.15 : 0.35;
+    const green = b?.kind === 'park' ? 1 : kind === 'suburb' ? 0.9 : kind === 'rowhouse' ? 0.7 : kind === 'downtown' || kind === 'industrial' ? 0.15 : 0.35;
     return { city: 0.1 * ROAR[kind] * bustle(hour) * (1 + Math.min(0.4, high * 0.02)), wind: (0.012 + Math.min(0.09, high * 0.004)) * (0.4 + this.gust), crickets: night > 0.35 ? 0.02 * green * Math.min(1, (night - 0.35) * 3) : 0 };
   }
 

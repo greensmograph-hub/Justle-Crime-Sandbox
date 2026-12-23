@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
@@ -23,6 +23,8 @@ import { HAZE, lampMap } from './light';
 import { glowMaterial, uniforms, worldMaterial } from './psx';
 import { sky } from './sky';
 import { disc } from './models';
+import { brandOf } from '../world/brands';
+import { PALETTES, crown, dressDistrict, houseWalls } from './district';
 import { dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
 import { streetProp } from './street';
@@ -31,7 +33,10 @@ import { type Layer } from './textures';
 const TINTS: Record<string, number[]> = {
   downtown: [0xd8d8dc, 0xc0b8a8, 0x9aa4b0], oldtown: [0xb86a50, 0xa8785c, 0xc8a078, 0x8a5a4c], projects: [0xc8b494, 0xb0a898, 0xa86c54],
   industrial: [0x8c9698, 0xa8765c, 0x7c8a78, 0xb0a088], rowhouse: [0xd8c8a0, 0x9cb0a4, 0xb87a68, 0xc8bcb0, 0x8c9cac],
+  suburb: [0xe8e4d8, 0xb8c8c4, 0xd8c8a8, 0xc8a090, 0xa8b4c4, 0xc8d0b0],
 };
+/** The wall colours of a district in this city. */
+const tintsOf = (city: City, kind: DistrictKind) => (city.type && PALETTES[city.type]?.[kind]) || TINTS[kind];
 const AWNING = [0xb0402e, 0x2f6b52, 0x2c4a78, 0xc78a2a, 0x6b3a5c];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
@@ -112,7 +117,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
   }
   /** Paving is kept clean downtown and has been left to darken elsewhere. */
-  const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
+  const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, suburb: 0xf4f0e8, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
   const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
   if (markings.triangles) {
@@ -132,6 +137,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (b.kind === 'hill') terrain.hill(m, city, b);
     else if (b.kind === 'water') { /* drawn with the ground */ }
     else if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
+    else if (city.life && b.kind === 'built' && (b.yard || kind === 'suburb')) gardens(m, city, b, slab);
     else if (b.kind === 'built' || b.kind === 'dock') m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
     if (hasSlab) for (const l of city.lots) if (l.block === b.id && !l.mark && streetShop(l)) {
       const f = lotFrame(l), [a, b0] = shopSpan(l), D = shopDepth(l);
@@ -143,9 +149,11 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       // Pavement goes around the middle, not under it: vertex snapping makes stacked flat surfaces flicker.
       const w = b.x1 - b.x0 - 5, d = b.z1 - b.z0 - 5, e = 2.5;
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
-      m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.kind === 'park' ? 'grass' : 'asphalt' });
+      m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.plaza ? 'paving' : b.kind === 'park' ? 'grass' : 'asphalt' });
+      // No ground under a landmark with rooms: its own floor lies there.
+      for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
-    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), TINTS[kind], walls, glass, [clear(l, 0), clear(l, 1)]);
+    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [clear(l, 0), clear(l, 1)]);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -156,7 +164,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l));
+        if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
+        roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
       if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; } // the plain version is enough to cast a shadow
     }
@@ -165,6 +175,21 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
 
   const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), directories(city), glows(city, glass), train(city, material));
   return group;
+}
+
+/** The ground of a block that is not paved from wall to wall: lawns with paths and drives round houses, or tarmac round a gas station or a row of shops. */
+function gardens(m: CityBuilder, city: City, b: Block, slab: Paint) {
+  const e = 3, X0 = b.x0 + e, X1 = b.x1 - e, Z0 = b.z0 + e, Z1 = b.yard ? b.yard.z1 : b.z1 - e, flat = (x0: number, z0: number, x1: number, z1: number, p: Paint) => { if (x1 - x0 > 0.02 && z1 - z0 > 0.02) m.quad([x0, CURB, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], (x1 - x0) / (p.scale ?? 4), (z1 - z0) / (p.scale ?? 4), p); };
+  m.box(b.x0, 0, b.z0, b.x1, CURB, Z0, slab); m.box(b.x0, 0, Z1, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, Z0, X0, CURB, Z1, slab); m.box(X1, 0, Z0, b.x1, CURB, Z1, slab);
+  const tar: Paint = { tex: 'asphalt', color: 0xb8b8bc, tint: GROUND_CUT }; if (b.yard) { flat(X0, Z0, X1, Z1, tar); return; }
+  const lawn: Paint = { tex: 'grass', tint: GROUND_CUT }, path: Paint = { tex: 'paving', scale: 2, tint: GROUND_CUT }, drive: Paint = { tex: 'sidewalk', color: 0xc8c4bc, scale: 3, tint: GROUND_CUT }, mid = (Z0 + Z1) / 2;
+  // Each row is cut into strips from the pavement to the middle of the block, so that nothing lies on top of anything else.
+  for (const face of [0, 1]) {
+    const [z0, z1] = face ? [mid, Z1] : [Z0, mid], cuts: [number, number, Paint, number][] = [];
+    for (const l of city.lots) if (l.block === b.id && l.face === face && l.yard) { const [d] = lotFrame(l).at(entryU(l), 0); cuts.push([d - 0.65, d + 0.65, path, l.yard], [l.x1 + 0.35, l.x1 + 3.55, drive, l.yard + 8]); }
+    let x = X0; for (const [a, c, p, far] of cuts.sort((p, q) => p[0] - q[0])) { const q0 = Math.max(x, a), q1 = Math.min(X1, c), [n0, n1] = face ? [z1 - far, z1] : [z0, z0 + far]; flat(x, z0, q0, z1, lawn); flat(q0, n0, q1, n1, p); if (face) flat(q0, z0, q1, n0, lawn); else flat(q0, n1, q1, z1, lawn); x = Math.max(x, q1); }
+    flat(x, z0, X1, z1, lawn);
+  }
 }
 
 const TRAIN_LEN = TRAIN.long, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
@@ -321,7 +346,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
   m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
-  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: AWNING[l.id % AWNING.length] }, 0.95);
+  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: brandOf(l)?.board ?? AWNING[l.id % AWNING.length] }, 0.95);
   const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
   storefront(l, {
     slab: (u0, y0, u1, y1, v0, v1, out, inn, edges) => {
@@ -386,8 +411,9 @@ function signs(city: City): THREE.Mesh {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   shops.forEach((l, i) => {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
-    g.fillStyle = l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
-    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
+    const own = brandOf(l), hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    g.fillStyle = own ? hex(own.board) : l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
+    g.fillStyle = own ? hex(own.ink) : '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
     const [u0, u1] = signSpan(l), n = pos.length / 3;
     for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.275); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
@@ -470,7 +496,7 @@ function glows(city: City, glass: Glass): THREE.InstancedMesh {
   lamps.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 4.95, p.z)); m.setColorAt(i, C.setHex(0xffb860)); });
   shops.forEach((l, k) => {
     // One metre deep into the pavement for each of its three, brightest at the glass.
-    const i = lamps.length + k, f = lotFrame(l), [a, b] = shopSpan(l), w = b - a + 0.6, [x, z] = f.at((a + b) / 2, -1.45), hue = l.biz === 'bar' ? 0xff7a50 : l.biz === 'phones' || l.biz === 'video' ? 0x9ac0ff : 0xffdca0;
+    const i = lamps.length + k, f = lotFrame(l), [a, b] = shopSpan(l), w = b - a + 0.6, [x, z] = f.at((a + b) / 2, -1.45), hue = l.biz === 'bar' ? 0xff7a50 : l.biz === 'phones' || l.biz === 'video' ? 0x9ac0ff : l.biz === 'arcade' ? 0xb080ff : l.biz === 'tattoo' ? 0xff7090 : 0xffdca0;
     kind.setX(i, 1); spill.set(l.id, [i, hue]); m.setColorAt(i, C.setHex(hue)); m.setMatrixAt(i, M.set(f.rx * w, 0, -f.nx * 2.9, x, 0, 1, 0, CURB + 0.03, f.rz * w, 0, -f.nz * 2.9, z, 0, 0, 0, 1));
   });
   glass.onPaper = (lot, shut) => { const s = spill.get(lot); if (s) { m.setColorAt(s[0], C.setHex(shut ? 0 : s[1])); m.instanceColor!.needsUpdate = true; } };

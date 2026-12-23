@@ -12,7 +12,7 @@ export type RoomKind =
   | 'shop' | 'stock' | 'vault' | 'lobby' | 'passage' | 'corridor' | 'stairs' | 'hut' | 'staff'
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
   | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
-  | 'nave' | 'turbine' | 'clockroom' | 'lighthouse'
+  | 'nave' | 'turbine' | 'clockroom' | 'lighthouse' | 'foyer' | 'auditorium' | 'capitolhall' | 'gallery' | 'millhall' | 'markethall' | 'dome'
   | 'rotunda' | 'chamber' | 'ward';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
 /** Place ids of offices that came with dividing the floors. */
@@ -76,7 +76,7 @@ export function liftOf(l: Lot) {
 function plan(city: City, l: Lot): Plan {
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), { w } = lotFrame(l), style = styleOf(city, l), k = skeleton(l), R = w - WALL;
   const basement = city.blocks[l.block].kind !== 'dock', lift = l.floors >= 5;
-  const use: Use = style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
+  const use: Use = l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
   const p: Plan = { lot: l, use, levels: [], units: new Map(), basement, lift, low: basement ? -1 : 0, gone: new Map() };
   let units = 0, level!: Level, ghost = false;
   const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; if (!ghost) level.rooms.push(r); return r; };
@@ -114,7 +114,7 @@ function plan(city: City, l: Lot): Plan {
 
   if (basement) {
     open(-1, 2.7);
-    const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && rng.chance(0.08);
+    const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && style !== 'suburb' && rng.chance(0.08);
     if (club) { intoHall(room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id))), 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff'); }
     else if (l.biz === 'bank') {
       // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
@@ -222,9 +222,11 @@ function marked(l: Lot): Plan {
   const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, theater: 9.4, museum: 7.2, capitol: 11.6, mill: 7.4, market: 7, observatory: 6.6, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
   if (l.mark === 'church') room('nave', WALL, WALL, R, B);
   else if (l.mark === 'lighthouse') room('lighthouse', WALL, WALL, R, B);
+  else if (l.mark === 'theater') { const v = 4.6; room('foyer', WALL, WALL, R, v); room('auditorium', WALL, v + 0.12, R, B); for (const u of [2.6, w - 2.6]) door('inner', u, v + 0.06, 'u', 1.3); }
+  else if (l.mark === 'museum' || l.mark === 'capitol' || l.mark === 'mill' || l.mark === 'market' || l.mark === 'observatory') room(({ museum: 'gallery', capitol: 'capitolhall', mill: 'millhall', market: 'markethall', observatory: 'dome' } as const)[l.mark], WALL, WALL, R, B);
   else if (l.mark === 'cityhall') {
     // The entrance hall right across the front, with the council chamber behind it between the records office and the mayor's.
     const F = 7, a = 6.6, b = w - 6.6; room('rotunda', WALL, WALL, R, F); room('office', WALL, F + 0.12, a - 0.12, B); room('chamber', a, F + 0.12, b, B); room('executive', b + 0.12, F + 0.12, R, B);
@@ -249,7 +251,7 @@ function marked(l: Lot): Plan {
  */
 function slanted(city: City, l: Lot): Plan {
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), style = styleOf(city, l), k = skeleton(l), c = k.u;
-  const use: Use = style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.4) ? 'lofts' : 'homes';
+  const use: Use = l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.4) ? 'lofts' : 'homes';
   const p: Plan = { lot: l, use, levels: [], units: new Map(), basement: true, lift: l.floors >= 5, low: -1, gone: new Map() };
   let level!: Level, units = 0;
   const room = (kind: RoomKind, t0: number, v0: number, t1: number, v1: number, place = -1): Room => { const [u0, u1] = fromCore(l, t0, t1), r = { kind, u0, v0, u1, v1, place }; level.rooms.push(r); return r; };

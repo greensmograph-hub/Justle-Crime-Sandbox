@@ -4,10 +4,11 @@ import { facing, polyWalls, ring, type CityBuilder } from './cityKit';
 import type { MeshBuilder, Paint } from './mesh';
 import { disc, tyre } from './models';
 import { Shape } from './shape';
+import { sight } from './sights';
 
 const TAU = Math.PI * 2;
 /** A pitched roof over a rectangle, its ridge along z, with gable ends. */
-function gable(a: Shape, x0: number, z0: number, x1: number, z1: number, y: number, rise: number, slate: Paint, wall: Paint, over = 0.35) {
+export function gable(a: Shape, x0: number, z0: number, x1: number, z1: number, y: number, rise: number, slate: Paint, wall: Paint, over = 0.35) {
   const c = (x0 + x1) / 2, t = y + rise, k = rise / (c - x0), d = y - over * k; for (const [z, e] of [[z1, 1], [z0, -1]]) { const L = e > 0 ? x0 : x1, R = e > 0 ? x1 : x0; a.quad([L, y, z], [R, y, z], [c, t, z], [c, t, z], wall); }
   const A = z0 - over, B = z1 + over; a.quad([x0 - over, d, A], [x0 - over, d, B], [c, t + 0.05, B], [c, t + 0.05, A], slate); a.quad([x1 + over, d, B], [x1 + over, d, A], [c, t + 0.05, A], [c, t + 0.05, B], slate);
   a.quad([x0 - over, d, B], [x0 - over, d, A], [c, t - 0.2, A], [c, t - 0.2, B], wall, 0.7); a.quad([x1 + over, d, A], [x1 + over, d, B], [c, t - 0.2, B], [c, t - 0.2, A], wall, 0.7);
@@ -18,13 +19,13 @@ function lancet(a: Shape, x: number, y: number, z: number, w: number, h: number,
   a.face(x - w / 2, y, x + w / 2, H, z + 0.04, glass); a.quad([x - w / 2, H, z + 0.04], [x + w / 2, H, z + 0.04], [x, H + p, z + 0.04], [x, H + p, z + 0.04], glass); a.box(x - 0.03, y, z + 0.04, x + 0.03, H + p * 0.7, z + 0.09, stone, stone, false); a.box(x - w / 2, y + h * 0.5, z + 0.04, x + w / 2, y + h * 0.5 + 0.06, z + 0.09, stone, stone, false);
 }
 /** Straight steelwork from corner to corner, with crossed braces between two uprights. */
-function lattice(a: Shape, p: number[], q: number[], r: number[], s: number[], n: number, t: number, c: Paint) {
+export function lattice(a: Shape, p: number[], q: number[], r: number[], s: number[], n: number, t: number, c: Paint) {
   const at = (A: number[], B: number[], k: number) => A.map((v, i) => v + (B[i] - v) * k), rod = (A: number[], B: number[], w = t) => a.tube(A[0], A[1], A[2], B[0], B[1], B[2], w, c, w, 4);
   for (let i = 0; i < n; i++) { const k = i / n, e = (i + 1) / n; if (i % 2) rod(at(p, q, k), at(r, s, e)); else rod(at(r, s, k), at(p, q, e)); rod(at(p, q, e), at(r, s, e)); }
 }
 
 /** A way in from the street: cuts through everything between the pavement and the front of the rooms, and lines what is left. Whatever was drawn inside the rooms goes too, up to `top`. */
-function entrance(m: CityBuilder, from: number, l: Landmark, out: number, front: number, lining: Paint, half: number, back: number, top: number) {
+export function entrance(m: CityBuilder, from: number, l: Landmark, out: number, front: number, lining: Paint, half: number, back: number, top: number) {
   m.carve(from, l.x - half, -1, l.z - front + 0.22, l.x + half, l.y + top, l.z + back);
   const w = 0.6, h = 2.15; m.carve(from, l.x - w, -1, l.z - out, l.x + w, l.y + h, l.z - front + 0.02); if (out - front < 0.15) return;
   const a = new Shape(m, l.x, l.y, l.z, 1, 0, 0, 1, 0, false, false), p = -out + 0.12, q = -front;
@@ -33,6 +34,7 @@ function entrance(m: CityBuilder, from: number, l: Landmark, out: number, front:
 
 /** The things you can see over the rooftops. */
 export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Colliders) {
+  if (sight(m, l, city, walls)) return;
   const from = m.mark, { x, z, y } = l, a = new Shape(m, x, y, z, 1, 0, 0, 1, 0, false, false), stone = a.tex('panel', 0xe0d4b8, 4), dark = a.flat(0x35383c), red = a.flat(0xff3a28, 1), gold = a.flat(0xe0b850, 0.5);
   const tower = (r: number, h0: number, h1: number, side: Paint, top: Paint = side) => a.box(-r, h0, -r, r, h1, r, side, top), step = (r0: number, h0: number, r1: number, h1: number, p: Paint) => a.loft([-r0, -r0, r0, r0], h0, [-r1, -r1, r1, r1], h1, p, p);
   const solid = (p: number, q: number, h: number) => walls.add(x - p, z - q, x + p, z + q, 0, y + h), side = (i: number) => facing(m, x, z, i as 0 | 1 | 2 | 3, y, false);

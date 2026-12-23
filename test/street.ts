@@ -13,12 +13,13 @@ import { SIDEWALK, blockAt } from '../src/world/city';
 const blank = (): unknown => new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'width' ? 10 : blank()), set: () => true, apply: () => blank() });
 
 /** The whole game without a screen: a real city with its walls, doors, furnished rooms and people, but nobody in the street until a test puts them there. */
-export function street(seed: number, sim: Sim = new Sim(seed)) {
+export function street(seed: number, sim: Sim = new Sim(seed), lively = false) {
   const doc = globalThis as { document?: unknown }, had = doc.document; doc.document = { createElement: () => blank() };
   const hooks = new Proxy({}, { get: () => () => {} }) as Hooks, g = new Game(sim, hooks), mat = new THREE.MeshBasicMaterial(), glass = new Glass(3000);
   buildCity(g.city, mat, g.walls, glass); doc.document = had;
   const doors = new Doors(g.city, mat, g.walls, glass);
   g.start(doors, new Interiors(g.city, mat, g.walls, doors, { owned: p => g.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => g.arrive(n, l, s), leave: n => g.leave(n) }));
+  if (!lively) g.city.life = undefined;
   (g.crowd as unknown as { populate(): void }).populate = () => {};
   return g;
 }

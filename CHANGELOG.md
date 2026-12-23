@@ -6,6 +6,19 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
+- A livelier city, in new games only. Saves you already have keep the city they were made with.
+- Suburbs: a new kind of district, with houses, porches, pitched roofs, lawns, hedges and yards.
+- Every kind of district has its own architecture: gables and shutters in the old town, bay windows on row houses, balconies and murals on the projects, saw-tooth roofs and stacks on factories, fins and lit canopies downtown.
+- Skyscrapers. A Large city grows several of 20 to 34 floors, each with its own top, a medium one gets a few lower ones, and you can take the lift up them.
+- New landmarks you can go inside: a theater, a museum, a capitol, a textile mill, a market hall and an observatory. There is also a big wheel that turns, a city gate, a fountain and a water tower. Each type of city and each map has its own.
+- Gas stations with pumps and a shop, parking garages with ramps, strip malls and building sites.
+- Six new businesses: gas station, liquor store, gym, tattoo parlor, record store and arcade.
+- Nine fast food chains, seven clothing chains and three gas brands, each with its own colors, sign, fittings and names for what it sells. Prices and effects are the same as before.
+- People have things to do: food carts, buskers, chess, basketball, cookouts, yoga, a card hustle, fishing, dog walking, gardening, building work and more, by day and by night. You can buy a snack, tip a busker or bet on the red card.
+- Cats and dogs you can pet, pigeons, gulls, sparrows and crows that fly up when you come close, and rats after dark. They make sounds too.
+- Fixed: drivers on a route paced back and forth outside a shop that was closed for the hour. They now go to its door and back.
+- Fixed: now and then the table at a sit-down was set right inside the door, so you couldn't get to your chair.
+- Test tour: a new group of checks, "New 9: a livelier city".
 
 ## 0.52.0
 

@@ -24,6 +24,7 @@ export const clock = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM'
 export const HOURS: Record<BizKind, [number, number]> = {
   corner: [6, 23], garden: [8, 18], print: [9, 18], diner: [6, 22], laundry: [7, 23], pawn: [10, 19], garage: [8, 19], barber: [9, 19], phones: [10, 20],
   video: [11, 24], streetwear: [11, 20], jewelry: [10, 18], miner: [9, 21], clicks: [9, 21], render: [9, 21], bank: [BANK_HOURS[0], BANK_HOURS[1]], checks: [9, 21], home: [0, 24],
+  gas: [0, 24], liquor: [10, 24], gym: [6, 23], tattoo: [12, 22], records: [10, 21], arcade: [11, 24],
   // The night trades open in the early evening and shut in the small hours.
   bar: [17, 3], chop: [18, 4],
 };
