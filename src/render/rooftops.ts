@@ -1,4 +1,6 @@
-import { FLOOR, GROUND_FLOOR, lotFrame, skeleton, type Lot } from '../world/city';
+import { CURB, FLOOR, GROUND_FLOOR, lotFrame, skeleton, type Lot } from '../world/city';
+import { BACK_W } from '../world/backdoors';
+import { DOOR_H } from '../world/interior';
 import type { Colliders } from '../game/physics';
 import { COURSED, SILLS, baysOf, signSpan } from '../world/facade';
 import type { Rng } from '../core/rng';
@@ -9,6 +11,17 @@ import type { Layer } from './textures';
 
 /** A frame over a building: x along its front, z out toward the street, so the back of the lot is at z = -d. */
 export function overLot(m: MeshBuilder, l: Lot, lite: boolean) { const f = lotFrame(l), [x, z] = f.at(0, 0); return new Shape(m, x, 0, z, f.rx, f.rz, -f.nx, -f.nz, 0, lite, false); }
+
+/** What goes round a back door: a frame, a tin canopy on brackets with a caged lamp under it, a step and a bell. Under 150 triangles. */
+export function dressBack(m: MeshBuilder, l: Lot, u: number, lite: boolean) {
+  const f = lotFrame(l), [x, z] = f.at(u, f.d), a = new Shape(m, x, CURB, z, -f.rx, -f.rz, f.nx, f.nz, 0, lite, false), h = BACK_W / 2, frame = a.flat(0x3c4044), tin = a.tex('metal', [0x8a8e90, 0x7a5a4a, 0x5a6e66][l.id % 3], 1.2);
+  for (const s of [-1, 1]) a.box(s * (h + 0.05) - 0.05, 0, 0, s * (h + 0.05) + 0.05, DOOR_H + 0.1, 0.07, frame); a.box(-h, DOOR_H, 0, h, DOOR_H + 0.1, 0.07, frame);
+  a.quad([-h - 0.25, DOOR_H + 0.2, 0.85], [h + 0.25, DOOR_H + 0.2, 0.85], [h + 0.25, DOOR_H + 0.5, 0], [-h - 0.25, DOOR_H + 0.5, 0], tin); a.quad([-h - 0.25, DOOR_H + 0.48, 0], [h + 0.25, DOOR_H + 0.48, 0], [h + 0.25, DOOR_H + 0.18, 0.85], [-h - 0.25, DOOR_H + 0.18, 0.85], tin);
+  if (lite) return;
+  a.box(-h - 0.25, DOOR_H + 0.12, 0.83, h + 0.25, DOOR_H + 0.21, 0.86, tin); for (const s of [-1, 1]) a.tube(s * (h + 0.15), DOOR_H - 0.15, 0, s * (h + 0.15), DOOR_H + 0.22, 0.7, 0.018, frame, 0.018, 4);
+  a.box(h + 0.2, 1.72, 0, h + 0.3, 1.82, 0.1, frame); a.blob(h + 0.25, 1.68, 0.13, 0.06, 0.09, 0.06, a.flat(0xffd890, 1), 0, 0, 6, 4); for (const s of [-1, 1]) a.tube(h + 0.25 + s * 0.08, 1.78, 0.13, h + 0.25 + s * 0.08, 1.56, 0.13, 0.008, frame, 0.008, 3);
+  a.box(-h - 0.24, 1.15, 0, -h - 0.16, 1.27, 0.03, a.flat(0xd0ccc0)); a.box(-h - 0.215, 1.19, 0.03, -h - 0.185, 1.22, 0.04, a.flat(0x8a2820));
+}
 
 /** Gives the flat walls above the shops some depth: ledges, a cornice, piers or window sills, a fire escape, air conditioners and pipes. */
 export function dressFront(m: MeshBuilder, l: Lot, plain: Layer, win: Layer, color: number, rng: Rng, lite: boolean, board = !!l.biz) {

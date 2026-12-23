@@ -1,8 +1,9 @@
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
+import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
-import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit } from '../sim/burglary';
+import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, isOf, markSearched, search, stashKey, stashStock, type Stash } from '../sim/burglary';
 import { FINDS, keep, type Find } from '../sim/street';
 import { inRoom } from '../sim/schedule';
 import type { Biz } from '../sim/sim';
@@ -193,7 +194,8 @@ function report(g: Game, seen: ReturnType<typeof witness>) {
 
 // ---------- shelves ----------
 /** `turn` sets the goods out along z rather than along x, to fit the surface they are on. */
-export interface Shelf { x: number; y: number; z: number; place: number; index: number; turn: boolean }
+export interface Shelf { x: number; y: number; z: number; place: number; index: number; turn: boolean; /** A rack in a back room or a store, rather than a shop's own shelf. */ rack?: Stash }
+export const stockOf = (g: Game, shelf: Shelf) => (shelf.rack ? stashStock(g.sim, shelf.rack) : shelfStock(g.sim, shelf.place, shelf.index));
 /** Half the floor that a shelf's goods cover, along and across, and the height of the tallest. */
 export const GOODS = { along: 0.156, across: 0.106, tall: 0.14 };
 /** Goods are set out no lower than this, which keeps them off chair seats and the floor. */
@@ -232,11 +234,42 @@ function findShelves(g: Game): Shelf[] {
 export const shelvesNear = (g: Game) => live(g).shelves;
 /** Takes one thing off a shelf. Returns what to say, and whether somebody saw. */
 export function takeWare(g: Game, shelf: Shelf, unit: Unit): { ok: boolean; text: string; seen: boolean } {
-  const owner = ownerOf(g.sim, shelf.place), seen = witness(g, shelf.place), r = pocketWare(g.sim, shelf.place, unit);
+  const owner = ownerOf(g.sim, shelf.place), seen = witness(g, shelf.place), r = pocketWare(g.sim, shelf.rack?.key ?? shelf.place, unit);
   if (!r.ok) return { ...r, seen: false };
   g.sfx('tick'); lookAround(g);
-  if (seen && owner) g.sim.feel(owner, -12, 'You took goods off their shelves');
+  if (seen && owner) g.sim.feel(owner, -12, shelf.rack ? 'You took goods off their racks' : 'You took goods off their shelves');
   return { ...r, seen: report(g, seen) };
+}
+
+// ---------- furniture and racks ----------
+/** What can be searched on the floors that are loaded, leaving out the player's own places and whatever is empty. */
+export function searchables(g: Game, nearby: (c: Cache) => boolean = () => true): (Cache & { stash: Stash })[] {
+  const out: (Cache & { stash: Stash })[] = [], { sim } = g;
+  for (const a of g.interiors.active.values()) {
+    if (a.plan.lot.biz === 'bank') continue;
+    for (const floor of a.floors.values()) for (const c of floor.caches) {
+      if (!nearby(c)) continue;
+      const b = c.place >= 0 ? sim.bizAt(c.place) : undefined; if (b && (b.faction === 0 || b.status === 'shut')) continue;
+      const stash: Stash = { key: stashKey(c.place, a.plan.lot.id), id: c.id, kind: c.kind };
+      // Furniture stays to be searched until it has been: only then is it known to be bare.
+      const gone = sim.state.x.burglary.taken[stash.key], done = !!gone && sim.state.day - gone.day < RESTOCK && gone.ids.some(id => isOf(id, c.id));
+      if (c.kind === 'rack' ? stashStock(sim, stash).length : !done) out.push({ ...c, stash });
+    }
+  }
+  return out;
+}
+/** Nothing solid between the player and it, stopping short of the piece itself. */
+function reachable(g: Game, c: Cache) {
+  const p = g.player, d = Math.hypot(c.x - p.x, c.z - p.z), k = d > 0.3 ? (d - 0.3) / d : 0;
+  return g.walls.clear(p.x, p.z, p.x + (c.x - p.x) * k, p.z + (c.z - p.z) * k, p.y);
+}
+/** Goes through a piece of furniture, in view of whoever is looking. */
+export function rummage(g: Game, q: Cache & { stash: Stash }) {
+  const owner = q.place >= 0 ? ownerOf(g.sim, q.place) : null, seen = witness(g, q.place), r = search(g.sim, q.stash);
+  if (r.ok) markSearched(g.sim, q.stash);
+  g.say(r); if (r.cash) g.sfx('cash', 0.5);
+  if (seen && owner) g.sim.feel(owner, -12, 'You went through their things');
+  report(g, seen);
 }
 
 // ---------- closed for the night ----------
@@ -278,6 +311,11 @@ export const securityPlay: Play = {
     for (const q of s.shelves) {
       if (Math.abs(q.y - p.y) > 2 || !near(q.x, q.z, 1.9)) continue;
       out.push({ x: q.x, y: q.y + 0.08, z: q.z, reach: 2.2, label: `Take from the shelf (${whose(g.sim, q.place)})`, act: () => g.hooks.shelf(q) });
+    }
+    // Not through a wall, from the room next door.
+    for (const q of searchables(g, c => Math.abs(c.y - p.y - 0.8) <= 1.3 && near(c.x, c.z, 1.7) && reachable(g, c))) {
+      const name = FURNISHING[q.kind], belongs = q.place >= 0 ? whose(g.sim, q.place) : "the building's";
+      out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : rummage(g, q)) });
     }
     const b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
     if (sys?.keypad && near(sys.keypad.x, sys.keypad.z, 2)) out.push({ ...sys.keypad, label: 'Disarm the alarm', act: () => disarm(g, sys) });

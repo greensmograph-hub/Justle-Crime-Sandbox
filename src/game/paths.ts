@@ -8,8 +8,8 @@ export type Ways = 'street' | 'rooms' | 'force';
 const CELL: Record<Ways, number> = { street: 1, rooms: 0.3, force: 0.3 };
 /** How far a target may move before the way to it is worked out again. */
 const DRIFT: Record<Ways, number> = { street: 4, rooms: 1, force: 1 };
-/** Wider than a body in the street, so the thinnest fence still covers the middle of a cell on one side of it. */
-const WIDE: Record<Ways, number> = { street: 0.42, rooms: 0.29, force: 0.29 };
+/** Wider than a body in the street, so the thinnest fence, 0.2 m, still covers the middle of a cell on one side of it. Any wider and the 1.8 m alleys between buildings can fall between two rows of cells and look shut. */
+const WIDE: Record<Ways, number> = { street: 0.402, rooms: 0.29, force: 0.29 };
 interface Field { far: Int16Array; ways: Ways; y: number; x0: number; z0: number; goal: Spot; due: number; used: number }
 
 /**
