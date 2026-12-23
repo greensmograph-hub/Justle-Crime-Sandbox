@@ -618,6 +618,8 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
   }
   let life: Life | undefined;
   if (variety) {
+    // Nothing grows between the street and the front of a landmark.
+    for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if ((p.kind === 'tree' || p.kind === 'bush') && landmarks.some(m => m.y < 1 && m.kind !== 'crane' && m.kind !== 'lighthouse' && Math.abs(p.x - m.x) < 9 && p.z < m.z && p.z > m.z - 30 && p.z > roadZ[blocks[m.block].j] + ROAD_HALF + SIDEWALK)) props.splice(i, 1); }
     const made = enliven(more, { seed, type, blocks, lots, alleys, props, parked, landmarks, avenues, dock, roadX, roadZ, kindOf: b => districts[b.district].kind, blocked }); props.push(...made.props); life = made.life;
   }
   const gangs = [names.gang(), names.gang(), names.gang(), names.gang()];

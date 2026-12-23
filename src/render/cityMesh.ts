@@ -149,6 +149,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       const w = b.x1 - b.x0 - 5, d = b.z1 - b.z0 - 5, e = 2.5;
       m.box(b.x0, 0, b.z0, b.x1, CURB, b.z0 + e, slab); m.box(b.x0, 0, b.z1 - e, b.x1, CURB, b.z1, slab); m.box(b.x0, 0, b.z0 + e, b.x0 + e, CURB, b.z1 - e, slab); m.box(b.x1 - e, 0, b.z0 + e, b.x1, CURB, b.z1 - e, slab);
       m.quad([b.x0 + 2.5, CURB, b.z1 - 2.5], [w, 0, 0], [0, 0, -d], w / 4, d / 4, { tex: b.plaza ? 'paving' : b.kind === 'park' ? 'grass' : 'asphalt' });
+      // No ground under a landmark with rooms: its own floor lies there.
+      for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
     for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [clear(l, 0), clear(l, 1)]);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
