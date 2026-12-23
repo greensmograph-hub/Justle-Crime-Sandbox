@@ -4,6 +4,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.60.2
+
+- A loading bar on the title screen. The buttons come up once everything is ready, the people included, so nobody appears late during play.
+
 ## 0.60.1
 
 - Fixed: after the 0.59.0 update the game could sit on the title screen for most of a minute without its buttons. The buttons now come up right away. The first time, people appear a few seconds later.
