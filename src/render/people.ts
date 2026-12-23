@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, bottomId, cutOf, dress, hairId, hatId, legEnd, topId, type Look } from './peopleBody';
-import { lookFor, type Who } from './peopleLooks';
+import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, dress, type Look } from './peopleBody';
+import { lookFor, wear, type Who } from './peopleLooks';
+import { paint } from './peoplePaint';
+import type { Room, Scene } from './wardrobe';
 import { length, solve, travel, type Clip, type Pose } from './peopleMotion';
 import { ROW, peopleMaterial, shadowMaterial } from './peopleShader';
 import type { Item } from '../sim/data';
@@ -8,7 +10,7 @@ import type { Item } from '../sim/data';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms. */ carries?: Item;
+  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms. */ carries?: Item;
   /** What a feature has them do with their body: how they stand, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; aim?: boolean; raise?: number; phone?: boolean };
 }
 /** A crate in somebody's arms, where their hands are this frame. */
@@ -61,16 +63,15 @@ export class PeopleView {
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
-    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first }, k = s.who = { ...lookFor(who), ...b.wears, ...(b.holds ? { prop: b.holds } : {}) }, slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first, at: { ...b.at, room: b.here?.room } }, k = s.who = wear(lookFor(who), b.wears), slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
+    if (b.holds) k.prop = b.holds; if (b.seat && (k.bag === 'backpack' || k.bag === 'sling' || k.bag === 'tote')) k.bag = 'none'; // put down beside them
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
-    const old = (k.shape.old ?? 0) > 0.5, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
+    const old = (k.shape.old ?? 0) > 0.28, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
     s.stride = walks[Math.floor(h * 97) % walks.length]; s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length]; s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
     if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.4) s.stand = 'talk';
     // Colours and cuts never change, so they are written once, after the bones.
-    const d = this.pose.image.data as Float32Array, at = (slot * ROW + BONES * 3) * 4, put = (i: number, c: number, a: number) => { d[at + i * 4] = ((c >> 16) & 255) / 255; d[at + i * 4 + 1] = ((c >> 8) & 255) / 255; d[at + i * 4 + 2] = (c & 255) / 255; d[at + i * 4 + 3] = a; };
-    const cut = cutOf(k.top); put(0, k.skin, k.female ? 1 : 0); put(1, k.hair, 0); put(2, k.topColor, topId(k.top)); put(3, k.under, cut.sleeve); put(4, k.bottomColor, bottomId(k.bottom)); put(5, k.shoes, legEnd(k.bottom)); put(6, k.hatColor, hatId(k.hat)); put(7, k.lips, k.lips ? 1 : 0); put(8, k.eyes, k.beard);
-    d.set([hairId(k.hairKind), k.shades, 0, 0, cut.neck, cut.hem > 0.98 || k.bottom === 'skirt' || k.bottom === 'dress' ? 1 : -cut.hem, h, old ? 1 : 0], at + 36);
+    paint(k, h, this.pose.image.data as Float32Array, (slot * ROW + BONES * 3) * 4, r.points);
   }
   /** Chooses what a person's body is doing from how they are moving and what they are up to. */
   private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {

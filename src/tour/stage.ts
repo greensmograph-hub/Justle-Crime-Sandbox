@@ -74,6 +74,11 @@ export function counter(g: Game, b: Biz) {
 export function front(l: Lot, out: number, along = 0): Spot { const f = lotFrame(l), [x, z] = f.at((l.biz ? f.w / 2 : entryU(l)) + along, -out); return { x, y: out < SIDEWALK ? CURB : 0.02, z }; }
 /** On the pavement, looking along the street. */
 export function pavement(g: Game, l: Lot) { stand(g, front(l, 1.6)); face(g, front(l, 1.6, 12)); }
+/** People standing in rows in the road outside home, facing the player, for looking at. */
+export function lineup(g: Game, folk: (Partial<Pick<Actor, 'gang' | 'role' | 'at'>> & { kind: ActorKind; look: number })[]) {
+  const l = home(g.sim), wide = Math.min(10, Math.max(8, Math.ceil(folk.length / 2))); stand(g, front(l, 1.2)); face(g, front(l, 9));
+  folk.forEach(({ kind, ...how }, i) => { const row = Math.floor(i / wide), q = front(l, 5 + row * 1.6, ((wide - 1) / 2 - (i % wide)) * 0.95 - row * 0.4), a = person(g, kind, q.x, q.z, null); Object.assign(a, how, { at: how.at ?? a.at }); a.yaw = a.rest = outwardYaw(l) + Math.PI; a.kept = 'tour'; });
+}
 /** A car of this kind at the kerb outside, with nothing else parked on top of it. */
 export function park(g: Game, l: Lot, kind: CarKind, along = 0): Car | null {
   const q = front(l, SIDEWALK + 1.3, along);
