@@ -25,6 +25,6 @@ export class TracerView {
     }
     this.Q.identity();
     for (const s of impacts) { this.P.set(s.x, s.y, s.z); const k = 0.03 + s.t * (s.blood ? 0.9 : 0.5); this.put(s.blood ? this.blood : this.sparks, k, k, k); }
-    for (const m of [this.streaks, this.sparks, this.blood]) m.instanceMatrix.needsUpdate = true;
+    for (const m of [this.streaks, this.sparks, this.blood]) { m.visible = m.count > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; }
   }
 }

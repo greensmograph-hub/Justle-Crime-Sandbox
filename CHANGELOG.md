@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Improved frame rate by culling distant and off-screen doors and windows, skipping unnecessary per-frame lighting and GPU updates, and tightening render-loop work.
+
 ## 0.34.1
 
 - Reduced flickering on road markings, shop floors, signs, car textures, and building details, and steadied moving shadows.

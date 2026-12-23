@@ -199,5 +199,5 @@ class Sprites {
   }
   begin() { this.n = 0; }
   add(m: THREE.Matrix4, color: number, alpha: number, shape: 0 | 1 | 2, lit = false) { if (this.n >= SPRITES) return; this.mesh.setMatrixAt(this.n, m); this.mesh.setColorAt(this.n, this.C.setHex(color)); this.look.setXYZ(this.n++, alpha, shape, lit ? 1 : 0); }
-  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; this.look.needsUpdate = true; }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n > 0) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; this.look.needsUpdate = true; } }
 }

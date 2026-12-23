@@ -19,6 +19,7 @@ export const lightUniforms = {
   /** Ceiling lamps near the player: x, y, z and strength. */
   /** Businesses with the lights off: the floor they cover as x0, z0, x1, z1, and from how high to how high. */
   uDark: { value: Array.from({ length: DARK }, () => new THREE.Vector4()) }, uDarkY: { value: Array.from({ length: DARK }, () => new THREE.Vector2()) }, uDarkN: { value: 0 },
+  uDarkBox: { value: new THREE.Vector4(0, 0, -1, -1) }, uDarkMaxY: { value: -1e9 },
   uRoom: { value: Array.from({ length: ROOM_LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) }, uRoomOn: { value: 0 }, uRoofY: { value: 0 }, /** How far below itself a ceiling lamp still shines. */ uTall: { value: 3.7 },
 };
 
@@ -33,9 +34,10 @@ export const LIGHT = /* glsl */ `
   precision highp sampler2DShadow;
   uniform vec3 uAmbient; uniform float uNight, uShadeOn, uRoomOn, uRoofY, uTall; uniform mat4 uShadeM; uniform sampler2DShadow uShade; uniform sampler2D uLamps;
   uniform vec4 uLampArea, uLot; uniform vec3 uSlant; uniform vec4 uRoom[${ROOM_LAMPS}];
-  uniform int uDarkN; uniform vec4 uDark[${DARK}]; uniform vec2 uDarkY[${DARK}];
+  uniform int uDarkN; uniform vec4 uDark[${DARK}]; uniform vec2 uDarkY[${DARK}]; uniform vec4 uDarkBox; uniform float uDarkMaxY;
   /** Whether a point is in a business that has its lights off. */
   bool unlit(vec3 w) {
+    if (uDarkN == 0 || w.y > uDarkMaxY || w.x < uDarkBox.x || w.z < uDarkBox.y || w.x > uDarkBox.z || w.z > uDarkBox.w) return false;
     for (int i = 0; i < ${DARK}; i++) { if (i >= uDarkN) break; vec4 r = uDark[i]; if (w.x > r.x && w.z > r.y && w.x < r.z && w.z < r.w && w.y > uDarkY[i].x && w.y < uDarkY[i].y) return true; }
     return false;
   }
