@@ -1,7 +1,7 @@
 import { quiet } from './upgrades';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
-import { ASKS, BIZ, CHOP_PAY, CLUB, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
+import { ASKS, BIZ, CHOP_PAY, CLUB, DICE, FURN, GAMBLING, GAMES, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
 import { CREW, arrest, away, learn } from './crew';
 import type { Feature } from './features';
 import { keptAt, loseCash, pocketRoom, stow, takeKept, toFloor } from './cash';
@@ -114,7 +114,7 @@ export function loseBank(sim: Sim, lot: number) { const club = sim.state.x.clubs
 /** Whether this is the only table left in a house that still has money in it. */
 export function lastTable(sim: Sim, f: Furn) { return isGame(f.kind) && (sim.state.x.gambling.dens[f.lot]?.bank ?? 0) >= 1 && tablesIn(sim, f.lot).length === 1; }
 /** The most one lucky bet could cost this house tonight. */
-export const worstWin = (sim: Sim, lot: number) => Math.round(Math.max(0, ...running(sim, lot).map(f => { const g = GAMES[f.kind as GameKind]; return f.kind === 'cardtable' ? 0 : f.kind === 'bookdesk' ? 1000 : g.bet[1] * g.pays; })));
+export const worstWin = (sim: Sim, lot: number) => Math.round(Math.max(0, ...running(sim, lot).map(f => { const g = GAMES[f.kind as GameKind]; return f.kind === 'cardtable' ? 0 : f.kind === 'bookdesk' ? 1000 : g.bet[1] * g.pays * (f.kind === 'dicetable' ? g.seats : 1); })));
 
 /** Pays a winner from the bank. A house that can't is finished for the night, and everybody hears of it. */
 function payOut(sim: Sim, lot: number, f: Furn, n: number, g?: Gambler) {
@@ -177,6 +177,7 @@ function playHour(sim: Sim, rng: Rng, lot: number, d: Den, h: number) {
     if (f.kind === 'cardtable' && seats.length < 2) { for (const r of seats) if (r) waiting.push(r); continue; }
     playing += seats.length; const drunk = drinks(d, b, seats.length);
     if (f.kind === 'cardtable') cards(sim, rng, lot, d, f, seats, drunk);
+    else if (f.kind === 'dicetable') dice(sim, rng, lot, d, f, seats, drunk, edge);
     else for (const r of seats) {
       if (d.shutUntil > sim.now()) break;
       const t = r && TRAITS[r.trait], bet0 = Math.round(roll(rng, g.bet) * (t?.bet ?? 1) * drunk * (r?.drunk ? 1.5 : 1)), bet = r ? stake(sim, d, r, bet0) : bet0; if (bet < 5) { if (r) tapped(sim, r); continue; }
@@ -196,6 +197,17 @@ function cards(sim: Sim, rng: Rng, lot: number, d: Den, f: Furn, seats: (Gambler
   const best = rng.weighted(live.map(x => [x, x.r ? (TRAITS[x.r.trait].win * (x.r.crook === 'cheat' ? 1.35 : 1)) ** 2 : 1] as [typeof x, number])), pot = live.reduce((n, x) => n + x.bet, 0);
   for (const x of live) if (x !== best) lose(sim, lot, f, x.bet, x.r);
   win(sim, lot, f, Math.round(pot - best.bet - pot * g.cut!), best.r);
+}
+/** One shooter, and everybody's money rides on the same rolls, so the whole table wins or loses together. A cheat slips in loaded dice. */
+function dice(sim: Sim, rng: Rng, lot: number, d: Den, f: Furn, seats: (Gambler | undefined)[], drunk: number, edge: number) {
+  const g = GAMES.dicetable, chance = g.win * edge + (seats.some(r => r?.crook === 'cheat') ? DICE.loaded : 0); let passes = 0;
+  for (let i = 0; i < DICE.rolls; i++) if (rng.chance(chance)) passes++;
+  const share = (passes * g.pays - (DICE.rolls - passes)) / DICE.rolls;
+  for (const r of seats) {
+    if (d.shutUntil > sim.now()) break;
+    const n = Math.round(roll(rng, g.bet) * (r ? TRAITS[r.trait].bet : 1) * drunk * (r?.drunk ? 1.5 : 1)), bet = r ? stake(sim, d, r, n) : n; if (bet < 5) { if (r) tapped(sim, r); continue; }
+    const net = Math.round(bet * share); if (net > 0) win(sim, lot, f, net, r); else if (net < 0) lose(sim, lot, f, -net, r);
+  }
 }
 function drinks(d: Den, b: Biz, people: number) {
   d.served += people / (d.free ? 3 : 6); const k: Item | null = b.store.topshelf >= 1 ? 'topshelf' : b.store.hooch >= 1 ? 'hooch' : null; if (!k) { d.served = Math.min(d.served, 1); return 1; }

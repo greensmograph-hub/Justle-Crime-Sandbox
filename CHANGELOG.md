@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.27.0
+
+- New table for gambling houses: the dice table ($750), with room for six and a dealer of its own. Everybody at it rides the same rolls, so it wins and loses in bigger steps than the others. A cheat there slips in loaded dice and the whole table gets lucky until a camera or guard catches them.
+- Test tour: new check "The dice table".
+
 ## 0.26.0
 
 - Hold the right button to aim down the sights of any gun. The view closes in, your walk slows, and shots go much straighter than from the hip, where moving now spreads them further. The hunting rifle has a scope.

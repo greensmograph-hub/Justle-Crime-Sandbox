@@ -10,6 +10,7 @@ export const PLACES: Record<GameKind, { players: Place[]; dealer?: Place }> = {
   slots: { players: [at(0.375, 0.95, 0, -1, 0.6)] },
   blackjack: { players: [at(0.3, 1.32, 0.6, -0.8, 0.66), at(0.83, 1.62, 0.15, -1, 0.66), at(1.37, 1.62, -0.15, -1, 0.66), at(1.9, 1.32, -0.6, -0.8, 0.66)], dealer: at(1.1, 0.25, 0, 1) },
   roulette: { players: [at(0.95, 1.82, 0, -1), at(1.5, 1.82, 0, -1), at(2.05, 1.82, 0, -1), at(1.5, 0.28, 0, 1), at(2.2, 0.28, 0, 1)], dealer: at(0.6, 0.27, 0, 1) },
+  dicetable: { players: [at(0.55, 1.82, 0, -1), at(1.05, 1.82, 0, -1), at(1.55, 1.82, 0, -1), at(2.05, 1.82, 0, -1), at(0.55, 0.28, 0, 1), at(2.05, 0.28, 0, 1)], dealer: at(1.3, 0.27, 0, 1) },
   bookdesk: { players: [at(0.5, 1.2, 0, -1), at(1.2, 1.2, 0, -1)], dealer: at(0.85, 0.3, 0, 1) },
 };
 const CHIPS = [0xd03a34, 0x3868c8, 0x2f9a58, 0xf0ece0, 0x26262a], FELT = 0x2a7a4e;
@@ -53,6 +54,16 @@ export function gaming(a: Shape, kind: GameKind) {
       a.lathe(x, z, [[0.2, y + 0.022], [0.05, y + 0.05], [0.03, y + 0.1], [0.035, y + 0.115], [0, y + 0.13]], [a.tex('grain', 0x8a5030, 0.6), gold], 10); a.blob(x + 0.24, y + 0.042, z + 0.08, 0.011, 0.011, 0.011, a.flat(0xffffff), 1, 0, 5, 3);
       for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) { const px = 1.16 + i * 0.095, pz = 0.78 + j * 0.13; a.quad([px, y + 0.002, pz + 0.12], [px + 0.085, y + 0.002, pz + 0.12], [px + 0.085, y + 0.002, pz], [px, y + 0.002, pz], a.flat((i + j) % 2 ? 0xc02a30 : 0x1c1c20)); }
       for (let i = 0; i < 4; i++) a.quad([1.16 + i * 0.285, y + 0.002, 1.33], [1.43 + i * 0.285, y + 0.002, 1.33], [1.43 + i * 0.285, y + 0.002, 1.2], [1.16 + i * 0.285, y + 0.002, 1.2], a.flat(i % 2 ? 0x1c1c20 : 0x236a44)); for (let i = 0; i < 9; i++) chips(a, 1.2 + ((i * 37) % 23) * 0.047, y + 0.002, 0.84 + (i % 4) * 0.13, 2 + (i % 4), i); for (let i = 0; i < 5; i++) chips(a, 1.06, y, 0.8 + i * 0.055, 9, i); break;
+    }
+    case 'dicetable': {
+      // A deep felt tub with a padded rail, the two dice mid-throw, the stickman's stick and stacks along the rail.
+      const y = 0.82, f = a.tex('fabric', FELT, 0.5), rail = a.flat(0x3a2218); for (const px of [0.4, 2.0]) a.block(px, 0, 0.8, px + 0.2, y - 0.14, 1.3, wood, undefined, 0.02);
+      a.block(0.25, y - 0.14, 0.55, 2.35, y, 1.55, wood, f, 0.02); for (const [x0, z0, x1, z1] of [[0.25, 0.55, 2.35, 0.67], [0.25, 1.43, 2.35, 1.55], [0.25, 0.67, 0.37, 1.43], [2.23, 0.67, 2.35, 1.43]]) a.block(x0, y, z0, x1, y + 0.13, z1, wood, rail, 0.025);
+      const line = a.flat(0xe8ecd8); for (const [x0, z0, x1, z1] of [[0.45, 1.3, 2.15, 1.315], [0.45, 0.78, 2.15, 0.795]]) a.quad([x0, y + 0.002, z1], [x1, y + 0.002, z1], [x1, y + 0.002, z0], [x0, y + 0.002, z0], line);
+      for (let i = 0; i < 6; i++) { const x = 0.7 + i * 0.22; a.quad([x, y + 0.002, 0.97], [x + 0.17, y + 0.002, 0.97], [x + 0.17, y + 0.002, 0.84], [x, y + 0.002, 0.84], a.flat(i % 2 ? 0xc02a30 : 0x236a44)); }
+      for (const [x, z, h] of [[1.72, 1.12, 0.002], [1.83, 1.19, 0.03]]) { a.box(x, y + h, z, x + 0.05, y + h + 0.05, z + 0.05, a.flat(0xd82a30)); a.face(x + 0.018, y + h + 0.018, x + 0.032, y + h + 0.032, z + 0.052, a.flat(0xffffff, 1)); }
+      a.tube(1.3, y + 0.14, 0.66, 1.55, y + 0.015, 1.12, 0.01, a.flat(0xc89858), 0.01, 5);
+      for (let i = 0; i < 8; i++) chips(a, 0.55 + i * 0.21, y + 0.13, 1.49, 3 + (i % 3), i); for (let i = 0; i < 5; i++) chips(a, 1.05 + i * 0.07, y, 0.72, 8, i); for (let i = 0; i < 6; i++) chips(a, 0.5 + ((i * 37) % 17) * 0.09, y + 0.002, 1.04 + (i % 3) * 0.08, 2 + (i % 3), i); break;
     }
     case 'bookdesk': {
       const y = 1.05; a.block(0, 0, 0.62, 1.7, y - 0.05, 0.92, wood, undefined, 0.02); a.block(-0.02, y - 0.05, 0.56, 1.72, y, 0.98, a.flat(0x3a2218), undefined, 0.015); for (let i = 0; i < 3; i++) M.panelled(a, 0.06 + i * 0.54, 0.1, 0.54 + i * 0.54, 0.92, 0.922, 0.015, 0.06, a.tex('grain', 0x8a5638, 1));
