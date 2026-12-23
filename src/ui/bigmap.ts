@@ -1,4 +1,4 @@
-/** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. */
+/** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. Given a round, clicks plan it instead. */
 import { directory } from '../world/tenants';
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
@@ -24,6 +24,15 @@ export function addPin(game: Game, p: Pin) {
   pins.push({ x: p.x, z: p.z, label: p.label }); return true;
 }
 
+/** A delivery round being planned on the map. */
+export interface Round {
+  /** In order. `picked` is the one whose orders are open. */ stops(): (Spot & { name: string; off: boolean; picked: boolean })[];
+  /** The way the van goes, all the way round. */ line(): [number, number][];
+  /** Places that are not buildings and are not on the round yet. */ spots(): (Spot & { name: string; add(): void })[];
+  /** Whether a van can call at this building. */ can(lot: Lot): boolean;
+  /** A building was clicked, or a spot where there is nothing. */ add(lot: Lot | undefined): void;
+  /** A numbered stop was clicked. */ open(i: number): void;
+}
 type Flag = { text: string; tone?: Tone };
 /** The card by the pointer. `district` is the area it is in, shown under its own heading. */
 type Card = { icon?: Place; title: string; type: string; flags: Flag[]; facts: [string, string][]; hint?: string; district?: number };
@@ -42,13 +51,20 @@ export class BigMap {
   private zoom = 0; private cx = 0; private cy = 0; private w = 0; private h = 0;
   private hide = new Set<Layer>(); private only = new Set<Place>(); private districtsOpen = false;
   private mouse: { x: number; y: number } | null = null; private drag: { x: number; y: number; moved: boolean } | null = null;
+  /** Set before each refresh when this map is for planning. */
+  round: Round | null = null;
+  private stops: ReturnType<Round['stops']> = []; private line: [number, number][] = []; private spots: ReturnType<Round['spots']> = []; private filters = false;
   private running = false; private held = new Set<string>(); private last = 0;
 
-  constructor(private g: Game, private map: CityMap) {
-    this.cv.setAttribute('aria-label', 'City map. Drag to move, scroll to zoom, click to set a marker, right-click to save a pin.');
+  constructor(private g: Game, private map: CityMap, private planning = false) {
+    this.cv.setAttribute('aria-label', `City map. Drag to move, scroll to zoom, ${planning ? 'click a building to add a stop' : 'click to set a marker'}, right-click to save a pin.`);
     this.tip.hidden = true;
     const tools = el('div', 'tools', press('+', () => this.zoomBy(1.4)), press('−', () => this.zoomBy(1 / 1.4)), press('Whole city', () => this.whole()), press('Find me', () => this.findMe()));
-    this.view.append(this.cv, tools, el('div', 'how', 'Drag to move · Scroll to zoom · Click for a marker · Right-click for a pin'), this.tip);
+    if (planning) {
+      this.el.classList.add('plan'); this.side.hidden = true;
+      const b = press('Filters', () => { this.filters = !this.filters; this.side.hidden = !this.filters; b.setAttribute('aria-pressed', String(this.filters)); }); b.setAttribute('aria-pressed', 'false'); tools.append(b);
+    }
+    this.view.append(this.cv, tools, el('div', 'how', planning ? 'Click a building to add a stop · Click a number for its orders · Drag to move · Scroll to zoom' : 'Drag to move · Scroll to zoom · Click for a marker · Right-click for a pin'), this.tip);
     this.el.append(this.view, this.side);
     this.cv.onpointerdown = e => { if (e.button !== 0) return; this.cv.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, moved: false }; };
     this.cv.onpointermove = e => {
@@ -87,7 +103,15 @@ export class BigMap {
     const pin = this.pinUnder(p); if (pin) return { ...pin };
     const b = this.base(p); return this.map.pick(b.x, b.y);
   }
+  private near<T extends Spot>(list: T[], p: { x: number; y: number }) { for (let i = list.length - 1; i >= 0; i--) { const [x, y] = this.screen(list[i].x, list[i].z); if (Math.hypot(p.x - x, p.y - y) < 14) return i; } return -1; }
+  private world(p: { x: number; y: number }): Spot { const b = this.base(p); return { x: b.x / this.map.k + this.map.x0, z: b.y / this.map.k + this.map.z0 }; }
+  private plan(p: { x: number; y: number }, r: Round) {
+    const i = this.near(this.stops, p); if (i >= 0) { r.open(i); return; }
+    const s = this.near(this.spots, p); if (s >= 0) { this.spots[s].add(); return; }
+    const { x, z } = this.world(p); r.add(this.g.city.lots.find(o => onLot(o, x, z) && r.can(o)));
+  }
   private click(p: { x: number; y: number }) {
+    if (this.round) { this.plan(p, this.round); return; }
     const w = this.g.waypoint;
     if (w) { const [x, y] = this.screen(w.x, w.z); if (Math.hypot(p.x - x, p.y - y) < 12) { this.g.waypoint = null; this.refresh(); return; } }
     this.g.waypoint = this.at(p); this.refresh();
@@ -104,6 +128,7 @@ export class BigMap {
     const { sim } = this.g, w = this.g.waypoint, pins = sim.state.pins ?? [], old = this.side.scrollTop;
     const head = (t: string, n = '') => el('h3', '', t, el('span', '', n));
     const icons = (items: (Mark | Faction)[]) => el('span', 'icons', ...items.map(k => swatch(k)));
+    if (this.round) { this.stops = this.round.stops(); this.line = this.round.line(); this.spots = this.round.spots(); }
     const going: Node[] = w ? [el('p', '', `Going to ${w.label}`), el('div', 'pair', press('Clear', () => { this.g.waypoint = null; this.refresh(); }), press('Save as pin', () => { addPin(this.g, w); this.refresh(); }))] : [el('p', '', 'Click anywhere to set a marker.')];
     const saved: Node[] = pins.map((q, i) => el('div', 'pinrow',
       press(el('span', '', q.label), () => { this.g.waypoint = { ...q }; [this.cx, this.cy] = this.map.px(q.x, q.z); this.clamp(); this.refresh(); }, 'go'),
@@ -120,13 +145,16 @@ export class BigMap {
     const key = el('div', 'keyline', swatch('goal'), 'Marker', swatch('car'), 'Your car', swatch('raid'), 'Raid');
     const districts = el('details', '', el('summary', '', 'Districts'), ...this.g.city.districts.map(d => el('p', '', this.district(d.id))));
     districts.open = this.districtsOpen; districts.ontoggle = () => { this.districtsOpen = districts.open; };
-    this.side.replaceChildren(
+    const find = [head('Find a shop'), ...(this.only.size ? [press('Show all shops', () => { this.only.clear(); this.refresh(); }, 'all')] : []), ...shops];
+    this.side.replaceChildren(...(this.planning ? [...find, head('Show'), ...layers] : [
       head('Marker'), ...going,
       head('Pins', pins.length ? String(pins.length) : ''), ...saved,
       head('Show'), ...layers, key,
-      head('Find a shop'), ...(this.only.size ? [press('Show all shops', () => { this.only.clear(); this.refresh(); }, 'all')] : []), ...shops,
-      head('Turf'), ...sides, districts);
+      ...find,
+      head('Turf'), ...sides, districts]));
     this.side.scrollTop = old;
+    // A redraw of the screen around the map takes it out and puts it back, which loses the column's place.
+    queueMicrotask(() => { this.side.scrollTop = old; });
     if (!this.running) { this.running = true; requestAnimationFrame(this.start); }
   }
   private district(id: number) {
@@ -147,9 +175,16 @@ export class BigMap {
   private start = (now: number) => {
     if (!this.el.isConnected) { this.running = false; return; }
     this.size(); addEventListener('keydown', this.keys); addEventListener('keyup', this.keys); this.last = now; this.drag = null; this.mouse = null;
-    if (!this.zoom) this.whole(); else { [this.cx, this.cy] = this.map.px(this.g.player.x, this.g.player.z); this.clamp(); }
+    if (this.round) this.frameRound();
+    else if (!this.zoom) this.whole(); else { [this.cx, this.cy] = this.map.px(this.g.player.x, this.g.player.z); this.clamp(); }
     this.frame(now);
   };
+  /** A round just opened is shown all at once, streets and all. */
+  private frameRound() {
+    if (!this.stops.length) { this.whole(); return; }
+    const at = [...this.stops.map(s => this.map.px(s.x, s.z)), ...this.line.map(([x, z]) => this.map.px(x, z))], xs = at.map(a => a[0]), ys = at.map(a => a[1]), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)], room = 260;
+    this.zoom = Math.min(this.fit * 3, this.w / (hi[0] - lo[0] + room), this.h / (hi[1] - lo[1] + room)); this.cx = (lo[0] + hi[0]) / 2; this.cy = (lo[1] + hi[1]) / 2; this.clamp();
+  }
   private size() {
     const w = this.view.clientWidth, h = this.view.clientHeight, d = window.devicePixelRatio || 1;
     if (w === this.w && h === this.h && this.cv.width === Math.round(w * d)) return false;
@@ -189,9 +224,19 @@ export class BigMap {
     if (!this.hide.has('names')) this.names(g);
     world(); this.map.marks(g, this.g, z, this.hide, false);
     flat();
+    if (this.round) this.drawRound(g);
     // You, on top of everything, pointing the way you face.
     const p = this.g.player, [x, y] = this.screen(p.x, p.z);
     g.save(); g.translate(x, y); g.rotate(-p.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.lineWidth = 4; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore();
+  }
+  /** The way round, the places it could also call, and the stops by number. */
+  private drawRound(g: CanvasRenderingContext2D) {
+    g.lineJoin = g.lineCap = 'round';
+    if (this.line.length) for (const [color, w] of [['#000', 9], [TONES.goal, 5]] as const) { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); this.line.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](...this.screen(x, z))); g.stroke(); }
+    g.font = '22px "Jersey 10", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const disc = (x: number, y: number, r: number, fill: string, edge: string) => { g.fillStyle = fill; g.strokeStyle = edge; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
+    for (const s of this.spots) { const [x, y] = this.screen(s.x, s.z); disc(x, y, 11, '#000', TONES.goal); g.fillStyle = TONES.goal; g.fillText('+', x, y + 1); g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(s.name, x, y + 22); g.fillStyle = '#fff'; g.fillText(s.name, x, y + 22); }
+    this.stops.forEach((s, i) => { const [x, y] = this.screen(s.x, s.z); disc(x, y, s.picked ? 15 : 12, s.off ? '#777' : TONES.goal, s.picked ? '#fff' : '#000'); g.fillStyle = '#000'; g.fillText(String(i + 1), x, y + 1); });
   }
   /** Where a building is on screen, and how big a picture fits on it. */
   private lot(l: Lot): [number, number, number] {
@@ -218,8 +263,11 @@ export class BigMap {
   private hover() {
     const p = this.mouse; if (!p || this.drag?.moved) { this.tip.hidden = true; this.cv.style.cursor = this.drag ? 'grabbing' : ''; return; }
     const b = this.base(p), x = b.x / this.map.k + this.map.x0, z = b.y / this.map.k + this.map.z0, l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
-    const card = this.about(p, l ?? this.g.city.lots.find(q => onLot(q, x, z)), { x, z });
-    this.tip.hidden = !card; this.cv.style.cursor = l || this.pinUnder(p) ? 'pointer' : '';
+    const under = l ?? this.g.city.lots.find(q => onLot(q, x, z)), r = this.round, i = r ? this.near(this.stops, p) : -1, spot = r && i < 0 ? this.near(this.spots, p) : -1;
+    const card: Card | null = i >= 0 ? { title: this.stops[i].name, type: `Stop ${i + 1}${this.stops[i].off ? ', skipped' : ''}`, flags: [], facts: [], hint: 'Click for its orders' }
+      : spot >= 0 ? { title: this.spots[spot].name, type: '', flags: [], facts: [], hint: 'Click to add a stop' } : this.about(p, under, { x, z });
+    if (card && r && i < 0 && spot < 0 && under) card.hint = r.can(under) ? 'Click to add a stop' : 'Nothing for a van to do here';
+    this.tip.hidden = !card; this.cv.style.cursor = (r ? i >= 0 || spot >= 0 || (!!under && r.can(under)) : !!l || !!this.pinUnder(p)) ? 'pointer' : '';
     if (!card) return;
     const key = JSON.stringify(card);
     if (this.tip.dataset.card !== key) { this.tip.dataset.card = key; this.tip.replaceChildren(...this.build(card)); }
@@ -229,7 +277,7 @@ export class BigMap {
   }
   /** What the card says about this spot: the business and how things stand with it, then the district, kept apart. */
   private about(p: { x: number; y: number }, l: Lot | undefined, at: Spot): Card | null {
-    const { sim, city } = this.g, pin = this.pinUnder(p);
+    const { sim, city } = this.g, pin = this.round ? undefined : this.pinUnder(p);
     if (pin) return { title: pin.label, type: 'Your pin', flags: [], facts: [], hint: 'Click to go there · Right-click to remove' };
     const close = (q: Spot) => { const [x, y] = this.screen(q.x, q.z); return Math.hypot(p.x - x, p.y - y) < 12; };
     const here = (lot: number) => close(lotPoint(city.lots[lotOf(lot)], 0));

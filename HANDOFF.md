@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0) and corner crews (0.41.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the hall, then the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0) and corner crews (0.42.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the hall, then the exclusive deals. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -47,7 +47,7 @@ See "What is traded at one" under rival gangs in the README, and `src/sim/barter
 
 See "Getting to a boss" in the README, and `src/sim/chain.ts`. Bosses are off the street, so nothing should point the player at one outside a shop.
 
-### 5. Corner crews are a loose, early option (done in 0.41.0)
+### 5. Corner crews are a loose, early option (done in 0.42.0)
 
 See "What corner crews do for money" in the README, and `src/sim/rough.ts`.
 

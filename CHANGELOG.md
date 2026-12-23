@@ -2,7 +2,7 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.41.0
+## 0.42.0
 
 - Corner crews are a cheap, risky way to get things done early on. They can go after somebody in a gang, rob a gang's shop, hold a corner in your name for five days, or find you a crate of something.
 - Their chances are low to begin with, and differ from crew to crew. They ask for what they are short of. Lend them a gun, something to swing, a car or burner phones, and the odds go up. You see roughly how good the chance is before you pay.
@@ -11,6 +11,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - You find crews by running into them or through people who trust you: ask who does odd jobs, or wait for a friend to bring it up.
 - Going after a gang costs $500 now instead of $1,000, and works far less often unless you equip them.
 - Test tour: new check "Hearing about a corner crew".
+
+## 0.41.0
+
+- Planning a delivery route now happens on the full-screen map. Drag and zoom it, see the shop pictures, and use Filters to find a kind of shop.
+- Click a building to add a stop, or click a stop's number to set its orders. The route's driver, cash and schedule are in the column beside the map.
+- Test tour: new check "Planning a round on the full map".
 
 ## 0.40.0
 
