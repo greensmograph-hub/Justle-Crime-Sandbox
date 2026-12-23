@@ -2,6 +2,29 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.37.0
+
+- Your crew work shifts now. Each worker's card has Days (8 AM to 8 PM), Nights (8 PM to 8 AM) and Around the clock. Half a day costs about 60% of the pay and takes up half a place on your payroll, so two people can split a day at one place.
+- New people start on days. Crew in a game you already have stay around the clock until you change them.
+- Workers walk in when their shift starts, have a smoke outside or go for something to eat halfway through, and walk home at the end.
+- Night work draws less heat, but runners can only sell to shops that are open. A place with nobody there at night is easier to break into, and anybody on shift helps when it is raided. Guards only guard during their shift. Managers work nights, when tables and clubs are open.
+- A driver whose shift ends finishes the round, then rests until the next shift.
+- The rest of the city keeps hours too. Shopkeepers and gang lookouts walk home at closing time instead of vanishing, offices empty in the evening, homes empty by day, and streets and roads get quieter through the night. Muggers prefer the dark.
+- Your phone says when the people you know are usually out.
+- Test tour: new check "Shifts for crew".
+
+## 0.36.0
+
+- Tracers now start at the tip of the gun in your hands, and at the gun of whoever is shooting at you.
+- Every shot has a flash, a curl of smoke and, from a pistol or submachine gun, a casing.
+- Walls, pavements and shop windows keep bullet holes for a minute, with dust, chips and sparks as they are made. Cars throw sparks, and people bleed.
+
+## 0.35.1
+
+- A runner or anybody else driving a route is no longer also walking around somewhere else.
+- At each stop near you, the driver gets out of the car or van, walks to the rack, counter, contact or door, and comes back. The van waits for them and then drives on.
+- Test tour: "Delivery routes and vans" is updated, so it asks to be tested again.
+
 ## 0.35.0
 
 - Envelopes left lying at your safehouse can now be stolen. A break-in takes the ones that have sat there overnight, along with loose cash. A camera or a guard makes it rarer, and money locked in a safe stays.

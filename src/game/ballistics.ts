@@ -33,14 +33,19 @@ export interface Round {
   /** Metres flown, and the most it will fly. */ far: number; reach: number;
   /** Fired at the player, or by them. */ atPlayer: boolean;
   damage: number; head: number;
-  /** From where the eye is to where the muzzle is drawn. The tracer starts there and joins the true path. */
-  off: [number, number, number];
-  /** What it does to a car it hits, whether or not it was on target. */ bite: number;
+  /** From where the round starts to where the muzzle is drawn. The tracer starts there and joins the true path. */
+  off: [number, number, number]; /** Where the player's eye was, for one of theirs. */ from?: [number, number, number];
+  /** What it does to a car it hits, whether or not it was on target. */ bite: number; /** Set by the view once it has shown it. */ drawn?: boolean;
 }
-export interface Impact { x: number; y: number; z: number; t: number; blood: boolean }
+/** A gun going off, at its muzzle, for the flash and the smoke. */
+export interface Shot { x: number; y: number; z: number; yaw: number; pitch: number; mine: boolean; casing: boolean }
+/** A round landing, and the way it was travelling. */
+export interface Impact { x: number; y: number; z: number; dx: number; dy: number; dz: number; on: 'solid' | 'body' | 'car' | 'glass' }
+/** Queues the view has not got round to are not let grow, which matters only where there is no view. */
+export const queue = <T>(list: T[], item: T) => { if (list.length >= 24) list.shift(); list.push(item); };
 
 /** A new round along a direction, lifted so that it crosses the line of sight at the distance the sights are set to. */
-export function round(x: number, y: number, z: number, yaw: number, pitch: number, b: Ballistic, more: Pick<Round, 'reach' | 'atPlayer' | 'damage' | 'head'> & { off?: Round['off']; bite?: number }): Round {
+export function round(x: number, y: number, z: number, yaw: number, pitch: number, b: Ballistic, more: Pick<Round, 'reach' | 'atPlayer' | 'damage' | 'head'> & { off?: Round['off']; from?: Round['off']; bite?: number }): Round {
   const up = pitch + (GRAVITY * b.zero) / (2 * b.speed * b.speed), c = Math.cos(up);
   return { x, y, z, vx: -Math.sin(yaw) * c * b.speed, vy: Math.sin(up) * b.speed, vz: -Math.cos(yaw) * c * b.speed, far: 0, off: [0, 0, 0], bite: more.damage, ...more };
 }
@@ -97,8 +102,6 @@ function carInWay(g: Game, x: number, y: number, z: number, sx: number, sy: numb
 
 /** Moves every round on, and settles what it runs into. */
 export function flyRounds(g: Game, dt: number) {
-  for (const s of g.impacts) s.t += dt;
-  g.impacts = g.impacts.filter(s => s.t < 0.16);
   if (!g.rounds.length) return;
   const hits = new Map<Actor, number>(); let drone = 0, hurt = 0;
   g.rounds = g.rounds.filter(r => {
@@ -125,6 +128,9 @@ export function flyRounds(g: Game, dt: number) {
     const x = r.x + sx * stop, y = r.y + sy * stop, z = r.z + sz * stop, far = r.far + len * stop;
     const soft = Math.max(0, Math.min(1, (far / r.reach - FALLOFF.from) / (1 - FALLOFF.from))), force = r.atPlayer ? 1 : 1 - soft * (1 - FALLOFF.to);
     if (far > r.reach) return false;
+    // Glass lets a round through, and keeps a hole to show for it.
+    const pane = g.walls.ray(r.x, r.y, r.z, sx / len, sy / len, sz / len, len * stop);
+    if (pane > 0.001 && pane < len * stop - 0.001) { const k = pane / len; queue(g.impacts, { x: r.x + sx * k, y: r.y + sy * k, z: r.z + sz * k, dx: sx / len, dy: sy / len, dz: sz / len, on: 'glass' }); }
     if (car) g.traffic.shoot(car.c, r.bite, car.lx, car.lz, car);
     // The car the player is in takes it too.
     const ride = you && g.driving; if (ride) { const q = throughCar(ride, r.x, r.y, r.z, sx, sy, sz); g.traffic.shoot(ride, r.bite, q?.lx ?? 0, q?.lz ?? 0, q ?? {}); }
@@ -132,7 +138,7 @@ export function flyRounds(g: Game, dt: number) {
     if (flyer) drone++;
     if (you) hurt += r.damage;
     const floor = !who && !you && !flyer && !wall && r.vy < 0 && y < g.ground(x, z);
-    if (who || you || flyer || wall || floor) { if (!you) g.impacts.push({ x, y: floor ? g.ground(x, z) : y, z, t: 0, blood: !!who }); return false; }
+    if (who || you || flyer || wall || floor) { if (!you) queue(g.impacts, { x, y: floor ? g.ground(x, z) : y, z, dx: sx / len, dy: sy / len, dz: sz / len, on: who ? 'body' : car || flyer ? 'car' : 'solid' }); return false; }
     r.x = x; r.y = y; r.z = z; r.far = far; r.vy -= GRAVITY * dt;
     return true;
   });
@@ -141,6 +147,8 @@ export function flyRounds(g: Game, dt: number) {
   if (hurt) g.hurtPlayer(hurt);
 }
 
+/** How far in front of somebody, and how high, their muzzle is when they take aim. */
+const MUZZLE = { ahead: 0.62, up: 1.43 };
 /** Somebody else pulls the trigger. Whether it is on target is decided by the caller, and a player who moves or ducks can still beat it. */
 export function fireAtPlayer(g: Game, a: Actor, gun: WeaponId, onTarget: boolean, damage: number) {
   const p = g.player, car = g.driving, b = ballistic(gun), y = a.y + 1.35;
@@ -154,8 +162,10 @@ export function fireAtPlayer(g: Game, a: Actor, gun: WeaponId, onTarget: boolean
   const flat = Math.hypot(tx - a.x, tz - a.z), yaw = Math.atan2(-(tx - a.x), -(tz - a.z));
   // The sights are set for some other distance, so the officer holds over or under for this one.
   const pitch = Math.atan2(ty - y, flat) + (GRAVITY * (flat - b.zero)) / (2 * b.speed * b.speed);
-  const off: Round['off'] = [(-Math.sin(yaw)) * 0.5, 0, (-Math.cos(yaw)) * 0.5];
+  // Where their hands hold the gun out, which is where the flash and the streak start.
+  const off: Round['off'] = [-Math.sin(yaw) * MUZZLE.ahead, MUZZLE.up - 1.35, -Math.cos(yaw) * MUZZLE.ahead];
   const spec = WEAPONS[gun];
+  queue(g.shots, { x: a.x + off[0], y: y + off[1], z: a.z + off[2], yaw, pitch, mine: false, casing: gun === 'pistol' || gun === 'smg' });
   g.rounds.push(round(a.x, y, a.z, yaw, pitch, b, { reach: spec.reach * 1.2, atPlayer: true, damage: onTarget ? damage : 0, head: 0, off, bite: spec.damage }));
   for (let i = 1; i < Math.min(5, spec.pellets); i++) g.rounds.push(round(a.x, y, a.z, yaw + (Math.random() - 0.5) * 0.12, pitch + (Math.random() - 0.5) * 0.08, b, { reach: spec.reach, atPlayer: true, damage: 0, head: 0, off, bite: spec.damage }));
 }

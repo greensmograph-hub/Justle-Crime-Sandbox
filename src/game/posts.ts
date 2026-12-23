@@ -6,6 +6,7 @@ import { ASSIGN, FURN, spoken } from '../sim/data';
 import type { Furn, Person, Role } from '../sim/sim';
 import { CURB, SIDEWALK, entryU, lotFrame, lotOf, outwardYaw } from '../world/city';
 import { placeLevel } from '../world/interior';
+import { onRoad } from '../sim/routes';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -183,12 +184,15 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   a.floor = h.goal.furn ? h.goal.y : a.floor; h.work = h.pause ? 11 : p.crew === 'runner' ? 2.5 : h.rack ? 2 : 4 + (id % 4);
 }
 
+/** Somebody else is walking them now, or hands them back. */
+export function release(g: Game, p: Person) { const r = rosterOf(g); r.hands.delete(p.id); r.away.delete(p.id); }
+
 export const postsPlay: Play = {
   step(g, dt) {
     const r = rosterOf(g), { sim } = g;
     for (const [id, t] of r.away) if (t <= dt) r.away.delete(id); else r.away.set(id, t - dt);
     for (const p of sim.state.people) {
-      if (!p.crew || !due(g, p) || away(sim, p) || !floorUp(g, p.post)) continue;
+      if (!p.crew || !due(g, p) || away(sim, p) || onRoad(sim, p) || !floorUp(g, p.post)) continue;
       if (!r.hands.has(p.id) && !r.away.has(p.id)) arrive(g, r, p, !r.loaded.has(nestOf(g, p.post)));
     }
     // Floors that are up now, whether or not anybody works on them, so a new arrival there is seen to walk in.

@@ -69,7 +69,7 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
-  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private tracers = new TracerView(); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -145,7 +145,7 @@ class Session {
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
     this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null || scoped, g.ads);
-    this.tracers.update(g.rounds, g.impacts, camera.position);
+    this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }

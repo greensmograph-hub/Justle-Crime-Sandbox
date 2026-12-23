@@ -4,7 +4,7 @@ import type { Stance, Walker } from '../game/walker';
 import type { WeaponId } from '../sim/arms';
 import type { Held } from '../sim/sim';
 import { ballistic } from '../game/ballistics';
-import { cargoShape, watchShape, weaponShape } from './held';
+import { MUZZLES, cargoShape, watchShape, weaponShape } from './held';
 import { piece, type Self } from '../sim/needs';
 import { MeshBuilder } from './mesh';
 
@@ -58,6 +58,11 @@ export class HandsView {
     const key = `${top} ${watch}`; if (key === this.worn) return; this.worn = key;
     this.arms.sleeve(top && top !== 'tee' && top !== 'knockoff' ? piece(top).color : null); this.watch.geometry.dispose(); this.watch.visible = !!watch;
     const m = new MeshBuilder(); if (watch) watchShape(m, piece(watch).color, watch === 'iced'); this.watch.geometry = m.build();
+  }
+  /** The end of the barrel in the world, as drawn, so that what leaves it can start there. False with no gun to be seen. */
+  muzzle(out: THREE.Vector3): boolean {
+    const at = this.id && MUZZLES[this.id]; if (!at || !this.group.visible || !this.tool.visible || this.shown !== `w${this.id}`) return false;
+    this.tool.updateWorldMatrix(true, false); this.tool.localToWorld(out.set(...at)); return true;
   }
   strike() { this.hit = 0; this.calm = 0; this.turn = this.weapon === 0 ? 1 - this.turn : 0; }
   /** The free hand goes out: flat against a door, or closing round whatever it is. */
