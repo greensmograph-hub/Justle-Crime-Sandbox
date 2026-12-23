@@ -4,12 +4,18 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-## 0.63.0
+## 0.64.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
 - Brick is now cut into chips only at the cutting table. V and the storage rack no longer break it by hand.
 - Fixed: in the games for working a batch by hand, the key hints no longer stack into wide bars that push the title off the screen.
 - Test tour: a new check, "The cutting table", and "Brick chips for small deals" is now about selling them.
+
+## 0.63.0
+
+- Spaces can be rented as well as bought: a deposit of two days' rent, then rent from your bank each morning. You can pay what is owed, buy the place or give up the lease from Empire on the phone.
+- Unpaid bills give you three days. A rented place is then chained up. An owned one loses power and water until you pay, and is foreclosed if you owe more than ten days of upkeep.
+- A chain can be cut with bolt cutters. Two days after it goes on, the place is emptied and whatever is still inside is lost. A foreclosed place pays you back half its price less the debt.
 
 ## 0.62.0
 
