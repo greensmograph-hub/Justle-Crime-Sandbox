@@ -4,6 +4,8 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- People's clothes, hair, shoes and tattoos no longer sparkle with light and dark specks on some graphics cards. Fine cloth grain fades out before it gets smaller than a pixel, and satin, leather, shoes and hair shine less.
+
 ## 0.63.0
 
 - Spaces can be rented as well as bought: a deposit of two days' rent, then rent from your bank each morning. You can pay what is owed, buy the place or give up the lease from Empire on the phone.
