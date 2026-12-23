@@ -1,5 +1,6 @@
 import { quiet } from './upgrades';
 import { crewFull, startsOnDays } from './schedule';
+import { handsOf } from './wellbeing';
 import { clamp, dist2, type Rng } from '../core/rng';
 import { lotOf, lotPoint, type City } from '../world/city';
 import { ASKS, BAR, BIZ, CHOP_PAY, CLUB, DICE, FURN, GAMBLING, GAMES, HOUSE_LEVELS, ITEMS, KNACKS, TRAITS, type AskKind, type FurnKind, type GameKind, type Item, type Knack, type Trait } from './data';
@@ -59,7 +60,7 @@ export const knackOf = (p: Person): Knack => (Object.keys(KNACKS) as Knack[])[p.
 /** 1 to 3: up a step after one week in charge, and again after three. */
 export const skillOf = (sim: Sim, p: Person) => { const d = sim.state.x.gambling.days[p.id] ?? 0; return d >= 21 ? 3 : d >= 7 ? 2 : 1; };
 /** How much a manager's knack helps here, 0 to 0.3. */
-const help = (sim: Sim, lot: number, k: Knack) => { const m = managerOf(sim, lot); return m && knackOf(m) === k ? skillOf(sim, m) * 0.1 : 0; };
+const help = (sim: Sim, lot: number, k: Knack) => { const m = managerOf(sim, lot); return m && knackOf(m) === k ? skillOf(sim, m) * 0.1 * handsOf(sim, m) : 0; };
 /** The tables that are running: only a couple, unless somebody is there to watch them. */
 export const running = (sim: Sim, lot: number): Furn[] => tablesIn(sim, lot).slice(0, managerOf(sim, lot) ? GAMBLING.managed : GAMBLING.alone);
 // ---------- how big the house is ----------

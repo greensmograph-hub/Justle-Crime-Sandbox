@@ -5,6 +5,7 @@ import type { Bend, Feature } from './features';
 import type { Person, Result, Sim } from './sim';
 import { is } from './persona';
 import { atPeace, shopsOf } from './rivals';
+import { bodyOf, polish, resting, slips, toughFor } from './wellbeing';
 
 /**
  * Crew who learn, get hurt, go to jail, become captains, and can die for good. Anybody who has ever been on the payroll has
@@ -70,8 +71,8 @@ export const isHurt = (sim: Sim, p: Person) => memberOf(sim, p).health < CREW.fi
 export const laidUp = (sim: Sim, p: Person): boolean => inJail(sim, p) || isHurt(sim, p);
 /** A captain out running a scheme, which takes all their time. See schemes.ts. */
 export const scheming = (sim: Sim, p: Person): boolean => sim.state.x.schemes.run?.who === p.id;
-/** Not there to be counted on: laid up, or busy with a scheme. */
-export const away = (sim: Sim, p: Person): boolean => laidUp(sim, p) || scheming(sim, p);
+/** Not there to be counted on: laid up, sent home to sleep, or busy with a scheme. */
+export const away = (sim: Sim, p: Person): boolean => laidUp(sim, p) || resting(sim, p) || scheming(sim, p);
 /** A captain of this kind who is free and on their feet. */
 export const captainFor = (sim: Sim, post: Post): Person | undefined => {
   const { members } = mine(sim); for (const id in members) if (members[id].captain === post) { const p = sim.state.people[id]; if (p.crew && !away(sim, p)) return p; }
@@ -80,7 +81,7 @@ export const captainFor = (sim: Sim, post: Post): Person | undefined => {
 /** A few words on how somebody is, or an empty string when there is nothing to say. */
 export function plight(sim: Sim, p: Person): string {
   const m = memberOf(sim, p); if (m.jail) return `in jail for ${Math.max(1, Math.ceil(m.jail - sim.now()))}h`;
-  return m.health < CREW.fit ? `badly hurt, back in ${hoursToFit(m)}h` : scheming(sim, p) ? 'busy with a scheme' : '';
+  return m.health < CREW.fit ? `badly hurt, back in ${hoursToFit(m)}h` : scheming(sim, p) ? 'busy with a scheme' : resting(sim, p) ? `asleep, back in ${Math.max(1, Math.ceil(bodyOf(sim, p).off - sim.now()))}h` : '';
 }
 export const hoursToFit = (m: Readonly<Member>) => Math.max(1, Math.ceil((CREW.fit - m.health) / (m.doctor ? CREW.care : CREW.heal)));
 
@@ -123,7 +124,7 @@ export function promote(sim: Sim, p: Person, post: Post): Result {
 /** Takes health off somebody. True if it killed them. */
 export function wound(sim: Sim, p: Person, amount: number, how: string): boolean {
   const m = keep(sim, p), was = m.health, dead = 1 - 0.2 * (m.skills.tough ?? 0);
-  m.health = Math.max(0, m.health - amount * (1 - 0.12 * (m.skills.tough ?? 0)));
+  m.health = Math.max(0, m.health - amount * toughFor(sim, p) * (1 - 0.12 * (m.skills.tough ?? 0)));
   if (m.health > 0) { if (was >= CREW.fit && m.health < CREW.fit) { m.doctor = false; sim.say(`${sim.name(p)} was badly hurt ${how}`, 'bad'); } return false; }
   if (sim.rng.chance(CREW.dies * dead)) { bury(sim, p, how); return true; }
   m.health = 5; m.doctor = false; sim.say(`${sim.name(p)} was nearly killed ${how}`, 'bad'); return false;
@@ -178,9 +179,9 @@ export function acquit(sim: Sim, p: Person) { const m = keep(sim, p); m.jail = 0
 
 // ---------- at work ----------
 /** What a runner keeps of the price, as a share. */
-export const cutOf = (sim: Sim, p: Person) => 0.85 + 0.03 * (memberOf(sim, p).skills.talker ?? 0);
-/** Goods an operator gets out of a batch on top of what the machine gives. */
-export function extraFrom(sim: Sim, p: Person, units: number) { const n = units * (0.02 * (memberOf(sim, p).skills.quick ?? 0) + (captainFor(sim, 'foreman') ? 0.03 : 0)); return n ? Math.floor(n + sim.rng.next()) : 0; }
+export const cutOf = (sim: Sim, p: Person) => 0.85 + 0.03 * (memberOf(sim, p).skills.talker ?? 0) + polish(sim, p);
+/** Goods an operator gets out of a batch on top of what the machine gives. Somebody tired spoils a few, so it can be less than nothing. */
+export function extraFrom(sim: Sim, p: Person, units: number) { const n = units * (0.02 * (memberOf(sim, p).skills.quick ?? 0) + (captainFor(sim, 'foreman') ? 0.03 : 0)) + slips(sim, p, units); return n ? Math.max(-units, Math.floor(n + sim.rng.next())) : 0; }
 /** Whether a runner is set upon by a gang that hates the player. */
 export function ambushed(sim: Sim, p: Person, corner: number): boolean {
   const s = sim.state, by = sim.control(corner), g = by > 0 ? (by as Gang) : GANGS.reduce((a, b) => (s.hostility[b] > s.hostility[a] ? b : a));
