@@ -2,7 +2,7 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.67.0
 
 - Art galleries. One or two shops in every city are galleries now, in old saves too. Buy one like any other business and use it to launder money: pay cash for paintings, hang them, and offer them to collectors who pay clean money into your bank, less 15%.
 - Guests pay at the door of your gallery (free, $10, $25 or $50), and a house bar brings more of them and sells them drinks.
