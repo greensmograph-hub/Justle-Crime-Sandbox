@@ -218,7 +218,7 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 - `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Catch` (light trap) and `Tune` (singing dome). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
-- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. Sparkle: `neon` to `shimmer` in a light trap, which works best at night, then with glass stones to `sparkle` in a singing dome.
+- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. A Brick breaks by hand into pocket-sized `chip`s (`CHIPS`, `Sim.breakBrick`), sold in the street (`STREET`) and by some shops. Sparkle: `neon` to `shimmer` in a light trap, which works best at night, then with glass stones to `sparkle` in a singing dome.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
 ## Crew
