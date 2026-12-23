@@ -1,5 +1,6 @@
 import type { Biz, Faction, Person, State, Sim } from './sim';
 import { arms } from './arms';
+import { art } from './art';
 import { craft } from './craft';
 import { feds } from './feds';
 import { gambling } from './gambling';
@@ -107,7 +108,7 @@ export const FEATURES = {
   layout, tally, lease,
   // After everything that takes a room for itself.
   council,
-  hangouts, talent,
+  hangouts, talent, art,
   pests,
   // Last, so it sees what everything else has set up.
   unlocks,

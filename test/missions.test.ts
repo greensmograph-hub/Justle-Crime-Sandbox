@@ -95,7 +95,7 @@ describe('skills', () => {
     const s = new Sim(16); for (const k in FURN) expect(skillPace(s, k as keyof typeof FURN)).toBe(1); for (const id of SKILL_KEYS) learnSkill(s, id, s.state.people[0]); expect(skillPace(s, 'still')).toBe(PACE); expect(s.bend('job')).toBeCloseTo(1.15, 2);
     for (const k in FURN) if (FURN[k as keyof typeof FURN].recipe) expect(skillPace(s, k as keyof typeof FURN), k).toBeGreaterThanOrEqual(1);
   });
-  it('can all be learned from somebody', () => { for (const id of SKILL_KEYS) { expect(skill(id).from.length).toBeGreaterThan(0); for (const f of skill(id).from) expect(f in BIZ || ['dinner', 'lunch', 'poker'].includes(f), f).toBe(true); } });
+  it('can all be learned from somebody', () => { for (const id of SKILL_KEYS) { expect(skill(id).from.length).toBeGreaterThan(0); for (const f of skill(id).from) expect(f in BIZ || ['dinner', 'lunch', 'poker', 'opening'].includes(f), f).toBe(true); } });
 });
 
 describe('an evening out', () => {

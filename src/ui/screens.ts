@@ -46,6 +46,9 @@ import { lootRows } from './street';
 import { favorRows, jobRows } from './missions';
 import { memoryText } from '../sim/trust';
 import { openHouse } from './gambling';
+import { openGallery } from './art';
+import { isGallery } from '../sim/art';
+import { tablesIn } from '../sim/gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
@@ -188,6 +191,7 @@ export class Screens {
     if (f.kind === 'workbench') return openBench(this.g, this.panel, f.lot);
     if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
     if (FURN[f.kind].hang) return openSpot(this.g, this.panel, f.lot, FURN[f.kind].hang!.at);
+    if (f.kind === 'housebar' && isGallery(this.g.sim, f.lot) && !tablesIn(this.g.sim, f.lot).length) return openGallery(this.g, this.panel, f.lot);
     if (FURN[f.kind].game || f.kind === 'housebar') return openHouse(this.g, this.panel, f.lot);
     if (f.kind === 'safe') return this.panel.open(() => ({ title: 'Safe', tone: 'bank', sub: this.g.sim.lotName(f.lot), rows: safeRows(this.g, f.lot, () => this.at()) }));
     const { sim } = this.g, b = sim.bizAt(f.lot)!;

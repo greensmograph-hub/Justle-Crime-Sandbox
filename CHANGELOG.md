@@ -4,6 +4,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Art galleries. One or two shops in every city are galleries now, in old saves too. Buy one like any other business and use it to launder money: pay cash for paintings, hang them, and offer them to collectors who pay clean money into your bank, less 15%.
+- Guests pay at the door of your gallery (free, $10, $25 or $50), and a house bar brings more of them and sells them drinks.
+- Some paintings offered to you are forged, unless you pay an appraiser. Cameras and guards stop thieves walking off with them.
+- You can now be invited to openings at other galleries in the city.
+- Test tour: a new check, "Your own art gallery".
 - Rats and roaches indoors, far more often in poor districts than in well-off ones.
 - Pest spray, sold at corner stores and garden supplies. Look at a rat or roach and press E to clear the whole place for some days.
 - Pest control for pay: calls come in under Empire on the phone, and shopkeepers pay if you spray their place while it is open.
