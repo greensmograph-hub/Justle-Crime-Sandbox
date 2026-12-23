@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { clamp } from '../core/rng';
 import { ITEMS, type Item } from './data';
+import type { Harm } from './damage';
 import type { Feature } from './features';
 import { law } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
@@ -16,7 +17,7 @@ export interface Self {
   /** The hour somebody last tried to rob the player in the street. */ jumped?: number;
   /** What the last good meal is doing for the player, and the hour it wears off. */ fed?: { dish: DishId; until: number } | null;
 }
-export interface Ride { kind: string; color: number; damage: number; x: number; z: number; yaw: number }
+export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; yaw: number }
 
 // ---------- energy ----------
 export const ENERGY = {
@@ -225,5 +226,5 @@ export function buyRide(sim: Sim, kind: string): Result {
 export function valet(sim: Sim): Result {
   const f = me(sim); if (!f.ride) return no("You don't own a car.");
   if (sim.state.dirty < VALET) return no(`You need ${money(VALET)}.`);
-  sim.state.dirty -= VALET; f.ride.damage = 0; return ok('Patched up and brought round.');
+  sim.state.dirty -= VALET; f.ride.damage = 0; delete f.ride.harm; return ok('Patched up and brought round.');
 }

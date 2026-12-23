@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SPECS, type CarKind } from '../game/carPhysics';
+import { RIM, SPECS, type CarKind } from '../game/carPhysics';
+import { lostTires, type Harm } from '../sim/damage';
 import type { Car, Traffic } from '../game/traffic';
 import { META, type Part } from './carData';
 import { SKIN, UNIT, wheelSpots, type CarModels } from './carModels';
@@ -8,16 +9,22 @@ import { uniforms } from './psx';
 
 /** Closer than this a car has turning wheels and working doors. */
 const NEAR = 55, PIECES = 900, SPRITES = 900;
+/** Damaged cars drawn at once. Each has a row in a small table the shader reads: its dents, glass, state, and where its doors hang. */
+const HARMED = 64, COLS = 18, DOORS = 10;
+/** What a piece is, for the shader: the body, a door (from 1), a bare rim, its barrel, or a tire with no wheel in it. */
+const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22 };
 type Ids = { whole: number; open: number; inside: number; far: number; wheel: number; parts: number[] };
 
 /** Every car on screen. One call draws all bodies, wheels, doors, seats and cargo of every kind, and one their lamps, shadows, smoke and tyre marks. */
 export class CarView {
   readonly group = new THREE.Group();
-  private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = [];
+  private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
+  private table = new Float32Array(HARMED * COLS * 4); private harmTex = new THREE.DataTexture(this.table, COLS, HARMED, THREE.RGBAFormat, THREE.FloatType);
   constructor(models: CarModels) {
+    this.harmTex.needsUpdate = true;
     const all = new Set<THREE.BufferGeometry>([models.crate]); for (const k of Object.values(models.kinds)) for (const g of [k.whole, k.open, k.inside, k.far, k.wheel, ...k.parts]) if (g) all.add(g);
     let corners = 0, indices = 0; for (const g of all) { corners += g.attributes.position.count; indices += g.index!.count; }
-    this.batch = new THREE.BatchedMesh(PIECES, corners, indices, carMaterial(models));
+    this.batch = new THREE.BatchedMesh(PIECES, corners, indices, carMaterial(models, this.harmTex));
     this.batch.frustumCulled = this.batch.perObjectFrustumCulled = this.batch.sortObjects = false;
     const at = new Map([...all].map(g => [g, this.batch.addGeometry(g)])), id = (g: THREE.BufferGeometry | null) => (g ? at.get(g)! : -1);
     for (const [k, s] of Object.entries(models.kinds)) this.ids[k as CarKind] = { whole: id(s.whole), open: id(s.open), inside: id(s.inside), far: id(s.far), wheel: id(s.wheel), parts: s.parts.map(id) };
@@ -27,33 +34,52 @@ export class CarView {
   }
   private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private G = new THREE.Matrix4(); private T = new THREE.Matrix4(); private S = new THREE.Matrix4().makeScale(UNIT, UNIT, UNIT); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private C = new THREE.Color(); private V = new THREE.Vector3(); private Q = new THREE.Matrix4();
   /** Adds one piece at matrix `m`, wearing a skin. */
-  private put(shape: number, m: THREE.Matrix4, skin: number) {
+  private put(shape: number, m: THREE.Matrix4, skin: number, row = 0, piece = 0) {
     if (this.used >= PIECES || shape < 0) return;
     const i = this.used++; if (this.shape[i] !== shape) this.batch.setGeometryIdAt(i, this.shape[i] = shape);
-    this.batch.setMatrixAt(i, this.Q.multiplyMatrices(m, this.S)); this.batch.setColorAt(i, this.C.setRGB(skin, 0, 0));
+    this.batch.setMatrixAt(i, this.Q.multiplyMatrices(m, this.S)); this.batch.setColorAt(i, this.C.setRGB(skin, row, piece));
+  }
+  /** Writes a car into the table and returns its row. Row 0 is a sound car. */
+  private harm(c: Car): number {
+    const h = c.harm; if (this.rows >= HARMED || (!h.burnt && !h.dents.length && !h.glass.some(v => v > 0))) return 0;
+    const s = SPECS[c.kind], row = this.rows++, at = row * COLS * 4, t = this.table; t.fill(0, at, at + COLS * 4);
+    h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
+    t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, 0], at + 36);
+    META.kinds[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4)); return row;
   }
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
   update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
-    const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; sprites.begin();
+    const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
     for (const c of t.cars) {
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
       const s = SPECS[c.kind], k = META.kinds[c.kind], id = this.ids[c.kind], skin = k.skins[c.color % k.skins.length];
       G.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
-      if (d > NEAR && c.mode !== 'player') { this.put(id.far, G, skin); this.lamps(c, G, night, t.clock, false, alert); continue; }
+      if (d > NEAR && c.mode !== 'player') { this.put(id.far, G, skin, this.harm(c)); this.lamps(c, G, night, t.clock, false, alert); continue; }
+      const row = this.harm(c), h = c.harm, lost = lostTires(h), up = (lost * (1 - RIM.size) * s.wheel) / 4;
       // The body leans about a point near the road while the wheels stay down.
       B.makeRotationFromEuler(E.set(c.pitch, c.yaw, c.roll)).setPosition(c.x, c.y, c.z);
-      if (c.hinges) { this.put(id.open, B, skin); this.put(id.inside, B, 0); k.parts.forEach((p, i) => this.put(id.parts[i], hinge(M.copy(B), T, p, c.hinges![i].at), skin)); } else this.put(id.whole, B, skin);
+      if (c.hinges) { this.put(id.open, B, skin, row); this.put(id.inside, B, 0, row); k.parts.forEach((p, i) => this.put(id.parts[i], hinge(M.copy(B), T, p, c.hinges![i].at), skin, row, 1 + i)); } else this.put(id.whole, B, skin, row);
       const boxes = c === loaded ? cargo : c.boxes; if (boxes && k.cargo && (c.hinges || k.bed)) this.crates(k.cargo, s.wide, boxes);
-      for (const w of wheelSpots(c.kind)) {
+      for (const [i, w] of wheelSpots(c.kind).entries()) {
         // Right wheels are the same mesh turned round, so they roll the other way.
-        const right = w.x > 0, a = w.front ? c.turnF : c.turnR; M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z));
-        this.put(id.wheel, M.multiply(T.makeRotationY((w.front ? -c.steer : 0) + (right ? Math.PI : 0))).multiply(T.makeRotationX((right ? a : -a) % (Math.PI * 2))).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin);
+        const right = w.x > 0, a = w.front ? c.turnF : c.turnR, gone = h.tires[i] >= 1, loose = h.tires[i] > 0.5 ? (h.tires[i] - 0.5) * 0.28 : 0; M.copy(G).multiply(T.makeTranslation(w.x, up + s.wheel * (gone ? RIM.size : 1), w.z));
+        M.multiply(T.makeRotationY((w.front ? -c.steer : 0) + (right ? Math.PI : 0))); if (loose) M.multiply(T.makeRotationZ(loose * Math.sin(a))); // about to come off
+        M.multiply(T.makeRotationX((right ? a : -a) % (Math.PI * 2))).multiply(T.makeScale(s.wheel, s.wheel, s.wheel));
+        if (gone) { this.put(id.wheel, M, skin, h.burnt ? row : 0, PIECE.rim); this.put(id.wheel, M.multiply(T.makeScale(0.94, RIM.size, RIM.size)), skin, h.burnt ? row : 0, PIECE.barrel); } else this.put(id.wheel, M, skin);
       }
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(s.wide * 1.32, s.len * 1.14, 1)), 0x000000, 0.62, 2);
       this.lamps(c, B, night, t.clock, true, alert);
     }
+    for (const q of t.tires) {
+      const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR) continue; const r = SPECS[q.kind].wheel, k = META.kinds[q.kind];
+      this.put(this.ids[q.kind].wheel, M.makeTranslation(q.x, q.y, q.z).multiply(T.makeRotationY(q.yaw)).multiply(T.makeRotationZ(q.lean)).multiply(T.makeRotationX(-(q.turn % (Math.PI * 2)))).multiply(T.makeScale(r, r, r)), k.skins[q.color % k.skins.length], 0, PIECE.tire);
+    }
     for (const q of t.marks) { if (!q || (q.x - eye.x) ** 2 + (q.z - eye.z) ** 2 > 4900) continue; const a = 0.5 * Math.min(1, (40 - (t.clock - q.t)) / 15); if (a > 0) sprites.add(M.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(0.19, q.len, 1)), 0x080808, a, 0); }
-    for (const q of t.puffs) { const k = q.age / q.life, r = (0.35 + k * 1.5) * (q.size ?? 1); sprites.add(M.copy(T.extractRotation(camera.matrixWorld)).setPosition(q.x, q.y + r * 0.3, q.z).multiply(T.makeScale(r, r, 1)), q.dark ? 0x4a4a4c : 0xdedede, 0.42 * (1 - k) * Math.min(1, k * 8), 1, true); }
+    for (const q of t.puffs) {
+      const k = q.age / q.life; if (q.kind) { const f = q.kind === 'flame', r = f ? (0.35 + Math.sin(k * Math.PI) * 0.75) * (q.size ?? 1) : 0.045; sprites.add(M.copy(T.extractRotation(camera.matrixWorld)).setPosition(q.x, q.y, q.z).multiply(T.makeScale(f ? r * 0.8 : r, r, 1)), f ? (k < 0.25 ? 0xfff0a0 : k < 0.55 ? 0xffa628 : 0xe04a10) : q.kind === 'spark' ? 0xffc860 : 0xcfe2e2, f ? 0.95 * (1 - k * k) : 1, f ? 1 : 0, q.kind === 'glass'); continue; }
+      const r = (0.35 + k * 1.5) * (q.size ?? 1); sprites.add(M.copy(T.extractRotation(camera.matrixWorld)).setPosition(q.x, q.y + r * 0.3, q.z).multiply(T.makeScale(r, r, 1)), (q.size ?? 1) > 1 && q.dark ? 0x1b1b1d : q.dark ? 0x4a4a4c : 0xdedede, ((q.size ?? 1) > 1 && q.dark ? 1 : 0.42) * (1 - k) * Math.min(1, k * 8), 1, true);
+    }
+    if (this.rows > 1) this.harmTex.needsUpdate = true;
     sprites.end();
     for (let i = Math.min(this.used, this.shown); i < Math.max(this.used, this.shown); i++) this.batch.setVisibleAt(i, i < this.used);
     this.shown = this.used; this.batch.visible = this.used > 0;
@@ -70,7 +96,7 @@ export class CarView {
       const red = clock % 0.5 < 0.25, [x, y, z] = l.bar, color = red ? 0xff2418 : 0x2850ff; sprites.add(M.copy(B).multiply(T.makeTranslation(red ? -x : x, y, z)).multiply(T.makeScale(0.5, 0.22, 1)), color, 1, 0); sprites.add(M.multiply(T.makeScale(4, 7, 1)), color, 0.5, 1);
     }
     if (!on && !stop && !c.reversing) return;
-    const put = ([x, y, z, w, h]: number[], end: number, color: number, grow = 1, out = 0.03) => { for (const k of [-1, 1]) { M.copy(B).multiply(T.makeTranslation(k * x, y, z + end * out)); if (end < 0) M.multiply(T.makeRotationY(Math.PI)); sprites.add(M.multiply(T.makeScale(w * grow, h * grow, 1)), color, grow > 1 ? 0.45 : 1, grow > 1 ? 1 : 0); } };
+    const put = ([x, y, z, w, h]: number[], end: number, color: number, grow = 1, out = 0.03) => { for (const k of [-1, 1]) { if (broken(c.harm, k * x, z, c.kind)) continue; M.copy(B).multiply(T.makeTranslation(k * x, y, z + end * out)); if (end < 0) M.multiply(T.makeRotationY(Math.PI)); sprites.add(M.multiply(T.makeScale(w * grow, h * grow, 1)), color, grow > 1 ? 0.45 : 1, grow > 1 ? 1 : 0); } };
     const tail = !c.hinges; // a raised lid takes its lamps with it
     if (on) { put(l.head, -1, 0xfff3cf); if (near) put(l.head, -1, 0xffe9b0, 3.2, 0.06); }
     if ((on || stop) && tail) { put(l.tail, 1, stop ? 0xff2a1c : 0xb01810); if (near && stop) put(l.tail, 1, 0xff2010, 3, 0.06); }
@@ -78,6 +104,10 @@ export class CarView {
     if (on && near && !flash) sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1);
   }
 }
+/** Which way a dent pushes the metal: straight in from the side or end it is on, and at a slant from a corner. */
+function inwards(d: { x: number; z: number }): [number, number] { const x = -Math.sign(d.x) * d.x ** 4, z = -Math.sign(d.z) * d.z ** 4 || 1e-6, l = Math.hypot(x, z); return [x / l, z / l]; }
+/** A lamp goes out when the metal round it has been pushed in. */
+const broken = (h: Harm, x: number, z: number, kind: CarKind) => h.burnt || h.dents.some(d => d.deep > 0.09 && Math.hypot((d.x * SPECS[kind].wide) / 2 - x, (d.z * SPECS[kind].len) / 2 - z) < 0.35 + d.deep * 1.6);
 /** Turns `m` from the body's place into the place of one of its doors. */
 function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   const [x, y, z] = p.at;
@@ -88,23 +118,62 @@ function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   return m.multiply(T.makeRotationX(p.kind === 'up' ? -at * 1.2 : at * 1.5));
 }
 /** The world's look, with its own small skins. The colour slot of each piece carries the number of its skin. */
-function carMaterial(models: CarModels) {
+function carMaterial(models: CarModels, table: THREE.DataTexture) {
   const tex = new THREE.DataArrayTexture(models.skins, SKIN, SKIN, models.layers); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex } },
+    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex }, uHarm: { value: table } },
     vertexShader: /* glsl */ `
       #include <batching_pars_vertex>
-      in float shade; uniform vec2 uGrid; out vec3 vWorld; out vec2 vUv; out float vLight; out float vDist; flat out float vSkin;
+      in float shade; uniform vec2 uGrid; uniform sampler2D uHarm; out vec3 vBody; flat out ivec2 vPiece; out vec3 vWorld; out vec2 vUv; out float vLight; out float vDist; flat out float vSkin;
       void main() {
-        float id = getIndirectIndex(gl_DrawID); vec4 w = modelMatrix * getBatchingMatrix(id) * vec4(position.xyz, 1.0), mv = viewMatrix * w; vWorld = w.xyz;
-        vSkin = getBatchingColor(id).r; vUv = uv; vLight = shade; vDist = length(mv.xyz);
+        float id = getIndirectIndex(gl_DrawID); vec3 look = getBatchingColor(id).rgb, at = position.xyz; int row = int(look.g + 0.5), piece = int(look.b + 0.5); vPiece = ivec2(row, piece);
+        // Where this corner is on the car, doors included, before anything bent it.
+        vBody = at * ${UNIT}; if (row > 0 && piece > 0 && piece < 8) vBody += texelFetch(uHarm, ivec2(${DOORS} - 1 + piece, row), 0).xyz;
+        if (row > 0 && piece < 8) {
+          float buckle = sin(vBody.x * 9.0 + vBody.z * 5.0) * sin(vBody.z * 11.0 + vBody.y * 7.0), low = mix(1.0, 0.3, smoothstep(0.85, 1.3, vBody.y));
+          for (int i = 0; i < 8; i++) {
+            vec4 d = texelFetch(uHarm, ivec2(i, row), 0); if (d.z <= 0.0) break;
+            float k = max(0.0, 1.0 - length(vBody.xz - d.xy) / (0.6 + d.z * 2.2)); k *= k * (3.0 - 2.0 * k) * low;
+            at.xz += vec2(sin(d.w), cos(d.w)) * d.z * k * (1.0 + 0.55 * buckle) * ${(1 / UNIT).toFixed(1)}; at.y += d.z * k * 0.45 * buckle * ${(1 / UNIT).toFixed(1)};
+          }
+        }
+        vec4 w = modelMatrix * getBatchingMatrix(id) * vec4(at, 1.0), mv = viewMatrix * w; vWorld = w.xyz;
+        vSkin = look.r; vUv = uv; vLight = shade; vDist = length(mv.xyz);
         vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p;
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uSkins; uniform float uFogFar; ${LIGHT} in vec3 vWorld; in vec2 vUv; in float vLight; in float vDist; flat in float vSkin; out vec4 frag;
+      uniform sampler2DArray uSkins; uniform sampler2D uHarm; uniform float uFogFar; in vec3 vBody; flat in ivec2 vPiece; ${LIGHT} in vec3 vWorld; in vec2 vUv; in float vLight; in float vDist; flat in float vSkin; out vec4 frag;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      /** Glass with a star in it, or mostly gone. Side windows get a star every 80 cm, so each has its own. */
+      vec3 pane(vec3 c, vec2 p, float level, float tall, bool side) {
+        p = floor(p * 90.0) / 90.0; float cell = side ? floor(p.x / 0.8) : 0.0; vec2 q = p - vec2(side ? (cell + 0.5) * 0.8 : 0.18, tall * 0.79);
+        float r = length(q), turn = atan(q.y, q.x) / 6.2832 + 0.5, spoke = floor(turn * 11.0), bent = turn * 11.0 + 0.22 * sin(r * 23.0 + spoke * 2.0);
+        float ray = abs(fract(bent) - 0.5) * r * 6.2832 / 11.0, ring = abs(fract(r / 0.11 + 0.5 * hash(vec2(spoke, cell))) - 0.5) * 0.11;
+        bool line = ray < 0.007 || (ring < 0.007 && r < 0.42) || r < 0.035;
+        if (level > 1.5) { float edge = (side ? 0.36 : 0.5) * (0.72 + 0.5 * hash(vec2(floor(turn * 17.0), cell))); if (r < edge) return vec3(0.012, 0.012, 0.014); if (r < edge + 0.03) return vec3(0.75, 0.84, 0.84); }
+        return line ? vec3(0.7, 0.78, 0.78) : mix(c, vec3(0.3, 0.35, 0.35), level > 1.5 ? 0.35 : 0.12);
+      }
+      vec3 harmed(vec3 c, bool glass) {
+        vec4 state = texelFetch(uHarm, ivec2(9, vPiece.x), 0), panes = texelFetch(uHarm, ivec2(8, vPiece.x), 0);
+        if (vPiece.y < 8) {
+          if (glass) {
+            vec3 n = normalize(cross(dFdx(vBody), dFdy(vBody))); bool side = abs(n.x) > 0.62;
+            float level = side ? (vBody.x < 0.0 ? panes.z : panes.w) : vBody.z < 0.0 ? panes.x : panes.y;
+            if (level > 0.5) c = pane(c, side ? vBody.zy : vBody.xy, level, state.y, side);
+          } else {
+            float bad = 0.0; for (int i = 0; i < 8; i++) { vec4 d = texelFetch(uHarm, ivec2(i, vPiece.x), 0); if (d.z <= 0.0) break; float k = max(0.0, 1.0 - length(vec3(vBody.xz - d.xy, (vBody.y - 0.6) * 0.8)) / (0.5 + d.z * 1.7)); bad = max(bad, k * min(1.0, 0.35 + d.z * 3.0)); }
+            vec2 g = floor(vec2(vBody.x + vBody.z, vBody.y) * vec2(14.0, 55.0)); float scrape = hash(g) * 0.6 + hash(floor(g / vec2(3.0, 5.0))) * 0.4;
+            c *= 1.0 - 0.5 * bad; if (scrape < bad * 0.75) c = mix(c, vec3(0.42, 0.41, 0.4) * (0.6 + 0.5 * hash(g.yx)), 0.75);
+          }
+        }
+        if (state.x > 0.0) { float soot = state.x > 0.9 ? 0.94 : state.x * smoothstep(1.2, -1.0, vBody.z + state.z); vec2 g = floor(vec2(vBody.x + vBody.z * 0.7, vBody.y) * 22.0); c = mix(c, mix(vec3(0.03), vec3(0.16, 0.085, 0.05), step(0.62, hash(floor(g / 3.0)) * 0.7 + hash(g) * 0.3)), soot); }
+        return c;
+      }
       void main() {
-        vec3 c = texture(uSkins, vec3(vUv, vSkin)).rgb * vLight * lightAt(vWorld, facing(vWorld), 0.0); if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
+        float r = length(vBody.yz); if (vPiece.y == 20 && r > 0.7) discard; if (vPiece.y == 22 && r < 0.68 && abs(vBody.x) > 0.05) discard;
+        vec4 skin = texture(uSkins, vec3(vUv, vSkin)); vec3 c = skin.rgb; if (vPiece.y == 21) c = vec3(0.2, 0.2, 0.21); if (vPiece.x > 0) c = harmed(c, skin.a < 0.5);
+        c *= vLight * lightAt(vWorld, facing(vWorld), 0.0); if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
         float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, haze((vWorld - cameraPosition) / vDist), f * f), 1.0);
       }`,
   });

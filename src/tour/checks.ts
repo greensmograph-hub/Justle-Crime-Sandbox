@@ -9,6 +9,7 @@ import { landingOf } from '../world/landings';
 import { hotelsOf } from '../world/hotels';
 import { powerFree } from '../sim/power';
 import { banksOf, hasGuard, openStrongroom, theBank } from '../sim/heist';
+import { fresh, type Harm } from '../sim/damage';
 import { layGold } from '../game/heist';
 import { toFloor } from '../sim/cash';
 import { isStraight } from '../sim/straight';
@@ -167,12 +168,14 @@ const passerby = (behind: boolean, weapon: number): Jump => ({
   },
 });
 
+/** Fresh from two hard crashes: the nose and left side pushed in, the windscreen cracked, the left windows out and a front tire gone. */
+const dented = (): Harm => ({ ...fresh(), dents: [{ x: -0.5, z: -1, deep: 0.24 }, { x: 0.45, z: -1, deep: 0.1 }, { x: -1, z: 0.15, deep: 0.16 }], glass: [1, 0, 2, 0], tires: [1, 0, 0, 0] });
 /** A dented car that was seen being taken, outside a garage whose owner knows the player. */
 const carSale = (): Jump => {
   let lot = -1;
   return {
     sim: s => { const b = trusting(s, 20, 0, 'garage', 'chop'); b.dealDay = 0; lot = b.lot; openUp(s, b); cash(s, 100); },
-    place: g => { const b = g.sim.bizAt(lot)!, l = g.sim.lot(b), c = park(g, l, 'coupe')!; c.damage = 0.35; c.stolen = c.open = true; c.seen = true; g.lastCar = c; counter(g, b); },
+    place: g => { const b = g.sim.bizAt(lot)!, l = g.sim.lot(b), c = park(g, l, 'coupe')!; c.damage = 0.35; g.traffic.look(c, dented()); c.stolen = c.open = true; c.seen = true; g.lastCar = c; counter(g, b); },
   };
 };
 /** A well-liked player at a shop that will not touch anything crooked. */
@@ -346,8 +349,10 @@ export const CHECKS: Check[] = [
       go: { place: g => { const l = buildings(g.sim, l => !!l.slant)[0]; stand(g, front(l, 2.5)); face(g, front(l, 0)); } } },
     { id: 'cars', title: 'Stealing and driving cars', todo: 'Press E at the car: work the slim jim, then the wires. Drive it. T changes the radio, C looks behind, Space is the handbrake. Carry the crate to the back and load the trunk.', expect: 'Both mini games work, the car steers and crashes sensibly, the radio changes, and the crate goes in the trunk and comes out again.',
       go: { place: g => { const l = home(g.sim); park(g, l, 'sedan'); const q = front(l, SIDEWALK - 1); stand(g, q); face(g, front(l, SIDEWALK + 1.3)); crate(g.sim, front(l, SIDEWALK - 0.5, 1.5), 'snacks', 20); } } },
-    { id: 'wreck', title: 'Cargo in a battered car', todo: 'The car is badly dented and has crates in the trunk. Drive it (E) and keep crashing into walls.', expect: 'Hard knocks throw a crate out into the road. Once the car is wrecked, whatever is still in the trunk is destroyed.',
-      go: { place: g => { const l = home(g.sim); const c = park(g, l, 'sedan')!; c.damage = 0.65; c.stolen = c.open = true; g.lastCar = c; g.sim.state.trunk = [{ item: 'soil', furn: null, n: 2 }, { item: 'snacks', furn: null, n: 20 }, { item: 'sugar', furn: null, n: 8 }]; stand(g, front(l, SIDEWALK - 1)); face(g, front(l, SIDEWALK + 1.3)); } } },
+    { id: 'wreck', title: 'Cargo in a battered car', todo: 'The car is badly dented and has crates in the trunk. Walk round it first, then drive it (E) and keep crashing into walls. If the engine catches fire, get out and try to unload the trunk before the car burns out.', expect: 'The car looks as battered as it is before you touch it. Hard knocks add dents, break glass and throw a crate out into the road. Once the car is wrecked or burned out, whatever is still in the trunk is destroyed.',
+      go: { place: g => { const l = home(g.sim); const c = park(g, l, 'sedan')!; c.damage = 0.65; g.traffic.look(c); c.stolen = c.open = true; g.lastCar = c; g.sim.state.trunk = [{ item: 'soil', furn: null, n: 2 }, { item: 'snacks', furn: null, n: 20 }, { item: 'sugar', furn: null, n: 8 }]; stand(g, front(l, SIDEWALK - 1)); face(g, front(l, SIDEWALK + 1.3)); } } },
+    { id: 'car-damage', title: 'Dents, glass, tires and engine fires', todo: 'Two cars are at the kerb. Drive the near one (E) and crash it nose first, then sideways, then into the other car. Keep hitting the same front corner until a tire comes off, and drive on. Keep crashing until the engine catches fire, then get out and stand back.', expect: 'Metal is pushed in where you hit, on both cars, and lamps go out there. Glass cracks first and smashes at the next hard hit on that side. A tire wobbles, then comes off and rolls away. The car sits low on that corner, throws sparks, is slower and pulls to that side. Past about 70% damage you are warned about the engine. A fire burns for 20 seconds, hurts you if you stay in, and leaves a black shell that does not drive.',
+      go: { place: g => { const l = home(g.sim), c = park(g, l, 'sedan')!; c.damage = 0.3; g.traffic.look(c, { ...fresh(), dents: [{ x: -0.7, z: -1, deep: 0.12 }], tires: [0.7, 0, 0, 0] }); c.stolen = c.open = true; g.lastCar = c; park(g, l, 'taxi', 9); stand(g, front(l, SIDEWALK - 1)); face(g, front(l, SIDEWALK + 1.3)); } } },
     { id: 'drone', title: 'The camera drone', todo: 'Press F. Fly with WASD, Space and C. Pass near police officers, or the gang members posted outside a rival shop, to tag them. Then press F again and open the map (M).', expect: 'The drone flies and the view follows, tagged people show on the map, and the battery runs down and recharges.', go: { sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) } },
   ]),
   ...group('Street crime', [
@@ -402,7 +407,7 @@ export const CHECKS: Check[] = [
       go: { sim: s => { const b = own(s, shop(s, 'corner', 'video', 'diner')); for (const k of ['shelf', 'safe', 'still', 'computer', 'press'] as const) furnish(s, b.lot, k); b.store.weed = 20; toFloor(s, b.lot, 800); s.state.x.cash.rack[b.lot] = 1200; s.state.x.cash.safe[b.lot] = { cash: 2500, goods: {} }; s.state.people.filter(q => q.job === 'street').slice(-2).forEach(p => s.assign(p, 'operator', b.lot)); cash(s, 3000); }, place: (g: Game) => inShop(g, 'press') } },
     { id: 'burglars', title: 'Burglars at your safehouse', todo: 'There is cash on your rack and weed stored. Open Empire on the phone, then sleep for a week or two. Then add a camera, post a guard and lock things in a safe.', expect: 'Empire warns there is no camera or guard. Now and then somebody takes loose cash and stored goods. What is in the safe stays, and with a camera and a guard it rarely happens.',
       go: { sim: s => { const lot = s.city.home; furnish(s, lot, 'safe'); s.state.x.cash.rack[lot] = 900; s.home().store.weed = 30; cash(s, 3000); }, place: (g: Game) => atHome(g) } },
-    { id: 'car-sale', title: 'Selling a stolen car', todo: 'The car outside is dented and was seen being taken. Talk to the shopkeeper and look at the price, then sell it.', expect: 'The price is lower for the damage and for the witnesses, and it says why. With wanted stars they will not buy at all.', go: carSale() },
+    { id: 'car-sale', title: 'Selling a stolen car', todo: 'The car outside has a dented nose and side, a cracked windscreen, no glass on the left and a front tire missing, and was seen being taken. Look it over, then talk to the shopkeeper, compare the list under "The car outside" with what you saw, and sell it.', expect: 'The condition is 65%. The list has one line for each thing you can see, with what it takes off the price, and one for the witnesses. The offer is what is left, give or take the usual haggling. With wanted stars, or while the car is on fire, they will not buy at all.', go: carSale() },
     { id: 'straight', title: 'Shopkeepers who keep it clean', todo: 'Talk to this shopkeeper, who likes you a lot. Look for anything to sell them, and try to make the place your front.', expect: 'They say they keep it clean: nothing to sell them and no front, however much they trust you. About one in five shopkeepers is like this. Ordinary buying and buying the business still work.', go: straightShop() },
   ]),
   ...group('Your empire', [

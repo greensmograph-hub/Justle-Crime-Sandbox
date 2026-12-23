@@ -1,4 +1,5 @@
-import { callCar, carFromGarage } from '../game/needs';
+import { harmRows } from './damage';
+import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, fedOn, PIECE_KEYS, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
@@ -51,7 +52,8 @@ export const needsScreen: Screen = {
     if (k === 'barber') rows.push({ h: 'Take a seat', tone: 'you' }, { label: 'Haircut', note: `${money(HAIRCUT)} · style +${HAIRCUT_STYLE} for a few days`, off: cash < HAIRCUT, run: () => haircut(sim, b) });
     const wares = PIECE_KEYS.filter(id => (piece(id).at as string[]).includes(k));
     if (wares.length) rows.push({ h: 'Something to wear', tone: 'you', n: `Style ${style(sim)}` }, ...wares.map((id): Action => ({ icon: piece(id).slot, label: owns(sim, id) ? `${piece(id).name}: owned` : piece(id).name, note: owns(sim, id) ? `Style ${piece(id).style}. Change clothes on your phone, under You` : `${money(piece(id).cost)} · ${versus(g, id)}`, off: owns(sim, id) || cash < piece(id).cost, run: () => buyPiece(sim, b, id) })));
-    if (k === 'garage') rows.push({ h: 'Cars for sale', tone: 'bank', n: 'Paid from the bank' }, ...(s.ride ? [{ p: `They take your ${SPECS[s.ride.kind as CarKind].name} in part exchange, for up to ${TRADE_IN * 100}% of its price.` }] : []),
+    if (k === 'garage') keepRide(g); // the car as it stands now is what they look at
+    if (k === 'garage') rows.push({ h: 'Cars for sale', tone: 'bank', n: 'Paid from the bank' }, ...(s.ride ? [{ p: `They take your ${SPECS[s.ride.kind as CarKind].name} in part exchange, for up to ${TRADE_IN * 100}% of its price.${s.ride.damage > 0.05 ? ` It is in ${Math.round((1 - s.ride.damage) * 100)}% condition, and that comes off.` : ''}` }, ...harmRows(s.ride.damage, s.ride.harm)] : []),
       ...SHOWROOM.map((c): Action => { const cost = ridePrice(sim, c.kind), mine = s.ride?.kind === c.kind; return { icon: 'car', label: mine ? `${name(c.kind)}: yours` : name(c.kind), note: `${money(mine ? c.cost : cost)} in the bank · style +${CAR_STYLE[c.kind]}`, off: mine || sim.state.bank < cost, run: () => carFromGarage(g, c.kind) }; }));
     return rows;
   },

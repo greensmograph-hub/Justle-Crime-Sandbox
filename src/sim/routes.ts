@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { clamp, dist2, hashSeed } from '../core/rng';
 import { DOCK_DEPTH, ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type City } from '../world/city';
 import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, TIERS, type Gang, type Item } from './data';
+import type { Harm } from './damage';
 import type { Feature } from './features';
 import { denAt, denLots, putBank, takeBank } from './gambling';
 import { frontAt, payersOf, settle, tillOf } from './fronts';
@@ -19,7 +20,7 @@ import type { Biz, Person, Result, Sim } from './sim';
  * whatever is on board is lost when the police pull them over. Vans really cross the city: the street draws them where they are.
  */
 export interface Van {
-  id: number; kind: string; color: number; /** 0 new, 1 broken down. */ wear: number; /** Person id, or -1. */ driver: number; x: number; z: number; yaw: number;
+  id: number; kind: string; color: number; /** 0 new, 1 broken down. */ wear: number; /** Where the crashes left their mark. The rest of the wear is miles. */ harm?: Harm; /** Person id, or -1. */ driver: number; x: number; z: number; yaw: number;
   /** Taken off the street, so it never sells for much. `hot` until it is resprayed. */ stolen: boolean; hot: boolean;
   cargo: Partial<Record<Item, number>>; cash: number; run: Run | null; /** The player is sitting in it. */ taken?: boolean;
 }
@@ -128,10 +129,11 @@ export function buyVan(sim: Sim, b: Biz, kind: string): Result {
   return ok('It is parked outside. Give it to one of your crew.');
 }
 /** A car the player stole becomes the crew's. Everybody is still looking for it. */
-export function keepStolen(sim: Sim, c: { kind: string; color: number; damage: number; x: number; z: number; yaw: number }): Result {
+export function keepStolen(sim: Sim, c: { kind: string; color: number; damage: number; harm?: Harm; x: number; z: number; yaw: number }): Result {
+  if (c.harm?.burnt || c.harm?.fire) return no('Nobody is going to drive that.');
   if (!FLEET[c.kind]) return no('Too easy to recognise. The crew need something plain.');
   const full = noSpace(sim, c.kind); if (full) return no(full);
-  add(sim, { kind: c.kind, color: c.color, wear: clamp(c.damage, 0, 0.95), stolen: true, hot: true, x: c.x, z: c.z, yaw: c.yaw });
+  add(sim, { kind: c.kind, color: c.color, wear: clamp(c.damage, 0, 0.95), harm: c.harm, stolen: true, hot: true, x: c.x, z: c.z, yaw: c.yaw });
   return ok('The crew can use it. A respray would stop the police looking for it.');
 }
 export function sellPrice(sim: Sim, b: Biz, v: Van) { const n = Math.round(FLEET[v.kind].cost * (sim.kind(b) === 'chop' ? ROUTES.scrap : ROUTES.dealer) * (1 - v.wear * 0.7) * law(sim).vehicles); return v.stolen ? Math.min(ROUTES.stolenCap, n) : n; }
@@ -144,7 +146,7 @@ function drop(sim: Sim, v: Van) { const H = haul(sim); H.vans = H.vans.filter(x 
 export const mendCost = (v: Van, share = 1) => Math.round((ROUTES.repair[0] + ROUTES.repair[1] * v.wear) * share);
 /** Garages and chop shops mend for anybody they don't dislike, and for less when they are the player's. Null when they won't. */
 export function mendsFor(sim: Sim, b: Biz | undefined): number | null { return !b || !['garage', 'chop'].includes(sim.kind(b)) || sim.offline(b) || b.status === 'shut' ? null : b.faction === 0 ? ROUTES.ownRepair : b.faction === -1 && sim.state.people[b.owner].rel >= 0 ? 1 : null; }
-function mended(v: Van) { v.wear = 0; if (v.run?.state === 'broken') { v.run.state = 'drive'; v.run.wait = 0; } }
+function mended(v: Van) { v.wear = 0; delete v.harm; if (v.run?.state === 'broken') { v.run.state = 'drive'; v.run.wait = 0; } }
 /** Pays a tow truck to fix it wherever it is, which costs more than a garage. */
 export function tow(sim: Sim, v: Van): Result {
   const n = mendCost(v, ROUTES.tow); if (v.wear < ROUTES.fine) return no('There is nothing wrong with it.');

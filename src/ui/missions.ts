@@ -59,7 +59,7 @@ function bigRows(g: Game, p: Person, j: Big): Row[] {
   const left = `${hoursLeft(sim, j)}h left`, head: Row = { h: 'Bigger job', tone: 'goal', n: j.kind === 'guard' ? undefined : left };
   if (j.kind === 'stock') return [head, { icon: j.item, label: bigText(sim, j), note: `You have ${sim.carrying(j.item)}`, off: !sim.carrying(j.item), run: () => giveBig(sim, j) }];
   if (j.kind === 'money') return [head, { label: bigText(sim, j), note: `You have ${money(sim.state.dirty)}`, off: sim.state.dirty < j.n, run: () => giveBig(sim, j) }];
-  if (j.kind === 'car') { const c = carOutside(g, p.lot); return [head, { label: `Hand over the ${j.car}`, note: c ? c.kind === j.car ? 'Outside, as asked' : `That is a ${c.kind}` : 'Park it out front', off: c?.kind !== j.car, run: () => { const r = handCar(sim, j, c!.kind); if (r.ok) takeCar(g); return r; } }]; }
+  if (j.kind === 'car') { const c = carOutside(g, p.lot); return [head, { label: `Hand over the ${j.car}`, note: c ? c.harm.burnt || c.harm.fire ? 'Not in that state' : c.kind === j.car ? 'Outside, as asked' : `That is a ${c.kind}` : 'Park it out front', off: c?.kind !== j.car || c.harm.burnt || !!c.harm.fire, run: () => { const r = handCar(sim, j, c!.kind); if (r.ok) takeCar(g); return r; } }]; }
   return [head, { p: `${bigText(sim, j)}. ${bigWhy[j.kind]}` }];
 }
 

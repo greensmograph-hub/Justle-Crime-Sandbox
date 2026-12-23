@@ -26,11 +26,28 @@ export async function loadCars(): Promise<CarModels> {
     const on = wheel ? wheelSpots(name as CarKind).map(w => ({ g: wheel, m: new THREE.Matrix4().makeRotationY(w.x > 0 ? Math.PI : 0).scale(new THREE.Vector3(s.wheel, s.wheel, s.wheel)).setPosition(w.x / UNIT, s.wheel / UNIT, w.z / UNIT) })) : [];
     kinds[name as CarKind] = { open, parts, wheel, whole, inside: k.inside && read(k.inside), far: join([{ g: whole }, ...on]) };
   }
+  const layerOf = new Map(Object.entries(META.kinds).flatMap(([k, v]) => v.skins.map(l => [l, k] as const)));
   const { layers, pictures, palettes } = META, size = SKIN * SKIN, skins = new Uint8Array(layers.length * size * 4), bytes = new Uint8Array(raw);
   layers.forEach(([pic, pal], l) => {
     for (let i = 0, o = l * size * 4; i < size; i++, o += 4) { const c = palettes + pal + bytes[pictures + pic * size + i] * 3; skins[o] = bytes[c]; skins[o + 1] = bytes[c + 1]; skins[o + 2] = bytes[c + 2]; skins[o + 3] = 255; }
+    const base = BASE[layerOf.get(l) ?? '']; if (base) glaze(skins.subarray(l * size * 4, (l + 1) * size * 4), GLASS[base]);
   });
   return { kinds, crate: read(META.crate), skins, layers: layers.length };
+}
+/** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
+const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8 };
+const box = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
+const GLASS = {
+  1: [[35, 95, 47, 74, 106, 74, 117, 95], box(67, 2, 85, 38), box(89, 0, 105, 28)], 2: [[41, 103, 58, 86, 93, 86, 106, 103], box(33, 48, 54, 78), box(96, 48, 111, 77)],
+  3: [[43, 103, 54, 86, 101, 86, 110, 103], box(32, 57, 53, 82), box(108, 56, 125, 71)], 4: [[27, 98, 40, 78, 122, 78, 123, 98], box(19, 48, 40, 78), box(97, 3, 122, 24)],
+  5: [[42, 109, 55, 98, 84, 98, 94, 109], box(41, 77, 55, 99), box(90, 77, 101, 99)], 7: [box(5, 74, 24, 90), box(59, 84, 83, 100), box(85, 84, 109, 100), box(102, 13, 113, 22)], 8: [box(74, 10, 98, 27), box(102, 11, 113, 25), box(78, 82, 96, 101), box(98, 82, 109, 100)],
+} satisfies Record<number, number[][]>;
+/** Marks the dark pixels inside those outlines as glass, by clearing their fourth byte. The shader only cracks what is marked. */
+function glaze(skin: Uint8Array, panes: number[][]) {
+  for (const p of panes) for (let y = 0; y < SKIN; y++) for (let x = 0; x < SKIN; x++) {
+    let inside = true; for (let i = 0; i < p.length && inside; i += 2) { const j = (i + 2) % p.length; inside = (p[j] - p[i]) * (y - p[i + 1]) - (p[j + 1] - p[i + 1]) * (x - p[i]) >= -1e-6; }
+    const o = (y * SKIN + x) * 4, [r, g, b] = [skin[o], skin[o + 1], skin[o + 2]]; if (inside && Math.max(r, g, b) < 66 && Math.max(r, g, b) - Math.min(r, g, b) < 12) skin[o + 3] = 0;
+  }
 }
 /** Positions are whole numbers of half millimetres, with a spare fourth place that keeps them aligned. */
 function geometry(pos: Int16Array, uv: Uint16Array, idx: Uint16Array, light: Uint8Array) {

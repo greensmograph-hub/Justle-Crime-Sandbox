@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Crashes show on cars where they happened: metal is pushed in, paint scrapes off and lamps go out. The cars you hit take damage too.
+- Glass cracks, and smashes at the next hard hit on that side.
+- Hits near a wheel work its tire loose until it comes off and rolls away. The car sits low on that corner, throws sparks, is slower, grips less and pulls to that side.
+- Past about 70% damage the engine can catch fire. You have 20 seconds to get out and save what is in the trunk. Staying in hurts, and a burned-out shell does not drive.
+- Garages list what they see on a car you bring them, with what each fault takes off the price. The list matches the damage on the car. Your own car in part exchange and the crew's vehicles get the same list, and a repair puts everything right.
+- Cars from older saves keep their damage and get dents to match.
+- Test tour: new check "Dents, glass, tires and engine fires". "Cargo in a battered car" and "Selling a stolen car" are updated, so test both again.
+
 ## 0.13.0
 
 - The Empire page on the phone (Tab) now charts your places: totals for power, rack space, cash and risks, what an ordinary day brings in and costs, and a card for each place with bars for power (and what draws it), rack space, cash by where it is, crew against what the place can hide, and each risk covered or not. Click a place's name to mark it on the map.

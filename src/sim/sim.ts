@@ -12,6 +12,7 @@ import { asTimePasses, eachDay, eachHour, fillExtras, onClaim, onCrime, onLoss, 
 import { ENERGY, arrestTerms, charm, offence, perk, pocketOldJewelry } from './needs';
 import { hooked, type Hardware } from './hardware';
 import { finishRisk, inkFlaw, trackedCar } from './risks';
+import { faultLine, type Harm } from './damage';
 import { drawOf, powerFree, powerShort } from './power';
 import { isStraight } from './straight';
 import { crewBars, isHideout } from './rivals';
@@ -66,7 +67,7 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
   /** What the player chose for this city. Saves from before there was a choice have none. */
   options?: Options;
@@ -855,6 +856,7 @@ export class Sim {
   /** Each garage only has room for one car a day. Your own lifts strip cars for parts instead. */
   chopCar(b: Biz, car: CarSale = {}): Result {
     if (car.wanted) return no('Not with the police after you. Lose them first.');
+    if (car.harm?.fire) return no('Not while it is on fire.');
     const lift = this.freeLift(b);
     if (lift) {
       if (trackedCar(this, b.lot)) { this.bump('cars'); return ok('There was a tracker in it. Police took the car back and are asking questions. A signal scanner would have found it.'); }
@@ -866,7 +868,7 @@ export class Sim {
     const pay = Math.round(this.rng.int(...CHOP_PAY) * (this.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1) * carWorth(car)); b.chopDay = this.state.day;
     this.state.dirty += pay; this.crime(this.district(b.lot), 5); this.bump('cars');
     this.feel(this.state.people[b.owner], 2, 'You brought in a car');
-    const off = [(car.damage ?? 0) > 0.05 && 'the damage', car.seen && 'people having seen it taken'].filter(Boolean).join(' and ');
+    const off = [(car.damage ?? 0) > 0.05 && `the damage (${faultLine(car.damage!, car.harm).toLowerCase()})`, car.seen && 'people having seen it taken'].filter(Boolean).join(' and ');
     return ok(`Stripped by morning. ${money(pay)}${off ? `, marked down for ${off}` : ''}.`);
   }
 

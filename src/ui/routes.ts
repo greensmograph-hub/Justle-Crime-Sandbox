@@ -1,3 +1,4 @@
+import { harmRows } from './damage';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { carOf } from '../game/routes';
@@ -42,7 +43,7 @@ export function openVan(g: Game, panel: Panel, id: number) {
       { p: v.cash >= 1 ? `${p?.first ?? 'The glovebox'} has ${money(v.cash)}.` : 'No cash on board.' });
     if (close && v.cash >= 1) rows.push({ label: `Take the ${money(v.cash)}`, main: true, run: () => { const n = Math.floor(v.cash); v.cash -= n; sim.state.dirty += n; g.sfx('cash'); return `${money(n)} for you.`; } });
     if (base && !v.run && (held.length || v.cash >= 1)) rows.push({ label: `Carry it all into ${sim.lotName(base.lot)}`, note: `Room for ${Math.max(0, sim.storeRoom(base))} on the racks`, run: () => emptyInto(sim, v, base) });
-    rows.push({ h: 'Condition', tone: v.wear > ROUTES.worn ? 'bad' : 'goal', n: `${Math.round((1 - v.wear) * 100)}%` }, { p: `${cap(shape(v))}.${v.hot ? ' The police are looking for this one.' : ''} Crashes and miles wear it down. Below half it is slow and gets pulled over more.` });
+    rows.push({ h: 'Condition', tone: v.wear > ROUTES.worn ? 'bad' : 'goal', n: `${Math.round((1 - v.wear) * 100)}%` }, { p: `${cap(shape(v))}.${v.hot ? ' The police are looking for this one.' : ''} Crashes and miles wear it down. Below half it is slow and gets pulled over more.` }, ...harmRows(v.wear, v.harm));
     if (v.wear >= ROUTES.fine) rows.push({ label: 'Send a tow truck and a mechanic', note: `${money(mendCost(v, ROUTES.tow))} · garages charge ${money(mendCost(v))}`, off: sim.state.dirty < mendCost(v, ROUTES.tow), run: () => tow(sim, v) });
     rows.push({ h: 'Driver', tone: 'you' });
     if (v.run) rows.push({ p: `${p?.first} is driving. Stop the route to change that.` });
@@ -139,7 +140,7 @@ function garage(g: Game, b: Parameters<typeof forecourt>[1]): Row[] {
   const cash = sim.state.dirty, share = mendsFor(sim, b), q = lotPoint(g.city.lots[lotOf(b.lot)], -4), here = haul(sim).vans.filter(v => !v.run && !v.taken && Math.hypot(v.x - q.x, v.z - q.z) < 26), rows: Row[] = [{ h: k === 'chop' ? 'Used vehicles for the crew' : 'Vehicles for the crew', tone: 'you', n: 'Paid in cash' }];
   for (const o of forecourt(sim, b)) { const full = noSpace(sim, o.kind); rows.push({ icon: 'car', label: cap(vanName(o.kind)), note: full ?? `${money(o.cost)} · room for ${FLEET[o.kind].room}${FLEET[o.kind].big ? ' · needs van parking' : ''}${o.wear ? ` · ${Math.round((1 - o.wear) * 100)}% condition` : ''}`, off: !!full || cash < o.cost, run: () => buyVan(sim, b, o.kind) }); }
   for (const v of here) {
-    rows.push({ h: `Your ${vanName(v)} outside`, tone: 'goal', n: `${Math.round((1 - v.wear) * 100)}%` });
+    rows.push({ h: `Your ${vanName(v)} outside`, tone: 'goal', n: `${Math.round((1 - v.wear) * 100)}%` }, ...harmRows(v.wear, v.harm));
     if (v.wear > 0.02) rows.push({ label: 'Repair it', note: share === null ? "They won't work for you" : money(mendCost(v, share)), off: share === null || cash < mendCost(v, share), run: () => mendAt(sim, b, v) });
     if (v.hot) rows.push({ label: 'Respray it and change the plates', note: `${money(ROUTES.respray)} · the police stop looking for it`, off: cash < ROUTES.respray, run: () => respray(sim, v) });
     rows.push({ label: 'Sell it', note: load(v) || v.cash >= 1 ? 'Empty it first' : money(sellPrice(sim, b, v)), off: load(v) > 0 || v.cash >= 1, run: () => sellVan(sim, b, v) });

@@ -1,5 +1,6 @@
 import { clamp } from '../core/rng';
 import { META } from '../render/carData';
+import type { Harm } from '../sim/damage';
 
 /**
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
@@ -27,11 +28,13 @@ export interface Motion {
   /** Forward speed, m/s. */ speed: number; /** Front wheel angle, right positive. */ steer: number;
   /** Body on its springs. */ y: number; pitch: number; roll: number; vy: number; vp: number; vr: number;
   /** How far the wheels have turned. */ turnF: number; turnR: number;
-  /** 0 to 1, how hard the back tyres are sliding. */ skid: number; braking: boolean; reversing: boolean; /** 0 to 1. */ damage: number;
+  /** 0 to 1, how hard the back tyres are sliding. */ skid: number; braking: boolean; reversing: boolean; /** 0 to 1. */ damage: number; /** Where the damage is. A car without it has all its tires. */ harm?: Harm;
 }
 export interface Pedals { gas: number; steer: number; handbrake: boolean; burnout: boolean }
 
 const STEP = 1 / 120;
+/** A wheel running on its bare rim, against one with its tire. */
+export const RIM = { /** Its size. */ size: 0.7, /** Grip its axle loses. */ grip: 0.5, /** Drive a back one loses. */ drive: 0.12, /** Drag in m/s², standing and for each m/s. */ drag: 0.2, scrape: 0.05, /** Radians the car steers towards it by itself. */ pull: 0.035 };
 /** Side force from a tyre: climbs to a peak, then fades once it lets go. `x` is slip as a share of the peak. */
 const tyre = (x: number, keep = 0.78) => { const a = Math.abs(x); return Math.sign(x) * (a < 1 ? a * (1.5 - 0.5 * a * a) : Math.max(keep, 1 - 0.12 * (a - 1))); };
 
@@ -44,6 +47,8 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   let u = -c.vx * sn - c.vz * cs, w = c.vx * cs - c.vz * sn; // forward and rightward speed
   const v = Math.hypot(u, w), half = s.grip / 2, base = s.front + s.back;
 
+  const lost = c.harm?.tires.map(t => (t >= 1 ? 1 : 0)) ?? [0, 0, 0, 0], rims = lost[0] + lost[1] + lost[2] + lost[3];
+
   // Steering: full lock when slow, less with speed, and the wheel falls towards the slide so it can be caught.
   const lock = Math.min(0.62, (base * s.grip * 1.4) / Math.max(1, u * u) + 0.17) + (p.handbrake ? 0.2 : 0), slide = u > 4 ? Math.atan2(w, u) : 0;
   const want = clamp(p.steer * lock + clamp(slide, -0.6, 0.6) * (p.handbrake ? 0.1 : p.steer * slide < 0 ? Math.min(1.1, 0.3 + Math.abs(slide) * 2) : p.steer ? 0.62 : 0.9), -0.72, 0.72), rate = (p.steer ? 3.6 : 5) * dt;
@@ -51,8 +56,8 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
 
   // Pedals.
   c.braking = p.gas * u < -0.6 && !p.burnout; c.reversing = p.gas < 0 && u <= 0.6;
-  const power = s.power * (1 - c.damage * 0.45);
-  let drive = 0, slow = 0.25 + 0.0035 * u * u, spinning = 0;
+  const power = c.harm?.burnt ? 0 : s.power * (1 - c.damage * 0.45) * (1 - RIM.drive * (lost[2] + lost[3]));
+  let drive = 0, slow = 0.25 + 0.0035 * u * u + rims * (RIM.drag + RIM.scrape * Math.abs(u)), spinning = 0;
   if (p.burnout && u > -1) { drive = power * 0.95 * Math.max(0, 1 - u / (s.top * 0.6)); spinning = Math.max(0, 1 - u / 16); }
   else if (c.braking) slow += 11.5;
   else if (p.gas > 0) drive = power * p.gas * Math.max(0, 1 - (u / s.top) ** 2) + 0.0035 * u * u;
@@ -61,12 +66,12 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   if (p.handbrake) { slow += 3; drive *= 0.35; }
 
   // Side grip, axle by axle.
-  const soft = Math.max(Math.abs(u), 4), cd = Math.cos(c.steer), sd = Math.sin(c.steer);
+  const soft = Math.max(Math.abs(u), 4), aim = c.steer + RIM.pull * (lost[1] + lost[3] - lost[0] - lost[2]) * clamp(u / 8, 0, 1), cd = Math.cos(aim), sd = Math.sin(aim);
   const slipF = ((w - c.spin * s.front) * cd - u * sd) / soft, slipR = (w + c.spin * s.back) / soft;
   // Foot down with the wheel turned pushes the tail out, but not so far that it cannot be held.
   const tail = p.gas > 0 ? 0.22 * Math.abs(p.steer) * clamp((v - 6) / 6, 0, 1) * clamp(1.3 - Math.abs(slide) * 4, 0, 1) : 0;
   const loose = p.handbrake ? 0.26 : 1 - 0.78 * spinning, used = clamp(Math.abs(drive) / (half * 1.9), 0, p.steer ? 0.55 : 0.25);
-  const Fy = -tyre(slipF / 0.13) * half * 1.06, Ry = -tyre(slipR / 0.16, 0.93) * half * 0.9 * loose * (1 - tail) * Math.sqrt(1 - used * used);
+  const Fy = -tyre(slipF / 0.13) * half * 1.06 * (1 - (RIM.grip * (lost[0] + lost[1])) / 2), Ry = -tyre(slipR / 0.16, 0.93) * half * 0.9 * (1 - (RIM.grip * (lost[2] + lost[3])) / 2) * loose * (1 - tail) * Math.sqrt(1 - used * used);
 
   const ax = drive - Fy * sd, ay = Fy * cd + Ry;
   u += ax * dt; w += ay * dt;

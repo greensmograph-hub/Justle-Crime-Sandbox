@@ -3,7 +3,7 @@
  * buffer once, in small slices between frames, and playing it afterwards only costs a buffer read.
  */
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
-  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'horn' | 'crank' | 'pour' | 'snip' | 'note1' | 'note2' | 'note3' | 'note4'
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip' | 'note1' | 'note2' | 'note3' | 'note4'
   /** A computer: its mouse, starting up, a warning and new mail. */
   | 'click' | 'boot' | 'alert' | 'mail';
 /** A machine that can be heard from across the room. */
@@ -212,6 +212,16 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   crash: { level: 0.55, variants: 3, bend: 0.1, gap: 0.12, wave: () => {
     const thud = sweep(120, 38, 0.05), f = low(t => 5200 * decay(t, 0.06) + 260), a = band(740 + rnd() * 160, 6), b = band(1750 + rnd() * 300, 8), g = band(5200, 3);
     return close(normal(make(0.85, t => { const n = rnd(), bits = Math.abs(rnd()) > 0.985 ? 1 : 0; return Math.tanh(2 * thud(t) * decay(t, 0.09) + 2.2 * f(n, t) * decay(t, 0.06) + 1.5 * (a(n) + 0.6 * b(n)) * decay(t, 0.13)) + 5 * g(bits * rnd()) * decay(t - 0.08, 0.22) * (t > 0.08 ? 1 : 0); })));
+  } },
+  // A window going, and the pieces landing.
+  glass: { level: 0.34, variants: 3, bend: 0.08, gap: 0.1, wave: () => {
+    const hiss = band(6200, 1.2), rings = Array.from({ length: 12 }, () => ({ at: Math.abs(rnd()) ** 1.6 * 0.42, hz: 2300 + Math.abs(rnd()) * 4200, a: 0.25 + Math.abs(rnd()) * 0.5 }));
+    return close(normal(make(0.7, t => hiss(rnd()) * 2.4 * decay(t, 0.045) + rings.reduce((n, r) => n + (t < r.at ? 0 : Math.sin(TAU * r.hz * (t - r.at)) * r.a * decay(t - r.at, 0.03)), 0))));
+  } },
+  // A bite of flame: low air and dry pops.
+  crackle: { level: 0.26, variants: 4, bend: 0.12, gap: 0.2, wave: () => {
+    const air = low(420), pop = band(1500, 1.4); let p = 0;
+    return close(normal(make(0.55, t => { if (Math.abs(rnd()) > 0.9985) p = 1; p *= 0.992; return (air(rnd()) * 2.2 + pop(rnd() * p) * 3) * Math.min(1, t * 12) * Math.min(1, (0.55 - t) * 8); })));
   } },
   // Two notes a third apart, as on most cars of the time.
   horn: { level: 0.2, variants: 1, bend: 0.004, gap: 0.3, wave: () => {

@@ -12,7 +12,7 @@ let told = -99, look = 0, was = 0;
 export function tooTired(g: Game, what: keyof typeof WHY) { const t = performance.now() / 1000; if (Math.abs(t - told) < 6) return; told = t; g.hooks.toast(WHY[what], 'bad'); }
 
 /** Writes down where the player's own car stands, for the save. */
-export function keepRide(g: Game) { const c = g.traffic.bought(), r = me(g.sim).ride; if (c && r) Object.assign(r, { x: c.x, z: c.z, yaw: c.yaw, damage: c.damage }); }
+export function keepRide(g: Game) { const c = g.traffic.bought(), r = me(g.sim).ride; if (c && r) Object.assign(r, { x: c.x, z: c.z, yaw: c.yaw, damage: c.damage, harm: c.harm }); }
 /** Pays for a car, or for bringing it round, and parks it near the player. Nothing is paid when there is no room for it. */
 function deliver(g: Game, kind: string, pay: () => Result): Result {
   keepRide(g); const spot = g.traffic.kerb(kind); if (!spot) return { ok: false, text: 'There is nowhere to park it around here.' };

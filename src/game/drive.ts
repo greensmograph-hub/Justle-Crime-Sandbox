@@ -53,7 +53,7 @@ export function leaveCar(g: Game, asked = false) {
 /** One frame at the wheel. */
 export function driveStep(g: Game, i: Input, dt: number) {
   const p = g.player, c = g.driving!;
-  g.traffic.drive(c, { gas: c.stolen ? -i.z : 0, steer: i.x, handbrake: i.brake, burnout: i.run && c.stolen }, dt);
+  g.traffic.drive(c, { gas: c.stolen ? -i.z : 0, steer: i.x, handbrake: i.brake, burnout: i.run && c.stolen && !c.harm.burnt }, dt);
   if (c.hinges && Math.hypot(c.vx, c.vz) > 2.5) swing(c, isDoor, false); // doors blow shut
   if (g.driving !== c) return; // the crash put the player in hospital
   p.x = c.x; p.z = c.z; p.y = 0; p.lag = 0; behind = i.up < 0;
@@ -79,6 +79,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     if (Math.abs(along) > spec.len / 2 + 0.9 || Math.abs(across) > spec.wide / 2 + 2.3) continue;
     if (s.hand) { if (own) out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Put it in the trunk', act: () => { swing(c, trunk, true, 1.6); g.say(g.sim.toTrunk()); } }); continue; }
     // Beside it: the nearest door on this side.
+    if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);
     const label = own || c.stolen ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : c.open ? 'Hot-wire the car' : `Break into the ${spec.name}`;
     const at = Math.abs(across) > spec.wide / 2 && door ? spot((side * spec.wide) / 2, 0.95, Math.max(-spec.len / 2, Math.min(spec.len / 2, along))) : { x: c.x, y: c.y + 0.9, z: c.z };

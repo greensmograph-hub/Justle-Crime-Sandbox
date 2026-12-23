@@ -24,6 +24,8 @@ function keepUp(g: Game, v: Van, dt: number) {
   const c = s.car, near = dist2(c.x, c.z, p.x, p.z) < WATCH * WATCH;
   // Bumps wear a van out, and mending it takes the dents away.
   if (c.damage > s.dent) v.wear = Math.min(1, v.wear + c.damage - s.dent); c.damage = s.dent = v.wear; c.color = v.color;
+  if (!v.harm) v.harm = t.look(c).harm; else if (c.harm !== v.harm) t.look(c, v.harm);
+  if (c.harm.burnt && load(v)) { v.cargo = {}; g.hooks.toast(`The ${SPECS[c.kind].name} has burned out with its whole load`, 'bad'); }
   c.boxes = Math.ceil((load(v) / FLEET[v.kind].room) * 8); v.taken = c.mode === 'player'; blocked.delete(v.id);
   if (c.mode === 'player') { v.x = c.x; v.z = c.z; v.yaw = c.yaw; return; }
   if (c.knocked) { if (v.run) blocked.add(v.id); else { v.x = c.x; v.z = c.z; v.yaw = c.yaw; } return; }

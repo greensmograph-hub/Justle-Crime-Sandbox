@@ -8,6 +8,8 @@ import { RADIO_STATIONS, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
 import { PLAYS } from './game/features';
+import type { Car } from './game/traffic';
+import { lostTires } from './sim/damage';
 import { Game, type Input } from './game/game';
 import { machineHums } from './game/hums';
 import { Interiors } from './game/interiors';
@@ -55,6 +57,9 @@ const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), came
 const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
 
+/** How hard the tires, or a bare rim, are scraping the road. */
+const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.min(0.7, Math.abs(c.speed) * 0.06) : 0) : 0);
+
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
   readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
@@ -91,7 +96,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if (held.has('Mouse0')) this.game.hold();
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: this.game.driving?.skid ?? 0, indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio, hums: machineHums(this.game) });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio, hums: machineHums(this.game) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }

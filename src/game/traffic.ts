@@ -1,20 +1,24 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
-import { KINDS, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
+import { FIRE, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
+import { KINDS, RIM, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
-import { joltCargo } from './cargo';
+import { joltCargo, loseCargo } from './cargo';
+import { leaveCar } from './drive';
 import type { Game } from './game';
 import type { Ride } from '../sim/needs';
 
-export interface Car extends Motion {
+export interface Car extends Motion { harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
   /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
-export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number }
+export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number; /** Something other than smoke. Sparks and glass fall. */ kind?: 'flame' | 'spark' | 'glass' }
+/** A tire that has come off and is rolling away, or lying in the road. */
+export interface LooseTire { kind: CarKind; color: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; turn: number; /** 0 upright, up to a quarter turn when it lies flat. */ lean: number }
 export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
-const LANE = 2, PUFFS = 60, MARKS = 260;
+const LANE = 2, PUFFS = 110, TIRES = 12, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
 const DRIVEN = MIX.filter(k => k !== 'wreck');
@@ -23,7 +27,7 @@ const LONG = 5.1;
 
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
-  cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; clock = 0;
+  cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; tires: LooseTire[] = []; clock = 0;
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
     g.city.parked.forEach((s, i) => {
@@ -41,15 +45,18 @@ export class Traffic {
       this.cars.push(c);
     }
     const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
-    const s = g.sim.state.car; if (s) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen }));
+    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen }); this.cars.push(c); this.look(c, s.harm); }
   }
+  /** Gives a car the damage it was saved with, or a likely look for its number, and sets it down on the wheels it has. */
+  look(c: Car, harm?: Harm) { const was = lostTires(c.harm); c.harm = harm ?? harmFor(c.damage, c.color); if (was + lostTires(c.harm)) this.settle(c); return c; }
+  private settle(c: Car) { const s = SPECS[c.kind]; this.wheels(c); const [a, b, d, e] = road; c.y = (a + b + d + e) / 4; c.pitch = (a + b - d - e) / 2 / (s.front + s.back); c.roll = (b + e - a - d) / 2 / s.wide; }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
-    return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0,
+    return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0, harm: fresh(),
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
-  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage }); this.cars.push(c); return c; }
+  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage }); this.cars.push(c); return this.look(c, r.harm); }
   /** The nearest parked car whose place at the kerb the player's own could take. */
   kerb(kind: string): Car | undefined {
     const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
@@ -76,6 +83,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.dent > 0) c.dent -= dt;
       if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; const d = Math.sqrt(dist2(c.x, c.z, p.x, p.z)); if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8) && d < 60) this.g.sfx('horn', 1 - d / 62); }
+      if (c.harm.fire) this.burn(c, dt);
       if (c.mode === 'player') continue;
       if (c.knocked) { this.slide(c, dt); continue; }
       if (c.mode === 'route') { this.driven(c, dt); continue; }
@@ -95,8 +103,9 @@ export class Traffic {
       c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
       if (close) { road.fill(0); sway(c, s, clamp((c.speed - was) / Math.max(dt, 1e-3), -8, 8), -c.spin * c.speed, dt); }
     }
-    for (const q of this.puffs) { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
-    if (this.puffs.length && this.puffs[0].age > this.puffs[0].life) this.puffs = this.puffs.filter(q => q.age < q.life);
+    for (const t of this.tires) this.rollOff(t, dt);
+    for (const q of this.puffs) { q.age += dt; if (q.kind && q.kind !== 'flame') { q.vy -= 9 * dt; if (q.y < 0.05) q.vy = Math.abs(q.vy) * 0.3; } q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
+    if (this.puffs.some(q => q.age >= q.life)) this.puffs = this.puffs.filter(q => q.age < q.life);
   }
   /** Somebody drives this car along the streets through these points, and parks at the last one. */
   send(c: Car, path: { x: number; z: number }[]) { c.mode = 'route'; c.path = path.slice(); c.stuck = 0; c.knocked = false; swing(c, () => true, false); }
@@ -160,25 +169,26 @@ export class Traffic {
   /** Finds the road under each wheel, so kerbs rock the body. */
   private wheels(c: Car) {
     const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = -fz, rz = fx, half = s.wide / 2 - 0.15;
-    [[s.front, -half], [s.front, half], [-s.back, -half], [-s.back, half]].forEach(([f, r], i) => { road[i] = groundHeight(this.g.city, c.x + fx * f + rx * r, c.z + fz * f + rz * r); });
+    [[s.front, -half], [s.front, half], [-s.back, -half], [-s.back, half]].forEach(([f, r], i) => { road[i] = groundHeight(this.g.city, c.x + fx * f + rx * r, c.z + fz * f + rz * r) - (c.harm.tires[i] >= 1 ? (1 - RIM.size) * s.wheel : 0); });
   }
+  /** Which way the last wall faced. */ private push = { nx: 0, nz: 0 };
   /** Keeps one end of a car out of the walls. Returns how hard it hit. */
   private wall(c: Car, o: number): number {
     const r = SPECS[c.kind].wide / 2, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), q = { x: c.x + fx * o, z: c.z + fz * o }, bx = q.x, bz = q.z;
     if (!this.g.walls.resolve(q, r, 0)) return 0;
     const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d < 1e-6) return 0;
-    c.x += dx; c.z += dz;
+    c.x += dx; c.z += dz; this.push = { nx: dx / d, nz: dz / d };
     return bounce(c, o, dx / d, dz / d);
   }
   /** One frame of the player's car. */
   drive(c: Car, pedals: Pedals, dt: number) {
     const g = this.g, s = SPECS[c.kind], n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
-    let hit = 0;
+    let hit = 0, at = { o: 0, nx: 0, nz: 0 }; const others = new Map<Car, { hit: number; o: number; nx: number; nz: number }>();
     this.wheels(c);
     for (let i = 0; i < n; i++) {
       driveCar(c, s, pedals, dt / n);
       for (const o of ends(c)) {
-        hit = Math.max(hit, this.wall(c, o));
+        const w = this.wall(c, o); if (w > hit) { hit = w; at = { o, ...this.push }; }
         for (const e of this.cars) {
           if (e === c || dist2(e.x, e.z, c.x, c.z) > 50) continue;
           const reach = s.wide / 2 + SPECS[e.kind].wide / 2;
@@ -187,21 +197,82 @@ export class Traffic {
             if (d >= reach || d < 0.01) continue;
             const nx = dx / d, nz = dz / d, me = s.mass, it = SPECS[e.kind].mass, k = (reach - d) / (me + it), vx = c.vx, vz = c.vz;
             c.x += nx * k * it; c.z += nz * k * it; e.x -= nx * k * me; e.z -= nz * k * me;
-            hit = Math.max(hit, bounce(c, o, nx, nz, e.vx, e.vz, it / (me + it))); bounce(e, oe, -nx, -nz, vx, vz, me / (me + it));
+            const h = bounce(c, o, nx, nz, e.vx, e.vz, it / (me + it)); if (h > hit) { hit = h; at = { o, nx, nz }; } if (h > (others.get(e)?.hit ?? 0)) others.set(e, { hit: h, o: oe, nx: -nx, nz: -nz }); bounce(e, oe, -nx, -nz, vx, vz, me / (me + it));
             e.knocked = true; if (!e.stolen && e.mode === 'parked' && hit > 4 && e.alarm <= 0) e.alarm = 9;
           }
         }
       }
     }
+    for (const [e, h] of others) if (h.hit > 3.5 && e.dent <= 0) this.knock(e, h.hit, h.o, h.nx, h.nz);
     if (hit > 3.5 && c.dent <= 0) {
-      c.dent = 0.35; g.sfx('crash', clamp(hit / 13, 0.25, 1)); c.damage = Math.min(1, c.damage + (hit - 3.5) * 0.013 / s.mass);
+      g.sfx('crash', clamp(hit / 13, 0.25, 1)); const was = c.damage; this.knock(c, hit, at.o, at.nx, at.nz);
+      if (was < FIRE.from && c.damage >= FIRE.from) g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
+      if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.knock)) this.ignite(c);
       for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
       if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
       joltCargo(g, c, hit);
       if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
+    if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.second) * dt) this.ignite(c);
     this.trail(c, dt); this.runOver(c);
   }
+  /** One hard knock, `o` metres ahead of the middle, from a surface facing (nx, nz): dents, glass and tires. */
+  knock(c: Car, hit: number, o: number, nx: number, nz: number) {
+    const g = this.g, s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), x = clamp(-(nx * cs - nz * sn), -1, 1), z = clamp((-o - ((nx * sn + nz * cs) * s.wide) / 2) / (s.len / 2), -1, 1), near = dist2(c.x, c.z, g.player.x, g.player.z);
+    c.dent = 0.35; c.damage = Math.min(1, c.damage + ((hit - 3.5) * 0.013) / s.mass);
+    // Drivers who keep to their lane, and the crew, always have four tires.
+    const broke = batter(c.harm, s, c.damage, hit, x, z, c.mode === 'player' || c.mode === 'parked');
+    if (broke.glass.length && near < 900) {
+      g.sfx('glass', 1 - Math.sqrt(near) / 32); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
+      for (let i = 0; i < 10; i++) this.bit('glass', w.x, w.y, w.z, 2.4, 1);
+    }
+    for (const i of broke.tires) this.shed(c, i);
+  }
+  /** A place on a car, in the world: metres right of, above and behind its middle. */
+  private spot(c: Car, x: number, y: number, z: number) { const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); return { x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs }; }
+  /** A tire comes off its rim and rolls on without the car. */
+  private shed(c: Car, i: number) {
+    const s = SPECS[c.kind], side = i % 2 ? 1 : -1, q = this.spot(c, side * (s.wide / 2 + 0.15), 0, i < 2 ? -s.front : s.back), out = 1.5 + Math.random() * 1.5, on = 3.5 + Math.random() * 2;
+    const vx = c.vx * 0.5 - Math.sin(c.yaw) * on + side * Math.cos(c.yaw) * out, vz = c.vz * 0.5 - Math.cos(c.yaw) * on - side * Math.sin(c.yaw) * out;
+    if (this.tires.length >= TIRES) this.tires.shift();
+    this.tires.push({ kind: c.kind, color: c.color, x: q.x, y: groundHeight(this.g.city, q.x, q.z) + s.wheel, z: q.z, vx, vy: 2.2, vz, yaw: Math.atan2(-vx, -vz), turn: 0, lean: 0 });
+    if (c === this.g.driving) this.g.hooks.toast(`The ${i < 2 ? 'front' : 'back'} ${i % 2 ? 'right' : 'left'} tire came off. The car pulls to that side`, 'bad');
+    if (c.mode === 'parked' && !c.knocked) this.settle(c);
+  }
+  private rollOff(t: LooseTire, dt: number) {
+    const r = SPECS[t.kind].wheel, v = Math.hypot(t.vx, t.vz); if (t.lean >= Math.PI / 2) return;
+    const q = { x: t.x + t.vx * dt, z: t.z + t.vz * dt }, bx = q.x, bz = q.z;
+    if (this.g.walls.resolve(q, r * 0.8, 0)) { const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d > 1e-6) { const k = Math.min(0, (t.vx * dx + t.vz * dz) / d) * 1.5; t.vx -= (dx / d) * k; t.vz -= (dz / d) * k; } }
+    t.x = q.x; t.z = q.z; t.vy -= 9.8 * dt; t.y += t.vy * dt; t.turn += (v / r) * dt; if (v > 0.3) t.yaw = Math.atan2(-t.vx, -t.vz);
+    const slow = Math.exp(-dt * 0.55); t.vx *= slow; t.vz *= slow;
+    if (v < 1.6) t.lean = Math.min(Math.PI / 2, t.lean + dt * (0.4 + t.lean * 3)); // it wobbles over
+    const floor = groundHeight(this.g.city, t.x, t.z) + r * Math.cos(t.lean) + r * 0.3 * Math.sin(t.lean); if (t.y < floor) { t.y = floor; t.vy = t.vy < -1 ? -t.vy * 0.45 : 0; }
+  }
+  ignite(c: Car) {
+    if (c.harm.fire || c.harm.burnt) return; c.harm.fire = 0.01;
+    if (c === this.g.driving) this.g.hooks.toast('The engine is on fire. Stop, get out and save what you can', 'bad');
+  }
+  /** An engine fire: it eats what is left of the car, burns whoever stays in it, and leaves a shell. */
+  private burn(c: Car, dt: number) {
+    const g = this.g, h = c.harm, s = SPECS[c.kind], was = h.fire, d = Math.sqrt(dist2(c.x, c.z, g.player.x, g.player.z)); h.fire += dt;
+    if (h.fire >= FIRE.length) {
+      c.damage = 1; burnOut(h); c.alarm = 0; const inside = g.driving === c;
+      if (d < 60) g.sfx('crash', 1 - d / 62); loseCargo(g, c, 'The car has burned out');
+      if (inside) { leaveCar(g); g.hooks.toast('The car has burned out', 'bad'); g.hurtPlayer(20); }
+      this.settle(c); return;
+    }
+    c.damage += (1 - c.damage) * Math.min(1, dt / (FIRE.length - was));
+    if (d > 70) return;
+    const big = Math.min(1, 0.35 + h.fire / 8), v = Math.random, lick = (kind: 'flame' | undefined, per: number, y: number) => {
+      if (v() > per * dt) return; const q = this.spot(c, (v() - 0.5) * s.wide * 0.6 * big, y, -s.front - 0.25 + (v() - 0.5) * 0.8 + (big >= 1 ? v() * 0.9 : 0));
+      this.puff(q.x, q.y, q.z, true, kind ? 0.5 : 2.2); const f = this.puffs[this.puffs.length - 1]; f.kind = kind; f.size = kind ? 0.4 + big * 0.35 : 1.1 + big * 0.7; f.vy = kind ? 1.6 + v() : 1.6; f.vx += c.vx * 0.4; f.vz += c.vz * 0.4;
+    };
+    lick('flame', 55 * big, 0.75); lick(undefined, 22, 1.35);
+    if (Math.floor(was / 0.35) !== Math.floor(h.fire / 0.35) && d < 30) g.sfx('crackle', big * (1 - d / 32));
+    if (g.driving === c && h.fire > FIRE.safe && Math.floor(was) !== Math.floor(h.fire)) g.hurtPlayer(FIRE.hurt);
+  }
+  /** Something small and bright thrown clear. */
+  private bit(kind: 'spark' | 'glass', x: number, y: number, z: number, fast: number, life: number) { const v = () => (Math.random() - 0.5) * 2 * fast; this.puff(x, y, z, false, life); const q = this.puffs[this.puffs.length - 1]; Object.assign(q, { kind, size: 1, vx: v(), vy: Math.random() * fast, vz: v() }); }
   private runOver(c: Car) {
     const v = Math.hypot(c.vx, c.vz), s = SPECS[c.kind]; if (v < 3.5) return;
     const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
@@ -229,7 +300,10 @@ export class Traffic {
         if (d > 0.45) { if (d < 3) { this.marks[this.nextMark] = { x: (x + last.x) / 2, y: groundHeight(this.g.city, x, z) + 0.03, z: (z + last.z) / 2, yaw: Math.atan2(-dx, -dz), len: d + 0.08, t: this.clock }; this.nextMark = (this.nextMark + 1) % MARKS; } this.lastMark[side] = { x, z }; }
       } else this.lastMark[side] = { x, z };
     } else this.lastMark = [];
-    if (c.damage > 0.55 && this.puffAt <= 0 && Math.random() < c.damage) this.puff(c.x + fx * s.front * 1.2, 0.95, c.z + fz * s.front * 1.2, c.damage > 0.85, 1.4);
+    // A bare rim throws sparks.
+    const v = Math.hypot(c.vx, c.vz);
+    if (v > 3) for (let i = 0; i < 4; i++) if (c.harm.tires[i] >= 1 && Math.random() < dt * Math.min(30, v * 2.5)) { const q = this.spot(c, i % 2 ? half : -half, 0, i < 2 ? -s.front : s.back); this.bit('spark', q.x, groundHeight(this.g.city, q.x, q.z) + 0.08, q.z, 1.6, 0.4); }
+    if (!c.harm.fire && !c.harm.burnt && c.damage > 0.55 && this.puffAt <= 0 && Math.random() < c.damage) this.puff(c.x + fx * s.front * 1.2, 0.95, c.z + fz * s.front * 1.2, c.damage > 0.85, 1.4);
     if (this.puffAt <= 0) this.puffAt = 0.05;
   }
 }
