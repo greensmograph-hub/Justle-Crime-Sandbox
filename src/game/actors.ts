@@ -203,7 +203,7 @@ export class Crowd {
   hurt(a: Actor, dmg: number, byPlayer: boolean) {
     const g = this.g;
     if (a.mode === 'down') return;
-    a.hp -= dmg; g.sfx('hit');
+    a.hp -= dmg; g.sfx('hit', 1, a);
     // A blow shoves them back and spoils the one they were throwing.
     if (byPlayer) { this.shove(a, g.player, 0.3); a.windup = 0; a.hold = Math.max(a.hold, 0.45); }
     // Whatever happens to somebody on the payroll stays with them. They go down before it kills them outright, most of the time.
@@ -359,8 +359,8 @@ export class Crowd {
   private force(a: Actor, dt: number): boolean {
     const g = this.g, d = this.lockedDoor(a); if (!d) { a.bash = 0; return false; }
     a.yaw += wrapAngle(Math.atan2(-(d.x - a.x), -(d.z - a.z)) - a.yaw) * Math.min(1, dt * 9); const was = a.bash; a.bash += dt;
-    if (Math.floor(was / 0.8) !== Math.floor(a.bash / 0.8) || !was) { a.swing = 2; const v = 1 - Math.sqrt(dist2(d.x, d.z, g.player.x, g.player.z)) / 30; if (v > 0) g.sfx('punch', v); }
-    if (a.bash > FORCE) { a.bash = 0; a.via = null; g.unlocked.add(d.lock!.id); g.doors.set(d, true, a); g.sfx('latch'); g.hooks.toast('The police broke the door down', 'bad'); }
+    if (Math.floor(was / 0.8) !== Math.floor(a.bash / 0.8) || !was) { a.swing = 2; g.sfx('ram', 1, d); }
+    if (a.bash > FORCE) { a.bash = 0; a.via = null; g.unlocked.add(d.lock!.id); g.doors.set(d, true, a); g.sfx('crash', 0.5, d); g.hooks.toast('The police broke the door down', 'bad'); }
     return true;
   }
   /** Head straight for a target in plain reach, otherwise around whatever is in the way and through the doors between here and there. Returns false while standing at a door that has to be broken down. */
@@ -470,7 +470,7 @@ export class Crowd {
     const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, gun = a.arms && WEAPONS[a.arms].slot === 'gun' ? WEAPONS[a.arms] : null, armed = cop ? g.wanted >= 3 : a.raider || !!gun;
     a.armed = armed && (sees || (sure && d < 30));
     if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
-      a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.5);
+      a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
       if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
     }
     // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
@@ -478,7 +478,7 @@ export class Crowd {
     if (d < (slow ? 2.7 : a.arms && !gun ? BAT.reach : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)); a.via = null;
       if (cop && g.wanted < 3) { g.cuff(dt); return false; }
-      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7); }
+      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7, a); }
       return false;
     }
     if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }

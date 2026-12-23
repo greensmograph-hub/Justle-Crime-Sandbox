@@ -71,6 +71,28 @@ export class Colliders {
     }
     return best;
   }
+  /** Every solid on the straight line between two points, nearest first. Furniture is left out, because sound goes round it. */
+  pierce(ax: number, ay: number, az: number, bx: number, by: number, bz: number): Box[] {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, seen: Box[] = [], hit: { b: Box; t: number }[] = [];
+    const test = (b: Box) => {
+      if (b.y1 <= b.y0 || seen.includes(b)) return;
+      let t0 = 0, t1 = 1;
+      const slab = (o: number, d: number, lo: number, hi: number) => {
+        if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
+        const p = (lo - o) / d, q = (hi - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); return t0 < t1;
+      };
+      if (slab(ax, dx, b.x0, b.x1) && slab(ay, dy, b.y0, b.y1) && slab(az, dz, b.z0, b.z1)) { seen.push(b); hit.push({ b, t: t0 }); }
+    };
+    // One cell after another along the line, stepping over whichever edge comes first.
+    let cx = Math.floor(ax / CELL), cz = Math.floor(az / CELL);
+    const ex = Math.floor(bx / CELL), ez = Math.floor(bz / CELL), sx = Math.sign(dx), sz = Math.sign(dz);
+    const edge = (o: number, d: number, c: number) => (d ? ((c + (d > 0 ? 1 : 0)) * CELL - o) / d : Infinity);
+    for (let n = Math.abs(ex - cx) + Math.abs(ez - cz); n >= 0; n--) {
+      this.grid.get(cell(cx, cz))?.forEach(test);
+      if (edge(ax, dx, cx) < edge(az, dz, cz)) cx += sx; else cz += sz;
+    }
+    return hit.sort((p, q) => p.t - q.t).map(h => h.b);
+  }
   /** Highest flat surface no more than `reach` above y, for things that stand or fall. */
   top(x: number, z: number, y: number, floor: number, reach = 0.1): number {
     let h = floor;

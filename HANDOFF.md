@@ -14,7 +14,7 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 
 | One agent | The other agent |
 | --- | --- |
-| Crew growth, gangs, clubs, smuggling, politics, Brick and Sparkle | Tab menu charts, banks and safes, computers and hacking, machine sounds, the desktop app, Test tour feedback |
+| Crew growth, gangs, clubs, smuggling, politics, Brick and Sparkle, all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) | Tab menu charts, banks and safes, computers and hacking, the desktop app, Test tour feedback |
 
 Do not start new features in your areas until the owner's playtest notes on them have come in.
 
@@ -39,6 +39,14 @@ Anything that produces follows one framework: it is an object placed in a space 
 ## Power
 
 `FURN[kind].draw` against what the place supplies: `POWER` in `src/sim/data.ts`, by kind of unit or shop. `Sim.place` refuses what does not fit, and saves that already held more keep it (`x.risks.allow`). See `src/sim/power.ts`.
+
+## Sound
+
+Sound, the machines' included, belongs to the agent in the left column since 0.20.0. A new feature may add sounds, by these rules:
+
+- Something that happens somewhere: `g.sfx(name, volume, at)`, with `at` the place it happens (`{ x, z, y }`). Distance, walls, echo and direction are worked out for you, so do not fade it by hand. Leave `at` out only for sounds in the player's own hands or on the screen.
+- Something that keeps sounding: an `Emitter` in `src/game/hums.ts` (machines) or `src/game/ambience.ts` (the city).
+- README "Sound" has the layout and the limits, and `test/sound.test.ts` holds them.
 
 ## Maps and saves
 

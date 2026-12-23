@@ -86,7 +86,7 @@ export function raidStep(g: Game, dt: number) {
     else if (v.phase === 'drive') {
       v.t += dt;
       // Stopped, blocked for good, or knocked off the road: they get out where they are.
-      if (c.mode === 'parked' || v.t > 30) { c.mode = 'parked'; c.path = undefined; v.phase = 'out'; v.t = 0; g.hooks.toast('They are here', 'bad'); g.sfx('door'); }
+      if (c.mode === 'parked' || v.t > 30) { c.mode = 'parked'; c.path = undefined; v.phase = 'out'; v.t = 0; g.hooks.toast('They are here', 'bad'); g.sfx('door', 1, { x: c.x, z: c.z }); }
     } else if (v.phase === 'out') {
       if ((v.t -= dt) <= 0) {
         const i = v.crew.length, q = beside(g, c, i), a = g.crowd.goon(q.x, q.z, v.gang, v.lot, true);
@@ -104,7 +104,7 @@ export function raidStep(g: Game, dt: number) {
       if (!up.includes(a) || a.mode === 'flee') continue;
       if (!ours || v.t > 20) { a.mode = 'flee'; a.hold = 20; continue; }
       a.mode = 'stand'; a.rest = NaN; const q = beside(g, c, i);
-      if (dist2(a.x, a.z, q.x, q.z) < 1 || g.crowd.travel(a, { ...q, y: c.y }, 4.4, dt)) { openDoor(c, i); g.crowd.list = g.crowd.list.filter(b => b !== a); g.sfx('door'); }
+      if (dist2(a.x, a.z, q.x, q.z) < 1 || g.crowd.travel(a, { ...q, y: c.y }, 4.4, dt)) { openDoor(c, i); g.crowd.list = g.crowd.list.filter(b => b !== a); g.sfx('door', 1, { x: c.x, z: c.z }); }
     }
     const waiting = v.crew.some(a => a.mode === 'stand' && g.crowd.list.includes(a)), aboard = v.crew.some(a => !g.crowd.list.includes(a) && a.mode !== 'down');
     if (waiting) return;

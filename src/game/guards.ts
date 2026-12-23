@@ -65,7 +65,7 @@ function step(g: Game, dt: number) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z));
       if (!w.asked) { w.asked = true; w.since = GUARD.again; a.greet = 3; g.hooks.toast(ASK[lot % ASK.length], 'info'); }
       else if (w.waited >= push && w.since >= Math.max(GUARD.apart, GUARD.again - w.heat * 0.1)) {
-        w.since = 0; w.waited = push; a.swing = 2; g.sfx('punch', 0.5); g.body.kick(0.04);
+        w.since = 0; w.waited = push; a.swing = 2; g.sfx('punch', 0.5, a); g.body.kick(0.04);
         p.x += ((p.x - a.x) / d) * 0.5; p.z += ((p.z - a.z) / d) * 0.5; g.walls.resolve(p, 0.3, p.y);
         g.hooks.toast(PUSH[lot % PUSH.length], 'bad');
       }

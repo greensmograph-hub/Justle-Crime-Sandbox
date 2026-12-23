@@ -4,14 +4,14 @@ import { BankView } from './render/bankfx';
 import { SecurityView } from './render/security';
 import * as THREE from 'three';
 import './style.css';
-import { RADIO_STATIONS, createAudio } from './audio';
+import { RADIO_STATIONS, carry, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
 import { PLAYS } from './game/features';
 import type { Car } from './game/traffic';
 import { lostTires } from './sim/damage';
 import { Game, type Input } from './game/game';
-import { machineHums } from './game/hums';
+import { Ambience } from './game/ambience';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
 import { buildCity, cullCity } from './render/cityMesh';
@@ -63,20 +63,21 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
-  readonly game: Game; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
+  readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     this.game = new Game(sim, {
-      sfx: (n, v, on) => audio.play(n, v, on), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
+      sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
       fade: t => { const f = $('fade'); f.textContent = t; f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 1700); }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
+    this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
     const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass);
     const doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
@@ -97,10 +98,18 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if (held.has('Mouse0')) this.game.hold();
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), indoors: !!this.game.roomAt(this.game.player.x, this.game.player.z, this.game.player.y), radio: this.game.radio, hums: machineHums(this.game) });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
+  /** From the player's own ears, the car they drive or the drone they fly, facing the way the picture does. */
+  private listen(dt: number) {
+    const g = this.game, p = g.player, c = g.driving, d = g.drone, look = camera.getWorldDirection(this.look), flat = Math.hypot(look.x, look.z) > 0.01;
+    const s = this.ambience.update(dt, d.on ? d : c ? { x: c.x, y: 1.2, z: c.z } : { x: p.x, y: p.y + g.body.eye, z: p.z }, flat ? look.x : -Math.sin(p.yaw), flat ? look.z : -Math.cos(p.yaw), uniforms.uNight.value);
+    // A windscreen and a roof keep half of it out.
+    return c && !d.on ? { ...s, outside: { ...s.outside, gain: s.outside.gain * 0.5, hz: Math.min(1400, s.outside.hz) }, sources: s.sources.map(q => ({ ...q, heard: { ...q.heard, gain: q.heard.gain * 0.6, wet: q.heard.wet * 0.5, hz: Math.min(2600, q.heard.hz) } })) } : s;
+  }
+  private look = new THREE.Vector3();
   /** A beep from the pager when hackers get in, and a chirp when a render is paid. */
   private heard: { hack: number; renders: number } | null = null;
   private notify() {
@@ -238,4 +247,4 @@ const menu = new MainMenu($('menuBody'), {
 const part = sessionStorage.getItem('justle-tour-menu'); if (part) { sessionStorage.removeItem('justle-tour-menu'); menu.show(part as 'options' | 'setup', true); }
 resize(); requestAnimationFrame(frame);
 // For automated play-tests.
-Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf } });
+Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf, audio } });
