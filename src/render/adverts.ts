@@ -13,7 +13,7 @@ import { HAIR, INKS, SKIN, pick } from './campaign';
 import { Panels, Sheet, bite, cased, css, drawLogo, letter, mix, setFont, sheetMaterial, weather, type Cell, type Pen } from './signkit';
 
 /** Size of a billboard's picture and of a poster's, and how many of each are kept free for news. */
-const WIDE = [288, 144] as const, TALL = [98, 160] as const; export const SPARE = { wide: 10, tall: 14 };
+const WIDE = [288, 144] as const, TALL = [98, 160] as const; export const SPARE = { wide: 14, tall: 30 };
 type Shape = 'wide' | 'tall';
 const shapeOf = (h: Hung): Shape => (h.where === 'board' ? 'wide' : 'tall');
 
