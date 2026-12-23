@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.48.0
+
+- People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.
+- People no longer walk through walls, fences or posts. It happened most after somebody had run off, and when a worker finished a shift.
+- Test tour: new check "Street chatter".
+
 ## 0.47.0
 
 - City Hall is now a building of its own: a stone hall with columns and a copper dome on a square near the middle of town. Inside are an entrance hall with the clerk's counter, the council chamber, a records office and the mayor's office.

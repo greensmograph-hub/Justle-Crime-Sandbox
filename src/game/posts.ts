@@ -149,12 +149,12 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   if (a.mode !== 'stand') { a.errand = a.working = false; r.hands.delete(id); r.away.set(id, 30); return; }
   a.working = false;
   const wanted = due(g, p), bye = role(p) ? 'Heading home' : 'Heading off';
-  if (!wanted && !h.leaving) { h.leaving = true; h.spent = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
+  if (!wanted && !h.leaving) { h.leaving = true; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
   else if (wanted && (h.leaving || p.post !== h.post || p.crew !== h.role)) {
     // Moved somewhere in walking distance, they walk there. Anywhere else, they leave first.
     const moved = p.post !== h.post, near = !moved || (floorUp(g, p.post) && !placeLevel(g.city, p.post) && !placeLevel(g.city, h.post) && dist2(a.x, a.z, wayIn(g, p.post).x, wayIn(g, p.post).z) < 45 * 45);
     if (near) { Object.assign(h, { post: p.post, role: p.crew!, leaving: false, goal: null, rack: false }); Object.assign(a, { nest: nestOf(g, p.post), lot: lotOf(p.post), place: p.post }); next(g, p, h); }
-    else if (!h.leaving) { h.leaving = true; h.spent = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
+    else if (!h.leaving) { h.leaving = true; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
   }
   // At the end of a shift anybody near the door gets to see them walk out.
   if (h.leaving && !h.away && (role(p) && p.post === h.post && Math.abs(a.y - g.player.y) < 2 ? unseen(g, a) : !inView(g, a))) return gone(g, r, id);

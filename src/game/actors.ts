@@ -38,6 +38,7 @@ export interface Actor extends Body {
   /** What to call somebody who isn't one of the city's people, as in "Talk to ...", and what using them does instead of talking. */ title?: string; use?: () => void;
   /** What is in their pockets, once anybody has felt inside. */ purse?: Thing[]; /** Seconds an ordinary person keeps fighting back. */ temper?: number; /** Seconds of standing still on the way somewhere. */ halt?: number;
   /** Walking somewhere on a job, so they open the doors in their way. */ errand?: boolean;
+  /** Something stands between a walker and where they are going: when to look again, and for how long it has. */ round?: { x: number; z: number; t: number; lost: boolean; long: number };
   /** What a gang member fights with. Unset means their fists, or that they have not had to choose: `fists` tells which. */ arms?: WeaponId; fists?: boolean; /** How fast they run and how well they shoot, against the usual, and the health they started with. */ pace?: number; aim?: number; full?: number;
   /** Where a lookout stands, to walk back to. */ post?: Spot3 & { yaw: number };
   /** Brought in by a feature, which also takes them away. */ kept?: string; /** What they are doing in the room they were put in, which decides their hours there. */ here?: { role: PersonSpot['role']; room?: RoomKind; id: number }; /** Somebody has been through their pockets. */ searched?: boolean;
@@ -132,7 +133,7 @@ export class Crowd {
   }
   private browse(a: Actor, dt: number): boolean {
     const v = a.visit!, q = v.path[v.i];
-    if (dist2(a.x, a.z, q.x, q.z) > 0.03) { this.step(a, q.x, q.z, a.speed, dt); return true; }
+    if (dist2(a.x, a.z, q.x, q.z) > 0.03) { if (!this.detour(a, q.x, q.z, dt)) this.step(a, q.x, q.z, a.speed, dt); return true; }
     if (v.i === 1 && (v.stay -= dt) > 0) return false;
     if (++v.i >= v.path.length) {
       // Carry on to either end of this side of the block, never across it.
@@ -255,6 +256,23 @@ export class Crowd {
     return d;
   }
 
+  /** The pavement corner of a block nearest to somebody. */
+  private nearCorner(a: Actor, block: number) {
+    const d = (c: number) => { const [x, z] = this.cornerPoint(this.g.city.blocks[block], c); return dist2(x, z, a.x, a.z); };
+    return [1, 2, 3].reduce((m, c) => (d(c) < d(m) ? c : m), 0);
+  }
+  /** A walker's line is usually along an empty pavement. When it isn't, they go round by the same ways as anybody else. */
+  private detour(a: Actor, x: number, z: number, dt: number): boolean {
+    const r = (a.round ??= { x: NaN, z: NaN, t: 0, lost: false, long: 0 });
+    if ((r.t -= dt) <= 0 || r.x !== x || r.z !== z) {
+      const lost = !this.paths.open(a, { x, z }, Math.max(a.y, CURB)); if (r.lost && !lost) a.via = null;
+      r.x = x; r.z = z; r.t = 0.3 + Math.random() * 0.2; r.lost = lost;
+    }
+    if (!r.lost) { r.long = 0; return false; }
+    // No way there at all: think of somewhere else.
+    if ((r.long += dt) > 30) { r.long = 0; a.visit = null; a.via = null; if (a.block >= 0) { a.corner = this.nearCorner(a, a.block); [a.tx, a.tz] = this.cornerPoint(this.g.city.blocks[a.block], a.corner); } return false; }
+    this.chase(a, x, z, a.speed, dt); return true;
+  }
   private face(a: Actor, dt: number) { const p = this.g.player; a.yaw += wrapAngle(Math.atan2(-(p.x - a.x), -(p.z - a.z)) - a.yaw) * Math.min(1, dt * 7); }
   /** While a conversation holds the game, only the person spoken to moves. */
   greet(dt: number) { for (const a of this.list) if (a.greet > 0 && !a.seat && a.mode !== 'down') this.face(a, dt); }
@@ -334,10 +352,10 @@ export class Crowd {
         else if (a.greet > 0) this.face(a, dt);
         else if (a.halt && a.halt > 0) a.halt -= dt;
         else if (a.visit) { if (!this.blocked(a, d2)) moved = this.browse(a, dt); }
-        else { if (this.stroll(a, d2, dt) < 0.4) this.wander(a); moved = true; }
+        else { if (!this.detour(a, a.tx, a.tz, dt)) this.stroll(a, d2, dt); if (dist2(a.x, a.z, a.tx, a.tz) < 0.16) this.wander(a); moved = true; }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;
-        if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; this.wander(a); a.visit = null; this.leaveShop(a); } else a.mode = 'stand'; }
+        if ((a.hold -= dt) <= 0) { const b = blockAt(g.city, a.x, a.z); if (a.kind === 'civ' && b) { a.block = b.id; a.mode = 'walk'; a.visit = null; a.via = null; a.corner = this.nearCorner(a, b.id); [a.tx, a.tz] = this.cornerPoint(b, a.corner); this.leaveShop(a); } else a.mode = 'stand'; }
       } else if (a.mode === 'held') this.face(a, dt);
       else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
@@ -352,14 +370,14 @@ export class Crowd {
       if (a.kind === 'cop' && g.wanted > 0 && a.mode !== 'fight') { a.mode = 'fight'; a.via = null; a.hunt = null; }
       if (a.kind === 'cop' && (a.mode === 'fight' || a.back)) { const q = this.shutOut(a); if (q) { a.x = q.x; a.z = q.z; a.floor = a.stairs = a.via = null; } }
       if (!moved) a.swing = a.swing > 1 ? a.swing : Math.max(0, a.swing - dt * 5);
-      // Walkers follow sidewalks and never meet walls, so only free movers pay for collision.
-      if (moved && !far && !a.stairs && (a.mode !== 'walk' || a.back)) g.walls.resolve(a, 0.3, a.y);
+      // Nobody who can be seen goes through anything solid, whatever moved them.
+      if (moved && !far && !a.stairs) g.walls.resolve(a, 0.3, a.y);
       a.y = a.floor ?? (far ? 0.15 : groundHeight(g.city, a.x, a.z));
     }
     // Your guards take on anyone attacking nearby.
     for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
       const foe = this.list.find(a => a.kind === 'goon' && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
-      if (foe) { if (this.step(w, foe.x, foe.z, 4, dt) < 1.6 && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); if (foe.mode !== 'down' && Math.random() < 0.6) { foe.swing = 2; this.hurt(w, HITBACK, false); } } }
+      if (foe) { const gap = Math.hypot(foe.x - w.x, foe.z - w.z); if (gap > 1) this.go(w, foe, 4, dt); if (gap < 1.6 && g.walls.clear(w.x, w.z, foe.x, foe.z, w.y) && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); if (foe.mode !== 'down' && Math.random() < 0.6) { foe.swing = 2; this.hurt(w, HITBACK, false); } } }
     }
   }
   /** The next doorway on the way from a to b in one building, where null is the street outside it. Locked doors are no use. */

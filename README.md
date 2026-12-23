@@ -247,6 +247,11 @@ The player's needs, for the rest of the city. Rules are in `src/sim/wellbeing.ts
 - Dishes do for crew what they do for the player. `polish` changes a runner's share of the price by how they look.
 - **Everybody else** is worked out from who they are, the day and the hour, and nothing is saved: `energyOf`, `styleFor`, `neatness`. Tired people, and people much better dressed than the player, warm up a little slower, and tired people walk slower. Only the day somebody was last bought a coffee is kept, for a day.
 
+## Walking and chatter
+
+- **Walkers** follow straight lines along the pavement. When something solid is on the line (after running off, or coming out somewhere unusual) they go round by `Paths`, the same way officers do (`detour` in `src/game/actors.ts`). Anybody moving within 50 m is pushed out of walls, so nothing that moves people can put them through one.
+- **Lines over heads** are picked in `src/game/chatter.ts` and drawn in `src/ui/chatter.ts`. `say(g, actor, text, tone)` puts one over somebody from any feature. At most `CHATTER.most` show at once, only from people near enough and in plain view. Nothing is saved.
+
 ## Gambling houses
 
 After City of Gangsters: the player owns the tables and the bank, never the luck. Rules in `src/sim/gambling.ts`, numbers in `data.ts` (`GAMES`, `TRAITS`, `KNACKS`, `GAMBLING`, `ASKS`), the room in `src/game/gambling.ts`, screens in `src/ui/gambling.ts`, table models in `src/render/gaming.ts`. Checked by `test/gambling.test.ts`.
