@@ -4,6 +4,8 @@ import { yieldOf } from '../src/sim/craft';
 import { wiring } from '../src/sim/hardware';
 import { powerCap, powerUsed } from '../src/sim/power';
 import { breakInHome, burglaryChance, duplicated, exposed, finishRisk, flawChance, inkFlaw, trackedCar } from '../src/sim/risks';
+import { loot } from '../src/sim/risks';
+import { payDay, settle, tillOf } from '../src/sim/fronts';
 import { Sim, type Biz, type Furn, type State } from '../src/sim/sim';
 
 const put = (s: Sim, lot: number, kind: FurnKind, n = 1): Furn[] => Array.from({ length: n }, () => { const f: Furn = { id: s.state.nextId++, kind, lot, u: 0, v: 0, rot: 0, load: {}, left: 0, done: 0 }; s.state.furn.push(f); return f; });
@@ -44,6 +46,13 @@ describe('production risks', () => {
   it('brings police for a tracked car unless there is a scanner', () => {
     const run = (scan: boolean) => { const s = new Sim(3), lot = own(s, 'chop', 'garage').lot; if (scan) put(s, lot, 'scanner'); let n = 0; for (let i = 0; i < 100; i++) if (trackedCar(s, lot)) n++; return n; };
     expect(run(false)).toBeGreaterThan(5); expect(run(true)).toBe(0);
+  });
+  it('takes envelopes that have been left overnight, not the ones that just arrived', () => {
+    const s = new Sim(3), home = s.home(), lot = home.lot, tills = s.state.x.fronts.tills;
+    tills[lot] = 300; expect(loot(s, home)).toBeGreaterThanOrEqual(300); expect(exposed(s, home).join()).toContain('burglars');
+    breakInHome(s, home); expect(tillOf(s, lot), 'not yet a night old').toBe(300);
+    payDay(s); tills[lot] += 50; breakInHome(s, home); expect(tillOf(s, lot)).toBe(50);
+    payDay(s); expect(settle(s, lot).ok).toBe(true); tills[lot] = 80; breakInHome(s, home); expect(tillOf(s, lot), 'picked up, so the new one is safe').toBe(80);
   });
   it('burgles a safehouse of what is not in the safe, and less often with a camera and a guard', () => {
     const s = new Sim(3), home = s.home(); put(s, home.lot, 'safe'); s.state.x.cash.rack[home.lot] = 800; s.state.x.cash.safe[home.lot] = { cash: 500, goods: { weed: 10 } }; home.store.weed = 12;

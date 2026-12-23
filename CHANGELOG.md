@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.35.0
+
+- Envelopes left lying at your safehouse can now be stolen. A break-in takes the ones that have sat there overnight, along with loose cash. A camera or a guard makes it rarer, and money locked in a safe stays.
+- Test tour: new check "Envelopes can be stolen".
+
 ## 0.34.1
 
 - Reduced flickering on road markings, shop floors, signs, car textures, and building details, and steadied moving shadows.
