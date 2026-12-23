@@ -3,15 +3,16 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, GANGS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
-import { money, type Biz, type Faction, type Furn, type Person, type Role, type Sim, turf } from '../sim/sim';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
 import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
-import { swatch, type CityMap, type Mark, SIGNS } from './map';
+import type { CityMap } from './map';
+import { BigMap } from './bigmap';
 import type { Action, Panel, Row, View } from './panel';
 import { clubLots } from '../sim/clubs';
 import { openClub } from './clubs';
@@ -212,21 +213,12 @@ export class Screens {
       const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
       for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
       if (!pages[this.tab]) this.tab = 'Map';
-      return { title: 'Phone', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
+      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
     });
   }
-  private mapPage(): Row[] {
-    const cv = document.createElement('canvas'), { sim } = this.g, key = (items: [Mark | Faction, string][]) => { const d = document.createElement('div'); d.className = 'legend'; for (const [k, t] of items) { const s = document.createElement('span'); s.append(swatch(k), t); d.append(s); } return d; };
-    cv.className = 'map'; this.map.full(cv, this.g);
-    // Hovering says what a building is.
-    cv.onmousemove = e => { const r = cv.getBoundingClientRect(), at = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); cv.title = at.label === 'Marked spot' ? '' : at.label; };
-    cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
-    return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
-      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['lair', 'Rival safehouse'], ['crew', 'Corner crew'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['envelope', 'Envelopes'], ['goal', 'Your marker'], ['car', 'Your car, and in blue the crew\'s'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
-      { p: `Shops: ${Object.entries(SIGNS).filter(([k]) => this.g.city.lots.some(l => l.biz === k)).map(([k, sign]) => `${sign} ${BIZ[k as keyof typeof SIGNS].label.toLowerCase()}`).join(', ')}. Point at one for its name.` },
-      { h: 'Turf', tone: 'you', n: `${turf(this.g.city)} corners` }, { el: key(([0, ...GANGS] as Faction[]).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
-      { h: 'Districts', tone: 'goal' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
-  }
+  private bigMap: BigMap | null = null;
+  /** The Map page fills the screen. */
+  private mapPage(): Row[] { this.bigMap ??= new BigMap(this.g, this.map); this.bigMap.refresh(); return [{ el: this.bigMap.el }]; }
   /** What you have on you. */
   private bag(): Row[] {
     const worn = (k: Item) => PIECE_KEYS.find(id => piece(id).item === k);
@@ -300,4 +292,3 @@ export class Screens {
 }
 const PARTS: FurnKind[] = ['computer', 'netrack', 'drives'];
 const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe'];
-const s2 = (w: number) => (w > 1.2 ? 'rich' : w > 0.95 ? 'comfortable' : w > 0.75 ? 'getting by' : 'struggling');

@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.14.0
+
+- The map fills the screen (M, or Map on the phone). Drag or use WASD to move, scroll to zoom, and jump back to the whole city or to yourself.
+- Every business has a picture in place of its two letters. Point at one for its name, hours, owner and district; names appear as you zoom in.
+- Right-click to save a pin. Pins stay in your saved game and on the small map, and a click in the list takes the marker there.
+- Switch turf, rivals, police, jobs, people or names off, or pick kinds of shop to make only those stand out. The key and the block of text under the old map are gone.
+
 ## 0.13.0
 
 - The Empire page on the phone (Tab) now charts your places: totals for power, rack space, cash and risks, what an ordinary day brings in and costs, and a card for each place with bars for power (and what draws it), rack space, cash by where it is, crew against what the place can hide, and each risk covered or not. Click a place's name to mark it on the map.
