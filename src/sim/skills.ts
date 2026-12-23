@@ -25,7 +25,7 @@ export const SKILLS = {
   haggle: sk('Bulk buying', 'Shops charge you 6% less', ['corner'], { bend: { cost: 0.94 } }),
   collector: sk('Firm handshake', 'Protection pays 20% more', ['pawn'], { bend: { protection: 1.2 } }),
   service: sk('Chair-side manner', 'Businesses you own earn 10% more', ['barber'], { bend: { income: 1.1 } }),
-  manners: sk('Table manners', 'People warm to you 10% faster', ['dinner'], { bend: { gain: 1.1 } }),
+  manners: sk('Table manners', 'People warm to you 10% faster', ['dinner', 'opening'], { bend: { gain: 1.1 } }),
   contacts: sk('Good contacts', 'Jobs pay 15% more', ['lunch'], { bend: { job: 1.15 } }),
   poker: sk('Poker face', 'Your crimes draw 10% less heat', ['poker'], { bend: { heat: 0.9 } }),
 } satisfies Record<string, Skill>;

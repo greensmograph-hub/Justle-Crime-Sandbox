@@ -36,7 +36,7 @@ export const ART = {
 export const ARTISTS = ['Odile Varga', 'Teodor Blum', 'Imara Quist', 'Lucan Ferreby', 'Noor Halvard', 'Silas Okonta', 'Petra Delacourt', 'Yusuf Marrin', 'Hester Vale', 'Kojo Brandt', 'Ines Calloway', 'Anton Sefer'];
 export const TITLES = ['Harbour at Six', 'Woman with a Blue Jar', 'Study in Rust', 'The Night Ferry', 'Orchard, Late', 'Seven Windows', 'Red Field', 'Two Dogs Waiting', 'The Quiet Room', 'Salt and Wire', 'Figure on the Stair', 'Green Interval', 'The Last Tram', 'Paper Moons', 'Winter Allotment', 'Brass Band, Resting'];
 /** Kinds of shop a gallery can take over, without the city missing them. */
-const FROM = ['video', 'records', 'phones', 'pawn', 'barber', 'streetwear', 'tattoo', 'corner'];
+const FROM = ['video', 'records', 'phones', 'barber', 'streetwear', 'tattoo', 'corner'];
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const A = (sim: Sim) => sim.state.x.art;
@@ -116,15 +116,15 @@ function choose(sim: Sim): Record<number, string> {
   const free = (b: Biz) => {
     if (b.lot >= 1000 || b.faction !== -1 || b.status !== 'free' || b.protect || used.has(b.lot) || ITEM_KEYS.some(k => b.store[k] > 0)) return false;
     const l = sim.city.lots[b.lot], p = s.people[b.owner];
-    return !!p && !p.met && !p.crew && !l.brand && !l.slant && !l.mark && !!l.biz && FROM.includes(l.biz) && count[l.biz] >= 3;
+    return !!p && !p.met && !p.crew && !l.brand && !l.slant && !l.mark && !!l.biz && FROM.includes(l.biz) && count[l.biz] >= 4;
   };
   const smart = (b: Biz) => { const k = sim.city.districts[sim.district(b.lot)].kind; return k === 'downtown' ? 0 : k === 'oldtown' ? 1 : 2; };
   const rng = dice(sim, 'where'), list = rng.shuffle(s.biz.filter(free)).sort((a, b) => smart(a) - smart(b)), out: Record<number, string> = {};
   for (const b of list) {
     if (Object.keys(out).length >= (sim.city.lots.length > 120 ? 2 : 1)) break;
-    const from = sim.city.lots[b.lot].biz!; if (count[from] < 3) continue; count[from]--;
+    const from = sim.city.lots[b.lot].biz!; if (count[from] < 4) continue; count[from]--;
     out[b.lot] = `${s.people[b.owner].last} Gallery`;
-    b.demand = { ...BIZ.gallery.buys }; b.stock = {};
+    b.demand = { ...BIZ.gallery.buys };
   }
   return out;
 }
