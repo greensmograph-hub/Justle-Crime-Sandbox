@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { hasWeapon } from '../src/sim/arms';
 import { outfitOf, type CornerCrew } from '../src/sim/rivals';
 import { haul } from '../src/sim/routes';
-import { ROUGH, WORK, askCrew, corners, jobOf, knowsOf, laidUp, odds, refuses, rough, send, skill, type Gear, type Work } from '../src/sim/rough';
+import { ROUGH, WORK, askCrew, corners, jobOf, knowsOf, laidUp, odds, refuses, rough, send, skill, worksOf, type Gear } from '../src/sim/rough';
 import { Sim, type State } from '../src/sim/sim';
 import { knownCrew, seeGang } from '../src/sim/unlocks';
 
-const WORKS = Object.keys(WORK) as Work[];
 function hire(taste: 'fists' | 'money' = 'fists', seed = 1) { const s = new Sim(seed), c = s.state.x.rivals.crews.find(q => q.taste === taste)!; s.state.dirty = 9000; s.state.weapons = { bat: true, pistol: true, ammo: 30 }; s.state.bag.burners = 6; seeGang(s, 1, false); return { s, c }; }
 /** Runs one morning's jobs, with the dice set. */
 const morning = (s: Sim, roll: number, next = roll) => { const { rng } = s, chance = rng.chance.bind(rng), was = rng.next.bind(rng); let n = 0; rng.chance = p => (n++ ? false : roll < p); rng.next = () => next; const range = rng.range.bind(rng); rng.range = (a, b) => (a + b) / 2; rough.day(s); rng.chance = chance; rng.next = was; rng.range = range; };
@@ -15,7 +14,7 @@ const copy = (s: Sim) => JSON.parse(JSON.stringify(s.snapshot())) as State;
 describe('jobs for corner crews', () => {
   it('are a gamble to start with, differ between crews, and get better with gear, practice and trust', () => {
     const bare: number[] = [];
-    for (const seed of [1, 23, 7920, 4]) { const s = new Sim(seed); for (const c of s.state.x.rivals.crews) for (const w of WORKS) {
+    for (const seed of [1, 23, 7920, 4]) { const s = new Sim(seed); for (const c of s.state.x.rivals.crews) for (const w of worksOf({ ...c, taste: 'fists' })) {
       const n = odds(s, c, w), all = odds(s, c, w, Object.keys(WORK[w].gear) as Gear[]); bare.push(n); expect(n).toBeGreaterThan(0.1); expect(n).toBeLessThan(0.68); expect(all).toBeGreaterThan(n + 0.2); expect(all).toBeLessThanOrEqual(ROUGH.most);
       const was = skill(s, c, w); s.state.x.rough.done[c.corner] = 3; s.state.people[c.boss].rel += 40; expect(skill(s, c, w)).toBeGreaterThan(was); s.state.x.rough.done = {}; s.state.people[c.boss].rel -= 40;
     } }

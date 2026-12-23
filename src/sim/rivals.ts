@@ -1,3 +1,4 @@
+import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
 import { RIVALS as MOOD } from './options';
 import { JOBS, crewFull, startsOnDays, within } from './schedule';
@@ -14,6 +15,7 @@ import { roomAt } from './hall';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
 import { chill } from './chain';
+import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
 import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
@@ -45,7 +47,7 @@ export interface Outfit {
 }
 export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean;
   /** They mean to jump the player, and who the player is bringing, see outreach.ts. */ trap?: boolean; backup?: number }
-export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
+export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; /** Set on a hustle crew, and what they go by online. They hold no corner: `corner` only says whose district they are in, see hangouts.ts. */ hustle?: string; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
   /** The day two gangs last fought, by "1-2". */ feuds: Record<string, number>; /** What is in each strongbox not opened yet. */ boxes: number[];
@@ -66,14 +68,14 @@ export const low = (sim: Sim, g: Gang) => `the ${sim.factionName(g)}`;
 export const memberBy = (sim: Sim, who: number) => { for (const o of of(sim).outfits) { const m = o.members.find(q => q.who === who); if (m) return { o, m }; } return null; };
 export const crewsHere = (sim: Sim) => of(sim).crews.filter(c => c.state === 'here');
 export const crewBy = (sim: Sim, who: number) => of(sim).crews.find(c => c.boss === who);
-export const crewAt = (sim: Sim, corner: number) => of(sim).crews.find(c => c.corner === corner && c.state === 'here');
-export const crewName = (sim: Sim, c: CornerCrew) => `the ${sim.city.corners[c.corner].name.split(/ (?:&|and|\/) /)[0]} crew`;
+export const crewAt = (sim: Sim, corner: number) => of(sim).crews.find(c => !c.hustle && c.corner === corner && c.state === 'here');
+export const crewName = (sim: Sim, c: CornerCrew) => c.hustle ?? `the ${sim.city.corners[c.corner].name.split(/ (?:&|and|\/) /)[0]} crew`;
 /** Whether a corner crew stands in the way: of selling here, or with `hold` of taking a shop over. */
 export function crewBars(sim: Sim, b: Biz, hold = false) { const c = crewAt(sim, sim.lot(b).corner); return !!c && (hold || !c.paid); }
 export const lairAt = (sim: Sim, place: number) => of(sim).outfits.find(o => o.lair === place && !(o.gone && o.looted));
 export const stashAt = (sim: Sim, place: number) => of(sim).crews.find(c => c.stash === place && c.state !== 'gone');
 /** A gang's or a crew's hideout, one of the smugglers' rooms, or a council office: nobody else gets to use those, and they are not for sale. */
-export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null;
+export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || hangoutAt(sim, place) !== null || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null;
 export const dealWith = (sim: Sim, g: Gang, kind: Deal) => outfitOf(sim, g).treaties.find(t => t.kind === kind && t.until > sim.now());
 /** A treaty that says no violence. */
 export const atPeace = (sim: Sim, g: Gang) => !!(dealWith(sim, g, 'peace') ?? dealWith(sim, g, 'pact'));
@@ -192,7 +194,7 @@ export function die(sim: Sim, o: Outfit, m: Member, byPlayer: boolean) {
 /** The player took somebody down in a safehouse, or in the street, where they might live through it. Says whether they do. */
 export function fell(sim: Sim, who: number, street = false): boolean {
   const q = memberBy(sim, who); if (q) { if (street && livesOn(sim, q.o, q.m)) return true; die(sim, q.o, q.m, true); return false; }
-  const c = crewBy(sim, who); if (c?.state === 'here') { c.state = 'beaten'; sim.bump('crews'); sim.say(`${cap(crewName(sim, c))} is finished. Their things are in ${sim.lotName(c.stash)}`, 'good'); }
+  const c = crewBy(sim, who); if (c?.state === 'here') { c.state = 'beaten'; sim.bump('crews'); sim.say(c.hustle ? `${c.hustle} is finished. Nobody will be posting under that name again` : `${cap(crewName(sim, c))} is finished. Their things are in ${sim.lotName(c.stash)}`, 'good'); }
   return false;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -332,7 +334,7 @@ function grow(sim: Sim, o: Outfit) {
     if (open.length) { const b = rng.pick(open); b.status = 'gang'; b.faction = g; b.protect = false; s.gangCash[g] -= RIVALS.growCost; sim.report(`${the(sim, g)} moved in on ${sim.lotName(b.lot)}`, [s.people[b.owner]]); }
   }
   if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim) * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
-  const crew = crewsHere(sim).find(c => sim.city.corners[c.corner].adj.some(n => turf.has(n)));
+  const crew = crewsHere(sim).find(c => !c.hustle && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
   if (crew && rng.chance(RIVALS.oust)) { crew.state = 'gone'; sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
   // Where two gangs meet, the richer one pushes. A pact with the player makes it a real war.
   const pact = dealWith(sim, g, 'pact');
@@ -355,7 +357,8 @@ function mood(sim: Sim, o: Outfit) {
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
-  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
+  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; // With somebody of the player's to walk up to, the word comes through them instead, see outreach.ts.
+    if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
   const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
@@ -364,6 +367,7 @@ function raids(sim: Sim) {
 function crewsMorning(sim: Sim) {
   const s = sim.state;
   for (const c of crewsHere(sim)) {
+    if (c.hustle) continue;
     if (!c.calm) for (const b of s.biz) if (b.owner >= 0 && b.status !== 'shut' && sim.lot(b).corner === c.corner) b.till -= 12;
   }
 }

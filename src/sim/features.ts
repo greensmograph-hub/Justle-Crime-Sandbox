@@ -20,6 +20,7 @@ import { rivals } from './rivals';
 import { barter } from './barter';
 import { nemesis } from './nemesis';
 import { chain } from './chain';
+import { outreach } from './outreach';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { rough } from './rough';
@@ -33,6 +34,7 @@ import { story } from './story';
 import { ranks } from './ranks';
 import { layout } from './layout';
 import { council } from './council';
+import { hangouts } from './hangouts';
 import { tally } from './tally';
 
 /**
@@ -90,7 +92,7 @@ export const FEATURES = {
   missions,
   crew, schedule, wellbeing, orders,
   fronts,
-  rivals, barter, nemesis, chain,
+  rivals, barter, nemesis, chain, outreach,
   clubs,
   routes, rough,
   smuggling, hall, rare, tied,
@@ -102,6 +104,7 @@ export const FEATURES = {
   layout, tally,
   // After everything that takes a room for itself.
   council,
+  hangouts,
   // Last, so it sees what everything else has set up.
   unlocks,
 };
