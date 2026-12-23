@@ -4,6 +4,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Two sewing machines (order them from the phone, under Machines). The denim sewing machine makes knockoff denim from denim cloth and heavy thread, and the bag sewing machine makes knockoff bags from faux leather and bag hardware. The streetwear shop sells the supplies.
+- Sewn goods can come out with crooked seams. A stitching lamp, a new piece under Protect, makes that rare.
+- The knockoff clothes from the DTG printer are now called bootleg t-shirts. The ones you already have are kept.
+- Two new rare imports from the longshoremen's hall: designer bags and designer glasses.
+- Test tour: "Sewing knockoff denim and bags" and "Designer bags and glasses".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.

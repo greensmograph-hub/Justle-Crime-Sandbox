@@ -26,6 +26,7 @@ export const HAZARDS: Hazard[] = [
   { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper', 'cutting'] },
   { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
+  { risk: 'crooked seams', guard: ['stitchlamp'], machines: ['jeanssew', 'bagsew'] },
   { risk: 'bad burns', guard: ['duplicator'], machines: ['burner'] },
   { risk: 'bricked phones', guard: ['simcheck'], machines: ['lab'] },
   { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter', 'trap', 'dome'] },
@@ -53,11 +54,12 @@ export function flawChance(sim: Sim, f: Furn): number {
     case 'burner': return duplicated(sim, f) ? 0 : RISK.burn;
     case 'lab': return has(sim, f.lot, 'simcheck') ? RISK.checked : RISK.brick;
     case 'crucible': case 'setter': case 'dome': return has(sim, f.lot, 'scope') ? RISK.checked : RISK.defect;
+    case 'jeanssew': case 'bagsew': return has(sim, f.lot, 'stitchlamp') ? RISK.checked : RISK.defect;
     case 'press': return f.flaw ?? inkFlaw(f.load.ink ?? 0);
     default: return 0;
   }
 }
-const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', dome: 'clogged', press: 'came out misprinted' };
+const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', dome: 'clogged', press: 'came out misprinted', jeanssew: 'came out with crooked seams', bagsew: 'came out with crooked seams' };
 
 /** A batch has just finished. Applies whatever went wrong with it, and says so. Nothing means it all went well. */
 export function finishRisk(sim: Sim, f: Furn): string {
