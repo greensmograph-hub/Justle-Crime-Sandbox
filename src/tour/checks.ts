@@ -672,6 +672,13 @@ export const CHECKS: Check[] = [
   ]),
   ...group('Street crime', [
     { id: 'fighting', title: 'Fighting', todo: 'Take on the two gang members. 1 is fists, 2 the bat, 3 the pistol, click to hit or shoot. Watch your health and their hands.', expect: 'Once you attack, some lookouts grab a bat and now and then a pistol. You can see each punch or swing coming and step back from it, hits shove both ways, a gunshot brings police, and if you go down you wake at home with less cash.', go: lookouts() },
+    { id: 'furniture-loot', title: 'Searching furniture and racks', todo: 'You are in a storage cage under a building. Press E on the rack and take something. Then go upstairs into a home, look at drawers, wardrobes, cupboards and the fridge and press E. Warehouses, stockrooms and offices work the same way.', expect: 'A rack opens with a different number of goods from the next one. Furniture gives up what is in it at once, or says there is nothing worth taking, and cannot be searched again for some days. Anybody who sees you, or a camera, reacts. Your own places are left alone.',
+      go: { place: g => {
+        for (const l of buildings(g.sim, l => !l.biz && !l.mark && !l.slant)) for (const level of planOf(g.city, l.id).levels.filter(v => v.rooms.some(r => r.kind === 'lockup'))) {
+          const [x, z] = lotFrame(l).at(entryU(l), 1); stand(g, { x, y: level.y, z });
+          for (const c of g.interiors.active.get(l.id)?.floors.get(level.n)?.caches ?? []) if (c.kind === 'rack' && c.room === 'lockup' && standBy(g, { x: c.x, y: c.y, z: c.z }, t => t.label.startsWith('Take from the rack'), level.y)) return;
+        }
+      } } },
     { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Losing snaps the pick loudly. Somebody at home may call the police.',
       go: { place: g => {
         for (const l of buildings(g.sim, l => !l.biz && !l.mark && !l.slant)) {

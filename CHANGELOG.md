@@ -9,6 +9,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Some paintings offered to you are forged, unless you pay an appraiser. Cameras and guards stop thieves walking off with them.
 - You can now be invited to openings at other galleries in the city.
 - Test tour: a new check, "Your own art gallery".
+- Furniture can be searched: drawers, wardrobes, kitchen cupboards, fridges, bookcases and lockers in other people's homes, offices and back rooms. Each gives up what is in it once, until it is restocked days later, and anybody who sees you going through their things reacts.
+- Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
+- Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
+- Test tour: "Searching furniture and racks".
 
 ## 0.66.0
 
