@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0) and sit-downs as a trade (0.39.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0) and sit-downs as a trade (0.39.0) and the way up to a boss (0.40.0) are done. The jobs left are below, each its own small version. **(suggested)** order: corner crews (5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -43,11 +43,9 @@ See "Needs for everybody" in the README. There is no hunger meter, because the p
 
 See "What is traded at one" under rival gangs in the README, and `src/sim/barter.ts`.
 
-### 4. Gangs are hard to get close to
+### 4. Gangs are hard to get close to (done in 0.40.0)
 
-The owner, after testing the gang members: "These interactions should lean towards being more difficult initially. Rival crew soldiers are naturally aggressive and cautious to strangers." And: "Bosses shouldn't be found standing outside of shops either. To sit down with them, should be requested and go up the chain of command until the boss reaches out to the player for the meet."
-
-Today any of their people can set up a sit-down (`askTalk` in `src/sim/rivals.ts`, rows in `src/ui/rivals.ts`), and a boss stands at a shop from 11 AM to 8 PM (`whereIs` there, placed by `populate` in `src/game/actors.ts`). What people will say about each other is in `src/sim/nemesis.ts`. The murder board and "Go after them" point at where somebody is, so check them when the boss leaves the street.
+See "Getting to a boss" in the README, and `src/sim/chain.ts`. Bosses are off the street, so nothing should point the player at one outside a shop.
 
 ### 5. Corner crews are a loose, early option
 

@@ -45,7 +45,7 @@ describe('rival gangs', () => {
     }
   });
   it('keep their hours: at their shops by day, asleep at night', () => {
-    const s = new Sim(1), o = outfitOf(s, 1), boss = bossOf(o)!; s.state.hour = 13; expect(typeof whereIs(s, o, boss)).toBe('number'); const day = atHome(s, o).length; s.state.hour = 3; expect(whereIs(s, o, boss)).toBe('lair'); expect(atHome(s, o).length).toBe(o.members.length); expect(day).toBeLessThan(o.members.length);
+    const s = new Sim(1), o = outfitOf(s, 1), boss = bossOf(o)!; s.state.hour = 13; expect(whereIs(s, o, boss)).toBe('lair'); expect(typeof whereIs(s, o, o.members.find(m => !m.boss && m.post >= 0)!)).toBe('number'); const day = atHome(s, o).length; s.state.hour = 3; expect(whereIs(s, o, boss)).toBe('lair'); expect(atHome(s, o).length).toBe(o.members.length); expect(day).toBeLessThan(o.members.length);
     expect(pinch(s, 1)).toBeTruthy(); expect(atHome(s, o).length).toBe(o.members.length - 1);
   });
   it('replace a dead boss, and end when nobody is left and the safehouse is empty', () => {
