@@ -1,3 +1,4 @@
+import { rareBuyers, rareOn } from '../sim/rare';
 import { BIG, type Big } from '../sim/missions';
 import { pickupNear, setUp, type SpotKind } from '../sim/stash';
 import { spotAt } from '../game/seating';
@@ -14,7 +15,7 @@ import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
 import type { Via } from '../world/landings';
 import { contact } from '../sim/smuggling';
-import { ROOMS, roomFor } from '../sim/hall';
+import { buyer, ROOMS, roomFor } from '../sim/hall';
 import { officeOf } from '../sim/council';
 import { postOf, politicsPlay } from '../game/politics';
 import { cityHall } from '../sim/politics';
@@ -384,6 +385,8 @@ export const CHECKS: Check[] = [
       go: (() => ({ sim: (s: Sim) => { cash(s, 8000, 8000); s.state.bag.weed = 20; }, place: (g: Game) => inRoom(g, 'rail') }))() },
     { id: 'dock-hall', title: 'The longshoremen\'s hall', todo: 'You are in the hall by the pier with crates of fake top shelf in the car outside. Talk to the hall steward. Then talk to the dockmaster, who knows you, and ask to be introduced. Talk to the steward again and sell.', expect: 'The steward turns you away until somebody has introduced you. After that they buy only whisky, top shelf, cigars and cured jars, by the full barrel and above street price, until the hall is full. There is room for one more barrel each morning.',
       go: (() => ({ sim: (s: Sim) => { cash(s, 3000); s.state.x.smuggling.open.sea = true; const p = contact(s, 'sea'); p.rel = 15; p.met = true; s.state.trunk = [0, 1, 2].map(() => ({ item: 'topshelf' as const, furn: null, n: 16 })); }, place: (g: Game) => { const l = g.city.lots[lotOf(roomFor(g.sim, 'sea'))]; inRoom(g, 'sea'); g.lastCar = park(g, l, 'sedan'); } }))() },
+    { id: 'rare-imports', title: 'Rare imports', todo: 'You are in the hall by the pier and the steward knows you. Talk to them and buy the crate off the ship. Then open the Smuggling tab, mark a shop that pays for it, go there and sell.', expect: 'The steward sells one crate, of cognac, saffron or raw emeralds, a different kind each ship. No shop or machine ever has these. The shops that want them pay far more than you did, but each takes only half a crate until the next ship.',
+      go: (() => ({ sim: (s: Sim) => { cash(s, 6000); s.state.x.hall.vouched = true; for (const b of rareBuyers(s, rareOn(s.state.day), lotPoint(s.city.lots[lotOf(roomFor(s, 'sea'))], 0), 4)) { const p = s.state.people[b.owner]; p.rel = Math.max(p.rel, 15); p.met = true; } }, place: (g: Game) => { inRoom(g, 'sea'); const a = g.crowd.list.find(o => o.person === buyer(g.sim)), y = placeY(g.city, roomFor(g.sim, 'sea')); if (a) standBy(g, { x: a.x, y: y + 1.4, z: a.z }, t => t.label.startsWith('Talk to the hall'), y); } }))() },
     { id: 'envelope-burglars', title: 'Envelopes can be stolen', todo: 'Envelopes from earlier are waiting inside your safehouse door. Leave them there and sleep for a week or two, then read the messages. Add a camera, post a guard and compare. Or pick them up and lock the money in a safe.', expect: 'Empire warns there is no camera or guard. Now and then somebody breaks in overnight and takes the envelopes along with any loose cash. Ones that arrived that same night are left until the next. A camera and a guard make it rare, and money in a safe stays.',
       go: { sim: s => { const lot = s.city.home; furnish(s, lot, 'safe'); s.state.x.fronts.tills[lot] = 600; cash(s, 3000); }, place: (g: Game) => atHome(g) } },
   ]),
