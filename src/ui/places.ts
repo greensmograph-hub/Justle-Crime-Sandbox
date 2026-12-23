@@ -9,6 +9,8 @@ import { lotOf } from '../world/city';
 import { dailyFlows, placeStats, waiting, type PlaceStats } from '../sim/places';
 import type { Biz } from '../sim/sim';
 import { crowded } from '../sim/posts';
+import { FURN, ITEMS, type Item } from '../sim/data';
+import { perDay, soFar } from '../sim/tally';
 
 type Child = Node | string;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Child[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
@@ -39,8 +41,30 @@ function flows(g: Game) {
   const box = el('div', 'flows', el('h4', '', `An ordinary day: ${net < 0 ? '−' : '+'}${money(Math.abs(net))}`));
   if (!inn && !out) box.append(el('small', '', 'Nothing comes in or goes out yet.'));
   else box.append(...rows(f.in, '+', 'in'), ...rows(f.out, '−', 'out'), ...(f.washing ? [el('small', '', `Washing ${money(f.washing)}, ${money(f.washPace)} today`)] : []));
-  box.title = 'Your sales are not counted here.';
+  box.title = soFar(g.sim) ? 'Sales are what today has brought so far.' : 'Sales are the average of your last few days.';
   return box;
+}
+
+/** What a place makes and sells in a day, an item to a pair of bars, so goods piling up show at a glance. */
+function output(g: Game, b: Biz) {
+  const { sim } = g, d = perDay(sim, b.lot), items = [...new Set([...Object.keys(d.made), ...Object.keys(d.sold)])] as Item[];
+  const stopped = sim.furnIn(b.lot).filter(f => FURN[f.kind].recipe && f.done >= 3);
+  if (!items.length && !d.money && !d.cash && !d.clicks && !stopped.length) return [];
+  const top = Math.max(1, ...items.flatMap(k => [d.made[k] ?? 0, d.sold[k] ?? 0]));
+  const box = el('div', 'output', el('h5', '', soFar(sim) ? 'Today so far' : 'A day'));
+  for (const k of items) {
+    const made = d.made[k] ?? 0, sold = d.sold[k] ?? 0, held = Math.floor(b.store[k]);
+    box.append(el('div', 'item', el('span', 'name', ITEMS[k].name), el('span', 'pair',
+      bar([{ n: made, cls: 'fill', label: `Made: ${made}` }], top), bar([{ n: sold, cls: 'in', label: `Sold: ${sold}` }], top)),
+    el('span', 'value', [made ? `${made} made` : '', sold ? `${sold} sold` : ''].filter(Boolean).join(' · '), el('small', '', held ? `${held} on the racks` : ''))));
+  }
+  const takes = [d.money ? `${money(d.money)} sales` : '', d.cash ? `${money(d.cash)} cash printed` : '', d.clicks ? `${d.clicks} clicks` : ''].filter(Boolean);
+  if (takes.length) box.append(el('small', '', takes.join(' · ')));
+  if (stopped.length) {
+    const names = [...new Set(stopped.map(f => FURN[f.kind].name))].join(', ');
+    box.append(el('small', 'warn', `✗ ${stopped.length} ${stopped.length === 1 ? 'machine' : 'machines'} stopped, waiting to be emptied: ${names}`));
+  }
+  return [box];
 }
 
 function card(g: Game, b: Biz, s: PlaceStats, footer: string[], mark: () => void) {
@@ -52,6 +76,7 @@ function card(g: Game, b: Biz, s: PlaceStats, footer: string[], mark: () => void
     if (p.draws.length) box.lastElementChild!.setAttribute('title', p.draws.map(d => `${d.name} ${d.kw} kW`).join('\n'));
     box.append(s.racks.room ? meter('Racks', s.racks.held, s.racks.room, `${s.racks.held} / ${s.racks.room}`) : meter('Racks', 0, 0, 'none', false));
   }
+  box.append(...output(g, b));
   if (cashTotal(s.cash)) box.append(meterRow('Cash', bar(cashParts(s.cash), cashTotal(s.cash)), money(cashTotal(s.cash))));
   if (cashTotal(s.cash)) box.lastElementChild!.setAttribute('title', cashWords(s.cash));
   if (!front || s.crew.on) box.append(meter('Crew', s.crew.on, s.crew.room, `${s.crew.on} / ${s.crew.room}${s.crew.on > s.crew.room ? ' too many' : ''}`));

@@ -1,4 +1,5 @@
 import { clamp, type Rng } from '../core/rng';
+import { noteSold, OWN } from './tally';
 import { BIZ, FURN, ONLINE, TRADE_PACE } from './data';
 import { wiring } from './hardware';
 import { skillPace } from './skills';
@@ -97,7 +98,7 @@ export function clickQuote(sim: Sim, n: number) { const o = sim.state.online, en
 export function sellClicks(sim: Sim, n: number): Result {
   const o = sim.state.online; n = Math.floor(Math.min(n, o.clicks));
   if (n < 1) return no('No clicks to sell.');
-  const { pay, end } = clickQuote(sim, n); o.clicks -= n; o.clickRate = end; sim.state.dirty += pay;
+  const { pay, end } = clickQuote(sim, n); o.clicks -= n; o.clickRate = end; sim.state.dirty += pay; noteSold(sim, OWN, null, 0, pay);
   return ok(`${n} clicks sold to ad networks for ${cash(pay)} in gift cards and cash.`);
 }
 export function hypeShop(sim: Sim, b: Biz): Result {

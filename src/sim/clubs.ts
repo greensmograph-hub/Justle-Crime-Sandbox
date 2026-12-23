@@ -1,4 +1,5 @@
 import { clamp, type Rng } from '../core/rng';
+import { noteSold } from './tally';
 import { hiddenGoods, quiet } from './upgrades';
 import { CLUB, CLUB_SIZES, DOOR_PRICES, FURN, ITEMS, ITEM_KEYS, VENUES, type ClubKind, type ClubSize, type DoorPrice, type FurnKind, type Item, type Venue } from './data';
 import { CREW, arrest, learn } from './crew';
@@ -125,7 +126,7 @@ function serve(sim: Sim, rng: Rng, lot: number, h: Hall, hour: number) {
   let took = 0, sold = 0;
   for (; h.thirst >= 1; h.thirst--) {
     const have = inStock(sim, lot); if (!have.length) { h.thirst = 0; ranDry(sim, lot, h); break; }
-    const k = rng.pick(have); b.store[k]--; sim.bump(`sold:${k}`); h.tonight[k] = (h.tonight[k] ?? 0) + 1; took += clubPrice(sim, lot, k); sold++;
+    const k = rng.pick(have); b.store[k]--; sim.bump(`sold:${k}`); h.tonight[k] = (h.tonight[k] ?? 0) + 1; const paid = clubPrice(sim, lot, k); took += paid; sold++; noteSold(sim, lot, k, 1, paid);
   }
   h.till += took; h.took += took; if (sold) { sim.bump('clubSold', sold); sim.bump('earned', took); }
   h.name = clamp(h.name + h.crowd * 0.02, 0, 100);

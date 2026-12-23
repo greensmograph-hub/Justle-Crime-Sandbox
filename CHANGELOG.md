@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.34.0
+
+- Each place on the Empire page shows what it makes and sells a day: a pair of bars for each good, how much is on the racks, and which machines have stopped with three batches waiting.
+- "An ordinary day" now counts sales from your places, your own sales, and cash your machines made.
+- Sales by runners, hotel runners and clubs count for the place the goods left. What you sell by hand, and what vans sell, is not tied to a place.
+- Older saves start with no history. Test tour: new check "What each place makes and sells".
+
 ## 0.33.0
 
 - A police sergeant who trusts you can lose the case on a captain who is in jail. It takes cash and a favor. The captain walks out at once with a clean record, which also makes their next arrest shorter and cheaper.

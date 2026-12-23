@@ -1,4 +1,5 @@
 import { money } from '../core/money';
+import { noteSold, OWN } from './tally';
 import { clamp, dist2, hashSeed } from '../core/rng';
 import { DOCK_DEPTH, ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type City } from '../world/city';
 import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, TIERS, type Gang, type Item } from './data';
@@ -321,7 +322,7 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
       if (put) did(`Unloaded ${put}`); else said.push(sim.storeRoom(b) < 1 ? 'The racks are full' : 'Nothing to unload');
     } else if (o.do === 'sell') {
       if (!sim.canDeal(b)) { said.push('They would not deal'); continue; }
-      let sum = 0, sold = 0; for (const k of o.item ? [o.item] : (Object.keys(BIZ[sim.kind(b)].buys) as Item[])) { const a = Math.floor(Math.min(v.cargo[k] ?? 0, b.demand[k] ?? 0)); if (a < 1) continue; v.cargo[k]! -= a; sum += sim.handOver(p, b, k, a, ROUTES.share + cutOf(sim, p) - 0.85); sold += a; }
+      let sum = 0, sold = 0; for (const k of o.item ? [o.item] : (Object.keys(BIZ[sim.kind(b)].buys) as Item[])) { const a = Math.floor(Math.min(v.cargo[k] ?? 0, b.demand[k] ?? 0)); if (a < 1) continue; v.cargo[k]! -= a; const took = sim.handOver(p, b, k, a, ROUTES.share + cutOf(sim, p) - 0.85); noteSold(sim, OWN, k, a, took); sum += took; sold += a; }
       if (!sold) { said.push('Nothing they wanted'); continue; }
       v.cash += sum; r.today += sum; r.total += sum; did(`Sold ${sold} for ${money(sum)}`); learn(sim, p, CREW.learn.sale, 'sales');
       // Shops like a delivery that turns up when it should.
