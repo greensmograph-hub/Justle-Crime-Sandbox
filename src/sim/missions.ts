@@ -1,3 +1,4 @@
+import { tenantOf } from '../world/tenants';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { money } from '../core/money';
 import { lotOf, lotPoint } from '../world/city';
@@ -72,7 +73,7 @@ export function newcomer(sim: Sim, rng: Rng, lot: number): Person {
 /** Places for sale in a building or near it: nobody lives by the door that the game needs for something else. */
 export function unitsNear(sim: Sim, lot: number, far: number, want: (kind: string) => boolean) {
   const office = fieldOffice(sim), hotels = new Set(hotelsOf(sim.city).map(h => h.lot)), party = sim.state.x.missions.party?.place;
-  return sim.city.lots.filter(l => !l.mark && !hotels.has(l.id) && apart(sim, l.id, lot) < far).flatMap(l => [...planOf(sim.city, l.id).units.values()].filter(u => want(u.kind) && !sim.bizAt(u.place) && u.place !== office && !isHideout(sim, u.place) && u.place !== party)).sort((a, b) => apart(sim, a.place, lot) - apart(sim, b.place, lot) || Math.abs(a.level) - Math.abs(b.level) || a.place - b.place);
+  return sim.city.lots.filter(l => !l.mark && !hotels.has(l.id) && apart(sim, l.id, lot) < far).flatMap(l => [...planOf(sim.city, l.id).units.values()].filter(u => want(u.kind) && !sim.bizAt(u.place) && !tenantOf(sim.city, u.place) && u.place !== office && !isHideout(sim, u.place) && u.place !== party)).sort((a, b) => apart(sim, a.place, lot) - apart(sim, b.place, lot) || Math.abs(a.level) - Math.abs(b.level) || a.place - b.place);
 }
 
 // ---------- what they ask ----------

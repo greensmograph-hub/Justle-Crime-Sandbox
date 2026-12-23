@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -14,6 +14,8 @@ export type RoomKind =
   | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
+/** Place ids of offices that came with dividing the floors. */
+export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10000 + i * 1000 + l.id;
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
@@ -122,7 +124,10 @@ function plan(city: City, l: Lot): Plan {
     }
   }
 
-  const shed = shedOf(l), shop = streetShop(l), beside = besideShop(l), rest = beside?.rest, up = shopLevel(l);
+  const shed = shedOf(l), shop = streetShop(l), divide = !isWhole(l);
+  // Over some shops in the older and busier parts of town, the next floor or two are offices, with homes above them.
+  const business = divide && shop && use !== 'offices' && l.biz !== 'home' && (style === 'downtown' || style === 'oldtown') && l.floors > 2 && own(l, 6) < 0.65 ? (l.floors >= 5 ? 2 : 1) : 0;
+  const beside = besideShop(l), rest = beside?.rest, up = shopLevel(l);
   /** Space to let beside a business: homes, offices or a workshop, as in the rest of the building. */
   const lease = (u0: number, u1: number, kind = use) => split(u0, u1, kind === 'homes' ? 5.4 : kind === 'offices' ? 9 : 7, (a, b, i) => {
     const id = besideId(l, i); if (kind === 'homes') home(b - a < 6.6 ? 'studio' : 'flat', a, b, id); else intoHall(room(kind === 'offices' ? 'office' : 'warehouse', a, WALL, b, front, unit(kind === 'offices' ? 'office' : 'warehouse', id)), 'unit', id);
@@ -157,21 +162,33 @@ function plan(city: City, l: Lot): Plan {
   }
   intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
 
+  /**
+   * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
+   * their numbers and the new ones get numbers of their own, as do all of them where homes stood. The top floor stays one firm's, with its meeting room.
+   */
+  const suites = (top: boolean, numbered = true) => {
+    const W = R - WALL, was = Math.max(1, Math.floor((W + 0.12) / 9)), n = divide && !top && !ghost ? Math.max(was, Math.min(3, Math.floor((W + 0.12) / 4.4))) : was, each = (W - (n - 1) * 0.12) / n;
+    for (let i = 0; i < n; i++) {
+      const a = WALL + i * (each + 0.12), b = a + each, id = unit('office', numbered && i < was ? 0 : suiteId(l, level.n, i)), wide = each > 8.6, m = wide ? b - 3.6 : b;
+      intoHall(room(top ? 'executive' : 'office', a, WALL, m, front, id), 'unit', id);
+      if (wide) { room('meeting', m + 0.12, WALL, b, front, id); door('inner', m + 0.06, front - 1.1, 'v'); }
+    }
+  };
+
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
     const top = n === l.floors - 1 && n > 1, smart = top && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5)));
     // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
     const taken = n === 1 && (up > 0 || shed === 'hall'), rooms = () => {
       if (smart) home('penthouse', WALL, R);
-      else if (use === 'offices') split(WALL, R, 9, (a, b, i) => {
-        const id = unit('office'), wide = b - a > 8.6, m = wide ? b - 3.6 : b;
-        const r = room(top ? 'executive' : 'office', a, WALL, m, front, id); intoHall(r, 'unit', id); void i;
-        if (wide) { room('meeting', m + 0.12, WALL, b, front, id); door('inner', m + 0.06, front - 1.1, 'v'); }
-      });
+      else if (use === 'offices') suites(top);
       else if (use === 'lofts' || (top && style === 'oldtown' && rng.chance(0.4))) split(WALL, R, 12, (a, b) => home('loft', a, b));
       else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b));
     };
-    if (taken) skip(rooms); else rooms();
+    // A floor over a shop that is let as offices: the homes that would have been there keep their numbers to themselves.
+    const let_ = !taken && !top && n <= business;
+    if (taken || let_) skip(rooms); else rooms();
+    if (let_) suites(false, false);
     if (taken && up) {
       const [a, b] = shopSpan(l), v0 = shopFrom(l); room('shop', a, v0, b, front, l.id); door('shop', a + 0.62, k.c0 - 0.06, 'u', 1.02, DOOR_H, l.id);
       if (v0 > WALL + 0.1) { room('stock', a, WALL, b, v0 - 0.12, l.id); door('staff', b - 0.9, v0 - 0.06, 'u'); }
@@ -180,8 +197,8 @@ function plan(city: City, l: Lot): Plan {
     if (taken && shed && shedOffice(l)) { const id = besideId(l, 9); intoHall(room('office', shedOffice(l)!, WALL, R, front, unit('office', id)), 'unit', id); }
     // Behind the stairs: small studios in homes, a kitchen for office workers, a plant room anywhere too narrow.
     const studios = () => split(bx, R, 4, (a, b) => { const id = unit('studio'); intoHall(room('studio', a, k.s0, b, k.back, id), 'unit', id); }), narrow = R - bx < 4;
-    if (use !== 'offices' && !narrow && taken && up) skip(studios); // a floor with a business on it is an office floor right through
-    if (use === 'offices' || (taken && up && !narrow)) intoHall(room('breakroom', bx, k.s0, R, k.back));
+    if (use !== 'offices' && !narrow && ((taken && up) || let_)) skip(studios); // a floor with a business on it is an office floor right through
+    if (use === 'offices' || (((taken && up) || let_) && !narrow)) intoHall(room('breakroom', bx, k.s0, R, k.back));
     else if (narrow) intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
     else studios();
   }

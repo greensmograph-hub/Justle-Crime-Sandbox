@@ -1,3 +1,4 @@
+import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
@@ -169,7 +170,7 @@ const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 
 // ---------- what they could go after ----------
 const far = (sim: Sim, a: number, b: number) => { const p = lotPoint(sim.city.lots[lotOf(a)], 0), q = lotPoint(sim.city.lots[lotOf(b)], 0); return Math.sqrt(dist2(p.x, p.z, q.x, q.z)); };
-const freeUnit = (sim: Sim, place: number) => !sim.bizAt(place) && place !== fieldOffice(sim) && !isHideout(sim, place);
+const freeUnit = (sim: Sim, place: number) => !sim.bizAt(place) && place !== fieldOffice(sim) && !isHideout(sim, place) && !tenantOf(sim.city, place);
 const freeShop = (sim: Sim, b: Biz | undefined) => !!b && b.lot < 1000 && b.faction === -1 && b.status === 'free' && b.owner >= 0 && sim.kind(b) !== 'bank' && !crewAt(sim, sim.lot(b).corner) && !wouldBreak(sim, b).length;
 /** Goods worth taking from a warehouse, and what a truckload comes to. */
 const LOADS: Item[] = ['whisky', 'cigars', 'watches', 'hot', 'burners', 'gold', 'carparts', 'topshelf'];
