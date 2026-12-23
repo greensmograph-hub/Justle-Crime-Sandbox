@@ -43,7 +43,7 @@ export const schemesScreen: Screen = {
   page: {
     Empire(g, panel) {
       const { sim } = g, { run, past } = sim.state.x.schemes, all = ideas(sim); if (!run && !all.length && !past.length) return [];
-      const rows: Row[] = run ? [title(g), ...running(g, false)] : [{ h: 'Schemes', tone: 'goal' }, { p: all.length ? 'Long jobs your captains can run for you, one at a time.' : 'Long jobs for captains. You have none right now.' }, ...all.map(id => line(g, id, panel))];
+      const rows: Row[] = run ? [title(g), ...running(g, false)] : [{ h: 'Schemes', tone: 'goal' }, { tip: all.length ? 'Long jobs your captains can run for you, one at a time.' : 'Long jobs for captains. You have none right now.' }, ...all.map(id => line(g, id, panel))];
       return past.length ? [...rows, { h: 'How it went', tone: 'plain' }, ...past.slice(0, 4).map(q => ({ mem: [`Day ${q.day}`, `${SCHEMES[q.id].name}. ${q.text}`] as [string, string] }))] : rows;
     },
   },

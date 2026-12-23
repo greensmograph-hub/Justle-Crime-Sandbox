@@ -6,19 +6,26 @@ import { rich, type Tone } from './tone';
 export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; icon?: Icon; run: () => Result | string | void }
 /** One square of a slot grid. The label shows under the grid when it is pointed at. */
 export interface Slot { icon: Icon; n?: number; label: string; key?: string; on?: boolean; off?: boolean; /** Colour of the bottom edge. */ tone?: Tone; run?: Action['run'] }
-export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
-export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen. */ skin?: 'pc' | 'chart'; /** What the button that shuts the screen says. */ close?: string; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
+/** A small fact set in a box. */
+export interface Chip { text: string; tone?: Tone }
+/** How full something is, with its number beside it. */
+export interface Meter { label: string; n: number; of: number; value: string; tone?: Tone }
+/** A button small enough to sit in a grid: a name, a few facts, and the rest shown when it is pointed at. */
+export interface Tile extends Action { chips?: Chip[]; detail?: string }
+export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | /** An explanation, kept behind the ? of its section. */ { tip: string | HTMLElement } | { chips: Chip[] } | { meters: Meter[] } | { tiles: Tile[] } | /** Picks what the rest of the page shows. */ { seg: Action[] } | /** Two columns of short words. */ { pairs: [string, string][]; keys?: boolean } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
+export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen. */ skin?: 'pc' | 'chart'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
 
 const h = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.append(rich(text)); return e; };
 /** A banner is a chart across the whole width, above the columns. */
 /** Roughly how tall a row draws, for sharing sections between two columns. */
-const tall = (r: Row) => ('h' in r ? 56 : 'p' in r ? 12 + 22 * Math.ceil(r.p.length / 52) : 'mem' in r ? 24 : 'banner' in r ? 0 : 'el' in r ? (r.el instanceof HTMLCanvasElement ? (430 * r.el.height) / r.el.width : 15 * r.el.children.length + 12) : 'slots' in r ? 40 + 68 * Math.ceil(Math.max(r.slots.length, r.room ?? 0) / 6) : 'row' in r ? 54 : r.note ? 58 : 44);
+const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r ? 34 : 'meters' in r ? 27 * r.meters.length : 'tiles' in r ? 60 * Math.ceil(r.tiles.length / 2) : 'seg' in r ? 44 : 'pairs' in r ? 26 * r.pairs.length : 'p' in r ? 12 + 22 * Math.ceil(r.p.length / 52) : 'mem' in r ? 24 : 'banner' in r ? 0 : 'el' in r ? (r.el instanceof HTMLCanvasElement ? (430 * r.el.height) / r.el.width : 15 * r.el.children.length + 12) : 'slots' in r ? 40 + 68 * Math.ceil(Math.max(r.slots.length, r.room ?? 0) / 6) : 'row' in r ? 54 : r.note ? 58 : 44);
 
 /** One reusable screen for every conversation and phone page. It redraws after each action. */
 export class Panel {
   private make: (() => View) | null = null; private msg = ''; private wide = false; private split = '';
   constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}) {}
   private pc = false;
+  /** Sections whose explanation is open. */ private told = new Set<string>();
   get isOpen() { return !!this.make; }
   /** What is open now, for coming back to it. */
   get view() { return this.make; }
@@ -31,6 +38,20 @@ export class Panel {
     text.append(h('b', '', a.label)); if (a.note) text.append(h('small', '', a.note)); b.append(text);
     if (a.on !== undefined) { b.setAttribute('aria-pressed', String(a.on)); b.append(h('i', 'switch')); }
     b.onclick = () => { if (this.pc) this.onClick(); this.act(a.run); }; return b;
+  }
+  private tile(t: Tile) {
+    const b = this.button({ label: t.label, note: t.note, off: t.off, on: undefined, tone: t.tone, icon: t.icon, run: t.run }); b.classList.add('tile');
+    const text = b.querySelector('span')!;
+    if (t.chips?.length) text.append(this.chips(t.chips, 'span'));
+    // A button that is off cannot be pointed at everywhere, so the wrapper carries the detail.
+    const wrap = h('div', 'tilebox'); wrap.append(b);
+    if (t.detail) { wrap.append(h('div', 'detail', t.detail)); b.setAttribute('aria-description', t.detail); }
+    return wrap;
+  }
+  private chips(list: Chip[], tag: 'div' | 'span' = 'div') { const d = h(tag, 'chips'); d.append(...list.map(c => h('em', c.tone ?? '', c.text))); return d; }
+  private meter(m: Meter) {
+    const d = h('div', `gauge ${m.tone ?? 'you'}`), track = h('span', 'track'), fill = h('i'); fill.style.width = `${m.of > 0 ? Math.max(0, Math.min(100, (m.n / m.of) * 100)) : 0}%`; track.append(fill);
+    d.append(h('span', 'name', m.label), track, h('span', 'value', m.value)); return d;
   }
   private grid(slots: Slot[], room = 0) {
     const box = h('div', 'slots'), says = h('p', 'says', slots.length ? 'Point at a square to see what it is.' : 'Nothing here.'), out = document.createDocumentFragment();
@@ -60,9 +81,10 @@ export class Panel {
       this.wide = !!v.tabs || banners.length > 0 || !!v.skin || (parts.length > 2 && all > 520);
       // Two columns, read down the left and then the right, cut where the taller one is shortest. Kept while the screen is open so nothing jumps.
       let best = Infinity, sum = 0; this.split = '';
-      if (this.wide && !v.skin) for (let i = 1; i < parts.length; i++) { sum += size[i - 1]; const t = Math.max(sum, all - sum), first = parts[i][0]; if (t < best && 'h' in first) { best = t; this.split = first.h; } }
+      if (this.wide && !v.skin && !v.single) for (let i = 1; i < parts.length; i++) { sum += size[i - 1]; const t = Math.max(sum, all - sum), first = parts[i][0]; if (t < best && 'h' in first) { best = t; this.split = first.h; } }
     }
     body.append(...banners.map(b => { const d = h('section', 'banner'); d.append(b); return d; }));
+    if (v.single) this.split = '';
     let col = h('div', 'col'); body.append(col);
     parts.forEach((rows, i) => {
       const first = rows[0];
@@ -70,10 +92,21 @@ export class Panel {
       const box = h('section'); col.append(box);
       for (const r of rows) {
         if ('h' in r) { if (r.h) { const t = h('h3', r.tone, r.h); if (r.n !== undefined) t.append(h('span', '', String(r.n))); box.append(t); } }
-        else if ('p' in r) box.append(h('p', '', r.p)); else if ('el' in r) box.append(r.el); else if ('slots' in r) box.append(this.grid(r.slots, r.room));
+        else if ('p' in r) box.append(h('p', '', r.p)); else if ('tip' in r) continue;
+        else if ('chips' in r) box.append(this.chips(r.chips)); else if ('meters' in r) box.append(...r.meters.map(m => this.meter(m)));
+        else if ('tiles' in r) { const d = h('div', 'tiles'); d.append(...r.tiles.map(t => this.tile(t))); box.append(d); }
+        else if ('seg' in r) { const d = h('div', 'seg'); d.append(...r.seg.map(a => { const b = h('button', a.tone ?? '', a.label); b.setAttribute('aria-pressed', String(!!a.on)); b.onclick = () => this.act(a.run); return b; })); box.append(d); }
+        else if ('pairs' in r) { const d = h('div', r.keys ? 'pairs keys' : 'pairs'); for (const [a, b] of r.pairs) d.append(h(r.keys ? 'kbd' : 'b', '', a), h('span', '', b)); box.append(d); }
+        else if ('el' in r) box.append(r.el); else if ('slots' in r) box.append(this.grid(r.slots, r.room));
         else if ('banner' in r) continue; else if ('mem' in r) { const d = h('div', 'mem'); d.append(h('b', '', r.mem[0]), h('span', '', r.mem[1])); box.append(d); }
         else if ('row' in r) { const d = h('div', 'row'); d.append(...r.row.map(a => this.button(a))); box.append(d); } else box.append(this.button(r));
       }
+      const tips = rows.flatMap(r => ('tip' in r ? [r.tip] : [])); if (!tips.length) return;
+      const key = `${v.tabs?.find(t => t.on)?.name ?? v.title} ${'h' in first ? first.h : ''}`, open = this.told.has(key), q = h('button', 'ask', '?');
+      q.setAttribute('aria-expanded', String(open)); q.setAttribute('aria-label', 'What is this?'); q.title = 'What is this?';
+      q.onclick = () => { if (open) this.told.delete(key); else this.told.add(key); this.draw(); };
+      const head = box.querySelector('h3'); if (head) head.append(q); else box.prepend(q);
+      if (open) box.append(...tips.map(t => { if (typeof t !== 'string') return t; return h('p', 'tip', t); }));
     });
     const screen: HTMLElement[] = [head];
     if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { if (this.pc) this.onClick(); this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }

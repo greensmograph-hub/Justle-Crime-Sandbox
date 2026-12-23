@@ -58,13 +58,16 @@ export const smugglingScreen: Screen = {
     name: 'Smuggling', tone: 'goal',
     rows(g) {
       const { sim } = g, day = sim.state.day, now = seasonOf(day), rows: Row[] = [];
-      rows.push({ h: SEASON_NAMES[now.season].name, tone: 'goal', n: `${now.left} ${now.left === 1 ? 'day' : 'days'} left` }, { p: `${SEASON_NAMES[now.season].rail}.` }, { p: `Next at the station: ${SEASON_NAMES[now.next].name.toLowerCase()}. The docks trade all year.` });
+      rows.push({ h: SEASON_NAMES[now.season].name, tone: 'goal', n: `${now.left} ${now.left === 1 ? 'day' : 'days'} left` }, { chips: [{ text: `Next: ${SEASON_NAMES[now.next].name.toLowerCase()}` }] }, { tip: `${SEASON_NAMES[now.season].rail}. The docks trade all year.` });
       for (const via of VIAS) {
         const x = sim.state.x.smuggling, p = contact(sim, via), h = coming(sim, via), who = holder(sim, via), open = x.open[via];
         rows.push({ h: via === 'rail' ? 'The station' : 'The docks', tone: open ? 'cash' : 'plain', n: open ? 'open' : 'closed' });
-        if (!open) rows.push({ p: `${sim.name(p)}, ${VIA[via].title.toLowerCase()}, can let you in.` }, ...stepRows(g, via), ...(p.rel < sim.trustFor('deal', p) ? [{ p: `Who can vouch for you: ${p.links.filter(l => l.good).slice(0, 4).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)} (${sim.lotName(q.lot)})`; }).join(', ')}.` }] : []));
-        else rows.push({ p: h ? `${status(g, h)}.` : 'Nothing on the way.' }, { p: `Chance that police take an interest: ${Math.round(risk(sim, via) * 100)}%. Low heat and a paid officer bring it down.` }, ...(via === 'sea' ? [{ p: `Boats bring ${lower(cargo(day))} today and ${lower(cargo(day + 1))} tomorrow.` }] : []));
-        rows.push({ p: who === 0 ? `On your turf: ${Math.round((1 - S.mine) * 100)}% better prices${via === 'rail' ? ', and room for one more in your crew' : ''}.` : who > 0 ? `${sim.factionName(who as 1 | 2)} turf: they take ${Math.round((S.theirs - 1) * 100)}% on top.` : `Nobody's turf. Hold this corner for better prices${via === 'rail' ? ' and one more in your crew' : ''}.` }, find(g, via));
+        rows.push({ chips: [{ text: `${VIA[via].title}: ${sim.name(p)}` }, who === 0 ? { text: 'Your turf', tone: 'cash' } : who > 0 ? { text: `${sim.factionName(who as 1 | 2)} +${Math.round((S.theirs - 1) * 100)}%`, tone: 'bad' } : { text: "Nobody's turf" }, ...(open && via === 'sea' ? [{ text: `Today: ${lower(cargo(day))}` }, { text: `Tomorrow: ${lower(cargo(day + 1))}` }] : [])] });
+        if (!open) {
+          rows.push(...steps(sim, via).map((q, i): Row => ({ mem: [q.done ? '✓' : `${i + 1}`, q.text] })));
+          if (p.rel < sim.trustFor('deal', p)) rows.push({ tip: `Who can vouch for you: ${p.links.filter(l => l.good).slice(0, 4).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)} (${sim.lotName(q.lot)})`; }).join(', ')}.` });
+        } else { const chance = Math.round(risk(sim, via) * 100); rows.push({ p: h ? `${status(g, h)}.` : 'Nothing on the way.' }, { meters: [{ label: 'Police risk', n: chance, of: 100, value: `${chance}%`, tone: chance >= 30 ? 'bad' : 'goal' }] }, { tip: 'Low heat and a paid officer bring the police risk down.' }); }
+        rows.push({ tip: who === 0 ? `On your turf: ${Math.round((1 - S.mine) * 100)}% better prices${via === 'rail' ? ', and room for one more in your crew' : ''}.` : who > 0 ? `A rival holds this corner and takes ${Math.round((S.theirs - 1) * 100)}% on top.` : `Hold this corner for better prices${via === 'rail' ? ' and one more in your crew' : ''}.` }, find(g, via));
       }
       return rows;
     },

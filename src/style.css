@@ -398,3 +398,36 @@ body:has(#panel:not([hidden])) #tourcard, body:has(#menu:not([hidden])) #tourcar
 .bigmap .sideline b { margin-left: auto; color: var(--ink); }
 .bigmap .keyline { flex-wrap: wrap; margin-top: 6px; }
 .bigmap details { margin-top: 10px; } .bigmap summary { cursor: pointer; margin-bottom: 6px; }
+
+/* Less to read: facts in boxes, bars with their numbers, and explanations kept behind a ?. */
+#panel h3 .ask, #panel section > .ask { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; font-size: 20px; line-height: 1; color: var(--ink-2); }
+#panel h3 .ask { margin-left: auto; }
+#panel h3 span + .ask { margin-left: 0; }
+#panel h3 > :nth-child(1):not(.ask) { margin-left: auto; }
+#panel section > .ask { display: block; margin-left: auto; }
+#panel .ask[aria-expanded=true] { background: #dedede; color: var(--on-ink); }
+#panel p.tip { white-space: pre-line; margin-top: 7px; padding: 6px 9px; border-left: 2px solid var(--line); background: var(--fill); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
+.chips em { font-style: normal; padding: 1px 7px 3px; border: 1px solid var(--line); line-height: 1; color: var(--ink-2); }
+.chips em[class]:not([class=""]) { border-color: var(--tone); color: var(--tone); }
+span.chips { margin: 4px 0 0; }
+#panel .gauge { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gauge .name { color: var(--ink-2); line-height: 1; }
+.gauge .value { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.gauge .track { display: flex; height: 10px; background: rgb(255 255 255 / .14); }
+.gauge .track i { background: var(--tone); border-radius: 0 3px 3px 0; }
+#panel .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; margin-bottom: 4px; }
+#panel .tilebox { position: relative; display: grid; }
+#panel .tile { margin: 0; align-items: flex-start; }
+#panel .tilebox .detail { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 3; padding: 7px 10px 9px; background: #161616; border: 1px solid var(--ink-2); color: var(--ink); line-height: 1.05; pointer-events: none; }
+#panel .tilebox:hover .detail, #panel .tilebox:focus-within .detail { display: block; }
+#panel .seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+#panel .seg button { flex: 1; padding: 6px 8px 7px; border: 1px solid var(--line); background: none; box-shadow: inset 0 -3px var(--tone, transparent); }
+#panel .seg button[aria-pressed=true] { background: #dedede; color: var(--on-ink); }
+#panel .pairs { display: grid; grid-template-columns: minmax(110px, 26%) 1fr; gap: 5px 12px; align-items: baseline; margin-bottom: 7px; color: var(--ink-2); }
+#panel .pairs b { color: var(--ink); line-height: 1.05; }
+#panel .pairs.keys { grid-template-columns: repeat(2, auto 1fr); }
+#panel .pairs.keys kbd { justify-self: start; margin: 0; }
+/* One line under each button on the phone, the rest when it is pointed at. */
+#panel:has(nav) .act:not(.tile) small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+#panel:has(nav) .act:is(:hover, :focus-visible) small { -webkit-line-clamp: unset; }

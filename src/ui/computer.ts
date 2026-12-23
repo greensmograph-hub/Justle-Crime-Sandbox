@@ -19,28 +19,31 @@ export function warningRows(sim: Sim): Row[] {
 }
 const count = (sim: Sim, k: Machine) => sim.state.furn.filter(f => f.kind === k).length;
 
-export function coinRows(sim: Sim): Row[] {
+/** `brief` is the phone's version: the same numbers as chips, without the sentences. */
+export function coinRows(sim: Sim, brief = false): Row[] {
   const s = sim.state, o = s.online, rigs = count(sim, 'rig'), change = Math.round((o.coinPrice / o.coinWas - 1) * 100);
-  const rows: Row[] = [{ h: 'Coin', tone: 'bank' }, { p: `1 coin is ${money(o.coinPrice)}, ${change < 0 ? 'down' : 'up'} ${Math.abs(change)}% since yesterday. You hold ${o.coins.toFixed(2)}. ${rigs ? `${rigs} ${rigs === 1 ? 'rig' : 'rigs'} mining.` : 'Order a mining rig to start.'}` },
+  const rows: Row[] = [{ h: 'Coin', tone: 'bank' }, brief ? { chips: [{ text: `1 coin ${money(o.coinPrice)}` }, { text: `${change < 0 ? '▼' : '▲'} ${Math.abs(change)}%`, tone: change < 0 ? 'bad' : 'cash' }, { text: `You hold ${o.coins.toFixed(2)}` }, { text: rigs ? `${rigs} mining` : 'Needs a mining rig' }] }
+    : { p: `1 coin is ${money(o.coinPrice)}, ${change < 0 ? 'down' : 'up'} ${Math.abs(change)}% since yesterday. You hold ${o.coins.toFixed(2)}. ${rigs ? `${rigs} ${rigs === 1 ? 'rig' : 'rigs'} mining.` : 'Order a mining rig to start.'}` },
     { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Sell all' : `Sell ${n}`, note: money(Math.min(n, o.coins) * o.coinPrice * (1 - ONLINE.exchangeFee)), off: o.coins < 0.01, run: () => sellCoins(sim, n) })) }];
   if (hasKiosk(sim)) rows.push({ label: `Turn ${money(ONLINE.kioskCap - o.bought)} of cash into coin`, note: `Your mine's kiosk keeps ${ONLINE.kioskFee * 100}%`, off: s.dirty < 1 || o.bought >= ONLINE.kioskCap, run: () => buyCoins(sim, ONLINE.kioskCap) });
   return rows;
 }
 
-export function clickRows(g: Game): Row[] {
+export function clickRows(g: Game, brief = false): Row[] {
   const { sim } = g, s = sim.state, o = s.online, walls = count(sim, 'phonewall'), here = g.corner().district, place = g.city.districts[here].name;
-  return [{ h: 'Clicks', tone: 'net' }, { p: `${o.clicks} clicks${o.clicks >= ONLINE.clickCap ? ', so your phone walls are paused until you spend some' : ''}. Ad networks pay ${Math.round(o.clickRate * 100)}% of full rate today. ${walls ? `${walls} phone ${walls === 1 ? 'wall' : 'walls'}.` : 'Order a phone wall to start.'}` },
+  return [{ h: 'Clicks', tone: 'net' }, brief ? { chips: [{ text: `${o.clicks} clicks` }, { text: `Ads pay ${Math.round(o.clickRate * 100)}%` }, { text: walls ? `${walls} phone ${walls === 1 ? 'wall' : 'walls'}` : 'Needs a phone wall' }, ...(o.clicks >= ONLINE.clickCap ? [{ text: 'Full: walls paused', tone: 'bad' as const }] : [])] }
+    : { p: `${o.clicks} clicks${o.clicks >= ONLINE.clickCap ? ', so your phone walls are paused until you spend some' : ''}. Ad networks pay ${Math.round(o.clickRate * 100)}% of full rate today. ${walls ? `${walls} phone ${walls === 1 ? 'wall' : 'walls'}.` : 'Order a phone wall to start.'}` },
     { row: [50, 1e9].map(n => ({ label: n > 1e6 ? 'Sell all to ad networks' : `Sell ${n}`, note: money(clickQuote(sim, Math.min(n, o.clicks)).pay), off: o.clicks < 1, run: () => sellClicks(sim, n) })) },
     { label: `Bury the news in ${place}`, note: `${ONLINE.buryCost} clicks · heat -${ONLINE.buryHeat}`, off: o.clicks < ONLINE.buryCost || s.heat[here] < 1, run: () => buryNews(sim, here) },
     ...sim.owned().filter(b => sim.kind(b) !== 'home').map(b => { const on = (o.hype[b.lot] ?? 0) > sim.now(); return { label: `Hype ${sim.lotName(b.lot)}`, note: on ? 'Talk of the town' : `${ONLINE.hypeCost} clicks · busier for ${ONLINE.hypeDays} days`, off: on || o.clicks < ONLINE.hypeCost, run: () => hypeShop(sim, b) }; })];
 }
 
-export function gigRows(sim: Sim): Row[] {
+export function gigRows(sim: Sim, brief = false): Row[] {
   const o = sim.state.online, nodes = count(sim, 'node'), taken = o.gigs.filter(g => g.taken), open = o.gigs.filter(g => !g.taken);
-  const rows: Row[] = [{ h: 'Render contracts', tone: 'you' }, { p: nodes ? `${nodes} ${nodes === 1 ? 'node' : 'nodes'}, about ${Math.round(renderPower(sim))} frames a day. Contracts run one at a time.` : 'Order a render node to start.' },
+  const rows: Row[] = [{ h: 'Render contracts', tone: 'you' }, brief ? { chips: [{ text: nodes ? `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${Math.round(renderPower(sim))} frames a day` : 'Needs a render node' }] } : { p: nodes ? `${nodes} ${nodes === 1 ? 'node' : 'nodes'}, about ${Math.round(renderPower(sim))} frames a day. Contracts run one at a time.` : 'Order a render node to start.' },
     ...taken.map(g => ({ p: `${g.client}: ${Math.floor(g.frames - g.left)} of ${g.frames} frames, ${Math.max(0, Math.ceil(g.due - sim.now()))}h left, pays ${money(g.pay)}` })),
     ...open.map(g => ({ label: `${g.frames} frames for ${g.client}`, note: `${money(g.pay)} to the bank · ${g.days} days`, off: !nodes || taken.length >= ONLINE.maxGigs, run: () => takeGig(sim, g.id) }))];
-  if (!open.length) rows.push({ p: 'New contracts come in every morning.' });
+  if (!open.length) rows.push(brief ? { chips: [{ text: 'New ones each morning' }] } : { p: 'New contracts come in every morning.' });
   return rows;
 }
 
