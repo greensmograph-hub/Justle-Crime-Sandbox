@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0) and needs (0.38.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0) and sit-downs as a trade (0.39.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the gang jobs (3 to 5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -39,11 +39,9 @@ See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`.
 
 See "Needs for everybody" in the README. There is no hunger meter, because the player has none. The constraints under job 1 were kept.
 
-### 3. A sit-down is a trade
+### 3. A sit-down is a trade (done in 0.39.0)
 
-The owner, after testing a sit-down: "Just paying cash to another boss doesn't seem realistic enough. There should be an even exchange or demands from the boss and the player can make there demand and offer with an equal exchange of value between the two sides or one sided, depending on the relationship between the two sides."
-
-Today a deal is one price in cash, sometimes paid to the player. See `terms` and `agree` in `src/sim/rivals.ts`, the table screen in `src/ui/rivals.ts`, and `src/game/sitdown.ts`.
+See "What is traded at one" under rival gangs in the README, and `src/sim/barter.ts`.
 
 ### 4. Gangs are hard to get close to
 

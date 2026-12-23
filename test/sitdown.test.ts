@@ -105,3 +105,13 @@ describe('when it comes to blows', () => {
     g.player.x += 200; tick(g); expect(g.crowd.list.some(a => a.kept === 'bolt')).toBe(false); expect(g.traffic.cars).not.toContain(driving);
   }, 60000);
 });
+
+describe('when they have walked out on the talk', () => {
+  it('a boss attacked on the way out still gets to the car', () => {
+    const g = street(7920), s = g.sim, m = venues(s).find(q => q.venue === 'park')!; turnUp(g, m);
+    const boss = g.crowd.list.find(a => a.role === 'boss')!, step = () => { sitdownPlay.step!(g, 1 / 30); pass(g); };
+    s.state.health = 1e6; s.state.x.rivals.talk = null; g.crowd.hurt(boss, boss.hp * (1 - ESCAPE.hurt) + 1, true);
+    for (let i = 0; i < 30 * ESCAPE.most && g.crowd.list.includes(boss); i++) step();
+    expect(g.crowd.list).not.toContain(boss); expect(g.traffic.cars.some(c => c.mode === 'route')).toBe(true);
+  }, 60000);
+});
