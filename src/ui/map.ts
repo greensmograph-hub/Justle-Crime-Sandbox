@@ -210,7 +210,7 @@ export class CityMap {
     for (const c of show('rivals') ? sim.state.x.rivals.crews.filter(q => knownCrew(sim, q.corner)) : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
     for (const o of show('rivals') ? sim.state.x.rivals.outfits : []) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
     for (const j of show('jobs') ? sim.state.jobs : []) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
-    for (const lot of show('jobs') ? errands(sim) : []) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }
+    for (const p of show('jobs') ? errands(sim) : []) { dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
     for (const q of sim.state.pins ?? []) dot(q.x, q.z, 'pin', 6);
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);

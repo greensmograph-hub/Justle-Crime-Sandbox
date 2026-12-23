@@ -16,6 +16,7 @@ import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, s
 import { VIAS } from '../src/world/landings';
 import { CREW, POST_KEYS, SKILL_KEYS, bail, bailCost, callDoctor, doctorCost, isHurt, inJail, memberOf, missing as lacks, promote, teach, type Skill } from '../src/sim/crew';
 import { capacity, clubLots, clubPrice, emptyTill, expand, hallAt, menu, missing } from '../src/sim/clubs';
+import { collect } from '../src/sim/stash';
 import { claimBig, bigFrom, dropOff, giveBig, guardEnd, handCar, offerFrom, rewardsOf, takeBig, type Big } from '../src/sim/missions';
 import { accept, join, mingle, partyOn, thankHost } from '../src/sim/parties';
 import { HOTEL, hotelPrice, orderSize, signHotel, supply, tastesOf } from '../src/sim/hotels';
@@ -664,7 +665,8 @@ export class Player {
     for (const j of m.jobs) {
       const lot = giver(j).lot;
       if (j.ready) { add('bigger jobs', lot, 500, ACT, () => { const r = rewardsOf(s, j); this.did(claimBig(s, j, r.find(x => x.kind === 'skill') ?? r.find(x => x.kind === 'cash') ?? r[0])); }); continue; }
-      if (j.kind === 'run') add('bigger jobs', j.stops[0], 250, ACT, () => { this.risky(j.stops[0], dropOff(s, j, j.stops[0])); });
+      if (j.pick && !j.pick.taken) add('bigger jobs', j.pick.lot, 260, ACT * 2, () => { this.did(collect(s, j)); });
+      else if (j.kind === 'run' || j.kind === 'fetch') add('bigger jobs', j.stops[0], 250, ACT, () => { this.risky(j.stops[0], dropOff(s, j, j.stops[0])); });
       if (j.kind === 'stock' && this.onMe(j.item) >= 1) add('bigger jobs', lot, Math.min(this.onMe(j.item), j.n - j.got) * ITEMS[j.item].price * 1.4, ACT * 3, () => { for (let i = 0; i < 6 && !j.ready; i++) { if (s.carrying(j.item) < 1 && !this.fetch(j.item)) break; if (!this.did(giveBig(s, j))) break; } this.freeHands(); });
       if (j.kind === 'money' && st.dirty > j.n + 200) add('bigger jobs', lot, 300, ACT, () => { this.did(giveBig(s, j)); });
       if (j.kind === 'guard' && now > j.due - 1) add('bigger jobs', lot, 600, 1, () => { this.pass(Math.max(0, j.due - s.now()) + 1); if (!m.jobs.includes(j) || j.ready) return; const won = this.rng.chance(FIGHT); guardEnd(s, j, won); if (!won) { s.downed(); this.at = s.city.home; } });
