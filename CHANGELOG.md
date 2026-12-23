@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.34.1
+
+- Reduced flickering on road markings, shop floors, signs, car textures, and building details, and steadied moving shadows.
+
 ## 0.34.0
 
 - Each place on the Empire page shows what it makes and sells a day: a pair of bars for each good, how much is on the racks, and which machines have stopped with three batches waiting.

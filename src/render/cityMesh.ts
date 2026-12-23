@@ -20,7 +20,7 @@ import { billboard, landmark, quay } from './landmarks';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { Decals, heap } from './decals';
 import { HAZE, lampMap } from './light';
-import { glowMaterial, uniforms } from './psx';
+import { glowMaterial, uniforms, worldMaterial } from './psx';
 import { sky } from './sky';
 import { disc } from './models';
 import { dressFront, roofGear } from './rooftops';
@@ -37,12 +37,21 @@ const add = (a: readonly number[], b: readonly number[], k = 1): [number, number
 
 /** How close a block has to be, in metres, for its small things to be drawn in full. */
 const NEAR = 40;
-/** Remembers where a mesh stands and from how far away it should be seen. */
-const show = (m: THREE.Mesh, at: Strip, range: [number, number] = [0, Infinity]) => { m.userData.seen = { at, range }; };
+/** Remembers where a mesh stands so off-screen/fogged blocks can be hidden. */
+const show = (m: THREE.Mesh, at: Strip) => { m.userData.seen = at; };
+type LodPair = { at: Strip; full?: THREE.Mesh; lite?: THREE.Mesh; near: boolean };
 /** Hides the blocks that are lost in the fog, and picks how finely the rest are drawn. */
 export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: number) {
   (city.userData.decals as Decals | undefined)?.update(eye);
-  for (const m of city.children) if (m.userData.seen) { const { at, range } = m.userData.seen as { at: Strip; range: [number, number] }, d = Math.hypot(Math.max(at.x0 - eye.x, 0, eye.x - at.x1), Math.max(at.z0 - eye.z, 0, eye.z - at.z1)); m.visible = d < far && d >= range[0] && d < range[1]; }
+  const distTo = (at: Strip) => Math.hypot(Math.max(at.x0 - eye.x, 0, eye.x - at.x1), Math.max(at.z0 - eye.z, 0, eye.z - at.z1));
+  for (const m of city.children) if (m.userData.seen) m.visible = distTo(m.userData.seen as Strip) < far;
+  for (const lod of (city.userData.lods as LodPair[] | undefined) ?? []) {
+    const d = distTo(lod.at);
+    if (d >= far) { if (lod.full) lod.full.visible = false; if (lod.lite) lod.lite.visible = false; continue; }
+    lod.near = lod.near ? d < NEAR + 1.5 : d < NEAR - 1.5;
+    if (lod.full) lod.full.visible = lod.near;
+    if (lod.lite) lod.lite.visible = !lod.near;
+  }
 }
 
 /** Paint tints that let the shader cut a surface away over the building the player is in: the ground beneath it, and the roof over its stairs. */
@@ -59,7 +68,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
 
   // Ground, water and sea wall.
-  const ground = new CityBuilder();
+  const ground = new CityBuilder(), markings = new MeshBuilder();
   const step = 24, shaped = city.water.length + city.high.length > 0;
   const road: Paint = { tex: 'asphalt', color: 0xc4c4c8, tint: GROUND_CUT };
   if (!shaped) for (let x = X0; x < X1; x += step) for (let z = Z0; z < Z1; z += step) {
@@ -87,7 +96,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   for (const p of piers) for (const s of [shore(p.a - 0.3, Q, p.a, Q + p.out), shore(p.b, Q, p.b + 0.3, Q + p.out), shore(p.a - 0.3, Q + p.out, p.b + 0.3, Q + p.out + 0.3)]) { ground.box(s.x0, -0.4, s.z0, s.x1, 0.4, s.z1, { tex: 'wood', scale: 2, color: 0xa09080 }); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); }
   for (const v of city.avenues) {
     const A = city.corners[v.a], B = city.corners[v.b], len = Math.hypot(B.x - A.x, B.z - A.z), dx = (B.x - A.x) / len, dz = (B.z - A.z) / len;
-    for (let t = 11; t < len - 11; t += 7) ground.quad([A.x + dx * t - dz * 0.08, 0.02, A.z + dz * t + dx * 0.08], [dx * 3, 0, dz * 3], [dz * 0.16, 0, -dx * 0.16], 1, 1, { tex: 'line' });
+    for (let t = 11; t < len - 11; t += 7) markings.quad([A.x + dx * t - dz * 0.08, 0.02, A.z + dz * t + dx * 0.08], [dx * 3, 0, dz * 3], [dz * 0.16, 0, -dx * 0.16], 1, 1, { tex: 'line' });
   }
   railEnds(ground, city.rail, axisEnds(city));
   for (const [a, b] of city.edges) {
@@ -95,30 +104,40 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (!v && A.j !== B.j) continue;
     for (let t = 9; t < len - 9; t += 7) {
       const x = v ? A.x - 0.08 : A.x + t, z = v ? A.z + t : A.z - 0.08, w = v ? 0.16 : 3, d = v ? 3 : 0.16;
-      ground.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line' });
+      markings.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line' });
     }
     for (const t of [6.2, len - 7.6]) for (let k = -4; k <= 4; k += 1.3) {
       const x = v ? A.x + k - 0.3 : A.x + t, z = v ? A.z + t : A.z + k - 0.3, w = v ? 0.6 : 1.5, d = v ? 1.5 : 0.6;
-      ground.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line', color: 0xd0d8e8 });
+      markings.quad([x, 0.02, z + d], [w, 0, 0], [0, 0, -d], 1, 1, { tex: 'line', color: 0xd0d8e8 });
     }
   }
   /** Paving is kept clean downtown and has been left to darken elsewhere. */
   const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
   const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
+  if (markings.triangles) {
+    const markMat = material instanceof THREE.ShaderMaterial ? worldMaterial() : material.clone(); markMat.polygonOffset = true; markMat.polygonOffsetFactor = -1; markMat.polygonOffsetUnits = -2;
+    const markMesh = new THREE.Mesh(markings.build(), markMat); markMesh.matrixAutoUpdate = false; markMesh.frustumCulled = false; group.add(markMesh);
+  }
 
   /** Is there open space beside this building, rather than a neighbour? */
   const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
-  const { marks, heaps } = litter(city);
+  const { marks, heaps } = litter(city), lods: LodPair[] = [];
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   // One mesh per block, so off-screen blocks cost nothing.
   for (const b of city.blocks) {
     const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
+    const slabMark = m.mark, hasSlab = !!b.cut || b.kind === 'built' || b.kind === 'dock';
     if (b.kind === 'hill') terrain.hill(m, city, b);
     else if (b.kind === 'water') { /* drawn with the ground */ }
     else if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
     else if (b.kind === 'built' || b.kind === 'dock') m.box(b.x0, 0, b.z0, b.x1, CURB, b.z1, slab);
+    if (hasSlab) for (const l of city.lots) if (l.block === b.id && !l.mark && streetShop(l)) {
+      const f = lotFrame(l), [a, b0] = shopSpan(l), D = shopDepth(l);
+      const [x0, z0] = f.at(a, 0), [x1, z1] = f.at(b0, D);
+      m.carve(slabMark, Math.min(x0, x1), -0.05, Math.min(z0, z1), Math.max(x0, x1), CURB + 0.05, Math.max(z0, z1));
+    }
     if (b.kind === 'dock') quay(m, city, b);
     else if (b.kind === 'park' || b.kind === 'lot') {
       // Pavement goes around the middle, not under it: vertex snapping makes stacked flat surfaces flicker.
@@ -134,16 +153,17 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
     const main = mesh(m); show(main, b); main.userData.shade = true;
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
-    const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id);
+    const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
       for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, TINTS[kind]), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
-      if (d.triangles) { const small = mesh(d); show(small, b, lite ? [NEAR, Infinity] : [0, NEAR]); small.userData.shade = lite; } // the plain version is enough to cast a shadow
+      if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; } // the plain version is enough to cast a shadow
     }
+    if (lod.full || lod.lite) lods.push(lod);
   }
 
-  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), directories(city), glows(city, glass), train(city, material));
+  const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), directories(city), glows(city, glass), train(city, material));
   return group;
 }
 
@@ -188,7 +208,7 @@ function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Collide
     // The railway police's lockers stand against the railing.
     const a = q + LOCKERS.q, p1 = PLATFORM_OUT - 0.15, p0 = p1 - LOCKERS.deep, w = LOCKERS.long / 5, T = Y + LOCKERS.tall; wall(p0, a, p1, a + LOCKERS.long, Y, T);
     b(p0, Y, a, p1, T, a + LOCKERS.long, { tex: 'steel', color: 0x3a5068, scale: 2 }); b(p0 - 0.02, T - 0.28, a + 0.1, p0, T - 0.08, a + LOCKERS.long - 0.1, flatPaint(0xe8e4d8, 0.8));
-    for (let i = 0; i < 5; i++) { b(p0 - 0.025, Y + 0.1, a + i * w + 0.04, p0, T - 0.34, a + (i + 1) * w - 0.04, { tex: 'steel', color: 0x4c6680, scale: 2 }); b(p0 - 0.05, Y + 0.9, a + i * w + 0.1, p0 - 0.02, Y + 1.1, a + i * w + 0.15, flatPaint(0xd0d4d8)); for (const h of [1.3, 1.38, 1.46]) b(p0 - 0.03, Y + h, a + i * w + 0.2, p0 - 0.024, Y + h + 0.03, a + (i + 1) * w - 0.2, flatPaint(0x1c2630)); }
+    for (let i = 0; i < 5; i++) { b(p0 - 0.025, Y + 0.1, a + i * w + 0.04, p0, T - 0.34, a + (i + 1) * w - 0.04, { tex: 'steel', color: 0x4c6680, scale: 2 }); b(p0 - 0.05, Y + 0.9, a + i * w + 0.1, p0 - 0.02, Y + 1.1, a + i * w + 0.15, flatPaint(0xd0d4d8)); for (const h of [1.3, 1.38, 1.46]) b(p0 - 0.035, Y + h, a + i * w + 0.2, p0 - 0.025, Y + h + 0.03, a + (i + 1) * w - 0.2, flatPaint(0x1c2630)); }
   }
   // Stairs down to the pavement, shut behind a gate.
   const st = stationStairs(r), [p0, p1, a, z] = r.axis === 'z' ? [st.x0 - r.at, st.x1 - r.at, st.z0, st.z1] : [st.z0 - r.at, st.z1 - r.at, st.x0, st.x1], N = 9;
@@ -208,10 +228,10 @@ function train(city: City, material: THREE.Material): THREE.Mesh {
     const z = -L / 2 + i * TRAIN_LEN, D = TRAIN_LEN - 0.5, dark = flatPaint(0x202224), a = new Shape(m, 0, 0, z, 1, 0, 0, 1, 0, false, false), lit = flatPaint(0xffe6a8, 0.95), rim = flatPaint(0x9a9ea2);
     a.box(-1.35, 0.7, 0, 1.35, 2.95, D, body); for (const s of [-1, 1]) { // the roof curves in from both sides
       const P = [[1.35, 2.95], [1.22, 3.25], [0.85, 3.46], [0, 3.55]]; for (let k = 1; k < 4; k++) { const [p, q] = P[k - 1], [r, t] = P[k], A = [[s * p, q, s > 0 ? D : 0], [s * p, q, s > 0 ? 0 : D], [s * r, t, s > 0 ? 0 : D], [s * r, t, s > 0 ? D : 0]]; a.quad(A[0], A[1], A[2], A[3], rim); }
-      const f = s > 0 ? a.at(1.35, 0, D, Math.PI / 2) : a.at(-1.35, 0, 0, -Math.PI / 2); f.box(0.02, 1.32, 0, D - 0.02, 1.5, 0.02, flatPaint(0xb83a2a)); for (const u of [2.6, 6.45, 10.3]) { f.face(u - 0.7, 0.85, u + 0.7, 2.75, 0.025, rim); for (const e of [-0.64, 0.03]) { f.face(u + e, 0.88, u + e + 0.61, 2.7, 0.04, body); f.face(u + e + 0.1, 1.65, u + e + 0.51, 2.5, 0.05, lit); } }
-      for (const [u, w] of [[0.35, 1.3], [3.55, 1.95], [7.4, 1.95], [11.25, 1.3]]) { f.face(u, 1.65, u + w, 2.55, 0.02, dark); f.face(u + 0.07, 1.72, u + w - 0.07, 2.48, 0.03, lit); }
+      const f = s > 0 ? a.at(1.35, 0, D, Math.PI / 2) : a.at(-1.35, 0, 0, -Math.PI / 2); f.box(0.02, 1.32, 0, D - 0.02, 1.5, 0.02, flatPaint(0xb83a2a)); for (const u of [2.6, 6.45, 10.3]) { f.face(u - 0.7, 0.85, u + 0.7, 2.75, 0.025, rim); for (const e of [-0.64, 0.03]) { f.face(u + e, 0.88, u + e + 0.61, 2.7, 0.04, body); f.face(u + e + 0.1, 1.65, u + e + 0.51, 2.5, 0.055, lit); } }
+      for (const [u, w] of [[0.35, 1.3], [3.55, 1.95], [7.4, 1.95], [11.25, 1.3]]) { f.face(u, 1.65, u + w, 2.55, 0.025, dark); f.face(u + 0.07, 1.72, u + w - 0.07, 2.48, 0.04, lit); }
     }
-    for (const e of [a.at(0, 0, D), a.at(0, 0, 0, Math.PI)]) { e.quad([-1.35, 2.95, 0], [1.35, 2.95, 0], [0.85, 3.46, 0], [-0.85, 3.46, 0], rim); e.quad([-0.85, 3.46, 0], [0.85, 3.46, 0], [0, 3.55, 0], [0, 3.55, 0], rim); e.face(-1.1, 1.7, -0.45, 2.6, 0.02, dark); e.face(0.45, 1.7, 1.1, 2.6, 0.02, dark); e.face(-0.36, 0.8, 0.36, 2.7, 0.02, rim); e.face(-0.24, 1.75, 0.24, 2.55, 0.03, dark); e.box(-0.15, 0.55, 0, 0.15, 0.75, 0.25, dark); }
+    for (const e of [a.at(0, 0, D), a.at(0, 0, 0, Math.PI)]) { e.quad([-1.35, 2.95, 0], [1.35, 2.95, 0], [0.85, 3.46, 0], [-0.85, 3.46, 0], rim); e.quad([-0.85, 3.46, 0], [0.85, 3.46, 0], [0, 3.55, 0], [0, 3.55, 0], rim); e.face(-1.1, 1.7, -0.45, 2.6, 0.02, dark); e.face(0.45, 1.7, 1.1, 2.6, 0.02, dark); e.face(-0.36, 0.8, 0.36, 2.7, 0.02, rim); e.face(-0.24, 1.75, 0.24, 2.55, 0.035, dark); e.box(-0.15, 0.55, 0, 0.15, 0.75, 0.25, dark); }
     for (const c of [2.2, D - 2.2]) { a.box(-1.0, 0.3, c - 1.1, 1.0, 0.62, c + 1.1, dark); for (const w of [-0.75, 0.75]) for (const s of [-1, 1]) a.tube(s * 0.7, 0.42, c + w, s * 0.95, 0.42, c + w, 0.32, rim, 0.32, 10, true); } a.box(-1.05, 0.35, 4.6, 1.05, 0.7, D - 4.6, dark); for (const q of [3.4, D - 3.4]) a.block(-0.7, 3.42, q - 0.9, 0.7, 3.72, q + 0.9, rim, undefined, 0.05);
   }
   for (const e of [1, -1]) { const f = new Shape(m, 0, 0, (e * L) / 2 - (e > 0 ? 0.5 : 0), e, 0, 0, e, 0, false, false); for (const x of [-0.95, 0.95]) disc(f, x, 1.12, 0.05, 0.16, 0, 0.09, flatPaint(0xfff4d0, 1), 9); f.face(-0.5, 2.72, 0.5, 2.92, 0.03, flatPaint(0xffb040, 1)); }
@@ -350,7 +370,7 @@ function drawAd(g: CanvasRenderingContext2D, n: number, x: number, y: number, w:
 /** Signs and adverts: their own texture, but the same fog, snapping and daylight as the city. */
 function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } },
+    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: /* glsl */ `uniform vec2 uGrid; out vec2 vUv; out float vDist; out vec3 vWorld;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vWorld = position; vUv = uv; vDist = length(mv.xyz); vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p; }`,
     fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec3 uDay; uniform float uFogFar; ${HAZE} in vec2 vUv; in float vDist; in vec3 vWorld; out vec4 frag;
@@ -369,7 +389,7 @@ function signs(city: City): THREE.Mesh {
     g.fillStyle = l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
     g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
     const [u0, u1] = signSpan(l), n = pos.length / 3;
-    for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.265); pos.push(x, y, z); }
+    for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.275); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   });
@@ -383,7 +403,7 @@ function signs(city: City): THREE.Mesh {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(geo, signMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
@@ -407,7 +427,7 @@ function plates(city: City): THREE.Mesh {
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(geo, signMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
@@ -436,7 +456,7 @@ function directories(city: City): THREE.Mesh {
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(geo, signMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
