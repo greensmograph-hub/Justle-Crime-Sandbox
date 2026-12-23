@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { FURN } from '../src/sim/data';
 import type { Game } from '../src/game/game';
 import { leaveCar } from '../src/game/drive';
+import { seatCrew } from '../src/game/crew';
+import { doorStep } from '../src/game/locks';
+import { postsPlay } from '../src/game/posts';
 import { carOf, routesPlay } from '../src/game/routes';
 import { FEATURES, type Feature } from '../src/sim/features';
 import { denAt } from '../src/sim/gambling';
@@ -10,7 +13,7 @@ import { arrest, away } from '../src/sim/crew';
 import { exports, seasonOf } from '../src/sim/smuggling';
 import { landingOf } from '../src/world/landings';
 import { Sim, type Biz } from '../src/sim/sim';
-import { street } from './street';
+import { put, street } from './street';
 
 const RACKS = FURN.shelf.stores! * 3;
 
@@ -144,5 +147,31 @@ describe('drivers and the landings', () => {
   it('sell exports from the van at the station', () => {
     const { s, v, r, home } = yard(); s.state.x.smuggling.open.rail = true; while (seasonOf(s.state.day).season !== 'exports') s.state.day++; s.state.hour = 9; const o = exports(s)[0], left = o.left; v.cargo[o.item] = 3;
     r.every = 200; addStop(s, r, home.lot, []); addStop(s, r, 'rail', []); go(s, r); quiet(s, 6); expect(r.stops[1].last).toContain('Sold goods'); expect(v.cargo[o.item]).toBeLessThan(3); expect(v.cash).toBeGreaterThan(0); expect(exports(s).find(e => e.item === o.item)?.left ?? 0).toBeLessThan(left);
+  });
+});
+
+describe('the driver at a stop', () => {
+  const run = (seed: number, shop: boolean) => {
+    const g = street(seed), s = g.sim, home = s.home(), p = s.state.people.find(q => q.job === 'street')!; p.crew = 'runner'; p.post = home.lot; s.state.dirty = 5000; home.store.weed = 30;
+    s.state.furn.push({ id: s.state.nextId++, kind: 'shelf', lot: home.lot, u: 1, v: 1, rot: 0, load: {}, left: 0, done: 0 });
+    const v: Van = { id: haul(s).next++, kind: 'van', color: 0, wear: 0, driver: p.id, ...pointOf(s, home.lot), yaw: 0, stolen: false, hot: false, cargo: {}, cash: 0, run: null }; haul(s).vans.push(v);
+    const r = newRoute(s); r.driver = p.id; r.every = 200; addStop(s, r, home.lot); const b = buyer(s); addStop(s, r, b.lot);
+    const at = pointOf(s, shop ? b.lot : home.lot); put(g, at.x, 0.15, at.z); g.traffic.cars = [];
+    return { g, s, p, v, r, b };
+  };
+  it('gets out, walks to each stop and back, and the van waits', () => {
+    for (const shop of [false, true]) {
+      const { g, s, p, v, r } = run(5, shop); go(s, r);
+      const figures = () => g.crowd.list.filter(a => a.person === p);
+      let most = 0, outings = 0, was = 0, long = 0, stretch = 0, moved = 0, last = { x: v.x, z: v.z }, far = 0;
+      for (let i = 0; i < 30 * 120; i++) {
+        s.state.heat.fill(0); s.tick(1 / 30); g.interiors.update(g.player); g.crowd.update(1 / 30); doorStep(g, 1 / 30); g.traffic.update(1 / 30); routesPlay.step!(g, 1 / 30); postsPlay.step!(g, 1 / 30); seatCrew(g, true);
+        const n = figures().length; most = Math.max(most, n); if (n && !was) outings++; was = n; stretch = n ? stretch + 1 / 30 : 0; long = Math.max(long, stretch);
+        if (n) { const a = figures()[0]; far = Math.max(far, Math.hypot(a.x - v.x, a.z - v.z)); if (v.run) moved += Math.hypot(v.x - last.x, v.z - last.z); }
+        last = { x: v.x, z: v.z };
+      }
+      expect(most).toBe(1); expect(outings).toBeGreaterThan(0); expect(far).toBeGreaterThan(3); expect(long).toBeLessThan(25); // nobody gets stuck on the way
+      expect(moved).toBeLessThan(0.5); expect(r.stops[1].last).toContain('Sold');
+    }
   });
 });
