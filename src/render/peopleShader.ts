@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Rng } from '../core/rng';
 import { BONES, FACE, KIND, WIDE, bone } from './peopleBody';
 import { LIGHT } from './light';
 import { LEGS, PAINT } from './peoplePaint';
@@ -7,10 +8,21 @@ import { uniforms } from './psx';
 export const ROW = BONES * 3 + PAINT;
 /** Letters and then digits, three dots wide and five high, one bit each from the top left. */
 const FONT = [31725, 27566, 31015, 27502, 31143, 31140, 31087, 23533, 29847, 4719, 23469, 18727, 24557, 27501, 31599, 31716, 31611, 31661, 31183, 29842, 23407, 23402, 23549, 23213, 23186, 29351, 31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695];
+const GRAIN = 64;
+/** Random numbers in a block that repeats, for the grain of skin, hair and cloth. */
+let grain: THREE.Data3DTexture | null = null;
+function grainTexture() {
+  if (grain) return grain;
+  const rng = new Rng(7), data = new Uint8Array(GRAIN ** 3);
+  for (let i = 0; i < data.length; i++) data[i] = rng.int(0, 255);
+  const t = grain = new THREE.Data3DTexture(data, GRAIN, GRAIN, GRAIN);
+  t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
 /** Skins the bodies on the graphics card and paints skin, hair and clothes from where each point sits on the body, so there are no clothing textures at all. */
 export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: THREE.Texture) {
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uShape: { value: shape }, uPose: { value: pose }, uFace: { value: face } },
+    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uShape: { value: shape }, uPose: { value: pose }, uFace: { value: face }, uNoise: { value: grainTexture() } },
     vertexShader: /* glsl */ `
       precision highp sampler2DArray;
       uniform sampler2DArray uShape; uniform sampler2D uPose;
@@ -48,8 +60,9 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       in vec3 vRef; in vec3 vInfo; in vec3 vN; in vec3 vPos; flat in int vSlot; flat in int vKind; out vec4 frag;
       vec4 row(int i) { return texelFetch(uPose, ivec2(${BONES * 3} + i, vSlot), 0); }
       float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      // Read from a small texture of random numbers. Working it out here made the shader take half a minute to build on Windows.
+      uniform mediump sampler3D uNoise;
+      float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return textureLod(uNoise, (i + f + 0.5) / ${GRAIN}.0, 0.0).r; }
       float band(float x, float a, float b) { float w = fwidth(x) * 0.7 + 1e-5; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
       float hairline(float a, float f) { return 0.068 + mix(0.009, -0.012, f) * exp(-pow((a - 0.62) / mix(0.2, 0.45, f), 2.0)) - 0.034 * smoothstep(0.75, 1.3, a) - 0.109 * smoothstep(1.8, 2.3, a); }
       const int FONT[36] = int[36](${FONT.join(', ')});
