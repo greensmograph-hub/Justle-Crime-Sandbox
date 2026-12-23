@@ -4,16 +4,17 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, GANGS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
-import { money, type Biz, type Faction, type Furn, type Person, type Role, type Sim, turf } from '../sim/sim';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
 import { clickRows, coinRows, computerView, gigRows, warningRows, type App } from './computer';
 import { HACK, avLevel, computers, hackRisk, riskText } from '../sim/hacking';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
-import { swatch, type CityMap, type Mark, SIGNS } from './map';
-import type { Action, Panel, Row, View } from './panel';
+import type { CityMap } from './map';
+import { BigMap } from './bigmap';
+import type { Action, Panel, Row, Tile, View } from './panel';
 import { clubLots } from '../sim/clubs';
 import { openClub } from './clubs';
 import { bookPace } from '../sim/upgrades';
@@ -22,10 +23,10 @@ import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
 import { safeRows, rackCashRows, bagCashRows } from './cash';
 import { envelopeNote, placesChart } from './places';
-import { cashAway, keptAt, washable } from '../sim/cash';
+import { keptAt, washable } from '../sim/cash';
 import { meet, wear, piece, PIECE_KEYS } from '../sim/needs';
 import { isStraight, straightLine } from '../sim/straight';
-import { drawOf, powerShort, powerText, supplyOf } from '../sim/power';
+import { drawOf, powerCap, powerShort, powerUsed, supplyOf } from '../sim/power';
 import { HAZARDS, hazardOf } from '../sim/risks';
 import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
@@ -58,7 +59,7 @@ function pocketRows(sim: Sim, b: Biz): Row[] {
 }
 
 export class Screens {
-  private tab = 'Map'; private shopFor = -1;
+  private tab = 'Map'; private shopFor = -1; private shelf = 'Machines'; private topic = 'Keys';
   constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void }) {}
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
@@ -213,21 +214,12 @@ export class Screens {
       const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
       for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
       if (!pages[this.tab]) this.tab = 'Map';
-      return { title: 'Phone', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
+      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
     });
   }
-  private mapPage(): Row[] {
-    const cv = document.createElement('canvas'), { sim } = this.g, key = (items: [Mark | Faction, string][]) => { const d = document.createElement('div'); d.className = 'legend'; for (const [k, t] of items) { const s = document.createElement('span'); s.append(swatch(k), t); d.append(s); } return d; };
-    cv.className = 'map'; this.map.full(cv, this.g);
-    // Hovering says what a building is.
-    cv.onmousemove = e => { const r = cv.getBoundingClientRect(), at = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); cv.title = at.label === 'Marked spot' ? '' : at.label; };
-    cv.onclick = e => { const r = cv.getBoundingClientRect(); this.g.waypoint = this.map.pick(((e.clientX - r.left) / r.width) * cv.width, ((e.clientY - r.top) / r.height) * cv.height); this.phone(); };
-    return [{ p: this.g.waypoint ? `Going to ${this.g.waypoint.label}` : 'Click the map to set a marker.' }, { el: cv },
-      { el: key([['yours', 'Your places'], ['rival', 'Rival places'], ['lair', 'Rival safehouse'], ['crew', 'Corner crew'], ['known', 'People you know'], ['shut', 'Shut down'], ['job', 'Job'], ['raid', 'Raid'], ['envelope', 'Envelopes'], ['goal', 'Your marker'], ['car', 'Your car, and in blue the crew\'s'], ['goon', 'Tagged rival'], ['cop', 'Tagged police']]) },
-      { p: `Shops: ${Object.entries(SIGNS).filter(([k]) => this.g.city.lots.some(l => l.biz === k)).map(([k, sign]) => `${sign} ${BIZ[k as keyof typeof SIGNS].label.toLowerCase()}`).join(', ')}. Point at one for its name.` },
-      { h: 'Turf', tone: 'you', n: `${turf(this.g.city)} corners` }, { el: key(([0, ...GANGS] as Faction[]).map(f => [f, `${sim.factionName(f)}: ${sim.corners(f)}`])) },
-      { h: 'Districts', tone: 'goal' }, ...this.g.city.districts.map(d => { const w = s2(sim.state.wealth[d.id]), m = sim.state.market[d.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0]; return { p: `${d.name}: ${w}, heat ${Math.round(sim.state.heat[d.id])}. Best price: ${lower(top)} at ${money(ITEMS[top].price * m[top]!)}` }; })];
-  }
+  private bigMap: BigMap | null = null;
+  /** The Map page fills the screen. */
+  private mapPage(): Row[] { this.bigMap ??= new BigMap(this.g, this.map); this.bigMap.refresh(); return [{ el: this.bigMap.el }]; }
   /** What you have on you. */
   private bag(): Row[] {
     const worn = (k: Item) => PIECE_KEYS.find(id => piece(id).item === k);
@@ -242,9 +234,9 @@ export class Screens {
   private online(): Row[] {
     const { sim } = this.g, last = sim.state.x.hacking.log[0];
     return [...warningRows(this.g.sim),
-      ...computers(sim).map(c => ({ p: `${sim.lotName(c.lot)}: ${riskText(hackRisk(sim, c))} chance of a hack each day, anti-virus level ${avLevel(c)}` })),
+      ...(computers(sim).length ? [{ h: 'Hack risk a day', tone: 'net' as const }, { meters: computers(sim).map(c => { const r = hackRisk(sim, c); return { label: sim.lotName(c.lot), n: r, of: HACK.most, value: `${riskText(r)} · AV ${avLevel(c)}`, tone: r >= 0.08 ? 'bad' as const : 'cash' as const }; }) }, { tip: 'The more a computer\'s machines make, the likelier a hack. Anti-virus levels and crew on Cyber lower it.' }] : []),
       ...(last ? [{ p: `Day ${last.day}: ${last.text}` }] : []),
-      ...coinRows(this.g.sim), ...clickRows(this.g), ...gigRows(this.g.sim)];
+      ...coinRows(this.g.sim, true), ...clickRows(this.g, true), ...gigRows(this.g.sim, true)];
   }
   private desktop = { app: 'coin' as App };
   /** Sitting down at one of your computers. */
@@ -255,15 +247,17 @@ export class Screens {
       const busy = sim.furnIn(b.lot).filter(f => f.left > 0).length, ready = sim.furnIn(b.lot).filter(f => f.done > 0).length;
       return [sim.isClosed(b) ? 'Smashed up' : '', b.status === 'front' ? `Pays ${money(sim.protection(b))} a day` : '', busy ? `${busy} running` : '', ready ? `${ready} ready` : '', b.wash >= 1 ? `washing ${money(b.wash)}` : '', envelopeNote(this.g, b.lot)].filter(Boolean);
     };
-    const away = cashAway(sim), rows: Row[] = [{ banner: placesChart(this.g, footer, lot => { this.mark(lot); this.phone(); }) }, ...(away >= 1 ? [{ p: `${money(away)} of your cash is out in crates, on racks and in safes.` }] : [])];
+    const rows: Row[] = [{ banner: placesChart(this.g, footer, lot => { this.mark(lot); this.phone(); }) }];
     rows.push({ h: 'Protection money', tone: 'cash', n: `${money(paying.filter(b => !sim.offline(b) && b.status !== 'shut').reduce((n, b) => n + sim.protection(b), 0))} a day` });
-    if (!paying.length) rows.push({ p: `Nobody pays yet. A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
+    if (!paying.length) rows.push({ chips: [{ text: 'Nobody pays yet' }] }, { tip: `A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
     for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(sim.protection(b))} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
     rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
-    if (!sim.crew().length) rows.push({ p: 'Win over someone on the street, then ask them to work for you.' });
+    if (!sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
     for (const p of sim.crew()) rows.push({ label: sim.name(p), note: `${standing(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
-    rows.push({ h: 'Goals', tone: 'goal', n: `${Math.min(s.goal, sim.goals.length)} / ${sim.goals.length}` }, ...sim.goals.map((q, i) => ({ mem: [i < s.goal ? 'done' : i === s.goal ? 'now' : '', q.text] as [string, string] })));
+    const done = Math.min(s.goal, sim.goals.length), next = sim.goals[done];
+    rows.push({ h: 'Goals', tone: 'goal' }, { meters: [{ label: 'Done', n: done, of: sim.goals.length, value: `${done} / ${sim.goals.length}`, tone: 'goal' }] }, ...(next ? [{ mem: ['now', next.text] as [string, string] }] : []),
+      { tip: sim.goals.map((q, i) => `${i < s.goal ? '✓' : '·'} ${q.text}`).join('\n') });
     return rows;
   }
   private people(): Row[] {
@@ -273,32 +267,47 @@ export class Screens {
   private orders(): Row[] {
     const { sim } = this.g, places = sim.owned().filter(b => b.status === 'owned');
     if (!places.some(b => b.lot === this.shopFor)) this.shopFor = this.g.city.home;
-    const buy = (k: FurnKind): Action => {
-      const kw = drawOf(k), risk = hazardOf(k), power = kw ? ` Takes ${kw} kW${powerShort(sim, this.shopFor, k) ? ', more than is free there' : ''}.` : '';
-      return { label: `${FURN[k].name} · ${money(FURN[k].cost)}`, note: `${FURN[k].note}.${power}${risk ? ` Risk: ${risk.risk}.` : ''}`, tone: powerShort(sim, this.shopFor, k) ? 'bad' : undefined, off: sim.state.dirty < FURN[k].cost, run: () => sim.order(k, this.shopFor) };
+    const cash = sim.state.dirty, goods = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' + ');
+    const buy = (k: FurnKind): Tile => {
+      const f = FURN[k], kw = drawOf(k), risk = hazardOf(k), r = f.recipe, short = powerShort(sim, this.shopFor, k), stops = HAZARDS.filter(h => h.guard.includes(k)).map(h => h.risk);
+      return { label: `${f.name} · ${money(f.cost)}`, note: r ? `${goods(r.needs)} → ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : goods(r.out)}` : undefined,
+        chips: [...(kw ? [{ text: `${kw} kW${short ? ', too much' : ''}`, tone: short ? 'bad' as const : undefined }] : []), ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []), ...stops.map(t => ({ text: `stops ${t}`, tone: 'cash' as const }))],
+        detail: `${f.note}.`, tone: short ? 'bad' : undefined, off: cash < f.cost, run: () => sim.order(k, this.shopFor) };
     };
-    return [{ p: 'A courier drone drops it outside in about an hour. Carry it in and place it.' }, ...(places.length > 1 ? [{ h: 'Deliver to' }, ...places.map(b => ({ label: sim.lotName(b.lot), on: b.lot === this.shopFor, run: () => { this.shopFor = b.lot; } }))] : []),
-      { p: `Power at ${sim.lotName(this.shopFor)}: ${powerText(sim, this.shopFor)}.` },
-      ...(sim.state.orders.length ? [{ p: `On the way: ${sim.state.orders.map(o => FURN[o.furn].name.toLowerCase()).join(', ')}` }] : []),
-      { h: 'Machines' }, ...FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy), { h: 'Computers and drives', tone: 'net' }, { p: 'Mining rigs, phone walls, render nodes and disc towers each take slots on one computer in the same room. Render nodes also need a server rack and drives.' }, ...PARTS.map(buy), { h: 'Protection', tone: 'bad' }, { p: 'Each one covers the room it stands in. A disc duplicator covers one computer.' }, ...GUARDS.map(buy), { h: 'Room and security', tone: 'you' }, ...FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].trophy && !(PARTS as FurnKind[]).includes(k) && !GUARDS.includes(k)).map(buy),
-      { h: 'Gambling', tone: 'bank' }, { p: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.' }, ...GAME_KEYS.map(buy),
-      { h: 'Clubs', tone: 'you' }, { p: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.' }, ...CLUB_KEYS.map(buy),
-      { h: 'Gadgets', tone: 'net' }, { label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, note: 'Scout ahead and tag guards', off: sim.state.drone || sim.state.dirty < DRONE_COST, run: () => sim.buyDrone() }];
+    const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].trophy && !(PARTS as FurnKind[]).includes(k) && !GUARDS.includes(k));
+    const shelves: Record<string, { tip: string; tiles: () => Tile[] }> = {
+      Machines: { tip: 'What each one takes and turns out. ⚠ is what can go wrong with it: see Protect.', tiles: () => FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy) },
+      Computers: { tip: 'Mining rigs, phone walls, render nodes and disc towers each take slots on one computer in the same room. Render nodes also need a server rack and drives.', tiles: () => PARTS.map(buy) },
+      Protect: { tip: 'Each one covers the room it stands in. A disc duplicator covers one computer.', tiles: () => GUARDS.map(buy) },
+      Room: { tip: 'Storage, beds and comforts.', tiles: () => rest.map(buy) },
+      Gambling: { tip: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.', tiles: () => GAME_KEYS.map(buy) },
+      Clubs: { tip: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.', tiles: () => CLUB_KEYS.map(buy) },
+      Gadgets: { tip: 'Things you carry rather than place.', tiles: () => [{ label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, detail: 'Scout ahead and tag guards.', off: sim.state.drone || cash < DRONE_COST, run: () => sim.buyDrone() }] },
+    };
+    const used = powerUsed(sim, this.shopFor), cap = powerCap(sim, this.shopFor), shelf = shelves[this.shelf];
+    return [{ h: 'Deliver to' }, ...(places.length > 1 ? [{ seg: places.map(b => ({ label: sim.lotName(b.lot), on: b.lot === this.shopFor, run: () => { this.shopFor = b.lot; } })) }] : []),
+      { meters: [{ label: `Power at ${sim.lotName(this.shopFor)}`, n: used, of: cap, value: `${used} / ${cap} kW`, tone: used >= cap ? 'goal' : 'you' }] },
+      ...(sim.state.orders.length ? [{ chips: sim.state.orders.map(o => ({ text: `On the way: ${FURN[o.furn].name.toLowerCase()}`, tone: 'goal' as const })) }] : []),
+      { tip: 'A courier drone drops it outside in about an hour. Carry it in and place it.' },
+      { h: '' }, { seg: Object.keys(shelves).map(n => ({ label: n, on: n === this.shelf, run: () => { this.shelf = n; } })) },
+      { h: this.shelf, tone: this.shelf === 'Protect' ? 'bad' : 'goal' }, { tiles: shelf.tiles() }, { tip: shelf.tip }];
   }
   private help(): Row[] {
     const keys: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, pick up, get in or out'], ['X', 'Second option, such as picking a pocket, mugging or boxing up furniture'], ['Click', 'Hit, shoot, throw or place'], ['G', 'Put down what you are holding'], ['R', 'Turn furniture before placing it'], ['V', 'Move goods from a crate to your pockets'], ['Q', 'Eat a snack'], ['1 2 3', 'Fists, something to swing, a gun. Press 2 or 3 again to change to the next one'], ['F', 'Fly your drone (Space and C for height)'], ['Shift', 'Sprint, or spin the wheels in a car'], ['C', 'Crouch, slide while sprinting, or look behind you in a car'], ['T', 'Change the car radio'], ['Space', 'Jump, climb a ledge, or handbrake'], ['Tab', 'Phone'], ['M', 'Map']];
-    return [{ h: 'Keys' }, ...keys.map(k => ({ p: `${k[0]}: ${k[1]}` })), { h: 'Production chains', tone: 'cash' }, ...FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return { p: `${FURN[k].name}: ${list(r.needs)} make ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}` }; }),
-      { p: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
-      { p: 'Mining rigs make coin, phone walls make clicks, render nodes finish contracts and disc towers burn discs. Each computer has 12 slots of its own for them, and nodes also need a server rack and hard drives. Sit down at a computer (E) to trade, take contracts and see its machines. Every computer can be hacked, the more its machines make the likelier. Anti-virus levels cost money each day and crew on Cyber help. Rigs and nodes also take power and cooling. Shops run the machine of their own trade 25% faster.' },
-      { h: 'What can go wrong', tone: 'bad' }, ...HAZARDS.map(h => ({ p: `${h.machines.map(k => FURN[k].name).join(', ')}: ${h.risk}. Protect with: ${h.guard.map(spoken).join(' or ')}.` })),
-      { p: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
-      { p: 'Every place supplies only so much power. The Order page shows what is free.' },
-      { p: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' },
-      { h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
-      { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }];
+    const made = FURN_KEYS.filter(k => FURN[k].recipe).map(k => { const r = FURN[k].recipe!; return [FURN[k].name, `${list(r.needs)} → ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : list(r.out)}`] as [string, string]; });
+    const sections: Record<string, () => Row[]> = {
+      Keys: () => [{ h: 'Keys' }, { pairs: keys, keys: true }],
+      Making: () => [{ h: 'Production chains', tone: 'cash' }, { pairs: made }, { tip: 'Work a batch by hand and it comes out bigger. Plant, water and trim, watch the heat, or fill to the line. Nobody has to: machines run without it, crew can take over, and a drip pump waters for you.' },
+        { tip: 'Mining rigs make coin, phone walls make clicks, render nodes finish contracts and disc towers burn discs. Each computer has 12 slots of its own for them, and nodes also need a server rack and hard drives. Sit down at a computer (E) to trade, take contracts and see its machines. Every computer can be hacked, the more its machines make the likelier. Anti-virus levels cost money each day and crew on Cyber help. Rigs and nodes also take power and cooling. Shops run the machine of their own trade 25% faster.' }],
+      Risks: () => [{ h: 'What can go wrong', tone: 'bad' }, { pairs: HAZARDS.map(h => [h.risk, `${h.guard.map(spoken).join(' or ')} · ${h.machines.map(k => FURN[k].name.toLowerCase()).join(', ')}`] as [string, string]) },
+        { tip: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
+        { tip: 'Every place supplies only so much power. The Order page shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
+      Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
+        { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
+    };
+    return [{ seg: Object.keys(sections).map(n => ({ label: n, on: n === this.topic, run: () => { this.topic = n; } })) }, ...sections[this.topic]()];
   }
   toggleSound: () => void = () => {};
 }
 const PARTS: FurnKind[] = ['computer', 'netrack', 'drives'];
 const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe'];
-const s2 = (w: number) => (w > 1.2 ? 'rich' : w > 0.95 ? 'comfortable' : w > 0.75 ? 'getting by' : 'struggling');

@@ -9,21 +9,26 @@ import type { Game } from '../game/game';
 
 const PAL = { water: '#0c2f4d', hill: '#5a4a30', slope: '#6d5c3a', road: '#4a4a4e', block: '#242427', lot: '#333338', shop: '#74747c', park: '#1f4a2a' };
 
+/** Kinds of mark the full map can switch off. The raid, your marker, your pins and your own vehicles always show. */
+export type Layer = 'yours' | 'rivals' | 'people' | 'jobs' | 'turf' | 'police' | 'names';
+
 /** How each faction's turf is drawn: yours is a plain wash, rivals are stripes, dots, bars and crosses, so it reads without colour too. */
 let washes: (string | CanvasPattern)[] | null = null;
-function wash(f: number) {
+function wash(f: number, scale = 1) {
   washes ??= [0, ...GANGS].map(n => {
     const ink = TONES[sideTone(n)]; if (!n) return `${ink}80`;
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 12; g.fillStyle = g.strokeStyle = `${ink}d0`; g.lineWidth = 2.5;
     if (n === 1) for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, 14); g.lineTo(o + 14, -2); g.stroke(); } else if (n === 2) for (const [x, y] of [[3, 3], [9, 9]]) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); } else if (n === 3) g.fillRect(0, 4, 12, 4); else { g.fillRect(4.8, 2, 2.4, 8); g.fillRect(2, 4.8, 8, 2.4); }
     return g.createPattern(c, 'repeat')!;
   });
-  return washes[f];
+  // Patterns keep their size on screen however far the map is zoomed in.
+  const w = washes[f]; if (typeof w !== 'string') w.setTransform?.(new DOMMatrix().scale(1 / Math.max(1, scale)));
+  return w;
 }
 
-export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'envelope' | 'goal' | 'car' | 'goon' | 'cop' | 'lair' | 'crew';
+export type Mark = 'yours' | 'rival' | 'known' | 'shut' | 'job' | 'raid' | 'envelope' | 'goal' | 'car' | 'goon' | 'cop' | 'lair' | 'crew' | 'pin';
 /** Map markers differ by shape, so they read without colour. On a black edge. */
-const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, envelope: TONES.cash, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad, lair: '#fff', crew: '#fff' };
+const INK: Record<Mark, string> = { yours: TONES.you, rival: '#fff', known: '#fff', shut: '#999', job: TONES.bank, raid: TONES.bad, envelope: TONES.cash, goal: TONES.goal, car: TONES.cash, goon: '#fff', cop: TONES.bad, lair: '#fff', crew: '#fff', pin: TONES.net };
 export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: number, r: number, ink = INK[kind]) {
   const path = (...p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(x + p[i] * r, y + p[i + 1] * r); g.closePath(); };
   const ring = (k: number) => { g.beginPath(); g.arc(x, y, r * k, 0, 7); };
@@ -41,6 +46,7 @@ export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: numb
   else if (kind === 'car') { path(-1.3, -0.6, 1.3, -0.6, 1.3, 0.6, -1.3, 0.6); draw(ink, ink, 0); }
   else if (kind === 'lair') { path(0, -1.4, 1.2, -0.2, 1.2, 1.1, -1.2, 1.1, -1.2, -0.2); draw(ink, ink, 0); g.fillStyle = '#000'; g.fillRect(x - r * 0.3, y + r * 0.1, r * 0.6, r); }
   else if (kind === 'crew') { path(-1.1, -0.9, 1.1, -0.9, 0, 1.2); draw('#000', ink, 2.5); }
+  else if (kind === 'pin') { g.beginPath(); g.moveTo(x, y + r * 0.3); g.arc(x, y - r * 1.1, r, Math.PI * 0.78, Math.PI * 0.22); g.closePath(); draw(ink, ink, 0); g.beginPath(); g.arc(x, y - r * 1.1, r * 0.35, 0, 7); g.fillStyle = '#000'; g.fill(); }
   else if (kind === 'goon') cross(1, 1);
   else cross(1.3, 0);
   g.restore();
@@ -52,8 +58,46 @@ export function swatch(kind: Mark | Faction) {
   return c;
 }
 
-/** What the full map writes on each business. */
-export const SIGNS: Record<BizKind, string> = { home: 'H', bank: '$', checks: 'CC', corner: 'CS', garden: 'GS', print: 'PR', bar: 'BR', diner: 'DN', laundry: 'LN', pawn: 'PW', garage: 'GA', barber: 'BB', phones: 'EL', video: 'VD', streetwear: 'SW', jewelry: 'JW', chop: 'CH', miner: 'CM', clicks: 'CF', render: 'RF' };
+/** What the map draws on each business and public building: a picture, nine squares across. */
+export type Place = BizKind | 'police' | 'clinic';
+const ART: Record<Place, string> = {
+  home: '....#.... ...###... ..#####.. .#######. ######### .##...##. .##...##. .##...##. .##...##.',
+  bank: '....#.... ..#####.. .##.#.#.. .##.#.... ..#####.. ....#.##. ..#.#.##. ..#####.. ....#....',
+  checks: '......... ######### #.......# #.##....# #.......# #....###. #.##..... ######### .........',
+  corner: '...###... ..#...#.. .#######. .#.....#. .#.....#. .#.....#. .#.....#. .#######. .........',
+  garden: '......... .##...##. ####.#### ######### .###.###. ....#.... ....#.... ..#####.. .........',
+  print: '..#####.. ..#...#.. ######### #######.# ######### ##.....## ..#.#.#.. ..#####.. .........',
+  bar: '######### #.......# .#.###.#. ..#####.. ...###... ....#.... ....#.... ..#####.. .........',
+  diner: '#.#.#..## #.#.#.### #.#.#.### #####.### .###..### ..#....## ..#....#. ..#....#. ..#....#.',
+  laundry: '######### #.##..#.# ######### #..###..# #.#...#.# #.#..##.# #.#####.# #..###..# #########',
+  pawn: '.##...##. ####.#### ####.#### .##...##. ......... ...##.... ..####... ..####... ...##....',
+  garage: '.##...... ###...... .####.... ..###.... ..####... ....###.. .....###. ......### .......##',
+  barber: '##.....## #.#...#.# .#.#.#.#. ....#.... ...#.#... ..#...#.. ###...### #.#...#.# ###...###',
+  phones: '..#####.. ..#...#.. ..#...#.. ..#...#.. ..#...#.. ..#...#.. ..#####.. ..##.##.. ..#####..',
+  video: '######### ######### #.......# #.##.##.# #.##.##.# #.......# ######### ##.....## #########',
+  streetwear: '..##.##.. .#######. ######### ##.###.## ..#####.. ..#####.. ..#####.. ..#####.. .........',
+  jewelry: '......... ..#####.. .#.#.#.#. ######### .##.#.##. ..#.#.#.. ...###... ....#.... .........',
+  chop: '......... ..#####.. .#..#..#. .#..#..#. ######### ######### #..###..# ######### .##...##.',
+  miner: '..#####.. .#######. ##.....## ##.###.## ##.#..### ##.###.## ##.....## .#######. ..#####..',
+  clicks: '.#....... .##...... .###..... .####.... .#####... .######.. .###..... .#..##... .....##..',
+  render: '....#.... ..##.##.. ##.....## #.##.##.# #...#...# #...#...# ##..#..## ..#.#.#.. ....#....',
+  police: '######### #.......# #...#...# #..###..# #.#####.# .#.###.#. ..#...#.. ...#.#... ....#....',
+  clinic: '...###... ...###... ...###... ######### ######### ######### ...###... ...###... ...###...',
+};
+const badges = new Map<string, HTMLCanvasElement>();
+/** A business's picture on its square, `size` across. Home is on blue and the bank on gold. */
+export function badge(kind: Place, size: number) {
+  const key = `${kind}/${size}`; let c = badges.get(key);
+  if (!c) {
+    const cell = Math.max(1, Math.floor((size - 2) / 9)), side = Math.max(size, cell * 9 + 2), pad = Math.floor((side - cell * 9) / 2), light = kind === 'home' || kind === 'bank';
+    c = document.createElement('canvas'); c.width = c.height = side; const g = c.getContext('2d')!;
+    g.fillStyle = '#000'; g.fillRect(0, 0, side, side); g.fillStyle = kind === 'home' ? TONES.you : kind === 'bank' ? TONES.bank : '#17171a'; g.fillRect(1, 1, side - 2, side - 2);
+    g.fillStyle = light ? '#000' : kind === 'police' ? '#8fc4ff' : kind === 'clinic' ? '#ff8f8f' : '#fff';
+    ART[kind].split(' ').forEach((row, j) => { for (let i = 0; i < 9; i++) if (row[i] === '#') g.fillRect(pad + i * cell, pad + j * cell, cell, cell); });
+    badges.set(key, c);
+  }
+  return c;
+}
 
 /** The street plan never changes, so it is painted once and reused by the minimap and the phone. */
 export class CityMap {
@@ -87,13 +131,17 @@ export class CityMap {
   }
   px(x: number, z: number): [number, number] { return [(x - this.x0) * this.k, (z - this.z0) * this.k]; }
   /** Turf, the way to your marker, your places, the raid and tagged threats, in base-map pixels. */
-  overlay(g: CanvasRenderingContext2D, game: Game, scale: number) {
-    const { sim } = game;
+  overlay(g: CanvasRenderingContext2D, game: Game, scale: number) { this.turf(g, game, scale); this.marks(g, game, scale); }
+  turf(g: CanvasRenderingContext2D, game: Game, scale: number) {
     for (const c of this.city.corners) {
-      const f = sim.control(c.id); if (f < 0) continue;
-      const [x, y] = this.px(c.x, c.z); g.fillStyle = wash(f); g.fillRect(x - 52, y - 52, 104, 104);
+      const f = game.sim.control(c.id); if (f < 0) continue;
+      const [x, y] = this.px(c.x, c.z); g.fillStyle = wash(f, scale); g.fillRect(x - 52, y - 52, 104, 104);
     }
-    const zone = game.searchZone();
+  }
+  /** Everything that is not turf. `shops` off leaves out the marks on businesses, which the full map puts on their pictures. */
+  marks(g: CanvasRenderingContext2D, game: Game, scale: number, hide: ReadonlySet<Layer> = new Set(), shops = true) {
+    const { sim } = game, show = (l: Layer) => !hide.has(l);
+    const zone = show('police') ? game.searchZone() : null;
     if (zone) {
       // Where the police are looking. It flashes between their two colours, and is dashed so it reads without them.
       const [x, y] = this.px(zone.x, zone.z), ink = Math.floor(performance.now() / 350) % 2 ? '#3d8bff' : TONES.bad;
@@ -101,21 +149,22 @@ export class CityMap {
     }
     if (game.waypoint) this.way(g, game.player, game.waypoint, scale);
     const dot = (x: number, z: number, k: Mark, r: number, ink?: string) => { const [a, b] = this.px(x, z); mark(g, k, a, b, r / Math.sqrt(scale), ink); };
-    for (const b of sim.state.biz) {
+    for (const b of shops ? sim.state.biz : []) {
       const p = lotPoint(this.city.lots[lotOf(b.lot)], 3), known = b.owner >= 0 && sim.state.people[b.owner].met;
       if (b.faction >= 0) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
-    for (const lot of waiting(sim)) { const n = tillOf(sim, lot), p = lotPoint(this.city.lots[lotOf(lot)], -1); if (n >= 20 || n < 0) dot(p.x, p.z, 'envelope', 5, n < 0 ? TONES.bad : undefined); }
-    for (const c of sim.state.x.rivals.crews) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
-    for (const o of sim.state.x.rivals.outfits) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
-    for (const j of sim.state.jobs) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
-    for (const lot of errands(sim)) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }
+    for (const lot of show('jobs') ? waiting(sim) : []) { const n = tillOf(sim, lot), p = lotPoint(this.city.lots[lotOf(lot)], -1); if (n >= 20 || n < 0) dot(p.x, p.z, 'envelope', 5, n < 0 ? TONES.bad : undefined); }
+    for (const c of show('rivals') ? sim.state.x.rivals.crews : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
+    for (const o of show('rivals') ? sim.state.x.rivals.outfits : []) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
+    for (const j of show('jobs') ? sim.state.jobs : []) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
+    for (const lot of show('jobs') ? errands(sim) : []) { const p = lotPoint(this.city.lots[lotOf(lot)], 0); dot(p.x, p.z, 'job', 7); }
     if (sim.state.raid) { const p = lotPoint(this.city.lots[lotOf(sim.state.raid.biz)], 0); dot(p.x, p.z, 'raid', 10); }
+    for (const q of sim.state.pins ?? []) dot(q.x, q.z, 'pin', 6);
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
-    if (game.police.on) dot(game.police.x, game.police.z, 'cop', 5);
+    if (show('police') && game.police.on) dot(game.police.x, game.police.z, 'cop', 5);
     for (const v of sim.state.x.routes.vans) dot(v.x, v.z, 'car', v.run ? 5 : 3.5, TONES.you);
-    for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down') dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);
+    for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down' && show(a.kind === 'cop' ? 'police' : 'rivals')) dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);
   }
   /** The line along the streets to the marker. The short hops between the street and either end are dotted. */
   private way(g: CanvasRenderingContext2D, from: { x: number; z: number }, to: { x: number; z: number }, scale: number) {
@@ -136,15 +185,13 @@ export class CityMap {
   full(cv: HTMLCanvasElement, game: Game) {
     cv.width = this.base.width; cv.height = this.base.height;
     const g = cv.getContext('2d')!; g.drawImage(this.base, 0, 0); this.overlay(g, game, 1);
-    // A sign on every business, so a particular kind can be found at a glance.
-    g.font = '24px "Jersey 10", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    // A picture on every business, so a particular kind can be found at a glance.
+    g.imageSmoothingEnabled = false;
     for (const l of this.city.lots) {
       if (!l.biz && !l.civic) continue;
-      const [px, py] = this.px((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2), sign = l.civic ? (l.civic === 'police' ? 'PD' : '+') : SIGNS[l.biz!], w = g.measureText(sign).width + 8;
-      g.fillStyle = l.biz === 'home' ? TONES.you : l.biz === 'bank' ? TONES.bank : '#101012'; g.fillRect(px - w / 2, py - 11, w, 22);
-      g.fillStyle = l.biz === 'home' || l.biz === 'bank' ? '#000' : '#fff'; g.fillText(sign, px, py + 1);
+      const [px, py] = this.px((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2), c = badge(l.civic ?? l.biz!, 20);
+      g.drawImage(c, Math.round(px - c.width / 2), Math.round(py - c.height / 2));
     }
-    g.textBaseline = 'alphabetic';
     g.font = '38px "Jersey 10", Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
     for (const d of this.city.districts) { const [px, y] = this.px(d.x, d.z), half = g.measureText(d.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
     g.font = '28px "Jersey 10", Arial'; g.lineWidth = 4;

@@ -354,3 +354,80 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 body:has(#panel:not([hidden])) #tourcard, body:has(#menu:not([hidden])) #tourcard { display: none; }
 
 #menu p.version { position: absolute; right: 20px; bottom: 16px; margin: 0; color: var(--ink-2); }
+
+/* The map takes the whole screen: the tabs stay along the top, and the map fills everything under them. */
+#panel.chart, #panel.wide.chart { width: 100vw; height: 100vh; max-height: none; border: 0; background: #0a0a0c; }
+#panel.chart header { display: flex; align-items: baseline; gap: 16px; padding: 8px 14px 6px; }
+#panel.chart h2 { font-size: 30px; } #panel.chart .sub { margin: 0; }
+#panel.chart .scroll { display: block; padding: 6px 0 0; overflow: hidden; }
+#panel.chart .col, #panel.chart section { display: block; height: 100%; padding: 0; border: 0; background: none; }
+#panel.chart footer { min-height: 0; padding: 5px 12px; }
+#panel.chart footer button { padding: 3px 18px 4px; }
+#panel .bigmap { display: flex; height: 100%; border-top: 1px solid var(--line); user-select: none; }
+.bigmap .view { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.bigmap .view > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.bigmap .tools { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 4px; }
+.bigmap .tools button { min-width: 40px; padding: 5px 12px 6px; border: 1px solid var(--line); background: var(--glass-deep); }
+.bigmap .tools button:hover { background: var(--ink); color: var(--on-ink); }
+.bigmap .how { position: absolute; left: 12px; top: 10px; padding: 3px 10px 4px; background: var(--glass); color: var(--ink-2); font-size: 20px; pointer-events: none; }
+.bigmap .tip { position: absolute; max-width: 340px; padding: 7px 10px 8px; background: var(--glass-deep); border: 1px solid var(--line); pointer-events: none; }
+.bigmap .tip b, .bigmap .tip span { display: block; line-height: 1.1; }
+.bigmap .tip span { color: var(--ink-2); font-size: 20px; margin-top: 3px; }
+.bigmap aside { flex: none; width: 270px; overflow-y: auto; padding: 8px 10px 14px; border-left: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+#panel .bigmap aside h3 { margin: 14px 0 7px; font-size: 26px; --tone: var(--goal); }
+#panel .bigmap aside h3:first-child { margin-top: 2px; }
+.bigmap aside p { margin: 0 0 6px; line-height: 1.05; }
+.bigmap aside button { border: 1px solid var(--line); background: var(--fill); }
+.bigmap aside button:hover { background: rgb(255 255 255 / .18); }
+.bigmap .pair, .bigmap .pinrow { display: flex; gap: 4px; margin-bottom: 4px; }
+.bigmap .pair button { flex: 1; padding: 3px 6px 4px; }
+.bigmap .pinrow .go { flex: 1; min-width: 0; text-align: left; padding: 2px 8px 3px; border-left: 4px solid var(--net); }
+.bigmap .pinrow .go span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bigmap .pinrow .drop { flex: none; width: 30px; }
+.bigmap .chip, .bigmap .all { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 3px; padding: 2px 8px 3px; text-align: left; }
+.bigmap .chip[aria-pressed=false] { color: var(--ink-3); }
+.bigmap .chip canvas { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+.bigmap .chip .icons { display: flex; gap: 2px; flex: none; min-width: 86px; }
+.bigmap .chip .icons canvas { width: 20px; height: 20px; }
+.bigmap .chip[aria-pressed=false] canvas { opacity: .35; }
+.bigmap .shop[aria-pressed=false] { color: var(--ink); } .bigmap .shop[aria-pressed=false] canvas { opacity: 1; }
+.bigmap .shop[aria-pressed=true] { border-color: var(--goal); background: rgb(255 148 32 / .22); }
+.bigmap .chip small { margin-left: auto; color: var(--ink-3); }
+.bigmap .sideline, .bigmap .keyline { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; color: var(--ink-2); }
+.bigmap .sideline canvas, .bigmap .keyline canvas { width: 20px; height: 20px; flex: none; }
+.bigmap .sideline b { margin-left: auto; color: var(--ink); }
+.bigmap .keyline { flex-wrap: wrap; margin-top: 6px; }
+.bigmap details { margin-top: 10px; } .bigmap summary { cursor: pointer; margin-bottom: 6px; }
+
+/* Less to read: facts in boxes, bars with their numbers, and explanations kept behind a ?. */
+#panel h3 .ask, #panel section > .ask { flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; font-size: 20px; line-height: 1; color: var(--ink-2); }
+#panel h3 .ask { margin-left: auto; }
+#panel h3 span + .ask { margin-left: 0; }
+#panel h3 > :nth-child(1):not(.ask) { margin-left: auto; }
+#panel section > .ask { display: block; margin-left: auto; }
+#panel .ask[aria-expanded=true] { background: #dedede; color: var(--on-ink); }
+#panel p.tip { white-space: pre-line; margin-top: 7px; padding: 6px 9px; border-left: 2px solid var(--line); background: var(--fill); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
+.chips em { font-style: normal; padding: 1px 7px 3px; border: 1px solid var(--line); line-height: 1; color: var(--ink-2); }
+.chips em[class]:not([class=""]) { border-color: var(--tone); color: var(--tone); }
+span.chips { margin: 4px 0 0; }
+#panel .gauge { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gauge .name { color: var(--ink-2); line-height: 1; }
+.gauge .value { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.gauge .track { display: flex; height: 10px; background: rgb(255 255 255 / .14); }
+.gauge .track i { background: var(--tone); border-radius: 0 3px 3px 0; }
+#panel .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px; margin-bottom: 4px; }
+#panel .tilebox { position: relative; display: grid; }
+#panel .tile { margin: 0; align-items: flex-start; }
+#panel .tilebox .detail { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 3; padding: 7px 10px 9px; background: #161616; border: 1px solid var(--ink-2); color: var(--ink); line-height: 1.05; pointer-events: none; }
+#panel .tilebox:hover .detail, #panel .tilebox:focus-within .detail { display: block; }
+#panel .seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+#panel .seg button { flex: 1; padding: 6px 8px 7px; border: 1px solid var(--line); background: none; box-shadow: inset 0 -3px var(--tone, transparent); }
+#panel .seg button[aria-pressed=true] { background: #dedede; color: var(--on-ink); }
+#panel .pairs { display: grid; grid-template-columns: minmax(110px, 26%) 1fr; gap: 5px 12px; align-items: baseline; margin-bottom: 7px; color: var(--ink-2); }
+#panel .pairs b { color: var(--ink); line-height: 1.05; }
+#panel .pairs.keys { grid-template-columns: repeat(2, auto 1fr); }
+#panel .pairs.keys kbd { justify-self: start; margin: 0; }
+/* One line under each button on the phone, the rest when it is pointed at. */
+#panel:has(nav) .act:not(.tile) small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+#panel:has(nav) .act:is(:hover, :focus-visible) small { -webkit-line-clamp: unset; }

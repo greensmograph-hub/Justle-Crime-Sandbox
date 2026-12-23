@@ -15,25 +15,28 @@ const name = (kind: string) => { const n = SPECS[kind as CarKind].name; return n
 const versus = (g: Game, id: PieceId) => { const was = me(g.sim).worn[piece(id).slot], d = piece(id).style - (was ? piece(was).style : 0); return `style ${piece(id).style}, ${d < 0 ? d : `+${d}`} for you`; };
 
 function you(g: Game): Row[] {
-  const { sim } = g, s = me(sim), r = rank(sim), tired = fatigue(sim), day = sim.state.day;
+  const { sim } = g, s = me(sim), r = rank(sim), tired = fatigue(sim), day = sim.state.day, f = fedOn(sim);
   const goods = PIECE_KEYS.filter(id => { const k = piece(id).from; return k && !owns(sim, id) && sim.carrying(k) > 0; });
   const held = PIECE_KEYS.filter(id => { const k = piece(id).item; return k && sim.carrying(k) > 0; });
   return [
-    { h: 'Energy', tone: 'you', n: `${Math.round(s.energy)} / 100` },
-    { p: ['Rested. Steady hands and quick feet.', 'Tired. You sprint slower, you can\'t slide, and locks and wires are harder.', 'Worn out. No sprinting, sliding or climbing, and your hands shake.'][tired] },
-    { p: `Sleep in a bed to fill it. Resting on a sofa gives ${ENERGY.sofa}. Diners and corner stores sell coffee, but each cup does less until you sleep.` },
-    ...((): Row[] => { const f = fedOn(sim); return f ? [{ p: `${dish(f.id).boost}: ${dish(f.id).does}, for ${Math.ceil(f.left)} more ${Math.ceil(f.left) === 1 ? 'hour' : 'hours'}.` }] : [{ p: 'A good meal gives a boost for a few hours, and every dish gives a different one.' }]; })(),
+    { h: 'Energy', tone: 'you' },
+    { meters: [{ label: ['Rested', 'Tired', 'Worn out'][tired], n: s.energy, of: 100, value: `${Math.round(s.energy)}`, tone: tired === 2 ? 'bad' : tired ? 'goal' : 'you' }] },
+    { chips: [...(f ? [{ text: `${dish(f.id).boost} ${Math.ceil(f.left)}h`, tone: 'cash' as const }] : [{ text: 'No meal boost' }])] },
+    { tip: ['Rested. Steady hands and quick feet.', 'Tired. You sprint slower, you can\'t slide, and locks and wires are harder.', 'Worn out. No sprinting, sliding or climbing, and your hands shake.'][tired] },
+    { tip: `Sleep in a bed to fill it. Resting on a sofa gives ${ENERGY.sofa}. Diners and corner stores sell coffee, but each cup does less until you sleep.` },
+    { tip: f ? `${dish(f.id).boost}: ${dish(f.id).does}.` : 'A good meal gives a boost for a few hours, and every dish gives a different one.' },
     { h: 'Style', tone: 'cash', n: `${style(sim)} · ${r.name}` },
-    { p: r.gain === 1 ? 'People take you as they find you.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
-    { p: `Clothes ${Math.round(s.clean * 100)}% clean. ${s.cut > day ? `Fresh haircut, +${HAIRCUT_STYLE} for ${s.cut - day} more ${s.cut - day === 1 ? 'day' : 'days'}.` : 'You could use a haircut.'} ${s.car >= 1 ? `The car nearby adds ${Math.round(s.car)}.` : 'A good car nearby would help.'}` },
+    { chips: [{ text: `Clothes ${Math.round(s.clean * 100)}% clean`, tone: s.clean < 0.5 ? 'bad' : undefined }, s.cut > day ? { text: `Haircut +${HAIRCUT_STYLE}, ${s.cut - day}d`, tone: 'cash' } : { text: 'No haircut' }, s.car >= 1 ? { text: `Car +${Math.round(s.car)}`, tone: 'cash' } : { text: 'No car nearby' }] },
+    { tip: r.gain === 1 ? 'People take you as they find you. A haircut, clean clothes and a good car nearby raise your style.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
     { h: 'Wearing', tone: 'goal' },
     ...SLOTS.map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]} · style ${piece(id).style}${slot === 'chain' || slot === 'watch' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
     { h: 'Your car', tone: 'you' },
-    s.ride ? { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(VALET)}, repairs included`, off: sim.state.dirty < VALET, run: () => callCar(g) } : { p: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' },
-    { h: 'If you are arrested', tone: 'bad', n: ARRESTS[s.arrest].name }, { p: ARRESTS[s.arrest].note },
+    s.ride ? { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(VALET)}, repairs included`, off: sim.state.dirty < VALET, run: () => callCar(g) } : { chips: [{ text: 'No car' }] },
+    ...(s.ride ? [] : [{ tip: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' }]),
+    { h: 'If you are arrested', tone: 'bad', n: ARRESTS[s.arrest].name }, { tip: ARRESTS[s.arrest].note },
   ];
 }
 

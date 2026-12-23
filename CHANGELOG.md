@@ -12,6 +12,20 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Cars from older saves keep their damage and get dents to match.
 - Test tour: new check "Dents, glass, tires and engine fires". "Cargo in a battered car" and "Selling a stolen car" are updated, so test both again.
 
+## 0.15.0
+
+- The map fills the screen (M, or Map on the phone). Drag or use WASD to move, scroll to zoom, and jump back to the whole city or to yourself.
+- Every business has a picture in place of its two letters. Point at one for its name, hours, owner and district; names appear as you zoom in.
+- Right-click to save a pin. Pins stay in your saved game and on the small map, and a click in the list takes the marker there.
+- Switch turf, rivals, police, jobs, people or names off, or pick kinds of shop to make only those stand out. The key and the block of text under the old map are gone.
+
+## 0.14.0
+
+- The phone (Tab) has much less to read. Numbers are shown as bars, chips and tiles, and explanations sit behind a "?" beside each heading or appear when you point at a thing.
+- Order is split into shelves (Machines, Computers, Protect, Room, Gambling, Clubs, Gadgets), each item a tile that shows what it takes, the power it draws and what can go wrong. Protection tiles say what they stop.
+- Help is split into Keys, Making, Risks and Settings.
+- The Map page is not changed.
+
 ## 0.13.0
 
 - The Empire page on the phone (Tab) now charts your places: totals for power, rack space, cash and risks, what an ordinary day brings in and costs, and a card for each place with bars for power (and what draws it), rack space, cash by where it is, crew against what the place can hide, and each risk covered or not. Click a place's name to mark it on the map.

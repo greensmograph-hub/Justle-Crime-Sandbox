@@ -69,6 +69,8 @@ export interface State {
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
   car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
+  /** Places you have saved on the map. */
+  pins?: { x: number; z: number; label: string }[];
   /** What the player chose for this city. Saves from before there was a choice have none. */
   options?: Options;
   /** What each feature keeps for itself. See features.ts. */ x: Extras;
