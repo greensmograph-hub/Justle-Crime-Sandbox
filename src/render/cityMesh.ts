@@ -4,26 +4,28 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
-import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
+import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
-import { hotelsOf } from '../world/hotels';
 import { litter } from '../world/litter';
 import { shopFixtures, shopLook } from '../interiors/rooms/shopfront';
 import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
 import { Colliders } from '../game/physics';
-import { CityBuilder, FACE, flatPaint, upward } from './cityKit';
+import { CityBuilder, flatPaint, upward } from './cityKit';
 import { billboard, landmark, quay } from './landmarks';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { Decals, heap } from './decals';
-import { HAZE, lampMap } from './light';
-import { glowMaterial, uniforms, worldMaterial } from './psx';
+import { lampMap } from './light';
+import { glowMaterial, worldMaterial } from './psx';
 import { sky } from './sky';
+import { signs } from './signs';
+import { sheetMaterial } from './signkit';
+import { openSide, productsOf } from '../world/ads';
+import { brandingOf } from '../world/branding';
 import { disc } from './models';
-import { brandOf } from '../world/brands';
 import { PALETTES, crown, dressDistrict, houseWalls } from './district';
 import { dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
@@ -37,7 +39,6 @@ const TINTS: Record<string, number[]> = {
 };
 /** The wall colours of a district in this city. */
 const tintsOf = (city: City, kind: DistrictKind) => (city.type && PALETTES[city.type]?.[kind]) || TINTS[kind];
-const AWNING = [0xb0402e, 0x2f6b52, 0x2c4a78, 0xc78a2a, 0x6b3a5c];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** How close a block has to be, in metres, for its small things to be drawn in full. */
@@ -125,8 +126,6 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const markMesh = new THREE.Mesh(markings.build(), markMat); markMesh.matrixAutoUpdate = false; markMesh.frustumCulled = false; group.add(markMesh);
   }
 
-  /** Is there open space beside this building, rather than a neighbour? */
-  const clear = (l: Lot, end: 0 | 1) => { const f = lotFrame(l); return [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }); };
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const { marks, heaps } = litter(city), lods: LodPair[] = [];
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
@@ -153,7 +152,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       // No ground under a landmark with rooms: its own floor lies there.
       for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
-    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [clear(l, 0), clear(l, 1)]);
+    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board);
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -173,7 +172,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (lod.full || lod.lite) lods.push(lod);
   }
 
-  const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), directories(city), glows(city, glass), train(city, material));
+  const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city); group.add(decals.mesh, sky(), ...signs(city, id => productsOf(city).find(p => p.id === id || p.item === id)), plates(city), directories(city), glows(city, glass), train(city, material));
   return group;
 }
 
@@ -289,7 +288,7 @@ function slantedEnd(m: CityBuilder, l: Lot, base: Paint, upper: Paint, H: number
   if (l.floors > 2) { const b = grown(0.08); rim(tri, G - 0.12, b, G - 0.08, stone, 0.5); rim(b, G - 0.08, b, G + 0.14, stone); rim(b, G + 0.14, tri, G + 0.18, stone, 1); }
 }
 const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean]) {
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number) {
   const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
@@ -346,7 +345,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
   m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
-  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: brandOf(l)?.board ?? AWNING[l.id % AWNING.length] }, 0.95);
+  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: cloth }, 0.95);
   const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
   storefront(l, {
     slab: (u0, y0, u1, y1, v0, v1, out, inn, edges) => {
@@ -370,71 +369,6 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   });
 }
 
-const AD_COPY: [string, string, string, string, string][] = [ // headline, line, background, second colour, ink
-  ['PAGE ME', 'Beepo pagers from 9.99 a month', '#1c3f8c', '#38a0d8', '#fff4c0'], ['56K. ALL DAY.', 'Lightwire dial-up internet', '#10141c', '#2f9a5a', '#c8ffd0'],
-  ['Y2K READY?', 'Millenn-Check for home and office', '#e8c020', '#e07818', '#241408'], ['BE KIND, REWIND', 'Late Reels Video, open till 2', '#6a1c6a', '#d83a7a', '#ffe8f4'],
-  ['SURGE COLA', 'Louder than lunch', '#c02818', '#f0a020', '#ffffff'], ['CD x 12', 'Twelve discs for a penny', '#d8d4cc', '#90b0d0', '#1a2a4a'],
-  ['YOUR DRONE. YOUR SKY.', 'Hoverline personal quads', '#183848', '#48a8b0', '#f0fff8'], ['ASK ADA', 'The assistant that never logs off', '#2a1c4c', '#8a5ad8', '#e8dcff'],
-  ['CASH BY FRIDAY', 'Bad credit? Good. Call 555-0142', '#1c5a34', '#a0c040', '#fff8d0'], ['MEGABLOCK 3', 'In cinemas this summer', '#180808', '#b03018', '#ffd070'],
-  ['HURT AT WORK?', 'Grubb & Vole, attorneys', '#e8e0c8', '#b83a2a', '#201810'], ['FLIPFONE S', 'Now with colour', '#b8c4cc', '#506880', '#101820'],
-];
-function drawAd(g: CanvasRenderingContext2D, n: number, x: number, y: number, w: number, h: number) {
-  const [head, line, back, second, ink] = AD_COPY[n % AD_COPY.length];
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-  g.fillStyle = back; g.fillRect(x, y, w, h); g.fillStyle = second;
-  if (n % 4 === 0) { g.beginPath(); g.arc(x + w * 0.85, y + h * 0.3, h * 0.55, 0, 7); g.fill(); }
-  else if (n % 4 === 1) for (let i = 0; i < 9; i++) g.fillRect(x + i * 32, y + h * 0.62 - ((i * 37) % 50), 20, h);
-  else if (n % 4 === 2) { g.beginPath(); for (let i = 0; i < 20; i++) { const r = i % 2 ? h * 0.35 : h * 0.62, a = (i / 20) * Math.PI * 2; g.lineTo(x + w * 0.78 + Math.cos(a) * r, y + h * 0.4 + Math.sin(a) * r); } g.fill(); }
-  else { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w * 0.55, y + h); g.lineTo(x + w, y); g.lineTo(x + w * 0.45, y); g.fill(); }
-  g.fillStyle = back; g.globalAlpha = 0.72; g.fillRect(x, y + h * 0.7, w, h * 0.3); g.globalAlpha = 1;
-  g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.font = '900 40px "Arial Black", Arial, sans-serif'; g.fillText(head, x + 12, y + h * 0.4, w - 24); g.font = '700 17px Arial, sans-serif'; g.fillText(line, x + 12, y + h * 0.85, w - 24);
-  g.restore();
-}
-
-/** Signs and adverts: their own texture, but the same fog, snapping and daylight as the city. */
-function signMaterial(map: THREE.Texture): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uMap: { value: map } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    vertexShader: /* glsl */ `uniform vec2 uGrid; out vec2 vUv; out float vDist; out vec3 vWorld;
-      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vWorld = position; vUv = uv; vDist = length(mv.xyz); vec4 p = projectionMatrix * mv; if (p.w > 0.0) p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; gl_Position = p; }`,
-    fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec3 uDay; uniform float uFogFar; ${HAZE} in vec2 vUv; in float vDist; in vec3 vWorld; out vec4 frag;
-      void main() { float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(texture(uMap, vUv).rgb * max(uDay, vec3(0.88, 0.84, 0.74)), haze((vWorld - cameraPosition) / vDist), f * f), 1.0); }`,
-  });
-}
-
-/** All shop signs and adverts share one canvas and one draw call. */
-function signs(city: City): THREE.Mesh {
-  const inns = new Set(hotelsOf(city).map(h => h.lot)), shops = city.lots.filter(l => ownSign(city, l) || l.civic || inns.has(l.id)), COLS = 4, CW = 256, CH = 32, rows = Math.ceil(shops.length / COLS), cv = document.createElement('canvas');
-  cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH + Math.ceil(ADS / COLS) * CW / 2);
-  const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  shops.forEach((l, i) => {
-    const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
-    const own = brandOf(l), hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-    g.fillStyle = own ? hex(own.board) : l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
-    g.fillStyle = own ? hex(own.ink) : '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
-    const [u0, u1] = signSpan(l), n = pos.length / 3;
-    for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.275); pos.push(x, y, z); }
-    const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
-    uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  });
-  const AH = CW / 2, adY = rows * CH;
-  for (let k = 0; k < ADS; k++) drawAd(g, k, (k % COLS) * CW, adY + Math.floor(k / COLS) * AH, CW, AH);
-  for (const b of city.billboards) {
-    const [nx, nz] = FACE[b.face], n = pos.length / 3, cx = (b.ad % COLS) * CW, cy = adY + Math.floor(b.ad / COLS) * AH;
-    for (const [u, y] of [[-b.w / 2, b.y], [b.w / 2, b.y], [b.w / 2, b.y + b.h], [-b.w / 2, b.y + b.h]]) pos.push(b.x + nz * u + nx * 0.02, y, b.z - nx * u + nz * 0.02);
-    const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + AH) / cv.height, t1 = 1 - cy / cv.height;
-    uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
-  const mesh = new THREE.Mesh(geo, signMaterial(tex));
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 /** The number and street over every street door. */
 function plates(city: City): THREE.Mesh {
   const COLS = 16, CW = 128, CH = 48, cv = document.createElement('canvas');
@@ -454,7 +388,7 @@ function plates(city: City): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
-  const mesh = new THREE.Mesh(geo, signMaterial(tex));
+  const mesh = new THREE.Mesh(geo, sheetMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -483,7 +417,7 @@ function directories(city: City): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
-  const mesh = new THREE.Mesh(geo, signMaterial(tex));
+  const mesh = new THREE.Mesh(geo, sheetMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
 }

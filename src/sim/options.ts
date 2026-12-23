@@ -11,6 +11,8 @@ export interface Options {
   banks?: boolean;
   /** Set on games whose city has suburbs, skyscrapers, chains and a street life of its own. Older saves leave it out, for the same reason. */
   variety?: boolean;
+  /** Set on games whose shops are named in many styles. Older saves leave it out and keep the names they know. */
+  branded?: boolean;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */
