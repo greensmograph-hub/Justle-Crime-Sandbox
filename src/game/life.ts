@@ -17,7 +17,7 @@ import { unseen } from './schedule';
  * Where it can happen is laid out with the city (src/world/variety.ts). Here people are put there while the player is
  * near, a few places at a time, and taken away once nobody is looking. Nothing about them is saved.
  */
-export type Item = 'guitar' | 'case' | 'broom' | 'shovel' | 'rod' | 'camera' | 'carton' | 'placard' | 'paper' | 'spray' | 'horn' | 'bucket' | 'cards' | 'mat' | 'can' | 'tablet';
+export type Item = 'guitar' | 'case' | 'broom' | 'shovel' | 'rod' | 'camera' | 'placard' | 'paper' | 'spray' | 'horn' | 'bucket' | 'cards' | 'mat' | 'can' | 'tablet';
 /** Somebody's place in it. u runs along the front of the thing they are at and v out of it, in metres. They face `to`, or straight out. */
 interface Role { u: number; v: number; to?: [number, number]; seat?: number; clip?: Clip; work?: boolean; aim?: boolean; phone?: boolean; raise?: number; items?: Item[]; title: string; /** What they put on for it. Everybody picks their own from these. */ dress?: readonly RackName[]; wears?: Body['wears'] }
 interface Hand { a: Actor; role: Role; /** Where they are going next, and how long until they think again. */ to: { x: number; z: number } | null; t: number; carry: boolean; corner: number }
@@ -150,7 +150,7 @@ function act(g: Game, s: Scene, dt: number) {
     if (roams(k)) { const way = ring(g, s.spot.x, s.spot.z), q = way[h.corner]; if (walk(g, a, q, k === 'jog' ? 2.9 : 1.15 + (i % 2) * 0.15, dt)) h.corner = (h.corner + 1) % 4; }
     else if (k === 'haul') {
       // Between two stacks: loaded one way, empty the other.
-      const e = out(s.spot, h.role.u, h.role.v + (h.carry ? 6.5 : 0)); if (h.t > 0) a.working = true; else { a.working = h.carry; if (walk(g, a, e, 1.25, dt)) { h.carry = !h.carry; h.t = 1.6; } else if (g.walls.resolve(a, 0.28, a.y)) { h.t = 1.2; h.carry = !h.carry; } }
+      const e = out(s.spot, h.role.u, h.role.v + (h.carry ? 6.5 : 0)); a.working = h.t > 0; a.carries = h.carry && h.t <= 0 ? 'carton' : undefined; if (h.t <= 0) { if (walk(g, a, e, 1.25, dt)) { h.carry = !h.carry; h.t = 1.6; } else if (g.walls.resolve(a, 0.28, a.y)) { h.t = 1.2; h.carry = !h.carry; } }
     } else if (k === 'sweep') { const e = out(s.spot, Math.sin(s.t * 0.22 + s.id) * 2, 0); a.x = e.x; a.z = e.z; }
     else if (k === 'stretch') { const c = (s.t / 7) % 1; a.pose!.raise = c < 0.5 ? 1 : 0; a.pose!.aim = c > 0.65; }
     else if (k === 'protest' && i) a.pose!.raise = 0.7 + 0.3 * Math.sin(s.t * 4 + i);
@@ -159,7 +159,7 @@ function act(g: Game, s: Scene, dt: number) {
 }
 
 /** What people have in their hands, for src/render/creatures.ts. */
-export function props(g: Game, put: (item: Item, a: Actor, tint: number) => void) { for (const s of games.get(g)?.scenes ?? []) for (const h of s.hands) { if (h.a.mode !== 'stand') continue; for (const i of h.role.items ?? []) put(i, h.a, h.a.look); if (h.carry && h.t <= 0) put('carton', h.a, 0); } }
+export function props(g: Game, put: (item: Item, a: Actor, tint: number) => void) { for (const s of games.get(g)?.scenes ?? []) for (const h of s.hands) { if (h.a.mode !== 'stand') continue; for (const i of h.role.items ?? []) put(i, h.a, h.a.look); } }
 export const balls = (g: Game) => (games.get(g)?.scenes ?? []).flatMap(s => (s.ball ? [s.ball] : []));
 /** The people out with a dog. */
 export const walkers = (g: Game): Actor[] => (games.get(g)?.scenes ?? []).filter(s => s.spot.kind === 'dogs').flatMap(s => s.hands.map(h => h.a));
@@ -182,7 +182,7 @@ export const lifePlay: Play = {
     if (!g.city.life) return; const l = live(g); if ((l.look -= dt) <= 0) { l.look = 0.5; populate(g, l); }
     for (const s of l.scenes) {
       // Anybody hit, robbed or frightened is a passer-by like any other from then on, and the rest of it breaks up.
-      const lost = s.hands.filter(h => h.a.mode !== 'stand' || !g.crowd.list.includes(h.a)); if (lost.length) { l.spoiled.add(s.id); for (const h of s.hands) { const { a } = h; a.kept = a.pose = undefined; a.working = false; a.seat = 0; if (a.mode === 'stand') { a.mode = 'flee'; a.hold = 6; } } s.hands = []; continue; }
+      const lost = s.hands.filter(h => h.a.mode !== 'stand' || !g.crowd.list.includes(h.a)); if (lost.length) { l.spoiled.add(s.id); for (const h of s.hands) { const { a } = h; a.kept = a.pose = a.carries = undefined; a.working = false; a.seat = 0; if (a.mode === 'stand') { a.mode = 'flee'; a.hold = 6; } } s.hands = []; continue; }
       act(g, s, dt);
     }
     l.scenes = l.scenes.filter(s => s.hands.length);

@@ -4,6 +4,15 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.60.1
+
+- Fixed: after the 0.59.0 update the game could sit on the title screen for most of a minute without its buttons. The buttons now come up right away. The first time, people appear a few seconds later.
+
+## 0.60.0
+
+- Loaders in the street now carry their boxes in their arms as they walk, instead of the box hanging in the air in front of them.
+- Everybody carrying a crate, your crew too, holds it with elbows bent and both palms flat underneath.
+
 ## 0.59.0
 
 - People look far more varied: new faces, builds, heights, skin tones, 28 hairstyles, nine kinds of beard, freckles, scars, tattoos, makeup and dyed hair. Everybody is still a grown adult.
