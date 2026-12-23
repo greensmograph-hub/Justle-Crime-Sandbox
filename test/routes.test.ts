@@ -5,6 +5,7 @@ import { leaveCar } from '../src/game/drive';
 import { carOf, routesPlay } from '../src/game/routes';
 import { FEATURES, type Feature } from '../src/sim/features';
 import { denAt } from '../src/sim/gambling';
+import { HOURS } from '../src/sim/schedule';
 import { FLEET, PICKUPS, ROUTES, STOPS, addStop, buyVan, doing, draft, editStops, forecourt, giveKeys, haul, keepStolen, load, mendCost, newRoute, order, ordersAt, parking, pointOf, respray, sellPrice, sellVan, startRoute, stopRoute, tow, vanOf, way, type Route, type Van } from '../src/sim/routes';
 import { arrest, away } from '../src/sim/crew';
 import { exports, seasonOf } from '../src/sim/smuggling';
@@ -90,7 +91,7 @@ describe('crew cars and vans', () => {
     v.cargo.weed = 1; expect(sellVan(s, g, v).ok).toBe(false); v.cargo.weed = 0; expect(sellVan(s, g, v).ok).toBe(true); expect(haul(s).vans).toHaveLength(0); expect(keepStolen(s, { kind: 'police', color: 1, damage: 0, x: 0, z: 0, yaw: 0 }).ok).toBe(false);
   });
   it('help a runner carry more', () => {
-    const sold = (car: boolean) => { const { s, p, home } = yard(); p.crew = 'runner'; if (!car) haul(s).vans = []; home.store.weed = RACKS; buyer(s).demand.weed = 60; quiet(s, 5); return RACKS - home.store.weed; }; expect(sold(true)).toBeGreaterThan(sold(false) * 1.2);
+    const sold = (car: boolean) => { const { s, p, home } = yard(); p.crew = 'runner'; if (!car) haul(s).vans = []; home.store.weed = RACKS; const b = buyer(s); b.demand.weed = 60; s.state.hour = HOURS[s.kind(b)][0]; quiet(s, 5); return RACKS - home.store.weed; }; expect(sold(true)).toBeGreaterThan(sold(false) * 1.2);
   });
 });
 

@@ -1,6 +1,7 @@
 /** Somebody who fancies what the player is wearing. When one turns up, and what they walk off with. */
 import { ITEMS, type Item } from './data';
 import { me, piece, style } from './needs';
+import { SCHEDULE, within } from './schedule';
 import type { Sim } from './sim';
 
 export const MUGGER = {
@@ -14,7 +15,7 @@ export const MUGGER = {
 export function muggerOdds(sim: Sim, corner: number): number {
   const look = style(sim), last = me(sim).jumped;
   if (look < MUGGER.style || sim.control(corner) === 0 || (last !== undefined && sim.now() < last + MUGGER.rest)) return 0;
-  return (MUGGER.base + (look - MUGGER.style) * MUGGER.per) / (1 + sim.corners(0) * MUGGER.corner);
+  return (within(sim.state.hour, SCHEDULE.night) ? 1.5 : 0.75) * (MUGGER.base + (look - MUGGER.style) * MUGGER.per) / (1 + sim.corners(0) * MUGGER.corner);
 }
 export interface Loot { cash: number; items: Item[] }
 /** They take the chain and the watch off the player, and half the cash. Returns what to tell the player, and fills in `loot`. */

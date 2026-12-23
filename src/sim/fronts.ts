@@ -6,6 +6,7 @@ import { FRONTS, GANGS } from './data';
 import type { Feature } from './features';
 import { is } from './persona';
 import { borders, crewAt, crewName, dealWith, low } from './rivals';
+import { dueIn, onClock } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -176,7 +177,7 @@ export function push(sim: Sim, b: Biz, force = 1): Result {
 /** Sends somebody from the crew to do it. It takes them a few hours. */
 export function sendCrew(sim: Sim, p: Person, b: Biz): Result {
   if (!canPush(sim, b)) return no('Not today.'); if (away(sim, p)) return no(`${p.first} can't go: ${plight(sim, p)}.`); if (of(sim).errands[p.id]) return no(`${p.first} is already on the way somewhere.`);
-  of(sim).errands[p.id] = { lot: b.lot, left: FRONTS.errand }; return ok(`${p.first} is on the way to ${sim.lotName(b.lot)}.`);
+  of(sim).errands[p.id] = { lot: b.lot, left: FRONTS.errand }; return ok(onClock(sim, p) ? `${p.first} is on the way to ${sim.lotName(b.lot)}.` : `${p.first} will go when their shift starts, in ${Math.ceil(dueIn(sim, p))} hours.`);
 }
 export const errandOf = (sim: Sim, p: Person) => of(sim).errands[p.id];
 

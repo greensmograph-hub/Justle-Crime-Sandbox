@@ -5,13 +5,14 @@ import type { Sim } from '../sim/sim';
 import { CURB, core, lotFrame, outwardYaw, type City, type Lot } from '../world/city';
 import { mainRoom, placeY } from '../world/interior';
 import type { Actor } from './actors';
+import { JOBS, within } from '../sim/schedule';
 import type { Play } from './features';
 import type { Game } from './game';
+import { goHome, unseen } from './schedule';
 
 /** Who somebody in ward politics is: the sergeant of a district, a candidate or seat holder by number, or the clerk at City Hall. */
 export interface Post { kind: 'sergeant' | 'candidate' | 'clerk' | 'crowd'; district: number; i: number }
 /** Hours a sergeant is on the corner, candidates are out, and the clerk is at City Hall. */
-export const HOURS = { sergeant: [7, 23], candidate: [9, 21], clerk: [6, 22] };
 /** How close the player is before anybody is put there, how many come to a rally, and how long somebody who was hurt stays away. */
 const NEAR = 58, CROWD = 10, AWAY = 24;
 
@@ -21,7 +22,6 @@ const games = new WeakMap<Game, Live>(), posts = new WeakMap<Actor, Post>();
 const liveOf = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { people: new Map(), gone: new Map(), clock: 0, homes: [] }); return s; };
 export const postOf = (a: Actor) => posts.get(a);
 
-const open = (h: number, [from, to]: number[]) => h >= from && h < to;
 /** Beside a shop's window, clear of its door and of whoever guards it. */
 export function standAt(l: Lot, side = 1): { x: number; z: number } { const f = lotFrame(l), [x, z] = f.at(side > 0 ? f.w - 0.8 : 0.8, -0.75); return { x, z }; }
 /** Everybody who should be somewhere right now, near a point. */
@@ -29,9 +29,9 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number) => b
   const out: Spot[] = [], h = sim.state.hour, all = wards(sim), up = running(sim);
   const add = (l: Lot, key: string, post: Post) => { const q = standAt(l); if (dist2(q.x, q.z, x, z) < NEAR * NEAR) out.push({ key, post, ...q, yaw: outwardYaw(l), y: null, nest: '' }); };
   all.forEach((w, d) => {
-    if (open(h, HOURS.sergeant)) add(streetPosts(sim, d)[0], `s${d}`, { kind: 'sergeant', district: d, i: 0 });
+    if (within(h, JOBS.sergeant)) add(streetPosts(sim, d)[0], `s${d}`, { kind: 'sergeant', district: d, i: 0 });
     const rally = rallyOn(sim, d), stage = rallyAt(sim, d);
-    if (open(h, HOURS.candidate)) w.field.forEach((_, i) => { if (!up && i) return; add(rally && i === w.back ? stage : standOf(sim, d, i), `c${d}:${i}`, { kind: 'candidate', district: d, i }); });
+    if (within(h, JOBS.candidate)) w.field.forEach((_, i) => { if (!up && i) return; add(rally && i === w.back ? stage : standOf(sim, d, i), `c${d}:${i}`, { kind: 'candidate', district: d, i }); });
     if (!rally) return;
     const f = lotFrame(stage), mid = f.w - 0.8;
     // Two loose rows on the pavement, all facing the candidate.
@@ -39,7 +39,7 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number) => b
       const [px, pz] = f.at(mid - 1.5 - (i % 5) * 0.75 - (i > 4 ? 0.35 : 0), -0.8 - (i > 4 ? 0.85 : 0)), [cx, cz] = f.at(mid, -0.75); if (dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key: `r${d}:${i}`, post: { kind: 'crowd', district: d, i }, x: px, z: pz, yaw: Math.atan2(-(cx - px), -(cz - pz)), y: null, nest: '' });
     }
   });
-  const hall = cityHall(sim); if (hall && loaded(hall.id) && open(h, HOURS.clerk)) { const f = lotFrame(hall), [px, pz] = hall.mark ? f.at(4.6, 4.4) : f.at(f.w / 2 + 2, 5); out.push({ key: 'hall', post: { kind: 'clerk', district: -1, i: 0 }, x: px, z: pz, yaw: outwardYaw(hall), y: CURB, nest: `${hall.id}:0` }); }
+  const hall = cityHall(sim); if (hall && loaded(hall.id) && within(h, JOBS.clerk)) { const f = lotFrame(hall), [px, pz] = hall.mark ? f.at(4.6, 4.4) : f.at(f.w / 2 + 2, 5); out.push({ key: 'hall', post: { kind: 'clerk', district: -1, i: 0 }, x: px, z: pz, yaw: outwardYaw(hall), y: CURB, nest: `${hall.id}:0` }); }
   return out;
 }
 /** Identity of whoever holds a spot, so that a new candidate never inherits the last one's body. */
@@ -52,7 +52,7 @@ function fill(g: Game, s: Live) {
     const q = want.get(k), d2 = dist2(a.x, a.z, p.x, p.z), same = q && idOf(sim, q.post) === a.look;
     if (same && a.mode === 'stand' && dist2(a.x, a.z, q.x, q.z) < 4) continue;
     // Off duty, or shaken off their spot: they go once nobody is looking closely.
-    if (d2 > (q ? 20 : 12) ** 2 ) { s.people.delete(k); out.add(a); }
+    if (q ? d2 > 20 ** 2 : unseen(g, a) || (a.lot >= 0 && goHome(g, a))) { s.people.delete(k); out.add(a); }
   }
   if (out.size) g.crowd.list = g.crowd.list.filter(a => !out.has(a));
   for (const [k, q] of want) {

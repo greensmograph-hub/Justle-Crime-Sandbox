@@ -1,8 +1,9 @@
 import { Rng } from '../core/rng';
 import { noteSold, OWN } from './tally';
+import { working } from './schedule';
 import { money } from '../core/money';
 import { hotelsOf } from '../world/hotels';
-import { CREW, away, learn } from './crew';
+import { CREW, learn } from './crew';
 import { ITEMS, type Item } from './data';
 import { apart, newcomer } from './missions';
 import type { Person, Result, Sim } from './sim';
@@ -55,7 +56,7 @@ export function hourlyHotels(sim: Sim) {
     const p = s.people[h.who]; if (p.job !== 'street' || p.crew) { h.who = appoint(sim, h.lot, s.day).id; h.deal = null; continue; }
     const d = h.deal; if (!d) continue;
     if (d.runners && d.got < d.n) for (const r of s.people) {
-      if (r.crew !== 'runner' || away(sim, r) || d.got >= d.n) continue; const b = sim.bizAt(r.post), n = b ? Math.min(Math.round(HOTEL.load * sim.bend('work', r, r.post)), b.store[d.item], d.n - d.got) : 0; if (n < 1) continue;
+      if (r.crew !== 'runner' || !working(sim, r) || d.got >= d.n) continue; const b = sim.bizAt(r.post), n = b ? Math.min(Math.round(HOTEL.load * sim.bend('work', r, r.post)), b.store[d.item], d.n - d.got) : 0; if (n < 1) continue;
       b!.store[d.item] -= n; noteSold(sim, b!.lot, d.item, n, take(sim, h, n, HOTEL.runnersCut)); learn(sim, r, CREW.learn.sale, 'sales');
     }
     if (sim.now() < d.due) continue;

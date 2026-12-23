@@ -1,23 +1,18 @@
 import { Rng } from '../core/rng';
 import { lotOf, type BizKind, type City } from '../world/city';
 import { unitOf } from '../world/interior';
-import { BANK_HOURS, ITEMS, POCKET, type Item } from './data';
+import { ITEMS, POCKET, type Item } from './data';
 import type { Feature } from './features';
+import { HOURS, clock, within } from './schedule';
 import type { Biz, Person, Sim } from './sim';
 import { FINDS, LOOT_ROOM, keep, type Find, type Thing } from './street';
 
 /**
- * After hours. When each kind of business is open, how well it is locked up, and the loose things lying around inside
+ * After hours. How well each kind of business is locked up, and the loose things lying around inside
  * that belong to somebody. What the player can see and do with all of it is in src/game/security.ts.
  */
-export const HOURS: Record<BizKind, [number, number]> = {
-  corner: [6, 23], garden: [8, 18], print: [9, 18], diner: [6, 22], laundry: [7, 23], pawn: [10, 19], garage: [8, 19], barber: [9, 19], phones: [10, 20],
-  video: [11, 24], streetwear: [11, 20], jewelry: [10, 18], miner: [9, 21], clicks: [9, 21], render: [9, 21], bank: [BANK_HOURS[0], BANK_HOURS[1]], checks: [9, 21], home: [0, 24],
-  // The night trades open in the early evening and shut in the small hours.
-  bar: [17, 3], chop: [18, 4],
-};
-export function openAt(kind: BizKind, hour: number) { const [a, b] = HOURS[kind]; return a < b ? hour >= a && hour < b : hour >= a || hour < b; }
-export const clock = (h: number) => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+export { HOURS, clock };
+export const openAt = (kind: BizKind, hour: number) => within(hour, HOURS[kind]);
 export const hoursText = (kind: BizKind) => (kind === 'home' ? 'Always open' : `${clock(HOURS[kind][0])} to ${clock(HOURS[kind][1])}`);
 
 /** 0 a deadbolt and no more, 1 a camera too, 2 an alarm with a keypad, 3 laser beams on top. */

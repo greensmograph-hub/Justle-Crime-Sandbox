@@ -4,6 +4,7 @@ import { lotOf, lotPoint, type BizKind, type DistrictKind } from '../world/city'
 import { unitOf } from '../world/interior';
 import type { CityType } from '../world/types';
 import { memberOf } from './crew';
+import { startsOnDays } from './schedule';
 import { FURN, PRODUCTS, type FurnKind, type TrophyKind } from './data';
 import type { Ask, Bend, Feature } from './features';
 import type { Person, Sim } from './sim';
@@ -63,7 +64,7 @@ function begin(sim: Sim) {
   const know = (p: Person, rel: number, text: string) => { p.met = true; p.rel += rel; p.memory.push({ day: 0, text, delta: rel }); };
   const friend = (text: string) => {
     const p = s.people.filter(q => q.job === 'street' && !q.crew && !q.met).sort((a, b) => gap(a.lot) - gap(b.lot))[rng.int(0, 3)];
-    know(p, 20, text); p.crew = 'idle'; p.post = sim.city.home; return p;
+    know(p, 20, text); p.crew = 'idle'; p.post = sim.city.home; startsOnDays(sim, p); return p;
   };
   // Somebody has to have taught it, and family did.
   const learn = (id: SkillId) => { s.x.missions.skills[id] = { day: 0, who: cousin(sim)?.id ?? 0 }; };

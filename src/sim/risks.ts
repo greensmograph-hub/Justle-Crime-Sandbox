@@ -7,7 +7,7 @@ import { hashSeed, Rng } from '../core/rng';
 import { money } from '../core/money';
 import { onLot, lotOf } from '../world/city';
 import { levelAt, placeLevel } from '../world/interior';
-import { guardsAt } from './crooks';
+import { SCHEDULE, nightWatch } from './schedule';
 import { loseCash, onFloor, onRacks } from './cash';
 import { stealEnvelopes, tillOf } from './fronts';
 import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
@@ -112,7 +112,8 @@ const stashed = (sim: Sim, lot: number) => {
 };
 /** What burglars could carry off right now: anything that is not locked in a safe. */
 export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + onRacks(sim, b.lot) + Math.max(0, tillOf(sim, b.lot)) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
-export const burglaryChance = (sim: Sim, lot: number) => RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * RISK.guard ** Math.min(2, guardsAt(sim, lot));
+/** Burglars come at night, so it is whoever works nights that keeps them away. A guard does it best, but anybody about is better than nobody. */
+export const burglaryChance = (sim: Sim, lot: number) => { const { guards, others } = nightWatch(sim, lot); return RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * RISK.guard ** Math.min(2, guards) * (others ? SCHEDULE.staffed : 1); };
 export function breakInHome(sim: Sim, b: Biz) {
   const envelopes = stealEnvelopes(sim, b.lot), cash = loseCash(sim, b.lot) + envelopes; let goods = 0, room = RISK.haul;
   for (const k of ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0).sort((x, y) => ITEMS[y].price - ITEMS[x].price)) { const n = Math.min(b.store[k], room); b.store[k] -= n; room -= n; goods += n; }
@@ -132,7 +133,7 @@ export function threats(sim: Sim, b: Biz): Threat[] {
     out.push({ risk: h.risk, covered, fix: `no ${h.guard.map(spoken).join(' or ')}` });
   }
   if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });
-  if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera') || !!guardsAt(sim, b.lot), fix: 'no camera or guard' });
+  if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
   return out;
 }
 /** What is unprotected in a place, one line for each kind of trouble. */

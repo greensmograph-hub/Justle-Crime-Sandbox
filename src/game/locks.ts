@@ -3,6 +3,7 @@ import { dist2 } from '../core/rng';
 import type { Door } from '../render/doors';
 import { UNITS } from '../sim/data';
 import { lairAt } from '../sim/rivals';
+import { JOBS, within } from '../sim/schedule';
 import { hasKey } from '../sim/street';
 import { LockPick } from '../ui/lockpick';
 import { shopLevel } from '../world/city';
@@ -13,10 +14,11 @@ import { shaky } from './lockpick';
 import { fieldOffice } from '../sim/feds';
 import { officeOpened } from './feds';
 import { hideoutOpened } from './rivals';
+import { lettingOut } from './schedule';
 import { expected } from './sitdown';
 import { bankDoor, bankLocked, lockGrade } from './heist';
 
-export const officeHours = (hour: number) => hour >= 9 && hour < 17;
+export const officeHours = (hour: number) => within(hour, JOBS.office);
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
@@ -28,7 +30,7 @@ export function isLocked(g: Game, d: Door): boolean {
   if (k.kind !== 'shop') return true; // shops keep their back rooms locked
   if (!b || b.status === 'shut') return true;
   // The front is locked for the night, though nobody is ever locked in.
-  if (!g.sim.afterHours(b)) return false;
+  if (!g.sim.afterHours(b) || lettingOut(g, k.place)) return false;
   const p = g.player, r = g.roomAt(p.x, p.z, p.y); return !(r?.lot === k.place && (r.kind === 'shop' || r.kind === 'stock'));
 }
 export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind === 'unit') { const u = unitOf(g.city, k.place)!, o = lairAt(g.sim, k.place); if (o?.found) return `Safehouse of the ${g.sim.factionName(o.gang)}`; return k.place === fieldOffice(g.sim) ? 'Federal field office' : tenantOf(g.city, k.place)?.name ?? `${UNITS[u.kind].label} ${u.name}`; } return k.kind === 'vault' ? 'Strongroom' : k.kind === 'stock' ? 'Stockroom' : g.sim.lotName(k.place); };

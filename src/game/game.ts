@@ -362,7 +362,7 @@ export class Game {
     spots.forEach((s, i) => {
       const [x, z] = f.at(s.u, s.v), who = folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = this.crowd.make('resident', x, z, who, lot);
       a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
-      a.place = this.interiors.room(lot, x, s.y, z)?.room.place ?? -1;
+      const room = this.interiors.room(lot, x, s.y, z)?.room; a.place = room?.place ?? -1; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
     });
   }
   leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }

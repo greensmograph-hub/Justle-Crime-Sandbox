@@ -53,6 +53,8 @@ const banned = (sim: Sim, k: Item | null) => (risk(sim, k) ? ' (contraband)' : '
 const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const list = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' and ');
 import { crewThere, crowdNote, workRows } from './posts';
+import { shiftRows } from './schedule';
+import { aboutText, crewUsed } from '../sim/schedule';
 import { doing, jobLabel } from '../game/posts';
 
 /** Each kind of small thing in your pockets, to put on the rack a few at a time. */
@@ -172,7 +174,7 @@ export class Screens {
   private crewCard(p: Person): View {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.${crowdNote(sim, p.post)}`; } });
     const jobs: Record<Role, string> = { hacker: `Cyber security. Watches the computers where they are posted, which makes hackers ${Math.round((1 - HACK.hacker.cut) * 100)}% less likely to get in. A second one helps again, a third adds nothing.`, idle: 'Day off. Away from your places, so nobody is watching them come and go.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs their machines from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
-    return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('hacker', 'Cyber'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
+    return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('hacker', 'Cyber'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...shiftRows(sim, p), ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
       ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
@@ -267,7 +269,7 @@ export class Screens {
     if (all || paying.length || payers.length) rows.push({ h: 'Protection money', tone: 'cash', n: `${money(paying.filter(b => !sim.offline(b) && b.status !== 'shut').reduce((n, b) => n + sim.protection(b), 0))} a day` });
     if (all && !paying.length) rows.push({ chips: [{ text: 'Nobody pays yet' }] }, { tip: `A front, or a shop on your corner that agrees to it, pays ${money(PROTECTION)} a day.` });
     for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(sim.protection(b))} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
-    if (all || sim.crew().length) rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
+    if (all || sim.crew().length) rows.push({ h: 'Crew', tone: 'you', n: `${crewUsed(sim) * 2} / ${sim.crewCap() * 2} shifts` });
     if (all && !sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
     for (const p of sim.crew()) rows.push({ label: sim.name(p), ...troubleTone(sim, p), note: `${report(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
@@ -280,7 +282,7 @@ export class Screens {
     const { sim } = this.g, met = sim.state.people.filter(p => p.met && !p.crew && p.job !== 'gang').sort((a, b) => b.rel - a.rel).slice(0, 40);
     // Your own people in trouble come first.
     const down: Row[] = sim.crew().filter(p => troubleTone(sim, p).tone).map(p => ({ label: sim.name(p), ...troubleTone(sim, p), note: report(sim, p), run: () => { this.panel.open(() => this.crewCard(p)); } }));
-    return [...(down.length ? [{ h: 'Your crew in trouble', tone: 'bad' } as Row, ...down, { h: 'People you know' } as Row] : []), ...met.map((p): Row => ({ label: sim.name(p), note: `${p.job === 'owner' ? workplace(sim, p) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.find(p); return 'Marked on your map.'; } }))];
+    return [...(down.length ? [{ h: 'Your crew in trouble', tone: 'bad' } as Row, ...down, { h: 'People you know' } as Row] : []), ...met.map((p): Row => ({ label: sim.name(p), note: `${p.job === 'owner' ? workplace(sim, p) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return `Around their block somewhere, mostly ${aboutText(p)}.`; this.find(p); return 'Marked on your map.'; } }))];
   }
   private orders(): Row[] {
     const { sim } = this.g, places = sim.owned().filter(b => b.status === 'owned');

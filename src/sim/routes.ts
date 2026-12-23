@@ -1,5 +1,6 @@
 import { money } from '../core/money';
 import { noteSold, OWN } from './tally';
+import { dueIn } from './schedule';
 import { clamp, dist2, hashSeed } from '../core/rng';
 import { DOCK_DEPTH, ROAD_HALF, SIDEWALK, lotOf, lotPoint, nearestCornerId, outwardYaw, type City } from '../world/city';
 import { BIZ, DAY_SECONDS, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, TIERS, type Gang, type Item } from './data';
@@ -261,7 +262,8 @@ export function way(city: City, a: { x: number; z: number }, b: { x: number; z: 
 function onward(sim: Sim, r: Route, v: Van) {
   const run = v.run!, first = r.stops.findIndex(s => !s.off); if (first < 0) return stopRoute(sim, r);
   if (run.stop === first && !run.rested) {
-    const due = run.since < 0 ? 0 : Math.max(r.every ? run.since + r.every - sim.now() : 0, run.busy ? 0 : ROUTES.slack);
+    // Off their shift, the driver goes home between rounds.
+    const due = run.since < 0 ? 0 : Math.max(r.every ? run.since + r.every - sim.now() : 0, run.busy ? 0 : ROUTES.slack, dueIn(sim, sim.state.people[v.driver]));
     if (due > 0) { run.wait = due; run.state = 'rest'; run.rested = true; run.path = []; return; }
   }
   if (run.stop === first) { run.since = sim.now(); run.busy = run.rested = false; }
