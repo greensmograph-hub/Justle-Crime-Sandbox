@@ -13,18 +13,79 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 
 | Who | What |
 | --- | --- |
-| The Claude agent that built the gangs | **Next: the jobs below.** Also crew growth, gangs, clubs, smuggling, politics, Brick and Sparkle, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
+| The Claude agent that built the gangs | **Next: the jobs below.** Also crew growth, crew posts and schedules (`src/sim/posts.ts`, `src/game/posts.ts`), schedules and needs for everybody, gangs, clubs, smuggling, politics, Brick and Sparkle, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
 | The Claude project (several threads) | A dice or numbers game, gambling house levels, cars that stop bullets, the Tab menu, the map, addresses and offices, banks and safes, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
 | Gemini (Antigravity, on the owner's PC) | First flickering geometry and textures, then rendering performance, mostly in `src/render/`. It pushes `gemini/` branches and does not merge: the Claude project reviews and merges them |
-| Nobody yet | A longshoremen's hall (a dock union that buys in bulk), exclusive supply deals with shops |
 
 Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them.
+Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. The Claude project is changing how production and sales show on the Empire card: stay out of `src/sim/places.ts` until that is on `justle-next`.
 
-Nothing is waiting. Sit-downs, named rivals, city rankings and jailed captains are all in.
+Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
+
+### 1. One schedule system for everybody
+
+**The owner asked for** one standard system of schedules that every person in the city uses: crew, shopkeepers, office staff, gang members, guards, police and passers-by. It started with their question whether workers have schedules, because assigned crew work endlessly.
+
+The crew part, which the Claude project proposed and the owner took up:
+
+- Each worker is set to days, nights or around the clock. Two people can split a day, so a big operation needs more crew.
+- They arrive, work, take a smoke or meal break, then walk out and go home when the shift ends.
+- Nights meet fewer witnesses but have fewer open shops to sell to. A place with nobody on shift is easier to rob.
+- New hires start on days. Crew in a saved game stay around the clock until the player changes them, so income does not suddenly drop.
+
+Constraints **(suggested)**:
+
+- Only people with names or jobs need anything stored. A passer-by's day can be worked out from the seed and the hour, so saves and frame rate do not suffer.
+- People out of sight are simulated cheaply. Nobody appears or vanishes in view (`unseen` in `src/game/posts.ts` already does this for crew).
+- Every place that needs staff still works when somebody goes home.
+- It stays right when time jumps, as after sleep or jail (`Sim.advance`).
+- The balance tests cover what crew on shifts earn (`test/balance.test.ts`, routes in `test/players.ts`).
+
+What keeps hours today, to bring into the one system:
+
+| Who or what | Today | Where |
+| --- | --- | --- |
+| Crew | Work every hour for a daily wage. Machines run by themselves | `hourly`, `runRoute`, `tend`, `wage` in `src/sim/sim.ts` |
+| Shops | Open and shut by kind, and the shopkeeper is there while open | `HOURS`, `openAt` in `src/sim/burglary.ts`; `isClosed` in `src/sim/sim.ts` |
+| Office firms | Doors open 9 to 5. The hour does not move the people inside | `officeHours` in `src/game/locks.ts`, `src/world/tenants.ts`, `src/interiors/build.ts` |
+| Gang members | At their shop by day, in the safehouse otherwise | `whereIs` in `src/sim/rivals.ts` |
+| Police sergeants | On their corner from 7 AM to 11 PM | `src/sim/precinct.ts`, `src/game/politics.ts` |
+| Passers-by | Fewer at night | `populate` in `src/game/actors.ts` |
+| Traffic and muggers | No hours | `src/game/traffic.ts`, `src/sim/mugger.ts` |
+
+People are only drawn near the player (`populate`, and the floors in `src/game/interiors.ts`). Everybody else is numbers in the simulation. A feature can already take over a crew member's hour with the `shift` hook (`onShift` in `src/sim/features.ts`); that name is about hospital, jail and driving, not work shifts.
+
+### 2. Needs for everybody
+
+**The owner asked for** people to have needs "just like the player has". Use the player's, in `src/sim/needs.ts` and `src/game/needs.ts`: energy, which runs down while awake and comes back with sleep, coffee and food; meals and their boosts; and style, clean clothes and haircuts where they make sense for somebody else. The player has no hunger meter, so don't invent one without asking.
+
+Proposed with the crew schedules: a worker left around the clock still works, but slows down, makes more mistakes and may ask for more pay.
+
+The constraints under job 1 apply here too **(suggested)**.
+
+### 3. A longshoremen's hall
+
+A dock union that buys in bulk. What the City of Gangsters guide says:
+
+- The hall sells nothing. Somebody has to introduce you before they deal.
+- They buy only the best liquor, by the barrel, and pay well.
+- It is not always by the water.
+- Selling there once while holding its territory is a legacy goal.
+
+**(suggested)** Buy Justle's better goods in bulk, stand it near the pier (`src/world/landings.ts`, `src/sim/smuggling.ts`), and add a legacy goal in `src/sim/story.ts`.
+
+### 4. Exclusive shop deals
+
+What the guide says:
+
+- You ask a business for an exclusive deal and they accept or not. It runs out after a while and you can ask again.
+- A friendly crew member gets it cheaper, so it costs something.
+- It calls such a shop a tied house. A luxury hotel as a tied house is a legacy goal, and nine at once is an achievement.
+
+The guide does not say what the deal gets you. **(suggested)** The shop buys your goods only from you, and gangs can't sell there while it lasts. The two hotels already have standing orders (`src/sim/hotels.ts`).
 
 ## Changed lately
 
