@@ -53,6 +53,6 @@ Anything that produces follows one framework: it is an object placed in a space 
 
 ## Checks before handing over
 
-`npx tsc --noEmit`, `npm test`, `npm run build`. One balance check is known to fail: "no route runs away from the rest", where money laundering earns about 1.6 to 1.7 times the median route (limit 1.6). The owner has not decided what to do about it, so leave the limit and the numbers as they are unless asked.
+`npx tsc --noEmit`, `npm test`, `npm run build`. Some balance checks fail since 0.15.0 or earlier: in "no route runs away from the rest", bootlegs and brick earn under 0.55 times the median route. The owner has not decided on those, so leave them unless asked.
 
 This repository is public: no saves, keys, built app files or personal details.

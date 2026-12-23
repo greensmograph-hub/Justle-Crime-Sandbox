@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.17.0
+
+- Lookouts lose patience. The more you hang about a guarded shop, the sooner they come over and shove you, and if you keep at it they attack. Walking off for a few minutes lets them cool down.
+- A mugger you chase down and beat drops everything they took.
+- A guard at your gambling house comes in through the door when the night starts and walks out to the pavement when it ends.
+- Your runners walk off down the street and walk back, instead of vanishing by the door.
+- A garage or chop shop takes a stolen car only from somebody it trusts a lot (22).
+- Cash on a rack shows as bundles on the shelves, and a safe shows its total in large figures.
+- Laundering through your own businesses now loses 13% instead of 10%.
+
 ## 0.16.0
 
 - Crashes show on cars where they happened: metal is pushed in, paint scrapes off and lamps go out. The cars you hit take damage too.

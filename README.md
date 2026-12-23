@@ -221,7 +221,7 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 
 ## Lookouts and raids
 
-- `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with.
+- `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with. Time spent hanging about also builds hidden heat that cools slowly: it brings the warning and shove sooner, and at `boil` they attack.
 - `src/game/raid.ts` runs a raid: the car, getting out and back in, and driving off (`RAID`). `traffic.send(car, points)` drives any car along a line of points, and `drivingLine` makes one along the streets. `test/raids.test.ts` checks both.
 
 ## Trust, favors and bigger jobs

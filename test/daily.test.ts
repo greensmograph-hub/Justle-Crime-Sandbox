@@ -98,7 +98,7 @@ describe('muggers', () => {
 describe('cars and keeping it legal', () => {
   it('pays less for a dented car or one seen being taken, and nothing while wanted', () => {
     expect(carWorth({})).toBe(1); expect(carWorth({ damage: 1 })).toBeCloseTo(0.3); expect(carWorth({ seen: true })).toBeCloseTo(0.6);
-    const s = new Sim(4), b = shop(s, 'garage'); s.state.people[b.owner].rel = 20;
+    const s = new Sim(4), b = shop(s, 'garage'); s.state.people[b.owner].rel = 25;
     expect(s.chopCar(b, { wanted: 1 }).ok).toBe(false); const cash = s.state.dirty;
     expect(s.chopCar(b, { damage: 1, seen: true }).ok).toBe(true); expect(s.state.dirty - cash).toBeLessThanOrEqual(Math.round(CHOP_PAY[1] * 0.18));
   });

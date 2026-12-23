@@ -4,7 +4,7 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
@@ -111,7 +111,7 @@ export class Screens {
       const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
       const mid = ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (k === 'chop' ? CHOP_SHOP_BONUS : 1), burning = !!c?.harm.fire;
       if (!mine && isStraight(sim, b)) rows.push({ p: 'They only fix cars with papers.' });
-      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !sim.canDeal(b), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
+      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : !lift && !sim.takesCars(b) ? `A stolen car takes ${CAR_TRUST} trust here` : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !(lift || sim.takesCars(b)), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
     }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business', tone: 'bank' });
@@ -131,7 +131,7 @@ export class Screens {
   private manage(b: Biz): Row[] {
     const { sim } = this.g, rows: Row[] = [];
     if (b.status === 'front') return [{ p: 'Your front. It holds this corner, pays you, and keeps the envelopes from shops nearby. Buy it outright to launder cash and furnish the room.' }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) }];
-    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder * bookPace(sim, b.lot))} a day less 10%.` });
+    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder * bookPace(sim, b.lot))} a day less ${Math.round(LAUNDER_CUT * 100)}%.` });
     const have = washable(sim, b); rows.push({ p: keptAt(sim, b.lot) >= 1 ? `${money(keptAt(sim, b.lot))} in cash is kept here. It goes through first, then what you carry.` : 'Cash has to be here to be laundered: in your pockets, or carried in as a crate.' });
     rows.push({ row: [200, 1000, 1e9].map(n => ({ label: n > 1e6 ? 'Launder all it can' : `Launder ${money(n)}`, main: n > 1e6, off: have < 1 || sim.washRoom(b) < 1, run: () => sim.launder(b, n) })) });
     return rows;

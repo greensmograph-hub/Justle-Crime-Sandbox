@@ -1,14 +1,14 @@
 /** The mugger in the street: they walk up, make their demand, and either get paid or swing. Rules in src/sim/mugger.ts. */
 import { dist2 } from '../core/rng';
-import { MUGGER, muggerOdds, robbed } from '../sim/mugger';
+import { MUGGER, muggerOdds, recover, robbed, type Loot } from '../sim/mugger';
 import { me } from '../sim/needs';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game, Target } from './game';
 
 interface Live { a: Actor; stage: 'closing' | 'asking' | 'fighting'; t: number }
-const games = new WeakMap<Game, { m: Live | null; look: number }>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { m: null, look: 0 }); return s; };
+const games = new WeakMap<Game, { m: Live | null; look: number; /** Somebody making off with the player's things. */ thief: { a: Actor; loot: Loot } | null }>();
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { m: null, look: 0, thief: null }); return s; };
 export const muggerOn = (g: Game) => live(g).m;
 
 /** Nobody close enough to step in, and no officer in earshot. */
@@ -27,8 +27,11 @@ export function sendMugger(g: Game, far = 11): Actor | null {
   }
   return null;
 }
-function flee(g: Game, m: Live) { m.a.mode = 'flee'; m.a.hold = 9; m.a.holds = undefined; live(g).m = null; }
-function pay(g: Game, m: Live) { g.hooks.toast(robbed(g.sim), 'bad'); g.sfx('cash', 0.6); flee(g, m); }
+function flee(g: Game, m: Live, hold = 9) { m.a.mode = 'flee'; m.a.hold = hold; m.a.holds = undefined; live(g).m = null; }
+function pay(g: Game, m: Live) {
+  const loot: Loot = { cash: 0, items: [] }; g.hooks.toast(robbed(g.sim, loot), 'bad'); g.sfx('cash', 0.6);
+  live(g).thief = { a: m.a, loot }; flee(g, m, 14);
+}
 function swing(g: Game, m: Live) { m.stage = 'fighting'; m.a.mode = 'fight'; m.a.temper = 14; m.a.hold = 0.4; g.hooks.toast('"Wrong answer."', 'bad'); }
 
 export const muggerPlay: Play = {
@@ -37,7 +40,12 @@ export const muggerPlay: Play = {
     out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: 6, label: `Hand it over (${Math.ceil(m.t)})`, act: () => pay(g, m) } satisfies Target);
   },
   step(g, dt) {
-    const s = live(g), m = s.m, p = g.player;
+    const s = live(g), m = s.m, p = g.player, t = s.thief;
+    if (t) {
+      // Run down and beaten before they get clear, and it all comes back.
+      if (t.a.mode === 'down') { g.hooks.toast(recover(g.sim, t.loot), 'good'); g.sfx('cash', 0.6); s.thief = null; }
+      else if (!g.crowd.list.includes(t.a)) s.thief = null;
+    }
     if (!m) {
       if ((s.look -= dt) > 0) return; s.look = 2;
       if (onFoot(g) && alone(g) && Math.random() < muggerOdds(g.sim, g.corner().id) && sendMugger(g)) g.hooks.toast('Somebody is following you', 'bad');
