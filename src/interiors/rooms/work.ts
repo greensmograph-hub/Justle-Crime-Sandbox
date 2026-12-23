@@ -281,7 +281,7 @@ const breakroom: Decorator = k => {
 // Warehouses.
 /** Pallet racking: `long` metres of shelves, drawn along the spot's x. */
 const rack = (k: Kit, s: Spot, tiers = 3, load = 0.8, tones = CARD, post = 0x2a5a8a, beam = 0xd87a28, high = 2.05) => {
-  const w = s.w, d = s.d, gap = (high - 0.1) / tiers; const a = s.art, up = k.paint('steel', post, 1); s.solid(0, 0, 0, w, high, d); for (const x of [0, w - 0.06]) { for (const z of [0, d - 0.06]) a.box(x, 0, z, x + 0.06, high, z + 0.06, up, up, false); for (let i = 0; i < (a.lite ? 0 : Math.floor((high - 0.1) / 0.62)); i++) a.tube(x + 0.03, 0.15 + i * 0.62, i % 2 ? 0.03 : d - 0.03, x + 0.03, 0.77 + i * 0.62, i % 2 ? d - 0.03 : 0.03, 0.015, up, 0.015, 4); }
+  const w = s.w, d = s.d, gap = (high - 0.1) / tiers; const a = s.art, up = k.paint('steel', post, 1); M.holds(a, 'rack', w / 2, Math.min(1.2, high * 0.6), d); s.solid(0, 0, 0, w, high, d); for (const x of [0, w - 0.06]) { for (const z of [0, d - 0.06]) a.box(x, 0, z, x + 0.06, high, z + 0.06, up, up, false); for (let i = 0; i < (a.lite ? 0 : Math.floor((high - 0.1) / 0.62)); i++) a.tube(x + 0.03, 0.15 + i * 0.62, i % 2 ? 0.03 : d - 0.03, x + 0.03, 0.77 + i * 0.62, i % 2 ? d - 0.03 : 0.03, 0.015, up, 0.015, 4); }
   for (let t = 0; t < tiers; t++) { const y = 0.06 + t * gap; { const p = k.paint('steel', t ? beam : STEEL, 1); for (const z of [0, d - 0.05]) a.box(0.06, y - 0.03, z, w - 0.06, y + 0.06, z + 0.05, p, p, true); a.box(0.06, y + 0.03, 0.05, w - 0.06, y + 0.058, d - 0.05, k.paint('steel', 0x9a9ea2, 1), undefined, y > 0.4); } let x = 0.12; while (x < w - 0.5) { const n = Math.min(k.rng.range(0.5, 1.1), w - 0.12 - x); if (n > 0.3 && k.rng.chance(load)) { const h = (gap - 0.12) * k.rng.range(0.45, 1), z = k.rng.range(0.03, 0.09); if (h > 0.34 && k.rng.chance(0.4)) { M.carton(a, x, y + 0.06, z, x + n - 0.06, y + 0.06 + h * 0.5, d - z, k.rng.pick(tones)); M.carton(a, x + 0.03, y + 0.06 + h * 0.5, z + 0.02, x + n - 0.1, y + 0.06 + h, d - z - 0.03, k.rng.pick(tones)); } else M.carton(a, x, y + 0.06, z, x + n - 0.06, y + 0.06 + h, d - z, k.rng.pick(tones)); } x += n; } }
 };
 const pallet = (k: Kit, s: Spot) => {
@@ -353,15 +353,15 @@ const hall: Decorator = k => {
 const warehouse: Decorator = k => {
   if (k.room.high) return hall(k); dock(k);
   lamps(k, 3.8, 4.5, 1.2, 0.25, 0xfff0d0); for (let u = 1.6; u < k.w - 0.5; u += 3.8) k.box(u, k.ceil - 0.22, 0, u + 0.14, k.ceil - 0.01, k.d, k.flat(0x6a4038)); k.shape().tube(0, k.ceil - 0.31, k.d * 0.22, k.w, k.ceil - 0.31, k.d * 0.22, 0.05, k.flat(0xa83a2a), 0.05, 8); if (k.bare) return;
-  k.rng.pick([...WAREHOUSES, ...WAREHOUSES.slice(0, 4)])(k); if (k.w > 9) { const s = k.against(2.4, 0.8, 2.1, 0.9); if (s) rack(k, s, 3, 0.7); } cabinet(k, 0x7a8a80);
+  k.rng.pick([...WAREHOUSES, ...WAREHOUSES.slice(0, 4)])(k); { const s = k.against(2.4, 0.8, 2.1, 0.9) ?? k.against(1.4, 0.6, 2.1, 0.7); if (s) rack(k, s, 3, k.rng.range(0.25, 0.95)); } cabinet(k, 0x7a8a80);
   const e = k.against(0.24, 0.2, 1.3, 0.3); if (e) { M.extinguisher(e.art, 0.12, 0.6, 0.09); e.face(0, 1.3, 0.24, 1.6, 0.02, k.flat(0xc82820)); } mount(k, 0.9, 1.1, 1.8, 'cork'); clock(k);
 };
 
 // Stockrooms. What is kept there follows from the shop in front.
 /** Space to leave in front of things. A shallow stockroom relies on its walkway instead. */
 const room = (k: Kit) => (k.d < 3.4 ? 0.05 : 0.7);
-const shelving = (k: Kit, tones: number[], w = k.rng.pick([1.2, 1.6, 2])) => { const s = k.against(w, 0.5, 2, room(k)); if (s) rack(k, s, k.rng.int(3, 4), 0.85, tones, 0x74787c, 0x9a9ea2); };
-const wares = (k: Kit, color = 0xffffff, w = 1.5) => { const s = k.against(w, 0.4, 2, room(k)); if (!s) return; M.gondola(s.art, w, 0.38, 1.95, k.paint('shelf', color), 4, 0x9a9ea2); s.solid(0, 0, 0, w, 1.95, 0.38); };
+const shelving = (k: Kit, tones: number[], w = k.rng.pick([1.2, 1.6, 2])) => { const s = k.against(w, 0.5, 2, room(k)); if (s) rack(k, s, k.rng.int(3, 4), k.rng.range(0.3, 0.95), tones, 0x74787c, 0x9a9ea2); };
+const wares = (k: Kit, color = 0xffffff, w = 1.5) => { const s = k.against(w, 0.4, 2, room(k)); if (!s) return; M.holds(s.art, 'rack', w / 2, 1.2, 0.38); M.gondola(s.art, w, 0.38, 1.95, k.paint('shelf', color), 4, 0x9a9ea2); s.solid(0, 0, 0, w, 1.95, 0.38); };
 const stack = (k: Kit, n: number, w: number, h: number, high: number, p: ReturnType<Kit['paint']>, top = p) => { for (let i = 0; i < n; i++) { const s = k.against(w, w, 1.2, 0.3); if (!s) return; for (let j = k.rng.int(1, high), y = 0; j > 0; j--, y += h) s.box(0, y, 0, w, y + h - 0.02, w, p, top); } };
 const sacks = (k: Kit, n: number, w: number, color: number) => { for (let i = 0; i < n; i++) { const s = k.against(w, w * 0.8, 1.2, 0.3); if (!s) return; const h = k.rng.int(2, 5); for (let j = 0; j < h; j++) M.sack(s.art, (j % 2) * 0.03, j * 0.16, 0, w - ((j + 1) % 2) * 0.03, j * 0.16 + 0.18, w * 0.8, color); s.solid(0, 0, 0, w, h * 0.16, w * 0.8); } };
 const drums = (k: Kit, n: number, color: number) => { for (let i = 0; i < n; i++) { const s = k.against(0.56, 0.56, 0.9, 0.2); if (s) drum(k, s, 0, 0, color); } };

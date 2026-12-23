@@ -4,6 +4,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Furniture can be searched: drawers, wardrobes, kitchen cupboards, fridges, bookcases and lockers in other people's homes, offices and back rooms. Each gives up what is in it once, until it is restocked days later, and anybody who sees you going through their things reacts.
+- Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
+- Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
+- Test tour: "Searching furniture and racks".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.

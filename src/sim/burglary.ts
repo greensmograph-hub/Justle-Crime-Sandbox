@@ -46,6 +46,7 @@ const AT_HOME: Find[] = ['bills', 'coins', 'wallet', 'purse', 'watch', 'ring', '
 
 /** Who the loose things in a place belong to: the shopkeeper, or whoever lives there if the city knows them. */
 export function ownerOf(sim: Sim, place: number): Person | null {
+  if (place < 0) return null;
   const b: Biz | undefined = sim.bizAt(place);
   if (b) return b.owner >= 0 ? sim.state.people[b.owner] : null;
   return sim.state.people.find(p => p.job === 'street' && p.lot === place) ?? null;
@@ -105,6 +106,62 @@ export function pocketWare(sim: Sim, place: number, unit: Unit): { ok: boolean; 
     keep(sim, { kind: ware as Find, cash: 0 }, null);
   }
   markTaken(sim, place, unit.id); return { ok: true, text: `Took ${name} off the shelf` };
+}
+// ---------- furniture and racks ----------
+/** Ids of what is in furniture and on racks, far from those of shelves. Each piece has its own run of them. */
+const STASH = 100000, PER_STASH = 20;
+export type Furnishing = 'drawers' | 'wardrobe' | 'cupboard' | 'fridge' | 'bookcase' | 'locker' | 'rack';
+export const FURNISHING: Record<Furnishing, string> = { drawers: 'the drawers', wardrobe: 'the wardrobe', cupboard: 'the cupboard', fridge: 'the fridge', bookcase: 'the bookcase', locker: 'the locker', rack: 'the rack' };
+/** What can turn up in each, and how often there is anything at all. */
+const IN: Record<Exclude<Furnishing, 'rack'>, { often: number; things: Ware[] }> = {
+  drawers: { often: 0.7, things: ['bills', 'bills', 'coins', 'watch', 'ring', 'lighter', 'smokes', 'pen', 'phone', 'pager', 'camera'] },
+  wardrobe: { often: 0.55, things: ['bills', 'wallet', 'purse', 'necklace', 'ring', 'shades', 'watch', 'perfume'] },
+  cupboard: { often: 0.6, things: ['snacks', 'sugar', 'water', 'candy', 'gum', 'coins', 'tissues'] },
+  fridge: { often: 0.6, things: ['water', 'water', 'snacks', 'snacks', 'candy'] },
+  bookcase: { often: 0.4, things: ['bills', 'bills', 'book', 'photo', 'player'] },
+  locker: { often: 0.6, things: ['wallet', 'phone', 'smokes', 'snacks', 'bills', 'watch', 'gum'] },
+};
+const RACKED: Ware[] = ['carparts', 'parts', 'paper', 'ink', 'tees', 'sugar', 'water', 'snacks', 'seeds', 'discs', 'shells', 'sims'];
+/** Whether a taken id is out of this piece, or says that it has been searched. */
+export const isOf = (id: number, stash: number) => Math.floor((id - STASH) / PER_STASH) === stash;
+/** Notes that a piece has been gone through, whether or not there was anything in it. */
+export function markSearched(sim: Sim, at: Stash) { markTaken(sim, at.key, STASH + at.id * PER_STASH + PER_STASH - 1); }
+/** Where what has been taken is noted: the place, or for the rooms a whole building shares, the building. */
+export const stashKey = (place: number, lot: number) => (place >= 0 ? place : -(lot + 1));
+/** One piece of furniture or rack: the key it is noted under, its own number in the building, and what it is. */
+export interface Stash { key: number; id: number; kind: Furnishing }
+/** What is still in one. The same until it has been emptied and restocked, and different from one piece to the next. */
+export function stashStock(sim: Sim, at: Stash): Unit[] {
+  const s = sim.state, rng = new Rng((s.seed ^ Math.imul(at.key * 977 + at.id + 13, 0x2c1b3c6d)) >>> 0), gone = s.x.burglary.taken[at.key], skip = gone && s.day - gone.day < RESTOCK ? gone.ids : [], out: Unit[] = [];
+  const put = (i: number, ware: Ware) => { const id = STASH + at.id * PER_STASH + i; if (!skip.includes(id)) out.push({ id, ware }); };
+  if (at.kind === 'rack') {
+    // A business keeps its own goods out the back. Anywhere else it could be anything.
+    const b = at.key >= 0 ? sim.bizAt(at.key) : undefined, own = b ? WARES[sim.kind(b)] : undefined, list = own ?? RACKED;
+    const kinds = [rng.pick(list), rng.pick(list), rng.pick(list)], n = rng.int(2, 14);
+    for (let i = 0; i < n; i++) put(i, kinds[rng.int(0, rng.int(0, 2))]);
+  } else if (rng.chance(IN[at.kind].often)) {
+    const n = rng.chance(0.25) ? 2 : 1; for (let i = 0; i < n; i++) put(i, rng.pick(IN[at.kind].things));
+  }
+  return out;
+}
+/** Money found with something: loose bills and change are money, and a wallet or purse has some in it. */
+function cashIn(sim: Sim, ware: Ware, id: number) {
+  const rng = new Rng((sim.state.seed ^ Math.imul(id + 29, 0x9e3779b1)) >>> 0);
+  return ware === 'bills' ? rng.int(12, 60) : ware === 'coins' ? rng.int(2, 9) : ware === 'wallet' || ware === 'purse' ? rng.int(5, 40) : 0;
+}
+/** Goes through a piece of furniture and pockets what is in it. What there is no room for stays where it is. */
+export function search(sim: Sim, at: Stash): { ok: boolean; text: string; took: Ware[]; cash: number } {
+  const from = FURNISHING[at.kind], stock = stashStock(sim, at), took: Ware[] = [], names: string[] = []; let cash = 0;
+  for (const unit of stock) {
+    const { ware } = unit, c = cashIn(sim, ware, unit.id);
+    if (ware === 'bills' || ware === 'coins') { keep(sim, { kind: ware, cash: c }, null); markTaken(sim, at.key, unit.id); cash += c; }
+    else if (ware === 'wallet' || ware === 'purse') { if (!pocketWare(sim, at.key, unit).ok) continue; sim.state.dirty += c; cash += c; names.push(wareName(ware).toLowerCase()); }
+    else { if (!pocketWare(sim, at.key, unit).ok) continue; names.push(wareName(ware).toLowerCase()); }
+    took.push(ware);
+  }
+  if (!stock.length) return { ok: true, text: `Nothing worth taking in ${from}`, took, cash };
+  if (!took.length) return { ok: false, text: `No room for what is in ${from}`, took, cash };
+  return { ok: true, text: `In ${from}: ${[...(cash ? [`$${cash}`] : []), ...names].join(', ')}`, took, cash };
 }
 export function markTaken(sim: Sim, place: number, id: number) {
   const t = sim.state.x.burglary.taken, old = t[place];

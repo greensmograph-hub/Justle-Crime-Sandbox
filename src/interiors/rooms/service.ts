@@ -111,7 +111,7 @@ const trolley = put(0.9, 0.55, 1, 0.75, (s, k) => { const a = s.art, m = k.flat(
 const letters = (k: Kit, l: Look, n: number, sides?: Side[]) => row(k, 0.9, n, 0.2, 1.8, 0.8, (s, i, x) => { if (!i) s.box(0, 0.7, 0, s.w, 1.82, 0.18, k.flat(l.trim)); s.face(x + 0.03, 0.73, x + 0.87, 1.79, 0.19, k.paint('mailbox', l.brass)); }, sides);
 
 // Back of house.
-const lockers: Thing = (k, sides) => { const c = k.rng.pick([0x7898a8, 0x98a088, 0xa88070, 0x9098a0]); return row(k, 0.4, 5, 0.5, 2, 0.8, (s, i, x) => { if (!i) s.box(0, 0, 0, s.w, 1.9, 0.5, k.flat(c)); s.face(x + 0.02, 0.06, x + 0.38, 1.45, 0.51, k.paint('steel', c, 1.6)); s.face(x + 0.06, 1.52, x + 0.34, 1.8, 0.51, k.paint('grille', c)); }, sides, 2); };
+const lockers: Thing = (k, sides) => { const c = k.rng.pick([0x7898a8, 0x98a088, 0xa88070, 0x9098a0]); return row(k, 0.4, 5, 0.5, 2, 0.8, (s, i, x) => { M.holds(s.art, 'locker', x + 0.2, 1.2, 0.5); if (!i) s.box(0, 0, 0, s.w, 1.9, 0.5, k.flat(c)); s.face(x + 0.02, 0.06, x + 0.38, 1.45, 0.51, k.paint('steel', c, 1.6)); s.face(x + 0.06, 1.52, x + 0.34, 1.8, 0.51, k.paint('grille', c)); }, sides, 2); };
 const mops = put(1.2, 0.5, 1.5, 0.7, (s, k) => { const a = s.art, c = k.flat(0xd8dcd8); M.mopBucket(a); s.solid(0, 0, 0.05, 0.42, 0.5, 0.45); a.loft([0.68, 0.04, 1.12, 0.42], 0, [0.6, 0, 1.2, 0.5], 0.46, c, k.flat(0x7a7e7a)); for (const [p, q, r, t] of [[0.58, 0, 1.22, 0.05], [0.58, 0.46, 1.22, 0.52], [0.58, 0.05, 0.63, 0.46], [1.17, 0.05, 1.22, 0.46]]) a.block(p, 0.44, q, r, 0.5, t, c); s.solid(0.6, 0, 0, 1.2, 0.5, 0.5); a.tube(0.9, 0.6, 0, 0.9, 0.95, 0.03, 0.016, k.flat(0xb0b4b8), 0.016, 6); M.tap(a, 0.9, 0.74, 0.03); });
 const supplies = put(1.3, 0.42, 1.9, 0.7, (s, k) => { const a = s.art; M.shelving(a, 1.3, 0.42, 1.85, 4, 0x9a9ea2); s.solid(0, 0, 0, 1.3, 1.8, 0.42); for (const y of [0.11, 0.69, 1.275]) { let x = 0.12; while (x < 1.12) { const c = k.rng.pick([0xe8e4d8, 0x3c78b0, 0xd0a030, 0x509060, 0xc04838]), r = k.rng.next(), w = 0.12; if (r < 0.35) { a.lathe(x + 0.03, 0.22, [[0.075, y], [0.08, y + 0.2], [0.03, y + 0.25], [0.03, y + 0.29], [0, y + 0.29]], [k.flat(c), k.flat(c), k.flat(0xf0f0ec), k.flat(0xf0f0ec)], 7); x += 0.1; } else if (r < 0.6) { a.can(x + 0.06, 0.2, 0.1, y, y + 0.22, k.flat(c), k.flat(0xb0b4b8), 9); x += 0.14; } else if (r < 0.85 && x < 0.95) { M.carton(a, x, y, 0.06, x + 0.3, y + k.rng.range(0.2, 0.34), 0.36); x += 0.24; } x += w; } } });
 const workbench = put(1.8, 0.65, 2, 0.75, (s, k) => { const a = s.art; a.block(0, 0.82, 0, 1.8, 0.9, 0.65, k.paint('wood')); M.drawers(a.at(0.04, 0, 0.03), 0.46, 0.82, 0.56, k.paint('steel', 0xb83830), 1, 4, 0xc4c8cc, 0.02); a.block(1.66, 0, 0.05, 1.74, 0.82, 0.6, k.flat(0x4c4c4c)); a.box(0.5, 0.2, 0.05, 1.66, 0.23, 0.58, k.paint('wood'), undefined, true); s.solid(0, 0, 0, 1.8, 0.9, 0.65); const v = k.flat(0x4a6880); a.block(1.32, 0.9, 0.38, 1.46, 0.96, 0.6, v); a.block(1.35, 0.96, 0.4, 1.43, 1.04, 0.5, v); a.block(1.31, 1.02, 0.4, 1.47, 1.1, 0.46, v); a.block(1.31, 1.02, 0.53, 1.47, 1.1, 0.59, v); a.tube(1.39, 1.03, 0.59, 1.39, 1.03, 0.7, 0.014, k.flat(0xb0b4b8), 0.014, 6, true); a.tube(1.31, 1.03, 0.69, 1.47, 1.03, 0.69, 0.008, k.flat(0xb0b4b8), 0.008, 4); s.face(0, 1.1, 1.8, 1.95, 0.02, k.paint('wood', 0xd8b890)); M.tools(s.art, 0, 1.25, 1.8, k.rnd); });
@@ -219,7 +219,7 @@ const tenement: Hall = (k, l) => {
   // A guard behind glass, or the shell of a booth nobody has sat in for years.
   const s = k.against(1.7, 1.6, 2.3, 0.8, ['left', 'right']); if (s) { const p = k.paint('steel', 0x8a9490, 1); s.box(0, 0, 1.52, 1.7, 1, 1.6, p); s.box(0, 1, 1.52, 1.7, 1.06, 1.68, k.flat(0x54585a)); for (const x of [0, 0.8, 1.62]) s.box(x, 1.06, 1.52, x + 0.08, 2.2, 1.6, k.flat(0x54585a)); s.box(0, 2.2, 0, 1.7, 2.35, 1.62, p); s.box(0, 0, 0, 0.06, 1, 1.52, p); if (k.rng.chance(0.65)) s.person(0.85, 0.75, 'staff'); }
   if (k.w > 12) columns(k, k.paint('tiles', l.dado, 1), k.flat(l.trim), k.w * 0.24); for (let w = 9; w < k.w; w += 5) { const m = k.middle(1.6, 1, 0.6); if (m) { const wd = k.paint('wood', 0xb89070); M.bench(m.art.at(0, 0, 0.53), 1.6, wd, true); M.bench(m.art.at(1.6, 0, 0.47, Math.PI), 1.6, wd, true); m.solid(0, 0, 0, 1.6, 0.8, 1); } }
-  bench(k, ['left', 'right']); bench(k); board(k, ['left', 'right']); radiator(k); vending(k); if (l.worn) scatter(k, [trolley, bags, papers, crates], 3); bike(k); extinguisher(k); bin(k); clock(k);
+  bench(k, ['left', 'right']); bench(k); board(k, ['left', 'right']); radiator(k); vending(k); if (l.worn) scatter(k, [trolley, bags, papers], 3); bike(k); extinguisher(k); bin(k); clock(k);
 };
 const modern: Hall = (k, l) => {
   const wood = k.paint('wood', 0xd8b890, 2), slat = k.rng.pick<Side>(['left', 'right']); cover(k, k.paint('sidewalk', 0xd0d0cc, 2.4)); band(k, 0, k.ceil, wood, wood, [slat], 0.05); band(k, 2.3, 2.36, k.flat(0xfff0d0, 1), undefined, ['left', 'right'], 0.09);
@@ -242,14 +242,14 @@ const hotel: Hall = (k, l) => {
 
 const basementHall = (k: Kit, l: Look) => {
   cover(k, k.paint('asphalt', 0xc0bcb4, 2)); lamps(k, 4, 0.9, 0.16, 0xf0f8e8, 0.2); pipes(k, k.rng.shuffle([...RISERS]).slice(0, 3)); band(k, 0, 0.9, k.flat(l.dado, k.glow * 0.8), k.flat(0xe0b830)); doorways(k, l);
-  extinguisher(k); breakers(k, ['left', 'right', 'back']); scatter(k, [papers, extinguisher, crates, trolley, ladder, gauges, bags], 2, HALL_SIDES);
+  extinguisher(k); breakers(k, ['left', 'right', 'back']); scatter(k, [papers, extinguisher, trolley, ladder, gauges, bags], 2, HALL_SIDES);
 };
 const hallway = (k: Kit, l: Look) => {
   const homes = k.plan.use === 'homes', office = k.plan.use === 'offices';
   band(k, 0, office ? 0.14 : 1.05, k.paint(l.pick > 0.75 && !office ? 'wood' : 'white', l.pick > 0.75 && !office ? 0xb08868 : l.dado, 2), k.flat(l.trim));
   if (office) { lamps(k, 3.2, 1.1, 0.3, 0xf0f8ff); } else lamps(k, 4, l.pick < 0.5 ? 0.9 : 0.35, l.pick < 0.5 ? 0.25 : 0.35, undefined, l.worn ? 0.3 : 0);
   doorways(k, l, homes); extinguisher(k, ['front', 'right', 'left']); if (!office) radiator(k, ['front']);
-  const lived: Thing[] = [plant, papers, bike, crates, board, radiator], rough: Thing[] = [bags, trolley, papers, crates, bike, board], work: Thing[] = [plant, plant, cooler, bin, board, papers];
+  const lived: Thing[] = [plant, papers, bike, board, radiator], rough: Thing[] = [bags, trolley, papers, bike, board], work: Thing[] = [plant, plant, cooler, bin, board, papers];
   scatter(k, office ? work : l.worn ? rough : lived, count(k, 9, 1, 3), HALL_SIDES); pictures(k, office ? 2 : l.worn ? 0 : 1, l.brass, ['front', 'left', 'right']);
 };
 
@@ -267,7 +267,7 @@ const LOCKUPS: ((k: Kit) => void)[] = [
   k => { motorbike(k); workbench(k); drums(k); shelving(k); ladder(k); bin(k); },
   k => { kitDrums(k); amps(k); amps(k); sofa(0x6a4a6a)(k); crates(k); k.hang(0.6, 1.2, 2, k.flat(0xc8553a)); k.hang(0.6, 1.2, 2, k.flat(0xd8b050)); },
   k => { for (let i = 0; i < count(k, 9, 2, 4); i++) shelving(k); pallet(k); trolley(k); },
-  k => { for (let i = 0; i < 3; i++) pallet(k); crates(k); drums(k); if (k.rng.chance(0.4)) k.middle(0.5, 0.5, 0.3)?.person(0.25, 0.25, 'worker'); },
+  k => { shelving(k); for (let i = 0; i < 3; i++) pallet(k); crates(k); drums(k); if (k.rng.chance(0.4)) k.middle(0.5, 0.5, 0.3)?.person(0.25, 0.25, 'worker'); },
   k => { crates(k); papers(k); if (k.rng.chance(0.6)) sheeted(k); },
   k => { for (let i = 0; i < 4; i++) crates(k); bags(k); bags(k); papers(k); papers(k); trolley(k); wardrobe(k); bike(k); },
 ];
@@ -314,7 +314,7 @@ export const SERVICE: Partial<Record<RoomKind, Decorator>> = {
     k.box(0.35, 0.021, 0.25, k.w - 0.35, 0.05, 1.3, k.paint('cloth', 0x4c4840));
     if (arch) { const v = 2.4, p = k.flat(l.trim); for (const [a, b] of [[0, 0.3], [k.w - 0.3, k.w]]) { k.box(a, 0, v, b, k.ceil, v + 0.14, p, p, true); k.claim(a, v - 0.1, b, v + 0.24); } k.box(0.3, 2.25, v, k.w - 0.3, k.ceil, v + 0.14, p); }
     letters(k, l, k.plan.levels.length > 4 ? 3 : 2, ['left', 'right']); board(k, ['left', 'right']); radiator(k, ['left', 'right']); extinguisher(k, ['left', 'right']);
-    scatter(k, l.worn ? [bike, bags, papers, crates, trolley] : [bike, plant, papers, radiator], k.d > 7 ? 2 : 1); pictures(k, 1, l.brass);
+    scatter(k, l.worn ? [bike, bags, papers, trolley] : [bike, plant, papers, radiator], k.d > 7 ? 2 : 1); pictures(k, 1, l.brass);
   },
   corridor: k => {
     const l = look(k); if (k.plan.lift) k.claim(2.85 - k.room.u0, 0.3, 4.4 - k.room.u0, k.d);
@@ -339,7 +339,7 @@ export const SERVICE: Partial<Record<RoomKind, Decorator>> = {
     const duct = k.paint('steel', k.rng.pick([0xc0c4c8, 0xb0a898, 0x98a8b0]), 1.5), y = k.ceil - 0.5, at = side ? 0.25 : (wide ? k.d : k.w) - 0.8, x = (wide ? k.w : k.d) * k.rng.range(0.35, 0.65);
     if (wide) { k.box(0, y, at, k.w, k.ceil - 0.08, at + 0.55, duct); k.box(x, y + 0.05, 0, x + 0.4, k.ceil - 0.1, k.d, duct); } else { k.box(at, y, 0, at + 0.55, k.ceil - 0.08, k.d, duct); k.box(0, y + 0.05, x, k.w, k.ceil - 0.1, x + 0.4, duct); }
     const u = k.w * 0.5, v = k.d * 0.5; k.box(u - 0.25, 0.021, v - 0.25, u + 0.25, 0.03, v + 0.25, k.paint('grille', 0x606468)); k.box(u - 0.9, 0.021, v + 0.3, u + 0.2, 0.026, v + 0.9, k.flat(0x34383a)); band(k, 0, 0.35, k.flat(0x4c4844), k.flat(0x5c5854));
-    (k.rng.chance(0.55) ? oldBoiler : newBoilers)(k) || newBoilers(k); airHandler(k); scatter(k, [tank, pumps, chiller, oilTank, tank], count(k, 9, 2, 5)); gauges(k); scatter(k, [workbench, ladder, gauges, pumps, drums, mops, breakers, crates], count(k, 14, 2, 5)); extinguisher(k);
+    (k.rng.chance(0.55) ? oldBoiler : newBoilers)(k) || newBoilers(k); airHandler(k); scatter(k, [tank, pumps, chiller, oilTank, tank], count(k, 9, 2, 5)); gauges(k); scatter(k, [workbench, ladder, gauges, pumps, drums, mops, breakers], count(k, 14, 2, 5)); extinguisher(k);
   },
   electrical: k => {
     lamps(k, 3.2, 1.1, 0.16, 0xf0f8ff, 0.1);
