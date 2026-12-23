@@ -4,6 +4,7 @@ import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
 import { frontKind } from '../world/fixtures';
@@ -141,7 +142,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
   }
 
-  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), glows(city, glass), train(city, material));
+  const decals = new Decals(marks); group.userData.decals = decals; lampMap(city); group.add(decals.mesh, sky(), signs(city), plates(city), glows(city, glass), train(city, material));
   return group;
 }
 
@@ -379,6 +380,30 @@ function signs(city: City): THREE.Mesh {
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + AH) / cv.height, t1 = 1 - cy / cv.height;
     uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const mesh = new THREE.Mesh(geo, signMaterial(tex));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** The number and street over every street door. */
+function plates(city: City): THREE.Mesh {
+  const COLS = 16, CW = 128, CH = 48, cv = document.createElement('canvas');
+  cv.width = COLS * CW; cv.height = THREE.MathUtils.ceilPowerOfTwo(Math.ceil(city.lots.length / COLS) * CH);
+  const g = cv.getContext('2d')!, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  city.lots.forEach((l, i) => {
+    const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l), a = addressOf(city, l.id);
+    g.fillStyle = '#d8c48a'; g.fillRect(cx, cy, CW, CH); g.fillStyle = '#17181c'; g.fillRect(cx + 3, cy + 3, CW - 6, CH - 6);
+    g.fillStyle = '#f2e6c9'; g.font = '700 28px "Arial Narrow", Arial, sans-serif'; g.fillText(String(a.number), cx + CW / 2, cy + 18, CW - 12);
+    g.font = '700 13px "Arial Narrow", Arial, sans-serif'; g.fillText(a.street.toUpperCase(), cx + CW / 2, cy + 37, CW - 12);
+    const u = entryU(l), n = pos.length / 3;
+    for (const [du, y] of [[-0.48, 2.22], [0.48, 2.22], [0.48, 2.58], [-0.48, 2.58]]) { const [x, z] = f.at(u + du, -0.08); pos.push(x, CURB + y, z); }
+    const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
+    uv.push(s0, t0, s1, t0, s1, t1, s0, t1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;

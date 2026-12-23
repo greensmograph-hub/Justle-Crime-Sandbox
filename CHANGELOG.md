@@ -2,9 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.21.1
+## 0.22.1
 
 - Goods and small things in shops and homes no longer float. They now sit flat on a counter, table, machine top or the floor, with nothing poking through them. Before, some hung in the air over chairs and other furniture.
+
+## 0.22.0
+
+- Every building has a street address, shown on a plate over its street door. Numbers run along each street, a hundred to a block, odd on one side and even on the other. Saved games have them too.
+- The top of the screen shows the address of the building you are at, and the map shows it when you point at any building, not only shops.
+- Jobs, markers, lifts and your place cards say the address. A building with no name is now called by its address, not by its nearest corner.
+- Test tour: new check "Street addresses".
 
 ## 0.21.0
 

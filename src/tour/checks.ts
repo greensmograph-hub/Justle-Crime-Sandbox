@@ -69,6 +69,8 @@ const nightShop = (hour: number, kinds: BizKind[], tier: number, byThing = false
     },
   };
 };
+/** A few steps back from a building's street door, far enough to read the number over it. */
+const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
 const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
 const cash = (sim: Sim, n: number, bank = 0) => { sim.state.dirty = n; sim.state.bank = bank; };
 const roof = (map: MapKind): Jump => ({ options: { map }, sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) });
@@ -276,6 +278,8 @@ export const CHECKS: Check[] = [
       go: staffed(['kneader', 'kiln', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { clay: 24, paper: 4 }); s.state.hand = { item: 'clay', furn: null, n: 6 }; }, 'kneader') },
     { id: 'gh-sparkle', title: 'Making Sparkle', todo: 'Load the light trap with dead neon, then the singing dome with shimmer and glass stones. Try working a batch by hand.', expect: 'The trap is fast at night and slow by day. The dome turns shimmer and stones into Sparkle.',
       go: staffed(['trap', 'dome', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { neon: 12, stones: 4, shimmer: 8 }); s.state.hand = { item: 'neon', furn: null, n: 4 }; s.state.hour = 22; }, 'trap') },
+    { id: 'addresses', title: 'Street addresses', todo: 'Read the number over the door. Walk along the block and across the street, then open the map and point at a few buildings, shops and others.', expect: 'Every door has a number and a street. Numbers climb along the street, odd on one side and even on the other. The top of the screen and the map show the same address.',
+      go: doorway(s => s.city.lots.find(l => !l.biz && !l.mark && !l.slant && !l.civic)!) },
     { id: 'gh-suites', title: 'Upstairs businesses', todo: 'This business is one floor up. Go in at the street door, take the stairs and look round. Visit a few other shops of different sizes.', expect: 'You reach the suite by the stairs, it is furnished and someone is at the counter in opening hours. Shops differ in size and nothing overlaps.',
       go: before(s => s.city.lots.find(l => shopLevel(l) === 1)!, 'Upstairs business', s => { s.state.hour = 12; }) },
     { id: 'gh-warehouses', title: 'Warehouse halls', todo: 'Go into this industrial building\u2019s ground floor and walk round the units. Look at the big doors on the street.', expect: 'The hall is two floors high, open or split into units, each with a large street door. You can walk everywhere without getting stuck.',

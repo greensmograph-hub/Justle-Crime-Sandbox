@@ -1,5 +1,6 @@
 /** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. */
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
+import { addressOf } from '../world/address';
 import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
 import { knownGang, seenHolder } from '../sim/unlocks';
 import { hoursText, openAt } from '../sim/burglary';
@@ -216,7 +217,7 @@ export class BigMap {
   private hover() {
     const p = this.mouse; if (!p || this.drag?.moved) { this.tip.hidden = true; this.cv.style.cursor = this.drag ? 'grabbing' : ''; return; }
     const b = this.base(p), x = b.x / this.map.k + this.map.x0, z = b.y / this.map.k + this.map.z0, l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
-    const card = this.about(p, l, { x, z });
+    const card = this.about(p, l ?? this.g.city.lots.find(q => onLot(q, x, z)), { x, z });
     this.tip.hidden = !card; this.cv.style.cursor = l || this.pinUnder(p) ? 'pointer' : '';
     if (!card) return;
     const key = JSON.stringify(card);
@@ -237,8 +238,9 @@ export class BigMap {
     for (const j of jobs) { flags.push({ text: 'Job here', tone: 'bank' }); facts.push(['Job', sim.jobText(j)]); }
     let title = '', type = '', icon: Place | undefined;
     if (l) {
-      icon = l.civic ?? l.biz!; title = l.biz === 'home' ? 'Home' : l.name;
-      type = l.civic ? '' : l.biz === 'home' ? 'Your safehouse' : BIZ[l.biz!].label;
+      const at = addressOf(city, l.id).text, what = l.civic || !l.biz ? '' : l.biz === 'home' ? 'Your safehouse' : BIZ[l.biz].label;
+      icon = l.civic ?? l.biz ?? undefined; title = l.biz === 'home' ? 'Home' : l.name || at;
+      type = title === at ? '' : what ? `${what} · ${at}` : at;
       const b = l.biz && l.biz !== 'home' ? sim.bizAt(l.id) : null;
       if (l.biz && l.biz !== 'home') {
         const open = !!b && b.faction === 0 ? true : openAt(l.biz, sim.state.hour), shut = !!b && (b.status === 'shut' || sim.offline(b));

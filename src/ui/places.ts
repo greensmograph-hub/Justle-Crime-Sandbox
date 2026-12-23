@@ -4,6 +4,8 @@
  */
 import type { Game } from '../game/game';
 import { money } from '../core/money';
+import { addressOf } from '../world/address';
+import { lotOf } from '../world/city';
 import { dailyFlows, placeStats, waiting, type PlaceStats } from '../sim/places';
 import type { Biz } from '../sim/sim';
 import { crowded } from '../sim/posts';
@@ -43,7 +45,7 @@ function flows(g: Game) {
 
 function card(g: Game, b: Biz, s: PlaceStats, footer: string[], mark: () => void) {
   const { sim } = g, front = b.status === 'front', name = el('button', 'name', sim.lotName(b.lot)); name.type = 'button'; name.title = 'Mark it on your map'; name.onclick = mark;
-  const box = el('article', 'place', el('header', '', name, el('span', '', front ? 'Front' : '')));
+  const box = el('article', 'place', el('header', '', name, el('span', '', `${front ? 'Front · ' : ''}${addressOf(sim.city, lotOf(b.lot)).text}`)));
   if (!front) {
     const p = s.power;
     box.append(meter('Power', p.used, p.cap, `${p.used} / ${p.cap} kW`));

@@ -86,6 +86,10 @@ Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 1
 
 M, or the Map tab on the phone, fills the screen with the city. The game is paused behind it. `src/ui/bigmap.ts` moves and zooms it and draws the column beside it; `src/ui/map.ts` paints the streets, the marks and the pictures on each business, and the small map in the corner uses the same code. A new kind of business needs a picture in `ART` there. A click sets the marker the route follows, a right click saves a pin (`state.pins`, up to 20).
 
+## Addresses
+
+`src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
+
 ## Test tour
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
