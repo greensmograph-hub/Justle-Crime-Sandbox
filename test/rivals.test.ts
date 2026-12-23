@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { hasWeapon } from '../src/sim/arms';
 import { GANGS, RIVALS } from '../src/sim/data';
 import { vacant } from '../src/sim/politics';
-import { agree, askTalk, atHome, atPeace, bossOf, breakDeals, buyLead, crewAt, crewBars, dealWith, die, emptyLair, emptyStash, fell, hireCrew, isHideout, learnLair, orderHit, outfitOf, permit, person, pinch, sendOff, shopsOf, startWar, terms, whereIs, type Deal } from '../src/sim/rivals';
+import { askTalk, atHome, atPeace, bossOf, breakDeals, buyLead, crewAt, crewBars, dealWith, die, emptyLair, emptyStash, fell, hireCrew, isHideout, learnLair, orderHit, outfitOf, permit, person, pinch, seal, sendOff, shopsOf, startWar, terms, whereIs, type Deal } from '../src/sim/rivals';
+import { propose, tableOf } from '../src/sim/barter';
 import { Sim, type Gang, type State } from '../src/sim/sim';
 import { hideoutOpened, rivalsPlay } from '../src/game/rivals';
 import { lotFrame, lotOf, lotPoint } from '../src/world/city';
@@ -11,8 +12,8 @@ import { pass, put, street } from './street';
 
 const copy = (s: Sim) => JSON.parse(JSON.stringify(s.snapshot())) as State;
 const at = (s: Sim) => { s.state.x.rivals.talk!.at = s.now(); };
-/** Sits down with a gang and takes one of the deals on the table, whatever it costs. */
-function deal(s: Sim, g: Gang, kind: Deal, against: Gang | 0 = 0) { s.state.dirty += 20000; const t = terms(s, g).find(q => q.kind === kind && q.against === against)!; return agree(s, g, t); }
+/** Shakes hands on a deal, if they would. What it costs is in barter.test.ts. */
+function deal(s: Sim, g: Gang, kind: Deal, against: Gang | 0 = 0) { const t = terms(s, g).find(q => q.kind === kind && q.against === against)!; if (!t.no) seal(s, g, kind, against); return { ok: !t.no }; }
 
 describe('rival gangs', () => {
   it('start with a boss, people, shops and a safehouse of their own', () => {
@@ -44,7 +45,7 @@ describe('rival gangs', () => {
     }
   });
   it('keep their hours: at their shops by day, asleep at night', () => {
-    const s = new Sim(1), o = outfitOf(s, 1), boss = bossOf(o)!; s.state.hour = 13; expect(typeof whereIs(s, o, boss)).toBe('number'); const day = atHome(s, o).length; s.state.hour = 3; expect(whereIs(s, o, boss)).toBe('lair'); expect(atHome(s, o).length).toBe(o.members.length); expect(day).toBeLessThan(o.members.length);
+    const s = new Sim(1), o = outfitOf(s, 1), boss = bossOf(o)!; s.state.hour = 13; expect(whereIs(s, o, boss)).toBe('lair'); expect(typeof whereIs(s, o, o.members.find(m => !m.boss && m.post >= 0)!)).toBe('number'); const day = atHome(s, o).length; s.state.hour = 3; expect(whereIs(s, o, boss)).toBe('lair'); expect(atHome(s, o).length).toBe(o.members.length); expect(day).toBeLessThan(o.members.length);
     expect(pinch(s, 1)).toBeTruthy(); expect(atHome(s, o).length).toBe(o.members.length - 1);
   });
   it('replace a dead boss, and end when nobody is left and the safehouse is empty', () => {
@@ -64,7 +65,7 @@ describe('deals', () => {
   it('are made at a sit-down in a neutral place, and cost more when they are angry', () => {
     const s = new Sim(1); expect(askTalk(s, 1).ok).toBe(true); const t = s.state.x.rivals.talk!; expect(s.bizAt(t.place)?.faction ?? -1).toBe(-1); expect(askTalk(s, 2).ok).toBe(false);
     const calm = terms(s, 1)[1].price; s.state.hostility[1] = 80; expect(terms(s, 1)[1].price).toBeGreaterThan(calm); at(s); expect(whereIs(s, outfitOf(s, 1), bossOf(outfitOf(s, 1))!)).toBe('talk');
-    s.state.dirty = 0; expect(agree(s, 1, terms(s, 1)[1]).ok).toBe(false); expect(deal(s, 1, 'peace').ok).toBe(true); expect(atPeace(s, 1)).toBe(true); expect(s.state.hostility[1]).toBeLessThanOrEqual(20);
+    expect(deal(s, 1, 'peace').ok).toBe(true); expect(atPeace(s, 1)).toBe(true); expect(s.state.hostility[1]).toBeLessThanOrEqual(20);
   });
   it('hurt your word when you do not turn up, and not when you do', () => {
     for (const met of [false, true]) { const s = new Sim(1); askTalk(s, 1); s.state.x.rivals.talk!.met = met; s.advance(RIVALS.wait + RIVALS.stay + 1); expect(s.state.x.rivals.talk).toBeNull(); expect(s.state.x.rivals.word).toBe(RIVALS.word - (met ? 0 : RIVALS.stoodUp)); }
@@ -81,7 +82,7 @@ describe('deals', () => {
     const s = new Sim(1); s.state.hostility[1] = 0; outfitOf(s, 1).temper = 'careful'; const shops = shopsOf(s, 3).length + outfitOf(s, 3).members.length; expect(deal(s, 1, 'pact', 3).ok).toBe(true); s.advance(24 * 15); expect(shopsOf(s, 3).length + outfitOf(s, 3).members.length).toBeLessThan(shops + 3); expect(Object.keys(s.state.x.rivals.feuds)).toContain('1-3');
     const q = new Sim(1); q.state.hostility[1] = 0; q.state.x.rivals.word = 20; expect(deal(q, 1, 'pact', 3).ok).toBe(false); deal(q, 1, 'peace'); breakDeals(q, 1, 'a test'); expect(q.state.x.rivals.word).toBe(0); expect(askTalk(q, 1).ok).toBe(false);
   });
-  it('let a losing gang pay for peace', () => { const s = new Sim(1); startWar(s, 1, 'War'); const o = outfitOf(s, 1); o.score = 90; o.temper = 'hothead'; s.state.gangCash[1] = 4000; const t = terms(s, 1).find(q => q.kind === 'peace')!, cash = s.state.dirty; expect(t.price).toBeLessThan(0); expect(agree(s, 1, t).ok).toBe(true); expect(s.state.dirty).toBeGreaterThan(cash); expect(o.war).toBe(0); });
+  it('let a losing gang pay for peace', () => { const s = new Sim(1); startWar(s, 1, 'War'); const o = outfitOf(s, 1); o.score = 90; o.temper = 'hothead'; s.state.gangCash[1] = 4000; const t = terms(s, 1).find(q => q.kind === 'peace')!, cash = s.state.dirty; expect(t.price).toBeLessThan(0); s.state.x.rivals.talk = null; const table = tableOf(s, 1); expect(table.offer.deals[0].kind).toBe('peace'); expect(table.offer.take.cash).toBeGreaterThan(0); expect(propose(s, 1).ok).toBe(true); expect(s.state.dirty).toBeGreaterThan(cash); expect(o.war).toBe(0); });
 });
 
 describe('corner crews', () => {
