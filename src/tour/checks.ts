@@ -23,6 +23,7 @@ import { hallPlay } from '../game/hall';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
 import { CHAIN, chain, sendWord, tieOf } from '../sim/chain';
 import { HANGOUTS, denOf, hallOf } from '../sim/hangouts';
+import type { Trade } from '../sim/talent';
 import { handover, shortOf } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { seeGang } from '../sim/unlocks';
@@ -204,6 +205,17 @@ function casinoFloor(s: Sim, lot: number) {
   const plan: [FurnKind, number, number][] = [['housebar', mid, back - 2], ['cardtable', r.u0 + 2.2, back - 4], ['blackjack', r.u1 - 2.2, back - 4], ['dicetable', r.u0 + 3, back - 7.5], ['slots', r.u1 - 1.6, back - 7.5], ['slots', r.u1 - 2.8, back - 7.5], ['sofa', r.u0 + 2, back - 1]];
   for (const [kind, u, v] of plan) if (s.fits(lot, kind, u, v, 0)) s.state.furn.push({ id: s.state.nextId++, kind, lot, u, v, rot: 0, load: {}, left: 0, done: 0 }); else furnish(s, lot, kind);
 }
+/** A hall or den of your own, open, with two people in it looking for work. */
+const ownSpot = (pieces: FurnKind[], trades: Trade[], hour: number): Jump => {
+  let lot = -1;
+  return {
+    sim: s => {
+      lot = own(s, shop(s, 'corner', 'video', 'diner', 'bar')).lot; cash(s, 3000, 3000); s.state.hour = hour; for (const k of pieces) furnish(s, lot, k);
+      s.state.people.filter(p => p.job === 'street' && !p.crew).slice(0, trades.length).forEach((p, i) => s.state.x.talent.waiting.push({ who: p.id, lot, trade: trades[i], grade: i + 1, catch: i ? 'thief' : null, seen: 2, came: s.state.day, played: -1 }));
+    },
+    place: g => { const f = g.sim.state.furn.find(f => f.lot === lot && f.kind === pieces[0])!, l = g.sim.lot(g.sim.bizAt(lot)!), [x, z] = lotFrame(l).at(f.u, f.v); stand(g, { ...lotPoint(l, 1.5), y: CURB }); if (!standBy(g, { x, y: CURB, z }, t => t.label.startsWith('Your '), CURB)) face(g, { x, z }); },
+  };
+};
 /** A table room of your own, open for the evening. */
 const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void, by: FurnKind = 'cardtable', room?: (sim: Sim) => number): Jump => {
   let lot = -1;
@@ -408,6 +420,10 @@ export const CHECKS: Check[] = [
       go: hangout('hall', 20) },
     { id: 'gaming-den', title: 'The gaming den and hustle crews', todo: 'You are inside the gaming den. Talk to one of the people here who has a name. Under Work, try each job and see what they ask to borrow. Lend them something, send them out, and sleep at home.', expect: 'Arcade cabinets, screens and a server rack. Their jobs are Hustle, Scrub, Dig and Press, not Hit, Rob or Hold, and there is no corner to pay for. By morning a message says how it went, and lent phones or parts are gone.',
       go: hangout('den', 15) },
+    { id: 'own-pool-hall', title: 'Your own pool hall', todo: 'You own this place and it has a pool table and a punching bag. Use the table, look at who is waiting, stand one a game and sign one on. Order > Pool & games sells the furniture.', expect: 'Two people play at the table, looking for work. After a game you learn more about one, including whether there is something wrong. Signing them puts them on your payroll as a guard.',
+      go: ownSpot(['pooltable', 'punchbag'], ['muscle', 'muscle'], 19) },
+    { id: 'own-den', title: 'Your own gaming den', todo: 'You own this place and it has an arcade cabinet and a LAN desk. Walk up to the players and talk to them (E), or use the cabinet. Sign on the hustler or the hacker.', expect: 'People play at the cabinet and the desk. The hustler joins as a runner and the hacker on cyber security. A card table or slot machine can share the room.',
+      go: ownSpot(['arcade', 'gamedesk'], ['hustler', 'hacker'], 15) },
     { id: 'local-board', title: 'The local board', todo: 'Sit at the computer in your place and open Board. Write back to whoever is looking for work. Then open the Rivals tab (Tab).', expect: 'A post under a made-up name. Writing back tells you where the den is, and the crew is listed under Hustle crews from then on. It is not on your map or the Rivals tab before.',
       go: staffed(['computer'], [], s => { s.state.x.unlocks.all = false; }) },
     { id: 'gh-weapons', title: 'New weapons', todo: 'Press 2 again and again for the things to swing, and 3 for the guns. Try them on the two gang members.', expect: 'Each key steps through what you own. Each weapon looks and hits differently, and the guns share their rounds.',

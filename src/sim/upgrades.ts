@@ -69,7 +69,7 @@ export function slots(sim: Sim, lot: number) {
   return n;
 }
 const isShop = (sim: Sim, b: Biz) => BIZ[sim.kind(b)].income > 0;
-const isMachine = (k: FurnKind) => !!(FURN[k].recipe || FURN[k].runs || FURN[k].game || FURN[k].club);
+const isMachine = (k: FurnKind) => !!(FURN[k].recipe || FURN[k].runs || FURN[k].game || FURN[k].club || FURN[k].hang);
 /** Upgrades that make sense in a place, whether or not there is room for them. */
 export const plansFor = (sim: Sim, b: Biz) => UPGRADE_KEYS.filter(k => (!UPGRADES[k].shop || isShop(sim, b)) && (k !== 'stock' || !!sideOf(sim, b)) && !hasUpgrade(sim, b.lot, k));
 /** Why an upgrade can't be started, or null. */

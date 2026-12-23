@@ -177,6 +177,9 @@ export function bail(sim: Sim, p: Person): Result {
 /** The case against them is lost, and with it everything the police had on them. See `loseCase` in precinct.ts. */
 export function acquit(sim: Sim, p: Person) { const m = keep(sim, p); m.jail = 0; m.deeds.arrests = 0; sim.feel(p, 12, 'You made their case go away', false); }
 
+/** Somebody who comes onto the payroll already knowing the work, see talent.ts. */
+export function arrivesKnowing(sim: Sim, p: Person, level: number, skill: Skill, steps: number) { const m = keep(sim, p); m.level = Math.max(m.level, level); if (steps) m.skills[skill] = Math.max(m.skills[skill] ?? 0, steps); }
+
 // ---------- at work ----------
 /** What a runner keeps of the price, as a share. */
 export const cutOf = (sim: Sim, p: Person) => 0.85 + 0.03 * (memberOf(sim, p).skills.talker ?? 0) + polish(sim, p);
