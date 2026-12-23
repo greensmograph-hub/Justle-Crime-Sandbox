@@ -4,6 +4,8 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.59.0
+
 - People look far more varied: new faces, builds, heights, skin tones, 28 hairstyles, nine kinds of beard, freckles, scars, tattoos, makeup and dyed hair. Everybody is still a grown adult.
 - 38 tops, 17 kinds of trousers and skirts, ten kinds of shoes and 20 hats, with patterns, lettering, leather, denim, fur and knitwear. Bags, tool belts, ties, scarves, chains, watches, gloves, headphones and earrings.
 - Clothes fit the place and the hour. Offices and money downtown, party clothes there after dark, artists in old town, streetwear in the projects, dock hands and mechanics in the industrial district. People at work dress for their trade, from cooks and barbers to hackers and tattooists.
@@ -14,7 +16,7 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - People stand and walk on straight legs with their feet flat on the ground, and shoes have flat soles and rounded toes instead of points.
 - Clothes hang like clothes. Trousers have a cut, from tapered and straight to baggy and flared, and fall to the shoe instead of following the leg. Shirts and jackets drop straight from the chest, and sleeves are open tubes with a proper end. Hems and cuffs are cut clean, and a long coat spreads out on the seat when somebody sits down.
 - Arms keep clear of big bodies and thick coats, and long coats and skirts move around the legs instead of letting them through.
-- Test tour: new checks "Gangs by the way they dress", "Police, agents and security" and "People dressed for the place and the hour".
+- Test tour: a new group of checks, "New 10: how people look".
 
 ## 0.58.0
 
