@@ -111,3 +111,14 @@ describe('in the room', () => {
     s.state.x.clubs.raided = lot; clubsPlay.step!(g, 0.5); expect(g.wanted).toBe(2); expect(s.state.x.clubs.raided).toBe(-1);
   });
 });
+
+describe('packing up a club bar', () => {
+  it('sets the stock down in crates so the bar can be boxed, losing nothing', () => {
+    const { s, lot, b } = place(31, [], { hooch: 40 }); s.state.furn = s.state.furn.filter(f => f.lot !== lot || f.kind === 'clubbar');
+    const bar = s.state.furn.find(f => f.kind === 'clubbar' && f.lot === lot)!, at = { x: 0, y: 1, z: 0 };
+    s.state.hand = null; expect(s.unplace(bar.id).text).toContain('Take the stock out');
+    expect(s.crateStock(b, at).ok).toBe(true); expect(b.store.hooch).toBe(0);
+    expect(s.state.crates.reduce((n, c) => n + (c.item === 'hooch' ? c.n : 0), 0)).toBe(40);
+    expect(s.state.hand).toBeNull(); expect(s.unplace(bar.id).ok).toBe(true); expect(s.crateStock(b, at).ok).toBe(false);
+  });
+});
