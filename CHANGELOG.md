@@ -9,10 +9,19 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - The knockoff clothes from the DTG printer are now called bootleg t-shirts. The ones you already have are kept.
 - Two new rare imports from the longshoremen's hall: designer bags and designer glasses.
 - Test tour: "Sewing knockoff denim and bags" and "Designer bags and glasses".
+- Meals can be bought to go. Pick "To go" under "Eat something" in any diner, bar or corner store, carry up to 4, and eat them from the Bag page. They keep until eaten.
+- At a food cart, X takes a snack with you in your pockets (Q eats it).
+- Test tour: new check "Food to go".
 - Furniture can be searched: drawers, wardrobes, kitchen cupboards, fridges, bookcases and lockers in other people's homes, offices and back rooms. Each gives up what is in it once, until it is restocked days later, and anybody who sees you going through their things reacts.
 - Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
 - Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
 - Test tour: "Searching furniture and racks".
+- Every business has its own brand: a logo, colors, lettering and a slogan, different in every city. Branches of a chain and offices of a corporation look the same wherever they are.
+- More kinds of signs: painted boards, neon, light boxes, raised letters, hand-made signs, signs that stick out over the pavement, printed awnings, and lettering, hours and notes on shop windows. They fit the district, its money and the trade.
+- New games give independent shops more varied names. Saved games keep the names they have.
+- Billboards, bus stops and posters advertise products, films, radio stations and shops made up for your city. A shop's advert gives its real address, and the supplies you buy show who makes them.
+- Adverts follow the game: council candidates before a vote and thanks after it, new laws, police notices where it is hot, your own places, and "This space to let" when an advertised shop closes for good.
+- Signs show their age: faded paint, rust, dead neon letters, torn posters, graffiti, and old painted adverts on high brick walls.
 
 ## 0.66.0
 

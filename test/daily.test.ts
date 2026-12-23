@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CHOP_PAY, FURN, ITEMS, carWorth, type FurnKind } from '../src/sim/data';
 import { idleRooms, wiring } from '../src/sim/hardware';
 import { MUGGER, muggerOdds, robbed } from '../src/sim/mugger';
-import { DISH_KEYS, buyPiece, charm, dexterity, fedOn, fleet, hitPower, me, meal, style, toughness, wear } from '../src/sim/needs';
+import { DISH_KEYS, TAKEOUT, eatTakeout, takeAway, takeout, buyPiece, charm, dexterity, fedOn, fleet, hitPower, me, meal, style, toughness, wear } from '../src/sim/needs';
 import { Sim, type Biz, type Furn, type State } from '../src/sim/sim';
 import { isStraight } from '../src/sim/straight';
 import { keep, pawnQuote, sellJewelry } from '../src/sim/street';
@@ -48,6 +48,21 @@ describe('meals', () => {
       expect([hitPower(s) > 1, dexterity(s) > base.dex, fleet(s) > 1, toughness(s) < 1, charm(s) > base.charm].filter(Boolean)).toHaveLength(1);
     }
     s.advance(7); expect(fedOn(s)).toBeNull(); expect(charm(s)).toBe(base.charm);
+  });
+});
+
+describe('food to go', () => {
+  it('is paid for at once and does nothing until eaten', () => {
+    const s = new Sim(5), b = shop(s, 'diner'); s.state.dirty = 500; s.state.health = 40; me(s).energy = 40;
+    expect(takeAway(s, b, 'steak', 'Carne asada plate').ok).toBe(true); expect(s.state.dirty).toBe(472); expect(s.state.health).toBe(40); expect(fedOn(s)).toBeNull();
+    const back = reload(s.snapshot()); expect(takeout(back)).toEqual([{ dish: 'steak', name: 'Carne asada plate' }]);
+    expect(eatTakeout(back, 0).ok).toBe(true); expect(fedOn(back)!.id).toBe('steak'); expect(back.state.health).toBe(90); expect(me(back).energy).toBeGreaterThan(40);
+    expect(takeout(back)).toEqual([]); expect(eatTakeout(back, 0).ok).toBe(false);
+  });
+  it('only carries so much', () => {
+    const s = new Sim(5), b = shop(s, 'diner'); s.state.dirty = 500;
+    for (let i = 0; i < TAKEOUT; i++) expect(takeAway(s, b, 'pie').ok).toBe(true);
+    const cash = s.state.dirty; expect(takeAway(s, b, 'pie').ok).toBe(false); expect(s.state.dirty).toBe(cash);
   });
 });
 
