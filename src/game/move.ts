@@ -12,9 +12,9 @@ import type { Car } from './traffic';
 
 /** The player on foot: how they move and what they see. */
 const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut', 'turbine', 'lighthouse']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse', 'nave']);
-/** What the player is walking on, for footsteps. */
-function surface(g: Game): Surface {
-  const p = g.player, r = g.roomAt(p.x, p.z, p.y);
+/** What somebody is walking on, for footsteps. */
+export function surfaceAt(g: Game, p: { x: number; y: number; z: number }): Surface {
+  const r = g.roomAt(p.x, p.z, p.y);
   if (r) return HARD.has(r.kind) ? 'concrete' : TILED.has(r.kind) || (r.kind === 'shop' && !['home', 'bar'].includes(g.city.lots[r.building].biz!)) ? 'tile' : 'wood';
   if (p.y > 1) return 'concrete';
   const b = blockAt(g.city, p.x, p.z); if (!b) return groundHeight(g.city, p.x, p.z) ? 'concrete' : 'asphalt';
@@ -29,7 +29,7 @@ export function walkStep(g: Game, i: Input, dt: number) {
     sea: SEA, water: (x, z) => !g.interiors.at(x, z) && isWater(g.city, x, z),
     splash: () => { g.sfx('drop'); g.hooks.toast('In the water. Jump beside a bank to climb out', 'bad'); },
     push: p => { for (const c of g.traffic.cars) if (p.y > -1 && dist2(p.x, p.z, c.x, c.z) < 9) carPush(g, c); },
-    foot: v => g.hooks.sfx('step', v, surface(g)), hurt: n => { g.hurtPlayer(n); g.sfx('drop'); },
+    foot: v => g.hooks.sfx('step', v, surfaceAt(g, g.player)), hurt: n => { g.hurtPlayer(n); g.sfx('drop'); },
   });
 }
 function carPush(g: Game, c: Car) {

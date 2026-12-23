@@ -74,12 +74,12 @@ export function crossing(g: Game, sys: System): Beam | null {
 function alarm(g: Game, sys: System, why: string) {
   const s = live(g), b = sys.biz; s.delay = null; s.call = CALL; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
   if (g.mini?.game instanceof KeypadView) g.endMini('quit');
-  g.sfx('horn'); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${CALL} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
+  g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${CALL} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
 }
 
 function watch(g: Game, dt: number) {
   const s = live(g), b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
-  if (s.ring > 0 && (s.ring -= dt) > 0 && Math.floor(s.ring) !== Math.floor(s.ring + dt) && Math.floor(s.ring) % 2 === 0) g.sfx('horn', 0.5);
+  if (s.ring > 0 && (s.ring -= dt) > 0 && Math.floor(s.ring) !== Math.floor(s.ring + dt) && Math.floor(s.ring) % 2 === 0) g.sfx('horn', 0.8, s.at);
   if (s.call !== null && (s.call -= dt) <= 0) {
     s.call = null;
     if (Math.hypot(g.player.x - s.at.x, g.player.z - s.at.z) > GONE) g.hooks.toast('The police reached the shop after you had gone', 'good'); else g.setWanted(2);

@@ -82,7 +82,7 @@ export class Traffic {
     const { city, player: p } = this.g; this.clock += dt;
     for (const c of this.cars) {
       if (c.dent > 0) c.dent -= dt;
-      if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; const d = Math.sqrt(dist2(c.x, c.z, p.x, p.z)); if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8) && d < 60) this.g.sfx('horn', 1 - d / 62); }
+      if (c.alarm > 0) { const was = c.alarm; c.alarm -= dt; if (Math.floor(was / 0.8) !== Math.floor(c.alarm / 0.8)) this.g.sfx('horn', 1, { x: c.x, z: c.z }); }
       if (c.harm.fire) this.burn(c, dt);
       if (c.mode === 'player') continue;
       if (c.knocked) { this.slide(c, dt); continue; }
@@ -153,8 +153,7 @@ export class Traffic {
   }
   /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
   hinges(dt: number) {
-    const p = this.g.player;
-    for (const c of this.cars) if (c.hinges) turnHinges(c, dt, () => { const d = dist2(c.x, c.z, p.x, p.z); if (d < 400) this.g.sfx('door', 1 - Math.sqrt(d) / 21); });
+    for (const c of this.cars) if (c.hinges) turnHinges(c, dt, () => this.g.sfx('door', 1, { x: c.x, z: c.z }));
   }
   /** A car nobody is steering: it slides, spins and stops. */
   private slide(c: Car, dt: number) {
@@ -223,7 +222,7 @@ export class Traffic {
     // Drivers who keep to their lane, and the crew, always have four tires.
     const broke = batter(c.harm, s, c.damage, hit, x, z, c.mode === 'player' || c.mode === 'parked');
     if (broke.glass.length && near < 900) {
-      g.sfx('glass', 1 - Math.sqrt(near) / 32); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
+      g.sfx('glass', 1, { x: c.x, z: c.z }); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
       for (let i = 0; i < 10; i++) this.bit('glass', w.x, w.y, w.z, 2.4, 1);
     }
     for (const i of broke.tires) this.shed(c, i);
@@ -257,7 +256,7 @@ export class Traffic {
     const g = this.g, h = c.harm, s = SPECS[c.kind], was = h.fire, d = Math.sqrt(dist2(c.x, c.z, g.player.x, g.player.z)); h.fire += dt;
     if (h.fire >= FIRE.length) {
       c.damage = 1; burnOut(h); c.alarm = 0; const inside = g.driving === c;
-      if (d < 60) g.sfx('crash', 1 - d / 62); loseCargo(g, c, 'The car has burned out');
+      g.sfx('crash', 1, { x: c.x, z: c.z }); loseCargo(g, c, 'The car has burned out');
       if (inside) { leaveCar(g); g.hooks.toast('The car has burned out', 'bad'); g.hurtPlayer(20); }
       this.settle(c); return;
     }
@@ -268,7 +267,7 @@ export class Traffic {
       this.puff(q.x, q.y, q.z, true, kind ? 0.5 : 2.2); const f = this.puffs[this.puffs.length - 1]; f.kind = kind; f.size = kind ? 0.4 + big * 0.35 : 1.1 + big * 0.7; f.vy = kind ? 1.6 + v() : 1.6; f.vx += c.vx * 0.4; f.vz += c.vz * 0.4;
     };
     lick('flame', 55 * big, 0.75); lick(undefined, 22, 1.35);
-    if (Math.floor(was / 0.35) !== Math.floor(h.fire / 0.35) && d < 30) g.sfx('crackle', big * (1 - d / 32));
+    if (Math.floor(was / 0.35) !== Math.floor(h.fire / 0.35) && d < 40) g.sfx('crackle', big, { x: c.x, z: c.z });
     if (g.driving === c && h.fire > FIRE.safe && Math.floor(was) !== Math.floor(h.fire)) g.hurtPlayer(FIRE.hurt);
   }
   /** Something small and bright thrown clear. */
@@ -279,7 +278,7 @@ export class Traffic {
     for (const a of this.g.crowd.list) {
       if (a.mode === 'down' || a.y > 1) continue;
       const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 12 || dx * c.vx + dz * c.vz < 0) continue;
-      if (Math.abs(dx * cs - dz * sn) < s.wide / 2 + 0.2 && Math.abs(dx * sn + dz * cs) < s.len / 2 + 0.25) { this.g.crowd.hurt(a, v * 7, true); c.vx *= 0.93; c.vz *= 0.93; this.g.sfx('hit'); }
+      if (Math.abs(dx * cs - dz * sn) < s.wide / 2 + 0.2 && Math.abs(dx * sn + dz * cs) < s.len / 2 + 0.25) { this.g.crowd.hurt(a, v * 7, true); c.vx *= 0.93; c.vz *= 0.93; this.g.sfx('hit', 1, a); }
     }
   }
   private puff(x: number, y: number, z: number, dark: boolean, life: number) {

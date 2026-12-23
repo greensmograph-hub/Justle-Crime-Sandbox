@@ -2,6 +2,7 @@ import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
+import { TRAIN, axisEnds, trainAt } from '../world/train';
 import { ADS, CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, onLot, BAY_H, baysIn, entryU, shopCentre, shopDepth, shopFrom, shopLevel, shopSpan, streetShop, shoreRect, skeleton, stationStairs, type City, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, signSpan, slantOf } from '../world/facade';
@@ -144,7 +145,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 }
 
-const TRAIN_LEN = 13.4, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
+const TRAIN_LEN = TRAIN.long, STEEL: Paint = { tex: 'steel', color: 0x4f7468, scale: 3 };
 /** Boxes along the line: q runs with the track, p across it from the centre. */
 function railBox(m: MeshBuilder, r: Rail) {
   return (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, side: Paint, top: Paint = side): Strip => {
@@ -193,7 +194,6 @@ function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Collide
   b(p0, 0, a - 0.08, p1, 2.3, a, flatPaint(0x26282a)); b(p0, 2.3, a - 0.1, p1, 2.8, a, flatPaint(0x2f6b52, 0.6));
   walls.add(st.x0, st.z0, st.x1, st.z1, 0, DECK);
 }
-const axisEnds = (c: City): [number, number] => { const a = c.rail.axis === 'z' ? c.roadZ : c.roadX; return [a[0], a[a.length - 1]]; };
 /** The line carries on over the water at both ends, out into the fog. */
 function railEnds(m: MeshBuilder, r: Rail, [lo, hi]: [number, number]) {
   for (const [a, b] of [[lo - 160, lo], [hi, hi + 160]]) { track(m, r, a, b); for (let q = a + 8; q < b; q += 16) if (q < lo - 8 || q > hi + 8) railBox(m, r)(-1.6, -1.6, q - 0.8, 1.6, DECK - 0.5, q + 0.8, { tex: 'panel', scale: 3 }); }
@@ -201,7 +201,7 @@ function railEnds(m: MeshBuilder, r: Rail, [lo, hi]: [number, number]) {
 
 /** One train that runs back and forth and stops at the station. It moves itself just before it is drawn. */
 function train(city: City, material: THREE.Material): THREE.Mesh {
-  const m = new MeshBuilder(), r = city.rail, [lo, hi] = axisEnds(city), CARS = 4, body: Paint = { tex: 'steel', color: 0xd0d4d8, scale: 3 }, L = CARS * TRAIN_LEN;
+  const m = new MeshBuilder(), r = city.rail, CARS = TRAIN.cars, body: Paint = { tex: 'steel', color: 0xd0d4d8, scale: 3 }, L = CARS * TRAIN_LEN;
   for (let i = 0; i < CARS; i++) {
     const z = -L / 2 + i * TRAIN_LEN, D = TRAIN_LEN - 0.5, dark = flatPaint(0x202224), a = new Shape(m, 0, 0, z, 1, 0, 0, 1, 0, false, false), lit = flatPaint(0xffe6a8, 0.95), rim = flatPaint(0x9a9ea2);
     a.box(-1.35, 0.7, 0, 1.35, 2.95, D, body); for (const s of [-1, 1]) { // the roof curves in from both sides
@@ -215,18 +215,8 @@ function train(city: City, material: THREE.Material): THREE.Mesh {
   for (const e of [1, -1]) { const f = new Shape(m, 0, 0, (e * L) / 2 - (e > 0 ? 0.5 : 0), e, 0, 0, e, 0, false, false); for (const x of [-0.95, 0.95]) disc(f, x, 1.12, 0.05, 0.16, 0, 0.09, flatPaint(0xfff4d0, 1), 9); f.face(-0.5, 2.72, 0.5, 2.92, 0.03, flatPaint(0xffb040, 1)); }
   const mesh = new THREE.Mesh(m.build(), material), turn = new THREE.Matrix4().makeRotationY(r.axis === 'z' ? 0 : Math.PI / 2);
   mesh.matrixAutoUpdate = false; mesh.matrixWorldAutoUpdate = false; mesh.frustumCulled = false; mesh.name = 'train';
-  const V = 15, BRAKE = 50, WAIT = 7, slow = (2 * BRAKE) / V, before = r.station - lo + 150, after = hi + 150 - r.station;
-  /** Distance from the station, t seconds after leaving the far end. */
-  const run = (t: number, near: number) => {
-    const cruise = (near - BRAKE) / V;
-    if (t < cruise) return -near + V * t;
-    t -= cruise; if (t < slow) return -((slow - t) ** 2) * (V / (2 * slow));
-    t -= slow + WAIT; if (t < 0) return 0;
-    return t < slow ? t * t * (V / (2 * slow)) : BRAKE + (t - slow) * V;
-  };
-  const trip = (before + after - 2 * BRAKE) / V + 2 * slow + WAIT + 12;
   mesh.onBeforeRender = () => {
-    const t = (performance.now() / 1000) % (2 * trip), back = t >= trip, d = run(back ? t - trip : t, back ? after : before), q = r.station + (back ? -d : d);
+    const q = trainAt(city, performance.now() / 1000);
     mesh.matrixWorld.copy(turn).setPosition(r.axis === 'z' ? r.at : q, DECK, r.axis === 'z' ? q : r.at);
   };
   return mesh;

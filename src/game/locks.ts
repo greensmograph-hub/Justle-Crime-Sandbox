@@ -67,7 +67,7 @@ export function doorStep(g: Game, dt: number) {
   const p = g.player, foot = !g.driving && !g.drone.on, way = g.doors.heading(p);
   const folk = [{ x: p.x, y: foot ? p.y : -99, z: p.z, ...way, opens: false }];
   for (const a of g.crowd.list) if (a.mode !== 'down') { const go = a.mode === 'fight' || a.mode === 'flee' || !!a.visit || !!a.errand; folk.push({ x: a.x, y: a.y, z: a.z, dx: go ? -Math.sin(a.yaw) : 0, dz: go ? -Math.cos(a.yaw) : 0, opens: go }); }
-  g.doors.update(dt, folk, d => isLocked(g, d), (n, d) => { const v = 1 - Math.sqrt(dist2(d.x, d.z, p.x, p.z)) / 16 - Math.abs(d.y - p.y) / 5; if (v > 0) g.sfx(n, v); });
+  g.doors.update(dt, folk, d => isLocked(g, d), (n, d) => g.sfx(n, 1, d));
 }
 /** What the player can do with the doors in reach. */
 export function doorTargets(g: Game, near: Near, out: Target[]) {

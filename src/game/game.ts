@@ -17,6 +17,7 @@ import { onStill, Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
+import type { At } from './acoustics';
 import { Colliders } from './physics';
 import type { Glass } from '../render/glass';
 import type { Interiors } from './interiors';
@@ -40,7 +41,7 @@ const DRONE = { sight: 14, speed: 5, gives: 14 };
 /** Whether a point is within r metres of the player. */
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
-  sfx(n: Sfx, v?: number, on?: Surface): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
+  /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
@@ -92,7 +93,7 @@ export class Game {
   }
   /** What is underfoot where nothing was built. Inside a loaded building every floor is a solid of its own. */
   ground(x: number, z: number) { return this.interiors.at(x, z) ? -9 : groundHeight(this.city, x, z); }
-  sfx(n: Sfx, v = 1) { this.hooks.sfx(n, v); }
+  sfx(n: Sfx, v = 1, at?: At) { this.hooks.sfx(n, v, undefined, at); }
   say(r: Result) { this.hooks.toast(r.text, r.ok ? 'good' : 'bad'); this.sfx(r.ok ? 'pickup' : 'deny'); return r.ok; }
 
   startMini(game: MiniGame, done: (o: Outcome) => void) { this.endMini('quit'); this.mini = { game, done }; this.hooks.mini(game); }
@@ -221,7 +222,7 @@ export class Game {
       if (this.walls.resolve(c, CRATE_HALF, c.y)) { v.vx *= 0.3; v.vz *= 0.3; }
       v.vy -= 14 * dt; c.y += v.vy * dt;
       const floor = this.support(c);
-      if (c.y <= floor) { if (v.vy < -2) this.sfx('drop'); c.y = floor; v.vy = 0; const k = Math.exp(-dt * 9); v.vx *= k; v.vz *= k; if (Math.hypot(v.vx, v.vz) < 0.15) this.flying.delete(id); }
+      if (c.y <= floor) { if (v.vy < -2) this.sfx('drop', 1, c); c.y = floor; v.vy = 0; const k = Math.exp(-dt * 9); v.vx *= k; v.vz *= k; if (Math.hypot(v.vx, v.vz) < 0.15) this.flying.delete(id); }
     }
   }
   private support(c: Crate) {
