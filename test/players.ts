@@ -542,7 +542,7 @@ export class Player {
   private chopMoves(here: Biz[], add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
     const { s } = this, p = this.point(this.at);
     if (s.state.trunk.length && !this.machines().some(f => f.kind === 'lift')) return; // a stolen car comes with its own, empty trunk
-    const shops = here.filter(b => (s.kind(b) === 'garage' || s.kind(b) === 'chop') && s.canDeal(b) && (b.chopDay !== s.state.day || s.freeLift(b))); if (!shops.length) return;
+    const shops = here.filter(b => (s.kind(b) === 'garage' || s.kind(b) === 'chop') && (s.takesCars(b) || !!s.freeLift(b)) && (b.chopDay !== s.state.day || s.freeLift(b))); if (!shops.length) return;
     let car = -1, near = 1e9;
     s.city.parked.forEach((c, i) => { const d = Math.abs(c.x - p.x) + Math.abs(c.z - p.z); if (d < near && (this.taken.get(i) ?? -9) < s.state.day - 3) { near = d; car = i; } });
     if (car < 0) return;

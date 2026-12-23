@@ -4,17 +4,21 @@ import { denAt, denLots, inRoom, running, whyShut } from '../sim/gambling';
 import { trouble } from '../sim/crooks';
 import { floorFree, mainRoom } from '../world/interior';
 import { PLACES } from '../render/gaming';
-import { SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
-import { placeY } from '../world/interior';
+import { CURB, SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
+import { placeLevel, placeY } from '../world/interior';
 import type { CarKind } from './carPhysics';
+import type { Actor } from './actors';
 import type { Play } from './features';
+import { wayIn } from './posts';
 import type { Game } from './game';
 import { floorOf, seat, seated, type Seat, type Seated } from './seating';
 import type { Car } from './traffic';
 
 /** What debtors drive, from the smallest debt to the largest. */
 const HANDED: CarKind[] = ['hatch', 'cruiser', 'coupe'];
-interface House extends Seated { cars: Map<object, Car>; clock: number }
+/** A guard of yours at a house: they walk in from the door when it opens, and out again when it shuts. */
+interface Door { a: Actor; lot: number; spot: { x: number; y: number; z: number; yaw: number }; leaving: boolean }
+interface House extends Seated { cars: Map<object, Car>; clock: number; guards: Map<number, Door> }
 const houses = new WeakMap<Game, House>();
 /** Where the guards of a house stand while it is open: clear floor along the front of the room. */
 export function guardSpots(g: Game, lot: number, n: number) {
@@ -25,27 +29,54 @@ export function guardSpots(g: Game, lot: number, n: number) {
   }
   return out;
 }
-const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { ...seated(), cars: new Map(), clock: 0 })); return h; };
+const houseOf = (g: Game) => { let h = houses.get(g); if (!h) houses.set(g, (h = { ...seated(), cars: new Map(), clock: 0, guards: new Map() })); return h; };
 
 /** Seats the people the simulation says are playing, wherever their floor is loaded. */
 function seatPeople(g: Game, h: House, passed: number) {
-  const { sim } = g, wanted = new Map<string, Seat>(), loaded = new Set<number>();
+  const { sim } = g, wanted = new Map<string, Seat>(), loaded = new Set<number>(), on_ = new Set<number>();
   for (const lot of denLots(sim)) {
     const on = floorOf(g, h, lot); if (!on) continue;
     loaded.add(lot); if (whyShut(sim, lot)) continue;
     const { nest, fresh } = on, regulars = inRoom(sim, lot).map(r => r.who), tables = running(sim, lot); let { room } = on, left = denAt(sim, lot).crowd;
     for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, role: 'dealer', nest, fresh }); room--; } }
     const guards = lotOf(lot) ? sim.guards(sim.bizAt(lot)!) : [];
-    guardSpots(g, lot, Math.min(guards.length, 2)).forEach((q, i) => {
-      const k = `${lot}:g${i}`, have = h.people.get(k), who = guards[i];
-      if (have && g.crowd.list.includes(have) && have.person === who) { wanted.set(k, { f: tables[0], s: PLACES[tables[0].kind as GameKind].players[0] ?? PLACES.slots.players[0], who: who.id, role: 'guard', nest, fresh, at: q }); return; }
-      // The same guard is not also left standing out on the pavement.
-      g.crowd.list = g.crowd.list.filter(a => !(a.kind === 'guard' && a.person === who));
-      wanted.set(k, { f: tables[0], s: PLACES.slots.players[0], who: who.id, role: 'guard', nest, fresh, at: q }); room--;
-    });
+    guardSpots(g, lot, Math.min(guards.length, 2)).forEach((spot, i) => { postGuard(g, h, guards[i].id, lot, nest, spot, fresh); on_.add(guards[i].id); room--; });
     for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, role: 'gambler', nest, fresh }); });
   }
   seat(g, h, wanted, loaded, passed);
+  for (const [id, d] of h.guards) if (!on_.has(id)) d.leaving = true;
+}
+function postGuard(g: Game, h: House, id: number, lot: number, nest: string, spot: Door['spot'], fresh: boolean) {
+  const had = h.guards.get(id), who = g.sim.state.people[id];
+  if (had && g.crowd.list.includes(had.a) && had.lot === lot) { had.spot = spot; had.leaving = false; return; }
+  // Whoever is already out on the pavement comes in from there. Otherwise they arrive at the door, unless the floor has only just loaded.
+  let a = g.crowd.list.find(q => q.person === who && !q.seat && (q.mode === 'stand' || q.mode === 'walk'));
+  if (a) Object.assign(a, { kind: 'guard', mode: 'stand', visit: null });
+  if (!a) {
+    const q = fresh ? spot : wayIn(g, lot);
+    a = g.crowd.make('guard', q.x, q.z, who, lotOf(lot)); a.y = q.y; a.floor = fresh || placeLevel(g.city, lot) ? q.y : null; a.hp = Math.round(90 * g.sim.bend('fight', who));
+  }
+  if (fresh) Object.assign(a, { x: spot.x, y: spot.y, z: spot.z, floor: spot.y, yaw: spot.yaw, rest: spot.yaw });
+  Object.assign(a, { nest, lot: lotOf(lot), place: lot, role: 'guard' }); h.guards.set(id, { a, lot, spot, leaving: false });
+}
+/** Walks guards to their place inside, or back out to the pavement. */
+function walkGuards(g: Game, h: House, dt: number) {
+  for (const [id, d] of h.guards) {
+    const a = d.a; if (!g.crowd.list.includes(a)) { h.guards.delete(id); continue; }
+    if (a.mode !== 'stand' || a.greet > 0) continue;
+    let goal = d.spot;
+    if (d.leaving) {
+      const l = g.city.lots[lotOf(d.lot)], q = lotPoint(l, -1.1), y = outwardYaw(l);
+      goal = { x: q.x + Math.cos(y) * 2.4, y: CURB, z: q.z - Math.sin(y) * 2.4, yaw: y };
+    }
+    if (dist2(a.x, a.z, goal.x, goal.z) < 0.04 && Math.abs(a.y - goal.y) < 0.6) a.rest = goal.yaw;
+    else if (!g.crowd.travel(a, goal, 1.7, dt)) a.rest = a.yaw;
+    else {
+      a.floor = d.leaving ? null : goal.y; a.rest = goal.yaw;
+    }
+    // Back on the pavement, they are the street's to look after again.
+    if (d.leaving && dist2(a.x, a.z, goal.x, goal.z) < 0.04) { a.nest = ''; a.floor = null; h.guards.delete(id); }
+  }
 }
 /** Cars people signed over wait at the kerb until they are driven away. */
 function leaveCars(g: Game, h: House) {
@@ -64,8 +95,8 @@ export const gamblingPlay: Play = {
     return t ? { label: t === 'drunk' ? 'Deal with the drunk' : `Deal with the ${t}`, act: () => g.hooks.talk(a) } : null;
   },
   step(g, dt) {
-    const G = g.sim.state.x.gambling, h = houseOf(g); if ((h.clock += dt) < 0.4) return; const passed = h.clock; h.clock = 0;
-    if (h.people.size || Object.keys(G.dens).length) seatPeople(g, h, passed);
+    const G = g.sim.state.x.gambling, h = houseOf(g); walkGuards(g, h, dt); if ((h.clock += dt) < 0.4) return; const passed = h.clock; h.clock = 0;
+    if (h.people.size || h.guards.size || Object.keys(G.dens).length) seatPeople(g, h, passed);
     if (G.cars.length || h.cars.size) leaveCars(g, h);
     if (G.raided >= 0) {
       const p = g.player, r = g.roomAt(p.x, p.z, p.y); if (r?.building === lotOf(G.raided) && Math.abs(p.y - placeY(g.city, G.raided)) < 2) g.setWanted(Math.max(2, g.wanted));

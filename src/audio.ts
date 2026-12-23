@@ -79,7 +79,7 @@ const low = (hz: number | ((t: number) => number)): ((x: number, t?: number) => 
 /** Resonant band pass. */
 const band = (hz: number, q: number) => {
   let f = 2 * Math.sin(Math.PI * hz / SR), l = 0, b = 0;
-  // High and wide, one step per sample runs away to infinity, and one such sample silences everything after it. Two half steps don't.
+  // High and wide, one step per sample runs away to infinity and the sound is lost. Two half steps don't.
   if (f * f + (2 * f) / q > 3.5) { f = 2 * Math.sin(Math.PI * hz / SR / 2); return (x: number) => { for (let i = 0; i < 2; i++) { l += f * b; b += f * (x - l - b / q); } return b / q; }; }
   return (x: number) => { l += f * b; b += f * (x - l - b / q); return b / q; };
 };

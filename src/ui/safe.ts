@@ -15,7 +15,7 @@ export function openCasherSafe(g: Game, panel: Panel, lot: number) {
     for (let left = q.cash; left > 0 && slots.length < 11; left -= BUNDLE) { const n = Math.min(left, BUNDLE); slots.push({ icon: 'cash', n, label: `${money(n)}. Click to take it.`, run: () => takeFromSafe(sim, l, n) }); }
     const held = s.hand?.item === 'cash' ? s.hand.n : 0, shown = slots.reduce((a, b) => a + b.n!, 0);
     if (shown < q.cash) slots.push({ icon: 'cash', n: q.cash - shown, label: `${money(q.cash - shown)} in the rest. Click to take it.`, run: () => takeFromSafe(sim, l, q.cash - shown) });
-    const rows: Row[] = [{ h: 'Inside', tone: 'cash', n: money(q.cash) }, { slots, room: 6 }, { label: 'Take all of it', main: true, off: q.cash < 1, run: () => takeFromSafe(sim, l, q.cash) },
+    const rows: Row[] = [{ h: 'Cash in the safe', tone: 'cash' }, { total: money(q.cash), tone: 'cash' }, { slots, room: 6 }, { label: 'Take all of it', main: true, off: q.cash < 1, run: () => takeFromSafe(sim, l, q.cash) },
       { h: 'Put money in', tone: 'bank', n: held ? `${money(held)} in your arms` : `${money(s.dirty)} on you` },
       held ? { label: `Put the ${money(held)} you are holding in`, run: () => putInSafe(sim, l, held) } : { label: `Put ${money(BUNDLE)} in`, off: s.dirty < 1, run: () => putInSafe(sim, l, BUNDLE) },
       { p: `It locks itself in about ${Math.max(1, Math.ceil(q.until - sim.now()))} hours. Whatever is in it then is theirs.` }];
