@@ -105,6 +105,8 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
+    // The people's shader is slow to build the first time on some graphics cards. The game runs without them until it is done, rather than standing still.
+    this.people.group.visible = false; void psx.prepare(this.people.group, camera, this.scene).then(() => { this.people.group.visible = true; });
     this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.tracers.group, camera);
   }
   show(f: () => void) { release(); f(); }

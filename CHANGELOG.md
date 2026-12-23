@@ -9,6 +9,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
 - The lines people say over their heads are bigger.
 
+## 0.60.1
+
+- Fixed: after the 0.59.0 update the game could sit on the title screen for most of a minute without its buttons. The buttons now come up right away. The first time, people appear a few seconds later.
+
 ## 0.60.0
 
 - Loaders in the street now carry their boxes in their arms as they walk, instead of the box hanging in the air in front of them.

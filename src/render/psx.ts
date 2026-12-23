@@ -114,6 +114,11 @@ export class PsxRenderer {
     ((this.quad.material as THREE.ShaderMaterial).uniforms.uSize.value as THREE.Vector2).set(W, H);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
+  /** Builds the shaders for part of a scene in the background, as they will be needed when drawn. Resolves once they are ready. */
+  prepare(part: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene) {
+    const was = this.gl.getRenderTarget(); this.gl.setRenderTarget(this.target);
+    const done = this.gl.compileAsync(part, camera, scene); this.gl.setRenderTarget(was); return done;
+  }
   /** `before` can draw into textures of its own first. */
   render(scene: THREE.Scene, camera: THREE.Camera, before?: () => void) {
     this.gl.info.reset(); before?.();
