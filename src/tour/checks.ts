@@ -15,6 +15,9 @@ import { giveWeapon } from '../sim/arms';
 import type { Via } from '../world/landings';
 import { contact } from '../sim/smuggling';
 import { ROOMS, roomFor } from '../sim/hall';
+import { officeOf } from '../sim/council';
+import { postOf, politicsPlay } from '../game/politics';
+import { cityHall } from '../sim/politics';
 import { hallPlay } from '../game/hall';
 import { meetRoom, venues, type Meet } from '../sim/sitdown';
 import { CHAIN, chain, sendWord, tieOf } from '../sim/chain';
@@ -160,6 +163,13 @@ function inRoom(g: Game, via: Via) {
   stand(g, { x, y, z }); hallPlay.step!(g, 1); const a = g.crowd.list.find(o => o.person === contact(g.sim, via)); mark(g, l, ROOMS[via]);
   if (a) standBy(g, { x: a.x, y: y + 1.4, z: a.z }, t => t.label.startsWith('Talk to the'), y);
 }
+/** In a ward's council office, at midday, in front of whoever holds the seat. */
+const councilOffice: Jump = { sim: s => { cash(s, 3000, 20000); s.state.hour = 12; }, place: g => {
+  const d = g.sim.district(g.city.home), place = officeOf(g.sim, d); if (place < 0) return atHome(g);
+  const l = g.city.lots[lotOf(place)], r = mainRoom(g.city, place), [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2), y = placeY(g.city, place);
+  stand(g, { x, y, z }); politicsPlay.home!(g); politicsPlay.step!(g, 1); const a = g.crowd.list.find(o => postOf(o)?.kind === 'candidate' && postOf(o)!.district === d); mark(g, l, 'Council office');
+  if (a) standBy(g, { x: a.x, y: y + 1.4, z: a.z }, t => t.label.startsWith('Talk to'), y);
+} };
 const buildings = (sim: Sim, ok: (l: Lot) => boolean) => { const p = lotPoint(home(sim), 0), off = (l: Lot) => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z); return sim.city.lots.filter(ok).sort((a, b) => off(a) - off(b)); };
 
 /** Home with a machine in it and what it takes in your arms. */
@@ -364,6 +374,10 @@ export const CHECKS: Check[] = [
     { id: 'gh-sergeants', title: 'Police sergeants', todo: 'Open the City tab on the phone and find the sergeant for this district. Visit them, talk, give something, and offer a deal once they trust you.', expect: 'With a deal, small crimes there do not bring police and gambling houses are not raided, for about two weeks.', go: flush(5000) },
     { id: 'gh-elections', title: 'Elections and laws', todo: 'Campaign time has started. On the City tab, back a candidate, run events and put up posters. Visit City Hall to change a law.', expect: 'The poll moves, votes are counted on day 14 at 8 PM, and influence lets you pass or repeal laws that change prices, bribes or heat.',
       go: flush(12000, s => { s.state.day = 10; s.state.x.politics.influence = 12; }) },
+    { id: 'city-hall', title: 'The new City Hall', todo: 'Walk up the square and in at the doors. Talk to the clerk at the counter, then go through to the council chamber and look in on the records office and the mayor\'s office.', expect: 'A stone hall with columns and a copper dome, on a square of its own. Inside, everything is solid where it looks solid, nothing blocks a doorway, and the clerk opens the list of laws.',
+      go: { sim: s => { cash(s, 3000, 20000); s.state.hour = 12; s.state.x.politics.influence = 12; }, place: g => { const l = cityHall(g.sim); if (!l) return atHome(g); stand(g, front(l, 9)); face(g, front(l, 0)); mark(g, l, 'City Hall'); } } },
+    { id: 'council-offices', title: 'Council offices', todo: 'You are in the office of the council member for your ward. Talk to them. Then open the City tab, pick another ward, use "Mark their office" and go there.', expect: 'Each seat holder is in a furnished office from 9 AM to 9 PM instead of on the pavement, the door is never locked, and the phone leads you to the right building and floor.',
+      go: councilOffice },
   ]),
   ...group('New 5: people and favors', [
     { id: 'gh-favors', title: 'Favors and asking around', todo: 'Talk to the shopkeeper, who owes you favors. Choose "Ask for something else": ask who is buying, who wants work and what is going on.', expect: 'Each answer costs a favor, points you to a real person or place and marks it. Invitations to dinners and poker nights can come this way.',

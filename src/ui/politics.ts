@@ -6,6 +6,7 @@ import { ACTS, ACT_KEYS, ELECTION, STYLES, askSeat, blocked, campaign, canAct, c
 import { bail, bailCost, heldIn, memberOf } from '../sim/crew';
 import { PRECINCT, TEMPERS, callOff, captainsHeld, chatWith, dealCost, dealDays, giftTo, introduceTo, loseCase, loseCost, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../sim/precinct';
 import { money, type Person } from '../sim/sim';
+import { officeOf } from '../sim/council';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
 import { knownCop } from '../sim/unlocks';
@@ -16,6 +17,9 @@ const days = (n: number) => (n < 1 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} d
 const signed = (n: number) => (n > 0 ? '+' : '') + Math.round(n);
 const go = (g: Game, lot: number, label: string) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], -1), label }; return `${label} is marked on your map.`; };
 const poll = (w: Ward) => w.field.map((q, i) => ({ q, i, n: Math.round(w.polls[i]) })).sort((a, b) => b.n - a.n);
+/** Marks the office of whoever holds a ward's seat, and says how to find it. */
+function toOffice(g: Game, d: number) { const place = officeOf(g.sim, d), who = nameOf(wards(g.sim)[d].seat); go(g, place, `${who}'s office`); return `${who}'s office is ${g.sim.directions(place)}. Marked on your map.`; }
+const officeRow = (g: Game, d: number): Row[] => (officeOf(g.sim, d) < 0 ? [] : [{ label: 'Mark their office', note: `${g.sim.directions(officeOf(g.sim, d))} · in from 9 AM to 9 PM`, run: () => toOffice(g, d) }]);
 /** Which ward the phone shows, for each game. */
 const shown = new WeakMap<Game, number>();
 
@@ -46,13 +50,13 @@ function events(g: Game, d: number): Row[] {
 function wardRows(g: Game, d: number): Row[] {
   const { sim } = g, w = wards(sim)[d], name = g.city.districts[d].name, rows: Row[] = [];
   if (!running(sim)) {
-    rows.push({ h: `${name} ward`, tone: 'you' }, { p: `${nameOf(w.seat)} holds the seat. ${STYLES[w.seat.style].label}: ${STYLES[w.seat.style].note.toLowerCase()}. ${w.loyal ? 'They owe you their seat.' : 'They owe you nothing.'}` });
+    rows.push({ h: `${name} ward`, tone: 'you' }, { p: `${nameOf(w.seat)} holds the seat. ${STYLES[w.seat.style].label}: ${STYLES[w.seat.style].note.toLowerCase()}. ${w.loyal ? 'They owe you their seat.' : 'They owe you nothing.'}` }, ...officeRow(g, d));
     if (w.loyal) rows.push({ label: 'Ask them to calm things down', note: `Heat -${ELECTION.calm} here, once an election`, run: () => askSeat(sim, d) });
     return rows;
   }
-  rows.push({ h: `${name} ward`, tone: 'you' });
-  for (const { q, i, n } of poll(w)) rows.push({ label: `${nameOf(q)}: ${n}%`, on: w.back === i ? true : undefined, note: `${STYLES[q.style].label}${i ? '' : ', holds the seat'} · worth ${worth(sim, d, q)} influence`, run: () => go(g, standOf(sim, d, i).id, nameOf(q)) });
-  if (w.back < 0) rows.push({ p: 'Find a candidate in the street and donate to back them. You can only back one in each ward.' });
+  rows.push({ h: `${name} ward`, tone: 'you' }, ...officeRow(g, d));
+  for (const { q, i, n } of poll(w)) rows.push({ label: `${nameOf(q)}: ${n}%`, on: w.back === i ? true : undefined, note: `${STYLES[q.style].label}${i ? '' : ', holds the seat'} · worth ${worth(sim, d, q)} influence`, run: () => (!i && officeOf(sim, d) >= 0 ? toOffice(g, d) : go(g, standOf(sim, d, i).id, nameOf(q))) });
+  if (w.back < 0) rows.push({ p: 'Find a candidate and donate to back them. The seat holder is in their office and the others are out in the street. You can only back one in each ward.' });
   else { rows.push(...events(g, d)); w.field.forEach((q, i) => { if (i === w.back || w.dirt === i) return; const at = homeOf(sim, d, q); if (at >= 0) rows.push({ label: `Find where ${nameOf(q)} lives`, tone: 'bad', note: 'Their papers could sink them, if you get inside', run: () => go(g, at, `${q.first}'s home, ${unitOf(g.city, at)!.name}`) }); }); }
   if (w.log.length) rows.push({ h: 'On the trail' }, ...w.log.map(t => ({ p: t })));
   return rows;
@@ -99,7 +103,7 @@ function sergeant(g: Game, d: number): View {
 function candidate(g: Game, d: number, i: number): View {
   const { sim } = g, w = wards(sim)[d], q = w.field[i]; if (!q) return { title: 'Gone home', rows: [] }; const S = STYLES[q.style], up = running(sim), rows: Row[] = [];
   rows.push({ p: `${S.label}. ${S.note}.` });
-  if (!up) { rows.push(...wardRows(g, d).slice(2), { p: `${season(g)}` }); return { title: nameOf(q), tone: 'you', sub: `Holds the ${g.city.districts[d].name} seat${w.loyal ? ', thanks to you' : ''}`, rows }; }
+  if (!up) { rows.push(...wardRows(g, d).filter(r => !('h' in r) && !('p' in r) && !('label' in r && r.label === 'Mark their office')), { p: `${season(g)}` }); return { title: nameOf(q), tone: 'you', sub: `Holds the ${g.city.districts[d].name} seat${w.loyal ? ', thanks to you' : ''}`, rows }; }
   rows.push({ p: `Polls say ${Math.round(w.polls[i])}%. Winning is worth ${worth(sim, d, q)} influence.` });
   if (w.back >= 0 && w.back !== i) rows.push({ p: `"You are with ${nameOf(w.field[w.back])}. We have nothing to talk about."` });
   else rows.push({ h: 'Donate cash', tone: 'cash', n: w.back === i ? `Given ${money(w.given)}` : undefined }, { p: `${w.back < 0 ? 'Your first donation picks your side in this ward. ' : ''}${money(ELECTION.loud)} or more at once can end up in the papers, and federal agents read those.${S.cost > 1.2 ? ' They burn through money.' : ''}` }, donations(g, d, i));
@@ -117,7 +121,7 @@ export const politicsScreen: Screen = {
     name: 'City', tone: 'you',
     rows(g) {
       const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g).split('. ').slice(-1)[0] }, { tip: season(g) }];
-      if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is on the ground floor of ${hallName(sim)}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
+      if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is ${hall.mark === 'cityhall' ? 'in the entrance hall' : `on the ground floor of ${hallName(sim)}`}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
       rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0]; return { label: q.name, on: q.id === d, note: running(sim) ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
       rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...precinctRows(g), ...lawRows(g, false)); return rows;
     },

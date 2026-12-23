@@ -3,7 +3,7 @@
  * several of them has no one sign: a board by the street door says who is in which suite.
  */
 import { isWhole, lotOf, own, shopLevel, type City, type Lot } from './city';
-import { planOf, unitOf } from './interior';
+import { planOf, unitOf, wardOffices } from './interior';
 
 export interface Tenant { place: number; suite: string; name: string }
 
@@ -36,10 +36,10 @@ export function tenantOf(city: City, place: number): Tenant | null {
 export const officeTenants = (city: City, l: Lot): Tenant[] => [...planOf(city, l.id).units.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)).flatMap(u => tenantOf(city, u.place) ?? []);
 /** What the board by the door lists: the offices, and a business up a floor beside them. Empty where one sign will do. */
 export function directory(city: City, l: Lot): { suite: string; name: string }[] {
-  const firm = corporationOf(city, l), all = officeTenants(city, l); if (!all.length) return [];
+  const firm = corporationOf(city, l), all = officeTenants(city, l), seats = [...planOf(city, l.id).units.values()].filter(u => wardOffices.get(city)?.has(u.place)).map(u => ({ suite: u.name, name: 'Council office' })); if (!all.length && !seats.length) return [];
   // A firm on several floors has one line, by floor.
   const offices = firm ? [{ suite: `${firm.from + 1}-${firm.to + 1}`, name: firm.name }, ...all.filter(t => t.name !== firm.name)] : all;
-  return l.biz && shopLevel(l) ? [{ suite: '2', name: l.name }, ...offices] : offices;
+  return [...seats, ...(l.biz && shopLevel(l) ? [{ suite: '2', name: l.name }] : []), ...offices];
 }
 /** Whether a business has its sign on the front of the building. One upstairs that shares with offices is on the board instead. */
 export const ownSign = (city: City, l: Lot) => !!l.biz && !(shopLevel(l) && officeTenants(city, l).length);

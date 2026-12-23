@@ -30,6 +30,7 @@ import { upgrades } from './upgrades';
 import { story } from './story';
 import { ranks } from './ranks';
 import { layout } from './layout';
+import { council } from './council';
 import { tally } from './tally';
 
 /**
@@ -97,6 +98,8 @@ export const FEATURES = {
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
   layout, tally,
+  // After everything that takes a room for itself.
+  council,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

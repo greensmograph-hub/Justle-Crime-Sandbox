@@ -48,6 +48,38 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       entrance(m, from, l, 4.6, 3.4, stone, 3.15, 3.15, 29.5); for (const s of [-1, 1]) { walls.add(x + s * 0.6, z - 4.5, x + s * 4.4, z - 3.4, 0, y + 1.1); walls.add(x + s * 0.6, z - 4.55, x + s * 1, z - 3.4, 0, y + 3); walls.add(x + s * 3.4, z - 3.4, x + s * 4.4, z + 4.4, 0, y + 1.1); }
       walls.add(x - 4.4, z + 3.4, x + 4.4, z + 4.4, 0, y + 1.1); walls.add(x - 1, z - 4.55, x + 1, z - 3.4, y + 2.15, y + 3); break;
     }
+    case 'cityhall': {
+      // A broad stone hall with a portico of six columns, a pediment, and a copper dome on a drum of windows.
+      const wall = a.tex('panel', 0xe8dcc0, 3), trim = a.tex('panel', 0xf6eed8, 2), copper = a.tex('steel', 0x5aa088, 2), glass = a.flat(0x8ab0c8, 0.35), lit = a.flat(0xffe0a0, 0.6), brick = a.tex('sidewalk', 0xc8bca8, 2);
+      // The paved square runs from the steps to the street.
+      a.quad([-13, 0.02, -8], [13, 0.02, -8], [13, 0.02, -15], [-13, 0.02, -15], brick);
+      a.box(-13, 0, -8, 13, 9, 10, wall); a.box(-13.25, 9, -8.25, 13.25, 9.6, 10.25, trim); a.box(-12.4, 9.6, -7.4, 12.4, 11, 9.4, wall, stone); a.box(-12.6, 11, -7.6, 12.6, 11.3, 9.6, trim);
+      for (const i of [0, 1, 2, 3] as const) {
+        const f = i === 0 ? a.at(0, 0, -8, Math.PI) : i === 1 ? a.at(0, 0, 10, 0) : i === 2 ? a.at(-13, 0, 1, -Math.PI / 2) : a.at(13, 0, 1, Math.PI / 2), half = i < 2 ? 13 : 9;
+        f.box(-half, 0, 0, i === 0 ? -1.2 : half, 0.9, 0.14, stone); if (i === 0) f.box(1.2, 0, 0, half, 0.9, 0.14, stone); f.box(-half, 4.6, 0, half, 4.95, 0.16, trim);
+        for (let u = -half + 1.5; u <= half - 1.4; u += 2.6) for (const [y, h] of [[1.5, 2.5], [5.6, 2.4]] as const) {
+          if (i === 0 && y < 3 && Math.abs(u) < 1.8) continue;
+          f.face(u - 0.72, y - 0.14, u + 0.72, y + h + 0.22, 0.03, trim); f.face(u - 0.55, y, u + 0.55, y + h, 0.05, (Math.round(u * 3) + y * 2) % 5 < 2 ? lit : glass); f.box(u - 0.03, y, 0.05, u + 0.03, y + h, 0.09, trim, trim, false); f.box(u - 0.55, y + h * 0.55, 0.05, u + 0.55, y + h * 0.55 + 0.06, 0.09, trim, trim, false);
+        }
+      }
+      // The portico.
+      const COLS = [-7.6, -4.8, -2, 2, 4.8, 7.6];
+      for (const u of COLS) { a.box(u - 0.55, 0, -10.55, u + 0.55, 0.5, -9.45, stone); a.lathe(u, -10, [[0.45, 0.5], [0.4, 0.8], [0.32, 6.9], [0.44, 7.15], [0.5, 7.3]], trim, 12); a.box(u - 0.55, 7.3, -10.55, u + 0.55, 7.55, -9.45, trim); }
+      a.box(-8.4, 7.55, -10.6, 8.4, 8.7, -8, trim); a.box(-8.7, 8.7, -10.85, 8.7, 9, -8, trim);
+      a.quad([-8.7, 9, -10.85], [8.7, 9, -10.85], [0, 11.9, -10.85], [0, 11.9, -10.85], wall); a.quad([-8.7, 9, -10.85], [0, 11.9, -10.85], [0, 11.9, -8], [-8.7, 9, -8], copper); a.quad([0, 11.9, -10.85], [8.7, 9, -10.85], [8.7, 9, -8], [0, 11.9, -8], copper);
+      { const f = a.at(0, 0, -10.86, Math.PI); disc(f, 0, 9.9, 0.04, 0.75, 0.55, 0.1, gold, 20); disc(f, 0, 9.9, 0.06, 0.53, 0, 0.06, f.flat(0xf8f0d4, 1), 20); f.tube(0, 9.9, 0.1, 0, 10.32, 0.1, 0.04, dark, 0.02, 4); f.tube(0, 9.9, 0.1, 0.26, 9.82, 0.1, 0.05, dark, 0.03, 4); }
+      // The door's surround, and a lamp either side.
+      for (const u of [-1.05, 0.7]) a.box(u, 0, -8.3, u + 0.35, 2.75, -8, trim); a.box(-1.2, 2.4, -8.35, 1.2, 3, -8, trim);
+      for (const u of [-1.6, 1.6]) { a.tube(u, 0, -8.7, u, 2.3, -8.7, 0.07, dark, 0.05, 6); a.blob(u, 2.5, -8.7, 0.2, 0.26, 0.2, a.flat(0xffe8b0, 1), 1, 0, 8, 5); }
+      // The dome.
+      a.lathe(0, 1, [[5.4, 11.3], [5.4, 11.8], [4.6, 11.9], [4.6, 14.4], [5, 14.6], [5, 15]], trim, 16);
+      for (let n = 0; n < 16; n++) { const t = (n / 16) * TAU; a.tube(Math.sin(t) * 4.62, 12.2, 1 + Math.cos(t) * 4.62, Math.sin(t) * 4.62, 14.1, 1 + Math.cos(t) * 4.62, 0.3, glass, 0.3, 4); }
+      a.lathe(0, 1, [[4.8, 15], [4.5, 16.4], [3.6, 17.8], [2.3, 18.8], [1, 19.3], [0.9, 19.5]], copper, 16); a.lathe(0, 1, [[1, 19.4], [1, 20.6], [1.15, 20.8], [0.7, 21.4], [0.1, 21.8]], trim, 10);
+      a.tube(0, 21.6, 1, 0, 24.6, 1, 0.07, dark, 0.05, 5); a.box(0.05, 23.4, 0.98, 1.7, 24.5, 1.02, a.flat(0x2c4468, 0.6), undefined, false); a.box(0.05, 23.85, 0.96, 1.7, 24.08, 1.04, a.flat(0xe8e0cc, 0.6), undefined, false);
+      entrance(m, from, l, 8.4, 8, stone, 12.6, 9.6, 8.8);
+      for (const u of COLS) walls.add(x + u - 0.5, z - 10.5, x + u + 0.5, z - 9.5, 0, y + 7.5);
+      walls.add(x - 13, z - 8, x - 12.7, z + 10, y + 8.8, y + 11); break;
+    }
     case 'church': {
       const slate = a.tex('shingle', 0x8088a0, 3), wall = a.tex('brick', 0xc0b8a8, 3.2), glass = [0xd08050, 0x6090c8, 0xc8b050].map(c => a.flat(c, 0.8));
       a.box(-5, 0, -6, 5, 9, 12, wall); gable(a, -5, -6, 5, 12, 9, 5.4, slate, wall); a.box(-9, 0, 3, 9, 7, 8, wall); { const t = a.at(0, 0, 5.5, Math.PI / 2); gable(t, -2.5, -9, 2.5, 9, 7, 3.2, slate, wall); }

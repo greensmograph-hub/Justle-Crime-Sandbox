@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
-import { DOOR_H, levelY, liftOf, type Level, type Plan, type Rect, type Room } from '../world/interior';
+import { DOOR_H, levelY, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
 import { Kit, type PersonSpot, type Skin } from './kit';
 import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
@@ -19,7 +19,7 @@ const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
 export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
 /** Triangles a floor may use before its rooms start drawing things more simply. */
-const FULL = 5200, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
+const FULL = 5200, /** The one floor of City Hall is big, and worth looking at. */ GRAND = 9000, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
@@ -36,7 +36,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
-    const look = l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
+    // A council member's office is furnished as one, whatever the room was built as.
+    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', look = office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind, found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
     // Halls reach up through the floor above, and have its windows too.
     const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
@@ -88,8 +89,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
-      kit.limit = m.triangles + (Math.max(0, FULL - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); DECOR[look]?.(kit); lamps.push(...kit.lamps); people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)));
+      kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
+      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); DECOR[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
