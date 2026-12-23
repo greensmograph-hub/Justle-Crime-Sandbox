@@ -41,7 +41,7 @@ export interface Outfit {
   /** The day the last of them fell, or 0, and whether the safehouse has been emptied since. */ gone: number; looted: boolean;
 }
 export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean }
-export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; hit: Gang | 0; state: 'here' | 'beaten' | 'gone' }
+export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
   /** The day two gangs last fought, by "1-2". */ feuds: Record<string, number>; /** What is in each strongbox not opened yet. */ boxes: number[];
@@ -148,7 +148,7 @@ function ready(sim: Sim) {
   for (const c of spots) {
     if (r.crews.length >= RIVALS.crews) break; if (r.crews.some(q => c.adj.includes(q.corner))) continue;
     const lot = rng.pick(s.biz.filter(b => sim.lot(b).corner === c.id && b.status === 'free')).lot, stash = hideout(sim, rng, lot, false); if (stash < 0) continue;
-    r.crews.push({ corner: c.id, lot, boss: newFace(sim, rng, stash).id, taste: r.crews.length % 2 ? 'money' : 'fists', paid: false, calm: false, lead: -9, stash, hit: 0, state: 'here' });
+    r.crews.push({ corner: c.id, lot, boss: newFace(sim, rng, stash).id, taste: r.crews.length % 2 ? 'money' : 'fists', paid: false, calm: false, lead: -9, stash, state: 'here' });
   }
 }
 
@@ -298,17 +298,6 @@ export function buyTip(sim: Sim, c: CornerCrew, g: Gang): Result {
   if (sim.state.dirty < RIVALS.tip) return no(`They want ${money(RIVALS.tip)}.`);
   sim.state.dirty -= RIVALS.tip; sim.feel(sim.state.people[c.boss], 2, 'You paid for what they know'); return learnLair(sim, g);
 }
-/** Something fell off a truck. It turns up outside the shop on their corner in a few hours. */
-export function buyLead(sim: Sim, c: CornerCrew): Result {
-  const s = sim.state; if (c.lead > s.day - 3) return no('"Nothing right now. Give it a few days."'); if (s.dirty < RIVALS.lead) return no(`They want ${money(RIVALS.lead)}.`);
-  s.dirty -= RIVALS.lead; c.lead = s.day; const item = sim.rng.pick(['hot', 'parts', 'hooch', 'weed', 'tees', 'soil'] as Item[]), n = Math.min(ITEMS[item].crate, Math.max(2, Math.round((RIVALS.lead * sim.rng.range(1.3, 2)) / ITEMS[item].price)));
-  of(sim).drops.push({ lot: c.lot, at: sim.now() + 4, item, n }); return ok(`"A crate of ${ITEMS[item].name.toLowerCase()}, out front here in about four hours. Don't be late."`);
-}
-export function orderHit(sim: Sim, c: CornerCrew, g: Gang): Result {
-  if (c.taste !== 'fists') return no('"We don\'t do that kind of work."'); if (c.hit) return no('They are already on a job.');
-  if (sim.state.dirty < RIVALS.hit) return no(`They want ${money(RIVALS.hit)}.`);
-  sim.state.dirty -= RIVALS.hit; c.hit = g; return ok('"By tomorrow morning. You never talked to us."');
-}
 export const joinPrice = (sim: Sim, c: CornerCrew) => Math.round(new Rng(sim.state.people[c.boss].look).range(...RIVALS.join) / 10) * 10;
 export function hireCrew(sim: Sim, c: CornerCrew): Result {
   const p = sim.state.people[c.boss], cost = joinPrice(sim, c);
@@ -368,14 +357,8 @@ function raids(sim: Sim) {
   const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
 }
 function crewsMorning(sim: Sim) {
-  const s = sim.state, { rng } = sim;
+  const s = sim.state;
   for (const c of crewsHere(sim)) {
-    if (c.hit) {
-      const g = c.hit, o = outfitOf(sim, g), p = s.people[c.boss], prey = o.members.filter(m => !m.boss); c.hit = 0;
-      if (prey.length && rng.chance(0.6)) { const m = prey.find(q => q.who === s.x.nemesis.mark) ?? rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15; sim.say(`${p.first} got to ${name}`, 'good'); }
-      else sim.say(`${p.first} came back with nothing but bruises`, 'bad');
-      if (!o.gone && rng.chance(0.25)) { anger(sim, g, 30); sim.say(`${the(sim, g)} know who paid for it`, 'bad'); breakDeals(sim, g, 'you paid for a hit on their people', ['peace', 'pact']); }
-    }
     if (!c.calm) for (const b of s.biz) if (b.owner >= 0 && b.status !== 'shut' && sim.lot(b).corner === c.corner) b.till -= 12;
   }
 }

@@ -50,6 +50,8 @@ export function giveWeapon(sim: Sim, id: WeaponId, rounds = 0): Result {
   if (id === 'bat') w.bat = true; else if (id === 'pistol') w.pistol = true; else sim.state.x.arms.own.push(id);
   choose(sim, id); return { ok: true, text: `${name}${rounds ? ` and ${rounds} rounds` : ''}. Press ${slotOf(id) + 1} to hold it.` };
 }
+/** Takes a weapon away, as when somebody borrows it. */
+export function dropWeapon(sim: Sim, id: WeaponId) { const w = sim.state.weapons, a = sim.state.x.arms; if (id === 'bat') w.bat = false; else if (id === 'pistol') w.pistol = false; else a.own = a.own.filter(k => k !== id); }
 export function buyWeapon(sim: Sim, id: WeaponId): Result {
   const { price, slot, name } = WEAPONS[id]; if (!price) return { ok: false, text: "They don't sell those." };
   if (hasWeapon(sim, id)) return { ok: false, text: `You have a ${name.toLowerCase()} already.` };

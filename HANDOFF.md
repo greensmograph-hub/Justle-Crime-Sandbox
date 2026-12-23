@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0) and sit-downs as a trade (0.39.0) and the way up to a boss (0.40.0) are done. The jobs left are below, each its own small version. **(suggested)** order: corner crews (5), then the hall and the exclusive deals. If you have already begun a job, finish it first.
+Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0) and corner crews (0.41.0) are done. The jobs left are below, each its own small version. **(suggested)** order: the hall, then the exclusive deals. If you have already begun a job, finish it first.
 
 A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
 
@@ -47,15 +47,9 @@ See "What is traded at one" under rival gangs in the README, and `src/sim/barter
 
 See "Getting to a boss" in the README, and `src/sim/chain.ts`. Bosses are off the street, so nothing should point the player at one outside a shop.
 
-### 5. Corner crews are a loose, early option
+### 5. Corner crews are a loose, early option (done in 0.41.0)
 
-The owner: "Corner crews need a more dynamic approach. They should be revealed through the network of favors and relationships or from running into them in the game world. The player would find out about them from conversation with people in there network."
-
-"Also Corner Crews shouldnt be as efficient and organized as rival crews, so the tasks that players send them on should have a variable rate of failure. Also, corner crews are poorly equipped so they may ask the player for equipment, vehicles and/or weapons to do jobs, and depending on what the player gives them increases the odds they succeed (there odds should be lower by default)."
-
-"Corner Crews are a risky early option for expanding in neighborhoods before the player can establish there own enforcers and soldiers later on."
-
-Today a crew is known once you pass it or deal with it (`seeCrew` in `src/sim/unlocks.ts`, `src/game/discover.ts`), not by word of mouth. The jobs are in `src/sim/rivals.ts`: `orderHit`, which `crewsMorning` settles at a fixed 60%, then `buyTip`, `buyLead`, `calmDown` and `permit`. None of them takes equipment.
+See "What corner crews do for money" in the README, and `src/sim/rough.ts`.
 
 ### 6. A longshoremen's hall
 

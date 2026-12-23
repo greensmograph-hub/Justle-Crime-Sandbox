@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasWeapon } from '../src/sim/arms';
 import { GANGS, RIVALS } from '../src/sim/data';
 import { vacant } from '../src/sim/politics';
-import { askTalk, atHome, atPeace, bossOf, breakDeals, buyLead, crewAt, crewBars, dealWith, die, emptyLair, emptyStash, fell, hireCrew, isHideout, learnLair, orderHit, outfitOf, permit, person, pinch, seal, sendOff, shopsOf, startWar, terms, whereIs, type Deal } from '../src/sim/rivals';
+import { askTalk, atHome, atPeace, bossOf, breakDeals, crewAt, crewBars, dealWith, die, emptyLair, emptyStash, fell, hireCrew, isHideout, learnLair, outfitOf, permit, person, pinch, seal, sendOff, shopsOf, startWar, terms, whereIs, type Deal } from '../src/sim/rivals';
 import { propose, tableOf } from '../src/sim/barter';
 import { Sim, type Gang, type State } from '../src/sim/sim';
 import { hideoutOpened, rivalsPlay } from '../src/game/rivals';
@@ -94,9 +94,8 @@ describe('corner crews', () => {
     expect(hireCrew(s, c).ok).toBe(true); expect(boss.crew).toBe('idle'); expect(crewAt(s, c.corner)).toBeUndefined(); expect(s.makeFront(b).ok).toBe(true);
   });
   it('keep rival gangs out', () => { const s = new Sim(1); s.advance(24 * 25); for (const c of s.state.x.rivals.crews) if (c.state === 'here') expect(s.state.biz.some(b => b.faction > 0 && s.lot(b).corner === c.corner)).toBe(false); });
-  it('drop off what they find, go after rivals, and leave for a gym', () => {
-    const s = new Sim(1), c = crew(s, 'fists'), n = s.state.crates.length; expect(buyLead(s, c).ok).toBe(true); s.advance(5); expect(s.state.crates.length).toBe(n + 1); expect(buyLead(s, c).ok).toBe(false);
-    expect(orderHit(s, c, 1).ok).toBe(true); s.advance(24); expect(c.hit).toBe(0); s.state.people[c.boss].favors = 1; s.state.dirty = 5000; expect(sendOff(s, c).ok).toBe(true); expect(crewAt(s, c.corner)).toBeUndefined();
+  it('leave for a gym', () => {
+    const s = new Sim(1), c = crew(s, 'fists'); s.state.people[c.boss].favors = 1; s.state.dirty = 5000; expect(sendOff(s, c).ok).toBe(true); expect(crewAt(s, c.corner)).toBeUndefined();
   });
   it('leave a stash behind when they are beaten', () => { const s = new Sim(1), c = s.state.x.rivals.crews[0], cash = s.state.dirty; fell(s, c.boss); expect(c.state).toBe('beaten'); expect(crewBars(s, s.bizAt(c.lot)!)).toBe(false); expect(emptyStash(s, c).goods.length).toBe(1); expect(s.state.dirty).toBeGreaterThan(cash); expect(c.stash).toBe(-1); });
 });

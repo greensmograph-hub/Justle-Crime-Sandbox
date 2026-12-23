@@ -16,6 +16,7 @@ import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
 import { frontsScreen } from './fronts';
 import { rivalsScreen } from './rivals';
+import { roughScreen } from './rough';
 import { clubsScreen } from './clubs';
 import { routesScreen } from './routes';
 import { smugglingScreen } from './smuggling';
@@ -51,7 +52,7 @@ export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScr
   missionsScreen,
   wellbeingScreen, crewScreen,
   frontsScreen,
-  rivalsScreen,
+  rivalsScreen, roughScreen,
   clubsScreen,
   routesScreen,
   smugglingScreen,

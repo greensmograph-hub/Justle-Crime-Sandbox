@@ -363,7 +363,7 @@ export const RIVALS = {
   /** Your word, 0 to 100: where it starts, what keeping and breaking a deal does, and what they want to see before a pact. */ word: 60, kept: 10, broke: 35, stoodUp: 6, trusted: 45, worthless: 15,
   /** Days before somebody picks up the name of a gang whose safehouse was never emptied. */ revive: 20,
   /** Share of a gang's cash in its safehouse, and the most one strongbox holds. */ share: 0.6, box: 2200,
-  /** Corner crews: how many, what working their corner costs, a tip, a hit, sending them off, and joining you. */ crews: 5, permit: 100, calm: 150, tip: 200, lead: 140, hit: 1000, leave: 1000, join: [450, 800] as [number, number],
+  /** Corner crews: how many, what working their corner costs, a tip, sending them off, and joining you. */ crews: 5, permit: 100, calm: 150, tip: 200, leave: 1000, join: [450, 800] as [number, number],
 };
 /** Named people in rival gangs, see src/sim/nemesis.ts. */
 export const NEMESIS = {

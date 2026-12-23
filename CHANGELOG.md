@@ -2,6 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.41.0
+
+- Corner crews are a cheap, risky way to get things done early on. They can go after somebody in a gang, rob a gang's shop, hold a corner in your name for five days, or find you a crate of something.
+- Their chances are low to begin with, and differ from crew to crew. They ask for what they are short of. Lend them a gun, something to swing, a car or burner phones, and the odds go up. You see roughly how good the chance is before you pay.
+- If it works, you get your things back. If not, they are gone, and the crew may be hurt, picked up by the police, or off with your money. A gang may find out who paid.
+- Crews get better with practice, and when they trust you.
+- You find crews by running into them or through people who trust you: ask who does odd jobs, or wait for a friend to bring it up.
+- Going after a gang costs $500 now instead of $1,000, and works far less often unless you equip them.
+- Test tour: new check "Hearing about a corner crew".
+
 ## 0.40.0
 
 - Bosses no longer stand outside shops. They stay in their safehouse, and the only ways to see one are to find it or to be invited.
