@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, verdict, weigh, yourShops, yourTips } from '../src/sim/barter';
+import { BARTER, askDemand, blank, crates, cutWorth, canDeliver, deliver, duesWith, enough, grace, handover, most, owedTo, goodWorth, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, verdict, weigh, yourShops, yourTips } from '../src/sim/barter';
 import { GANGS, RIVALS } from '../src/sim/data';
 import { askTalk, atPeace, dealWith, learnLair, outfitOf, shopsOf, startWar, terms, type Deal, type Temper } from '../src/sim/rivals';
 import { Sim, type State } from '../src/sim/sim';
@@ -32,7 +32,7 @@ describe('an even trade', () => {
 });
 describe('what can be traded', () => {
   it('goods, both ways', () => {
-    const s = sit(), c = crates(s, 1)[0], t = want(s, null); s.state.bag.weed = 40; t.offer.take.goods[c.item] = c.n; t.offer.give.goods.weed = 40; t.offer.give.cash = 2000; expect(propose(s, 1).ok).toBe(true); expect(s.state.bag.weed).toBe(0);
+    const s = sit(), c = crates(s, 1)[0], t = want(s, null); s.state.bag.weed = 40; t.offer.take.goods[c.item] = c.n; t.offer.give.goods.weed = 40; t.offer.give.cash = 2000; expect(propose(s, 1).ok).toBe(true); expect(s.state.bag.weed).toBe(40); expect(owedTo(s, 1)!.goods.weed).toBe(40);
     const n = s.state.crates.length; s.advance(3); expect(s.state.crates.length).toBe(n + 1); expect(s.state.crates.at(-1)).toMatchObject(c);
   });
   it('shops, without breaking the deals between them', () => {
@@ -50,8 +50,27 @@ describe('what can be traded', () => {
     s.state.dirty = 0; s.advance(24); expect(duesWith(s, 1)).toHaveLength(0); expect(dealWith(s, 1, 'turf')).toBeUndefined(); expect(s.state.x.rivals.word).toBeLessThan(RIVALS.word);
   });
   it('nothing the player does not have', () => {
-    const s = sit('careful', 100), t = want(s, 'turf'); for (const f of [() => { t.offer.give.cash = 500; }, () => { t.offer.give.goods.weed = 5; }, () => { t.offer.give.shops = [s.city.home]; }, () => { t.offer.give.tips = [2]; }, () => { t.offer.take.cash = 1e6; }, () => { t.offer.take.cash = 100; t.offer.give.cut = 50; }]) { t.offer = { ...blank(), deals: [{ kind: 'turf', against: 0 }] }; f(); expect(snag(s, 1, t.offer)).not.toBe(''); expect(propose(s, 1).ok).toBe(false); }
+    const s = sit('careful', 100), t = want(s, 'turf'); for (const f of [() => { t.offer.give.cash = 500; }, () => { t.offer.give.goods.weed = 500; }, () => { t.offer.give.shops = [s.city.home]; }, () => { t.offer.give.tips = [2]; }, () => { t.offer.take.cash = 1e6; }, () => { t.offer.take.cash = 100; t.offer.give.cut = 50; }]) { t.offer = { ...blank(), deals: [{ kind: 'turf', against: 0 }] }; f(); expect(snag(s, 1, t.offer)).not.toBe(''); expect(propose(s, 1).ok).toBe(false); }
     expect(t.patience).toBe(BARTER.patience.careful);
   });
+});
+describe('goods promised at the table', () => {
+  /** Shakes hands on twenty of something they are short of, against cash for the player. */
+  function promise(hostility = 30) { const s = sit(), k = shortOf(s, 1)[0], t = want(s, null); s.state.hostility[1] = hostility; const n = most(s, 1, k); t.offer.give.goods[k] = n; t.offer.take.cash = 25; expect(propose(s, 1).text).toContain('within 2 days'); return { s, k, n, d: owedTo(s, 1)! }; }
+  const wait = (s: Sim, until: number) => { for (let i = 0; i < 200 && s.now() < until; i++) s.advance(1); };
+  it('are brought later, in as many trips as it takes', () => {
+    const { s, k, n, d } = promise(), word = s.state.x.rivals.word; expect(d.lot).toBe(handover(s, 1)); expect(canDeliver(s, 1)).toBe(false); expect(deliver(s, 1).ok).toBe(false);
+    s.state.bag[k] = 2; expect(deliver(s, 1).text).toContain('Still to come'); expect(owedTo(s, 1)!.goods[k]).toBe(n - 2); s.state.hand = { item: k, furn: null, n: n + 8 }; expect(deliver(s, 1).ok).toBe(true); expect(owedTo(s, 1)).toBeUndefined(); expect(s.carrying(k)).toBe(10); expect(s.state.x.rivals.word).toBeGreaterThan(word);
+  });
+  it('can not be promised twice, or past a crate, or with a worthless word', () => {
+    const { s, k } = promise(), t = want(s, null); t.offer.give.goods[k] = 1; expect(snag(s, 1, t.offer)).toContain('already owe'); const q = sit(), j = shortOf(q, 1)[0]; expect(most(q, 1, j)).toBeGreaterThan(0); q.state.x.rivals.word = 0; expect(most(q, 1, j)).toBe(0);
+  });
+  it('are waited for longer by somebody on good terms', () => { const s = sit(); s.state.hostility[1] = 20; const good = grace(s, 1); s.state.hostility[1] = 45; const poor = grace(s, 1); s.state.hostility[1] = 80; expect(good).toBeGreaterThan(poor); expect(poor).toBeGreaterThan(0); expect(grace(s, 1)).toBe(0); });
+  it('cost the player, if they never come', () => {
+    const { s, d } = promise(), word = s.state.x.rivals.word; wait(s, d.due + 1); expect(owedTo(s, 1)).toBeDefined(); expect(d.warned).toBe(true); expect(s.state.x.rivals.word).toBeGreaterThanOrEqual(word);
+    const hostility = s.state.hostility[1]; wait(s, d.by + 1); expect(owedTo(s, 1)).toBeUndefined(); expect(s.state.x.rivals.word).toBeLessThan(word); expect(s.state.hostility[1]).toBeGreaterThan(hostility);
+  });
+  it('are war when a deal hung on them', () => { const s = sit(), k = shortOf(s, 1)[0], t = want(s, 'turf'); s.state.dirty = 50000; askDemand(s, 1); tableOf(s, 1).offer.give.goods[k] = most(s, 1, k); expect(propose(s, 1).ok).toBe(true); wait(s, owedTo(s, 1)!.by + 1); expect(outfitOf(s, 1).war).toBeGreaterThan(0); });
+  it('survive saving', () => { const { s, d } = promise(); expect(owedTo(new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State), 1)).toEqual(d); });
 });
 it('gives every gang a price for every deal it would make', () => { const s = new Sim(3); for (const g of GANGS) for (const q of terms(s, g)) expect(Number.isFinite(q.price)).toBe(true); });

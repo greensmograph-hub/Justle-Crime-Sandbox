@@ -43,7 +43,8 @@ export interface Outfit {
   /** A sit-down they want: what for, and until when. */ wants: { kind: Deal; against: Gang | 0; until: number } | null;
   /** The day the last of them fell, or 0, and whether the safehouse has been emptied since. */ gone: number; looted: boolean;
 }
-export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean }
+export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean;
+  /** They mean to jump the player, and who the player is bringing, see outreach.ts. */ trap?: boolean; backup?: number }
 export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
@@ -383,7 +384,7 @@ function hour(sim: Sim) {
     if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
-  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.lotName(d.lot)}`, 'good'); }
+  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.directions(d.lot)}`, 'good'); }
   r.drops = r.drops.filter(q => q.at > now);
 }
 
