@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.30.0
+
+- City rankings, at the top of the Rivals tab: how you compare with every gang you know of in money, sales over the last seven days, corners and people. What gangs have and sell is what the street says, so those figures are rough.
+- You hear about it when you pass a gang in money, or one passes you.
+- Gangs you have not come across are left out.
+- Test tour: new check "City rankings".
+
 ## 0.29.0
 
 - The people in rival gangs are individuals now. Each has a job, something they are good at and a weak spot: a recruiter, an enforcer, somebody who drinks, somebody who can be bought. Taking one out costs the gang what they did for it.

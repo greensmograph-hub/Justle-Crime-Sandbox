@@ -2,6 +2,7 @@ import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang } from '../sim/data';
 import { allKnown, askAbout, boardName, buyNames, buyOut, fileOf, fullName, heardOf, learn, onBoard, sellPrice } from '../sim/nemesis';
+import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
 import { venueName, wayIn } from '../sim/sitdown';
 import { DEALS, TEMPERS, agree, askLair, askTalk, borders, bossOf, buyLead, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, orderHit, outfitOf, permit, person, sendOff, shopsOf, terms, low, whereIs, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
@@ -72,10 +73,20 @@ function whispers(g: Game, p: Person): Row[] {
   const talk = heardOf(sim, p.lot).map(q => ({ label: `Who runs with the ${sim.factionName(q)}?`, tone: sideTone(q), note: 'Costs a favor. What they know goes on your board', run: () => askAbout(sim, p, q) }));
   return [...talk, ...sim.state.x.rivals.outfits.filter(o => !o.found && !o.gone && o.lair >= 0 && borders(sim, corner, o.gang)).map(o => ({ label: `Where do the ${sim.factionName(o.gang)} sleep?`, tone: sideTone(o.gang), note: 'Costs a favor. Marks their safehouse', run: () => { const r = askLair(sim, p, o.gang); if (r.ok) mark(g, o.lair); return r; } }))];
 }
+/** Which of the city rankings is showing. */
+let board: Board = 'money';
+/** How the player compares with every gang they know of. */
+export function rankRows(sim: Sim): Row[] {
+  const list = ranking(sim, board), top = Math.max(1, list[0].n), at = placeOf(sim, board), show = (n: number, side: number) => (board === 'money' || board === 'sales' ? `${side ? 'about ' : ''}${money(n)}` : `${n}`);
+  if (list.length < 2) return [];
+  return [{ h: 'City rankings', tone: 'goal', n: `${nth(at)} of ${list.length}` }, { seg: (Object.keys(BOARDS) as Board[]).map(b => ({ label: BOARDS[b].label, on: b === board, run: () => { board = b; } })) },
+    { meters: list.map((p, i) => ({ label: `${i + 1}. ${p.side ? sim.factionName(p.side) : 'You'}`, n: p.n, of: top, value: show(p.n, p.side), tone: sideTone(p.side) })) },
+    { p: `${BOARDS[board].note}.${at > 1 ? ` The ${sim.factionName(list[at - 2].side as Gang)} are next to beat.` : ''}` }, { tip: `What gangs have and sell is what the street says.${hidden(sim) ? ' Others may be out there that you have not come across.' : ''}` }];
+}
 function page(g: Game): Row[] {
   const { sim } = g, r = sim.state.x.rivals, now = sim.now(), known = GANGS.filter(f => knownGang(sim, f));
   if (!known.length && !r.crews.some(c => c.state === 'here' && knownCrew(sim, c.corner))) return [{ chips: [{ text: 'No gangs run into yet' }] }, { tip: 'Walk the city, or fly a drone over it. A gang appears here once you have been on its turf or dealt with its people.' }];
-  const rows: Row[] = [{ h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'A corkboard in one of your places (Order, Room) shows everybody you know of in each gang.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
+  const rows: Row[] = [...rankRows(sim), { h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'A corkboard in one of your places (Order, Room) shows everybody you know of in each gang.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
   if (r.talk) { const t = r.talk; rows.push({ label: `Sit-down with the ${sim.factionName(t.gang)}`, main: true, note: `${venueName(sim, t).replace('in', 'In')}, ${now >= t.at ? 'now' : `from ${clock(t.at)}`} until ${clock(t.until)}`, run: () => { markTalk(g); return `Marked on your map. ${wayIn(t)}`; } }); }
   for (const f of known) {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
