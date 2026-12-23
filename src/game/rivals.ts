@@ -81,7 +81,7 @@ function household(g: Game, s: Live) {
   }
   const crew = g.crowd.list.filter(a => a.kind === 'goon' && a.place === o.lair && a.mode !== 'down'), inside = Math.abs(p.y - placeY(g.city, o.lair)) < 1.5 && g.roomAt(p.x, p.z, p.y)?.lot === o.lair;
   if (!inside) return;
-  if (crew.length) { if (crew.some(a => a.mode === 'stand')) { for (const a of crew) a.mode = 'fight'; crossed(sim, o.gang, 10); g.hooks.toast(`"Who let you in?"`, 'bad'); } return; }
+  if (crew.length) { if (crew.some(a => a.mode === 'stand')) { for (const a of crew) { a.wronged = true; a.mode = 'fight'; } crossed(sim, o.gang, 10); g.hooks.toast(`"Who let you in?"`, 'bad'); } return; }
   search(g, o);
 }
 function lay(g: Game, place: number, item: Item, n: number, i: number) { const s = g.sim.state, q = spot(g, place, i + 1); s.crates.push({ id: s.nextId++, item, furn: null, n, x: q.x, y: q.y + 0.05, z: q.z }); }
