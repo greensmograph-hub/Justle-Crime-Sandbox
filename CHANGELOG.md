@@ -11,6 +11,7 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
 - Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
 - Test tour: "Searching furniture and racks".
+- People's clothes, hair, shoes and tattoos no longer sparkle with light and dark specks on some graphics cards. Fine cloth grain fades out before it gets smaller than a pixel, and satin, leather, shoes and hair shine less.
 
 ## 0.66.0
 
