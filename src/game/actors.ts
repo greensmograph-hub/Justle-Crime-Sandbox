@@ -341,12 +341,12 @@ export class Crowd {
       else if (a.mode === 'fight') moved = this.fight(a, Math.sqrt(d2), dt);
       else {
         if (a.role === 'dancer') { a.yaw = a.rest + Math.sin(a.walk) * 0.9; a.walk += dt * 5; a.swing = 0.7; moved = true; }
-        else if (!a.seat) {
+        else if (!a.seat && a.kept !== 'bolt') {
           // People get on with what they are doing. Only somebody spoken to, or a lookout who has it in for the player, turns round.
           if (Number.isNaN(a.rest)) a.rest = a.yaw;
           if (a.greet > 0 || (a.kind === 'goon' && d2 < 20 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 40)) this.face(a, dt); else a.yaw += wrapAngle(a.rest - a.yaw) * Math.min(1, dt * 3);
         }
-        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && a.kept !== 'talk' && !atPeace(g.sim, a.gang as Gang) && !g.sheltered()) a.mode = 'fight';
+        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && a.kept !== 'talk' && a.kept !== 'bolt' && !atPeace(g.sim, a.gang as Gang) && !g.sheltered()) a.mode = 'fight';
       }
       if (a.kind === 'cop' && g.wanted > 0 && a.mode !== 'fight') { a.mode = 'fight'; a.via = null; a.hunt = null; }
       if (a.kind === 'cop' && (a.mode === 'fight' || a.back)) { const q = this.shutOut(a); if (q) { a.x = q.x; a.z = q.z; a.floor = a.stairs = a.via = null; } }

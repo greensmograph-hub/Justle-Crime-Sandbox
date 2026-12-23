@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.37.1
+
+- Attack a boss at a sit-down and they no longer vanish when you step back. Badly hurt, they run to a car at the kerb and drive off, from a park bench or a back room.
+- A captain in jail: the two ways out are side by side on their card, bail or the sergeant, with what each costs and whether it stays on their record. You only need one.
+- Waking up at the clinic or Central Booking, what happened is one line to a sentence and stays up longer.
+
 ## 0.37.0
 
 - Your crew work shifts now. Each worker's card has Days (8 AM to 8 PM), Nights (8 PM to 8 AM) and Around the clock. Half a day costs about 60% of the pay and takes up half a place on your payroll, so two people can split a day at one place.
