@@ -6,13 +6,15 @@ import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth
 import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
 import { venueName, wayIn } from '../sim/sitdown';
 import { CHAIN, accept, awaited, blocked, calling, deposit, drinks, faceWord, fee, greeted, passTime, payUp, progress, sendWord, stranger, tieOf, vouch, warm } from '../sim/chain';
-import { DEALS, TEMPERS, askLair, borders, bossOf, buyLead, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, orderHit, outfitOf, permit, person, sendOff, shopsOf, terms, low, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
+import { DEALS, TEMPERS, askLair, borders, bossOf, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, outfitOf, permit, person, sendOff, shopsOf, terms, low, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { knownCrew, knownGang } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 import { sideTone } from './tone';
+import { workRows } from './rough';
+import { jobOf, laidUp } from '../sim/rough';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; };
@@ -94,8 +96,8 @@ function crewView(g: Game, c: CornerCrew): View {
   const { sim } = g, p = sim.state.people[c.boss], r = sim.state.x.rivals, name = sim.city.corners[c.corner].name, unknown = r.outfits.filter(o => !o.found && !o.gone && o.lair >= 0 && knownGang(sim, o.gang)), fists = c.taste === 'fists';
   const rows: Row[] = [{ p: fists ? 'Likes a fight, and will have one for you if the money is right.' : 'Likes money more than trouble, and might work for the right person.' }, { h: 'Talk' }, { label: 'Pass the time', note: 'Trust +2', off: p.chatDay === sim.state.day, run: () => sim.chat(p) }, { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
     { h: 'This corner', tone: 'goal' }, c.paid ? { p: 'You have their blessing to sell here. Taking a shop over still means dealing with them first.' } : { label: 'Let me sell on your corner', main: true, note: `${money(RIVALS.permit)}, once`, run: () => permit(sim, c) }, c.calm ? { p: 'They leave the shopkeepers alone.' } : { label: 'Leave the shops here alone', note: `${money(RIVALS.calm)} · trust +6 with every shopkeeper on the corner`, run: () => calmDown(sim, c) },
-    { h: 'Business', tone: 'cash' }, { label: 'Got anything going cheap?', note: `${money(RIVALS.lead)} · a crate dropped here in four hours`, run: () => buyLead(sim, c) }, ...unknown.map(o => ({ label: `Where do the ${sim.factionName(o.gang)} sleep?`, tone: sideTone(o.gang), note: money(RIVALS.tip), run: () => { const q = buyTip(sim, c, o.gang); if (q.ok) mark(g, o.lair); return q; } })), ...GANGS.filter(q => knownGang(sim, q) && !outfitOf(sim, q).gone && !allKnown(sim, q)).map(q => ({ label: `Who runs with the ${sim.factionName(q)}?`, tone: sideTone(q), note: `${money(NEMESIS.names)} · names and habits for your board`, run: () => buyNames(sim, c, q) }))];
-  if (fists) rows.push({ h: 'Go after somebody', tone: 'bad', n: money(RIVALS.hit) }, ...(c.hit ? [{ p: `They are looking for the ${sim.factionName(c.hit)}. You'll hear tomorrow morning.` }] : r.outfits.filter(o => !o.gone && o.members.length > 1 && knownGang(sim, o.gang)).map(o => ({ label: `The ${sim.factionName(o.gang)}`, tone: sideTone(o.gang), note: 'One of their people. They may find out who paid', run: () => orderHit(sim, c, o.gang) }))));
+    ...(unknown.length || GANGS.some(q => knownGang(sim, q) && !outfitOf(sim, q).gone && !allKnown(sim, q)) ? [{ h: 'What they know', tone: 'cash' as const }] : []), ...unknown.map(o => ({ label: `Where do the ${sim.factionName(o.gang)} sleep?`, tone: sideTone(o.gang), note: money(RIVALS.tip), run: () => { const q = buyTip(sim, c, o.gang); if (q.ok) mark(g, o.lair); return q; } })), ...GANGS.filter(q => knownGang(sim, q) && !outfitOf(sim, q).gone && !allKnown(sim, q)).map(q => ({ label: `Who runs with the ${sim.factionName(q)}?`, tone: sideTone(q), note: `${money(NEMESIS.names)} · names and habits for your board`, run: () => buyNames(sim, c, q) }))];
+  rows.push(...workRows(g, c));
   rows.push({ h: 'Their future', tone: 'you', n: `owes you ${p.favors}` }, ...(fists ? [] : [{ label: 'Come work for me', note: `10 trust, a favor and ${money(joinPrice(sim, c))}. Frees the corner`, run: () => { const q = hireCrew(sim, c); if (q.ok) { for (const a of g.crowd.list) if (a.kept === `crew${c.corner}`) a.kept = 'gone'; g.crowd.list = g.crowd.list.filter(a => a.kept !== 'gone'); } return q; } }]), { label: 'Ever thought about opening a gym?', note: `A favor and ${money(RIVALS.leave)}. They leave town and the corner is free`, run: () => sendOff(sim, c) });
   return { title: sim.name(p), tone: 'plain', sub: `Runs ${name} · ${sim.trustWord(p.rel)} (${signed(p.rel)}) · You have ${money(sim.state.dirty)} cash`, rows };
 }
@@ -150,7 +152,8 @@ function page(g: Game): Row[] {
     if (r.talk?.gang !== f) rows.push(calling(sim, f) ? answer(g, f) : way.place >= 0 ? { label: 'Your way to the boss', main: true, note: way.text, run: () => { mark(g, way.place); return 'Marked on your map.'; } } : { p: `${way.text}.` });
     rows.push(o.found ? { label: 'Their safehouse', tone, note: `${sim.lotName(o.lair)} · fewest people by day`, run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { chips: [{ text: 'Safehouse unknown' }] });
   }
-  const crews = r.crews.filter(c => c.state === 'here' && knownCrew(sim, c.corner)); if (crews.length) rows.push({ h: 'Corner crews', n: crews.length }, { tiles: crews.map(c => ({ label: sim.name(sim.state.people[c.boss]), note: sim.city.corners[c.corner].name, chips: [{ text: c.taste === 'fists' ? 'Fights' : 'Money' }, ...(c.paid ? [{ text: 'Can sell', tone: 'cash' as const }] : [])], detail: `${c.taste === 'fists' ? 'Likes a fight' : 'Likes money'}. Mark their corner on your map.`, run: () => { mark(g, c.lot); return 'Marked on your map.'; } })) });
+  const crews = r.crews.filter(c => c.state === 'here' && knownCrew(sim, c.corner)); if (crews.length) rows.push({ h: 'Corner crews', n: crews.length }, { tiles: crews.map(c => ({ label: sim.name(sim.state.people[c.boss]), note: sim.city.corners[c.corner].name, chips: [{ text: c.taste === 'fists' ? 'Fights' : 'Money' }, ...(c.paid ? [{ text: 'Can sell', tone: 'cash' as const }] : []), ...(jobOf(sim, c) ? [{ text: 'On a job', tone: 'goal' as const }] : laidUp(sim, c) ? [{ text: 'Off the street', tone: 'bad' as const }] : [])], detail: `${c.taste === 'fists' ? 'Likes a fight' : 'Likes money'}. Mark their corner on your map.`, run: () => { mark(g, c.lot); return 'Marked on your map.'; } })) });
+  if (r.crews.some(c => c.state === 'here' && !knownCrew(sim, c.corner))) rows.push(...(crews.length ? [] : [{ h: 'Corner crews' }]), { tip: 'Small crews stand on corners around town. Ask somebody who trusts you who does odd jobs, or walk into them.' }, { p: crews.length ? 'There are more out there.' : 'You don\'t know any yet. Somebody who trusts you might.' });
   return rows;
 }
 
