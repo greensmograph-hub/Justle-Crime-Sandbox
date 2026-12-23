@@ -155,6 +155,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #panel .act:active:not(:disabled) small { color: inherit; }
 #panel .act:disabled { background: none; border-color: rgb(255 255 255 / .13); cursor: default; color: var(--ink-3); }
 #panel .act:disabled small { color: var(--ink-3); }
+#panel .act.alert:not(:disabled) small { color: var(--tone); }
 #panel .act.main { background: var(--cash); border-color: var(--cash); color: var(--on-ink); }
 #panel .act.main small { color: #0c3a18; }
 #panel .act.main:hover, #panel .act.main:focus-visible { background: #7bf397; outline-offset: 2px; }

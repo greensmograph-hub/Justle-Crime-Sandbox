@@ -20,7 +20,7 @@ import { clubLots } from '../sim/clubs';
 import { openClub } from './clubs';
 import { bookPace } from '../sim/upgrades';
 import { openBench } from './upgrades';
-import { standing, title, troubleRows } from './crew';
+import { report, title, troubleRows, troubleTone } from './crew';
 import { SCREENS, type Page } from './features';
 import { UNLOCKS, isOpen, unlock } from '../sim/unlocks';
 import { safeRows, rackCashRows, bagCashRows } from './cash';
@@ -265,7 +265,7 @@ export class Screens {
     for (const b of payers) rows.push({ label: sim.lotName(b.lot), note: sim.control(sim.lot(b).corner) === 0 ? `pays ${money(sim.protection(b))} a day` : 'stops paying: you lost the corner', run: () => { this.mark(b.lot); return 'Marked on your map.'; } });
     if (all || sim.crew().length) rows.push({ h: 'Crew', tone: 'you', n: `${sim.crew().length} / ${sim.crewCap()}` });
     if (all && !sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
-    for (const p of sim.crew()) rows.push({ label: sim.name(p), note: `${standing(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
+    for (const p of sim.crew()) rows.push({ label: sim.name(p), ...troubleTone(sim, p), note: `${report(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
     const done = Math.min(s.goal, sim.goals.length), next = sim.goals[done];
     rows.push({ h: 'Goals', tone: 'goal' }, { meters: [{ label: 'Done', n: done, of: sim.goals.length, value: `${done} / ${sim.goals.length}`, tone: 'goal' }] }, ...(next ? [{ mem: ['now', next.text] as [string, string] }] : []),
@@ -274,7 +274,9 @@ export class Screens {
   }
   private people(): Row[] {
     const { sim } = this.g, met = sim.state.people.filter(p => p.met && !p.crew && p.job !== 'gang').sort((a, b) => b.rel - a.rel).slice(0, 40);
-    return met.map(p => ({ label: sim.name(p), note: `${p.job === 'owner' ? workplace(sim, p) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.find(p); return 'Marked on your map.'; } }));
+    // Your own people in trouble come first.
+    const down: Row[] = sim.crew().filter(p => troubleTone(sim, p).tone).map(p => ({ label: sim.name(p), ...troubleTone(sim, p), note: report(sim, p), run: () => { this.panel.open(() => this.crewCard(p)); } }));
+    return [...(down.length ? [{ h: 'Your crew in trouble', tone: 'bad' } as Row, ...down, { h: 'People you know' } as Row] : []), ...met.map((p): Row => ({ label: sim.name(p), note: `${p.job === 'owner' ? workplace(sim, p) : 'street'} · ${sim.trustWord(p.rel)}${p.favors ? ` · owes ${p.favors}` : ''}`, run: () => { if (p.job !== 'owner') return 'They could be anywhere around their block.'; this.find(p); return 'Marked on your map.'; } }))];
   }
   private orders(): Row[] {
     const { sim } = this.g, places = sim.owned().filter(b => b.status === 'owned');

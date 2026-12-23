@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.23.0
+
+- Crew in trouble stand out on the phone: red in jail, orange too hurt to work, yellow hurt but working. The People page lists them first, and tapping one opens their card.
+- A running scheme shows a progress bar, and a second one for the step under way.
+- Test tour: "Charts of your places" says which bars and blocks to point at and what should happen.
+
 ## 0.22.1
 
 - Goods and small things in shops and homes no longer float. They now sit flat on a counter, table, machine top or the floor, with nothing poking through them. Before, some hung in the air over chairs and other furniture.
