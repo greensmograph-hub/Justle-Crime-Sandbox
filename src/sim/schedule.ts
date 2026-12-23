@@ -29,7 +29,7 @@ export const HOURS: Record<BizKind, [number, number]> = {
 };
 /** Everybody else with a job to be at. */
 export const JOBS = {
-  office: [9, 17], sergeant: [7, 23], candidate: [9, 21], clerk: [6, 22], boss: [11, 20], gang: [10, 22], corner: [8, 2], cleaner: [18, 23],
+  office: [9, 17], sergeant: [7, 23], candidate: [9, 21], clerk: [6, 22], gang: [10, 22], corner: [8, 2], cleaner: [18, 23],
 } satisfies Record<string, Hours>;
 /** The two halves of a day for crew. Whoever runs tables or a club comes in at night before it opens. */
 export const SHIFTS: Record<Shift, { label: string; hours: Hours }> = { day: { label: 'Days', hours: [8, 20] }, night: { label: 'Nights', hours: [20, 8] }, all: { label: 'Around the clock', hours: [0, 24] } };

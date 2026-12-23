@@ -6,15 +6,20 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import type { Box } from './physics';
+import { beside as byCar, drivingLine, openDoor } from './raid';
+import type { Car } from './traffic';
+import { dist2 } from '../core/rng';
 
 /** A sit-down as it happens: a table with chairs, the boss in one of them, and one empty for the player. In a park it is a bench. Where it is comes from src/sim/sitdown.ts. */
 export interface Table {
   x: number; y: number; z: number; /** From the boss's side of the table to the player's. */ dx: number; dz: number; outdoors: boolean;
   /** Which talk it was laid for. */ at: number; nest: string; place: number; /** Which of POSTS somebody stands at. */ post: number;
 }
-interface Live { think: number; table: Table | null; boxes: Box[]; /** Where the player stood before sitting down. */ up: { x: number; y: number; z: number; yaw: number } | null }
+interface Live { think: number; table: Table | null; boxes: Box[]; /** Where the player stood before sitting down. */ up: { x: number; y: number; z: number; yaw: number } | null;
+  /** The boss, the health they sat down with, and the car they left outside. */ boss: Actor | null; full: number; car: Car | null; /** Cars brought for a sit-down, until they can be taken away unseen. */ cars: Car[];
+  /** The place where it came to blows, whose door stays unlocked so they can get out. Null while it is all talk. */ blood: number | null; /** Seconds the boss has been running for the car, or -1. */ bolt: number }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { think: 0, table: null, boxes: [], up: null }); return s; };
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { think: 0, table: null, boxes: [], up: null, boss: null, full: 0, car: null, cars: [], blood: null, bolt: -1 }); return s; };
 /** The table that is out right now, for the picture. */
 export const tableOf = (g: Game) => live(g).table;
 
@@ -24,6 +29,8 @@ export const TABLE = { w: 1.5, d: 0.8, h: 0.75, chair: 0.74, apart: 0.37, seat: 
 const NEAR = 45, FAR = 62, EYE = 1.2;
 /** Out in the open there is a park bench instead, and the two of them sit side by side. */
 export const BENCH = { w: 1.8, d: 0.6, seat: 0.45, apart: 0.45 };
+/** A boss with less than this share of their health left makes for the car, this fast, and gives up on it after so many seconds. */
+export const ESCAPE = { hurt: 0.55, run: 4.4, most: 40 };
 /** Where the boss sits and where the player does, as metres along and out from the middle. */
 export const seats = (t: Pick<Table, 'outdoors'>) => (t.outdoors ? { boss: [-BENCH.apart, -0.04], you: [BENCH.apart, -0.04] } : { boss: [-TABLE.apart, -TABLE.chair], you: [-TABLE.apart, TABLE.chair] }) as { boss: [number, number]; you: [number, number] };
 /** A point beside the table: metres along it to the boss's right, and out toward the player. */
@@ -32,7 +39,7 @@ const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
 const talkOn = (g: Game): Talk | null => { const t = g.sim.state.x.rivals.talk, now = g.sim.now(); return t && now >= t.at && now < t.until ? t : null; };
 /** The people waiting see to the lock. */
-export const expected = (g: Game, k: Lock) => { const t = talkOn(g); return !!t && t.place >= 0 && k.place === t.place && (k.kind === 'unit' || k.kind === 'stock'); };
+export const expected = (g: Game, k: Lock) => { const t = talkOn(g), place = games.get(g)?.blood ?? (t ? t.place : -1); return place >= 0 && k.place === place && (k.kind === 'unit' || k.kind === 'stock'); };
 
 /** Where the one who stays standing can be: at either shoulder of the boss, or at an end of the table. */
 const POSTS = [[1.1, -0.75], [-1.1, -0.75], [1.15, 0], [-1.15, 0]];
@@ -81,6 +88,35 @@ function lay(g: Game, t: Talk): Table | null {
   return null;
 }
 const sitters = (g: Game) => g.crowd.list.filter(a => a.kept === 'talk');
+/** The boss's car, at the kerb nearest the table. */
+function waiting(g: Game, t: Talk): Car {
+  const from = g.city.corners.reduce((a, b) => (dist2(b.x, b.z, t.x, t.z) > dist2(a.x, a.z, t.x, t.z) ? b : a)), way = drivingLine(g.city, from, t), a = way[way.length - 2], b = way[way.length - 1];
+  const c = g.traffic.leave(b.x, b.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 'sedan'); return Object.assign(c, { color: t.gang - 1, stolen: false, open: false });
+}
+const mine = (g: Game, c: Car) => c === g.driving || c === g.lastCar;
+const fit = (g: Game, c: Car) => g.traffic.cars.includes(c) && c.mode !== 'player' && !c.harm.fire && !c.harm.burnt && c.damage < 1;
+/** Once it comes to blows the two of them are no longer part of the talk, so they are not cleared away with it. Badly hurt, the boss runs for the car and drives off. */
+function fight(g: Game, s: Live, dt: number) {
+  const party = sitters(g);
+  if (party.some(a => a.mode === 'fight' || a.mode === 'down')) { for (const a of party) Object.assign(a, { kept: 'bolt', nest: '' }); s.blood = s.table?.place ?? -1; }
+  const b = s.boss, c = s.car; if (s.blood === null || !b || !c || b.mode === 'down' || !g.crowd.list.includes(b)) return;
+  if (s.bolt < 0) { if (b.hp >= s.full * ESCAPE.hurt || !fit(g, c)) return; s.bolt = 0; g.hooks.toast(`${b.person!.first} is making for the car`, 'info'); }
+  // No car to get to any more: they stand and fight.
+  if ((s.bolt += dt) > ESCAPE.most || !fit(g, c)) { s.car = null; s.bolt = -1; b.mode = 'fight'; return; }
+  Object.assign(b, { mode: 'stand', windup: 0, armed: false });
+  const door = { ...byCar(g, c, 0), y: c.y };
+  if (dist2(b.x, b.z, door.x, door.z) > 1 && !g.crowd.travel(b, door, ESCAPE.run, dt)) { b.rest = b.yaw; return; }
+  openDoor(c, 0); g.sfx('door', 1, { x: c.x, z: c.z }); g.crowd.list = g.crowd.list.filter(a => a !== b); g.hooks.toast(`${b.person!.first} got away`, 'bad');
+  const far = g.city.corners.reduce((a, q) => (dist2(q.x, q.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? q : a)); g.traffic.send(c, drivingLine(g.city, c, far));
+  s.boss = null; s.car = null; s.bolt = -1;
+}
+/** Takes away whoever fought, and the cars, once the player is well away. */
+function sweep(g: Game, s: Live, all = false) {
+  const off = (q: { x: number; z: number }) => all || Math.hypot(q.x - g.player.x, q.z - g.player.z) > FAR;
+  g.crowd.list = g.crowd.list.filter(a => a.kept !== 'bolt' || !off(a));
+  if (!g.crowd.list.some(a => a.kept === 'bolt')) { s.blood = null; s.bolt = -1; }
+  s.cars = s.cars.filter(c => { if (mine(g, c)) return false; if (!off(c) || (s.table && s.car === c)) return true; g.traffic.cars = g.traffic.cars.filter(o => o !== c); if (s.car === c) s.car = null; return false; });
+}
 function clear(g: Game, s: Live) { g.walls.remove(s.boxes); s.boxes = []; s.table = null; g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk' || a.mode === 'down'); }
 
 function arrive(g: Game, s: Live, talk: Talk) {
@@ -93,7 +129,8 @@ function arrive(g: Game, s: Live, talk: Talk) {
   if (!t.outdoors) for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
   const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
   const lead = g.crowd.name(put(...seats(t).boss, t.outdoors ? BENCH.seat : TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
-  const [along, out] = POSTS[t.post]; put(along, out, 0).arms = 'pistol';
+  s.boss = lead; s.full = lead.hp; s.car = waiting(g, talk); s.cars.push(s.car); s.blood = null; s.bolt = -1;
+  const [along, out] = POSTS[t.post]; Object.assign(put(along, out, 0), { arms: 'pistol', title: `${boss ? g.sim.state.people[boss.who].first : 'the boss'}'s guard` });
 }
 /** Takes the chair across from the boss, or the other end of the bench. Getting up again happens once the talking stops. */
 function sit(g: Game, boss: Actor) {
@@ -105,7 +142,9 @@ function sit(g: Game, boss: Actor) {
 export const sitdownPlay: Play = {
   step(g, dt) {
     const s = live(g); if (s.up) { Object.assign(g.player, s.up, { yaw: g.player.yaw }); s.up = null; }
+    fight(g, s, dt);
     if ((s.think -= dt) > 0) return; s.think = 0.4;
+    sweep(g, s);
     const talk = talkOn(g), t = s.table, p = g.player;
     if (t) {
       const d = Math.hypot(t.x - p.x, t.z - p.z), gone = !t.outdoors && !g.interiors.active.get(lotOf(t.place))?.floors.has(0);
@@ -113,7 +152,7 @@ export const sitdownPlay: Play = {
       if (gone || d > FAR || (talk?.at !== t.at && d > 14)) clear(g, s);
     }
     if (talk && !s.table && Math.hypot(talk.x - p.x, talk.z - p.z) < NEAR && (talk.place < 0 || g.interiors.active.get(lotOf(talk.place))?.floors.has(0))) {
-      g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk'); arrive(g, s, talk);
+      g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk' && a.kept !== 'bolt'); arrive(g, s, talk);
     }
     // Whoever works in there has been told to take a walk.
     if (talk && talk.place >= 0) g.crowd.list = g.crowd.list.filter(a => a.place !== talk.place || a.kind !== 'resident');
@@ -124,5 +163,5 @@ export const sitdownPlay: Play = {
     const t = live(g).table, boss = sitters(g).find(a => a.role === 'boss'); if (!t || !boss || boss.mode !== 'stand' || !talkOn(g)) return;
     const q = beside(t, ...seats(t).you); if (near(q.x, q.z, 2)) out.push({ ...q, y: t.y + 0.6, label: `Sit down with ${boss.person!.first}`, act: () => sit(g, boss) });
   },
-  home(g) { const s = live(g); s.up = null; clear(g, s); },
+  home(g) { const s = live(g); s.up = null; clear(g, s); sweep(g, s, true); s.boss = null; },
 };

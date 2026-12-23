@@ -2,11 +2,36 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.39.0
+## 0.41.0
 
 - Planning a delivery route now happens on the full-screen map. Drag and zoom it, see the shop pictures, and use Filters to find a kind of shop.
 - Click a building to add a stop, or click a stop's number to set its orders. The route's driver, cash and schedule are in the column beside the map.
 - Test tour: new check "Planning a round on the full map".
+
+## 0.40.0
+
+- Bosses no longer stand outside shops. They stay in their safehouse, and the only ways to see one are to find it or to be invited.
+- To get a sit-down you work your way up. Become a face their people know, have one of them pass a message, settle with a lieutenant, and leave a deposit with the right hand. Then the boss gets in touch, and you agree to meet from your phone. The Rivals page shows where you stand and who to see next.
+- You get the deposit back when you sit down. Don't answer or don't turn up, and it is gone. Once you have met a boss, one message is enough.
+- Gang members don't trust strangers. Hang around their shop and they come at you in about half a minute, while somebody they trust can stand there all day. They give no names and buy nothing in bulk until they know you.
+- Talk to them, buy drinks, or ask a shopkeeper nearby who owes you a favor to put in a word. Hurting one of them sets you back.
+- Saves from before this remember the gangs you have dealt with.
+- Test tour: new checks "Gang members who don't trust you" and "The way up to a boss".
+
+## 0.39.1
+
+- Attack a boss at a sit-down and they no longer vanish when you step back. Badly hurt, they run to a car at the kerb and drive off, from a park bench or a back room.
+- A captain in jail: the two ways out are side by side on their card, bail or the sergeant, with what each costs and whether it stays on their record. You only need one.
+- Waking up at the clinic or Central Booking, what happened is one line to a sentence and stays up longer.
+
+## 0.39.0
+
+- A sit-down is a real trade now. Both sides put things on the table: deals, cash, goods, a front, where another gang sleeps, or a cut paid every day for ten days.
+- The boss opens with what they want for a deal, and it is rarely just cash. Only the greedy ones take cash for everything. Every gang is short of some goods and pays more for them.
+- How even it has to be depends on how you stand. An angry gang wants more than its side is worth, a friendly one lets things go, and one that is losing a war pays you.
+- Too many bad offers and they walk out. Offer more than is fair and they are less angry with you.
+- Miss a day of a cut you promised, and your deal is broken.
+- Test tour: new check "Trading at a sit-down".
 
 ## 0.38.1
 

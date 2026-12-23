@@ -70,15 +70,15 @@ export const jobName = (sim: Sim, f: File) => (isBoss(sim, f) ? 'Boss' : f.job ?
 /** Where the player knows them to spend the day. */
 export function haunt(sim: Sim, f: File): { text: string; place: number } | null {
   const q = memberBy(sim, f.who); if (!q || !known(sim, f, 'post')) return null;
-  if (q.m.post >= 0) return { text: `Outside ${sim.directions(q.m.post)}, ${q.m.boss ? '11 AM to 8 PM' : '10 AM to 10 PM'}`, place: q.m.post };
-  return q.o.found ? { text: `At their safehouse, ${sim.directions(q.o.lair)}`, place: q.o.lair } : { text: 'Minds their safehouse, wherever that is', place: -1 };
+  if (q.m.post >= 0 && !q.m.boss) return { text: `Outside ${sim.directions(q.m.post)}, 10 AM to 10 PM`, place: q.m.post };
+  return q.o.found ? { text: `At their safehouse, ${sim.directions(q.o.lair)}`, place: q.o.lair } : { text: q.m.boss ? 'Never leaves their safehouse, wherever that is' : 'Minds their safehouse, wherever that is', place: -1 };
 }
 /** One thing about somebody, as a sentence. */
 export function factText(sim: Sim, f: File, k: Fact): string {
   const n = known(sim, f, 'name') ? fullName(sim, f) : `Somebody in the ${sim.factionName(f.gang)}`, m = memberBy(sim, f.who)?.m;
   if (k === 'name') return `${n} is one of the ${sim.factionName(f.gang)}`;
   if (k === 'job') return isBoss(sim, f) ? `${n} runs the ${sim.factionName(f.gang)}` : f.job ? `${n} is their ${JOBS[f.job].label.toLowerCase()}` : `${n} is only a soldier`;
-  if (k === 'post') return m && m.post >= 0 ? `${n} spends the day outside ${sim.lotName(m.post)}` : `${n} minds their safehouse`;
+  if (k === 'post') return m && m.post >= 0 && !m.boss ? `${n} spends the day outside ${sim.lotName(m.post)}` : m?.boss ? `${n} stays in their safehouse` : `${n} minds their safehouse`;
   if (k === 'gun') return m?.gun ? `${n} carries a ${WEAPONS[m.gun].name.toLowerCase()}` : `${n} goes unarmed`;
   return k === 'strong' ? `${n}: ${STRONG[f.strong].label.toLowerCase()}. ${STRONG[f.strong].note}` : `${n}: ${WEAK[f.weak].label.toLowerCase()}. ${WEAK[f.weak].note}`;
 }
@@ -190,7 +190,7 @@ export function taunt(sim: Sim, f: File): string {
 /** The player picks somebody to go after. */
 export function markFile(sim: Sim, f: File): Result {
   const x = of(sim); if (x.mark === f.who) { x.mark = -1; return ok('You let it go.'); } x.mark = f.who; const h = haunt(sim, f);
-  return ok(h && h.place >= 0 ? `${h.text}. Marked on your map.` : 'You don\'t know where to find them yet. Watch their shops, or ask around.');
+  return ok(h && h.place >= 0 ? `${h.text}. Marked on your map.` : isBoss(sim, f) ? 'The boss keeps off the street. Find their safehouse, or have their people set up a meeting.' : 'You don\'t know where to find them yet. Watch their shops, or ask around.');
 }
 
 // ---------- time ----------

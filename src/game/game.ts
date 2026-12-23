@@ -169,7 +169,7 @@ export class Game {
   private respawn(text: string, at: Civic) {
     abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
     leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
-    this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text} ${where}`); this.hooks.save();
+    this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text}\n${where}`); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
 

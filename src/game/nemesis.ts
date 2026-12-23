@@ -32,7 +32,7 @@ function look(g: Game, s: Live, a: Actor, f: File) {
 /** Trading blows teaches the player what somebody carries and what they are good at. */
 function trade(g: Game, s: Live, a: Actor, f: File) {
   const t = (s.fought.get(f.who) ?? 0) + TICK; s.fought.set(f.who, t); if (t > 1) learn(g.sim, f, 'gun'); if (t > 4) learn(g.sim, f, 'strong');
-  if (f.weak !== 'coward' || a.place >= 0 || a.hp > (a.full ?? 90) * 0.45) return;
+  if (f.weak !== 'coward' || a.kept === 'bolt' || a.place >= 0 || a.hp > (a.full ?? 90) * 0.45) return;
   a.mode = 'flee'; a.hold = 9; const told = learn(g.sim, f, 'weak'); if (told) g.hooks.toast(`${factText(g.sim, f, 'weak')}`, 'good');
 }
 /** Some of them have a friend beside them wherever they stand. */
