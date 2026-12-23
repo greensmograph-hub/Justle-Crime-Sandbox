@@ -3,7 +3,7 @@ import { carOutside, takeCar } from '../game/missions';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
 import { HOTEL, deskOf, hotelPrice, orderSize, quitHotel, signHotel, tastesOf } from '../sim/hotels';
-import { BIG, bigFrom, bigPlace, bigText, bigWhy, claimBig, dropFor, dropOff, giveBig, handCar, hoursLeft, offerFrom, rewardText, rewardsOf, takeBig, tipped, type Big } from '../sim/missions';
+import { BIG, bigFrom, bigPlace, bigSpot, bigText, bigWhy, claimBig, dropFor, dropOff, giveBig, handCar, hoursLeft, offerFrom, rewardText, rewardsOf, takeBig, tipped, type Big } from '../sim/missions';
 import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, partyName, partyOn, partyWhen, thankHost } from '../sim/parties';
 import { SKILL_KEYS, knows, skill } from '../sim/skills';
 import { money, type Person } from '../sim/sim';
@@ -14,6 +14,7 @@ import type { Action, Panel, Row, View } from './panel';
 
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.lotName(lot) }; };
 const shown = (g: Game, lot: number) => { mark(g, lot); return 'Marked on your map.'; };
+const markJob = (g: Game, j: Big) => { g.waypoint = { x: bigSpot(g.sim, j).x, z: bigSpot(g.sim, j).z, label: g.sim.lotName(bigPlace(g.sim, j)) }; };
 const low = (k: keyof typeof ITEMS) => ITEMS[k].name.toLowerCase(), up = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** A page behind the one that is open, with a way back to it. */
 function page(panel: Panel, view: (back: () => void) => View) {
@@ -43,17 +44,17 @@ export function favorRows(g: Game, panel: Panel, p: Person, district: number): R
 export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   const { sim } = g, rows: Row[] = [], mine = sim.jobFrom(p), drop = dropFor(sim, lot);
   for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
-  if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) mark(g, bigPlace(sim, drop)); return r; } });
+  if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
   else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') mark(g, j.target); return r; } });
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
   const offer = offerFrom(sim, p); if (typeof offer === 'string') { if (p.rel >= 0) rows.push({ label: 'Ask about something bigger', note: offer, off: true, run: () => {} }); return rows; }
   rows.push({ label: 'Ask about something bigger', tone: 'goal', note: `${bigText(sim, offer)}`, run: () => page(panel, back => ({
     title: `${p.first} needs a hand`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${bigText(sim, offer)}. ${bigWhy[offer.kind]}` }, { p: term(offer) }, { h: 'Your pick of the thanks', tone: 'cash' }, ...offer.rewards.map(r => { const [a, b] = rewardText(sim, r, offer); return { p: `${a}. ${b}.` }; }),
-      { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) mark(g, bigPlace(sim, j)); } return r; } }],
+      { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) markJob(g, j); } return r; } }],
   })) }); return rows;
 }
-const term = (j: Big) => (j.kind === 'run' ? `You have ${BIG.run} hours.` : j.kind === 'guard' ? 'They come at 8 pm, and stay four hours at most.' : `You have ${BIG.days[j.kind]} days.`);
+const term = (j: Big) => (j.kind === 'run' ? `You have ${BIG.run} hours.` : j.kind === 'fetch' ? `You have ${BIG.fetch} hours.` : j.kind === 'guard' ? 'They come at 8 pm, and stay four hours at most.' : `You have ${BIG.days[j.kind]} days.`);
 function bigRows(g: Game, p: Person, j: Big): Row[] {
   const { sim } = g; if (j.ready) return [{ h: `${p.first} wants to thank you`, tone: 'cash' }, { p: 'Pick one.' }, ...rewardsOf(sim, j).map(r => { const [label, note] = rewardText(sim, r, j); return { label, note, run: () => { const q = claimBig(sim, j, r); if (q.ok) g.sfx('cash'); return q; } }; })];
   const left = `${hoursLeft(sim, j)}h left`, head: Row = { h: 'Bigger job', tone: 'goal', n: j.kind === 'guard' ? undefined : left };
@@ -90,7 +91,7 @@ export const missionsScreen: Screen = {
       const { sim } = g, m = sim.state.x.missions, rows: Row[] = [], known = SKILL_KEYS.filter(k => knows(sim, k)), tips = Object.keys(m.tips).map(Number).filter(l => tipped(sim, l) && (sim.bizAt(l)?.faction ?? -1) !== 0);
       const all = sim.state.x.unlocks.all;
       if (all || m.jobs.length) rows.push({ h: 'Bigger jobs', tone: 'goal', n: `${m.jobs.length} / ${BIG.most}` }); if (all && !m.jobs.length) rows.push({ tip: `Shopkeepers with ${BIG.trust} trust in you have more to ask, and let you choose the thanks: cash, favors, a skill, or something better.` });
-      for (const j of m.jobs) rows.push({ label: bigText(sim, j), note: j.ready ? up(sim.lotName(bigPlace(sim, j))) : j.kind === 'guard' ? `in ${hoursLeft(sim, j)}h` : `${hoursLeft(sim, j)}h left`, run: () => shown(g, bigPlace(sim, j)) });
+      for (const j of m.jobs) rows.push({ label: bigText(sim, j), note: j.ready ? up(sim.lotName(bigPlace(sim, j))) : j.kind === 'guard' ? `in ${hoursLeft(sim, j)}h` : `${hoursLeft(sim, j)}h left`, run: () => { markJob(g, j); return 'Marked on your map.'; } });
       const hotels = m.hotels.filter(h => all || h.deal || sim.state.people[h.who].met);
       if (hotels.length) rows.push({ h: 'Hotels', tone: 'bank' }, ...hotels.flatMap((h): Row[] => { const d = h.deal; return [{ label: sim.lotName(h.lot), note: d ? d.got < d.n ? `${d.n - d.got} ${low(d.item)} to go · ${Math.max(0, Math.round(d.due - sim.now()))}h left` : `order filled · next in ${Math.max(0, Math.round(d.due - sim.now()))}h` : `${sim.name(sim.state.people[h.who])} runs it. A big, steady buyer once you have ${HOTEL.trust} trust`, run: () => shown(g, h.lot) }, ...(d ? [runners(g, d)] : [])]; }));
       if (tips.length) rows.push({ h: 'Tips', tone: 'bank' }, ...tips.map(l => ({ label: up(sim.lotName(l)), note: `${money(sim.bizAt(l) ? sim.buyValue(sim.bizAt(l)!) : sim.unitCost(l))} · ${Math.round(m.tips[l] - sim.now())}h left`, run: () => shown(g, l) })));
@@ -105,7 +106,7 @@ export const missionsScreen: Screen = {
   },
   hud(g) {
     const { sim } = g, m = sim.state.x.missions, q = m.party, out: { text: string; tone?: 'goal' | 'bad' | 'you' }[] = [];
-    for (const j of m.jobs) { if (j.ready) continue; if (j.kind === 'run') out.push({ text: `${j.stops.length} ${j.stops.length === 1 ? 'parcel' : 'parcels'} to go, ${Math.max(0, Math.round((j.due - sim.now()) * 20))}s`, tone: 'goal' }); if (j.kind === 'guard' && sim.now() > j.due - 4) out.push({ text: sim.now() < j.due ? `A crew comes for ${sim.lotName(bigPlace(sim, j))} in ${Math.round((j.due - sim.now()) * 20)}s` : `Protect ${sim.lotName(bigPlace(sim, j))}`, tone: 'bad' }); }
+    for (const j of m.jobs) { if (j.ready) continue; if (j.kind === 'run' || j.kind === 'fetch') out.push({ text: `${j.pick && !j.pick.taken ? 'Collect the goods' : `${j.stops.length} ${j.stops.length === 1 ? 'parcel' : 'parcels'} to go`}, ${Math.max(0, Math.round((j.due - sim.now()) * 20))}s`, tone: 'goal' }); if (j.kind === 'guard' && sim.now() > j.due - 4) out.push({ text: sim.now() < j.due ? `A crew comes for ${sim.lotName(bigPlace(sim, j))} in ${Math.round((j.due - sim.now()) * 20)}s` : `Protect ${sim.lotName(bigPlace(sim, j))}`, tone: 'bad' }); }
     if (q?.going && sim.now() > q.at - 2) out.push({ text: partyOn(sim) ? q.inside ? `${partyName(sim, q)}: ${q.talks} more will talk` : `${partyName(sim, q)} is on at ${sim.lotName(q.place)}` : `${partyName(sim, q)} in ${Math.round((q.at - sim.now()) * 20)}s`, tone: 'you' });
     return out;
   },

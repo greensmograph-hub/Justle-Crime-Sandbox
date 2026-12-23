@@ -1,3 +1,5 @@
+import { BIG, type Big } from '../sim/missions';
+import { pickupNear, setUp, type SpotKind } from '../sim/stash';
 import { spotAt } from '../game/seating';
 import { noteMade, noteSold } from '../sim/tally';
 import { Rng } from '../core/rng';
@@ -262,6 +264,22 @@ const staffed = (pieces: FurnKind[], roles: ('operator' | 'runner' | 'guard')[],
 /** On the pavement at home with this much to spend. */
 const flush = (money: number, more?: (sim: Sim) => void): Jump => ({ sim: s => { cash(s, money, 20000); more?.(s); }, place: g => pavement(g, home(g.sim)) });
 /** On the pavement outside one of these buildings. */
+/** A shopkeeper's package, or their parcels, waiting at a pickup of the given kind, with the player standing by it. */
+const pickup = (kind: 'run' | 'fetch', spot: SpotKind, hour: number): Jump => {
+  let at = -1;
+  return {
+    sim: s => {
+      s.state.hour = hour; const b = trusting(s, 20, 1, 'bar', 'diner', 'corner'), p = s.state.people[b.owner], x = s.state.x.missions; x.jobs = [];
+      const stops = kind === 'fetch' ? [p.lot] : s.state.biz.filter(q => q.faction === -1 && q.lot !== p.lot && q.lot < 1000 && !['bank', 'home'].includes(s.kind(q))).slice(0, 3).map(q => q.lot);
+      const j: Big = { id: x.next++, kind, giver: p.id, due: s.now() + BIG[kind], rewards: [{ kind: 'cash', n: 300 }, { kind: 'favors', n: 2 }], ready: false, item: 'parcel', n: stops.length, got: 0, stops, car: '' };
+      x.jobs.push(j); setUp(s, j);
+      // The kind of hiding place this check is about, wherever the city has one.
+      for (let i = 0; i < 40 && j.pick!.kind !== spot; i++) j.pick = pickupNear(s, p.lot, new Rng(s.state.seed + i));
+      at = j.pick!.lot;
+    },
+    place: g => { const l = g.city.lots[at]; outside(g, l); mark(g, l, 'Pickup'); },
+  };
+};
 const before = (pick: (sim: Sim) => Lot, label: string, more?: (sim: Sim) => void): Jump => {
   let lot = -1;
   return { sim: s => { cash(s, 3000, 20000); lot = pick(s).id; more?.(s); }, place: g => { const l = g.city.lots[lot]; outside(g, l); mark(g, l, label); } };
@@ -350,9 +368,14 @@ export const CHECKS: Check[] = [
   ...group('New 5: people and favors', [
     { id: 'gh-favors', title: 'Favors and asking around', todo: 'Talk to the shopkeeper, who owes you favors. Choose "Ask for something else": ask who is buying, who wants work and what is going on.', expect: 'Each answer costs a favor, points you to a real person or place and marks it. Invitations to dinners and poker nights can come this way.',
       go: atShop(20, 5, 2000, ['bar', 'diner', 'corner']) },
-    { id: 'gh-big-jobs', title: 'Bigger jobs', todo: 'Talk to the shopkeeper and ask about something bigger. Take the job and see it through.', expect: 'The job says what is wanted and by when. When done you pick one reward, such as cash or favors.', go: atShop(20, 1, 3000, ['bar', 'diner', 'corner']) },
+    { id: 'gh-big-jobs', title: 'Bigger jobs', todo: 'Talk to the shopkeeper and ask about something bigger. Take the job and see it through.', expect: 'The job says what is wanted and by when. Parcels and packages have to be collected first, from a dead drop, a car trunk, a basement or a back room. When done you pick one reward, such as cash or favors.', go: atShop(20, 1, 3000, ['bar', 'diner', 'corner']) },
     { id: 'gh-hotels', title: 'Hotel orders', todo: 'Walk into the marked hotel and find the manager. Sign a standing order, then deliver it at the service door behind the stairs.', expect: 'With enough trust the manager orders one product every three days. Two missed orders end the deal.',
       go: before(s => s.city.lots[hotelsOf(s.city)[0].lot], 'Hotel', s => { const h = s.state.x.missions.hotels[0]; if (h) { const p = s.state.people[h.who]; p.rel = 20; p.met = true; } s.state.bag.weed = 30; }) },
+  ]),
+  ...group('New 8: jobs with a pickup', [
+    { id: 'job-basement', title: 'A package in a basement', todo: 'Ask nobody: the job is already taken. Go in at the marker, take the stairs down and pick up the bag in the lock-up. Take it to the shopkeeper who asked.', expect: 'The lock-up is open for you. You hold no parcel until you pick it up, and then the marker moves to where it goes.', go: pickup('fetch', 'basement', 14) },
+    { id: 'job-trunk', title: 'Parcels in a car trunk', todo: 'Find the parked sedan near the marker, stand behind it and take the goods from the trunk. Then make the drop-offs.', expect: 'The trunk opens and you have three parcels. Each drop-off is marked after the one before.', go: pickup('run', 'car', 14) },
+    { id: 'job-night', title: 'Drop-offs after dark', todo: 'It is one in the morning. Pick up the bag by the marker, then follow the marker to each drop.', expect: 'No job points you at a locked door. Where a shop is shut you leave the parcel at a dead drop beside the bins or the front of the building.', go: pickup('run', 'drop', 1) },
   ]),
   ...group('New 6: places and making', [
     { id: 'gh-upgrades', title: 'Building upgrades', todo: 'You are in your shop with a workbench and materials in stock. Press E on the bench, plan an upgrade and hand over what it needs.', expect: 'The bench shows the cost, materials and hours. Work goes on by itself, faster with crew or your own hammering, then the upgrade is listed as in place.',
