@@ -21,6 +21,7 @@ import { smuggling } from './smuggling';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
 import { story } from './story';
+import { ranks } from './ranks';
 import { layout } from './layout';
 
 /**
@@ -84,7 +85,7 @@ export const FEATURES = {
   smuggling,
   schemes,
   upgrades,
-  story,
+  story, ranks,
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
   layout,

@@ -356,6 +356,8 @@ export const NEMESIS = {
   /** Trust at which shopkeepers pass on what they see. */ friend: 20, /** Grudge that sends somebody after the player, and the chance each morning. */ mad: 60, hunts: 0.4,
   /** Dead people each gang keeps on the board. */ crossed: 3, /** How near a face has to be to know it again, and for how many seconds. */ near: 13, look: 1.2,
 };
+/** What gangs sell in a day: for each open shop, at average wealth, and for each of their people. `war` is what is left of it while they fight the player. See src/sim/ranks.ts. */
+export const RANKS = { shop: 140, person: 40, war: 0.75 };
 /** Bank jobs. Times are real seconds, because they are played out on the spot. */
 export const HEIST = {
   /** A branch's box against the main bank's, and how much more per step of wealth. */ branch: 0.6, branchStep: 0.2,
