@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.39.1
+
+- Attack a boss at a sit-down and they no longer vanish when you step back. Badly hurt, they run to a car at the kerb and drive off, from a park bench or a back room.
+- A captain in jail: the two ways out are side by side on their card, bail or the sergeant, with what each costs and whether it stays on their record. You only need one.
+- Waking up at the clinic or Central Booking, what happened is one line to a sentence and stays up longer.
+
 ## 0.39.0
 
 - A sit-down is a real trade now. Both sides put things on the table: deals, cash, goods, a front, where another gang sleeps, or a cut paid every day for ten days.

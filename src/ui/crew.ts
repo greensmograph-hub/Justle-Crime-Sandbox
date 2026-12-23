@@ -30,7 +30,7 @@ export const report = (sim: Sim, p: Person) => { const m = memberOf(sim, p); ret
 export function troubleRows(g: Game, p: Person): Row[] {
   const { sim } = g, m = memberOf(sim, p), rows: Row[] = [];
   if (m.jail) rows.push({ h: 'In jail', tone: 'bad', n: `${Math.max(1, Math.ceil(m.jail - sim.now()))}h` }, { p: 'No work until they are out, on half pay. Left inside, they will hold it against you, and might talk.' },
-    { label: 'Pay the bail', main: true, note: `${money(bailCost(sim, p))} in cash`, off: sim.state.dirty < bailCost(sim, p), run: () => bail(sim, p) }, ...caseRows(g, p));
+    ...(m.captain ? caseRows(g, p) : [{ label: 'Pay the bail', main: true, note: `${money(bailCost(sim, p))} in cash`, off: sim.state.dirty < bailCost(sim, p), run: () => bail(sim, p) }]));
   else if (m.health < 100) {
     const cost = doctorCost(sim, p); rows.push({ h: 'Health', tone: 'bad', n: `${Math.round(m.health)} / 100` }, { p: m.health < CREW.fit ? `Too badly hurt to work, on half pay. Back on their feet in about ${hoursToFit(m)} hours.` : 'Hurt, but working. Another beating could kill them.' },
       m.doctor ? { p: 'A doctor is looking after them.' } : { label: 'Send a doctor', note: `${money(cost)} · heals four times as fast`, off: sim.state.dirty < cost, run: () => callDoctor(sim, p) });
