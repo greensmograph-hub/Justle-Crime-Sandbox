@@ -77,7 +77,7 @@ export function pavement(g: Game, l: Lot) { stand(g, front(l, 1.6)); face(g, fro
 /** People standing in rows in the road outside home, facing the player, for looking at. */
 export function lineup(g: Game, folk: (Partial<Pick<Actor, 'gang' | 'role' | 'at'>> & { kind: ActorKind; look: number })[]) {
   const l = home(g.sim), wide = Math.min(10, Math.max(8, Math.ceil(folk.length / 2))); stand(g, front(l, 1.2)); face(g, front(l, 9));
-  folk.forEach(({ kind, ...how }, i) => { const row = Math.floor(i / wide), q = front(l, 5 + row * 1.6, ((i % wide) - (wide - 1) / 2) * 0.95 + row * 0.4), a = person(g, kind, q.x, q.z, null); Object.assign(a, how, { at: how.at ?? a.at }); a.yaw = a.rest = outwardYaw(l) + Math.PI; a.kept = 'tour'; });
+  folk.forEach(({ kind, ...how }, i) => { const row = Math.floor(i / wide), q = front(l, 5 + row * 1.6, ((wide - 1) / 2 - (i % wide)) * 0.95 - row * 0.4), a = person(g, kind, q.x, q.z, null); Object.assign(a, how, { at: how.at ?? a.at }); a.yaw = a.rest = outwardYaw(l) + Math.PI; a.kept = 'tour'; });
 }
 /** A car of this kind at the kerb outside, with nothing else parked on top of it. */
 export function park(g: Game, l: Lot, kind: CarKind, along = 0): Car | null {
