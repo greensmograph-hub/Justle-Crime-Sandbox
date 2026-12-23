@@ -4,10 +4,22 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.62.0
+
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
 - Brick is now cut into chips only at the cutting table. V and the storage rack no longer break it by hand.
 - Fixed: in the games for working a batch by hand, the key hints no longer stack into wide bars that push the title off the screen.
 - Test tour: a new check, "The cutting table", and "Brick chips for small deals" is now about selling them.
+- Goods no longer change hands with a gang at a shop's front door. One or two of theirs wait with a car in the yard behind a building near their shops, to take what you promised or to stand by the crate you are owed.
+- A deal at a sit-down is final. The boss says it is done, gets up, and walks out to the car, and can't be talked into another.
+
+## 0.61.0
+
+- Six more import-only goods off the longshoremen's hall: mountain coffee, unreleased sneakers, prototype processors, raw silk, French perfume and import pressings. Each ship now brings three kinds, one crate of each, and shops of many kinds across the city buy them, including liquor stores, gas stations, gyms, tattoo parlors, record stores and arcades.
+
+## 0.60.2
+
+- A loading bar on the title screen. The buttons come up once everything is ready, the people included, so nobody appears late during play.
 
 ## 0.60.1
 

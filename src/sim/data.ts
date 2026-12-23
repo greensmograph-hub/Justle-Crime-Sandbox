@@ -15,7 +15,8 @@ export type Item =
   | 'strongbox' // a gang's savings, locked
   | 'cognac' | 'saffron' | 'emeralds' // only from the longshoremen's hall: see rare.ts
   | 'loot' | 'drill' | 'jammer' | 'file' | 'bars' // bank jobs: bundles of $100, the tools, and a federal case file
-  | 'chip'; // Brick broken small enough to pocket: see CHIPS
+  | 'chip' // Brick broken small enough to pocket: see CHIPS
+  | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl'; // hall only too
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -45,6 +46,8 @@ export const ITEMS: Record<Item, ItemSpec> = {
   cognac: it('Vintage cognac', 420, true, 6, false, 0xd8862a), saffron: it('Red saffron', 220, true, 10, true, 0xc8382a), emeralds: it('Raw emeralds', 650, true, 8, true, 0x2fbf78),
   // New goods go last: saved schemes number the goods by their order here.
   chip: it('Brick chips', 26, true, 40, true, 0xff6a48),
+  coffee: it('Mountain coffee', 120, true, 16, false, 0x8a5a34), sneakers: it('Unreleased sneakers', 280, true, 8, false, 0xf07838), processors: it('Prototype processors', 500, true, 8, true, 0x3a9a78),
+  silk: it('Raw silk', 240, true, 8, false, 0xd8589a), scent: it('French perfume', 260, true, 10, true, 0xe8b0d8), vinyl: it('Import pressings', 110, true, 20, false, 0x5868c8),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
@@ -55,7 +58,8 @@ export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 export const isJewelry = (k: Item) => k.startsWith('j_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
 /** Imports that nobody can make and no shop stocks. Only the player gets them, from the longshoremen's hall: see rare.ts. */
-export const RARE: Item[] = ['cognac', 'saffron', 'emeralds'];
+/* Ships bring them three at a time, in this order. */
+export const RARE: Item[] = ['cognac', 'saffron', 'emeralds', 'coffee', 'sneakers', 'processors', 'silk', 'scent', 'vinyl'];
 /** Illegal to hold, but not something shops and runners trade in. */
 const UNTRADED: Item[] = ['cash', 'parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file', 'bars', ...RARE];
 /** Goods nobody in the city makes. */
