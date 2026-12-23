@@ -21,7 +21,8 @@ export function standing(sim: Sim, p: Person): string {
 /** How a crew member's row is coloured: red in jail, orange too hurt to work, yellow hurt but working. The note says which. */
 export function troubleTone(sim: Sim, p: Person): { tone?: 'bad' | 'goal' | 'bank'; alert?: boolean } {
   const m = memberOf(sim, p), tone = m.jail ? 'bad' : m.health < CREW.fit ? 'goal' : m.health < 100 ? 'bank' : undefined;
-  return tone ? { tone, alert: true } : {};
+  // Somebody waiting on an answer is marked too, so the row stands out in a long list.
+  return tone ? { tone, alert: true } : bodyOf(sim, p).waiting ? { tone: 'bad' } : {};
 }
 /** `standing`, with a hurt that does not stop them said first. */
 export const report = (sim: Sim, p: Person) => { const m = memberOf(sim, p); return `${!m.jail && m.health < 100 && m.health >= CREW.fit ? 'hurt · ' : ''}${standing(sim, p)}`; };

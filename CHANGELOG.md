@@ -2,10 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.49.0
+## 0.50.0
 
 - Rare imports. Once the longshoremen's hall knows you, the steward sells a crate of vintage cognac, red saffron or raw emeralds off each ship, every third day. Nobody in the city can make them. Bars and barbers, diners and corner stores, pawn shops and jewelers pay well for them, a few at a time.
 - Test tour: new check "Rare imports".
+
+## 0.49.0
+
+- Standing orders. With three or more crew, Empire on the phone has a page where you say once how they are looked after: meals or coffee, when to get a night off, what to answer when they want more pay, and washing. It can cover everybody or one line of work, and has a daily spending limit.
+- "Wants a word" is now red, and that person's row is marked.
+- Test tour: new check "Standing orders".
 - Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
 
 ## 0.48.0

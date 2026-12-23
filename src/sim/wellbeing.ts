@@ -4,6 +4,7 @@ import type { Feature } from './features';
 import { laidUp } from './crew';
 import { errandOf } from './fronts';
 import { COFFEE, ENERGY, FILTHY, GRIME, HAIRCUT, HAIRCUT_DAYS, WASH, dish, fatigueOf, rankOf, steady, style, styleOf, type DishId, type Fatigue, type PieceId, type Self } from './needs';
+import { orderFor } from './orders';
 import { onRoad } from './routes';
 import { HOURS, JOBS, clock, habit, onClock, outHours, shiftOf, until, within } from './schedule';
 import type { Person, Result, Sim } from './sim';
@@ -159,7 +160,9 @@ export const wellbeing = {
       b.cups *= 0.5;
       if (b.waiting && s.day - b.asked >= WELLBEING.patience) { b.waiting = false; sim.feel(p, -4, 'You never answered about their pay', false); }
       else if (!b.waiting && !b.raise && b.energy <= ENERGY.tired && s.day - b.asked >= WELLBEING.again && habit(p.id, 100 + s.day) < WELLBEING.asks) {
-        b.asked = s.day; b.waiting = true; sim.say(`${sim.name(p)} never gets to go home, and wants more pay or a night off`, 'bad');
+        b.asked = s.day; b.waiting = true;
+        // A standing order answers this on the hour, so there is nothing to tell the player.
+        if (orderFor(sim, p).pay === 'ask') sim.say(`${sim.name(p)} never gets to go home, and wants more pay or a night off`, 'bad');
       }
     }
   },
