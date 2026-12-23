@@ -1,10 +1,12 @@
 import { atHand } from '../game/smuggling';
 import type { Game } from '../game/game';
-import { SMUGGLING, ITEMS, type Item } from '../sim/data';
+import type { BizKind } from '../world/city';
+import { BIZ, RARE, SMUGGLING, ITEMS, type Item } from '../sim/data';
 import { HALL, ROOMS, barrel, bringIn, buyer, canVouch, hallPrice, hallShut, introducers, roomFor, sellBarrels } from '../sim/hall';
+import { RARE_TRADE, buyRare, daysLeft, rareBuyers, rareCost, rareLot, rareOn, rareRoom, rareShut, rareWanted, sellRare } from '../sim/rare';
 import { depots, have, workplace, type Source } from '../sim/smuggling';
-import { money, type Person } from '../sim/sim';
-import { lotOf } from '../world/city';
+import { money, type Biz, type Person } from '../sim/sim';
+import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row } from './panel';
 
@@ -16,7 +18,21 @@ export function hallRows(g: Game): Row[] {
   const { sim } = g, x = sim.state.x.hall, p = buyer(sim), mine = sim.control(sim.city.lots[lotOf(roomFor(sim, 'sea'))].corner) === 0;
   return [{ h: ROOMS.sea, tone: x.vouched ? 'cash' : 'plain', n: x.vouched ? `room for ${barrels(x.room)}` : 'closed to you' }, { chips: [{ text: `Hall steward: ${sim.name(p)}` }, ...(mine ? [{ text: 'Your turf', tone: 'cash' as const }] : [])] },
     ...(x.vouched ? [{ p: `${HALL.takes.map(k => `${ITEMS[k].name} ${money(hallPrice(sim, k))}`).join(' · ')}` }] : [intro(g), { p: 'Or get into business with the dockmaster, who will bring you in for nothing.' }]),
-    { tip: `The dock union sells nothing and buys only the best, by the barrel, for ${Math.round((HALL.pays - 1) * 100)}% over street price. They finish a barrel a day.` }];
+    { tip: `The dock union buys only the best, by the barrel, for ${Math.round((HALL.pays - 1) * 100)}% over street price. They finish a barrel a day. The one thing they sell is what comes off a rare ship.` },
+    ...(x.vouched ? offPhone(g) : [])];
+}
+/** What the ship brought, and where it can be sold. */
+function offPhone(g: Game): Row[] {
+  const { sim } = g, day = sim.state.day, k = rareOn(day), gone = !!rareShut(sim);
+  return [{ h: 'Rare imports', tone: 'goal', n: `next ship in ${daysLeft(day)} ${daysLeft(day) === 1 ? 'day' : 'days'}` }, { p: gone ? `The ${lower(k)} off this ship is gone.` : `The steward has one crate of ${lower(k)}: ${rareLot(sim)} for ${money(rareCost(sim))}.` },
+    ...RARE.filter(q => q === k || sim.carrying(q)).flatMap(q => rareBuyers(sim, q, g.player).map((b): Row => ({ icon: q, label: `Mark ${sim.lotName(b.lot)}`, note: `${money(sim.price(b, q))} each · takes ${rareRoom(sim, b, q)}${sim.canDeal(b) ? '' : ' · does not trust you yet'}`, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(b.lot)], 0), label: sim.directions(b.lot) }; return 'Marked on your map.'; } }))),
+    { tip: `Nobody in the city can make these. ${RARE.map(q => `${ITEMS[q].name}: ${RARE_TRADE.buyers[q]!.map(s => BIZ[s as BizKind].label.toLowerCase()).join(' or ')}`).join('. ')}.` }];
+}
+/** The one crate the steward sells. */
+function buyRows(g: Game): Row[] {
+  const { sim } = g, day = sim.state.day, k = rareOn(day), why = rareShut(sim), cost = rareCost(sim);
+  if (!sim.state.x.hall.vouched) return [];
+  return [{ h: 'Off the ship', tone: 'goal' }, ...(why ? [{ p: why }] : [{ icon: k, label: `Crate of ${rareLot(sim)} ${lower(k)} · ${money(cost)}`, note: `Usually ${money(ITEMS[k].price)} each, and only from here`, off: sim.state.dirty < cost, run: () => { const at = g.ahead(0.7), r = buyRare(sim, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } }])];
 }
 /** Selling to the steward, from hands, pockets and the car, or from a rack by driver. */
 function sellRows(g: Game): Row[] {
@@ -29,8 +45,12 @@ function sellRows(g: Game): Row[] {
   }), { p: 'What you carry counts, and so does your car if it is parked close by.' }])];
 }
 export const hallScreen: Screen = {
+  shop(g, b: Biz) {
+    const { sim } = g, list = rareWanted(sim, b).filter(k => sim.carrying(k)); if (!list.length) return [];
+    return [{ h: 'Rare imports', tone: 'cash' }, ...list.map((k): Row => { const n = Math.min(sim.carrying(k), rareRoom(sim, b, k)); return { icon: k, label: n ? `Sell ${n} ${lower(k)} · ${money(n * sim.price(b, k))}` : ITEMS[k].name, note: sim.canDeal(b) ? n ? `${money(sim.price(b, k))} each` : 'They have all they can use until the next ship' : 'They will not touch it until they trust you', off: !n || !sim.canDeal(b), run: () => { const r = sellRare(sim, b, k); if (r.ok) g.sfx('cash'); return r; } }; })];
+  },
   talk(g, p: Person) {
-    const { sim } = g; if (p === buyer(sim)) return sellRows(g);
+    const { sim } = g; if (p === buyer(sim)) return [...sellRows(g), ...buyRows(g)];
     return canVouch(sim, p) ? [{ h: ROOMS.sea, tone: 'goal' }, { label: `Introduce me to ${sim.name(buyer(sim))}`, note: 'The steward buys the good stuff by the barrel', main: true, run: () => bringIn(sim, p) }] : [];
   },
 };

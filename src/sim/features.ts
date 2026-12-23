@@ -14,6 +14,7 @@ import { missions } from './missions';
 import { crew } from './crew';
 import { schedule } from './schedule';
 import { wellbeing } from './wellbeing';
+import { orders } from './orders';
 import { fronts } from './fronts';
 import { rivals } from './rivals';
 import { barter } from './barter';
@@ -24,6 +25,7 @@ import { routes } from './routes';
 import { rough } from './rough';
 import { smuggling } from './smuggling';
 import { hall } from './hall';
+import { rare } from './rare';
 import { tied } from './tied';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
@@ -87,12 +89,12 @@ export interface Feature<T extends object> {
 export const FEATURES = {
   needs, arms, heist, feds, craft, street, gambling, persona,
   missions,
-  crew, schedule, wellbeing,
+  crew, schedule, wellbeing, orders,
   fronts,
   rivals, barter, nemesis, chain,
   clubs,
   routes, rough,
-  smuggling, hall, tied,
+  smuggling, hall, rare, tied,
   schemes,
   upgrades,
   story, ranks,

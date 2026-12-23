@@ -1,4 +1,5 @@
 import { dist2 } from '../core/rng';
+import { wrong } from './rescue';
 import { canPush, grit, push, settle, tillOf, waiting } from '../sim/fronts';
 import { money } from '../core/money';
 import { ENERGY, tire } from '../sim/needs';
@@ -39,7 +40,7 @@ export function startWreck(g: Game, b: Biz) {
   live(g).job = { b, clerk, call: is(p, 'upright') ? 14 : is(p, 'timid') ? 45 : 24, spots: [spot('register', a + (e - a) * 0.72, D - 2.1, 1.15), spot('counter', a + 1.2 + (e - a) * 0.2, D - 2.4, 0.6), spot('displays', a + 0.35, D * 0.42, 1.1), spot('shelves', e - 0.35, D * 0.42, 1.1)] };
   g.commit(4, clerk ?? undefined);
   for (const o of g.crowd.list) if (o !== clerk && o.kind === 'civ' && o.mode === 'walk' && dist2(o.x, o.z, g.player.x, g.player.z) < 100) { o.mode = 'flee'; o.hold = 6; }
-  if (clerk) { if (fights) { clerk.temper = 12; clerk.hold = 0.8; clerk.mode = 'fight'; } else clerk.mode = 'held'; }
+  if (clerk) { if (fights) { wrong(g, clerk); clerk.temper = 12; clerk.hold = 0.8; clerk.mode = 'fight'; } else clerk.mode = 'held'; }
   g.hooks.toast(fights ? `"Not in my shop!" ${p.first} comes at you` : '"Please! Not the shop!"', 'bad');
 }
 /** What is happening, for the lines above the health bar. */

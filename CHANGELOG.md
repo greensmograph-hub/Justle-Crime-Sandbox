@@ -2,13 +2,38 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.53.0
 
 - Corner crews have a pool hall. They stand on their corner from 8 AM to 6 PM and spend the evening at the hall until 2 AM, with pool tables, a bar and a jukebox.
 - Hustle crews: three small crews that work on screens and benches, not corners. Send one to run a hustle online, lose a paper trail, dig up a gang or run off a batch of copied goods. Like corner crews they fail often, do better with what you lend them (burner phones, phone parts, blank discs, a car), and can join you or leave town.
 - They sit in a gaming den from noon to 4 AM. You find them on the local board (the new Board program on your computer, or the phone's Online page), or by walking into the den. Nobody on the street will tell you about them.
 - Both rooms are marked from the Rivals tab once you know somebody who goes there. Saves from before get them.
 - Test tour: new checks "The pool hall", "The gaming den and hustle crews" and "The local board".
+- The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
+- Test tour: new check "Police step in when you are attacked".
+
+## 0.52.0
+
+- A trade at a sit-down now works both ways. What you get waits outside one of the gang's shops for you to collect. What you offer, you have two days to bring them, and you can promise goods you don't have yet. Hand it in at their shop door or to any of their people.
+- Come late and they grumble. Never come and your word drops, any deal between you breaks into war, and without one they get angry and may come for one of your fronts. A gang on good terms with you waits longer.
+- Test tour: new check "Keeping your side of a trade".
+
+## 0.51.0
+
+- Rare imports. Once the longshoremen's hall knows you, the steward sells a crate of vintage cognac, red saffron or raw emeralds off each ship, every third day. Nobody in the city can make them. Bars and barbers, diners and corner stores, pawn shops and jewelers pay well for them, a few at a time.
+- Test tour: new check "Rare imports".
+
+## 0.50.0
+
+- Your workers carry what they move. Operators take crates between their machines and the racks, runners leave with one, and drivers carry them between the van and each stop.
+- Test tour: new check "Workers carrying crates".
+
+## 0.49.0
+
+- Standing orders. With three or more crew, Empire on the phone has a page where you say once how they are looked after: meals or coffee, when to get a night off, what to answer when they want more pay, and washing. It can cover everybody or one line of work, and has a daily spending limit.
+- "Wants a word" is now red, and that person's row is marked.
+- Test tour: new check "Standing orders".
+- Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
 
 ## 0.48.0
 

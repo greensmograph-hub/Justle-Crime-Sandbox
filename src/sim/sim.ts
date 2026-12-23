@@ -37,7 +37,7 @@ import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CAR_TRUST, CASH, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, ONLINE,
+  BIZ, BRIBE, CAR_TRUST, CASH, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier,
 } from './data';
 
@@ -89,7 +89,7 @@ export { money };
 const OWN_LUCK = [...FOREIGN, ...MATERIALS];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
-const stowed = (k: Item) => PRODUCTS.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
+const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
 const sameSpot = (f: Furn, u: number, v: number) => Math.abs(f.u - u) < 0.01 && Math.abs(f.v - v) < 0.01;
 /** A vent hood that stands over a still. */
 export const onStill = (furn: Furn[], f: Furn) => f.kind === 'vent' && furn.some(o => o.kind === 'still' && o.lot === f.lot && sameSpot(o, f.u, f.v));

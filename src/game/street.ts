@@ -8,6 +8,7 @@ import { PocketView } from '../ui/pockets';
 import type { Play } from './features';
 import type { Game, Target } from './game';
 import { PocketRules } from './pockets';
+import { wrong } from './rescue';
 
 /** Pickpocketing and mugging, as they happen in the street. The rules and the odds are in src/sim/street.ts, the pocket game in pockets.ts. */
 interface Live {
@@ -54,10 +55,11 @@ function caught(g: Game, a: Actor, m: Mark) {
 }
 /** Somebody goes for the player. Gang members bring their friends; anybody else thinks better of it after a while. */
 function turnOn(g: Game, a: Actor) {
+  wrong(g, a);
   if (a.kind === 'goon') { if (a.gang) crossed(g.sim, a.gang, 8); for (const b of g.crowd.list) if (b.kind === 'goon' && b.gang === a.gang && b.mode !== 'down' && dist2(a.x, a.z, b.x, b.z) < 400) b.mode = 'fight'; }
   else { a.temper = 9; a.hold = 0.5; } a.mode = 'fight';
 }
-function bolt(a: Actor) { a.mode = 'flee'; a.hold = 9; }
+function bolt(a: Actor) { a.wronged = true; a.mode = 'flee'; a.hold = 9; }
 function call(g: Game, a: Actor) { const p = g.player; live(g).calls.push({ t: CALL[0] + Math.random() * (CALL[1] - CALL[0]), a, x: p.x, y: p.y, z: p.z }); }
 
 /** While a hand is in their pocket the player drifts along behind them, and officers with a clear view step in. */

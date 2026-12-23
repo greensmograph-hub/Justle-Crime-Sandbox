@@ -13,6 +13,7 @@ export type Item =
   | 'cash' // a crate of bills, where the count is dollars: see cash.ts
   | 'whisky' | 'cigars' | 'watches' | 'guns' // only from out of town: see smuggling.ts
   | 'strongbox' // a gang's savings, locked
+  | 'cognac' | 'saffron' | 'emeralds' // only from the longshoremen's hall: see rare.ts
   | 'loot' | 'drill' | 'jammer' | 'file' | 'bars'; // bank jobs: bundles of $100, the tools, and a federal case file
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
@@ -40,13 +41,16 @@ export const ITEMS: Record<Item, ItemSpec> = {
   strongbox: it('Strongbox', 0, true, 1, false, 0x5a6270),
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
   bars: it('Gold bars', 1200, true, 6, false, 0xffc830),
+  cognac: it('Vintage cognac', 420, true, 6, false, 0xd8862a), saffron: it('Red saffron', 220, true, 10, true, 0xc8382a), emeralds: it('Raw emeralds', 650, true, 8, true, 0x2fbf78),
 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
+/** Imports that nobody can make and no shop stocks. Only the player gets them, from the longshoremen's hall: see rare.ts. */
+export const RARE: Item[] = ['cognac', 'saffron', 'emeralds'];
 /** Illegal to hold, but not something shops and runners trade in. */
-const UNTRADED: Item[] = ['cash', 'parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file', 'bars'];
+const UNTRADED: Item[] = ['cash', 'parcel', 'ride', 'strongbox', 'loot', 'jammer', 'file', 'bars', ...RARE];
 /** Goods nobody in the city makes. */
 export const FOREIGN: Item[] = ['whisky', 'cigars', 'watches', 'guns'];
 /** What upgrades are built from. Shops sell them, and some of your own turn them out on the side. */

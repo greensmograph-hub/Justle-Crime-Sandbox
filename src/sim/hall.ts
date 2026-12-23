@@ -13,7 +13,7 @@ import { contact, have, spendFrom, type Source } from './smuggling';
 import { noteSold, OWN } from './tally';
 
 /**
- * The longshoremen's hall, after City of Gangsters: a dock union that sells nothing, deals with nobody it has not been
+ * The longshoremen's hall, after City of Gangsters: a dock union that sells nothing but the odd crate (see rare.ts), deals with nobody it has not been
  * introduced to, and buys only the best, by the barrel. The dockmaster does business in there too, and the station master
  * has a freight office of their own, so nobody has to be looked for in the street.
  */

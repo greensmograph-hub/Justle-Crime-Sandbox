@@ -71,6 +71,7 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **Jailed captains (0.33.0).** `Member.held` is the district whose precinct has somebody; read it with `heldIn`. `loseCase` in `src/sim/precinct.ts` frees a captain, and bail for one is `CREW.bailCaptain` times as much.
 - **City rankings (0.30.0).** `ranking(sim, 'money' | 'sales' | 'turf' | 'people')` in `src/sim/ranks.ts` lists the player and the gangs they know of, best first. Gang sales are an estimate made once a day (`takings`), not real trades, and do not touch `gangCash`.
 - **People in gangs (0.29.0).** `x.nemesis.files` has a file on everybody in `Outfit.members`: job, strong and weak points, and what the player knows (`src/sim/nemesis.ts`). Show a name, a job or a place of theirs only through `known`, `boardName` and `haunt`. `fell` with `street` set may leave somebody alive.
+- **Crew hangouts and hustle crews (0.53.0).** `x.rivals.crews` now holds hustle crews too (`hustle` set). Skip them wherever a crew means a corner. The pool hall and gaming den are warehouses reserved by `isHideout`; see README "Hustle crews and hangouts" before adding a building type that could claim them.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
 
 ## What the merge kept

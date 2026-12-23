@@ -4,7 +4,7 @@ export type Tone = keyof typeof TONES;
 /** Whose turf or place it is. Rivals match the clothes their people wear. */
 export const sideTone = (f: number): Tone => (f === 0 ? 'you' : f === 1 ? 'gang1' : f === 2 ? 'gang2' : f === 3 ? 'gang3' : f === 4 ? 'gang4' : 'plain');
 
-const WORTH = /(\$[\d,]+(?:\.\d+)?)( in the bank| banked| in your account| to the bank)?|((?:^|(?<=[\s(]))[+-]\d+%?)|(\bheat (?:here )?(?:is )?)(-?\d+)/gi;
+const WORTH = /(\$[\d,]+(?:\.\d+)?)( in the bank| banked| in your account| to the bank)?|((?:^|(?<=[\s(]))[+-]\d+%?)|(\bheat (?:here )?(?:is )?)(-?\d+)|(wants a word)/gi;
 /** Text with its money, gains, losses and police heat picked out in colour. Safe for any text. */
 export function rich(text: string) {
   const out = document.createDocumentFragment(); let at = 0;
@@ -13,6 +13,8 @@ export function rich(text: string) {
     out.append(text.slice(at, m.index)); at = m.index + m[0].length;
     if (m[1]) { paint(m[1], m[2] ? 'bank' : 'cash'); out.append(m[2] ?? ''); }
     else if (m[3]) paint(m[3], m[3][0] === '-' ? 'bad' : 'cash');
+    // A heading that starts with it is coloured by its own box.
+    else if (m[6]) { if (m[6][0] === 'w') paint(m[6], 'bad'); else out.append(m[6]); }
     else { const n = Number(m[5]); out.append(m[4]); if (n < 0) paint(m[5], 'cash'); else if (n > 35) paint(m[5], 'bad'); else out.append(m[5]); }
   }
   out.append(text.slice(at)); return out;

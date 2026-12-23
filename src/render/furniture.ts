@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Carried } from './people';
 import { CRAFT, wetness } from '../sim/craft';
 import { CASH, FURN, type FurnKind, type Item } from '../sim/data';
 import { onStill, type Crate, type Furn } from '../sim/sim';
@@ -208,7 +209,7 @@ export const CRATE_HALF = LOAD_W / 2;
 const MOST = 90;
 /** Loose loads. Each kind of goods is one instanced draw, built the first time it is seen. */
 export class CrateView {
-  readonly mesh = new THREE.Group(); private kinds = new Map<Item | 'furn', THREE.InstancedMesh>(); private M = new THREE.Matrix4();
+  readonly mesh = new THREE.Group(); private kinds = new Map<Item | 'furn', THREE.InstancedMesh>(); private M = new THREE.Matrix4(); private size = new THREE.Vector3();
   constructor(private mat: THREE.Material) {}
   private kind(k: Item | 'furn') {
     let i = this.kinds.get(k);
@@ -218,9 +219,11 @@ export class CrateView {
     }
     return i;
   }
-  update(list: Crate[]) {
+  /** The crates lying about, and then those in people's arms, which turn with whoever holds them. */
+  update(list: Crate[], carried: Carried[] = []) {
     for (const i of this.kinds.values()) i.count = 0;
     for (let k = 0, n = Math.min(list.length, MOST); k < n; k++) { const c = list[k], i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
+    for (const c of carried) { const i = this.kind(c.item); if (i.count < MOST) i.setMatrixAt(i.count++, this.M.makeRotationY(c.yaw).scale(this.size.setScalar(c.size)).setPosition(c.x, c.y, c.z)); }
     for (const i of this.kinds.values()) { i.visible = i.count > 0; if (i.visible) i.instanceMatrix.needsUpdate = true; }
   }
 }

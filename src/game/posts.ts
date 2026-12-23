@@ -2,8 +2,10 @@ import { gait } from '../sim/wellbeing';
 import { dist2, wrapAngle } from '../core/rng';
 import { away } from '../sim/crew';
 import { breakOf, dueIn, onBreak, onClock, shiftOf, until } from '../sim/schedule';
-import { jobOf, looksAfter, isMachine, racksOf } from '../sim/posts';
+import { jobOf, looksAfter, isMachine, isRack, racksOf } from '../sim/posts';
 import { ASSIGN, FURN, spoken } from '../sim/data';
+import { ITEM_KEYS } from '../sim/data';
+import type { Item } from '../sim/data';
 import type { Furn, Person, Role } from '../sim/sim';
 import { CURB, SIDEWALK, entryU, lotFrame, lotOf, outwardYaw } from '../world/city';
 import { placeLevel } from '../world/interior';
@@ -25,6 +27,7 @@ interface Hand {
   /** Where they are headed, or working. */ goal: Station | null; /** Seconds left of work there. */ work: number; /** Seconds spent getting there. */ spent: number;
   /** Out on the pavement, walking away until they are out of sight. */ away?: boolean;
   /** A runner on the way out, or anybody who has no business here any more. */ out: boolean; leaving: boolean; /** Places since the last rack, and which station is next. */ turn: number; rack: boolean; doing: string; /** The break they have had, as hours since the first day, and whether they are on it. */ rested?: number; pause?: boolean;
+  /** Goods in their arms on the way there. */ load?: Item;
 }
 interface Roster { hands: Map<number, Hand>; /** Runners who are out, and for how much longer. */ away: Map<number, number>; /** Floors that were there last time. */ loaded: Set<string> }
 const rosters = new WeakMap<Game, Roster>();
@@ -93,23 +96,32 @@ function rest(g: Game, p: Person, h: Hand): boolean {
   if (placeLevel(g.city, p.post)) { h.goal = { ...door, yaw: 0, furn: null }; h.doing = 'Having a break on the landing'; return true; }
   const l = g.city.lots[lotOf(p.post)], [x, z] = lotFrame(l).at(shopSide(g, p.post, p.id), -0.9); h.goal = { x, y: CURB, z, yaw: outwardYaw(l), furn: null }; h.doing = 'Having a smoke outside'; return true;
 }
+const first = (b?: Partial<Record<Item, number>>) => (b ? (Object.keys(b) as Item[])[0] : undefined);
+/** What comes off a machine, to be taken to the rack. */
+const made = (from: Furn) => first(FURN[from.kind].recipe?.out);
 /** What to do next: a machine that wants seeing to, then a rack, then on round the rest. */
 function next(g: Game, p: Person, h: Hand) {
-  const { work, racks } = beat(g, p), rack = racks[h.turn % Math.max(1, racks.length)];
-  h.work = 0; h.spent = 0; h.out = h.pause = false;
+  const { work, racks } = beat(g, p), rack = racks[h.turn % Math.max(1, racks.length)], from = h.goal?.furn, store = g.sim.bizAt(p.post)?.store;
+  const stocked = () => ITEM_KEYS.find(k => (store?.[k] ?? 0) > 0);
+  h.work = 0; h.spent = 0; h.out = h.pause = false; h.load = undefined;
   if (rest(g, p, h)) return;
   // Something walled in by the rest of the room is left alone while there is anything else to walk to.
   const open = [...work, ...racks].some(f => { const s = standAt(g, f); return s && !s.boxed; });
   const go = (f: Furn, doing: string) => { const s = standAt(g, f); if (!s || (s.boxed && open)) return false; h.goal = s; h.doing = doing; return true; };
   if (p.crew === 'runner') {
-    if (h.rack) { h.rack = false; h.out = true; h.goal = { ...wayIn(g, p.post), yaw: 0, furn: null }; h.doing = 'Heading out to sell'; return; }
+    if (h.rack) { h.rack = false; h.out = true; h.load = stocked(); h.goal = { ...wayIn(g, p.post), yaw: 0, furn: null }; h.doing = 'Heading out to sell'; return; }
     h.rack = true; if (rack && go(rack, `Loading up at the ${named(rack)}`)) return; h.goal = null; return;
   }
-  if (!h.rack && rack && h.goal?.furn && isMachine(h.goal.furn)) { h.rack = true; if (go(rack, `At the ${named(rack)}`)) return; }
+  if (!h.rack && rack && from && isMachine(from)) { h.rack = true; if (go(rack, `At the ${named(rack)}`)) { h.load = made(from!); return; } }
   h.rack = false;
   const need = (f: Furn) => (f.id === h.goal?.furn?.id ? 3 : f.done > 0 ? 0 : f.left <= 0 ? 1 : 2), order = work.map((f, i) => [f, i] as const).sort((a, b) => need(a[0]) - need(b[0]) || ((a[1] - h.turn + work.length * 99) % work.length) - ((b[1] - h.turn + work.length * 99) % work.length));
   h.turn++;
-  for (const [f] of order) if (go(f, `${p.crew === 'manager' ? 'Watching' : 'Working'} the ${named(f)}`)) return;
+  for (const [f] of order) if (go(f, `${p.crew === 'manager' ? 'Watching' : 'Working'} the ${named(f)}`)) {
+    // From the racks to a machine, they bring what it takes.
+    const need = from && isRack(from) && p.crew === 'operator' ? first(FURN[f.kind].recipe?.needs) : undefined;
+    if (need && (f.left <= 0 || (store?.[need] ?? 0) > 0)) h.load = need;
+    return;
+  }
   if (rack && go(rack, `At the ${named(rack)}`)) return;
   h.goal = null; h.doing = 'Waiting for something to work on';
 }
@@ -146,18 +158,20 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   // Seen off down the street.
   if (h.away && a.mode === 'walk') { if (unseen(g, a)) { r.away.set(id, 12 + (id % 9) * 2); gone(g, r, id); } return; }
   // Hurt or frightened, they are on their own.
-  if (a.mode !== 'stand') { a.errand = a.working = false; r.hands.delete(id); r.away.set(id, 30); return; }
-  a.working = false;
+  if (a.mode !== 'stand') { a.errand = a.working = false; a.carries = undefined; r.hands.delete(id); r.away.set(id, 30); return; }
+  a.working = false; a.carries = undefined;
   const wanted = due(g, p), bye = role(p) ? 'Heading home' : 'Heading off';
-  if (!wanted && !h.leaving) { h.leaving = true; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
+  if (!wanted && !h.leaving) { h.leaving = true; h.load = undefined; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
   else if (wanted && (h.leaving || p.post !== h.post || p.crew !== h.role)) {
     // Moved somewhere in walking distance, they walk there. Anywhere else, they leave first.
     const moved = p.post !== h.post, near = !moved || (floorUp(g, p.post) && !placeLevel(g.city, p.post) && !placeLevel(g.city, h.post) && dist2(a.x, a.z, wayIn(g, p.post).x, wayIn(g, p.post).z) < 45 * 45);
     if (near) { Object.assign(h, { post: p.post, role: p.crew!, leaving: false, goal: null, rack: false }); Object.assign(a, { nest: nestOf(g, p.post), lot: lotOf(p.post), place: p.post }); next(g, p, h); }
-    else if (!h.leaving) { h.leaving = true; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
+    else if (!h.leaving) { h.leaving = true; h.load = undefined; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
   }
   // At the end of a shift anybody near the door gets to see them walk out.
   if (h.leaving && !h.away && (role(p) && p.post === h.post && Math.abs(a.y - g.player.y) < 2 ? unseen(g, a) : !inView(g, a))) return gone(g, r, id);
+  // Whatever they are taking somewhere stays in their arms until they get there.
+  if (h.goal && h.work <= 0) a.carries = h.load;
   if (a.greet > 0) { a.errand = false; return; }
   // Furniture that was boxed up or moved is no longer somewhere to stand.
   const f = h.goal?.furn; if (f && !sim.state.furn.includes(f)) { next(g, p, h); return; }
@@ -180,9 +194,9 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
     const lot = lotOf(h.post), l = g.city.lots[lot];
     if (placeLevel(g.city, h.post) && Math.abs(h.goal.y - CURB) > 0.5) { const [x, z] = lotFrame(l).at(entryU(l), -SIDEWALK / 2); h.goal = { x, y: CURB, z, yaw: 0, furn: null }; h.spent = 0; return; }
     if (unseen(g, a)) { if (h.out) r.away.set(id, 12 + (id % 9) * 2); return gone(g, r, id); }
-    h.away = true; h.doing = h.out && !h.pause ? 'Out selling' : h.doing; g.crowd.walkOff(a, lot); return;
+    a.carries = h.load; h.away = true; h.doing = h.out && !h.pause ? 'Out selling' : h.doing; g.crowd.walkOff(a, lot); return;
   }
-  a.floor = h.goal.furn ? h.goal.y : a.floor; h.work = h.pause ? 11 : p.crew === 'runner' ? 2.5 : h.rack ? 2 : 4 + (id % 4);
+  a.carries = undefined; a.floor = h.goal.furn ? h.goal.y : a.floor; h.work = h.pause ? 11 : p.crew === 'runner' ? 2.5 : h.rack ? 2 : 4 + (id % 4);
 }
 
 /** Somebody else is walking them now, or hands them back. */
