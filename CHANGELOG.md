@@ -1,16 +1,13 @@
 # Changelog
 
-What has changed in Justle, newest first. New changes go under `## 0.49.0` until the next app update gives them a number.
+What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.49.0
 
-<<<<<<< HEAD
 - A trade at a sit-down now works both ways. What you get waits outside one of the gang's shops for you to collect. What you offer, you have two days to bring them, and you can promise goods you don't have yet. Hand it in at their shop door or to any of their people.
 - Come late and they grumble. Never come and your word drops, any deal between you breaks into war, and without one they get angry and may come for one of your fronts. A gang on good terms with you waits longer.
 - Test tour: new check "Keeping your side of a trade".
-=======
 - Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
->>>>>>> origin/justle-next
 
 ## 0.48.0
 
