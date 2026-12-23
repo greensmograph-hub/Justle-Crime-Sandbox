@@ -20,6 +20,7 @@ import { rivals } from './rivals';
 import { barter } from './barter';
 import { nemesis } from './nemesis';
 import { chain } from './chain';
+import { outreach } from './outreach';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { rough } from './rough';
@@ -90,7 +91,7 @@ export const FEATURES = {
   missions,
   crew, schedule, wellbeing, orders,
   fronts,
-  rivals, barter, nemesis, chain,
+  rivals, barter, nemesis, chain, outreach,
   clubs,
   routes, rough,
   smuggling, hall, rare, tied,

@@ -2,12 +2,22 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.53.0
+
+- Gangs come to you too. If you have a guard at a place, a manager or a captain, a gang that wants to talk tells them, and they tell you. Before you answer you can have it looked into, send money ahead, or take that person with you, or turn it down.
+- An angry gang may mean to jump you at the table. Going alone into that is a fight.
+- Test tour: new check "A gang asks for you".
 
 - A firm with several floors now has each floor to itself: one open space behind double doors, with reception, rows of cubicles, manager offices along the windows and a conference room.
 - Let offices vary more. Some have a manager office and a meeting room walled off, and some are double size, with two hallway doors into one space. Empty offices for sale are as they were.
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
+
+## 0.52.0
+
+- A trade at a sit-down now works both ways. What you get waits outside one of the gang's shops for you to collect. What you offer, you have two days to bring them, and you can promise goods you don't have yet. Hand it in at their shop door or to any of their people.
+- Come late and they grumble. Never come and your word drops, any deal between you breaks into war, and without one they get angry and may come for one of your fronts. A gang on good terms with you waits longer.
+- Test tour: new check "Keeping your side of a trade".
 
 ## 0.51.0
 

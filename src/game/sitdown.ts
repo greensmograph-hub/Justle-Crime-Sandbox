@@ -1,5 +1,6 @@
 import { bossOf, moveTalk, outfitOf, type Talk } from '../sim/rivals';
 import { meetRoom, meetY, wayIn } from '../sim/sitdown';
+import { mate, springTrap } from '../sim/outreach';
 import { CURB, lotFrame, lotOf } from '../world/city';
 import { clearance, planOf, type Lock, type Rect } from '../world/interior';
 import type { Actor } from './actors';
@@ -130,11 +131,20 @@ function arrive(g: Game, s: Live, talk: Talk) {
   const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
   const lead = g.crowd.name(put(...seats(t).boss, t.outdoors ? BENCH.seat : TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
   s.boss = lead; s.full = lead.hp; s.car = waiting(g, talk); s.cars.push(s.car); s.blood = null; s.bolt = -1;
+  const friend = mate(g.sim), side = friend && (t.outdoors ? [[1.3, 0.4], [1.3, -0.4], [-1.3, 0.6]] : [[0.5, 1.1], [0.9, 0.85], [-1.1, 0.9], [0.2, 1.35]]).find(([a, o]) => !g.walls.resolve(beside(t, a, o), 0.28, t.y));
+  if (friend && side) {
+    g.crowd.list = g.crowd.list.filter(a => a.person?.id !== friend.id);
+    const q = beside(t, side[0], side[1]), a = g.crowd.make('guard', q.x, q.z, friend); a.yaw = a.rest = yawTo(-t.dx, -t.dz); Object.assign(a, { kept: 'talk', arms: 'pistol', hp: 100 }); if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; }
+  }
   const [along, out] = POSTS[t.post]; Object.assign(put(along, out, 0), { arms: 'pistol', title: `${boss ? g.sim.state.people[boss.who].first : 'the boss'}'s guard` });
 }
 /** Takes the chair across from the boss, or the other end of the bench. Getting up again happens once the talking stops. */
 function sit(g: Game, boss: Actor) {
   const s = live(g), t = s.table; if (!t || boss.mode !== 'stand') return;
+  // Somebody may have meant this to end another way.
+  const lead = mate(g.sim), was = springTrap(g.sim);
+  if (was === 'ambush') { for (const a of sitters(g)) a.mode = 'fight'; g.hooks.toast("It's a setup!", 'bad'); return; }
+  if (was === 'deterred') g.hooks.toast(`They see ${lead!.first} at your shoulder, and think better of it`, 'good');
   const p = g.player; s.up ??= { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; const at = beside(t, ...seats(t).you), look = beside(t, ...(t.outdoors ? [-BENCH.apart, 0.35] : [-TABLE.apart, -TABLE.chair]) as [number, number]); Object.assign(p, at, { y: t.y, yaw: yawTo(look.x - at.x, look.z - at.z), pitch: 0, vy: 0, lag: 0 }); g.body.eye = EYE;
   g.hooks.talk(boss);
 }

@@ -14,6 +14,7 @@ import { roomAt } from './hall';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
 import { chill } from './chain';
+import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
 import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
@@ -43,7 +44,8 @@ export interface Outfit {
   /** A sit-down they want: what for, and until when. */ wants: { kind: Deal; against: Gang | 0; until: number } | null;
   /** The day the last of them fell, or 0, and whether the safehouse has been emptied since. */ gone: number; looted: boolean;
 }
-export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean }
+export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean;
+  /** They mean to jump the player, and who the player is bringing, see outreach.ts. */ trap?: boolean; backup?: number }
 export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
@@ -354,7 +356,8 @@ function mood(sim: Sim, o: Outfit) {
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
-  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
+  if (want) { o.wants = { kind: want, against: want === 'pact' ? foe!.gang : 0, until: sim.now() + 72 }; // With somebody of the player's to walk up to, the word comes through them instead, see outreach.ts.
+    if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
   const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
@@ -383,7 +386,7 @@ function hour(sim: Sim) {
     if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
-  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.lotName(d.lot)}`, 'good'); }
+  for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.directions(d.lot)}`, 'good'); }
   r.drops = r.drops.filter(q => q.at > now);
 }
 

@@ -1,9 +1,10 @@
 import { money } from '../core/money';
-import { Rng, clamp } from '../core/rng';
+import { Rng, clamp, dist2 } from '../core/rng';
+import { lotOf, lotPoint } from '../world/city';
 import { GANGS, ITEMS, ITEM_KEYS, RIVALS, type Gang, type Item } from './data';
 import { dealt } from './feds';
 import type { Feature } from './features';
-import { atPeace, bossOf, breakDeals, fighting, low, outfitOf, person, posts, seal, shopsOf, terms, the, wordName, type Deal, type Outfit, type Temper } from './rivals';
+import { atPeace, bossOf, breakDeals, dealWith, fighting, low, outfitOf, person, posts, seal, shopsOf, terms, the, wordName, type Deal, type Outfit, type Temper } from './rivals';
 import type { Biz, Result, Sim } from './sim';
 import { OWN, noteSold } from './tally';
 
@@ -11,6 +12,9 @@ import { OWN, noteSold } from './tally';
  * What two sides trade at a sit-down. Each puts things on the table, a deal among them, and the boss weighs one side against
  * the other. How even it has to be depends on how the two stand: a friend lets things go, somebody angry wants more than it is
  * worth, and a gang that is losing a war pays to end it.
+ *
+ * Goods don't change hands across the table. What the player is owed is left outside one of the gang's shops to be collected,
+ * and what the player promised is theirs to get there in time. How long the gang waits past that depends on how the two stand.
  */
 export interface Stake { cash: number; goods: Partial<Record<Item, number>>; /** Shops that change hands. */ shops: number[]; /** Gangs whose safehouse is given away. */ tips: Gang[]; /** Cash every day, for a while. */ cut: number }
 export interface Offer { deals: { kind: Deal; against: Gang | 0 }[]; give: Stake; take: Stake }
@@ -18,14 +22,19 @@ export interface Barter {
   /** What is on the table, for the sit-down that began at `at`, and how many more bad offers the boss puts up with. */ table: { gang: Gang; at: number; patience: number; offer: Offer; /** What the boss last said. */ said: string } | null;
   /** Cash paid every morning until a given hour. Below zero they pay the player. */ dues: { gang: Gang; n: number; until: number }[];
   /** Safehouses given away, as "who told-whose". */ told: string[];
+  /** Goods the player promised and has not brought yet. */ owed: Owed[];
 }
+export interface Owed { gang: Gang; goods: Partial<Record<Item, number>>; /** Their shop it goes to. */ lot: number; /** When they expect it, and when they stop waiting. */ due: number; by: number; warned: boolean; /** What it was all worth to them. */ worth: number }
 export const BARTER = {
   /** Days a cut is paid for, and what each day of it is worth now. */ days: 10, trust: 0.8, /** The most of what they want that cash can cover, for anybody but the greedy. */ cash: 0.5,
   /** What goods are worth to them against the street price: any, those they are short of, and their own. */ goods: 0.65, wanted: 0.85, theirs: 0.85,
   /** A shop against its price, given and taken. */ shop: 0.5, turf: 0.65, /** Knowing where somebody sleeps, given, given to their enemies, and taken. */ tip: 400, grudge: 1.5, news: 300,
   /** How little and how much of a thing's worth they can ask for. */ lean: [0.85, 1.5] as const, /** A boss opens this much too high. */ high: 1.15, /** An offer below this share of what they want is an insult, and one above the other is a kindness. */ insult: 0.4, kind: 1.25,
   /** Bad offers before they leave, by temper. */ patience: { hothead: 2, greedy: 4, careful: 4, proud: 3 } as Record<Temper, number>,
-  /** Anger when they walk out, and dollars that take away one point of it. */ stormed: 10, soothe: 25, /** Missed payments cost this much of your word. */ missed: 20, /** And makes them this much angrier, if there is no deal to break. */ stiffed: 40,
+  /** Anger when they walk out, and dollars that take away one point of it. */ stormed: 10, soothe: 25,
+  /** Hours to bring what was promised. */ deliver: 48,
+  /** Hours they wait past that: with a pact, at peace, on good terms, and on poor ones. Above `bitter` anger there is no waiting at all. */ grace: { pact: 48, peace: 36, well: 24, poor: 10 }, bitter: 60,
+  /** Anger taken off for goods that come on time, and added for goods that come late. */ prompt: 5, tardy: 5, /** Missed payments cost this much of your word. */ missed: 20, /** And makes them this much angrier, if there is no deal to break. */ stiffed: 40,
 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Barter => sim.state.x.barter;
@@ -46,6 +55,23 @@ export function crates(sim: Sim, g: Gang): { item: Item; n: number }[] {
 }
 /** Goods on the player that a gang would take. */
 export const wares = (sim: Sim) => ITEM_KEYS.filter(k => ITEMS[k].illegal && ITEMS[k].price > 0 && k !== 'loot' && sim.carrying(k) > 0);
+/** Whether they take the player's word that goods will follow. */
+export const waits = (sim: Sim) => sim.state.x.rivals.word >= RIVALS.worthless;
+/** What the player can put on the table: goods on them, and what the gang is short of, which can be promised. */
+export const promisable = (sim: Sim, g: Gang): Item[] => (waits(sim) ? [...new Set([...wares(sim), ...shortOf(sim, g)])] : wares(sim));
+/** The most of something the player can offer: what they carry, or a crate of it on their word. */
+export const most = (sim: Sim, g: Gang, k: Item) => (waits(sim) && promisable(sim, g).includes(k) ? Math.max(sim.carrying(k), ITEMS[k].crate) : sim.carrying(k));
+export const owedTo = (sim: Sim, g: Gang) => of(sim).owed.find(d => d.gang === g);
+/** The shop of theirs where goods change hands: the nearest one to the player's place. */
+export function handover(sim: Sim, g: Gang): number {
+  const home = lotPoint(sim.city.lots[lotOf(sim.city.home)], 0), gap = (b: Biz) => { const p = lotPoint(sim.city.lots[lotOf(b.lot)], 0); return dist2(p.x, p.z, home.x, home.z); };
+  return shopsOf(sim, g).filter(b => b.status !== 'shut').sort((a, b) => gap(a) - gap(b))[0]?.lot ?? sim.city.home;
+}
+/** Hours they wait past the time agreed, from how the two sides stand now. */
+export function grace(sim: Sim, g: Gang): number {
+  const h = sim.state.hostility[g], G = BARTER.grace; if (h > BARTER.bitter) return 0;
+  const n = dealWith(sim, g, 'pact') ? G.pact : dealWith(sim, g, 'peace') ? G.peace : h <= 30 ? G.well : G.poor; return sim.state.x.rivals.word < RIVALS.trusted ? Math.round(n / 2) : n;
+}
 /** A shop they would part with: never one of their last two. */
 export const theirShop = (sim: Sim, g: Gang): Biz | null => { const l = shopsOf(sim, g).filter(b => b.status !== 'shut' && b.owner >= 0); return l.length > 2 ? l.reduce((a, b) => (sim.buyValue(b) < sim.buyValue(a) ? b : a)) : null; };
 /** Fronts the player could hand over. A place that was bought outright, with everything in it, is not for trading. */
@@ -95,7 +121,8 @@ export function snag(sim: Sim, g: Gang, q: Offer): string {
   if (s.dirty < give.cash) return `You need ${money(give.cash)} in cash.`;
   if (s.gangCash[g] < take.cash) return `They don't have ${money(take.cash)} to spare.`;
   if (take.cash && give.cut) return 'They don\'t lend money.';
-  for (const k of goodsIn(give)) if (sim.carrying(k) < give.goods[k]!) return `You don't have ${give.goods[k]} ${lower(k)} on you.`;
+  if (goodsIn(give).length && owedTo(sim, g)) return 'Bring them what you already owe first.';
+  for (const k of goodsIn(give)) if (most(sim, g, k) < give.goods[k]!) return waits(sim) ? `You can't promise ${give.goods[k]} ${lower(k)}.` : `Your word is worth nothing, and you don't have ${give.goods[k]} ${lower(k)} on you.`;
   for (const k of goodsIn(take)) if ((crates(sim, g).find(c => c.item === k)?.n ?? 0) < take.goods[k]!) return `They don't have that many ${lower(k)}.`;
   if (give.shops.some(l => !yourShops(sim).some(b => b.lot === l))) return 'That shop isn\'t yours to give.'; if (take.shops.some(l => theirShop(sim, g)?.lot !== l)) return 'They won\'t part with that shop.';
   if (give.tips.some(t => !yourTips(sim, g).includes(t)) || take.tips.some(t => !theirTips(sim, g).includes(t))) return 'That is old news.';
@@ -161,8 +188,10 @@ export function propose(sim: Sim, g: Gang): Result {
     s.hostility[g] = clamp(s.hostility[g] + BARTER.stormed, 0, 100); r.talk = null; of(sim).table = null; sim.say(`${sim.name(person(sim, boss))} has heard enough, and walks out`, 'bad'); return no('"We\'re done. You wasted my evening."');
   }
   s.dirty += take.cash - give.cash; s.gangCash[g] += give.cash - take.cash;
-  for (const k of goodsIn(give)) { const n = give.goods[k]!; sim.spend(k, n); noteSold(sim, OWN, k, n, 0); dealt(sim, k, n); }
-  const { drops } = r, home = sim.city.home; for (const k of goodsIn(take)) { const n = take.goods[k]!; drops.push({ lot: home, at: sim.now() + 2, item: k, n }); s.gangCash[g] = Math.max(0, s.gangCash[g] - n * ITEMS[k].price * 0.5); }
+  // What the player gives follows later, unless nobody would wait for it.
+  const later = waits(sim) && goodsIn(give).length > 0;
+  if (!later) for (const k of goodsIn(give)) handOver(sim, k, give.goods[k]!);
+  const from = handover(sim, g); for (const k of goodsIn(take)) { const n = take.goods[k]!; r.drops.push({ lot: from, at: sim.now() + 2, item: k, n }); s.gangCash[g] = Math.max(0, s.gangCash[g] - n * ITEMS[k].price * 0.5); }
   for (const x of take.tips) outfitOf(sim, x).found = true;
   for (const x of give.tips) { of(sim).told.push(`${g}-${x}`); r.feuds[`${Math.min(g, x)}-${Math.max(g, x)}`] = s.day; if (sim.rng.chance(0.25)) { s.hostility[x] = clamp(s.hostility[x] + 25, 0, 100); sim.say(`${the(sim, x)} found out who told the ${sim.factionName(g)} where they sleep`, 'bad'); } }
   if (give.cut || take.cut) of(sim).dues.push({ gang: g, n: give.cut - take.cut, until: sim.now() + BARTER.days * 24 });
@@ -171,13 +200,55 @@ export function propose(sim: Sim, g: Gang): Result {
   if (!q.deals.length) s.hostility[g] = clamp(s.hostility[g] - 5, 0, 100);
   // Giving more than was asked is remembered.
   if (extra > Math.max(0, w.need) * (BARTER.kind - 1) + near(0)) { s.hostility[g] = Math.max(0, s.hostility[g] - Math.min(40, extra / BARTER.soothe)); r.word = Math.min(100, r.word + 2); }
-  sim.bump('trades'); const gave = empty(give) ? '' : ` You give ${inWords(sim, give)}.`, got = empty(take) ? '' : ` You get ${inWords(sim, take)}.`, crate = goodsIn(take).length ? ` The goods will be outside ${sim.lotName(home)} in two hours.` : '';
+  // Counted after the handshake, so a new peace earns its patience.
+  let owe = '';
+  if (later) {
+    const due = sim.now() + BARTER.deliver, wait = grace(sim, g), goods = { ...give.goods }, lot = handover(sim, g);
+    of(sim).owed.push({ gang: g, goods, lot, due, by: due + wait, warned: false, worth: goodsIn(give).reduce((n, k) => n + give.goods[k]! * goodWorth(sim, g, k), 0) });
+    owe = ` Bring ${goodsText(goods)} to ${sim.directions(lot)} within ${BARTER.deliver / 24} days${wait ? '' : ', and not an hour late'}.`;
+  }
+  sim.bump('trades'); const gave = empty(give) ? '' : ` You give ${inWords(sim, give)}.`, got = empty(take) ? '' : ` You get ${inWords(sim, take)}.`, crate = goodsIn(take).length ? ` Collect yours outside ${sim.directions(from)} in two hours.` : '';
   t.offer = blank(); t.said = 'Done. Anything else?'; t.patience = Math.max(t.patience, 2);
-  return ok(`"Done."${made.length ? ` ${made.join('. ')}.` : ''}${gave}${got}${crate}`);
+  return ok(`"Done."${made.length ? ` ${made.join('. ')}.` : ''}${gave}${got}${crate}${owe}`);
+}
+
+// ---------- what is owed ----------
+export const goodsText = (goods: Partial<Record<Item, number>>) => (Object.keys(goods) as Item[]).filter(k => (goods[k] ?? 0) > 0).map(k => `${goods[k]} ${lower(k)}`).join(', ');
+function handOver(sim: Sim, k: Item, n: number) { sim.spend(k, n); noteSold(sim, OWN, k, n, 0); dealt(sim, k, n); }
+/** Whether the player has any of what a gang is waiting for. */
+export const canDeliver = (sim: Sim, g: Gang) => { const d = owedTo(sim, g); return !!d && (Object.keys(d.goods) as Item[]).some(k => d.goods[k]! > 0 && sim.carrying(k) > 0); };
+/** Hands over as much of what is owed as the player has on them. */
+export function deliver(sim: Sim, g: Gang): Result {
+  const d = owedTo(sim, g); if (!d) return no('You owe them nothing.'); if (!canDeliver(sim, g)) return no(`They are waiting for ${goodsText(d.goods)}.`);
+  const brought: Partial<Record<Item, number>> = {};
+  for (const k of Object.keys(d.goods) as Item[]) { const n = Math.min(d.goods[k]!, sim.carrying(k)); if (n > 0) { handOver(sim, k, n); brought[k] = n; d.goods[k]! -= n; } if (!d.goods[k]) delete d.goods[k]; }
+  if (goodsText(d.goods)) return ok(`You hand over ${goodsText(brought)}. Still to come: ${goodsText(d.goods)}.`);
+  const s = sim.state, late = sim.now() > d.due; of(sim).owed = of(sim).owed.filter(x => x !== d);
+  s.hostility[g] = clamp(s.hostility[g] + (late ? BARTER.tardy : -BARTER.prompt), 0, 100); if (!late) s.x.rivals.word = Math.min(100, s.x.rivals.word + RIVALS.kept / 2);
+  return ok(late ? '"Late. But it\'s all there."' : '"All there, and on time. Good."');
+}
+/** They stopped waiting. */
+function defaulted(sim: Sim, d: Owed) {
+  const s = sim.state, g = d.gang, r = s.x.rivals, left = (Object.keys(d.goods) as Item[]).reduce((n, k) => n + d.goods[k]! * goodWorth(sim, g, k), 0), share = clamp(left / Math.max(1, d.worth), 0.25, 1);
+  r.word = Math.max(0, r.word - BARTER.missed); const text = `You never brought ${low(sim, g)} their ${goodsText(d.goods)}. Your word is ${wordName(r.word)}`; sim.report(text); sim.say(text, 'bad');
+  if (breakDeals(sim, g, 'you never delivered')) return;
+  s.hostility[g] = clamp(s.hostility[g] + Math.round(BARTER.stiffed * share), 0, 100);
+  // They come to collect in their own way.
+  const fronts = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (!s.raid && fronts.length) sim.callRaid(g, sim.rng.pick(fronts));
 }
 
 export const barter = {
-  fresh: (): Barter => ({ table: null, dues: [], told: [] }),
+  fresh: (): Barter => ({ table: null, dues: [], told: [], owed: [] }),
+  hour(sim) {
+    const B = of(sim), now = sim.now();
+    for (const d of [...B.owed]) {
+      const o = outfitOf(sim, d.gang), drop = () => { B.owed = B.owed.filter(x => x !== d); };
+      // Nobody is owed anything by the other side of a war.
+      if (o.gone || o.war) { drop(); continue; }
+      if (now >= d.by) { drop(); defaulted(sim, d); }
+      else if (!d.warned && now >= d.due) { d.warned = true; sim.say(`${the(sim, d.gang)} are still waiting for ${goodsText(d.goods)}. You have ${Math.max(1, Math.round(d.by - now))} more hours`, 'bad'); }
+    }
+  },
   day(sim) {
     const B = of(sim), s = sim.state; if (B.table && s.x.rivals.talk?.gang !== B.table.gang) B.table = null;
     B.dues = B.dues.filter(d => {
