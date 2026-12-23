@@ -1,3 +1,4 @@
+import { fireAtPlayer } from './ballistics';
 import { dist2, wrapAngle } from '../core/rng';
 import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
@@ -471,7 +472,8 @@ export class Crowd {
     a.armed = armed && (sees || (sure && d < 30));
     if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
       a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
-      if (Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008) g.hurtPlayer(cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
+      const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008;
+      fireAtPlayer(g, a, !cop && gun ? a.arms as WeaponId : 'pistol', onTarget, cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
     }
     // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
     const car = g.driving, slow = !!car && cop && g.wanted < 3 && Math.hypot(car.vx, car.vz) < 2;

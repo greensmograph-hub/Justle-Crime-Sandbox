@@ -10,6 +10,9 @@ import { ENERGY, fatigue, fleet, tire } from '../sim/needs';
 import { tooTired } from './needs';
 import type { Car } from './traffic';
 
+import { AIM, ballistic } from './ballistics';
+import { inSlot } from '../sim/arms';
+
 /** The player on foot: how they move and what they see. */
 const HARD = new Set<RoomKind>(['boiler', 'electrical', 'warehouse', 'stock', 'lockup', 'stairs', 'staff', 'hut', 'turbine', 'lighthouse']), TILED = new Set<RoomKind>(['kitchen', 'bath', 'lobby', 'passage', 'club', 'laundry', 'breakroom', 'vault', 'penthouse', 'nave']);
 /** What somebody is walking on, for footsteps. */
@@ -25,7 +28,7 @@ export function surfaceAt(g: Game, p: { x: number; y: number; z: number }): Surf
 export function walkStep(g: Game, i: Input, dt: number) {
   g.carYaw = null;
   g.body.step(g.player, i, dt, {
-    walls: g.walls, laden: !!g.sim.state.hand, tired: fatigue(g.sim), fleet: fleet(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
+    walls: g.walls, laden: !!g.sim.state.hand, pace: g.aiming ? AIM.walk : 1, tired: fatigue(g.sim), fleet: fleet(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
     sea: SEA, water: (x, z) => !g.interiors.at(x, z) && isWater(g.city, x, z),
     splash: () => { g.sfx('drop'); g.hooks.toast('In the water. Jump beside a bank to climb out', 'bad'); },
     push: p => { for (const c of g.traffic.cars) if (p.y > -1 && dist2(p.x, p.z, c.x, c.z) < 9) carPush(g, c); },
@@ -45,8 +48,8 @@ const lens = (camera: PerspectiveCamera, fov: number) => { if (Math.abs(camera.f
 export const plainLens = (camera: PerspectiveCamera) => lens(camera, LENS);
 /** The view on foot: the eyes, moved by the stride, landings, leaning into turns and recoil. The aim itself never moves. */
 export function walkCamera(g: Game, camera: PerspectiveCamera) {
-  const p = g.player, b = g.body, k = CALM ? 0 : 1, gait = b.gait * k, side = Math.sin(p.bob) * (0.006 + 0.012 * gait) * Math.min(1, gait * 2);
-  const up = Math.min(p.y + p.lag + b.eye - (1 + Math.cos(p.bob * 2)) * 0.018 * gait + b.dip * (CALM ? 0.4 : 1), b.roof - 0.1);
+  const p = g.player, b = g.body, k = CALM ? 0 : 1, gait = b.gait * k, side = Math.sin(p.bob) * (0.006 + 0.012 * gait) * Math.min(1, gait * 2) * (1 - 0.7 * g.ads);
+  const up = Math.min(p.y + p.lag + b.eye - (1 + Math.cos(p.bob * 2)) * 0.018 * gait * (1 - 0.7 * g.ads) + b.dip * (CALM ? 0.4 : 1), b.roof - 0.1);
   camera.position.set(p.x + Math.cos(p.yaw) * side, up, p.z - Math.sin(p.yaw) * side);
   camera.rotation.set(p.pitch + k * (b.dip * 0.22 + b.nod) + b.recoil, p.yaw, k * (b.lean + Math.sin(p.bob) * 0.0035 * gait));
   if (g.fallen) {
@@ -56,5 +59,7 @@ export function walkCamera(g: Game, camera: PerspectiveCamera) {
     camera.position.set(p.x + Math.sin(p.yaw) * back, up + (p.y + 0.24 - up) * drop + bounce, p.z + Math.cos(p.yaw) * back);
     camera.rotation.set(p.pitch + (0.55 - p.pitch) * drop, p.yaw, (k ? 1.1 : 0.2) * drop);
   }
-  lens(camera, LENS + k * b.rush * 8);
+  // Down the sights the view closes in.
+  const open = LENS + k * b.rush * 8;
+  lens(camera, open + (ballistic(inSlot(g.sim, g.weapon)).fov - open) * g.ads);
 }

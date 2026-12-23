@@ -13,6 +13,10 @@ npm run build    # one self-contained file: dist/index.html
 npm test         # city generation and economy tests
 ```
 
+## Guns
+
+The right button aims (`g.aiming`, and `g.ads` from 0 to 1, which the lens, the hands, the walk and the spread all follow). Every gun shot, the player's or anybody else's, is a `Round` in `src/game/ballistics.ts` with its own speed and drop, and the streaks are `src/render/tracers.ts`. A new gun needs a line in `BALLISTICS`: speed, the distance its sights are set to, the field of view down them and how high they stand above the grip. Whether somebody else's shot is on target is still decided when they fire, so ballistics never makes them more accurate. Rounds pass through furniture, glass and parked cars.
+
 ## Where things are
 
 | Path | What it holds |

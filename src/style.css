@@ -89,7 +89,11 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 #prompt:empty { display: none; }
 #prompt small { display: block; margin-top: 6px; font-size: 20px; color: var(--ink-2); }
 /* At the wheel the car fills the middle, so the prompt sits beside the small map. */
-.at-wheel #cross { display: none; }
+.at-wheel #cross, .aiming #cross { display: none; }
+#scope { position: absolute; inset: 0; pointer-events: none; display: none; background:
+  linear-gradient(#000, #000) center / 100% 1px no-repeat, linear-gradient(#000, #000) center / 1px 100% no-repeat,
+  radial-gradient(circle closest-side at center, transparent 0 78%, #000 80%); }
+body.scoped #scope { display: block; }
 .at-wheel #prompt { left: auto; top: auto; right: 216px; bottom: 21px; transform: none; }
 #body { position: absolute; left: 20px; bottom: 18px; max-width: 560px; padding: 8px; }
 #vitals { display: grid; grid-template-columns: auto minmax(160px, 1fr); gap: 1px 10px; align-items: center; margin: 0 2px; }

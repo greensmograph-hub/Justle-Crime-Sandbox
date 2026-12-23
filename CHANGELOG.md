@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.23.0
+
+- Hold the right button to aim down the sights of any gun. The view closes in, your walk slows, and shots go much straighter than from the hip, where moving now spreads them further. The hunting rifle has a scope.
+- Bullets are real things now, for you and for everybody who shoots back. They take a moment to arrive, drop over distance, lose some force at the end of their reach, and stop at walls and doors. A streak shows where each one goes.
+- Somebody shooting at you can be beaten by moving: sprint across them, change direction or step behind a wall.
+- Test tour: new check "Aiming and bullets".
+
 ## 0.22.1
 
 - Goods and small things in shops and homes no longer float. They now sit flat on a counter, table, machine top or the floor, with nothing poking through them. Before, some hung in the air over chairs and other furniture.

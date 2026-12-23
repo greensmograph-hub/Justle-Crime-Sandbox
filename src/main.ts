@@ -1,3 +1,5 @@
+import { ballistic } from './game/ballistics';
+import { TracerView } from './render/tracers';
 import { openShelf } from './ui/shelf';
 import { openCasherSafe, openGuard } from './ui/safe';
 import { BankView } from './render/bankfx';
@@ -65,7 +67,7 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
-  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private tracers = new TracerView(); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -88,7 +90,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.banks.group, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.banks.group, this.tracers.group, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -96,7 +98,7 @@ class Session {
 
   step(dt: number) {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
-    const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
+    const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if (held.has('Mouse0')) this.game.hold();
     audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, ...this.listen(dt) });
     this.notify();
@@ -137,7 +139,11 @@ class Session {
     this.crates.update(s.crates); this.envelopes.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null);
+    // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
+    const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
+    document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null || scoped, g.ads);
+    this.tracers.update(g.rounds, g.impacts, camera.position);
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
@@ -186,14 +192,19 @@ addEventListener('mousemove', e => {
   if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen) return;
   if (session.game.mini) { session.game.mini.game.move(e.movementX, e.movementY); return; }
   const o = session.game.drone.on ? session.game.drone : session.game.player;
-  o.yaw -= clamp(e.movementX, -200, 200) * 0.0023; o.pitch = clamp(o.pitch - clamp(e.movementY, -200, 200) * 0.0023, -1.5, 1.5);
+  // A closer view turns more slowly, so a far target is no harder to stay on.
+  const turn = 0.0023 * Math.min(1, camera.fov / 72);
+  o.yaw -= clamp(e.movementX, -200, 200) * turn; o.pitch = clamp(o.pitch - clamp(e.movementY, -200, 200) * turn, -1.5, 1.5);
 });
 canvas.addEventListener('mousedown', e => {
   if (!playing || session.panel.isOpen) return;
   audio.unlock();
   if (document.pointerLockElement !== canvas) { grab(); if (!free) return; }
   if (e.button === 0) { if (session.game.mini) session.game.mini.game.key('Mouse0', true); else { session.game.attack(); held.add('Mouse0'); } }
+  if (e.button === 2 && !session.game.mini) held.add('Mouse2');
 });
+// The right button aims, so it opens no menu over the game.
+addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.preventDefault(); });
 addEventListener('keydown', e => {
   if (tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
@@ -212,7 +223,7 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => { held.delete(e.code); if (playing) session.game.mini?.game.key(e.code, false); });
-addEventListener('mouseup', e => { if (e.button === 0) held.delete('Mouse0'); if (playing && e.button === 0) session.game.mini?.game.key('Mouse0', false); });
+addEventListener('mouseup', e => { if (e.button === 2) held.delete('Mouse2'); if (e.button === 0) held.delete('Mouse0'); if (playing && e.button === 0) session.game.mini?.game.key('Mouse0', false); });
 addEventListener('blur', () => held.clear());
 addEventListener('pagehide', () => { if (playing) session.save(); });
 
