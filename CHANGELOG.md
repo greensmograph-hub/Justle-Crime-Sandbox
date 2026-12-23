@@ -4,6 +4,9 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Meals can be bought to go. Pick "To go" under "Eat something" in any diner, bar or corner store, carry up to 4, and eat them from the Bag page. They keep until eaten.
+- At a food cart, X takes a snack with you in your pockets (Q eats it).
+- Test tour: new check "Food to go".
 - Furniture can be searched: drawers, wardrobes, kitchen cupboards, fridges, bookcases and lockers in other people's homes, offices and back rooms. Each gives up what is in it once, until it is restocked days later, and anybody who sees you going through their things reacts.
 - Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
 - Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.

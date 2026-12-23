@@ -1,3 +1,4 @@
+import { takeoutRows } from './needs';
 import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
 import { cutChain } from '../game/locks';
 import { tenantOf } from '../world/tenants';
@@ -248,7 +249,7 @@ export class Screens {
     const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [...bagCashRows(this.g), { h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
       { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => sim.eat() : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
-      ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
+      ...takeoutRows(this.g), ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' }] : []),
       ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 } as Row] : [])];
   }
