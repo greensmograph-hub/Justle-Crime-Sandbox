@@ -4,8 +4,15 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.61.0
+
 - Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
 - The lines people say over their heads are bigger.
+
+## 0.60.0
+
+- Loaders in the street now carry their boxes in their arms as they walk, instead of the box hanging in the air in front of them.
+- Everybody carrying a crate, your crew too, holds it with elbows bent and both palms flat underneath.
 
 ## 0.59.0
 

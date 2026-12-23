@@ -33,6 +33,13 @@ describe('people with something to do', () => {
   });
   it('are all grown adults, none of them old', () => { for (let seed = 1; seed < 4000; seed++) { const k = lookFor({ seed, kind: 'civ' }); expect(k.shape.old ?? 0).toBeLessThanOrEqual(0.45); expect(k.tall).toBeGreaterThan(0.9); } });
 });
+describe('loaders', () => {
+  it('have the box in their arms on the way over and not on the way back', () => {
+    const g = cities.find(c => c.city.life!.spots.some(s => s.kind === 'haul'))!, s = g.city.life!.spots.find(q => q.kind === 'haul')!; go(g, s, 12);
+    const seen = new Set<string>(); for (let i = 0; i < 600; i++) { run(g, 0.05); for (const a of folk(g).filter(a => a.title === 'the loader')) { if (a.carries) { expect(a.working).toBe(false); seen.add('loaded'); } else if (!a.working) seen.add('empty'); } }
+    expect([...seen].sort()).toEqual(['empty', 'loaded']);
+  });
+});
 describe('animals', () => {
   it('birds fly off when startled and come back', () => {
     const g = cities[0], c = g.city.life!.animals.find(q => q.kind === 'pigeons')!; go(g, { x: c.x + 15, z: c.z }, 12); run(g, 1); const mine = () => [...beasts(g)].map(b => b[0]).filter(b => b.kind === 'pigeons' && Math.hypot(b.hx - c.x, b.hz - c.z) < 6);

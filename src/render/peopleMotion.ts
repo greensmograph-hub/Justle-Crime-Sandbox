@@ -148,9 +148,10 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
   if (p.carry > 0.01) for (const [arm, fore, hand, fing, s] of [[ARML, FOREL, HANDL, FINGL, -1], [ARMR, FORER, HANDR, FINGR, 1]] as const) {
-    // Upper arms hang by the ribs and the forearms reach forward, a hand under each side of the load.
-    const w = p.carry; point_(arm, J, fore, s * 0.22, -1, -0.28, w); point_(fore, J, hand, s * -0.04, 0.04, -1, w);
-    D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(G, fing * 4, G, hand * 4, L, fing * 4);
+    // Elbows bent by the ribs, forearms forward, and each palm turned up flat under its side of the load. The forearm takes half the turn, as a real one does.
+    const w = p.carry, roll = s * 0.75 * w; point_(arm, J, fore, s * 0.2, -1, -0.24, w); point_(fore, J, hand, s * -0.1, -0.15, -1, w);
+    mul(D, 0, turn(0, 0, -1, roll), 0, G, fore * 4); G.set(D.subarray(0, 4), fore * 4);
+    D.set(G.subarray(fore * 4, fore * 4 + 4)); blend(hand, w); mul(D, 0, turn(0, 0, -1, roll), 0, G, hand * 4); G.set(D.subarray(0, 4), hand * 4); mul(D, 0, turn(1, 0, 0, 0.18 * w), 0, G, hand * 4); G.set(D.subarray(0, 4), hand * 4); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
   const legs = J[HIPS * 3 + 1] / 0.884, seatY = p.seat / tall + 0.105;
   if (p.sit > 0.01) {
