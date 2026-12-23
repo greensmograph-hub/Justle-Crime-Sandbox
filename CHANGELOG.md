@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.29.1
+
+- Reduced flickering on road markings, shop floors, signs, car textures, and building details, and steadied moving shadows.
+
 ## 0.29.0
 
 - The people in rival gangs are individuals now. Each has a job, something they are good at and a weak spot: a recruiter, an enforcer, somebody who drinks, somebody who can be bought. Taking one out costs the gang what they did for it.

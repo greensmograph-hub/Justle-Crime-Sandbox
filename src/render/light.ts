@@ -144,7 +144,7 @@ export class SunShadows {
   /** Call before drawing. `home` is the building the player is in, if any. */
   update(gl: THREE.WebGLRenderer, p: { x: number; z: number }, home: { id: number; x0: number; z0: number; x1: number; z1: number } | null) {
     const u = lightUniforms, up = this.on && u.uSunCol.value.r > 0.02; u.uShadeOn.value = up ? 1 : 0; if (!up) { this.key = ''; return; }
-    const STEP = 12, cx = Math.round(p.x / STEP) * STEP, cz = Math.round(p.z / STEP) * STEP, s = u.uSun.value, floors = home ? this.interiors.children.map(c => c.id).join() : '';
+    const TEXEL = (SunShadows.REACH * 2) / SunShadows.SIZE, STEP = Math.round(12 / TEXEL) * TEXEL, cx = Math.round(p.x / STEP) * STEP, cz = Math.round(p.z / STEP) * STEP, s = u.uSun.value, floors = home ? this.interiors.children.map(c => c.id).join() : '';
     const key = `${cx}:${cz}:${s.x.toFixed(4)}:${home?.id ?? ''}:${floors}`; if (key === this.key) return; this.key = key;
     this.rooms.clear(); if (home) for (const c of this.interiors.children) if (c instanceof THREE.Mesh && c.geometry.index) this.add(this.rooms, c);
     const q = this.mat.uniforms.uHome.value as THREE.Vector4; if (home) q.set(home.x0, home.z0, home.x1, home.z1); else q.set(0, 0, -1, -1);

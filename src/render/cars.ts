@@ -119,7 +119,7 @@ function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
 }
 /** The world's look, with its own small skins. The colour slot of each piece carries the number of its skin. */
 function carMaterial(models: CarModels, table: THREE.DataTexture) {
-  const tex = new THREE.DataArrayTexture(models.skins, SKIN, SKIN, models.layers); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+  const tex = new THREE.DataArrayTexture(models.skins, SKIN, SKIN, models.layers); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex }, uHarm: { value: table } },
     vertexShader: /* glsl */ `
