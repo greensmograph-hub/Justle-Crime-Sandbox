@@ -99,6 +99,13 @@ export function trophies(a: Shape, kind: TrophyKind) {
       plinth(0.95, deep); a.cushion(0.06, 0.95, 0.05, w - 0.06, 1.04, d - 0.05, a.tex('fabric', 0x26407a, 0.4), 0.04, 0.03); a.block(0.05, 0.95, 0.03, w - 0.05, h, 0.05, a.tex('fabric', 0x26407a, 0.4)); const y = 1.27, z = 0.085;
       for (let i = 0; i < 12; i++) { const k = (i / 12) * TAU, e = ((i + 1) / 12) * TAU; a.tube(0.16 + Math.cos(k) * 0.065, y + Math.sin(k) * 0.065, z, 0.16 + Math.cos(e) * 0.065, y + Math.sin(e) * 0.065, z, 0.016, gold, 0.016, 6); } a.tube(0.225, y, z, 0.5, y, z, 0.016, gold, 0.014, 8, true); for (const [x, l] of [[0.42, 0.075], [0.46, 0.055], [0.49, 0.08]]) a.block(x - 0.012, y - l, z - 0.01, x + 0.012, y, z + 0.01, gold); a.tube(0.24, y, z, 0.26, y, z, 0.026, gold, 0.026, 8, true); a.tube(0.44, 1.09, m, 0.16, 1.09, m + 0.05, 0.012, a.flat(0xf0ece0), 0.012, 6, true); break;
     }
+    case 'beertap': {
+      // A length of bar with a barrel under it and three taps on a brass column.
+      a.block(0.02, 0, 0.04, w - 0.02, 0.98, d - 0.08, wood); M.panelled(a, 0.08, 0.1, w - 0.08, 0.9, d - 0.08, 0.015, 0.06, wood); a.block(0, 0.98, 0, w, 1.04, d, deep); a.tube(0.02, 0.14, d - 0.03, w - 0.02, 0.14, d - 0.03, 0.02, brass, 0.02, 8, true);
+      for (const x of [c - 0.22, c + 0.22]) a.lathe(x, m, [[0.06, 1.04], [0.055, 1.06], [0.032, 1.08], [0.03, 1.3]], brass, 10); a.tube(c - 0.34, 1.33, m, c + 0.34, 1.33, m, 0.05, gold, 0.05, 12, true);
+      for (const [i, col] of [[-1, 0x7a1c24], [0, 0x1c3a2a], [1, 0x20242c]] as const) { const x = c + i * 0.22; a.tube(x, 1.33, m + 0.04, x, 1.31, m + 0.13, 0.016, brass, 0.014, 7); a.tube(x, 1.31, m + 0.13, x, 1.24, m + 0.14, 0.014, brass, 0.01, 7, true); a.lathe(x, m + 0.02, [[0.012, 1.37], [0.014, 1.42], [0.028, 1.46], [0.03, 1.55], [0.018, 1.59], [0, 1.6]], a.flat(col), 8); }
+      a.block(c - 0.3, 1.04, m + 0.06, c + 0.3, 1.055, m + 0.2, chrome); break;
+    }
     case 'bust': plinth(1.05, marble); a.lathe(c, m, [[0.12, 1.05], [0.12, 1.08], [0.07, 1.1], [0.09, 1.16]], a.flat(0x3a3a40), 10); head(c, 1.14, m, 1.12); break;
     case 'fishtank': {
       a.block(0, 0, 0, w, 0.72, d - 0.03, deep); for (let i = 0; i < 3; i++) M.cupboard(a, 0.04 + i * 0.51, 0.06, 0.53 + i * 0.51, 0.66, d - 0.03, deep, true); const y0 = 0.72, y1 = h - 0.08, water = a.flat(0x2a86a8, 1), back = a.flat(0x185a80, 1); a.box(0.03, y0, 0.03, w - 0.03, y0 + 0.07, d - 0.02, a.flat(0xe0c890, 1)); a.face(0.03, y0, w - 0.03, y1, 0.04, back); a.quad([0.03, y0, 0.04], [0.03, y0, d - 0.03], [0.03, y1, d - 0.03], [0.03, y1, 0.04], water); a.quad([w - 0.03, y0, d - 0.03], [w - 0.03, y0, 0.04], [w - 0.03, y1, 0.04], [w - 0.03, y1, d - 0.03], water);

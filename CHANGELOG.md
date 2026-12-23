@@ -2,11 +2,21 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.44.0
+## 0.45.0
 
 - You choose how long to sleep or rest. A bed or sofa now opens a small menu that shows when you will get up, and your energy and health by then.
 - A bed gives 25 energy an hour and a sofa 20, so a short nap in bed no longer fills you up.
 - Test tour: new check "Choosing how long to sleep".
+
+## 0.44.0
+
+- Exclusive deals: ask a shopkeeper who trusts you to buy only from you. It lasts ten days, and you can renew it in the last two.
+- While it lasts the shop wants 50% more, pays 8% more, and no gang can sell there or move in. A gang that holds the corner won't like it.
+- They may say no, and you see roughly how likely a yes is before you ask. You only pay if they agree. It costs $150 to $700, and less if somebody on your crew is family or a friend of theirs.
+- A hotel can be asked too, once you have filled two of its orders. Its next orders are 40% bigger.
+- The Empire page lists your deals and how long each has left.
+- New legacy goal: be the only supplier of a hotel. New trophy for having nine deals at once: a brass beer tap.
+- Test tour: new check "An exclusive deal with a shop".
 
 ## 0.43.0
 

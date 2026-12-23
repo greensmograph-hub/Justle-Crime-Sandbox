@@ -102,6 +102,7 @@ export const LEGACY: Legacy[] = [
   { id: 'range', text: `Sell ${RANGE} each of 10 kinds of goods`, hint: 'Anything you make, move or bring in counts.', have: kinds, want: 10 },
   { id: 'hotels', text: 'Fill 8 hotel orders', hint: 'Big hotels buy in bulk every three days.', have: stat('hotels'), want: 8 },
   { id: 'hall', text: "Sell to the longshoremen's hall on your own turf", hint: 'Get introduced, hold the corner it is on, and bring a barrel.', have: stat('hallHeld'), want: 1 },
+  { id: 'tied', text: 'Be the only supplier of a hotel', hint: 'Fill two orders, earn their trust, and ask for an exclusive deal.', have: stat('tiedHotel'), want: 1 },
   { id: 'gangs', text: 'Bring down 2 gangs', hint: 'A gang is finished when it has nobody left.', have: stat('gangs'), want: 2 },
   { id: 'crews', text: 'Clear out half the corner crews', hint: 'Beat them, or make them leave.', have: s => crews(s).filter(c => c.state !== 'here').length / Math.max(1, Math.ceil(crews(s).length / 2)), want: 1 },
   { id: 'peace', text: `Reach day ${VERDICT} without a gang war`, hint: 'Keep your word, and keep them calm.', have: s => (stat('wars')(s) ? 0 : Math.min(1, s.state.day / VERDICT)), want: 1, last: true },
@@ -119,7 +120,7 @@ export const LEGACY: Legacy[] = [
   { id: 'industrial', text: 'Own 5 businesses in industrial districts', hint: 'With the deed, not as a front.', have: s => s.owned().filter(b => b.status === 'owned' && b.lot < 1000 && b.lot !== s.city.home && kindOf(s, b.lot) === 'industrial').length, want: 5, only: { from: 'industrial' } },
   { id: 'rowhouse', text: 'Protect 12 shops at once', hint: 'Every shop that pays you counts.', have: s => s.state.biz.filter(b => b.protect).length, want: 12, only: { from: 'rowhouse' } },
 ];
-/** The goals of this game: the same fourteen for everybody, one for the city, and one for the old neighborhood. */
+/** The goals of this game: the same fifteen for everybody, one for the city, and one for the old neighborhood. */
 export const goalsOf = (sim: Sim) => { const t = tale(sim); return LEGACY.filter(g => (!g.only?.city || g.only.city === t.city) && (!g.only?.from || g.only.from === t.from)); };
 export const RANKS = [{ at: 0, name: 'Small time' }, { at: 1, name: 'Getting noticed' }, { at: 3, name: 'Well known' }, { at: 6, name: 'Legend' }, { at: 10, name: 'Untouchable' }];
 export const met = (sim: Sim) => goalsOf(sim).filter(g => tale(sim).done[g.id]).length;
@@ -147,6 +148,7 @@ export const TROPHIES: Record<TrophyKind, { why: string; won: (s: Sim) => boolea
   strongdoor: { why: 'Rob the bank', won: s => stat('heists')(s) >= 1 },
   neonsign: { why: 'Run a club for 10 nights', won: s => stat('clubNights')(s) >= 10 },
   bigwheel: { why: 'Win $10,000 at your tables', won: s => stat('gambling')(s) >= 10000 },
+  beertap: { why: 'Have 9 shops buy only from you at once', won: s => stat('tiedMost')(s) >= 9 },
   citykey: { why: 'Win a ward election', won: s => s.state.x.politics.wins >= 1 },
   bust: { why: 'Name 3 captains', won: s => stat('captains')(s) >= 3 },
   fishtank: { why: 'Be worth $50,000', won: s => worth(s) >= 50000 },

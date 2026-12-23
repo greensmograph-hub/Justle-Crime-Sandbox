@@ -104,7 +104,7 @@ export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 's
 /** Equipment that only protects, see risks.ts. */
 export type GuardKind = 'filter' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
 /** Kept for show. Earned, never sold: see story.ts. */
-export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
+export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
@@ -175,7 +175,8 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   guncase: trophy('Gun case', 1.1, 0.4, 1.9, 'Things a gang no longer needs'), rug: trophy('Imported rug', 2.6, 1.8, 0.02, 'Fell off a train'),
   modelship: trophy('Model ship', 1.1, 0.45, 1.55, 'The one that brings your goods in'), engine: trophy('Chrome engine', 0.9, 0.7, 1.15, 'Built from twenty other people\'s cars'),
   strongdoor: trophy('Strongroom door', 1.5, 0.5, 1.7, 'City Savings Bank would like it back'), neonsign: trophy('Neon sign', 1.3, 0.3, 2, 'From the club\'s first big week'),
-  bigwheel: trophy('Prize wheel', 1.2, 0.5, 1.8, 'The house always wins'), citykey: trophy('Key to the city', 0.6, 0.45, 1.5, 'With the thanks of the council'),
+  bigwheel: trophy('Prize wheel', 1.2, 0.5, 1.8, 'The house always wins'), beertap: trophy('Brass beer tap', 0.9, 0.5, 1.6, 'Nine bars pour what you sell them'),
+  citykey: trophy('Key to the city', 0.6, 0.45, 1.5, 'With the thanks of the council'),
   bust: trophy('Marble bust', 0.5, 0.5, 1.75, 'Your captains paid for it'), fishtank: trophy('Fish tank', 1.6, 0.5, 1.5, 'Money that swims'),
   grandclock: trophy('Grandfather clock', 0.55, 0.4, 2.1, 'Fifty days and still ticking'), statue: trophy('Bronze statue', 0.8, 0.8, 2.3, 'You, larger than life'),
   stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },

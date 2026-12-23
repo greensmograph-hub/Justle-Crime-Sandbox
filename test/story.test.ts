@@ -65,8 +65,8 @@ describe('starts', () => {
 
 describe('legacy goals', () => {
   it('are fifteen at most, and thirteen are the same for everybody', () => {
-    expect(new Set(LEGACY.map(g => g.id)).size).toBe(LEGACY.length); expect(LEGACY.filter(g => !g.only).length).toBe(14);
-    for (const city of CITY_KEYS) { expect(goalsOf(new Sim(2, start({ city }))).length).toBe(15); } for (const from of HOME_KEYS) expect(goalsOf(new Sim(2, start({ from }))).length).toBe(16);
+    expect(new Set(LEGACY.map(g => g.id)).size).toBe(LEGACY.length); expect(LEGACY.filter(g => !g.only).length).toBe(15);
+    for (const city of CITY_KEYS) { expect(goalsOf(new Sim(2, start({ city }))).length).toBe(16); } for (const from of HOME_KEYS) expect(goalsOf(new Sim(2, start({ from }))).length).toBe(17);
   }, 30000);
   it('start out unmet, and stay met once they are', () => {
     const s = new Sim(6); s.advance(2); expect(met(s)).toBe(0); s.state.bank = 200000; expect(worth(s)).toBeGreaterThan(150000); s.advance(1); const rich = LEGACY[0]; expect(isMet(s, rich)).toBe(true); s.state.bank = 0; s.advance(1); expect(isMet(s, rich)).toBe(true); expect(fame(met(s)).name).toBe('Getting noticed');
