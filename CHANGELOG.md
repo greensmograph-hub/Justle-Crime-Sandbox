@@ -2,12 +2,19 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.46.0
+## 0.47.0
 
 - City Hall is now a building of its own: a stone hall with columns and a copper dome on a square near the middle of town. Inside are an entrance hall with the clerk's counter, the council chamber, a records office and the mayor's office.
 - Each council member has an office in their ward and is there from 9 AM to 9 PM instead of on the pavement. The City page marks it on your map. Challengers still campaign in the street.
 - Saves from before get both. A few small cities have no room for the square and keep their council where it was.
 - Test tour: new checks "The new City Hall" and "Council offices".
+
+## 0.46.0
+
+- Bigger jobs that carry goods now start with a pickup: a dead drop by the bins, the trunk of a parked car, a basement lock-up or a shop's back room. Then you take them where they go.
+- A new kind of bigger job: fetch somebody's package and bring it to them.
+- A bigger job no longer points you at a locked door. Where a shop will be shut, or shuts while you are on the way, you leave the parcel at a dead drop.
+- Test tour: new checks "A package in a basement", "Parcels in a car trunk" and "Drop-offs after dark".
 
 ## 0.45.1
 

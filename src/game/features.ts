@@ -11,6 +11,7 @@ import { needsPlay } from './needs';
 import { politicsPlay } from './politics';
 import { streetPlay } from './street';
 import { missionsPlay } from './missions';
+import { stashPlay } from './stash';
 import { crewPlay } from './crew';
 import { frontsPlay } from './fronts';
 import { rivalsPlay } from './rivals';
@@ -47,7 +48,7 @@ export interface Play {
   crime?(g: Game, severity: number): void;
 }
 export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay,
-  missionsPlay,
+  missionsPlay, stashPlay,
   crewPlay,
   frontsPlay,
   rivalsPlay,
