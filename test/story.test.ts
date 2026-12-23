@@ -22,7 +22,7 @@ describe('city types', () => {
   it('leave every city from before them exactly as it was', () => { expect([1, 9, 77, 7920, 23758].map(n => print(generateCity(n)))).toEqual(PRINTS); });
   it('build whole cities, the same one every time, with every kind of district and somewhere for everything', () => {
     for (const type of CITY_KEYS) for (let seed = 1; seed <= 8; seed++) {
-      const at = `${type} ${seed}`, sim = new Sim(seed, start({ city: type })), c = sim.city; if (seed < 3) expect(bare(generateCity(seed, 7, 'classic', true, true, type, null, true)), at).toBe(bare(c));
+      const at = `${type} ${seed}`, sim = new Sim(seed, start({ city: type })), c = sim.city; if (seed < 3) expect(bare(generateCity(seed, 7, 'classic', true, true, type, null, true, true)), at).toBe(bare(c));
       expect(new Set(c.districts.map(d => d.kind)).size, at).toBe(6); expect(new Set(c.districts.map(d => d.name)).size, at).toBe(c.districts.length);
       for (const k of ['bar', 'garden', 'bank', 'chop', 'jewelry']) expect(c.lots.some(l => l.biz === k), `${at} ${k}`).toBe(true);
       expect(fieldOffice(sim), at).toBeGreaterThanOrEqual(0); expect(sim.state.x.rivals.outfits.length, at).toBe(4); expect(sim.state.x.missions.hotels.length, at).toBeGreaterThan(0);

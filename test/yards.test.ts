@@ -23,8 +23,8 @@ describe('fences and walls', () => {
   });
   it('let the police through to somebody hiding behind them', () => {
     let tries = 0; const lost: string[] = [];
-    for (const seed of SEEDS) {
-      const city = generateCity(seed);
+    for (const [seed, late] of SEEDS.flatMap(s => [[s, false], [s, true]] as const)) {
+      const city = late ? generateCity(seed, 7, 'classic', true, true, 'metro', null, true, true) : generateCity(seed);
       for (const b of city.blocks) {
         const mine = city.props.filter(p => isFence(p) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1); if (!mine.length) continue;
         const walls = wallsOf(city, b), p = mine[mine.length >> 1];
@@ -35,7 +35,7 @@ describe('fences and walls', () => {
       }
     }
     expect(tries).toBeGreaterThan(500); expect(lost.length / tries, lost.join('\n')).toBeLessThan(0.01);
-  }, 20000);
+  }, 60000);
 });
 
 function wallsOf(city: City, b: City['blocks'][number]) {
