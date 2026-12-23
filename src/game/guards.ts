@@ -10,6 +10,7 @@ import { lotOf, lotPoint } from '../world/city';
 import { arm, type Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
+import { wrong } from './rescue';
 
 export const GUARD = {
   /** A weapon out this close is enough, and takes this long to register. */ armed: 9, notice: 0.5,
@@ -90,7 +91,7 @@ function crime(g: Game, severity: number) {
   const p = g.player, shot = g.weapon === 2;
   for (const a of posted(g)) {
     const d = dist2(a.x, a.z, p.x, p.z);
-    if ((shot && d < GUARD.hears ** 2) || (d < GUARD.sees ** 2 && Math.abs(a.y - p.y) < 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y))) { arm(a); alarm(g, a.home, 'The lookouts saw that'); }
+    if ((shot && d < GUARD.hears ** 2) || (d < GUARD.sees ** 2 && Math.abs(a.y - p.y) < 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y))) { wrong(g, a); arm(a); alarm(g, a.home, 'The lookouts saw that'); }
   }
 }
 
