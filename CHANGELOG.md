@@ -11,6 +11,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Miss a day of a cut you promised, and your deal is broken.
 - Test tour: new check "Trading at a sit-down".
 
+## 0.38.1
+
+- The game does less drawing work each frame: doors and windows that are far off or behind you are skipped, and closed shops' lights cost less.
+
 ## 0.38.0
 
 - People have needs like yours now: energy, meals and style.

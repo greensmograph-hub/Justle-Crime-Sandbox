@@ -184,8 +184,10 @@ export class RoomView {
   readonly mesh: THREE.Mesh; private key = '';
   constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; }
   update(city: City, list: Furn[], stored: (lot: number) => number, built: (lot: number) => number = () => 0, /** A piece drawn on its own that is over a still. */ over?: Furn, /** Dollars on the racks of a place. */ racked: (lot: number) => number = () => 0) {
-    // Each bundle tray stands for up to a crate's worth, filling one rack before the next.
-    const trays = (f: Furn) => { if (f.kind !== 'shelf') return 0; const n = list.filter(o => o.kind === 'shelf' && o.lot === f.lot).indexOf(f); return Math.max(0, Math.min(9, Math.ceil(racked(f.lot) / CASH.crate) - n * 9)); };
+    // Precompute shelf index per lot in one pass (O(N)) and count bundle trays (up to a crate's worth each).
+    const shelfCount = new Map<number, number>(), shelfIdx = new Map<Furn, number>();
+    for (const o of list) if (o.kind === 'shelf') { const n = shelfCount.get(o.lot) ?? 0; shelfIdx.set(o, n); shelfCount.set(o.lot, n + 1); }
+    const trays = (f: Furn) => { if (f.kind !== 'shelf') return 0; const n = shelfIdx.get(f) ?? 0; return Math.max(0, Math.min(9, Math.ceil(racked(f.lot) / CASH.crate) - n * 9)); };
     // A batch is redrawn in tenths, which is often enough to see a plant grow.
     const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'workbench' ? built(f.lot) : FURN[f.kind].stores ? Math.ceil(stored(f.lot) / 7) : f.done);
     const dry = (f: Furn) => f.kind === 'planter' && wetness(f) < CRAFT.thirsty;
@@ -218,7 +220,7 @@ export class CrateView {
   }
   update(list: Crate[]) {
     for (const i of this.kinds.values()) i.count = 0;
-    for (const c of list.slice(0, MOST)) { const i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
-    for (const i of this.kinds.values()) { i.visible = i.count > 0; i.instanceMatrix.needsUpdate = true; }
+    for (let k = 0, n = Math.min(list.length, MOST); k < n; k++) { const c = list[k], i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
+    for (const i of this.kinds.values()) { i.visible = i.count > 0; if (i.visible) i.instanceMatrix.needsUpdate = true; }
   }
 }
