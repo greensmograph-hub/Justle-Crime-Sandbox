@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. The Claude project is changing how production and sales show on the Empire card: stay out of `src/sim/places.ts` until that is on `justle-next`.
+Four jobs, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
 Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
 
