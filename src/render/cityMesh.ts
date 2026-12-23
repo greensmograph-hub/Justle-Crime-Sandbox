@@ -23,6 +23,7 @@ import { HAZE, lampMap } from './light';
 import { glowMaterial, uniforms, worldMaterial } from './psx';
 import { sky } from './sky';
 import { disc } from './models';
+import { brandOf } from '../world/brands';
 import { PALETTES, crown, dressDistrict, houseWalls } from './district';
 import { dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
@@ -345,7 +346,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
   m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
-  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: AWNING[l.id % AWNING.length] }, 0.95);
+  if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: brandOf(l)?.board ?? AWNING[l.id % AWNING.length] }, 0.95);
   const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
   storefront(l, {
     slab: (u0, y0, u1, y1, v0, v1, out, inn, edges) => {
@@ -410,8 +411,9 @@ function signs(city: City): THREE.Mesh {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   shops.forEach((l, i) => {
     const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH, f = lotFrame(l);
-    g.fillStyle = l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
-    g.fillStyle = '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
+    const own = brandOf(l), hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    g.fillStyle = own ? hex(own.board) : l.civic === 'police' ? '#16285c' : l.civic === 'clinic' ? '#9a1f1f' : ['#7d2f26', '#1f4d3b', '#23395d', '#8a5f17', '#45283c', '#26262a'][l.id % 6]; g.fillRect(cx, cy, CW, CH);
+    g.fillStyle = own ? hex(own.ink) : '#f2e6c9'; g.font = '700 21px "Arial Narrow", Arial, sans-serif'; g.fillText(l.name.toUpperCase() + (shopLevel(l) ? ' · 2ND FLOOR' : ''), cx + CW / 2, cy + CH / 2 + 1, CW - 12);
     const [u0, u1] = signSpan(l), n = pos.length / 3;
     for (const [u, y] of [[u0, 3.12], [u1, 3.12], [u1, 3.98], [u0, 3.98]]) { const [x, z] = f.at(u, -0.275); pos.push(x, y, z); }
     const s0 = cx / cv.width, s1 = (cx + CW) / cv.width, t0 = 1 - (cy + CH) / cv.height, t1 = 1 - cy / cv.height;
@@ -494,7 +496,7 @@ function glows(city: City, glass: Glass): THREE.InstancedMesh {
   lamps.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, CURB + 4.95, p.z)); m.setColorAt(i, C.setHex(0xffb860)); });
   shops.forEach((l, k) => {
     // One metre deep into the pavement for each of its three, brightest at the glass.
-    const i = lamps.length + k, f = lotFrame(l), [a, b] = shopSpan(l), w = b - a + 0.6, [x, z] = f.at((a + b) / 2, -1.45), hue = l.biz === 'bar' ? 0xff7a50 : l.biz === 'phones' || l.biz === 'video' ? 0x9ac0ff : 0xffdca0;
+    const i = lamps.length + k, f = lotFrame(l), [a, b] = shopSpan(l), w = b - a + 0.6, [x, z] = f.at((a + b) / 2, -1.45), hue = l.biz === 'bar' ? 0xff7a50 : l.biz === 'phones' || l.biz === 'video' ? 0x9ac0ff : l.biz === 'arcade' ? 0xb080ff : l.biz === 'tattoo' ? 0xff7090 : 0xffdca0;
     kind.setX(i, 1); spill.set(l.id, [i, hue]); m.setColorAt(i, C.setHex(hue)); m.setMatrixAt(i, M.set(f.rx * w, 0, -f.nx * 2.9, x, 0, 1, 0, CURB + 0.03, f.rz * w, 0, -f.nz * 2.9, z, 0, 0, 0, 1));
   });
   glass.onPaper = (lot, shut) => { const s = spill.get(lot); if (s) { m.setColorAt(s[0], C.setHex(shut ? 0 : s[1])); m.instanceColor!.needsUpdate = true; } };

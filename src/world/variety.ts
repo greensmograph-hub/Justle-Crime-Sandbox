@@ -94,12 +94,12 @@ export function enliven(rng: Rng, c: Ground): { props: Prop[]; life: Life } {
       if (!compact) { const p = put(rng.pick(['statue', 'fountainlet', 'gazebo'] as const), cx, cz, 2.2, 0); if (p) { spot('photo', cx, b.z0 + SIDEWALK + 3, Math.PI, 2); beast('pigeons', cx + 3.5, cz - 3, 9); } }
       else beast('pigeons', cx + rng.range(-8, 8), b.z0 + 5, plaza ? 14 : 8);
       for (let n = 0; n < 2; n++) { const p = inside('chess', 1.2); if (p) spot('chess', p.x, p.z, yawOf(p.face!), 2); }
-      const g = inside('grill', 1.8); if (g) { spot('cookout', g.x, g.z, yawOf(g.face!), 4); const q = put('picnic', g.x + 2.9, g.z, 1.2, 0); if (q) spot('bench', q.x, q.z - 0.62, 0, 2); }
+      const g = inside('grill', 1.8); if (g) { spot('cookout', g.x, g.z, yawOf(g.face!), 4); const q = put('picnic', g.x + 2.9, g.z, 1.2, 0); if (q) spot('bench', q.x, q.z - 0.66, Math.PI, 2); }
       if (kind === 'projects' || rng.chance(0.3)) { const h = inside('hoop', 3.2, 4); if (h) spot('hoop', h.x, h.z, yawOf(h.face!), 4); }
       const cart = kerb('foodcart', 1.3); if (cart) spot('cart', cart.x, cart.z, yawOf(cart.face!), 4);
       const [bx, bz] = [cx + rng.range(-9, 9), b.z1 - SIDEWALK - 2.2]; if (free(bx, bz, 1.5)) spot('busker', bx, bz, Math.PI, 5);
       spot('stretch', b.x0 + 9, cz + rng.range(-5, 5), 0, 4); spot('dogs', cx, cz, 0, 3); spot('jog', cx, cz, 0, 3); beast('sparrows', b.x1 - 8, b.z1 - 8, 6); if (rng.chance(0.5)) beast('crows', b.x0 + 7, b.z1 - 9, 3);
-      for (const p of here) if (p.kind === 'bench') spot('bench', p.x, p.z, p.z < cz ? 0 : Math.PI, 2);
+      for (const p of here) if (p.kind === 'bench') spot('bench', p.x, p.z, 0, 2);
       if (mark && (mark.kind === 'capitol' || mark.kind === 'clocktower' || mark.kind === 'museum') && rng.chance(mark.kind === 'capitol' ? 1 : 0.4)) spot('protest', cx - 9, b.z0 + 4.5, Math.PI, 7);
       if (mark) spot('photo', cx + rng.range(-5, 5), b.z0 + SIDEWALK + 1.2, Math.PI, 3);
       if (plaza) { for (const u of [b.x0 + 6, b.x1 - 6]) for (const v of [b.z0 + 6, b.z1 - 6]) put('planter', u, v, 0.9); spot('preach', cx + 11, b.z0 + 4, 0); }

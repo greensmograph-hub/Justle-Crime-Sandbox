@@ -54,7 +54,9 @@ const posts = new WeakMap<object, Lot[][]>();
 export function streetPosts(sim: Sim, district: number): Lot[] {
   const { city } = sim; let all = posts.get(city);
   if (!all) posts.set(city, all = city.districts.map(d => {
-    const rng = new Rng(city.seed ^ Math.imul(d.id + 3, 0x2f6e2b1)), mid = { x: d.x, z: d.z }, shops = city.lots.filter(l => l.biz && !l.slant && !l.mark && l.biz !== 'home' && l.biz !== 'bank' && city.corners[l.corner].district === d.id), out: Lot[] = [];
+    const rng = new Rng(city.seed ^ Math.imul(d.id + 3, 0x2f6e2b1)), mid = { x: d.x, z: d.z }, fit = city.lots.filter(l => l.biz && !l.slant && !l.mark && l.biz !== 'home' && l.biz !== 'bank'), own = fit.filter(l => city.corners[l.corner].district === d.id),
+      // A district that is mostly water or grass has none, so they stand at the nearest ones over the road.
+      shops = own.length ? own : [...fit].sort((a, b) => Math.hypot(a.x0 - mid.x, a.z0 - mid.z) - Math.hypot(b.x0 - mid.x, b.z0 - mid.z)).slice(0, 5), out: Lot[] = [];
     // Spread out: each next one is far from those before it, with a little chance in it.
     const gap = (l: Lot) => Math.min(...(out.length ? out : [{ x0: mid.x, z0: mid.z } as Lot]).map(o => Math.hypot(o.x0 - l.x0, o.z0 - l.z0)));
     while (out.length < 5 && out.length < shops.length) { const free = shops.filter(l => !out.includes(l)), near = !out.length; out.push(free.map(l => [l, (near ? -gap(l) : Math.min(gap(l), 90)) + rng.next() * 25] as const).sort((a, b) => b[1] - a[1])[0][0]); }

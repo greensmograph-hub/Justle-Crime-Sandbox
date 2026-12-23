@@ -212,7 +212,7 @@ export class Crowd {
         const o = lotPoint(l, -1.1), y = outwardYaw(l), a = this.make('guard', o.x + Math.cos(y) * (2.4 - i * 4.8), o.z - Math.sin(y) * (2.4 - i * 4.8), w, b.lot); a.yaw = y; a.hp = Math.round(90 * sim.bend('fight', w) * (memberOf(sim, w).health / 100)); enter(a);
       });
     }
-    const civs = this.list.filter(a => a.kind === 'civ').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
+    const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
     for (let i = civs, most = Math.round(28 * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }

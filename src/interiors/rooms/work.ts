@@ -1,6 +1,7 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
 import { BAY_H, WALL, type BizKind } from '../../world/city';
+import { arcade } from './props';
 import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind, TRAY } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
@@ -313,6 +314,12 @@ const STOCK: Partial<Record<BizKind, Decorator>> = {
   garage: k => { for (let i = 0; i < 4; i++) { const t = k.against(0.66, 0.66, 1.2, 0.3); if (!t) break; const n = k.rng.int(2, 6); for (let j = 0; j < n; j++) M.tyre(t.art, 0.33 + k.rng.range(-0.02, 0.02), j * 0.19, 0.33); t.solid(0.03, 0, 0.03, 0.63, n * 0.19, 0.63); }; const s = k.against(0.9, 0.5, 1.2, room(k)); if (s) { M.drawers(s.art, 0.9, 1.15, 0.46, k.paint('steel', 0xc03028), 1, 6, 0xc4c8cc); s.solid(0, 0, 0, 0.9, 1.15, 0.48); } drums(k, 2, 0x505860); bench(k, 1.6); },
   phones: k => { wares(k, 0xc0d0e8, 1.8); stack(k, 3, 0.4, 0.22, 5, k.flat(0xe8ecf0)); bench(k, 1.6); },
   video: k => { wares(k, 0xffffff, 2); wares(k, 0xc8c8e0, 1.6); const s = k.against(1.2, 0.6, 1.4, room(k)); if (s) { s.box(0, 0, 0, 1.2, 0.8, 0.55, k.flat(0x5a5e64)); tv(k, s, 0.8); } },
+  gas: k => { drums(k, 3, 0x3a5a8a); stack(k, 3, 0.45, 0.3, 4, k.paint('carton', 0xc8d8e8)); wares(k); },
+  liquor: k => { stack(k, 5, 0.42, 0.32, 5, k.paint('carton', 0xd8b080)); drums(k, 2, 0xa8744a); wares(k, 0xc8a070); },
+  gym: k => { stack(k, 3, 0.5, 0.18, 5, k.paint('cloth', 0xf0f0f0)); drums(k, 1, 0x80c0e0); wares(k, 0xd0d8e0, 1.2); },
+  tattoo: k => { wares(k, 0xd8c0d0, 1.4); stack(k, 2, 0.35, 0.2, 5, k.flat(0xe8ecf0)); },
+  records: k => { wares(k, 0xffe0c0, 2); stack(k, 4, 0.4, 0.34, 4, k.paint('carton', 0xb08858)); },
+  arcade: k => { for (let i = 0; i < 3; i++) { const s = k.against(0.78, 0.8, 1.9, room(k)); if (s) arcade(k, s); } bench(k, 1.6); stack(k, 2, 0.45, 0.3, 4, k.paint('carton', 0xc0a0d8)); },
   barber: k => { wares(k, 0xd8e8f0, 1.2); stack(k, 2, 0.45, 0.2, 4, k.paint('cloth', 0xf0f0f0)); },
 };
 /** A heavy safe with a proud door, a dial and a three-spoked handle. */

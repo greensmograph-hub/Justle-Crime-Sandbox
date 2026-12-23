@@ -80,7 +80,7 @@ function mugging(g: Game, a: Actor) {
   const s = live(g), m = mark(g, a), weapon = g.weapon, alone = !g.crowd.list.some(b => b !== a && b.mode !== 'down' && Math.abs(b.y - a.y) < 2 && dist2(a.x, a.z, b.x, b.z) < 144 && g.walls.clear(a.x, a.z, b.x, b.z, a.y)), does = standOff(nerveOf(g.sim, m, a.look, weapon, alone), weapon, a.kind === 'goon');
   a.visit = null; a.greet = 0; g.hooks.strike(); if (a.kind !== 'goon') g.commit(3, a);
   // Everybody else on the pavement gets out of the way.
-  for (const b of g.crowd.list) if (b !== a && b.kind === 'civ' && b.mode === 'walk' && dist2(a.x, a.z, b.x, b.z) < (weapon === 2 ? 200 : 60) && g.walls.clear(a.x, a.z, b.x, b.z, a.y)) { b.mode = 'flee'; b.hold = 6; }
+  for (const b of g.crowd.list) if (b !== a && b.kind === 'civ' && (b.mode === 'walk' || (b.kept === 'life' && b.mode === 'stand')) && dist2(a.x, a.z, b.x, b.z) < (weapon === 2 ? 200 : 60) && g.walls.clear(a.x, a.z, b.x, b.z, a.y)) { b.mode = 'flee'; b.hold = 6; }
   if (does === 'yield') {
     // Pockets that were already gone through stay as they were left.
     const things = purse(g, a), left = things.length ? [...things, ...rollWorn(g.sim, m)] : [];
