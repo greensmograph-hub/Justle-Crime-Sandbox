@@ -3,7 +3,7 @@ import { harmRows } from './damage';
 import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, fedOn, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, takeAway, takeout, TAKEOUT, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
 import type { Screen } from './features';
 import type { Action, Row } from './panel';
@@ -40,6 +40,14 @@ function you(g: Game): Row[] {
   ];
 }
 
+/** Whether the counter is being asked for a bag. It stays as picked from one shop to the next. */
+let toGo = false;
+/** The meals carried out, for the Bag page. */
+export function takeoutRows(g: Game): Row[] {
+  const { sim } = g, bag = takeout(sim);
+  return bag.length ? [{ h: 'Food to go', tone: 'you', n: `${bag.length} / ${TAKEOUT}` }, ...bag.map((t, i): Action => { const d = dish(t.dish); return { label: `Eat: ${t.name}`, note: `${d.boost}: ${d.does}, ${d.hours}h`, run: () => eatTakeout(sim, i) }; })] : [];
+}
+
 /** Fatigue, style, and how hard arrests hit. */
 export const needsScreen: Screen = {
   tab: { name: 'You', tone: 'you', rows: you },
@@ -50,7 +58,10 @@ export const needsScreen: Screen = {
       rows.push({ h: 'Take a break', tone: 'you', n: `Energy ${Math.round(s.energy)}` }, { label: 'Cup of coffee', note: `${money(COFFEE)} · energy +${Math.round(ENERGY.coffee * ENERGY.wear ** s.cups)}`, off: cash < COFFEE, run: () => coffee(sim, b) });
     }
     const menu = DISH_KEYS.filter(id => (dish(id).at as string[]).includes(k));
-    if (menu.length) rows.push({ h: 'Eat something', tone: 'you', n: fedOn(sim) ? dish(fedOn(sim)!.id).boost : 'One boost at a time' }, ...menu.map((id): Action => { const d = dish(id); return { label: `${called(sim.lot(b), id, d.name)} · ${money(d.cost)}`, note: `${d.boost}: ${d.does}, ${d.hours}h · health +${d.health}, energy +${Math.round(d.energy * ENERGY.wear ** s.cups)}`, off: cash < d.cost, run: () => meal(sim, b, id) }; }));
+    const full = takeout(sim).length >= TAKEOUT;
+    if (menu.length) rows.push({ h: 'Eat something', tone: 'you', n: toGo ? `Carrying ${takeout(sim).length} / ${TAKEOUT}` : fedOn(sim) ? dish(fedOn(sim)!.id).boost : 'One boost at a time' },
+      { seg: [{ label: 'Eat here', on: !toGo, run: () => { toGo = false; } }, { label: 'To go', on: toGo, run: () => { toGo = true; } }] },
+      ...menu.map((id): Action => { const d = dish(id), sold = called(sim.lot(b), id, d.name); return { label: `${sold} · ${money(d.cost)}`, note: `${d.boost}: ${d.does}, ${d.hours}h · health +${d.health}, energy +${Math.round(d.energy * ENERGY.wear ** s.cups)}`, off: cash < d.cost || (toGo && full), run: () => (toGo ? takeAway(sim, b, id, sold) : meal(sim, b, id)) }; }));
     if (k === 'laundry') rows.push({ h: 'Your clothes', tone: 'you', n: `${Math.round(s.clean * 100)}% clean` }, { label: 'Wash what you have on', note: money(WASH), off: cash < WASH || s.clean > 0.97, run: () => wash(sim, b) });
     if (k === 'barber') rows.push({ h: 'Take a seat', tone: 'you' }, { label: 'Haircut', note: `${money(HAIRCUT)} · style +${HAIRCUT_STYLE} for a few days`, off: cash < HAIRCUT, run: () => haircut(sim, b) });
     const wares = PIECE_KEYS.filter(id => (piece(id).at as string[]).includes(k));
