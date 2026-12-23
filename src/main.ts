@@ -20,6 +20,7 @@ import { Game, type Input } from './game/game';
 import { Ambience } from './game/ambience';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
+import { AdvertView } from './render/adverts';
 import { buildCity, cullCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
@@ -80,7 +81,7 @@ class Session {
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
   private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private banks = new BankView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
-  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows; private fumes: FumesView;
+  private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     nameGangs(sim.city.gangs);
@@ -97,7 +98,7 @@ class Session {
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
-    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
@@ -108,7 +109,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.tracers.group, this.fumes.mesh, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.tracers.group, this.fumes.mesh, camera);
   }
   show(f: () => void) { release(); f(); }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
@@ -150,7 +151,7 @@ class Session {
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    cullCity(this.city, eye, far); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);

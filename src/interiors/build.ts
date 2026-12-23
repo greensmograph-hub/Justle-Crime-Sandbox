@@ -1,9 +1,10 @@
 import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
+import { holding, type Holds } from '../render/models';
 import { WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
-import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
+import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Skin } from './kit';
 import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
@@ -20,14 +21,22 @@ const TALL_LOOK: Record<string, string> = { loft: 'skyloft', open: 'openplan' };
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
-export interface Built { geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
+/** A piece of furniture or a rack that can be searched. `id` is its own among all those of its building. */
+export interface Cache { kind: Holds; x: number; y: number; z: number; place: number; room: RoomKind; id: number }
+export interface Built { caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
+/** Rooms whose fittings are a shop's own, a bank's or nobody's to go through. */
+const NOT_SEARCHED: RoomKind[] = ['shop', 'vault', 'stairs', 'hut'];
+/** Rooms where what stands on shelves is goods rather than somebody's belongings. */
+const GOODS_ROOMS: RoomKind[] = ['stock', 'warehouse', 'lockup', 'boiler', 'electrical', 'laundry', 'passage', 'staff', 'loft'];
+/** Fronts nearer than this are one piece of furniture. */
+const SAME = 1.3;
 /** Triangles a floor may use before its rooms start drawing things more simply. */
 const FULL = 5200, /** The one floor of City Hall is big, and worth looking at. */ GRAND = 9000, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [];
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], caches: Cache[] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
@@ -98,7 +107,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       for (const o of level.openings) if (o.type === 'back' && o.u > r.u0 && o.u < r.u1 && r.v1 >= k.back - 0.01) { const u = o.u - r.u0, c = W / 2; kit.claim(u - 0.6, 0, u + 0.6, D); kit.claim(Math.min(u, c) - 0.5, 0, Math.max(u, c) + 0.5, 1); m.quad(P(o.u - o.w / 2, y + 0.02, r.v1 + HALF), R(o.w), N(WALL - HALF), 0.6, 0.2, { tex: 'panel', color: 0x8a867c, glow: glow * 0.9 }); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
@@ -111,7 +120,15 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
-  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles };
+  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles, caches };
+
+  function keepCaches(r: Room, found: ReturnType<typeof holding>) {
+    for (const h of found) {
+      const kind: Holds = h.kind === 'rack' && !GOODS_ROOMS.includes(r.kind) ? 'cupboard' : h.kind, [ox, oz] = f.at(0, 0), u = (h.x - ox) * f.rx + (h.z - oz) * f.rz, v = (h.x - ox) * f.nx + (h.z - oz) * f.nz;
+      if (!within(l, u, v, WALL) || caches.some(c => c.kind === kind && Math.hypot(c.x - h.x, c.z - h.z) < SAME)) continue;
+      caches.push({ kind, x: h.x, y: h.y, z: h.z, place: r.place, room: r.kind, id: (level.n + 1) * 1000 + caches.length });
+    }
+  }
 
   /** The counter and shelves of a business that is up a floor. Those on the street are drawn with the street. */
   function fittings(r: Room) {
