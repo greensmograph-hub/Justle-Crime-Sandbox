@@ -51,7 +51,7 @@ export const hitPower = (sim: Sim) => (has(sim, 'burger') ? 1.35 : 1), toughness
 export type Fatigue = 0 | 1 | 2;
 export const fatigueOf = (energy: number): Fatigue => (energy <= ENERGY.spent ? 2 : energy <= ENERGY.tired ? 1 : 0);
 /** How steady the hands are: 1 when rested, 0.6 when there is nothing left. Mini games multiply what has to be hit by this. */
-const steady = (energy: number) => 0.6 + 0.4 * clamp(energy / ENERGY.tired, 0, 1);
+export const steady = (energy: number) => 0.6 + 0.4 * clamp(energy / ENERGY.tired, 0, 1);
 
 // ---------- style ----------
 export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it. */ at: ('streetwear' | 'jewelry' | 'pawn')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item; /** Jewelry is a thing you can hold: this is what it is in your pocket or on a rack. */ item?: Item }
@@ -85,7 +85,7 @@ export const RANKS: Rank[] = [
 ];
 export const rankOf = (style: number): Rank => RANKS.reduce((a, r) => (style >= r.from ? r : a));
 export const HAIRCUT_STYLE = 6, HAIRCUT_DAYS = 6, /** Dirt lost from clothes a day, and never below this. */ GRIME = 0.05, FILTHY = 0.3;
-export function styleOf(s: Self, day: number, car = 0): number {
+export function styleOf(s: Pick<Self, 'worn' | 'clean' | 'cut'>, day: number, car = 0): number {
   let n = s.cut > day ? HAIRCUT_STYLE : 0;
   for (const slot of SLOTS) { const id = s.worn[slot]; if (id) n += piece(id).style * (slot === 'top' || slot === 'shoes' ? s.clean : 1); }
   return Math.round(clamp(n + car, 0, 100));

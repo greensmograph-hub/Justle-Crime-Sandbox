@@ -21,7 +21,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## Next for the gang agent
 
-Three jobs left of four, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
+Two jobs left of four, each its own small version, in this order. Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
 
 Delivery drivers are fixed in 0.35.1: while `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave them out, and `src/game/drivers.ts` walks them between the van and each stop. Keep that when you add shifts, and do not draw somebody on a round at their post.
 
@@ -31,13 +31,9 @@ Lines marked **(suggested)** are the Claude project's ideas, not the owner's wor
 
 See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`. Constraints that still apply to the jobs below: store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.
 
-### 2. Needs for everybody
+### 2. Needs for everybody (done in 0.38.0)
 
-**The owner asked for** people to have needs "just like the player has". Use the player's, in `src/sim/needs.ts` and `src/game/needs.ts`: energy, which runs down while awake and comes back with sleep, coffee and food; meals and their boosts; and style, clean clothes and haircuts where they make sense for somebody else. The player has no hunger meter, so don't invent one without asking.
-
-Proposed with the crew schedules: a worker left around the clock still works, but slows down, makes more mistakes and may ask for more pay.
-
-The constraints under job 1 apply here too **(suggested)**.
+See "Needs for everybody" in the README. There is no hunger meter, because the player has none. The constraints under job 1 were kept.
 
 ### 3. A longshoremen's hall
 

@@ -23,6 +23,7 @@ import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
 import { risksScreen } from './risks';
+import { wellbeingScreen } from './wellbeing';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
@@ -48,7 +49,7 @@ export interface Screen {
 }
 export const SCREENS: Screen[] = [needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
   missionsScreen,
-  crewScreen,
+  wellbeingScreen, crewScreen,
   frontsScreen,
   rivalsScreen,
   clubsScreen,
