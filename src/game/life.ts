@@ -1,5 +1,6 @@
 import type { Clip } from '../render/peopleMotion';
 import type { Body } from '../render/people';
+import type { RackName } from '../render/wardrobe';
 import { hashSeed, Rng, dist2, wrapAngle } from '../core/rng';
 import { ENERGY, me } from '../sim/needs';
 import { SIDEWALK, blockAt, groundHeight, onLot } from '../world/city';
@@ -18,7 +19,7 @@ import { unseen } from './schedule';
  */
 export type Item = 'guitar' | 'case' | 'broom' | 'shovel' | 'rod' | 'camera' | 'carton' | 'placard' | 'paper' | 'spray' | 'horn' | 'bucket' | 'cards' | 'mat' | 'can' | 'tablet';
 /** Somebody's place in it. u runs along the front of the thing they are at and v out of it, in metres. They face `to`, or straight out. */
-interface Role { u: number; v: number; to?: [number, number]; seat?: number; clip?: Clip; work?: boolean; aim?: boolean; phone?: boolean; raise?: number; items?: Item[]; title: string; wears?: Body['wears'] }
+interface Role { u: number; v: number; to?: [number, number]; seat?: number; clip?: Clip; work?: boolean; aim?: boolean; phone?: boolean; raise?: number; items?: Item[]; title: string; /** What they put on for it. Everybody picks their own from these. */ dress?: readonly RackName[]; wears?: Body['wears'] }
 interface Hand { a: Actor; role: Role; /** Where they are going next, and how long until they think again. */ to: { x: number; z: number } | null; t: number; carry: boolean; corner: number }
 interface Scene { spot: Doings; id: number; hands: Hand[]; t: number; /** The ball in a game of hoops, who has it, and the throw it is on. */ ball: { x: number; y: number; z: number; by: number; fly: number; from: Point | null } | null }
 interface Live { scenes: Scene[]; look: number; first: boolean; /** Places where something went wrong. They stay empty until the player has gone. */ spoiled: Set<number>; ate: number }
@@ -27,7 +28,6 @@ const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { sce
 /** Most people out at these places at once, and how near the player has to be for them to turn up and to stay. */
 export const LIFE = { most: 16, near: 60, far: 78 };
 
-const APRON: Body['wears'] = { top: 'apron', under: 0xe4e0d6, hat: 'cap', hatColor: 0xf0ece0 }, HIVIS: Body['wears'] = { top: 'vest', topColor: 0xe87a24, under: 0x54555c, bottom: 'jeans', hat: 'cap', hatColor: 0xf0c020, shoes: 0x5a3a24 }, SPORT: Body['wears'] = { top: 'tank', bottom: 'shorts', hat: 'none', shoes: 0xe2ded6 }, ROUGH: Body['wears'] = { top: 'hoodie', topColor: 0x4a4640, hat: 'beanie', hatColor: 0x3a3c40, bottom: 'baggy' };
 /** Hours each thing goes on, from and until. Past midnight counts on from 24. */
 const HOURS: Record<Doing, [number, number]> = { cart: [9, 22], news: [6, 19], busker: [10, 23], bench: [7, 22], chess: [9, 20], hoop: [9, 22], cookout: [11, 21], cafe: [7, 23], bus: [5, 25], smoke: [9, 27], camp: [17, 32], stretch: [6, 11], sweep: [7, 18], carwash: [9, 19], photo: [9, 21], payphone: [8, 26], hustle: [10, 21], preach: [9, 19], fish: [5, 20], haul: [6, 21], dig: [7, 18], garden: [7, 19], mural: [11, 28], pump: [6, 26], dogs: [6, 23], jog: [5, 22], browse: [9, 21], protest: [9, 18] };
 export const going = (k: Doing, hour: number) => { const [a, b] = HOURS[k]; return (hour >= a && hour < b) || hour + 24 < b; };
@@ -40,34 +40,34 @@ const pair = (r: Rng, of: Role): Role => ({ ...of, clip: r.pick(['talk', 'argue'
 function cast(kind: Doing, n: number, r: Rng): Role[] {
   const P = Math.PI, talk = () => r.pick(['talk', 'wait', 'idle', 'talk'] as const);
   switch (kind) {
-    case 'cart': return [{ u: -0.2, v: -0.72, work: true, title: 'the vendor', wears: APRON }, ...Array.from({ length: Math.max(1, n - 1 - r.int(0, 1)) }, (_, i): Role => ({ u: -0.3 + i * 0.75, v: 1.05 + i * 0.42, to: [-0.3 + (i - 1) * 0.75, 0.5 + i * 0.3], clip: i ? 'wait' : 'talk', title: 'the customer' }))];
-    case 'news': return [{ u: 0.1, v: -0.14, title: 'the newspaper seller', wears: { hat: 'cap' } }, { u: -0.55, v: 1.0, to: [-0.55, 0], items: ['paper'], work: true, title: 'the reader' }];
-    case 'busker': return [{ u: 0, v: 0, work: true, items: ['guitar', 'case'], title: 'the guitarist' }, ...round(n - 1, 2.9, P * 0.22, P * 0.56, { title: 'the listener', clip: 'idle' }).map((q, i) => (i === 1 ? { ...q, clip: 'dance' as const } : q))];
+    case 'cart': return [{ u: -0.2, v: -0.72, work: true, title: 'the vendor', dress: ['vendor'] }, ...Array.from({ length: Math.max(1, n - 1 - r.int(0, 1)) }, (_, i): Role => ({ u: -0.3 + i * 0.75, v: 1.05 + i * 0.42, to: [-0.3 + (i - 1) * 0.75, 0.5 + i * 0.3], clip: i ? 'wait' : 'talk', title: 'the customer' }))];
+    case 'news': return [{ u: 0.1, v: -0.14, title: 'the newspaper seller', dress: ['oldworld', 'bluecollar'] }, { u: -0.55, v: 1.0, to: [-0.55, 0], items: ['paper'], work: true, title: 'the reader' }];
+    case 'busker': return [{ u: 0, v: 0, work: true, items: ['guitar', 'case'], title: 'the guitarist', dress: ['artist', 'punk', 'drifter'] }, ...round(n - 1, 2.9, P * 0.22, P * 0.56, { title: 'the listener', clip: 'idle' }).map((q, i) => (i === 1 ? { ...q, clip: 'dance' as const } : q))];
     case 'bench': return r.chance(0.45) ? [{ u: 0.4, v: -0.06, seat: 0.45, items: ['paper'], work: false, title: 'the reader' }] : [{ u: -0.42, v: -0.06, seat: 0.45, clip: 'talk', title: 'the friend' }, { u: 0.42, v: -0.06, seat: 0.45, clip: 'talk', title: 'the friend' }].slice(0, n) as Role[];
-    case 'chess': return [{ u: 0, v: -0.8, to: [0, 0], seat: 0.44, title: 'the chess player' }, { u: 0, v: 0.8, to: [0, 0], seat: 0.44, title: 'the chess player' }, ...(r.chance(0.5) ? [{ u: 1.15, v: 0.2, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the onlooker' }] : [])];
-    case 'hoop': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 2 ? 1 : -1) * 0.8, v: -0.2 + i * 0.6, to: [0, -1.4], title: 'the player', wears: { ...SPORT, topColor: i % 2 ? 0xc83a30 : 0x2f5aa8, bottomColor: i % 2 ? 0x8a2420 : 0x1f3a70 } }));
-    case 'cookout': return [{ u: 0, v: -0.72, work: true, title: 'the cook', wears: { top: 'apron', under: 0x8a2a26 } }, ...round(Math.max(1, n - 1), 1.75, P * 0.1, P * 0.7, { title: 'the neighbor' }).map(q => ({ ...q, clip: talk() }))];
+    case 'chess': return [{ u: 0, v: -0.8, to: [0, 0], seat: 0.44, title: 'the chess player', dress: ['oldworld', 'casual', 'drifter'] }, { u: 0, v: 0.8, to: [0, 0], seat: 0.44, title: 'the chess player', dress: ['oldworld', 'casual', 'drifter'] }, ...(r.chance(0.5) ? [{ u: 1.15, v: 0.2, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the onlooker' }] : [])];
+    case 'hoop': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 2 ? 1 : -1) * 0.8, v: -0.2 + i * 0.6, to: [0, -1.4], title: 'the player', dress: ['hooper'], wears: { topColor: i % 2 ? 0xc83a30 : 0x2f5aa8, bottomColor: i % 2 ? 0x8a2420 : 0x1f3a70 } }));
+    case 'cookout': return [{ u: 0, v: -0.72, work: true, title: 'the cook', dress: ['griller'] }, ...round(Math.max(1, n - 1), 1.75, P * 0.1, P * 0.7, { title: 'the neighbor' }).map(q => ({ ...q, clip: talk() }))];
     case 'cafe': return [{ u: -0.86, v: 0.2, to: [0, 0], seat: 0.46, clip: 'talk', title: 'the diner' }, { u: 0.86, v: -0.2, to: [0, 0], seat: 0.46, clip: 'talk', title: 'the diner' }].slice(0, r.chance(0.3) ? 1 : n) as Role[];
     case 'bus': return Array.from({ length: r.int(2, n) }, (_, i): Role => (i === 0 ? { u: -0.9, v: -0.12, seat: 0.48, clip: 'wait', title: 'the commuter' } : { u: -1.3 + i * 0.95, v: 0.95 + (i % 2) * 0.25, clip: 'wait', phone: i === 2, title: 'the commuter' }));
     case 'smoke': return round(n, 0.62, r.next() * 6, P * 2 * (n - 1) / n, { title: 'the regular' }).map(q => ({ ...q, clip: talk() }));
-    case 'camp': return round(r.int(2, n), 0.98, r.next() * 6, P * 1.5, { title: 'the camper', work: true, wears: ROUGH });
-    case 'stretch': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 3) * 1.5 - 1.5, v: Math.floor(i / 3) * 1.8, items: ['mat'], raise: 1, title: 'the yoga class', wears: { ...SPORT, bottom: 'leggings' } }));
-    case 'sweep': return [{ u: 0, v: 0, work: true, items: ['broom'], title: 'the neighbor' }];
-    case 'carwash': return [{ u: 0, v: 0, work: true, items: ['bucket'], title: 'the neighbor', wears: { top: 'tee', bottom: 'shorts' } }];
-    case 'photo': return [{ u: 0, v: 2.3, to: [0, 0], aim: true, items: ['camera'], title: 'the tourist', wears: { hat: 'cap' } }, ...Array.from({ length: n - 1 }, (_, i): Role => ({ u: (i - (n - 2) / 2) * 0.7, v: 0, to: [0, 2.3], raise: i ? 0.7 : 0, clip: 'idle', title: 'the tourist' }))];
+    case 'camp': return round(r.int(2, n), 0.98, r.next() * 6, P * 1.5, { title: 'the camper', work: true, dress: ['drifter'] });
+    case 'stretch': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 3) * 1.5 - 1.5, v: Math.floor(i / 3) * 1.8, items: ['mat'], raise: 1, title: 'the yoga class', dress: ['yoga'] }));
+    case 'sweep': return [{ u: 0, v: 0, work: true, items: ['broom'], title: 'the neighbor', dress: ['home', 'casual', 'oldworld'] }];
+    case 'carwash': return [{ u: 0, v: 0, work: true, items: ['bucket'], title: 'the neighbor', dress: ['home'] }];
+    case 'photo': return [{ u: 0, v: 2.3, to: [0, 0], aim: true, items: ['camera'], title: 'the tourist', dress: ['tourist'] }, ...Array.from({ length: n - 1 }, (_, i): Role => ({ u: (i - (n - 2) / 2) * 0.7, v: 0, to: [0, 2.3], raise: i ? 0.7 : 0, clip: 'idle', title: 'the tourist', dress: ['tourist'] }))];
     case 'payphone': return [{ u: 0, v: 0, phone: true, title: 'the caller' }];
-    case 'hustle': return [{ u: 0, v: 0, work: true, items: ['cards'], title: 'the card dealer', wears: { hat: 'cap', shades: 1 } }, ...round(n - 1, 1.35, P * 0.25, P * 0.5, { title: 'the onlooker' }).map(q => ({ ...q, clip: talk() }))];
-    case 'preach': return [{ u: 0, v: 0, aim: true, items: ['horn'], clip: 'argue', title: 'the street preacher', wears: { top: 'suit', bottom: 'slacks' } }, ...(r.chance(0.6) ? [{ u: 0.5, v: 2.4, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the listener' }] : [])];
-    case 'fish': return [{ u: 0, v: 0, work: true, items: ['rod', 'bucket'], title: 'the angler', wears: { top: 'vest', topColor: 0x5a6a48, hat: 'cap' } }];
-    case 'haul': return Array.from({ length: n }, (_, i): Role => ({ u: i * 1.4, v: i * 1.2, title: 'the loader', wears: HIVIS }));
-    case 'dig': return [{ u: 3.2, v: 5.4, to: [1.5, 4.4], clip: 'argue', phone: true, title: 'the foreman', wears: { ...HIVIS, hatColor: 0xf4f4f0 } }, { u: 1.6, v: 4.2, to: [1.6, 3], work: true, items: ['shovel'], title: 'the builder', wears: HIVIS }, { u: -1.8, v: 4.6, to: [-1.8, 3], work: true, items: ['shovel'], title: 'the builder', wears: HIVIS }, { u: -4, v: 5.2, to: [0, 5.2], items: ['tablet'], work: true, title: 'the builder', wears: HIVIS }].slice(0, n) as Role[];
-    case 'garden': return [{ u: 0, v: 0, work: true, items: ['can'], title: 'the gardener', wears: { hat: 'cap', hatColor: 0xc8b070, top: 'shirt' } }];
-    case 'mural': return [{ u: 0, v: 0, aim: true, items: ['spray', 'bucket'], title: 'the painter', wears: { ...ROUGH, topColor: 0x3a2a4a } }];
+    case 'hustle': return [{ u: 0, v: 0, work: true, items: ['cards'], title: 'the card dealer', dress: ['sharp'] }, ...round(n - 1, 1.35, P * 0.25, P * 0.5, { title: 'the onlooker' }).map(q => ({ ...q, clip: talk() }))];
+    case 'preach': return [{ u: 0, v: 0, aim: true, items: ['horn'], clip: 'argue', title: 'the street preacher', dress: ['preacher'] }, ...(r.chance(0.6) ? [{ u: 0.5, v: 2.4, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the listener' }] : [])];
+    case 'fish': return [{ u: 0, v: 0, work: true, items: ['rod', 'bucket'], title: 'the angler', dress: ['angler'] }];
+    case 'haul': return Array.from({ length: n }, (_, i): Role => ({ u: i * 1.4, v: i * 1.2, title: 'the loader', dress: ['dock', 'hivis', 'bluecollar'] }));
+    case 'dig': return ([{ u: 3.2, v: 5.4, to: [1.5, 4.4], clip: 'argue', phone: true, title: 'the foreman', dress: ['hivis'], wears: { hatColor: 0xf4f4f0 } }, { u: 1.6, v: 4.2, to: [1.6, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -1.8, v: 4.6, to: [-1.8, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -4, v: 5.2, to: [0, 5.2], items: ['tablet'], work: true, title: 'the builder', dress: ['hivis'] }] as Role[]).slice(0, n);
+    case 'garden': return [{ u: 0, v: 0, work: true, items: ['can'], title: 'the gardener', dress: ['gardener'] }];
+    case 'mural': return [{ u: 0, v: 0, aim: true, items: ['spray', 'bucket'], title: 'the painter', dress: ['muralist'] }];
     case 'pump': return [{ u: 0, v: 0, work: true, title: 'the driver' }, ...(n > 1 && r.chance(0.5) ? [{ u: 1.1, v: 0.7, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the passenger' }] : [])];
     case 'dogs': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the dog walker' }));
-    case 'jog': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the jogger', wears: { ...SPORT, topColor: r.pick([0xe85a30, 0x30b0a0, 0xe0d040, 0xd04a8a]) } }));
+    case 'jog': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the jogger', dress: ['jogger'] }));
     case 'browse': return Array.from({ length: n }, (_, i) => pair(r, { u: i * 0.75, v: 0, title: 'the shopper' }));
-    case 'protest': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 4) * 0.95 - 1.4, v: Math.floor(i / 4) * -1.1, items: [i ? 'placard' : 'horn'], aim: !i, raise: i ? 0.85 : 0, clip: 'argue', title: i ? 'the protester' : 'the organizer' }));
+    case 'protest': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 4) * 0.95 - 1.4, v: Math.floor(i / 4) * -1.1, items: [i ? 'placard' : 'horn'], aim: !i, raise: i ? 0.85 : 0, clip: 'argue', title: i ? 'the protester' : 'the organizer', dress: ['marcher', 'marcher', 'punk', 'casual'] }));
   }
 }
 const SAYS: Partial<Record<Doing, string[]>> = {
@@ -93,7 +93,7 @@ function open(g: Game, id: number, spot: Doings, room: number): Scene | null {
     if (way.length) { corner = r.int(0, 3); const a = way[corner], b = way[(corner + 1) % 4], t = r.range(0.2, 0.8); q = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; corner = (corner + 1) % 4; }
     // Never inside a wall or a building. Those at a table or behind a counter are where they should be.
     const c = { ...q }; if (g.city.lots.some(l => onLot(l, q.x, q.z)) || (!role.seat && i > 0 && g.walls.resolve(c, 0.28, groundHeight(g.city, q.x, q.z)) && Math.hypot(c.x - q.x, c.z - q.z) > 0.3)) { if (i) continue; return null; }
-    const a = g.crowd.make('civ', q.x, q.z, null); a.look = r.int(1, 999999); a.kept = 'life'; a.title = role.title; a.wears = role.wears; a.seat = role.seat ?? 0; a.working = role.work; a.pose = { clip: role.clip, aim: role.aim, phone: role.phone, raise: role.raise };
+    const a = g.crowd.make('civ', q.x, q.z, null); a.look = r.int(1, 999999); a.kept = 'life'; a.title = role.title; a.wears = role.wears; if (role.dress) a.at = { ...a.at, dress: role.dress }; a.seat = role.seat ?? 0; a.working = role.work; a.pose = { clip: role.clip, aim: role.aim, phone: role.phone, raise: role.raise };
     a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]);
     hands.push({ a, role, to: null, t: r.next() * 3, carry: false, corner });
   }

@@ -18,11 +18,11 @@ function photo(sim: Sim, f: File): HTMLCanvasElement {
   const e = document.createElement('canvas'), c = e.getContext('2d')!, k = looksOf(sim, f), named = known(sim, f, 'name'); e.width = 46; e.height = 36; e.setAttribute('aria-hidden', 'true');
   const box = (col: string, x: number, y: number, w: number, h: number) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
   box(named ? '#8a97a0' : '#6c7478', 0, 0, 46, 36); box('#707c84', 0, 20, 46, 1); if (!named) c.filter = 'blur(1.6px) saturate(0.4)';
-  const hair = hex(k.hair), skin = hex(k.skin), big = k.hairKind === 'afro' ? 3 : k.hairKind === 'bald' ? -1 : 1, falls = ['long', 'bob', 'braids'].includes(k.hairKind);
+  const hair = hex(k.hair), skin = hex(k.skin), big = k.hairKind === 'afro' ? 3 : k.hairKind === 'bald' ? -1 : 1, falls = ['long', 'bob', 'braids', 'waves', 'shoulder', 'fringe', 'dreads', 'mullet'].includes(k.hairKind);
   if (k.hairKind !== 'bald') box(hair, 16 - big, 6 - big, 14 + big * 2, falls ? 22 : 10 + big);
   box(hex(k.topColor), 7, 28, 32, 8); box(hex(k.topColor), 10, 26, 26, 3); box(hex(k.under), 20, 26, 6, 5); box(skin, 20, 22, 6, 5); box(skin, 16, 8, 14, 15); box(skin, 18, 23, 10, 1);
   if (k.hairKind !== 'bald') box(hair, 16, 6, 14, k.hairKind === 'buzz' ? 3 : 4);
-  if (k.hat !== 'none') { box(hex(k.hatColor), 15, 4, 16, 6); if (k.hat === 'cap') box(hex(k.hatColor), 14, 9, 19, 2); }
+  if (k.hat !== 'none') { box(hex(k.hatColor), 15, 4, 16, 6); if (k.hat !== 'beanie' && k.hat !== 'watchcap' && k.hat !== 'durag' && k.hat !== 'bandana' && k.hat !== 'headband') box(hex(k.hatColor), 14, 9, 19, 2); }
   box('#1a1512', 18, 13, 3, 1); box('#1a1512', 25, 13, 3, 1); if (k.shades) { box('#15151a', 17, 14, 5, 3); box('#15151a', 24, 14, 5, 3); box('#15151a', 22, 14, 2, 1); } else { box('#f0ece4', 18, 15, 3, 2); box('#f0ece4', 25, 15, 3, 2); box('#1a1512', 19, 15, 1, 2); box('#1a1512', 26, 15, 1, 2); }
   c.globalAlpha = 0.35; box('#000', 22, 16, 2, 3); c.globalAlpha = 1; if (k.beard > 0.3) box(hair, 17, 20, 12, 3); box('#7c3a34', 20, 20, 6, 1);
   if (f.scars) for (let i = 0; i < 5; i++) box('#8c2f2a', 26 + (i >> 1), 13 + i, 1, 1);

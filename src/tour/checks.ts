@@ -54,7 +54,7 @@ import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers }
 import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type LandmarkKind, type Lot } from '../world/city';
 import { backDoors } from '../world/backdoors';
 import { MAPS, type MapKind } from '../world/terrain';
-import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
+import { counter, crate, face, front, furnish, home, lineup, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
 /** In the room, looking at your computer with its prompt showing. */
 function atComputer(g: Game) {
@@ -481,7 +481,7 @@ export const CHECKS: Check[] = [
     { id: 'city-pigeons', title: 'Birds', todo: 'Walk slowly at the birds, then run at them.', expect: 'They peck about, fly up together when you come close, and settle again a while after you leave.', go: among('pigeons', 12) },
     { id: 'city-cat', title: 'Cats, dogs and rats', todo: 'Walk up to the cat and press E to pet it. Then look for a dog on a lead by day, and for rats by the dumpsters at night.', expect: 'The cat turns to you and sits. Dogs walk beside their owners, and rats run when you come close.', go: among('cat', 18) },
   ]),
-  ...group('New 10: streets and back alleys', [
+  ...group('New 11: streets and back alleys', [
     { id: 'alley-tables', title: 'Tables in the alleys', todo: 'You are in a paved alley between two blocks. Look at the people sitting there, then walk its whole length.', expect: 'Everybody who sits has a chair and a table under them, and there are stalls, planters or strings of lights along the alley. Nobody sits in the air.', go: near(c => (c.life?.spots ?? []).filter(s => s.kind === 'cafe' && !c.blocks.some(b => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1)), 'Look here', 13) },
     { id: 'alley-phone', title: 'Phone booths', todo: 'Look at this phone booth from the pavement, then at a news box and a mailbox further along.', expect: 'The phone, the news box and the mailbox all face the pavement, with their backs to the road.', go: near(c => c.props.filter(p => p.kind === 'payphone'), 'A phone booth', 13) },
     { id: 'alley-fire', title: 'Barrel fires', todo: 'Watch the fire for a while from close by and from across the street. Come back at noon.', expect: 'Flames lick up out of the drum with sparks and thin smoke, and the ground around it glows at night. It runs smoothly.', go: near(c => c.props.filter(p => p.kind === 'firebarrel'), 'A barrel fire', 22) },
@@ -578,6 +578,14 @@ export const CHECKS: Check[] = [
     { id: 'feds', title: 'The federal case', todo: 'Open the phone (Tab), then Feds. Look for agents outside the marked place. Pay the lawyer. Try walking past the agents holding the crate of weed.', expect: 'The file shows its number and stage, a dark sedan and two agents watch the marked place, the lawyer takes the number down, and a photo adds to it.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')); lot = b.lot; const f = furnish(s, lot, 'planter'); if (f) f.left = 40; cash(s, 3000, 8000); Object.assign(s.state.x.feds, { file: 56, told: 2, known: true, proof: ['Cash that nobody can explain'], watch: lot }); },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, SIDEWALK + 6, -10)); face(g, lotPoint(l, 0)); mark(g, l, 'Watched place'); crate(g.sim, { x: g.player.x + 0.8, y: 0.02, z: g.player.z }, 'weed', 12); } }; })() },
+  ]),
+  ...group('New 10: how people look', [
+    { id: 'gang-dress', title: 'Gangs by the way they dress', todo: 'The four gangs of this city stand in front of you in four groups, each with its boss in front. Walk round them, then look up their names on the phone.', expect: 'Each gang shares one signature piece, such as a hat, a bandana, a chain or dark glasses, and no two members are dressed the same. The bosses stand out. Nothing pokes through coats, hair or hats.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, ([1, 2, 3, 4] as const).flatMap(gang => [0, 1, 2, 3].map(i => ({ kind: 'goon' as const, gang, role: i ? '' : 'boss', look: gang * 1000 + i * 77 })))) } },
+    { id: 'law-dress', title: 'Police, agents and security', todo: 'Look over the officers, federal agents and security guards in front of you.', expect: 'Police are in navy with a badge or POLICE on the back, agents in dark suits or FEDS windbreakers, and guards in grey or black with SECURITY across the back. You can tell them apart from across the street.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [...Array.from({ length: 6 }, (_, i) => ({ kind: 'cop' as const, look: 40 + i * 13 })), ...Array.from({ length: 3 }, (_, i) => ({ kind: 'cop' as const, role: 'agent', look: 90 + i * 17 })), ...Array.from({ length: 5 }, (_, i) => ({ kind: 'security' as const, look: 200 + i * 19 }))]) } },
+    { id: 'street-dress', title: 'People dressed for the place and the hour', todo: 'From left to right stand people from downtown, old town, the projects, the docks and the row houses, by day in front and by night behind.', expect: 'Office clothes downtown and party clothes there after dark, artists in old town, streetwear in the projects, work clothes by the docks. Faces, hair, height and build differ from one to the next, and everybody is an adult.',
+      go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [12, 23].flatMap(hour => (['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse'] as const).flatMap(district => [0, 1].map(i => ({ kind: 'civ' as const, look: hour * 100 + district.length * 31 + i * 7, at: { district, hour } }))))) } },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },
