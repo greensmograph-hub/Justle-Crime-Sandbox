@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.55.0
+
+- Brick chips, for small deals. Press V while carrying Brick to break one into 5 chips in your pockets, or use the button on the storage rack. Offer chips to people in the street, or sell them at corner stores, barbers, laundromats and garages.
+- Test tour: new check "Brick chips for small deals".
+
 ## 0.54.0
 
 - Corner crews have a pool hall. They stand on their corner from 8 AM to 6 PM and spend the evening at the hall until 2 AM, with pool tables, a bar and a jukebox.
