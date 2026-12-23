@@ -6,6 +6,7 @@ import { FURN, type FurnKind } from '../sim/data';
 import { arrest, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { giveWeapon } from '../sim/arms';
 import { landingOf } from '../world/landings';
+import { meetRoom, venues, type Meet } from '../sim/sitdown';
 import { hotelsOf } from '../world/hotels';
 import { powerFree } from '../sim/power';
 import { banksOf, hasGuard, openStrongroom, theBank } from '../sim/heist';
@@ -116,6 +117,16 @@ export function ledge(g: Game): boolean {
   const best = found.sort((a, b) => a.far - b.far)[0]; if (!best) return false;
   stand(g, { x: best.x, y: CURB, z: best.z }); face(g, { x: best.tx, z: best.tz }); return true;
 }
+/** A boss waiting at a table, with the player a few steps from the way in. */
+const sitdown = (ok: (m: Meet) => boolean): Jump => ({
+  sim: s => { const p = lotPoint(home(s), 0), m = venues(s).filter(ok).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; cash(s, 8000); s.state.hour = 15; s.state.x.rivals.talk = { gang: 1, ...m, at: s.now(), until: s.now() + 7, theirs: null, told: true, met: false }; },
+  place: g => {
+    const m = g.sim.state.x.rivals.talk!;
+    if (m.place < 0) { const q = { x: m.x + 7, y: CURB, z: m.z }; g.walls.resolve(q, 0.4, CURB); stand(g, q); face(g, m); return; }
+    const l = g.city.lots[lotOf(m.place)], f = lotFrame(l), r = meetRoom(g.sim, m.place), hall = planOf(g.city, l.id).levels.find(k => k.n === 0)!, door = hall.openings.find(o => o.along === 'u' && Math.abs(o.v - r.v1) < 0.2 && o.u > r.u0 && o.u < r.u1)!, [x, z] = f.at(door.u, door.v + 1), [dx, dz] = f.at(door.u, door.v);
+    stand(g, { x, y: CURB, z }); face(g, { x: dx, z: dz });
+  },
+});
 const buildings = (sim: Sim, ok: (l: Lot) => boolean) => { const p = lotPoint(home(sim), 0), off = (l: Lot) => Math.hypot((l.x0 + l.x1) / 2 - p.x, (l.z0 + l.z1) / 2 - p.z); return sim.city.lots.filter(ok).sort((a, b) => off(a) - off(b)); };
 
 /** Home with a machine in it and what it takes in your arms. */
@@ -239,7 +250,9 @@ export const CHECKS: Check[] = [
       go: staffed(['still', 'shelf'], ['operator'], s => { const p = s.crew()[0]; season(s, p); promote(s, p, 'foreman'); s.state.dirty = 30000; }) },
   ]),
   ...group('New 2: gangs and weapons', [
-    { id: 'gh-gangs', title: 'Four rival gangs', todo: 'Open the phone (Tab): look at the Rivals tab and the map (M). Ask a gang for a sit-down, go to it, and try making a deal.', expect: 'There are four gangs, each with a boss and their own places. A sit-down is set outside a neutral shop, and a deal shows what it costs and how long it lasts.', go: flush(8000) },
+    { id: 'gh-gangs', title: 'Four rival gangs', todo: 'Open the phone (Tab): look at the Rivals tab and the map (M). Ask a gang for a sit-down, go to it, and try making a deal.', expect: 'There are four gangs, each with a boss and their own places. A sit-down is set at a table in a back room, a warehouse, a park or a square, never on the pavement, and a deal shows what it costs and how long it lasts.', go: flush(8000) },
+    { id: 'gh-sitdown-room', title: 'A sit-down in a back room', todo: 'You are in the hall, outside the back room or warehouse where a boss is waiting. Open the door, press E at the empty chair and make a deal. Then close the panel.', expect: 'The door is open for you. The boss sits at a table with chairs and somebody stands guard. You sit down across from them to talk, and get up again afterwards.', go: sitdown(m => m.place >= 0) },
+    { id: 'gh-sitdown-park', title: 'A sit-down in the open', todo: 'The table is out on the grass this time. Walk over, take the empty chair and talk. Then ask another gang for a sit-down from the Rivals tab or their people, and see where it is.', expect: 'The table stands in a park or square, well away from the road and from any door. The next place is picked at random.', go: sitdown(m => m.place < 0) },
     { id: 'gh-corner-crews', title: 'Corner crews', todo: 'Walk up to the two people ahead, who hold this corner, and talk to them. Ask to be let in, buy something, or send them after a gang.', expect: 'You cannot sell there until they allow it or are gone. Each request shows its price.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { cash(s, 3000); lot = s.state.x.rivals.crews[0].lot; }, place: (g: Game) => { const l = g.city.lots[lotOf(lot)]; const y = outwardYaw(l), at = (out: number) => { const q = lotPoint(l, -out); return { x: q.x + Math.cos(y) * 4, y: CURB, z: q.z - Math.sin(y) * 4 }; }; stand(g, at(5.5)); face(g, at(1.7)); mark(g, l, 'Corner crew'); } }; })() },
     { id: 'gh-weapons', title: 'New weapons', todo: 'Press 2 again and again for the things to swing, and 3 for the guns. Try them on the two gang members.', expect: 'Each key steps through what you own. Each weapon looks and hits differently, and the guns share their rounds.',

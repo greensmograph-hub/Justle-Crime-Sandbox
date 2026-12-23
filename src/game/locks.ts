@@ -12,11 +12,12 @@ import { shaky } from './lockpick';
 import { fieldOffice } from '../sim/feds';
 import { officeOpened } from './feds';
 import { hideoutOpened } from './rivals';
+import { expected } from './sitdown';
 import { bankDoor, bankLocked, lockGrade } from './heist';
 
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
-  const k = d.lock; if (!k || g.unlocked.has(k.id)) return false;
+  const k = d.lock; if (!k || g.unlocked.has(k.id) || expected(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   if (k.kind === 'unit') return !b;
   if (b?.faction === 0) return false;

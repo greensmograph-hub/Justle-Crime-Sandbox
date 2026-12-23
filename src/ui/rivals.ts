@@ -1,6 +1,7 @@
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, RIVALS, TRUCE, type Gang } from '../sim/data';
+import { venueName, wayIn } from '../sim/sitdown';
 import { DEALS, TEMPERS, agree, askLair, askTalk, borders, bossOf, buyLead, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, orderHit, outfitOf, permit, person, sendOff, shopsOf, terms, low, whereIs, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -11,6 +12,8 @@ import { sideTone } from './tone';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; };
+/** Marks where the table is, or the building it is in. */
+const markTalk = (g: Game) => { const t = g.sim.state.x.rivals.talk; if (t) g.waypoint = { x: t.x, z: t.z, label: `Sit-down ${venueName(g.sim, t)}` }; };
 /** In a word, how a gang stands with the player. */
 export function stance(sim: Sim, o: Outfit) {
   const h = sim.state.hostility[o.gang]; if (o.gone) return o.looted ? 'finished' : 'nobody left'; if (o.war) return 'at war with you';
@@ -27,8 +30,8 @@ export function tradeRows(g: Game, gang: Gang): Row[] {
 }
 const talkRow = (g: Game, gang: Gang): Row => {
   const { sim } = g, o = outfitOf(sim, gang), t = sim.state.x.rivals.talk, boss = bossOf(o);
-  if (t?.gang === gang) return { p: `Sit-down outside ${sim.lotName(t.lot)}, ${clock(t.at)} to ${clock(t.until)}.` };
-  return { label: o.wants ? 'I hear somebody wants to talk to me' : `Set up a sit-down with ${boss ? sim.name(person(sim, boss)) : 'the boss'}`, main: !!o.wants, note: o.wants ? 'In two hours, somewhere neutral' : `In ${RIVALS.wait} hours, somewhere neutral. Turn up, or it costs you`, off: !!t || !boss, run: () => { const r = askTalk(sim, gang), q = sim.state.x.rivals.talk; if (r.ok && q) mark(g, q.lot); return r; } };
+  if (t?.gang === gang) return { p: `Sit-down ${venueName(sim, t)}, ${clock(t.at)} to ${clock(t.until)}. ${wayIn(t)}` };
+  return { label: o.wants ? 'I hear somebody wants to talk to me' : `Set up a sit-down with ${boss ? sim.name(person(sim, boss)) : 'the boss'}`, main: !!o.wants, note: o.wants ? 'In two hours, somewhere neutral' : `In ${RIVALS.wait} hours, at a table somewhere neutral. Turn up, or it costs you`, off: !!t || !boss, run: () => { const r = askTalk(sim, gang); if (r.ok) markTalk(g); return r; } };
 };
 /** Rows for a gang's shopkeepers and lookouts. */
 export const gangRows = (g: Game, gang: Gang): Row[] => (outfitOf(g.sim, gang).gone ? [{ p: 'Nobody is left to answer for them.' }] : [talkRow(g, gang), ...tradeRows(g, gang)]);
@@ -58,7 +61,7 @@ export function rivalView(g: Game, a: Actor): View {
   const { sim } = g;
   if (!a.gang) { const c = (a.person && crewBy(sim, a.person.id)) ?? sim.state.x.rivals.crews.find(q => a.kept === `crew${q.corner}`); return c?.state === 'here' && a.person ? (a.person.met = true, crewView(g, c)) : { title: 'One of the crew', rows: [{ p: c?.state === 'here' ? `"Talk to ${sim.state.people[c.boss].first}."` : 'They keep walking.' }] }; }
   const o = outfitOf(sim, a.gang); if (a.person) a.person.met = true;
-  if (a.role === 'boss' && a.kept === 'talk') { const t = sim.state.x.rivals.talk; if (t?.gang === a.gang) t.met = true; return tableView(g, o); }
+  if (a.role === 'boss' && a.kept === 'talk') { const t = sim.state.x.rivals.talk; if (t?.gang === a.gang) { t.met = true; return tableView(g, o); } return { title: a.person ? sim.name(a.person) : 'The boss', tone: sideTone(a.gang), rows: [{ p: '"We\'re done here. Watch yourself on the way home."' }] }; }
   return { title: a.person ? sim.name(a.person) : 'Lookout', tone: sideTone(a.gang), sub: `${a.role === 'boss' ? 'Runs the ' : ''}${sim.factionName(a.gang)} · ${stance(sim, o)}`, rows: [...(a.role === 'boss' ? [{ p: '"Not here. If you want something from me, we do it properly."' }] : []), ...gangRows(g, a.gang), ...(dealRows(sim, o).length ? [{ h: 'Agreed', tone: 'you' as const }, ...dealRows(sim, o)] : [])] };
 }
 
@@ -71,7 +74,7 @@ function page(g: Game): Row[] {
   const { sim } = g, r = sim.state.x.rivals, now = sim.now(), known = GANGS.filter(f => knownGang(sim, f));
   if (!known.length && !r.crews.some(c => c.state === 'here' && knownCrew(sim, c.corner))) return [{ chips: [{ text: 'No gangs run into yet' }] }, { tip: 'Walk the city, or fly a drone over it. A gang appears here once you have been on its turf or dealt with its people.' }];
   const rows: Row[] = [{ h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
-  if (r.talk) { const t = r.talk; rows.push({ label: `Sit-down with the ${sim.factionName(t.gang)}`, main: true, note: `Outside ${sim.lotName(t.lot)}, ${now >= t.at ? 'now' : `from ${clock(t.at)}`} until ${clock(t.until)}`, run: () => { mark(g, t.lot); return 'Marked on your map.'; } }); }
+  if (r.talk) { const t = r.talk; rows.push({ label: `Sit-down with the ${sim.factionName(t.gang)}`, main: true, note: `${venueName(sim, t).replace('in', 'In')}, ${now >= t.at ? 'now' : `from ${clock(t.at)}`} until ${clock(t.until)}`, run: () => { markTalk(g); return `Marked on your map. ${wayIn(t)}`; } }); }
   for (const f of known) {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
     if (o.gone) { rows.push({ p: o.looted ? 'Nobody is left, and their corners are open.' : `Nobody is left, but ${shops} shops still fly their colors. Empty the safehouse before somebody else takes the name.` }); if (!o.looted) rows.push(o.found ? { label: 'Their safehouse', note: sim.lotName(o.lair), run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'You don\'t know where they slept.' }); continue; }

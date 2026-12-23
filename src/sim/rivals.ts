@@ -9,6 +9,7 @@ import { GANGS, ITEMS, RIVALS, WAGE, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
+import { pickVenue, venueName, wayIn, type Meet } from './sitdown';
 
 /**
  * Rival gangs and corner crews. Each gang is a boss and named people who can die for good, a safehouse with its savings, and shops.
@@ -36,7 +37,7 @@ export interface Outfit {
   /** A sit-down they want: what for, and until when. */ wants: { kind: Deal; against: Gang | 0; until: number } | null;
   /** The day the last of them fell, or 0, and whether the safehouse has been emptied since. */ gone: number; looted: boolean;
 }
-export interface Talk { gang: Gang; /** The neutral place outside which they meet. */ lot: number; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean }
+export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean }
 export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; hit: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
@@ -126,7 +127,10 @@ function settle(sim: Sim, rng: Rng, g: Gang) {
 }
 /** Two older gangs, two newer ones, and a handful of crews that hold one corner each. Saves from before any of this get them on loading. */
 function ready(sim: Sim) {
-  const r = of(sim), { state: s, city } = sim; if (r.outfits.length) return;
+  const r = of(sim), { state: s, city } = sim;
+  // Up to 0.22 they met on the pavement outside a shop. One arranged in an older save moves indoors.
+  if (r.talk && !r.talk.venue) { const m = pickVenue(sim, shopsOf(sim, r.talk.gang)[0]?.lot ?? city.home); r.talk = m && { ...r.talk, ...m }; }
+  if (r.outfits.length) return;
   const rng = new Rng(s.seed ^ 0x7a31c5d), tempers = rng.shuffle(Object.keys(TEMPERS) as Temper[]);
   for (const g of GANGS) {
     if (g > 2 && !s.biz.some(b => b.faction === g)) settle(sim, rng, g);
@@ -190,17 +194,22 @@ function claimed(sim: Sim, b: Biz, from: Faction | -1) {
 export const wouldBreak = (sim: Sim, b: Biz) => of(sim).outfits.filter(o => (b.faction === o.gang && o.treaties.some(t => t.until > sim.now())) || (b.faction !== o.gang && dealWith(sim, o.gang, 'turf') && borders(sim, sim.lot(b).corner, o.gang))).map(o => o.gang);
 
 // ---------- sit-downs ----------
-/** Ask any of their people for a sit-down with the boss, somewhere neutral. */
+/** Ask any of their people for a sit-down with the boss, at a table somewhere neutral. */
 export function askTalk(sim: Sim, g: Gang): Result {
   const r = of(sim), o = outfitOf(sim, g), boss = bossOf(o), now = sim.now();
   if (r.talk) return no(`You already have a sit-down with ${low(sim, r.talk.gang)}.`);
   if (!boss || boss.cell > now) return no('There is nobody to sit down with right now.');
   if (r.word < RIVALS.worthless && !o.wants) return no('"Why? Your word is worth nothing."');
-  const from = shopsOf(sim, g)[0]?.lot ?? sim.city.home, home = sim.city.home, free = sim.state.biz.filter(b => b.faction === -1 && b.status === 'free' && !sim.isClosed(b) && sim.control(sim.lot(b).corner) <= 0 && !crewAt(sim, sim.lot(b).corner));
-  const spots = free.filter(b => ['bar', 'diner', 'barber'].includes(sim.kind(b))), b = (spots.length ? spots : free).sort((a, c) => Math.max(gap(sim, a.lot, from), gap(sim, a.lot, home)) - Math.max(gap(sim, c.lot, from), gap(sim, c.lot, home)))[0];
-  if (!b) return no('Nowhere in town is neutral enough.');
-  const start = now + (o.wants ? 2 : RIVALS.wait); r.talk = { gang: g, lot: b.lot, at: start, until: start + RIVALS.stay, theirs: o.wants && { kind: o.wants.kind, against: o.wants.against }, told: false, met: false }; o.wants = null;
-  return ok(`${sim.name(person(sim, boss))} will be outside ${sim.lotName(b.lot)} from ${clock(start)} to ${clock(start + RIVALS.stay)}. Come and talk.`);
+  const m = pickVenue(sim, shopsOf(sim, g)[0]?.lot ?? sim.city.home);
+  if (!m) return no('Nowhere in town is neutral enough.');
+  const start = now + (o.wants ? 2 : RIVALS.wait); r.talk = { gang: g, ...m, at: start, until: start + RIVALS.stay, theirs: o.wants && { kind: o.wants.kind, against: o.wants.against }, told: false, met: false }; o.wants = null;
+  return ok(`${sim.name(person(sim, boss))} will have a table ${venueName(sim, m)}, from ${clock(start)} to ${clock(start + RIVALS.stay)}. ${wayIn(m)}`);
+}
+/** The room they meant to use turned out to be full. They wait at least three more hours, somewhere else, and the player hears where. */
+export function moveTalk(sim: Sim): { x: number; z: number; label: string } | null {
+  const r = of(sim), t = r.talk, m = t && pickVenue(sim, shopsOf(sim, t.gang)[0]?.lot ?? sim.city.home, t); if (!t || !m) return null;
+  Object.assign(t, m, { until: Math.max(t.until, sim.now() + 3) }); sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} moved the sit-down. The table is ${venueName(sim, m)} now`, 'info');
+  return { x: m.x, z: m.z, label: `Sit-down ${venueName(sim, m)}` };
 }
 export const clock = (t: number) => { const h = Math.floor(t % 24); return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`; };
 export interface Term { kind: Deal; against: Gang | 0; /** What the player pays, or what they pay the player when it is below zero. */ price: number; no?: string }
@@ -379,7 +388,7 @@ function day(sim: Sim) {
 function hour(sim: Sim) {
   const r = of(sim), t = r.talk, now = sim.now(), s = sim.state;
   if (t) {
-    if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting outside ${sim.lotName(t.lot)}`, 'good'); }
+    if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a table ${venueName(sim, t)}`, 'good'); }
     if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
   for (const d of r.drops.filter(q => q.at <= now)) { const q = lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is outside ${sim.lotName(d.lot)}`, 'good'); }
