@@ -128,7 +128,7 @@ export class Ears implements Point {
     const { room: r, lot } = this.room!, l = this.g.city.lots[lot], front = r.v0 <= WALL + 0.01, rear = r.v1 >= skeleton(l).back - 0.01;
     const shut: Loss = n < 0 ? { db: 24, hz: 170 } : r.kind === 'shop' && front ? { db: 7, hz: 1300 } : front || rear ? { db: 9, hz: 650 } : { db: 15, hz: 300 };
     let gain = loudness(shut.db), hz = shut.hz, pan = 0;
-    for (const d of this.g.doors.all.values()) if (d.lot === lot && d.t > 0.05 && d.o.v < 0.2 && Math.abs(d.y - (this.y - 1.4)) < 2) {
+    for (const d of this.g.doors.all.values()) if (d.lot === lot && d.t > 0.05 && (d.o.v < 0.2 || d.o.type === 'back') && Math.abs(d.y - (this.y - 1.4)) < 2) {
       const at = { x: d.x, y: d.y + 1.2, z: d.z }, off = apart(this, at), here = 0.85 * d.t * Math.min(1.4, d.o.w) / (1 + (off / 2.5) ** 1.2) * (free(this.g.walls, this, at) ? 1 : 0.35);
       const all = Math.hypot(gain, here), k = (here / all) ** 2; hz = hz ** (1 - k) * 6000 ** k; pan += (side(this, at).pan - pan) * k; gain = all;
     }

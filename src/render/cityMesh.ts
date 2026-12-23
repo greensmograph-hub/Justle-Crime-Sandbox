@@ -27,7 +27,8 @@ import { openSide, productsOf } from '../world/ads';
 import { brandingOf } from '../world/branding';
 import { disc } from './models';
 import { PALETTES, crown, dressDistrict, houseWalls } from './district';
-import { dressFront, roofGear } from './rooftops';
+import { BACK_W, backDoor } from '../world/backdoors';
+import { dressBack, dressFront, roofGear } from './rooftops';
 import { Shape } from './shape';
 import { streetProp } from './street';
 import { type Layer } from './textures';
@@ -129,6 +130,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const { marks, heaps } = litter(city), lods: LodPair[] = [];
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
+  /** Props no block has drawn yet. */
+  const loose = new Set(city.props);
   // One mesh per block, so off-screen blocks cost nothing.
   for (const b of city.blocks) {
     const m = new CityBuilder(), kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
@@ -152,7 +155,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       // No ground under a landmark with rooms: its own floor lies there.
       for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
-    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board);
+    for (const l of city.lots) if (l.block === b.id && !l.mark) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoor(city, l.id));
     for (const l of city.landmarks) if (l.block === b.id) landmark(m, l, city, walls);
     for (const a of city.billboards) if (a.block === b.id) billboard(m, a, walls);
     // The rail viaduct is drawn with the block on its east or south side.
@@ -160,14 +163,26 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
     const main = mesh(m); show(main, b); main.userData.shade = true;
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
-    const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))), lots = city.lots.filter(l => l.block === b.id), lod: LodPair = { at: b, near: false };
+    const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l));
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); const back = backDoor(city, l.id); if (back !== undefined) dressBack(d, l, back, lite);
         if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
         roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
       if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; } // the plain version is enough to cast a shadow
+    }
+    if (lod.full || lod.lite) lods.push(lod);
+  }
+  // Alleys lie between blocks, and what stands in them is drawn an alley at a time. Whatever is still left stands on its own.
+  const inside = (p: Prop, a: Strip) => p.x >= a.x0 && p.x <= a.x1 && p.z >= a.z0 && p.z <= a.z1, rest = [...loose];
+  const strays = city.alleys.map(a => ({ at: a, props: rest.filter(p => inside(p, a) && loose.delete(p)) }));
+  for (const p of loose) strays.push({ at: { x0: p.x, z0: p.z, x1: p.x, z1: p.z }, props: [p] });
+  for (const { at, props } of strays) {
+    const lod: LodPair = { at, near: false };
+    for (const lite of [false, true]) {
+      const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, false, lite);
+      if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; }
     }
     if (lod.full || lod.lite) lods.push(lod);
   }
@@ -288,7 +303,7 @@ function slantedEnd(m: CityBuilder, l: Lot, base: Paint, upper: Paint, H: number
   if (l.floors > 2) { const b = grown(0.08); rim(tri, G - 0.12, b, G - 0.08, stone, 0.5); rim(b, G - 0.08, b, G + 0.14, stone); rim(b, G + 0.14, tri, G + 0.18, stone, 1); }
 }
 const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number) {
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number, rearDoor?: number) {
   const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
@@ -308,7 +323,10 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     m.quad(p, e, up(G), sideBays, 1, base, k); m.quad([p[0], G, p[2]], e, up(H - G), sideBays, l.floors - 1, upper, k);
   }
   if (l.slant) slantedEnd(m, l, base, upper, H);
-  else m.quad(P(f.w, 0, f.d), S(R, -f.w), up(G), bays, 1, base, 0.7);
+  else {
+    const rear = (u0: number, u1: number, y0 = 0, y1 = G) => m.quad(P(u1, y0, f.d), S(R, u0 - u1), up(y1 - y0), (bays * (u1 - u0)) / f.w, (y1 - y0) / G, base, 0.7, y0 / G), h = BACK_W / 2;
+    if (rearDoor === undefined) rear(0, f.w); else { const top = CURB + DOOR_H, lap = 0.03; rear(0, rearDoor - h, 0, top + lap); rear(rearDoor + h, f.w, 0, top + lap); rear(0, f.w, top); } // they overlap a little, or the sky shows through the seam
+  }
   if (!l.slant) m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
 
   // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one.

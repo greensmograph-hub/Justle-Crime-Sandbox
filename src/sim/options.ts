@@ -13,6 +13,8 @@ export interface Options {
   variety?: boolean;
   /** Set on games whose shops are named in many styles. Older saves leave it out and keep the names they know. */
   branded?: boolean;
+  /** Set on games with chain link round the back yards. Older saves leave it out, for the same reason. */
+  fenced?: boolean;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */

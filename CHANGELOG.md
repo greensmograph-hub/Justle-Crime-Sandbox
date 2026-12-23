@@ -11,6 +11,17 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Adverts follow the game: council candidates before a vote and thanks after it, new laws, police notices where it is hot, your own places, and "This space to let" when an advertised shop closes for good.
 - Signs show their age: faded paint, rust, dead neon letters, torn posters, graffiti, and old painted adverts on high brick walls.
 
+## 0.66.0
+
+- Fixed: people in the alleys between blocks sat in mid-air. Their tables and chairs were there all along but were never drawn, and neither were the stalls, planters, tents and strings of lights around them. You see them all now, and can't walk through them.
+- Phone booths, news boxes and mailboxes face the pavement instead of the road.
+- Barrel fires burn with moving flames, sparks and smoke, and light up the ground at night.
+- Steam hisses out of street vents and some manholes now and then, for a few seconds at a time.
+- Back doors on most buildings. They lead through the staff room to the hall, so you can slip in or out the back.
+- New games only: chain link fences split up the yards behind buildings, and the narrow alleys into them have gates. Some gates are locked, but there is always another way through.
+- Fixed: the police sometimes couldn't find their way through a narrow alley to somebody hiding behind the buildings.
+- Test tour: a new group of checks, "New 11: streets and back alleys".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
