@@ -1,8 +1,8 @@
 import { LEGR, bone, bottomId, cutOf, hairId, hatId, legEnd, skirted, topId } from './peopleBody';
-import { BAGS, BEARDS, HAIR, HAT, LEG, NECKWEAR, SHOE, SHOES, letters, matId, printId, spec, type Crown, type Look } from './peopleWear';
+import { BAGS, BEARDS, HAIR, HAT, LEG, NECKWEAR, SHOE, SHOES, letters, sleeveEnds, matId, printId, spec, type Crown, type Look } from './peopleWear';
 
 /** Texels of colours and cuts that follow somebody's bones in the texture. The shader reads them in the same order. */
-export const PAINT = 26;
+export const PAINT = 27;
 /** Which of them hold the left hip, knee and ankle, each with how thick the leg is there. */
 export const LEGS = 23;
 /** Writes the colours and cuts of a person. They never change while somebody is dressed the same. Leaves alone what is written every frame: the light on them, what is in the hand, and whether the eyes are shut. */
@@ -17,5 +17,7 @@ export function paint(k: Look, seed: number, d: Float32Array, at: number, points
   row(11, s.open, s.close, s.mat, k.top === 'vest' && k.print === 'plain' && k.topColor >> 16 > 178 ? printId('tape') : printId(k.print)); rgb(12, k.trim, s.sleeves + s.rib * 4 + s.shirt * 8); row(13, wa, wb, s.pockets, matId(LEG[k.bottom][4]) * 32 + printId(k.legPrint)); rgb(14, k.neckColor, NECKWEAR.indexOf(k.neckwear)); row(15, SHOES.indexOf(k.shoe), shows, BEARDS.indexOf(k.beardKind), k.ink);
   rgb(16, k.makeup, k.makeup ? 1 : 0); rgb(17, k.gloves, k.gloves ? 1 : 0); rgb(18, k.bagColor, BAGS.indexOf(k.bag)); rgb(19, k.mask, k.mask ? 1 : 0); rgb(20, k.dye, k.dye ? 1 : 0); row(21, k.freckles, k.scar, k.watch, k.jewel);
   row(22, s.fold === 'top' ? 1 : s.fold ? 2 : 0, k.hat === 'hood' ? 3 : hat.made ? 2 : hair.crown ? 1 : 0, k.mouth === 'cigar' ? 1 : k.mouth === 'cigarette' ? 2 : 3, k.turn);
+  // Where parts of their own take over from the body: the ends of sleeves, and the hem of a closed top.
+  row(26, sleeveEnds(k.top) ? cut.sleeve - (cut.sleeve > 0.9 ? 0.18 : 0.16) : 9, cut.hem < 0.9 && !skirted(k.bottom) && !s.open && k.top !== 'apron' ? 1.04 : 0, 0, 0);
   ['thighL', 'shinL', 'footL'].forEach((n, i) => { const b = bone(n) * 3; row(LEGS + i, points[b], points[b + 1], points[b + 2], points[LEGR + i]); });
 }

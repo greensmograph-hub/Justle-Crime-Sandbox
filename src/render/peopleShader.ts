@@ -27,13 +27,16 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         vPos = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); vN = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); vRef = aRef; vInfo = aInfo;
         if (vKind == ${KIND.hem} && aInfo.y > 0.1) {
           // Cloth that hangs is pushed out by the legs under it, along the way it faces, so that knees never come through.
-          vec3 out_ = normalize(vN); float size = length(r0.xyz);
+          vec3 out_ = normalize(vN); float size = length(r0.xyz), flat_ = 1.0, seat = 1e3;
           for (int leg = 0; leg < 4; leg++) {
             bool right = (leg & 1) == 1, low = leg > 1; int b = (low ? (right ? ${bone('shinR')} : ${bone('shinL')}) : right ? ${bone('thighR')} : ${bone('thighL')}) * 3, at = ${BONES * 3 + LEGS} + (low ? 1 : 0);
             vec4 A = texelFetch(uPose, ivec2(at, s), 0), B = texelFetch(uPose, ivec2(at + 1, s), 0), m0 = texelFetch(uPose, ivec2(b, s), 0), m1 = texelFetch(uPose, ivec2(b + 1, s), 0), m2 = texelFetch(uPose, ivec2(b + 2, s), 0); vec4 a4 = vec4(A.xyz, 1.0), b4 = vec4(B.xyz, 1.0); if (right) { a4.x = -a4.x; b4.x = -b4.x; }
             vec3 a = vec3(dot(m0, a4), dot(m1, a4), dot(m2, a4)), e = vec3(dot(m0, b4), dot(m1, b4), dot(m2, b4)) - a; float len = length(e); e /= len; float h = dot(vPos - a, e) / len; if (h < 0.0 || h > 1.12) continue;
+            if (!low) { flat_ = min(flat_, smoothstep(-0.65, -0.3, e.y)); seat = min(seat, a.y + e.y * h * len - mix(A.w, B.w, h) * size); }
             vec3 d = vPos - a - e * h * len, w = out_ - e * dot(out_, e); float k = length(w); if (k < 0.35) continue; w /= k; float r = (mix(A.w, B.w, h) + 0.012) * size * smoothstep(0.0, 0.18, h), f = dot(d, w), q = f * f - dot(d, d) + r * r; if (q > 0.0) vPos += w * max(0.0, sqrt(q) - f);
           }
+          // On a seat it lies flat under the thighs. A long skirt falls over the edge.
+          if (seat < 1e2 && texelFetch(uPose, ivec2(${BONES * 3 + 4}, s), 0).a < 13.5) vPos.y = mix(vPos.y, max(vPos.y, seat), flat_);
         }
         if (vKind == ${KIND.prop} && texelFetch(uPose, ivec2(${BONES * 3 + 9}, s), 0).z < 0.5) vPos = vec3(r0.w, r1.w, r2.w);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
@@ -100,7 +103,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           if (!skirt && open && front && ax < (opens == 4 ? 0.30 : opens == 2 ? 0.05 : 0.16) + (opens == 2 ? 0.05 : 0.2) * t) discard;
           if (top == 10 && !skirt) { if (!front) discard; cloth = U.rgb; pr = 0; }
           if (pr == 9 || pr == 13) cloth = mix(cloth, R.rgb, step(0.94, ax)); else if (pr == 19) cloth = abs(t - 0.45) < 0.16 ? vec3(0.86) : cloth; else if (pr > 0) cloth = pattern(pr, vec2(a * 0.17, 1.04 - t * 0.2), vec3(x * 0.17, 1.0 - t * 0.2, z * 0.17), cloth, R.rgb, U.rgb, seed);
-          col = cloth; ao *= 0.92 + 0.08 * sin(a * (skirt ? 9.0 : 5.0) + seed * 9.0); bump = noise(vec3(x * 5.0, t * 1.3 + seed, z * 5.0));
+          col = cloth; ao *= 1.0 - (0.08 - 0.08 * sin(a * (skirt ? 9.0 : 5.0) + seed * 9.0)) * smoothstep(0.0, 0.35, t); bump = noise(vec3(x * 5.0, t * 1.3 + seed, z * 5.0));
           if (rib && !skirt) { if (t > 0.66) col = (pr == 12 || sleeves == 2 ? R.rgb : col) * (0.72 + 0.22 * sin(a * 70.0)); } else col *= 1.0 - 0.3 * band(t, 0.90, 0.925);
           if (m == 4) { col *= 0.72 + 0.28 * abs(sin(t * 6.0)); spec = 0.16; } else if (m == 2) { spec = 0.42; tight = 22.0; } else if (m == 3) { spec = 0.16; tight = 10.0; } else if (m == 6) { col *= 0.6 + 0.7 * noise(vec3(a * 26.0, t * 16.0, seed)); bump = 0.0; }
           if (!gl_FrontFacing) col *= 0.45;
@@ -152,6 +155,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         }
         else {
           float ang = atan(ax, ${FACE.z.toFixed(4)} - z + 0.02), up = y - 1.568, sleeve = U.a; if (vKind == ${KIND.cuff}) arm = sleeve - (sleeve > 0.9 ? 0.18 : 0.16) * (1.0 - vInfo.y) - 0.002; bool head = y > 1.43 && arm < 0.0, front = z < -0.02, back = !front, limb = arm > -0.15;
+          vec4 J = row(26); if (vKind == 0 && (dist < 11.0 && (arm > J.x + 0.016 && arm < sleeve - 0.012 || bottom == 3 && arm < -0.15 && arm > -0.45 && y > S.a + 0.060 && y < S.a + 0.080) || arm < -0.15 && J.y > 0.0 && y < J.y - 0.010 && y > J.y - 0.05)) discard; // a part of its own goes on from here
           isSkin = 1.0; vec4 gl = row(17);
           if (limb) { if ((ink & 1) > 0 && arm < 1.0 || (ink & 4) > 0 && arm > 1.02) col = inked(col, vec3(x, y, z), seed); }
           else if (y > 1.38 && y < 1.47 && (ink & 2) > 0 || y <= 1.42 && y > 1.1 && (ink & 16) > 0) col = inked(col, vec3(x, y, z), seed);
@@ -200,11 +204,11 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           bool bare = top == 1 || top == 28 || top == 24; float scoop = top == 1 ? 0.5 : bare ? 0.42 : 0.32;
           float neck = mix(Y.x + ax * scoop, bare ? 1.37 : 1.425, smoothstep(-0.075, 0.03, z)); if (top == 14) neck = 1.462;
           float waist = Y.y > 0.5 || front && open && ax < lapel + (1.04 - y) * 0.16 ? 1.0 : top == 10 && !(front && ax < 0.12) || Y.y > -0.7 ? 0.95 : 0.03 - Y.y;
-          bool midriff = top == 27 || top == 28; bool covered = limb ? arm < sleeve : (y >= (midriff ? (top == 27 ? 1.10 : 1.17) : waist) && y < neck), leg = !limb && y < waist && y > (bareLeg ? (bottom == 13 ? 0.70 : bottom == 14 ? 0.32 : bottom == 5 ? 0.58 : 0.54) : S.a) && arm > -0.45;
+          bool midriff = top == 27 || top == 28; bool covered = limb ? arm < sleeve : (y >= (midriff ? (top == 27 ? 1.10 : 1.17) : waist) && y < neck), leg = !limb && y < waist && y > (bareLeg ? (bottom == 13 ? 0.70 : bottom == 14 ? 0.32 : bottom == 5 ? 0.58 : 0.54) : S.a + (bottom == 3 && vKind == 0 && dist < 11.0 ? 0.061 : 0.0)) && arm > -0.45; // the leg shows inside the end of shorts
           if (bare && !limb && ax > 0.115 + (1.36 - y) * 0.25 && y > 1.2 && top != 24) covered = false;
           float cut = 0.0; // distance from the nearest opening, for the shadow and seam there
           bool boot = arm < -0.45; limb = limb && !boot; if (boot && !(shoe == 5 && y > 0.030) || !limb && y < Z.y && y < 0.6) {
-            bool sole = y < (shoe == 2 || shoe == 7 ? 0.032 : 0.024); vec3 s = S.rgb; float toe = smoothstep(-0.17, -0.18, z); isSkin = 0.0; ao = max(ao, 0.75); spec = 0.12;
+            bool sole = y < (shoe == 2 || shoe == 7 ? 0.032 : shoe == 4 ? 0.006 : 0.024); vec3 s = S.rgb; float toe = smoothstep(-0.17, -0.18, z); isSkin = 0.0; ao = max(ao, 0.75); spec = 0.12;
             if (shoe == 4 && y > 0.036 && z < -0.05 && z > -0.185 && y > 0.034 + (z + 0.185) * 0.05) { col = skin; isSkin = 1.0; } // a pump leaves the top of the foot bare
             else if (sole) col = shoe == 0 || shoe == 3 ? (dot(s, vec3(1.0)) > 2.0 ? vec3(0.72) : seed > 0.4 ? vec3(0.82) : vec3(0.09)) : shoe == 2 ? vec3(0.22, 0.15, 0.09) : vec3(0.06);
             else {

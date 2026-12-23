@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
-import { BODY, BONES, FIXED, LEGR, LODS, VERTS, bone, dress, point } from '../src/render/peopleBody';
+import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
@@ -103,6 +103,13 @@ describe('people', () => {
   it('wear trousers with room at the ankle, unless they are leggings', () => {
     const v = new Float32Array(VERTS * 4), base = lookFor({ seed: 4, kind: 'civ', first: 'Marcus' }), ankle = (bottom: Look['bottom']) => dress(settle({ ...base, female: false, shoe: 'sneaker', bottom }), v).points[LEGR + 2];
     expect(ankle('jeans')).toBeGreaterThan(ankle('leggings') + 0.015); expect(ankle('baggy')).toBeGreaterThan(ankle('jeans') + 0.01);
+  });
+  it('wear long sleeves that run on to the wrist in one line, with no turned up end', () => {
+    const v = new Float32Array(VERTS * 4), cols = (PARTS.cuff[1] - PARTS.cuff[0]) / 8, wide = (from: number) => { const c = [0, 1, 2].map(j => { let n = 0; for (let q = 0; q < cols; q++) n += v[(from + q) * 4 + j]; return n / cols; }); let r = 0; for (let q = 0; q < cols; q++) r += Math.hypot(...c.map((x, j) => v[(from + q) * 4 + j] - x)) / cols; return r; };
+    for (const female of [false, true]) for (const top of ['shirt', 'long', 'sweater', 'leather', 'suit', 'coat'] as const) for (let seed = 0; seed < 6; seed++) {
+      dress(settle({ ...lookFor({ seed: seed * 37, kind: 'civ', first: female ? 'Maria' : 'Marcus' }), female, top }), v);
+      for (const arm of [1, 3]) { const at = PARTS.cuff[0] + arm * 2 * cols, start = wide(at), end = wide(at + cols); expect(start, top).toBeGreaterThan(0.02); expect(end, top).toBeLessThan(start * 1.12); }
+    }
   });
   it('keep their feet on the ground and their heads up through every clip', () => {
     const v = new Float32Array(VERTS * 4), { points, tall } = dress(lookFor({ seed: 3, kind: 'civ' }), v), m = new Float32Array(BONES * 12);

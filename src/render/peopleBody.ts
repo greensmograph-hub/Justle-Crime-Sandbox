@@ -26,8 +26,8 @@ const EXTRA = (() => {
 export const topId = (t: Top) => TOPS.indexOf(t), bottomId = (b: Bottom) => BOTTOMS.indexOf(b), hairId = (h: Hair) => HAIRS.indexOf(h), hatId = (h: Hat) => HATS.indexOf(h), cutOf = (t: Top): Cut => CUT[t], legEnd = (b: Bottom) => LEG[b][3], skirted = (b: Bottom) => b in SKIRT;
 
 // ---------- the parts every person has beyond their skin: a hem, falling hair, a peak, glasses and something in the hand
-export const KIND = { body: 0, eyeL: 1, eyeR: 2, hem: 3, drape: 4, peak: 5, glasses: 6, prop: 7, crown: 8, neck: 9, bag: 10, stick: 11, ear: 12, cuff: 13 } as const;
-const HEM = { cols: 16, rows: 4 }, DRAPE = { cols: 11, rows: 6 }, PEAK = { cols: 8, rows: 2 }, CROWN = { cols: 16, rows: 7 }, NECK = { cols: 14, rows: 4 }, BAG = { cols: 6, rows: 5, n: 3 }, CUFF = { cols: 8, rows: 3, n: 4 }, LEGEND = { cols: 8, rows: 2, n: 2 };
+export const KIND = { body: 0, eyeL: 1, eyeR: 2, hem: 3, drape: 4, peak: 5, glasses: 6, prop: 7, crown: 8, neck: 9, bag: 10, stick: 11, ear: 12, cuff: 13, leg: 14 } as const;
+const HEM = { cols: 16, rows: 4 }, DRAPE = { cols: 11, rows: 6 }, PEAK = { cols: 8, rows: 2 }, CROWN = { cols: 16, rows: 7 }, NECK = { cols: 14, rows: 4 }, BAG = { cols: 6, rows: 5, n: 3 }, CUFF = { cols: 12, rows: 2, n: 4 }, LEGEND = { cols: 16, rows: 2, n: 2 };
 export const BODY = HEAD.verts, BONES = NAMES.length, POINTS = BONES + HEAD.points.length;
 const HEM0 = BODY, DRAPE0 = HEM0 + HEM.cols * HEM.rows, PEAK0 = DRAPE0 + DRAPE.cols * DRAPE.rows, GLASS0 = PEAK0 + PEAK.cols * PEAK.rows, PROP0 = GLASS0 + 16, CROWN0 = PROP0 + 16, NECK0 = CROWN0 + CROWN.cols * CROWN.rows, BAG0 = NECK0 + NECK.cols * NECK.rows, STICK0 = BAG0 + BAG.cols * BAG.rows * BAG.n, EAR0 = STICK0 + 8, CUFF0 = EAR0 + 12, LEGEND0 = CUFF0 + CUFF.cols * CUFF.rows * CUFF.n;
 /** Where the vertices of each part begin and end, for the checks in test/people.test.ts. */
@@ -69,8 +69,7 @@ const SHOD = (() => { const ao = u8('ao'); return Uint8Array.from({ length: BODY
     for (const q of ring) { const i = q.v * 3; if (q.low) { body[i] = c + (q.x >= mid - 0.003 ? 1 : -1) * half * 0.9; body[i + 1] = 0.001; } else if (tip) body[i] = c + (q.x >= mid ? 1 : -1) * half * (REF[i + 1] > 0.04 ? 0.85 : 1); }
   }
 }
-/** How much of the waist bends with the spine, so that the top of a hem moves with the cloth above it. */
-const SPINE = (() => { let s = 0, n = 0; for (let v = 0; v < BODY; v++) if (ARM[v] < 0 && Math.abs(REF[v * 3 + 1] - 1.04) < 0.03) { s += share(v, set('spine', 'chest')); n++; } return n ? s / n : 0.5; })();
+const BODY_Z = REF[(BODY + bone('spine')) * 3 + 2];
 
 /** A point on a rounded box, a unit across each way from its middle. */
 function pillow(c: number, r: number): [number, number, number] { const a = (c + 0.5) / BAG.cols * Math.PI * 2, b = (r / (BAG.rows - 1) - 0.5) * Math.PI, q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.45; return [q(Math.cos(b)) * q(Math.sin(a)), q(Math.sin(b)), q(Math.cos(b)) * q(Math.cos(a))]; }
@@ -95,9 +94,13 @@ function fixed() {
     }
     if (e >= 0) for (let k = 0; k < 3; k++) ref[v * 3 + k] = (REF[v * 3 + k] - REF[EYES[e] * 3 + k]) / 0.0125;
   }
+  // Where a part of its own goes on from the cloth of the body, it moves with that cloth and is lit like it.
+  const like = (at: number[], f: (v: number) => boolean): [string, number][] => { const sum = new Float32Array(BONES); for (let v = 0; v < BODY; v++) if (f(v)) { const near = Math.exp(-((REF[v * 3] - at[0]) ** 2 + (REF[v * 3 + 1] - at[1]) ** 2 + (REF[v * 3 + 2] - at[2]) ** 2) / 0.0008); for (let k = 0; k < 3; k++) sum[B[v * 3 + k]] += W[v * 3 + k] * near; } const top = [...sum.keys()].sort((x, y) => sum[y] - sum[x]).slice(0, 3), all = top.reduce((n, b) => n + sum[b], 0); return top.map(b => [NAMES[b], sum[b] / all]); };
+  const shade = (f: (v: number) => boolean) => { let s = 0, n = 0; for (let v = 0; v < BODY; v++) if (f(v)) { s += ao[v]; n++; } return s / n / 255; };
+  const dim = shade(v => ARM[v] < 0 && HANDW[v] < 0.1 && Math.abs(REF[v * 3 + 1] - 1.04) < 0.03);
   for (let r = 0; r < HEM.rows; r++) for (let c = 0; c < HEM.cols; c++) {
     const v = HEM0 + r * HEM.cols + c, t = r / (HEM.rows - 1), a = (c / HEM.cols) * Math.PI * 2, side = Math.min(1, Math.max(0, 0.5 - Math.sin(a) * 1.1)), leg = t * 0.72;
-    ref.set([Math.sin(a), t, -Math.cos(a)], v * 3); put(v, KIND.hem, t, 0.95 - t * 0.1, r ? [['hips', 1 - leg], ['thighL', leg * side], ['thighR', leg * (1 - side)]] : [['hips', 1 - SPINE], ['spine', SPINE]]);
+    ref.set([Math.sin(a), t, -Math.cos(a)], v * 3); put(v, KIND.hem, t, r ? 0.95 - t * 0.1 : dim, r ? [['hips', 1 - leg], ['thighL', leg * side], ['thighR', leg * (1 - side)]] : like([Math.sin(a) * 0.15, 1.04, BODY_Z - Math.cos(a) * 0.11], u => ARM[u] < 0 && HANDW[u] < 0.1));
   }
   for (let r = 0; r < DRAPE.rows; r++) for (let c = 0; c < DRAPE.cols; c++) {
     const v = DRAPE0 + r * DRAPE.cols + c, t = r / (DRAPE.rows - 1), body = Math.max(0, t * 1.25 - 0.45);
@@ -108,10 +111,11 @@ function fixed() {
   ring(CROWN0, CROWN, KIND.crown, () => [['head', 1]]); ring(NECK0, NECK, KIND.neck, () => [['chest', 0.6], ['neck', 0.4]]);
   for (let n = 0; n < BAG.n; n++) for (let r = 0; r < BAG.rows; r++) for (let c = 0; c < BAG.cols; c++) { const v = BAG0 + (n * BAG.rows + r) * BAG.cols + c, [x, y, z] = pillow(c, r); ref.set([x, y, z], v * 3); put(v, KIND.bag, n, 1, n ? [['hips', 1]] : [['chest', 0.75], ['spine', 0.25]]); }
   for (let v = STICK0; v < CUFF0; v++) { ref.set([v < EAR0 ? (v - STICK0) & 1 : 0, 0, 0], v * 3); put(v, v < EAR0 ? KIND.stick : KIND.ear, 0, 1, [['head', 1]]); }
+  const sleeve = [0.24, 0.8].map(m => shade(v => Math.abs(ARM[v] - m) < 0.05));
   // The ends of sleeves: a short one and a long one for each arm.
-  for (let n = 0; n < CUFF.n; n++) for (let r = 0; r < CUFF.rows; r++) for (let c = 0; c < CUFF.cols; c++) { const v = CUFF0 + (n * CUFF.rows + r) * CUFF.cols + c, s = SIDES[n >> 1], t = r / (CUFF.rows - 1); ref.set(cuffAt(REF, s, !!(n & 1), n & 1 ? 0.8 + t * 0.18 : 0.22 + t * 0.16, c, 0.045), v * 3); put(v, KIND.cuff, t, 0.97, [[`${n & 1 ? 'fore' : 'arm'}${s}`, 1]]); }
+  for (let n = 0; n < CUFF.n; n++) for (let r = 0; r < CUFF.rows; r++) for (let c = 0; c < CUFF.cols; c++) { const v = CUFF0 + (n * CUFF.rows + r) * CUFF.cols + c, s = SIDES[n >> 1], t = r / (CUFF.rows - 1); ref.set(cuffAt(REF, s, !!(n & 1), n & 1 ? 0.8 + t * 0.18 : 0.22 + t * 0.16, c, 0.045), v * 3); put(v, KIND.cuff, t, sleeve[n & 1], r ? [[`${n & 1 ? 'fore' : 'arm'}${s}`, 1]] : like([...ref.subarray(v * 3, v * 3 + 3)], u => ARM[u] > 0.05)); }
   // The ends of shorts, painted like the leg they go round.
-  for (const [n, s] of SIDES.entries()) for (let r = 0; r < LEGEND.rows; r++) for (let c = 0; c < LEGEND.cols; c++) { const v = LEGEND0 + (n * LEGEND.rows + r) * LEGEND.cols + c, a = c / LEGEND.cols * Math.PI * 2, y = r ? LEG.shorts[3] + 0.004 : LEG.shorts[3] + 0.1, b = (BODY + bone(`thigh${s}`)) * 3, e = (BODY + bone(`shin${s}`)) * 3, t = (REF[b + 1] - y) / (REF[b + 1] - REF[e + 1]); ref.set([REF[b] + (REF[e] - REF[b]) * t + Math.sin(a) * 0.075, y, REF[b + 2] + (REF[e + 2] - REF[b + 2]) * t - Math.cos(a) * 0.075], v * 3); put(v, KIND.body, -0.3, 0.97, [[`thigh${s}`, 1]]); }
+  for (const [n, s] of SIDES.entries()) for (let r = 0; r < LEGEND.rows; r++) for (let c = 0; c < LEGEND.cols; c++) { const v = LEGEND0 + (n * LEGEND.rows + r) * LEGEND.cols + c, a = c / LEGEND.cols * Math.PI * 2, y = r ? LEG.shorts[3] + 0.004 : LEG.shorts[3] + 0.1, b = (BODY + bone(`thigh${s}`)) * 3, e = (BODY + bone(`shin${s}`)) * 3, t = (REF[b + 1] - y) / (REF[b + 1] - REF[e + 1]); ref.set([REF[b] + (REF[e] - REF[b]) * t + Math.sin(a) * 0.075, y, REF[b + 2] + (REF[e + 2] - REF[b + 2]) * t - Math.cos(a) * 0.075], v * 3); put(v, KIND.leg, -0.3, shade(v => LEGW[v] > 0.5 && Math.abs(REF[v * 3 + 1] - LEG.shorts[3] - 0.1) < 0.06), like([...ref.subarray(v * 3, v * 3 + 3)], u => LEGW[u] > 0.4 && REF[u * 3] * REF[b] > 0)); }
   return { ref, info, bones, weights };
 }
 export const FIXED = fixed();
@@ -124,8 +128,8 @@ export const LODS = [0, 1, 2].map(l => {
   const s = l ? 2 : 1; grid(HEM0, HEM.cols, HEM.rows, true, s, l ? 3 : 1); grid(DRAPE0, DRAPE.cols, DRAPE.rows, false, s, l ? 5 : 1);
   grid(CROWN0, CROWN.cols, CROWN.rows, true, l > 1 ? 4 : s, l > 1 ? 3 : s); if (l < 2) { grid(NECK0, NECK.cols, NECK.rows, true, s, l ? 3 : 1); for (let n = 0; n < BAG.n; n++) grid(BAG0 + n * BAG.cols * BAG.rows, BAG.cols, BAG.rows, true, s, s); }
   if (l < 2) { grid(PEAK0, PEAK.cols, PEAK.rows, false, s, 1); for (const p of l ? [PROP0, PROP0 + 8] : [PROP0, PROP0 + 8, STICK0]) for (const [a, b, c, d] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) out.push(p + a, p + b, p + c, p + a, p + c, p + d); }
-  if (l < 2) for (let n = 0; n < CUFF.n; n++) grid(CUFF0 + n * CUFF.cols * CUFF.rows, CUFF.cols, CUFF.rows, true, s, s);
-  if (l < 2) for (let n = 0; n < LEGEND.n; n++) grid(LEGEND0 + n * LEGEND.cols * LEGEND.rows, LEGEND.cols, LEGEND.rows, true, s, 1);
+  if (l < 2) for (let n = 0; n < CUFF.n; n++) grid(CUFF0 + n * CUFF.cols * CUFF.rows, CUFF.cols, CUFF.rows, true, l ? 3 : 1, 1);
+  if (l < 2) for (let n = 0; n < LEGEND.n; n++) grid(LEGEND0 + n * LEGEND.cols * LEGEND.rows, LEGEND.cols, LEGEND.rows, true, l ? 4 : 1, 1);
   if (!l) for (let q = 0; q < 4; q++) { const a = GLASS0 + q * 4; out.push(a, a + 1, a + 2, a, a + 2, a + 3); }
   if (!l) for (const a of [EAR0, EAR0 + 6]) for (let q = 0; q < 4; q++) { const b = a + 1 + q, c = a + 1 + ((q + 1) % 4); out.push(a, b, c, a + 5, c, b); }
   return new Uint16Array(out);
@@ -147,6 +151,32 @@ function string(reach: Float32Array, at: number, n: number, out: Float32Array) {
   for (let q = 0; q < n; q++) { let r = Infinity; for (let j = -n / 4 + 1; j < n / 4; j++) r = Math.min(r, reach[at + (q + j + n) % n] / Math.cos(j / n * Math.PI * 2)); out[at + q] = r; }
 }
 const between = (a: Float32Array, row: number, an: number) => { const u = ((an / (Math.PI * 2)) % 1 + 1) % 1 * WAYS, q = Math.floor(u), f = u - q; return a[row * WAYS + q % WAYS] * (1 - f) + a[row * WAYS + (q + 1) % WAYS] * f; };
+/** Pairs of neighbouring points among some, which is where to look for how wide the cloth is at one exact height. */
+const edgesOf = (list: Uint16Array) => { const own = new Set(list), out = new Set<number>(), f = u16('lod0'); for (let i = 0; i < f.length; i++) { const a = f[i], b = f[i % 3 === 2 ? i - 2 : i + 1]; if (own.has(a) && own.has(b)) out.add(Math.min(a, b) * 4096 + Math.max(a, b)); } return Uint16Array.from([...out].flatMap(e => [e >> 12, e & 4095])); };
+const LEG_EDGES = LEGS_OF.map(edgesOf), ARM_EDGES = ARMS_OF.map(edgesOf), WAIST_EDGES = edgesOf(pickOf(v => ARM[v] < 0 && HANDW[v] < 0.1 && REF[v * 3 + 1] > 0.88 && REF[v * 3 + 1] < 1.2));
+type Cross = [number, number, number]; const SEAMS: [number, Cross, Cross, number][] = [];
+/**
+ * Finds the finished cloth where it crosses a level, at some even steps round its middle, so that a part of its own can take over exactly there.
+ * `flat` turns a point into two distances from the middle, sideways and forward. The vertices from `first` on will be lit like the cloth they continue.
+ */
+function seam(edges: Uint16Array, level: number, of: (v: number) => number, flat: (p: Float32Array) => [number, number], steps: number, first: number) {
+  const ring: { a: number; r: number; p: Float32Array; e: Cross }[] = [], out = new Float32Array(steps * 3), turn = Math.PI * 2;
+  for (let i = 0; i < edges.length; i += 2) {
+    const a = edges[i], b = edges[i + 1], p = of(a) - level, q = of(b) - level; if (p > 0 === q > 0) continue; const t = p / (p - q), at = new Float32Array(3);
+    for (let j = 0; j < 3; j++) at[j] = P[a * 3 + j] + (P[b * 3 + j] - P[a * 3 + j]) * t;
+    const [u, w] = flat(at); ring.push({ a: (Math.atan2(u, w) + turn) % turn, r: Math.hypot(u, w), p: at, e: [a, b, t] });
+  }
+  ring.sort((x, y) => x.a - y.a);
+  for (let k = 0; k < steps && ring.length; k++) {
+    const a = k / steps * turn, n = ring.findIndex(q => q.a >= a), hi = ring[Math.max(0, n)], lo = ring[(n < 1 ? ring.length : n) - 1], gap = (hi.a - lo.a + turn) % turn || turn, t = clamp(((a - lo.a + turn) % turn) / gap);
+    for (let j = 0; j < 3; j++) out[k * 3 + j] = lo.p[j] + (hi.p[j] - lo.p[j]) * t;
+    // Cloth has corners between the steps. The one that stands out most is taken in place of the point on the step, or it would show.
+    const [u, w] = flat(out.subarray(k * 3, k * 3 + 3)); let best = Math.hypot(u, w), corner: (typeof ring)[number] | null = null;
+    for (const q of ring) if (q.r > best && Math.abs((q.a - a + turn * 1.5) % turn - turn / 2) < turn / steps * 0.45) { best = q.r; corner = q; }
+    if (corner) { out.set(corner.p, k * 3); SEAMS.push([first + k, corner.e, corner.e, 0]); } else SEAMS.push([first + k, lo.e, hi.e, t]);
+  }
+  return out;
+}
 /** Where the ends of the sleeves are, for the person being dressed. */
 const RIM = new Float32Array(CUFF.cols * CUFF.rows * CUFF.n * 3), LEG_RIM = new Float32Array(LEGEND.cols * LEGEND.rows * LEGEND.n * 3);
 /** Lets trousers, shirts and sleeves hang from where the body is widest, in place of following every muscle. */
@@ -165,18 +195,16 @@ function loosen(k: Look, cut: Cut, scale: number, boots: number) {
       const sx = x / r; if (sx * side < 0) grow = Math.min(grow, Math.max(0, (Math.abs(P[v * 3]) - 0.006) / -(sx * side)));
       // The last points of the leg make the opening: the ones inside the shoe come up under it, so that it stays wide to the end.
       if (!boots && end < 0.2 && ry < 0.16) { const inside = smooth(0.112, 0.09, ry); P[v * 3 + 1] = (0.046 + 0.022 * Math.max(0, -z / r) + 0.012 * inside + (k.bottom === 'joggers' ? 0.03 : 0)) * scale; grow -= 0.02 * inside; }
-      if (end > 0.3) grow = Math.max(0, grow - 0.007 * smooth(end + 0.09, end + 0.07, ry)) * smooth(end + 0.01, end + 0.05, ry);
+      if (end > 0.3) grow = Math.max(0, grow - 0.007 * smooth(end + 0.09, end + 0.07, ry)) * smooth(end + 0.01, end + 0.05, ry) - 0.022 * smooth(end + 0.07, end + 0.05, ry) * smooth(end - 0.01, end + 0.01, ry); // the leg inside keeps clear of the cloth
       P[v * 3] += sx * grow; P[v * 3 + 2] += z / r * grow;
     }
   }
   for (let i = 0; i < LEG_RIM.length; i++) LEG_RIM[i] = at(bone(`thigh${SIDES[Math.floor(i / LEG_RIM.length * 2)]}`), i % 3);
-  if (width && end > 0.3) for (const [i, s] of SIDES.entries()) { // the end of a pair of shorts stands open round the leg
-    const list = LEGS_OF[i], a = bone(`thigh${s}`), b = bone(`shin${s}`), side = Math.sign(at(a, 0)), reach = new Float32Array(WAYS * 2), round = new Float32Array(WAYS * 2);
-    const middle = (y: number, j: number) => at(a, j) + (at(b, j) - at(a, j)) * clamp((at(a, 1) - y) / (at(a, 1) - at(b, 1)));
-    for (const v of list) { const h = REF[v * 3 + 1] - end, row = h > 0.07 && h < 0.17 ? 0 : h > -0.02 && h <= 0.07 ? WAYS : -1; if (row < 0) continue; const y = P[v * 3 + 1], x = P[v * 3] - middle(y, 0), z = P[v * 3 + 2] - middle(y, 2); for (let q = 0; q < WAYS; q++) reach[row + q] = Math.max(reach[row + q], x * SIN[q] - z * COS[q]); }
-    string(reach, 0, WAYS, round); string(reach, WAYS, WAYS, round);
+  if (width && end > 0.3) for (const [i, s] of SIDES.entries()) { // the end of a pair of shorts takes over from the cloth above it and stands open round the leg
+    const a = bone(`thigh${s}`), b = bone(`shin${s}`), side = Math.sign(at(a, 0)), middle = (y: number, j: number) => at(a, j) + (at(b, j) - at(a, j)) * clamp((at(a, 1) - y) / (at(a, 1) - at(b, 1)));
+    const top = seam(LEG_EDGES[i], end + 0.1, v => REF[v * 3 + 1], p => [p[0] - middle(p[1], 0), middle(p[1], 2) - p[2]], LEGEND.cols, LEGEND0 + i * LEGEND.rows * LEGEND.cols); let from = 0; for (let c = 0; c < LEGEND.cols; c++) from += top[c * 3 + 1] / LEGEND.cols;
     for (let r = 0; r < LEGEND.rows; r++) for (let c = 0; c < LEGEND.cols; c++) {
-      const an = c / LEGEND.cols * Math.PI * 2, y = (end + (r ? 0 : 0.1)) * scale, d = r ? Math.max(between(round, 1, an) + 0.008, between(round, 0, an) + 0.003) : between(round, 0, an) - 0.003, x = middle(y, 0) + Math.sin(an) * d;
+      const y0 = top[c * 3 + 1], an = Math.atan2(top[c * 3] - middle(y0, 0), middle(y0, 2) - top[c * 3 + 2]), y = r ? from - 0.1 * scale : y0, d = Math.hypot(top[c * 3] - middle(y0, 0), top[c * 3 + 2] - middle(y0, 2)) + (r ? 0.007 : 0.0015), x = middle(y, 0) + Math.sin(an) * d;
       LEG_RIM.set([side * Math.max(0.004, x * side), y, middle(y, 2) - Math.cos(an) * d], ((i * LEGEND.rows + r) * LEGEND.cols + c) * 3);
     }
   }
@@ -201,8 +229,12 @@ function loosen(k: Look, cut: Cut, scale: number, boots: number) {
       if (rim && m > cut.sleeve - 0.08) skin = Math.max(skin, best); if (m >= cut.sleeve) continue;
       const grow = Math.max(0, tube(m) - best - (rim ? 0.007 * smooth(from + 0.02, from + 0.06, m) : 0)) * smooth(0.1, 0.24, m) * big * (rim ? 1 - smooth(cut.sleeve - 0.07, cut.sleeve - 0.03, m) : 1); for (let j = 0; j < 3; j++) P[v * 3 + j] += d[j] / (best || 1) * grow;
     }
-    // The end of the sleeve is a ring of its own, so that it is cut straight and stands open round the arm.
-    if (rim) for (let r = 0; r < CUFF.rows; r++) for (let c = 0; c < CUFF.cols; c++) { const t = r / (CUFF.rows - 1), m = from + (cut.sleeve - from) * t, w = tube(m), end = Math.max(skin + 0.003, skin + (tube(cut.sleeve) - skin) * big), wide = r > 1 ? end : (skin + (w - skin) * big) * (1 - t) + end * t - (r ? 0 : 0.007); RIM.set(cuffAt(P, s, long, m, c, wide), (((i * 2 + (long ? 1 : 0)) * CUFF.rows + r) * CUFF.cols + c) * 3); }
+    // The end of the sleeve is a ring of its own, so that it is cut straight and stands open round the arm. It starts as wide as the sleeve is there and runs on in one line.
+    if (rim) {
+      const n = long ? 1 : 0, b = a[n], e = a[n + 1].map((x, j) => x - b[j]), l = Math.hypot(...e), d = e.map(x => x / l), g = Math.hypot(d[0], d[1]), u = [-d[1] / g, d[0] / g, 0], w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], to = (p: Float32Array, f: number[]) => (p[0] - b[0]) * f[0] + (p[1] - b[1]) * f[1] + (p[2] - b[2]) * f[2];
+      const top = seam(ARM_EDGES[i], from, v => ARM[v], p => [to(p, w), to(p, u)], CUFF.cols, CUFF0 + (i * 2 + n) * CUFF.rows * CUFF.cols), end = skin + (tube(cut.sleeve) - skin) * big;
+      for (let c = 0; c < CUFF.cols; c++) { const q = top.subarray(c * 3, c * 3 + 3), start = Math.hypot(to(q, u), to(q, w)) + 0.0015, way = Math.atan2(to(q, w), to(q, u)) / (Math.PI * 2) * CUFF.cols, first = (to(q, d) / l + n) / 2, last = Math.max(skin + 0.003, long ? Math.min(end, start) : start * 0.6 + end * 0.4); for (let r = 0; r < CUFF.rows; r++) { const t = r / (CUFF.rows - 1); RIM.set(cuffAt(P, s, long, first + (cut.sleeve - first) * t, way, start + (last - start) * t), (((i * 2 + n) * CUFF.rows + r) * CUFF.cols + c) * 3); } }
+    }
   }
 }
 const FACE_MAP = FACE.map();
@@ -272,7 +304,7 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
     if (cap) { P[i + 1] -= 0.020 * cap * Math.max(0, N[i + 1]); P[i] -= Math.sign(x) * 0.012 * cap; }
   }
 
-  loosen(k, cut, P[(BODY + bone('hips')) * 3 + 1] / REF[(BODY + bone('hips')) * 3 + 1], tucked ? shaft : 0);
+  SEAMS.length = 0; loosen(k, cut, P[(BODY + bone('hips')) * 3 + 1] / REF[(BODY + bone('hips')) * 3 + 1], tucked ? shaft : 0);
 
   // ---------- the hem: how far the hips and thighs reach in each direction, then hang cloth from that
   const X = out, set3 = (v: number, x: number, y: number, z: number) => { X[v * 4] = x; X[v * 4 + 1] = y; X[v * 4 + 2] = z; };
@@ -284,12 +316,14 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
     for (let r = 0; r < HEM.rows; r++) { const y = topY + (hem - topY) * (r / (HEM.rows - 1)); if (Math.abs(REF[v * 3 + 1] - y) > (r ? 0.065 : 0.034) + (topY - hem) * 0.06) continue; for (let q = 0; q < HEM.cols; q++) { const an = (q / HEM.cols) * Math.PI * 2, d = P[v * 3] * Math.sin(an) - (P[v * 3 + 2] - cz) * Math.cos(an), at = r * HEM.cols + q; if (d > reach[at]) reach[at] = d; } }
   }
   if (hang) { const line = new Float32Array(reach.length); for (let r = 0; r < HEM.rows; r++) string(reach, r * HEM.cols, HEM.cols, line); for (let i = 0; i < line.length; i++) reach[i] = line[i] * 1.015; }
+  // A top starts to hang exactly where it leaves the waist.
+  const belt = hang && !tube ? seam(WAIST_EDGES, topY, v => REF[v * 3 + 1], p => [p[0], cz - p[2]], HEM.cols, HEM0) : null; if (belt) for (let q = 0; q < HEM.cols; q++) reach[q] = Math.hypot(belt[q * 3], belt[q * 3 + 2] - cz);
   for (let r = 0; r < HEM.rows; r++) for (let q = 0; q < HEM.cols; q++) {
-    const v = HEM0 + r * HEM.cols + q, at = r * HEM.cols + q, t = r / (HEM.rows - 1), an = (q / HEM.cols) * Math.PI * 2;
+    const v = HEM0 + r * HEM.cols + q, at = r * HEM.cols + q, t = r / (HEM.rows - 1), an = !r && belt ? Math.atan2(belt[q * 3], cz - belt[q * 3 + 2]) : (q / HEM.cols) * Math.PI * 2;
     if (!hang) { set3(v, 0, 0.9, cz); continue; }
     if (r) reach[at] = Math.max(reach[at], reach[at - HEM.cols] * (tube ? 0.985 : 0.97)); // cloth hangs from the widest point above
     let d = reach[at] + (r ? 0.004 + (tube ? (k.bottom === 'mini' ? 0.012 : 0.03) : cut.flare * (hem > 0.7 ? 0.45 : 1)) * t : 0.0015); if (k.top === 'apron' && !tube && Math.cos(an) < -0.15) d = r ? 0.05 : d;
-    set3(v, d * Math.sin(an), (topY + (hem - topY) * t) * scale, cz - d * Math.cos(an));
+    set3(v, d * Math.sin(an), !r && belt ? belt[q * 3 + 1] : (topY + (hem - topY) * t) * scale, cz - d * Math.cos(an));
   }
 
   // ---------- hair that falls, the peak of a cap, glasses, and what is in the hand
@@ -349,6 +383,7 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
   // ---------- smooth normals over the finished figure, packed two to a float
   for (let v = 0; v < VERTS; v++) { Q[v * 3] = X[v * 4]; Q[v * 3 + 1] = X[v * 4 + 1]; Q[v * 3 + 2] = X[v * 4 + 2]; }
   normals(Q, VERTS, SKIN_FACES);
+  for (const [v, lo, hi, t] of SEAMS) { const x = [0, 1, 2].map(j => { const on = ([a, b, f]: Cross) => N[a * 3 + j] * (1 - f) + N[b * 3 + j] * f; return on(lo) * (1 - t) + on(hi) * t; }), l = Math.hypot(...x) || 1; for (let j = 0; j < 3; j++) N[v * 3 + j] = x[j] / l; }
   for (let v = 0; v < VERTS; v++) {
     const x = N[v * 3], y = N[v * 3 + 1], z = N[v * 3 + 2], l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let p = x / l, q = y / l;
     if (z < 0) { const o = p; p = (1 - Math.abs(q)) * (o < 0 ? -1 : 1); q = (1 - Math.abs(o)) * (q < 0 ? -1 : 1); }

@@ -58,6 +58,8 @@ export const WIDTH: Partial<Record<Bottom, [number, number]>> = {
 };
 /** How a top hangs: 1 falls straight from the chest and shoulder blades, 0 follows the body. */
 export const FALL: Partial<Record<Top, number>> = { tank: 0.35, bra: 0, crop: 0, turtle: 0.6, waistcoat: 0.55, blouse: 0.7, suit: 0.8, blazer: 0.8 };
+/** Whether the sleeves of a top end in a ring of their own. Tight ones and rolled ones do not. */
+export const sleeveEnds = (t: Top) => (FALL[t] ?? 1) > 0 && (CUT[t].sleeve > 0.9 || CUT[t].sleeve > 0.15 && CUT[t].sleeve < 0.5);
 export const BOTTOMS = Object.keys(LEG) as Bottom[];
 /** Bottoms that hang as one tube, and where each ends. */
 export const SKIRT: Partial<Record<Bottom, number>> = { skirt: 0.5, dress: 0.54, mini: 0.68, longskirt: 0.28 };
