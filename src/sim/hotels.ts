@@ -1,4 +1,5 @@
 import { Rng } from '../core/rng';
+import { noteSold, OWN } from './tally';
 import { money } from '../core/money';
 import { hotelsOf } from '../world/hotels';
 import { CREW, away, learn } from './crew';
@@ -45,7 +46,7 @@ function take(sim: Sim, h: HotelDesk, n: number, cut = 0) {
 export function supply(sim: Sim, h: HotelDesk): Result {
   const d = h.deal; if (!d) return no('Nobody here is expecting anything.'); if (d.got >= d.n) return no('They are fully stocked. Come back when the next order opens.');
   const n = Math.min(d.n - d.got, sim.carrying(d.item)); if (n < 1) return no(`They want ${ITEMS[d.item].name.toLowerCase()}.`);
-  sim.spend(d.item, n); return ok(`${n} handed over for ${money(take(sim, h, n))}.${d.got < d.n ? ` ${d.n - d.got} to go.` : ''}`);
+  sim.spend(d.item, n); const pay = take(sim, h, n); noteSold(sim, OWN, d.item, n, pay); return ok(`${n} handed over for ${money(pay)}.${d.got < d.n ? ` ${d.n - d.got} to go.` : ''}`);
 }
 export function hourlyHotels(sim: Sim) {
   const s = sim.state;
@@ -55,7 +56,7 @@ export function hourlyHotels(sim: Sim) {
     const d = h.deal; if (!d) continue;
     if (d.runners && d.got < d.n) for (const r of s.people) {
       if (r.crew !== 'runner' || away(sim, r) || d.got >= d.n) continue; const b = sim.bizAt(r.post), n = b ? Math.min(Math.round(HOTEL.load * sim.bend('work', r, r.post)), b.store[d.item], d.n - d.got) : 0; if (n < 1) continue;
-      b!.store[d.item] -= n; take(sim, h, n, HOTEL.runnersCut); learn(sim, r, CREW.learn.sale, 'sales');
+      b!.store[d.item] -= n; noteSold(sim, b!.lot, d.item, n, take(sim, h, n, HOTEL.runnersCut)); learn(sim, r, CREW.learn.sale, 'sales');
     }
     if (sim.now() < d.due) continue;
     if (d.got < d.n && ++d.missed >= HOTEL.strikes) { sim.feel(p, -10, 'You kept their guests waiting'); sim.say(`${sim.lotName(h.lot)} has found another supplier.`, 'bad'); h.deal = null; continue; }

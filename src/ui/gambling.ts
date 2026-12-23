@@ -1,6 +1,6 @@
 import type { Game } from '../game/game';
-import { FURN, GAMBLING, GAMES, HOUSE, KNACKS, TRAITS, type GameKind } from '../sim/data';
-import { ask, asksFor, debtorOf, denAt, denLots, forgive, inRoom, isNight, knackOf, lean, managerOf, nameWord, putBank, raidRisk, running, skillOf, tablesIn, takeBank, throwOut, whyShut, worstWin, type Gambler } from '../sim/gambling';
+import { BAR, FURN, GAMBLING, GAMES, HOUSE, HOUSE_LEVELS, KNACKS, TRAITS, type GameKind } from '../sim/data';
+import { ask, asksFor, debtorOf, denAt, denLots, forgive, hasBar, houseLevel, inRoom, isNight, knackOf, lean, levelLack, levelOf, lowerHouse, managerOf, raiseHouse, nameWord, putBank, raidRisk, running, skillOf, tablesIn, takeBank, throwOut, wages, whyShut, worstWin, type Gambler } from '../sim/gambling';
 import { money, type Person } from '../sim/sim';
 import { bookIt, callCab, camerasIn, cutOff, ejectCrook, guardsAt, roughUp, sleepItOff, trouble } from '../sim/crooks';
 import { onFloor, onRacks, safeCash, safesIn } from '../sim/cash';
@@ -70,6 +70,15 @@ export function openHouse(g: Game, panel: Panel, lot: number) {
     }));
     if (!night && Object.keys(d.last).length) rows.push({ p: `Last night came to ${money(total(d.last))} before running costs.` });
     const drink = b.store.topshelf >= 1 ? 'fake top shelf' : b.store.hooch >= 1 ? 'moonshine' : ''; rows.push({ p: drink ? `Serving ${drink} from the racks. People bet more.` : 'Moonshine or fake top shelf on a rack here makes people bet more. Sofas, lamps and a TV bring more of them in.' });
+    const bought = d.level ?? 0, at = levelOf(sim, lot), next = HOUSE_LEVELS[bought + 1];
+    // Sizes of house only come up once there is more than a table in the corner.
+    if (bought || tablesIn(sim, lot).length > 1) {
+      rows.push({ h: 'The house', tone: 'goal', n: HOUSE_LEVELS[at].name }, { p: `${wages(sim, lot) ? `${money(wages(sim, lot))} a night in wages. ` : ''}${hasBar(sim, lot) ? 'The bartender keeps them playing and betting, and more of them drink too much.' : `A house bar brings more players and bigger bets, for ${money(BAR.wage)} a night.`} Up to ${houseLevel(sim, lot).regulars} regulars.` });
+      if (at < bought) rows.push({ p: `Built as a ${HOUSE_LEVELS[bought].name.toLowerCase()}, but it needs ${levelLack(sim, lot, bought)} to run as one.` });
+      if (next) rows.push({ label: `Build it up to a ${next.name.toLowerCase()}`, note: [money(next.cost), `${money(next.wage)} a night in wages`, `needs ${next.tables} tables, a manager${next.skill > 1 ? ` of house skill ${next.skill}` : ''}${next.bar ? ' and a house bar' : ''}`].join(' · '), off: !!levelLack(sim, lot, bought + 1), run: () => raiseHouse(sim, lot) });
+      if (next) rows.push({ p: 'A bigger house draws more players who bet more, and the police hear of it sooner.' });
+      if (bought) rows.push({ label: `Scale back to a ${HOUSE_LEVELS[bought - 1].name.toLowerCase()}`, note: 'Stops the wages · the building money is not returned', run: () => lowerHouse(sim, lot) });
+    }
     rows.push({ h: 'Manager', tone: 'you' });
     if (m) rows.push({ p: `${sim.name(m)}, house skill ${skillOf(sim, m)} of 3. ${KNACKS[knackOf(m)].label}: ${KNACKS[knackOf(m)].note.toLowerCase()}. At closing they top the bank up from the cash here, or from your pockets.` });
     else {
@@ -77,7 +86,7 @@ export function openHouse(g: Game, panel: Panel, lot: number) {
       const crew = sim.crew(); if (!crew.length) rows.push({ p: 'Hire somebody from the street first.' });
       for (const p of crew) rows.push({ label: `Put ${sim.name(p)} in charge`, note: `${KNACKS[knackOf(p)].label.toLowerCase()} · now ${p.crew === 'idle' ? 'free' : p.crew}`, run: () => { sim.assign(p, 'manager', lot); return `${p.first} runs the house now.`; } });
     }
-    rows.push({ h: 'Regulars', tone: 'you', n: `${regulars.length} / ${GAMBLING.regulars}` });
+    rows.push({ h: 'Regulars', tone: 'you', n: `${regulars.length} / ${houseLevel(sim, lot).regulars}` });
     if (!regulars.length) rows.push({ p: 'People who like the place start coming every night. Once they owe you, you can ask for more than money.' });
     for (const r of regulars) rows.push({ label: sim.name(s.people[r.who]), tone: trouble(r) ? 'bad' : r.stuck >= 0 && !r.promise ? 'goal' : undefined, note: standing(g, r), run: () => regular(g, panel, r) });
     return { title: 'Gambling house', tone: 'bank', sub: `${sim.lotName(lot)} · You have ${money(s.dirty)} cash`, rows };
@@ -92,7 +101,7 @@ export const gamblingScreen: Screen = {
     name: 'Tables', tone: 'bank',
     rows(g) {
       const { sim } = g, G = sim.state.x.gambling, rows: Row[] = [{ h: 'Gambling houses', tone: 'bank', n: denLots(sim).length }], owing = G.regulars.filter(r => r.debt >= 1 || r.promise).sort((a, b) => b.debt - a.debt);
-      for (const lot of denLots(sim)) { const d = denAt(sim, lot); rows.push({ label: sim.lotName(lot), note: `${whyShut(sim, lot) ?? `open, ${d.crowd} playing`} · ${money(d.bank)} in the bank · last night ${net(total(d.last))}`, run: () => mark(g, lot) }); }
+      for (const lot of denLots(sim)) { const d = denAt(sim, lot); rows.push({ label: sim.lotName(lot), note: `${levelOf(sim, lot) ? `${houseLevel(sim, lot).name} · ` : ''}${whyShut(sim, lot) ?? `open, ${d.crowd} playing`} · ${money(d.bank)} in the bank · last night ${net(total(d.last))}`, run: () => mark(g, lot) }); }
       if (owing.length || sim.state.x.unlocks.all) rows.push({ h: 'Who owes you', tone: 'goal', n: money(owing.reduce((n, r) => n + r.debt, 0)) }); if (!owing.length && sim.state.x.unlocks.all) rows.push({ p: 'Nobody yet.' }); else if (owing.length) rows.push({ p: 'Talk to them in person, or go through the book at a table in the house.' });
       for (const r of owing) { const p = sim.state.people[r.who]; rows.push({ label: sim.name(p), note: standing(g, r), run: () => mark(g, p.job === 'owner' ? p.lot : r.den) }); }
       for (const c of G.cars) rows.push({ label: 'A car is waiting for you', note: sim.lotName(c.lot), run: () => mark(g, c.lot) });

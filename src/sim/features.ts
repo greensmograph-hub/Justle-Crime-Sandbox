@@ -21,7 +21,9 @@ import { smuggling } from './smuggling';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
 import { story } from './story';
+import { ranks } from './ranks';
 import { layout } from './layout';
+import { tally } from './tally';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -84,10 +86,10 @@ export const FEATURES = {
   smuggling,
   schemes,
   upgrades,
-  story,
+  story, ranks,
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
-  layout,
+  layout, tally,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

@@ -1,4 +1,5 @@
 import { money } from '../core/money';
+import { noteSold, OWN } from './tally';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { lotOf, lotPoint, nearestCornerId } from '../world/city';
 import { landingOf, type Via, VIAS } from '../world/landings';
@@ -160,7 +161,7 @@ export function sendOut(sim: Sim, item: Item, src: Source): Result {
   const n = Math.min(o.left, have(sim, item, src)), total = n * o.price - fare(src);
   if (n < 1) return no(o.left ? "You don't have any here." : 'The car is full. Come back tomorrow.'); if (total <= 0) return no('That would not even pay the driver.');
   if (x.soldDay !== s.day) { x.soldDay = s.day; x.sold = {}; }
-  take(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; sim.bump('sales'); sim.bump('ships:rail'); sim.bump('earned', total); if (contraband(sim, item)) sim.crime(districtOf(sim, 'rail'), 3); dealt(sim, item, n);
+  take(sim, item, n, src); x.sold[item] = (x.sold[item] ?? 0) + n; s.dirty += total; noteSold(sim, 'from' in src ? src.from.lot : OWN, item, n, total); sim.bump('sales'); sim.bump('ships:rail'); sim.bump('earned', total); if (contraband(sim, item)) sim.crime(districtOf(sim, 'rail'), 3); dealt(sim, item, n);
   sim.feel(contact(sim, 'rail'), 1, `You sent ${n} ${lower(item)} out of town`); return ok(`${n} ${lower(item)} on their way out of town for ${money(total)}.`);
 }
 

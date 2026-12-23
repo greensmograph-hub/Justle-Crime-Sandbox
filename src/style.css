@@ -217,6 +217,13 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .places .meter.full .value { color: var(--goal); }
 .places .meter.over .fill { background: var(--bad); }
 .places .meter.over .value, .places small.warn { color: var(--bad); }
+.places .output { display: grid; gap: 4px; margin: 3px 0; padding: 4px 0 5px; border-block: 1px solid var(--line); }
+.places h5 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1; text-transform: uppercase; color: var(--ink-2); }
+.places .output .item { display: grid; grid-template-columns: 110px 1fr 140px; align-items: center; gap: 8px; }
+.places .output .name { line-height: 1; }
+.places .output .pair { display: grid; gap: 2px; }
+.places .output .track { height: 7px; }
+.places .output .value { text-align: right; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .places .in { background: var(--cash); }
 .places .out { background: var(--bad); }
 .places .safe { background: var(--you); }

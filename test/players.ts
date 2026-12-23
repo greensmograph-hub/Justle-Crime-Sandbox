@@ -587,7 +587,7 @@ export class Player {
   private planned = new Map<number, number>();
 
   /** What a house should keep in the bank for the tables it has. */
-  private float(lot: number) { return 400 + running(this.s, lot).reduce((n, f) => n + ({ cardtable: 60, slots: 250, blackjack: 350, roulette: 1800, bookdesk: 450 } as Record<string, number>)[f.kind], 0); }
+  private float(lot: number) { return 400 + running(this.s, lot).reduce((n, f) => n + ({ cardtable: 60, slots: 250, blackjack: 350, roulette: 1800, dicetable: 700, bookdesk: 450 } as Record<string, number>)[f.kind], 0); }
   private houseMoves(add: (label: string, lot: number, value: number, hours: number, run: () => void) => void) {
     const { s } = this, st = s.state, G = st.x.gambling;
     for (const lot of denLots(s)) {

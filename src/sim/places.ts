@@ -5,6 +5,7 @@ import { BIZ, CASH, FRONTS, FURN, ITEM_KEYS, UNITS } from './data';
 import { cornerCost, frontAt, tillOf } from './fronts';
 import { avBill, hackRisk, riskText, unprotected } from './hacking';
 import { onDuty, roomForCrew } from './posts';
+import { OWN, perDay } from './tally';
 import { drawOf, powerCap, powerUsed } from './power';
 import { threats, type Threat } from './risks';
 import { bookPace, rackRoom } from './upgrades';
@@ -33,7 +34,7 @@ export function placeStats(sim: Sim, b: Biz): PlaceStats {
 }
 
 export interface Flow { label: string; n: number; /** Where it goes or comes from. */ note: string }
-/** What an ordinary day brings in and takes out, as things stand. Sales by you and your runners are not counted. */
+/** What an ordinary day brings in and takes out, as things stand. Sales and machine cash are what the last days brought. */
 export function dailyFlows(sim: Sim): { in: Flow[]; out: Flow[]; washing: number; washPace: number } {
   let trade = 0, envelopes = 0, corners = 0, upkeep = 0, washing = 0, washPace = 0;
   for (const b of sim.state.biz) {
@@ -44,8 +45,10 @@ export function dailyFlows(sim: Sim): { in: Flow[]; out: Flow[]; washing: number
     if (b.faction === 0 && b.status === 'front') { envelopes += sim.protection(b); for (const c of frontAt(sim, b.lot)?.grown ?? []) corners += cornerCost(sim, c); }
     if (b.protect && b.faction === -1 && sim.control(sim.lot(b).corner) === 0) envelopes += Math.round(Math.max(0, Math.min(sim.protection(b), Math.floor(b.till))) * (1 - FRONTS.cut));
   }
+  const lots = [...new Set(Object.values(sim.state.x.tally.days).flatMap(d => Object.keys(d).map(Number)))].filter(l => l !== OWN);
+  const made = lots.map(l => perDay(sim, l)), own = perDay(sim, OWN);
   return {
-    in: [{ label: 'Shop trade', n: trade, note: 'to the bank' }, { label: 'Protection', n: envelopes, note: 'envelopes to pick up' }],
+    in: [{ label: 'Place sales', n: made.reduce((n, l) => n + l.money, 0), note: 'cash' }, { label: 'Your sales', n: own.money, note: 'and your vans, cash' }, { label: 'Machine cash', n: made.reduce((n, l) => n + l.cash, 0), note: 'to empty out' }, { label: 'Shop trade', n: trade, note: 'to the bank' }, { label: 'Protection', n: envelopes, note: 'envelopes to pick up' }],
     out: [{ label: 'Wages', n: sim.payroll(), note: 'cash' }, { label: 'Upkeep', n: upkeep, note: 'bank' }, { label: 'Anti-virus', n: avBill(sim), note: 'bank, then cash' }, { label: 'Front corners', n: corners, note: 'from envelopes' }],
     washing, washPace,
   };
