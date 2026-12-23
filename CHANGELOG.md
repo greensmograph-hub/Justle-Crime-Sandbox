@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.18.0
+
+- Phone (Tab) pages now open as you earn them. A new game starts with Map, Bag, Empire, Order, Help and You. People, News, Online, Heist, Rivals, Smuggling, City, Tables and Feds appear when you have what they need, with a message saying so. The "locked" button at the end of the row, or Help then Unlocks, says how to open each one. Saved games start with the pages they have already earned, and a page that has opened stays open.
+- Test tour: new check "Phone pages you earn". Other checks open every page.
+
 ## 0.17.0
 
 - Lookouts lose patience. The more you hang about a guarded shop, the sooner they come over and shove you, and if you keep at it they attack. Walking off for a few minutes lets them cool down.

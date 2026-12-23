@@ -21,6 +21,7 @@ import { bookPace } from '../sim/upgrades';
 import { openBench } from './upgrades';
 import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
+import { UNLOCKS, isOpen, unlock } from '../sim/unlocks';
 import { safeRows, rackCashRows, bagCashRows } from './cash';
 import { envelopeNote, placesChart } from './places';
 import { keptAt, washable } from '../sim/cash';
@@ -213,8 +214,13 @@ export class Screens {
       const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
       const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
       for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
+      // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
+      unlock(sim);
+      const closed = Object.keys(pages).filter(n => !isOpen(sim, n));
+      for (const n of closed) delete pages[n];
       if (!pages[this.tab]) this.tab = 'Map';
-      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
+      const locked = closed.length ? [{ name: `+${closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
+      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
     });
   }
   private bigMap: BigMap | null = null;
@@ -304,6 +310,7 @@ export class Screens {
         { tip: 'Every place supplies only so much power. The Order page shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
       Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
         { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
+      Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };
     return [{ seg: Object.keys(sections).map(n => ({ label: n, on: n === this.topic, run: () => { this.topic = n; } })) }, ...sections[this.topic]()];
   }
