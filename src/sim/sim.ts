@@ -54,7 +54,7 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean }
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number } }
 export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;

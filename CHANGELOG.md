@@ -4,7 +4,7 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-## 0.64.0
+## 0.65.0
 
 - Fixed: people in the alleys between blocks sat in mid-air. Their tables and chairs were there all along but were never drawn, and neither were the stalls, planters, tents and strings of lights around them. You see them all now, and can't walk through them.
 - Phone booths, news boxes and mailboxes face the pavement instead of the road.
@@ -14,6 +14,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - New games only: chain link fences split up the yards behind buildings, and the narrow alleys into them have gates. Some gates are locked, but there is always another way through.
 - Fixed: the police sometimes couldn't find their way through a narrow alley to somebody hiding behind the buildings.
 - Test tour: a new group of checks, "New 11: streets and back alleys".
+
+## 0.64.0
+
+- Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, places chained over unpaid bills, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
+- The lines people say over their heads are bigger.
 
 ## 0.63.0
 

@@ -4,6 +4,7 @@ import { lifePlay } from './life';
 import type { Actor } from './actors';
 import type { Furn } from '../sim/sim';
 import type { Game, Near, Target } from './game';
+import { tasks, type Marker } from './markers';
 import { craftPlay } from './craft';
 import { cashPlay } from './cash';
 import { fedsPlay } from './feds';
@@ -48,6 +49,8 @@ export interface Play {
   furn?(g: Game, f: Furn, at: Pick<Target, 'x' | 'y' | 'z'>): Omit<Target, 'x' | 'y' | 'z'> | null;
   /** A second thing to do to a person in reach, on the X key. The first feature to answer gets it. */
   person?(g: Game, a: Actor): { label: string; act: () => void } | null;
+  /** Where the player has something to do for this feature, for the floating markers. */
+  markers?(g: Game): Marker[];
   /** A key was pressed that nothing else uses. True if it was wanted. */
   key?(g: Game, code: string): boolean;
   /** The player has just been arrested or knocked out, and is home again. */
@@ -69,3 +72,11 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   storyPlay,
   politicsPlay,
   securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay];
+
+/** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
+export function markers(g: Game): Marker[] {
+  const out = [...PLAYS.flatMap(p => p.markers?.(g) ?? []), ...tasks(g)], w = g.waypoint;
+  // Whatever the player marked, or was told "marked on your map", unless something above already stands there.
+  if (w && !out.some(q => (q.x - w.x) ** 2 + (q.z - w.z) ** 2 < 9)) out.push({ x: w.x, y: 2.2, z: w.z, kind: 'mark' });
+  return out;
+}

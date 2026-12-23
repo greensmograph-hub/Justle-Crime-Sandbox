@@ -186,7 +186,7 @@ function land(sim: Sim, h: Shipment) {
   if (caught && contact(sim, h.via).rel >= SMUGGLING.warns) sim.say(`${contact(sim, h.via).first} calls: "Two officers are hanging around your crates. Watch yourself."`, 'bad');
 }
 /** Crates of a shipment that nobody has carried off yet. */
-function untouched(sim: Sim, h: Shipment) { const { zone: k, y } = landingOf(sim.city, h.via); return sim.state.crates.filter(c => h.crates.includes(c.id) && Math.abs(c.y - y) < 2.5 && c.x > k.x0 && c.x < k.x1 && c.z > k.z0 && c.z < k.z1); }
+export function untouched(sim: Sim, h: Shipment) { const { zone: k, y } = landingOf(sim.city, h.via); return sim.state.crates.filter(c => h.crates.includes(c.id) && Math.abs(c.y - y) < 2.5 && c.x > k.x0 && c.x < k.x1 && c.z > k.z0 && c.z < k.z1); }
 /** One of the crew takes what has landed into a van, as far as it fits. They leave crates alone that somebody is watching. Returns how many goods, or -1 for those. */
 export function pickUpLanded(sim: Sim, via: Via, cargo: Partial<Record<Item, number>>, room: number): number {
   const h = sim.state.x.smuggling.ships.find(q => q.via === via && q.until > sim.now()), crates = h ? untouched(sim, h) : []; if (!crates.length) return 0; if (h!.watched) return -1;
