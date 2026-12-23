@@ -1,4 +1,4 @@
-import { Rng } from '../core/rng';
+import { hashSeed, Rng } from '../core/rng';
 import { money } from '../core/money';
 import { lotOf, shopLevel } from '../world/city';
 import { planOf } from '../world/interior';
@@ -30,7 +30,9 @@ export function planParty(sim: Sim, rng: Rng, near?: number): boolean {
   const shops = (k: string) => s.biz.filter(b => b.lot < 1000 && b.faction === -1 && b.status === 'free' && sim.kind(b) === k && s.people[b.owner].rel > -8 && (near === undefined || apart(sim, b.lot, near) < 260)).map(b => ({ place: b.lot, host: b.owner }));
   const flats = () => { const q = rng.shuffle(s.people.filter(p => p.job === 'street' && !p.crew && p.rel > -5 && !sim.city.lots[lotOf(p.lot)].mark && (near === undefined || apart(sim, p.lot, near) < 260) && !m.hotels.some(h => h.who === p.id))); for (const p of q.slice(0, 12)) { const u = unitsNear(sim, p.lot, 1, k => ['flat', 'loft', 'penthouse'].includes(k)).filter(x => x.level < 4)[0]; if (u) return [{ place: u.place, host: p.id }]; } return []; };
   const taken = s.x.gambling.regulars.map(r => r.who);
-  for (const kind of rng.shuffle<PartyKind>(['dinner', 'lunch', 'poker', 'opening'])) {
+  // Whether it may be an opening comes from dice of its own, so the rest of the city's luck is as it was.
+  const art = new Rng(hashSeed(`opening ${s.seed} ${s.day} ${rng.state}`)).chance(0.25), usual = rng.shuffle<PartyKind>(['dinner', 'lunch', 'poker']);
+  for (const kind of art ? ['opening' as PartyKind, ...usual] : usual) {
     const list = kind === 'dinner' ? flats() : shops(kind === 'opening' ? 'gallery' : kind === 'lunch' ? 'diner' : 'bar'); if (!list.length) continue;
     const { place, host } = rng.pick(list), h = s.people[host];
     // Friends of the host first, then shopkeepers from around there who don't know the player well yet.
