@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { Box, Colliders } from '../game/physics';
 import { BAY_H, CURB, baysIn, entryU, streetShop, lotFrame, type City } from '../world/city';
+import { BACK_KEY, BACK_W, backDoor } from '../world/backdoors';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H, lockOn, type Lock, type Opening } from '../world/interior';
 import type { Glass } from './glass';
 import { MeshBuilder, type Paint } from './mesh';
 
-const COLORS: Record<string, number[]> = { street: [0x9cc0b0, 0xd89080, 0x90a0c0, 0xc8b088], unit: [0xc8a080, 0xb0a890, 0xa88878], inner: [0xf0e8d8], staff: [0x9aa8a8], roof: [0x8a9490] };
+const COLORS: Record<string, number[]> = { back: [0x8a9490, 0x7a5a50, 0x5f7486, 0x86806c], street: [0x9cc0b0, 0xd89080, 0x90a0c0, 0xc8b088], unit: [0xc8a080, 0xb0a890, 0xa88878], inner: [0xf0e8d8], staff: [0x9aa8a8], roof: [0x8a9490] };
 const SHOP_COLORS: Record<string, number[]> = { glass: [0x34383e, 0xa8aeb4, 0x7a5038, 0x3a6054, 0xe0dcd0], stone: [0xb89850], pub: [0x9a5a48, 0x5a7a64, 0x80506a], roller: [0x9aa4ac], blank: [0x8a949c], house: [0xb06050] };
 /** Warehouse doors. */
 const STEEL = [0x9aaab4, 0x8a9a7c, 0xb0705c, 0xa8a498];
@@ -79,17 +80,18 @@ function barnLeaf() {
   return m.build();
 }
 
-/** Every door in play: one street door per building, the big doors of warehouses, one shop door per business on the street, and those on the floors that are loaded. */
+/** Every door in play: one street door per building and a back door for most, the big doors of warehouses, one shop door per business on the street, and those on the floors that are loaded. */
 export class Doors {
   readonly group = new THREE.Group(); readonly all = new Map<number, Door>();
   private solid: Batch; private glazed: Batch; private barn: Batch; private moving = new Set<Door>(); private last = { x: 0, z: 0 };
   private M = new THREE.Matrix4(); private S = new THREE.Matrix4(); private T = new THREE.Matrix4(); private V = new THREE.Vector3(); private none = new THREE.Matrix4().makeScale(0, 0, 0);
   constructor(private city: City, mat: THREE.Material, private walls: Colliders, private glass: Glass) {
     const shops = city.lots.filter(streetShop).length, bays = city.lots.flatMap(baysIn).length;
-    this.solid = new Batch(solidLeaf(), mat, city.lots.length + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2); this.barn = new Batch(barnLeaf(), mat, bays * 2 + 1);
+    this.solid = new Batch(solidLeaf(), mat, city.lots.length * 2 + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2); this.barn = new Batch(barnLeaf(), mat, bays * 2 + 1);
     this.group.add(this.barn.mesh, this.solid.mesh, this.glazed.mesh, glass.mesh);
     for (const l of city.lots) {
       this.add(l.id, { u: entryU(l), v: 0.06, along: 'u', w: 1.2, h: DOOR_H, type: 'street', place: -1, key: STREET_KEY(l.id) }, CURB);
+      const back = backDoor(city, l.id); if (back !== undefined) this.add(l.id, { u: back, v: lotFrame(l).d - 0.06, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) }, CURB);
       for (const b of baysIn(l)) this.add(l.id, { u: b.u, v: 0.06, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key }, CURB);
       if (streetShop(l)) this.add(l.id, { u: shopDoor(l).u, v: 0.06, along: 'u', w: shopDoor(l).w, h: DOOR_H, type: 'shop', place: l.id, key: SHOP_KEY(l.id) }, CURB);
     }

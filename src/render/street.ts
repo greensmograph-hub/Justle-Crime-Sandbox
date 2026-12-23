@@ -1,5 +1,5 @@
 import { PLANTS, type Growth, type Plant } from '../assets/trees';
-import { CURB, type FenceKind, type Prop } from '../world/city';
+import { CURB, type Facing, type FenceKind, type Prop } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { facing, pickBy } from './cityKit';
 import type { MeshBuilder, Paint } from './mesh';
@@ -30,15 +30,25 @@ export function tree(a: Shape, s: number, p: Plant) {
   crown(a, p, p.half * tall, from, top, a.lite ? 2 : 4);
 }
 /** One panel of a fence or wall, with x along it. */
-function fence(a: Shape, kind: FenceKind, pick: number, rnd: () => number): [long: number, high: number] {
+function fence(a: Shape, kind: Exclude<FenceKind, 'gate' | 'shutgate'>, pick: number, rnd: () => number): [long: number, high: number] {
   const lay = (n: Parameters<typeof baked>[0], p: Paint, x = 0) => a.model(baked(n), x, 0, 0, p);
   switch (kind) {
     case 'rails': { const w = a.tex('grain', 0xb09880); if (a.lite) { a.box(-1, 0, -0.06, -0.88, 1.2, 0.06, w); for (const y of [0.45, 0.9]) a.box(-1, y, -0.04, 1, y + 0.1, 0.04, w); } else lay(pick < 0.25 ? 'railsCrossed' : 'rails', w); return [2, 1.1]; }
     case 'picket': { const w = a.tex('steel', pick < 0.5 ? 0xf0f0e6 : 0xe2e6da); if (a.lite) { for (const y of [0.35, 0.8]) a.box(-1.08, y, -0.02, 1.08, y + 0.1, 0.02, w); for (let i = 0; i < 6; i++) a.box(-1 + i * 0.36, 0.1, -0.03, -0.88 + i * 0.36, 1.2, 0.03, w); } else lay('picket', w); return [2.16, 1.25]; }
-    case 'chain': { const f = a.flat(0x7c8286); a.card(-1.34, 0, 1.34, 0, 0.3, 1.58, { ...a.tex('mesh'), tint: 5 }, [0, 0, 2.68, 1.28], 1, 1); if (a.lite) for (const x of [-1.33, 1.33]) a.box(x - 0.02, 0, -0.02, x + 0.02, 1.67, 0.02, f); else lay('chainFrame', f); return [2.68, 1.67]; }
+    case 'chain': { const f = a.flat(0x7c8286); a.card(-1.34, 0, 1.34, 0, 0.3, 1.58, { ...a.tex('mesh'), tint: 5 }, [0, 0, 2.68, 1.28], 1, 1); if (a.lite) for (const x of [-1.33, 1.33]) a.card(x - 0.03, 0, x + 0.03, 0, 0, 1.67, f, [0, 0, 1, 1], 1, 1); else lay('chainFrame', f); return [2.68, 1.67]; }
     case 'slabs': { const c = a.tex('panel', [0xe4e4e0, 0xc4c8c4, 0xb4b4ac][Math.floor(rnd() * 3)]); if (a.lite) a.box(-1.5, 0, -0.05, 1.5, 2.45, 0.05, c); else lay(pick < 0.4 ? 'slabs' : pick < 0.72 ? 'slabsChipped' : pick < 0.88 ? 'slabsBroken' : 'slabsLow', c); return [3.05, pick < 0.88 ? 2.4 : 1.4]; }
     case 'brick': { const b = a.tex('brick', 0xd89078), c = a.tex('panel', 0xe0dcd4); if (a.lite) a.box(-2, 0, -0.1, 2, 2.06, 0.1, b, c); else { lay('brickWall', b); lay('brickWallCap', c); for (const x of [-2, 2]) { lay('brickPost', b, x); lay('brickPostCap', c, x); } } return [4.3, 2.08]; }
   }
+}
+/** A tall chain link gate across an alley `w` metres wide, with barbed wire over the top. An open one stands folded back against the wall. */
+function gate(a: Shape, w: number, shut: boolean, wall: (u: number, v: number, h: number) => void) {
+  const f = a.flat(0x7c8286), dark = a.flat(0x54585a), H = 2.2, h = w / 2 - 0.03, mesh = { ...a.tex('mesh'), tint: 5 }, n = a.lite ? 3 : 6;
+  for (const x of [-h, h]) a.tube(x, 0, 0, x, H + 0.35, 0, 0.035, f, 0.035, n);
+  a.tube(-h, H + 0.05, 0, h, H + 0.05, 0, 0.02, f, 0.02, n); if (!a.lite) for (const y of [0.13, 0.24, 0.34]) a.tube(-h, H + y, 0, h, H + y, 0, 0.007, dark, 0.007, 3);
+  const leaf = (q: Shape, long: number) => { q.card(0, 0, long, 0, 0.12, H - 0.05, mesh, [0, 0, long, H - 0.17], 1, 1); for (const y of [0.1, H - 0.05]) q.tube(0, y, 0, long, y, 0, 0.022, f, 0.022, n); for (const x of [0, long]) q.tube(x, 0.1, 0, x, H - 0.05, 0, 0.022, f, 0.022, n); };
+  if (!shut) { leaf(a.at(-h + 0.05, 0, -0.02, Math.PI / 2 - 0.06), w - 0.2); return; }
+  leaf(a.at(-h + 0.04, 0, 0), w - 0.14); if (!a.lite) { a.box(h - 0.32, 1.02, 0.02, h - 0.08, 1.06, 0.05, dark); a.block(h - 0.24, 0.9, 0.03, h - 0.14, 1.02, 0.07, a.flat(0xc8a040), undefined, 0.01); }
+  wall(w / 2, 0.1, H + 0.3);
 }
 /** A cast iron street lamp with two lanterns, 5.2 m tall. The light is the same height as ever, so the pools on the pavement still fit (about 170). */
 function lamp(a: Shape, modern: boolean) {
@@ -47,14 +57,16 @@ function lamp(a: Shape, modern: boolean) {
   else { a.lathe(0, 0, [[0.05, 4.4], [0.09, 4.44], [0.05, 4.5], [0.1, 4.62], [0.14, 4.66]], iron, 8); a.lathe(0, 0, [[0.13, 4.66], [0.21, 4.86], [0.2, 5.02], [0.12, 5.16]], light, 8); a.lathe(0, 0, [[0.22, 5.1], [0.1, 5.24], [0.03, 5.3], [0.045, 5.36], [0, 5.42]], iron, 8); a.tube(-0.32, 4.2, 0, 0.32, 4.2, 0, 0.018, iron, 0.018, 5, true); }
 }
 
+/** The city notes these down as looking at the road they stand beside, but people use them from the pavement. Turned here, saved cities stay as they were. */
+const TURNED = new Set<Prop['kind']>(['payphone', 'news', 'mailbox']);
 /** Draws one thing standing in the street, and makes it solid where it should be. `smart` picks newer lamps, and `lite` is for seeing it from afar. */
 export function streetProp(m: MeshBuilder, p: Prop, walls: Colliders, smart: boolean, lite = false) {
-  const { x, z, s } = p, face = p.face ?? 0, rnd = chance(x, z), a = facing(m, x, z, face, CURB, true, lite), wall = (u: number, v: number, h: number) => { const w = face < 2 ? u : v, d = face < 2 ? v : u; walls.add(x - w, z - d, x + w, z + d, 0, h); }, corner = (w: number, d: number) => a.at(-w / 2, 0, -d / 2), dark = a.flat(0x2a2c2e), chrome = a.flat(0xb8bcc0);
+  const { x, z, s } = p, face = TURNED.has(p.kind) ? (((p.face ?? 0) ^ 1) as Facing) : p.face ?? 0, rnd = chance(x, z), a = facing(m, x, z, face, CURB, true, lite), wall = (u: number, v: number, h: number) => { const w = face < 2 ? u : v, d = face < 2 ? v : u; walls.add(x - w, z - d, x + w, z + d, 0, h); }, corner = (w: number, d: number) => a.at(-w / 2, 0, -d / 2), dark = a.flat(0x2a2c2e), chrome = a.flat(0xb8bcc0);
   switch (p.kind) {
     case 'lamp': lamp(a, smart); wall(0.1, 0.1, 5); break;
     case 'tree': tree(a.at(0, 0, 0, rnd() * 6), s, species(x, z, s, rnd)); wall(0.2, 0.2, 3); break;
     case 'bush': { const b = BUSH[Math.floor((p.tint ?? 0) * BUSH.length)]; crown(a.at(0, 0, 0, rnd() * 6), b, 0.95 * s, -0.04, (0.85 * 0.95 * s) / b.half, lite ? 2 : 3); break; }
-    case 'fence': { const [long, high] = fence(a, p.fence!, p.tint ?? 0, rnd); wall(long / 2, 0.1, high); break; }
+    case 'fence': { if (p.fence === 'gate' || p.fence === 'shutgate') { gate(a, s, p.fence === 'shutgate', wall); break; } const [long, high] = fence(a, p.fence!, p.tint ?? 0, rnd); wall(long / 2, 0.1, high); break; }
     case 'bin': { // a wire park bin with a lid, or a wheeled one
       if (rnd() < 0.7) { const c = a.flat(0x3e5648); a.lathe(0, 0, [[0.25, 0], [0.26, 0.06], [0.28, 0.72], [0.3, 0.74], [0.3, 0.8], [0.27, 0.8]], [c, a.tex('grille', 0x5c7a68, 0.5), c, c, c], 10); a.lathe(0, 0, [[0.27, 0.74], [0, 0.74]], a.flat(0x141614), 10); for (let i = 0; i < 4; i++) { const k = i * 1.571 + 0.785; a.tube(Math.cos(k) * 0.27, 0.78, Math.sin(k) * 0.27, Math.cos(k) * 0.25, 0.98, Math.sin(k) * 0.25, 0.014, c, 0.014, 4); } a.lathe(0, 0, [[0.29, 0.96], [0.2, 1.04], [0, 1.08]], c, 10); a.lathe(0, 0, [[0, 0.96], [0.29, 0.96]], dark, 10); if (rnd() < 0.5) M.bag(a, 0.42, 0.1, 0.2, 0.42, x, 0x24262a); }
       else M.wheelie(corner(0.6, 0.7), 0, [0x34504a, 0x3a3e44][rnd() < 0.5 ? 0 : 1], 0x24282a);

@@ -111,6 +111,13 @@ New games set `options.variety`. Without it a city is drawn as it was before, wh
 - People in the game are adults, and not old ones. Don't add children, or places meant for them.
 - A test that needs an empty street uses `street(seed)`; pass `lively` for one with its people and animals.
 
+### Yards, back doors and what rises from the street
+
+- `src/world/backdoors.ts` says which buildings have a back door and where. It is worked out from what stands behind them, not stored, so old saves have them too. The door opens into the staff room behind the stairs. Anything new that is put in a yard has to keep `backStep()` clear, or that building loses its door.
+- `src/world/backyards.ts` puts up the chain link and the alley gates, only with `options.fenced`, which new games set. It takes down again whatever would shut a yard or a back door off from the street (`cutOff()`).
+- `src/game/steam.ts` decides when each vent blows, from the clock alone. `src/render/fumes.ts` draws that steam and the barrel fires as particles, all in one draw call. The graphics card moves them, and only the nearest few are drawn at all.
+- Props in an alley lie outside every block. `buildCity` draws those an alley at a time.
+
 ## Addresses
 
 `src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
