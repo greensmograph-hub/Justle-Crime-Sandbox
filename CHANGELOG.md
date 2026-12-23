@@ -2,6 +2,15 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.39.0
+
+- A sit-down is a real trade now. Both sides put things on the table: deals, cash, goods, a front, where another gang sleeps, or a cut paid every day for ten days.
+- The boss opens with what they want for a deal, and it is rarely just cash. Only the greedy ones take cash for everything. Every gang is short of some goods and pays more for them.
+- How even it has to be depends on how you stand. An angry gang wants more than its side is worth, a friendly one lets things go, and one that is losing a war pays you.
+- Too many bad offers and they walk out. Offer more than is fair and they are less angry with you.
+- Miss a day of a cut you promised, and your deal is broken.
+- Test tour: new check "Trading at a sit-down".
+
 ## 0.38.1
 
 - The game does less drawing work each frame: doors and windows that are far off or behind you are skipped, and closed shops' lights cost less.
