@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.27.0
+
+- Cars stop bullets, yours and everyone else's, so you can take cover behind one. Crouch to get your head down.
+- Shooting a car damages it: dents, windows that crack and then smash and let rounds through, tires that come off, alarms on parked cars, and now and then a fire in one that is badly shot up.
+- Test tour: new check "Cars as cover".
+
 ## 0.26.0
 
 - Hold the right button to aim down the sights of any gun. The view closes in, your walk slows, and shots go much straighter than from the hip, where moving now spreads them further. The hunting rifle has a scope.
