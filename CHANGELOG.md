@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.35.1
+
+- A runner or anybody else driving a route is no longer also walking around somewhere else.
+- At each stop near you, the driver gets out of the car or van, walks to the rack, counter, contact or door, and comes back. The van waits for them and then drives on.
+- Test tour: "Delivery routes and vans" is updated, so it asks to be tested again.
+
 ## 0.35.0
 
 - Envelopes left lying at your safehouse can now be stolen. A break-in takes the ones that have sat there overnight, along with loose cash. A camera or a guard makes it rarer, and money locked in a safe stays.
