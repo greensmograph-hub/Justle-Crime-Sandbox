@@ -200,64 +200,77 @@ export class Pack extends Job {
   protected run(dt: number) { this.time += dt; if (this.time >= this.limit) this.finish(this.filled); }
 }
 
-export interface Mote { x: number; y: number; speed: number; sway: number; phase: number; /** Soot, which spoils the jar. */ soot: boolean; gone: 'caught' | 'missed' | null; /** When it lets go of the tube. */ from: number }
-/** Catches light as it falls off dying neon, and keeps out of the soot. */
-export class Catch extends Job {
-  readonly motes: Mote[] = []; time = 0; caught = 0; soiled = 0; readonly half: number; static readonly LIGHTS = 16; static readonly FLOOR = 0.86;
+/** A crystal growing on one of the rods in the tank. `peak` is when it is at its best. */
+export interface Crystal { born: number; peak: number; rod: number; mark: number | null }
+/** Lifts each crystal out of the bath when it is full grown: early and it is small, late and it clouds over. */
+export class Harvest extends Job {
+  readonly crystals: Crystal[] = []; time = 0; readonly room: number; static readonly RODS = 5; static readonly COUNT = 10;
   constructor(hand = 1, random: () => number = Math.random) {
-    super(hand, random); this.half = 0.065 * (0.5 + hand / 2); let x = 0.5;
-    // Lights follow on from one another, so that every one of them can be reached.
-    for (let i = 0; i < Catch.LIGHTS; i++) { x = clamp(x + (random() - 0.5) * 0.7, 0.1, 0.9); this.motes.push({ x, y: 0, speed: 0.36 + random() * 0.08, sway: random() * 0.05, phase: random() * 6.28, soot: false, gone: null, from: 0.4 + i * 0.72 }); if (i % 3 === 2) this.motes.push({ x: clamp(x + (random() < 0.5 ? -1 : 1) * (0.2 + random() * 0.2)), y: 0, speed: 0.4, sway: 0.02, phase: random() * 6.28, soot: true, gone: null, from: 0.4 + i * 0.72 }); }
+    super(hand, random); this.room = 0.2 * (0.5 + hand / 2); let peak = 2.4; const born = [0, 0, 0, 0, 0];
+    // Peaks come one at a time, and never twice running on the same rod, so that every one can be reached.
+    for (let i = 0, rod = 2; i < Harvest.COUNT; i++) {
+      rod = (rod + 1 + Math.floor(random() * (Harvest.RODS - 1))) % Harvest.RODS; peak = Math.max(peak, born[rod] + 1.6);
+      this.crystals.push({ born: born[rod], peak, rod, mark: null }); born[rod] = peak + 0.3; peak += 1.05 + random() * 0.45;
+    }
   }
-  at(m: Mote) { return m.x + Math.sin(m.phase + m.y * 7) * m.sway; }
+  get rod() { return Math.min(Harvest.RODS - 1, Math.floor(this.x * Harvest.RODS)); }
+  set rod(n: number) { this.x = (clamp(n, 0, Harvest.RODS - 1) + 0.5) / Harvest.RODS; }
+  /** The crystal hanging on a rod now, if it has started to grow. */
+  on(rod: number) { const c = this.crystals.find(k => k.rod === rod && k.mark === null); return c && this.time >= c.born ? c : null; }
+  /** How grown a crystal is: 1 is full size, and past that it is clouding. */
+  size(c: Crystal) { return (this.time - c.born) / (c.peak - c.born); }
+  ripe(c: Crystal) { return Math.abs(this.time - c.peak) <= this.room; }
+  get got() { return this.crystals.filter(c => c.mark !== null && c.mark > 0).length; }
+  get left() { return this.crystals.filter(c => c.mark === null).length; }
+  hit(code: string) {
+    if (code === 'KeyA' || code === 'ArrowLeft') this.rod--; else if (code === 'KeyD' || code === 'ArrowRight') this.rod++; else return false;
+    return true;
+  }
+  protected tap(down: boolean) {
+    if (!down) return;
+    const c = this.on(this.rod); if (!c) return;
+    c.mark = clamp(1.5 - Math.abs(this.time - c.peak) / this.room); this.sounds.push(c.mark > 0.5 ? 'pin' : 'slip');
+  }
   protected run(dt: number) {
     this.time += dt;
-    for (const m of this.motes) {
-      if (m.gone || this.time < m.from) continue; m.y += m.speed * dt; if (m.y < Catch.FLOOR) continue;
-      const hit = Math.abs(this.at(m) - this.x) <= this.half; m.gone = hit ? 'caught' : 'missed'; if (hit && m.soot) { this.soiled++; this.sounds.push('slip'); } else if (hit) { this.caught++; this.sounds.push('pin'); }
-    }
-    if (this.motes.every(m => m.gone)) this.finish(this.caught / Catch.LIGHTS - this.soiled * 0.1);
+    for (const c of this.crystals) if (c.mark === null && this.time > c.peak + this.room * 2) { c.mark = 0; this.sounds.push('slip'); }
+    if (!this.left) this.finish(this.crystals.reduce((a, c) => a + c.mark!, 0) / Harvest.COUNT);
   }
 }
 
-const NOTES: Sfx[] = ['note1', 'note2', 'note3', 'note4'];
-/** The dome sings a short tune on four bells, and has to hear it back. Three rounds, each longer. */
-export class Tune extends Job {
-  readonly tune: number[]; round = 0; /** Notes given back so far this round. */ given = 0; singing = true; /** The bell sounding now, or -1. */ lit = -1; wrong = 0; private clock = -0.7; private step1 = 0; readonly pace: number; static readonly LONG = [3, 4, 5];
-  constructor(hand = 1, random: () => number = Math.random) {
-    super(hand, random); this.pace = 0.36 + 0.18 * hand; this.tune = []; while (this.tune.length < 5) { const n = Math.floor(random() * 4); if (this.tune.slice(-2).filter(v => v === n).length < 2) this.tune.push(n); }
-  }
-  get bell() { return Math.min(3, Math.floor(this.x * 4)); }
-  set bell(n: number) { this.x = (clamp(n, 0, 3) + 0.5) / 4; }
-  hit(code: string) {
-    if (code === 'KeyA' || code === 'ArrowLeft') this.bell--; else if (code === 'KeyD' || code === 'ArrowRight') this.bell++;
-    else if (/^Digit[1-4]$/.test(code)) { this.bell = Number(code[5]) - 1; this.press(true); this.press(false); } else return false;
-    return true;
-  }
-  protected run(dt: number) {
-    this.clock += dt;
-    if (!this.singing) { if (this.clock > 0.3) this.lit = -1; return; }
-    if (this.clock < 0) return;
-    const i = Math.floor(this.clock / this.pace); if (i >= Tune.LONG[this.round]) { this.singing = false; this.lit = -1; this.given = 0; return; }
-    if (i >= this.step1) { this.step1 = i + 1; this.sounds.push(NOTES[this.tune[i]]); } this.lit = this.clock % this.pace < this.pace * 0.75 ? this.tune[i] : -1;
-  }
+/** Fills the chambers of inhaler cartridges: each turns past the chute, and a dose drops when you press. */
+export class Load extends Job {
+  static readonly CHAMBERS = 6; static readonly ROUNDS = 3; static readonly LIMIT = 24;
+  /** How well each chamber of the cartridge in the press was filled, or null while empty. */ chambers: (number | null)[] = Array(Load.CHAMBERS).fill(null);
+  /** How far the cartridge has turned, in chambers. */ turn = 0; time = 0; round = 0; spilt = 0; readonly marks: number[] = []; readonly room: number; private rest = 0;
+  constructor(hand = 1, random: () => number = Math.random) { super(hand, random); this.room = 0.2 * (0.5 + hand / 2); this.turn = random(); }
+  /** Chambers a second: each cartridge turns faster than the last. */
+  get speed() { return 1.5 + this.round * 0.35; }
+  /** The chamber nearest the chute, and how far off it is. */
+  get under() { const n = Math.round(this.turn); return { at: ((n % Load.CHAMBERS) + Load.CHAMBERS) % Load.CHAMBERS, off: Math.abs(this.turn - n) }; }
   protected tap(down: boolean) {
-    if (!down || this.singing) return;
-    this.lit = this.bell; this.clock = 0; this.sounds.push(NOTES[this.bell]);
-    // A wrong note counts against you, and the dome sings the round again.
-    if (this.bell !== this.tune[this.given]) { this.wrong++; this.sounds.push('slip'); if (this.wrong >= 4) { this.finish(this.round / 3 - 0.1); return; } this.again(); return; }
-    if (++this.given < Tune.LONG[this.round]) return;
-    if (++this.round >= Tune.LONG.length) { this.finish(1 - this.wrong * 0.2); return; } this.again();
+    if (!down || this.rest > 0) return;
+    const { at, off } = this.under;
+    // Between two chambers it goes on the bench, and a full one overflows.
+    if (off > this.room * 1.5 || this.chambers[at] !== null) { this.spilt++; this.sounds.push('slip'); return; }
+    const mark = clamp(1.5 - off / this.room); this.chambers[at] = mark; this.marks.push(mark); this.sounds.push(mark > 0.5 ? 'pin' : 'drop');
+    if (this.chambers.every(c => c !== null)) this.rest = 0.5;
   }
-  private again() { this.singing = true; this.clock = -0.7; this.step1 = 0; }
+  private end() { this.finish(this.marks.reduce((a, m) => a + m, 0) / (Load.CHAMBERS * Load.ROUNDS) - this.spilt * 0.05); }
+  protected run(dt: number) {
+    this.time += dt;
+    // A full cartridge is capped and swapped for an empty one.
+    if (this.rest > 0) { if ((this.rest -= dt) > 0) return; this.rest = 0; this.sounds.push('snap'); if (this.round + 1 >= Load.ROUNDS) { this.end(); return; } this.round++; this.chambers = this.chambers.map(() => null); }
+    this.turn += this.speed * dt; if (this.time >= Load.LIMIT) this.end();
+  }
 }
 
 const JOBS: Record<Task, (hand: number) => Job> = {
   sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
-  knead: h => new Knead(h), pack: h => new Pack(h), catch: h => new Catch(h), tune: h => new Tune(h),
+  knead: h => new Knead(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
 };
 export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', pack: 'Packing the mould', catch: 'Catching light', tune: 'Tuning' };
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers' };
 /** What the player is asked to do, by machine. */
-export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', kiln: 'Pack the mould yourself', trap: 'Catch the light yourself', dome: 'Tune it by ear' };
+export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${TITLE[task].toLowerCase()}`);

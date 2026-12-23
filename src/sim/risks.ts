@@ -57,7 +57,7 @@ export function flawChance(sim: Sim, f: Furn): number {
     default: return 0;
   }
 }
-const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', dome: 'shattered', press: 'came out misprinted' };
+const SPOILED: Partial<Record<FurnKind, string>> = { burner: 'failed to burn', lab: 'bricked on a bad SIM card', crucible: 'came out defective', setter: 'came out defective', dome: 'clogged', press: 'came out misprinted' };
 
 /** A batch has just finished. Applies whatever went wrong with it, and says so. Nothing means it all went well. */
 export function finishRisk(sim: Sim, f: Furn): string {

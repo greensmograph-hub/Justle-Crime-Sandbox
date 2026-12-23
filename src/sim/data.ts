@@ -4,7 +4,7 @@ import type { UnitKind } from '../world/interior';
 
 /** All tuning numbers live here. */
 export type Item =
-  | 'soil' | 'seeds' | 'water' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' | 'dtgink' | 'clay' | 'neon' // supplies
+  | 'soil' | 'seeds' | 'water' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' | 'dtgink' | 'clay' | 'neon' | 'inhaler' // supplies
   | 'lumber' | 'bricks' | 'pipes' | 'sheet' // building materials, for upgrades: see upgrades.ts
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' // product
   | 'j_fake' | 'j_silver' | 'j_gold' | 'j_diamond' | 'j_digital' | 'j_steel' | 'j_goldwatch' | 'j_iced' | 'j_ring' | 'j_necklace' | 'j_watch' // jewelry off your body
@@ -33,9 +33,9 @@ export const ITEMS: Record<Item, ItemSpec> = {
   j_digital: it('Digital watch', 60, false, 8, true, 0x808890), j_steel: it('Steel watch', 700, false, 8, true, 0xb8bcc4), j_goldwatch: it('Gold watch', 2800, false, 8, true, 0xf0b830), j_iced: it('Iced out watch', 7500, false, 8, true, 0xd8f0ff),
   j_ring: it('Found ring', 42, false, 20, true, 0xf0c848), j_necklace: it('Found necklace', 30, false, 20, true, 0xf0d060), j_watch: it('Found watch', 34, false, 20, true, 0xc8b070),
   whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
-  clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Dead neon', 10, false, 12, false, 0x9ad0e8),
+  clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Glint salts', 10, false, 12, false, 0x9ad0e8), inhaler: it('Blank inhalers', 2, false, 24, true, 0x8c98a8),
   lumber: it('Lumber', 12, false, 10, false, 0xc89058), bricks: it('Bricks', 8, false, 12, false, 0xb0604a), pipes: it('Pipes', 14, false, 8, false, 0x8fa8b8), sheet: it('Sheet metal', 16, false, 8, false, 0xa8b0bc),
-  slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 110, true, 8, false, 0xe8402a), shimmer: it('Shimmer', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle', 58, true, 16, true, 0xff80e8),
+  slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 110, true, 8, false, 0xe8402a), shimmer: it('Raw Sparkle', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle inhalers', 58, true, 16, true, 0xff80e8),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),
   cash: it('Cash', 0, true, 5000, false, 0x5ac070),
   strongbox: it('Strongbox', 0, true, 1, false, 0x5a6270),
@@ -60,8 +60,8 @@ export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.incl
 
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
-  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8 }, value: 2600, income: 90, launder: 500 },
-  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'sugar', 'clay', 'lumber', 'bricks'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
+  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8 }, value: 2600, income: 90, launder: 500 },
+  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'sugar', 'clay', 'neon', 'lumber', 'bricks'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 7, whisky: 10 }, value: 4800, income: 160, launder: 900 },
   diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
@@ -69,7 +69,7 @@ export const BIZ: Record<BizKind, BizSpec> = {
   pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5, watches: 5, guns: 3 }, value: 4200, income: 120, launder: 800 },
   garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8 }, value: 4600, income: 130, launder: 700 },
   barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, cigars: 8 }, value: 2400, income: 80, launder: 500 },
-  phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims', 'neon'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
+  phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6, shimmer: 12 }, value: 2800, income: 90, launder: 600 },
   streetwear: { label: 'Streetwear shop', sells: ['tees', 'dtgink', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6, sparkle: 10 }, value: 3600, income: 130, launder: 800, works: 'press' },
   jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, hot: 4, sheets: 3, watches: 7 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
@@ -100,7 +100,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   hot goods > melted gold > fake chains (with glass stones)
  *   stolen cars > car parts, on a lift in a garage or chop shop
  *   ember clay > raw slab > Brick (with paper to wrap it). Kilns in one room keep each other hot
- *   dead neon > shimmer > Sparkle (with glass stones). Light traps fill faster at night
+ *   glint salts > raw Sparkle > Sparkle inhalers (with blank inhalers). Crystal tanks grow faster in the cool of night
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
@@ -137,8 +137,8 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   drives: { name: 'Hard drives', cost: 180, w: 0.8, d: 0.5, h: 1.3, note: 'Holds the footage for 3 render nodes in the room' },
   kneader: { name: 'Clay kneader', cost: 350, w: 1.1, d: 0.7, h: 1.2, note: '6 ember clay in, 6 raw slabs out', recipe: { needs: { clay: 6 }, hours: 3, out: { slab: 6 }, cash: 0, verb: 'Kneading' } },
   kiln: { name: 'Block kiln', cost: 600, w: 1.1, d: 0.9, h: 1.6, note: '6 raw slabs and 1 bond paper in, 4 Brick out. Faster with other kilns lit in the room', recipe: { needs: { slab: 6, paper: 1 }, hours: 4, out: { brick: 4 }, cash: 0, verb: 'Firing' } },
-  trap: { name: 'Light trap', cost: 350, w: 1, d: 0.7, h: 1.7, note: '4 dead neon in, 8 shimmer out. Fast at night, slow by day', recipe: { needs: { neon: 4 }, hours: 4, out: { shimmer: 8 }, cash: 0, verb: 'Catching' } },
-  dome: { name: 'Singing dome', cost: 550, w: 0.9, d: 0.9, h: 1.5, note: '8 shimmer and 2 glass stones in, 8 Sparkle out', recipe: { needs: { shimmer: 8, stones: 2 }, hours: 4, out: { sparkle: 8 }, cash: 0, verb: 'Tuning' } },
+  trap: { name: 'Crystal tank', cost: 350, w: 1, d: 0.7, h: 1.7, note: '4 glint salts in, 8 raw Sparkle out. Grows fast in the cool of night, slowly by day', recipe: { needs: { neon: 4 }, hours: 4, out: { shimmer: 8 }, cash: 0, verb: 'Growing' } },
+  dome: { name: 'Inhaler press', cost: 550, w: 0.9, d: 0.9, h: 1.5, note: '8 raw Sparkle and 8 blank inhalers in, 8 Sparkle inhalers out', recipe: { needs: { shimmer: 8, inhaler: 8 }, hours: 4, out: { sparkle: 8 }, cash: 0, verb: 'Pressing' } },
   cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
   pump: { name: 'Drip pump', cost: 180, w: 0.6, d: 0.6, h: 1, note: 'Waters every planter in the room, using water from your racks' },
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew', stores: 60 },
@@ -468,12 +468,12 @@ export const SIDE: Partial<Record<BizKind, SideLine[]>> = {
   laundry: [side(3, { tees: 14 })],
   pawn: [side(4, { stones: 14 }), side(4, { shells: 14 })],
   garage: [side(3, { pipes: 5 }), side(3, { sheet: 4 }), side(4, { clay: 11 })],
-  phones: [side(3, { shells: 12 }), side(3, { discs: 34 }), side(4, { neon: 9 })],
+  phones: [side(3, { shells: 12 }), side(3, { discs: 34 }), side(4, { sims: 12 })],
   video: [side(3, { discs: 34 })],
   streetwear: [side(3, { tees: 14 }), side(4, { paper: 3 })],
   jewelry: [side(3, { stones: 14 })],
   chop: [side(3, { sheet: 5 }), side(4, { pipes: 4, sheet: 3 })],
-  miner: [side(4, { shells: 14 }), side(4, { neon: 9 })],
+  miner: [side(4, { shells: 14 }), side(4, { discs: 30 })],
   clicks: [side(3, { sims: 10 }), side(3, { cards: 9 })],
   render: [side(3, { discs: 34 })],
 };
