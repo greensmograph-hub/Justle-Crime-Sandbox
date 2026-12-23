@@ -4,6 +4,13 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.61.0
+
+- Your own pool hall and gaming den: a new Order shelf, Pool & games, sells a pool table, punching bag, arcade cabinet and LAN desk. Any place you own with them takes table money, which is left there as cash at closing.
+- People looking for work turn up: muscle at your hall, hustlers and hackers at your den. Watch them for a few nights or stand them a game to learn how good they are and whether something is wrong with them, then sign them on.
+- Pool tables and arcade cabinets share a room with gambling tables or a club, and bring those more players.
+- Test tour: "Your own pool hall" and "Your own gaming den".
+
 ## 0.60.0
 
 - Loaders in the street now carry their boxes in their arms as they walk, instead of the box hanging in the air in front of them.
