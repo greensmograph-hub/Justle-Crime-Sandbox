@@ -1,3 +1,6 @@
+import { AIM, ballistic, flyRounds, round, type Impact, type Round } from './ballistics';
+import type { WeaponId } from '../sim/arms';
+import { tenantOf } from '../world/tenants';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
@@ -34,7 +37,7 @@ import { walkStep } from './move';
 import { abandonRaid, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
-export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean }
+export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean; /** The right button is held. */ aim?: boolean }
 export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number; /** Something to push rather than take. */ door?: boolean }
 /** The police drone: how far off it can pick the player out, how fast it flies, and how long it hunts once it has lost them. */
 const DRONE = { sight: 14, speed: 5, gives: 14 };
@@ -56,6 +59,9 @@ export class Game {
   /** How the player's body moves on foot. */
   readonly body = new Walker();
   driving: Car | null = null; lastCar: Car | null = null;
+  /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
+  aiming = false; ads = 0;
+  rounds: Round[] = []; impacts: Impact[] = [];
   radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
@@ -141,7 +147,7 @@ export class Game {
   }
   /** Down they go. The clinic comes once they have hit the ground. */
   private knockOut() {
-    const text = this.sim.downed(); leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
+    const text = this.sim.downed(); this.rounds = []; leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
     this.fallen = { t: 0, text }; this.sfx('punch');
   }
   private fallStep(dt: number) {
@@ -161,7 +167,7 @@ export class Game {
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
   }
   private respawn(text: string, at: Civic) {
-    abandonRaid(this);
+    abandonRaid(this); this.rounds = []; this.aiming = false; this.ads = 0;
     leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text} ${where}`); this.hooks.save();
   }
@@ -185,27 +191,32 @@ export class Game {
     if (this.cool > 0) return;
     const p = this.player, id = inSlot(this.sim, this.weapon), w = id && WEAPONS[id], gun = w?.slot === 'gun', ey = p.y + this.body.eye;
     if (gun && s.weapons.ammo < w.rounds) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
-    this.cool = w ? w.pause : 0.42; this.hooks.strike(); if (gun) this.body.kick(w.kick); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
+    this.cool = w ? w.pause : 0.42; this.hooks.strike(); if (gun) this.body.kick(w.kick * (1 - 0.35 * this.ads)); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
     if (gun) { s.weapons.ammo -= w.rounds; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < w.loud ** 2) { a.mode = 'flee'; a.hold = 7; } }
-    const hits = new Map<Actor, number>(); let drone = 0;
-    for (let i = 0; i < (w?.pellets ?? 1); i++) {
-      // Aiming down at a run is as straight as standing: only the gun itself strays.
-      const r = gun ? w.stray * Math.sqrt(Math.random()) : 0, t = Math.random() * Math.PI * 2, yaw = p.yaw + Math.cos(t) * r, pitch = p.pitch + Math.sin(t) * r;
-      const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch), reach = gun ? this.walls.ray(p.x, ey, p.z, dx, dy, dz, w.reach, 'clear') : w?.reach ?? 2;
-      let best: Actor | null = null, bd = reach;
-      for (const a of this.crowd.list) {
-        if (a.mode === 'down') continue;
-        const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
-        if (t <= 0) continue;
-        const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
-        if (k < bd && off < (gun ? 0.38 : 0.75) && h > -0.2 && h < 1.95) { best = a; bd = k; }
-      }
-      const d = this.police;
-      if (gun && d.on) { const k = (d.x - p.x) * dx + (d.y - ey) * dy + (d.z - p.z) * dz; if (k > 0 && k < bd && Math.hypot(p.x + dx * k - d.x, ey + dy * k - d.y, p.z + dz * k - d.z) < 0.6) { drone++; continue; } }
-      if (best) hits.set(best, (hits.get(best) ?? 0) + (gun ? (Math.abs(ey + dy * bd - best.y - 1.6) < 0.2 ? w.head : w.damage) : (w?.damage ?? 14) * hitPower(this.sim)));
+    if (gun) return this.fire(id!, ey);
+    // A swing lands at once: the nearest body in front, within reach.
+    const dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch);
+    let best: Actor | null = null, bd = w?.reach ?? 2;
+    for (const a of this.crowd.list) {
+      if (a.mode === 'down') continue;
+      const t = (a.x - p.x) * dx + (a.z - p.z) * dz, flat = dx * dx + dz * dz;
+      if (t <= 0) continue;
+      const k = t / flat, off = Math.hypot(p.x + dx * k - a.x, p.z + dz * k - a.z), h = ey + dy * k - a.y;
+      if (k < bd && off < 0.75 && h > -0.2 && h < 1.95) { best = a; bd = k; }
     }
-    if (drone) { const d = this.police; d.hp -= Math.min(30, drone * 15); this.sfx('hit'); if (d.hp <= 0) { d.on = false; d.wait = 60; this.setWanted(2); this.hooks.toast('Police drone down', 'good'); } }
-    for (const [a, n] of hits) this.crowd.hurt(a, n, true);
+    if (best) this.crowd.hurt(best, (w?.damage ?? 14) * hitPower(this.sim), true);
+  }
+  /** Sends the rounds on their way. From the hip they stray further, more so on the move; down the sights they hold tighter. */
+  private fire(id: WeaponId, ey: number) {
+    const p = this.player, w = WEAPONS[id], b = ballistic(id), sights = this.ads, moving = Math.min(1, this.body.speed / 4);
+    const stray = w.stray * (1 - sights * (1 - AIM.stray)) + (AIM.hip + AIM.moving * moving) * (1 - sights);
+    // Drawn leaving the muzzle: low and to the right from the hip, just under the eye down the sights.
+    const right = 0.16 * (1 - sights), down = 0.14 - 0.08 * sights, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), off: [number, number, number] = [cs * right, -down, -sn * right];
+    for (let i = 0; i < w.pellets; i++) {
+      // A pattern of pellets keeps its own spread however it is held.
+      const r = (w.pellets > 1 ? w.stray + (stray - w.stray * (1 - sights * (1 - AIM.stray))) : stray) * Math.sqrt(Math.random()), t = Math.random() * Math.PI * 2;
+      this.rounds.push(round(p.x, ey, p.z, p.yaw + Math.cos(t) * r, p.pitch + Math.sin(t) * r, b, { reach: w.reach, atPlayer: false, damage: w.damage, head: w.head, off }));
+    }
   }
   toss(power: number) {
     const p = this.player, c = this.sim.drop(this.ahead(0.7)); if (!c) return;
@@ -307,7 +318,7 @@ export class Game {
     return r;
   }
   /** Floors the lift stops at, top first. */
-  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => `${UNITS[u.kind].label} ${u.name}`)].slice(0, 4).join(', ') })).reverse(); }
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place); return firm ? `${u.name} ${firm.name}` : `${UNITS[u.kind].label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;
@@ -384,13 +395,17 @@ export class Game {
     const p = this.player;
     if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
+    const held = this.sim.state.hand ? null : inSlot(this.sim, this.weapon);
+    this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
+    this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
+    if (this.aiming) i = { ...i, run: false };
     this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
       if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
-    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
+    this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); flyRounds(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
     if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
     const zone = this.searchZone(), clear = !!zone && dist2(zone.x, zone.z, this.player.x, this.player.z) > zone.r * zone.r;

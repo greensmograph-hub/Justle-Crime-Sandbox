@@ -13,6 +13,10 @@ npm run build    # one self-contained file: dist/index.html
 npm test         # city generation and economy tests
 ```
 
+## Guns
+
+The right button aims (`g.aiming`, and `g.ads` from 0 to 1, which the lens, the hands, the walk and the spread all follow). Every gun shot, the player's or anybody else's, is a `Round` in `src/game/ballistics.ts` with its own speed and drop, and the streaks are `src/render/tracers.ts`. A new gun needs a line in `BALLISTICS`: speed, the distance its sights are set to, the field of view down them and how high they stand above the grip. Whether somebody else's shot is on target is still decided when they fire, so ballistics never makes them more accurate. Rounds pass through furniture, glass and parked cars.
+
 ## Where things are
 
 | Path | What it holds |
@@ -89,6 +93,10 @@ M, or the Map tab on the phone, fills the screen with the city. The game is paus
 ## Addresses
 
 `src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
+
+## Offices and tenants
+
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
 
 ## Test tour
 

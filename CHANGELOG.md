@@ -2,12 +2,38 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.23.0
+## 0.27.0
 
 - Gang sit-downs are held at a table. The boss waits in the back room of a shop or in a warehouse, or now and then in a park or a square, and somebody stands guard. Where is picked at random each time, and it is never the pavement or a doorway.
 - The door is open for you while they wait, and the marker leads to the building and then to the table. Take the empty chair to talk, and you get up again when you are done.
 - A sit-down arranged in a saved game moves indoors by itself.
 - Test tour: new checks "A sit-down in a back room" and "A sit-down in the open". "Four rival gangs" is updated, so test it again.
+
+## 0.26.0
+
+- Hold the right button to aim down the sights of any gun. The view closes in, your walk slows, and shots go much straighter than from the hip, where moving now spreads them further. The hunting rifle has a scope.
+- Bullets are real things now, for you and for everybody who shoots back. They take a moment to arrive, drop over distance, lose some force at the end of their reach, and stop at walls and doors. A streak shows where each one goes.
+- Somebody shooting at you can be beaten by moving: sprint across them, change direction or step behind a wall.
+- Test tour: new check "Aiming and bullets".
+
+## 0.25.0
+
+- Larger firms fill several floors of the taller office buildings, every suite on each, from the second floor up. The board by the door gives them one line with their floors.
+- Test tour: new check "Firms on several floors".
+
+## 0.24.0
+
+- Office floors are divided into suites, with up to three firms on a floor. Some shops downtown and in the old town now have a floor or two of offices above them, with homes over that.
+- Firms rent most of the offices. A board by the street door lists who is in which suite, and the map and the lift list them too. A business upstairs that shares a building with them is on the board and has no sign of its own on the front.
+- A firm's door is open from 9 to 5 and locked otherwise. Offices a firm rents are not for sale. The empty ones still are.
+- A saved game keeps a building as it was if you own something in it, or anything in the game points at a room in it.
+- Test tour: new check "Offices and their tenants".
+
+## 0.23.0
+
+- Crew in trouble stand out on the phone: red in jail, orange too hurt to work, yellow hurt but working. The People page lists them first, and tapping one opens their card.
+- A running scheme shows a progress bar, and a second one for the step under way.
+- Test tour: "Charts of your places" says which bars and blocks to point at and what should happen.
 
 ## 0.22.1
 

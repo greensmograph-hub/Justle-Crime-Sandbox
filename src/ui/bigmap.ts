@@ -1,4 +1,5 @@
 /** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. */
+import { directory } from '../world/tenants';
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
@@ -261,6 +262,7 @@ export class BigMap {
       }
       if (l.biz) { const f = seenHolder(sim, l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
     }
+    if (l) for (const t of directory(city, l)) facts.push([t.suite, t.name]);
     // The district nearest, for what the old panel listed under the map. It is about the area, not the business, so it sits apart.
     const d = city.corners.reduce((a, c) => (Math.hypot(c.x - at.x, c.z - at.z) < Math.hypot(a.x - at.x, a.z - at.z) ? c : a)).district;
     const inTown = at.x > city.roadX[0] && at.x < city.roadX[city.roadX.length - 1] && at.z > city.roadZ[0] && at.z < city.roadZ[city.roadZ.length - 1];

@@ -3,6 +3,7 @@ import { ArmsMesh, bend, blendArm, clipLength, curl, newArm, playClip, type Arm,
 import type { Stance, Walker } from '../game/walker';
 import type { WeaponId } from '../sim/arms';
 import type { Held } from '../sim/sim';
+import { ballistic } from '../game/ballistics';
 import { cargoShape, watchShape, weaponShape } from './held';
 import { piece, type Self } from '../sim/needs';
 import { MeshBuilder } from './mesh';
@@ -39,6 +40,7 @@ export class HandsView {
   private shown = ''; private want = ''; private weapon = 0; private id: WeaponId | null = null; private held: Held | null = null;
   /** 1 when the hands are up, 0 when they are out of sight to change what they hold. */
   private raise = 0; private hit = 9; private turn = 1; private touch = 9; private push = false; private calm = 0;
+  private ads = 0;
   private sway = { x: 0, y: 0, yaw: 0, pitch: 0 }; private clock = 0; private stowed = 0;
   /** Where the arms are, where they are going, and where they are drawn once the stride and sway are added. */
   private now = [newArm(), newArm()]; private next = [newArm(), newArm()]; private drawn = [newArm(), newArm()]; private aside = newArm();
@@ -66,7 +68,8 @@ export class HandsView {
     for (const [m, b] of [[this.tool, tool], [this.cargo, cargo]] as const) { m.geometry.dispose(); m.visible = b.triangles > 0; m.geometry = b.build(); }
   }
 
-  update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean) {
+  update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean, ads = 0) {
+    this.ads = this.weapon === 2 ? ads : 0;
     this.group.visible = !hidden; this.clock += dt; this.hit += dt; this.touch += dt; this.calm += dt;
     this.want = held ? `h${held.item ?? held.furn}` : `w${id ?? ''}`; this.held = held; const k = (r: number) => 1 - Math.exp(-r * dt);
     if (hidden) { this.raise = 0; return; }
@@ -99,9 +102,9 @@ export class HandsView {
     // The wrist tips a bat forward, most of all as it lands.
     const cock = w === 1 ? 0.3 + (busy ? 0.75 * Math.sin(Math.min(1, this.hit / 0.32) * Math.PI) : 0) : 0; this.tool.rotation.y += (-cock - this.tool.rotation.y) * k(40);
 
-    const down = 1 - this.raise * this.raise * (3 - 2 * this.raise), air = body.grounded || climb ? 0 : Math.max(-1, Math.min(1, p.vy / 6)), breath = Math.sin(this.clock * 1.7) * 0.0025;
-    const x = Math.sin(p.bob) * 0.011 * gait - s.x * 0.035, y = (1 + Math.cos(p.bob * 2)) * -0.008 * gait + breath + body.dip * 0.35 - air * 0.025 - s.y * 0.03 - down * 0.42;
-    LEAN.setFromEuler(TURN.set(body.dip * 0.6 - s.y * 0.07 - down * 0.5, s.x * 0.09, s.x * 0.05));
+    const still = 1 - 0.9 * this.ads, down = 1 - this.raise * this.raise * (3 - 2 * this.raise), air = body.grounded || climb ? 0 : Math.max(-1, Math.min(1, p.vy / 6)), breath = Math.sin(this.clock * 1.7) * 0.0025;
+    const x = (Math.sin(p.bob) * 0.011 * gait - s.x * 0.035) * still, y = ((1 + Math.cos(p.bob * 2)) * -0.008 * gait + breath + body.dip * 0.35 - air * 0.025 - s.y * 0.03) * still - down * 0.42;
+    LEAN.setFromEuler(TURN.set((body.dip * 0.6 - s.y * 0.07) * still - down * 0.5, s.x * 0.09 * still, s.x * 0.05 * still));
     this.now.forEach((a, i) => {
       blendArm(a, next[i], k(speed)); const d = this.drawn[i]; blendArm(d, a, 1); d.elbow.sub(a.wrist).applyQuaternion(LEAN).add(a.wrist); d.turn.premultiply(LEAN); OFF.set(x, y, 0); d.wrist.add(OFF); d.elbow.add(OFF);
     });
@@ -123,7 +126,10 @@ export class HandsView {
       return;
     }
     if (w === 1) { hold(right, t < LENGTH[1] ? track([[0, BAT], [0.05, [0.36, -0.14, -0.36, 0.45, 0.1, -1.95]], [0.16, [0.1, -0.2, -0.5, 0.15, 0.35, -0.5]], [0.27, [-0.14, -0.3, -0.42, 0.2, 0.75, 0.1]], [LENGTH[1], BAT]], t) : BAT, 0, 'grip'); hold(left, flip(GUARD), 1, 'guard'); return; }
-    const back = t < LENGTH[2] ? Math.exp(-t * 13) * Math.min(1, t * 60) : 0, gun = add(AIM, 0, back * 0.035, back * 0.085, back * 0.42);
+    const back = t < LENGTH[2] ? Math.exp(-t * 13) * Math.min(1, t * 60) : 0;
+    // Down the sights the gun comes to the middle, with the top of its sights on the line of the eye.
+    const sighted: Pose = [PALM[1] * -1, PALM[0] - ballistic(this.id).sight, -0.5, 0, 0, -Math.PI / 2];
+    const gun = mix(add(AIM, 0, back * 0.035, back * 0.085, back * 0.42), add(sighted, 0, back * 0.008, back * 0.05, back * 0.12), this.ads);
     hold(right, gun, 0, 'grip');
     // The other hand holds a long gun by its fore-end, and cups the grip of a short one from below.
     if (this.id && FORE[this.id]) { hold(left, [gun[0] - 0.045, gun[1] + 0.012 - back * 0.02, gun[2] - FORE[this.id]!, gun[3] + 0.1, -0.3, 1.15], 1, 'grab', 0.4); return; }

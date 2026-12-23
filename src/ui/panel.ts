@@ -3,7 +3,7 @@ import { icon, type Icon } from './icons';
 import { rich, type Tone } from './tone';
 
 /** on: draws a switch, for picking one of several. main: the solid button, for the step a screen is about. tone: a colour stripe. icon: the goods it deals in. */
-export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; icon?: Icon; run: () => Result | string | void }
+export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; /** The note is written in the tone's colour too, for something wrong. */ alert?: boolean; icon?: Icon; run: () => Result | string | void }
 /** One square of a slot grid. The label shows under the grid when it is pointed at. */
 export interface Slot { icon: Icon; n?: number; label: string; key?: string; on?: boolean; off?: boolean; /** Colour of the bottom edge. */ tone?: Tone; run?: Action['run'] }
 /** A small fact set in a box. */
@@ -33,7 +33,7 @@ export class Panel {
   close() { if (!this.make) return; this.make = null; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
   private act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
-    const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone);
+    const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
     text.append(h('b', '', a.label)); if (a.note) text.append(h('small', '', a.note)); b.append(text);
     if (a.on !== undefined) { b.setAttribute('aria-pressed', String(a.on)); b.append(h('i', 'switch')); }

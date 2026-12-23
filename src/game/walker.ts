@@ -6,7 +6,7 @@ export interface Stance { x: number; y: number; z: number; yaw: number; pitch: n
 export interface Steer { x: number; z: number; run: boolean; jump: boolean; crouch: boolean }
 /** What the body moves through, and who hears about it. */
 export interface Footing {
-  walls: Colliders; /** Carrying something in both arms. */ laden: boolean; /** 1 is too tired to slide, 2 too worn out to sprint or climb. */ tired?: 0 | 1 | 2; /** Sprint speed, against the usual. */ fleet?: number;
+  walls: Colliders; /** Carrying something in both arms. */ laden: boolean; /** Walking speed against the usual, held back while aiming. */ pace?: number; /** 1 is too tired to slide, 2 too worn out to sprint or climb. */ tired?: 0 | 1 | 2; /** Sprint speed, against the usual. */ fleet?: number;
   ground(x: number, z: number): number; push?(p: Stance): void; foot?(volume: number): void; hurt?(damage: number): void;
   /** Where the water is, and its level. */ water?(x: number, z: number): boolean; sea?: number; splash?(): void;
   /** The body did something that takes energy. */ effort?(what: Effort): void; /** The body was asked for something it is too tired for. */ refuse?(what: 'slide' | 'sprint' | 'climb'): void;
@@ -61,7 +61,7 @@ export class Walker {
       if (this.speed < 2.6 || !this.grounded) this.slide = 0;
     } else {
       // Backing up and sidestepping are slower than walking ahead.
-      const top = (sprint ? (tired ? TIRED : SPRINT) * (f.fleet ?? 1) : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
+      const top = (sprint ? (tired ? TIRED : SPRINT) * (f.fleet ?? 1) : this.crouched ? CROUCH : WALK) * (iz > 0.5 ? 0.78 : Math.abs(ix) > 0.8 ? 0.9 : 1) * (f.laden ? 0.82 : 1) * (f.pace ?? 1), tx = (cs * ix + sn * iz) * top, tz = (-sn * ix + cs * iz) * top;
       const grip = this.grounded ? (len ? (sprint && this.speed > WALK * 0.8 ? 6 : 12) : 14) : len ? 2.2 : 0.2, k = ease(grip, dt);
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; if (!len && this.speed < 0.05) this.vx = this.vz = 0;
     }

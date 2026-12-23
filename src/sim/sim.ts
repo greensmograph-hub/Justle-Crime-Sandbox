@@ -1,3 +1,4 @@
+import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City } from '../world/city';
@@ -709,6 +710,7 @@ export class Sim {
   buyFlat(lot: number, free = false): Result {
     if (this.bizByLot.has(lot)) return no('Already yours.');
     if (lot === fieldOffice(this) || isHideout(this, lot)) return no('That one is taken.');
+    const firm = tenantOf(this.city, lot); if (firm) return no(`${firm.name} rents that one.`);
     const cost = free ? 0 : this.unitCost(lot);
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     this.state.bank -= cost;

@@ -20,6 +20,9 @@ function answer(g: Game, c: Choice, i: number, face: boolean): Action {
 /** The scheme that is under way: what the captain wants to know, or how long until they call. */
 function running(g: Game, face: boolean): Row[] {
   const { sim } = g, r = runOf(sim)!, p = captainOf(sim, r), at = meetingPoint(g), rows: Row[] = [{ p: `${sim.name(p)} is running it. What it’s about: ${aim(sim, r)}. ${money(r.spent)} spent so far.` }];
+  const steps = SCHEMES[r.id].steps.length, took = r.asks ? 0 : stepOf(r).choices[r.choice].hours, left = Math.max(0, r.until - sim.now());
+  // How far along the whole job is, then the step being worked on.
+  rows.push({ meters: [{ label: 'Scheme', n: r.step + (took ? 1 - Math.min(1, left / took) : 0), of: steps, value: `step ${r.step + 1} of ${steps}`, tone: 'goal' }, ...(took ? [{ label: 'This step', n: took - left, of: took, value: `${hours(left)} left`, tone: 'you' as const }] : [])] });
   if (!r.asks) return [...rows, { p: `"${stepOf(r).choices[r.choice].label}." You'll hear from them in about ${hours(r.until - sim.now())}.` }];
   rows.push({ p: `"${r.says ? `${r.says} ` : ''}${stepOf(r).ask}"` }, ...stepOf(r).choices.map((c, i) => answer(g, c, i, face)));
   if (face) rows.push({ p: `Talking it through in person adds ${SCHEMES_AT.face}% to the odds.` });
