@@ -1,7 +1,7 @@
 import { Rng, hashSeed } from '../../core/rng';
 import * as M from '../../render/models';
 import { BAY_H, WALL, type BizKind } from '../../world/city';
-import { BOX_D, BOX_W, boxLimit, cashboxes, strongboxes, type RoomKind, TRAY } from '../../world/interior';
+import { BOX_D, BOX_W, boxLimit, cashboxes, firmFloors, strongboxes, type RoomKind, TRAY } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
 /** Offices, warehouses, stockrooms and the rooms behind shops. */
@@ -10,6 +10,7 @@ const TILED: Skin['ceil'] = { tex: 'sidewalk', color: 0xffffff, scale: 1.2 }, TI
 const PAINTS = [0xe4e8ec, 0xf4ecd8, 0xc8d8d0, 0xdcccc0];
 export const WORK_SKINS: Partial<Record<RoomKind, Skin | Skin[]>> = {
   office: PAINTS.map(color => ({ wall: { tex: 'plaster', color }, floor: { tex: 'fabric', color: 0x6a7480, scale: 1.5 }, ceil: TILED, glow: 1 })),
+  manager: PAINTS.map(color => ({ wall: { tex: 'plaster', color }, floor: { tex: 'fabric', color: 0x46505e, scale: 1.5 }, ceil: TILED, glow: 0.95 })),
   meeting: PAINTS.map(color => ({ wall: { tex: 'plaster', color }, floor: { tex: 'fabric', color: 0x50606c, scale: 1.5 }, ceil: TILED, glow: 0.95 })),
   executive: [{ wall: { tex: 'wood', color: 0xc09878, scale: 3 }, floor: { tex: 'fabric', color: 0x5a3a34, scale: 1.5 }, glow: 0.85 }, { wall: { tex: 'plaster', color: 0xb8c8b8 }, floor: { tex: 'wood', color: 0xb89878 }, glow: 0.9 }],
   breakroom: [0xe8e4c8, 0xc0d8d8, 0xe8c8b0].map(color => ({ wall: { tex: 'plaster', color }, floor: { tex: 'tiles', scale: 2 }, ceil: TILED, glow: 0.95 })),
@@ -43,12 +44,21 @@ const spread = (k: Kit, w: number, d: number, gapU: number, gapV: number, put: (
 /** A flat thing on the wall that keeps its own patch, so pictures and cupboards never land on top of each other. */
 const mount = (k: Kit, w: number, y0: number, y1: number, tex: Parameters<Kit['paint']>[0], color = 0xffffff, sides?: Side[], glow = k.glow) => { const s = k.against(w, 0.04, 2, 0, sides); s?.face(0, y0, w, y1, 0.03, k.paint(tex, color, undefined, glow)); return s; };
 /** The same answer for every room of one tenant. */
-const tenant = (k: Kit) => { const l = k.plan.lot; return new Rng(hashSeed(`${k.room.place}:${l.x0.toFixed(2)}:${l.z0.toFixed(2)}`)); };
+const tenant = (k: Kit) => { const l = k.plan.lot; return new Rng(hashSeed(`${k.plan.units.get(k.room.place)?.with ?? k.room.place}:${l.x0.toFixed(2)}:${l.z0.toFixed(2)}`)); };
 /** Keeps a way through from every door to a lane down the middle, for rooms that people cut across. */
 const walkway = (k: Kit, wide = 0.8) => {
   const r = k.room, h = wide / 2, m = k.d / 2, us: number[] = [];
   for (const o of k.level.openings) { const u = o.u - r.u0, v = o.v - r.v0; if (!o.type || o.along !== 'u' || u < 0 || u > k.w || (Math.abs(v) > 0.2 && Math.abs(v - k.d) > 0.2)) continue; us.push(u); k.claim(u - h, Math.min(v, m), u + h, Math.max(v, m)); }
   if (us.length) k.claim(Math.min(...us) - h, m - h, Math.max(...us) + h, m + h);
+};
+/** Room to get through each door and each way into the next suite. */
+const clearWays = (k: Kit, deep = 1.3) => {
+  const r = k.room;
+  for (const o of k.level.openings) {
+    const u = o.u - r.u0, v = o.v - r.v0, h = o.w / 2;
+    if (o.along === 'u' && u > 0 && u < k.w) { if (Math.abs(v) < 0.2) k.claim(u - h, 0, u + h, deep); else if (Math.abs(v - k.d) < 0.2) k.claim(u - h, k.d - deep, u + h, k.d); }
+    else if (!o.type && o.along === 'v' && v > 0 && v < k.d) { if (Math.abs(u) < 0.2) k.claim(0, v - h, 0.8, v + h); else if (Math.abs(u - k.w) < 0.2) k.claim(k.w - 0.8, v - h, k.w, v + h); }
+  }
 };
 const quota = (k: Kit, chance: number, max: number) => () => max > 0 && k.rng.chance(chance) && max-- > 0;
 const lamps = (k: Kit, du: number, dv: number, w: number, d: number, color = 0xf0f8ff) => { const nu = Math.max(1, Math.round(k.w / du)), nv = Math.max(1, Math.round(k.d / dv)); for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) k.lamp(((a + 0.5) * k.w) / nu, ((b + 0.5) * k.d) / nv, w, d, color); };
@@ -142,6 +152,38 @@ const TENANTS: [(k: Kit, l: Look) => void, Look[], number][] = [
   [vacated, [{ floor: 0x76706a, seat: 0x5a6470, wood: 0xc8b8a0 }], 1],
 ];
 
+/** A floor that is one firm's: the same colours on every floor of the building, cubicles in rows, and a reception desk inside the first of the double doors. */
+const corporate = (k: Kit) => {
+  const l = k.plan.lot, look = new Rng(hashSeed(`firm:${l.x0.toFixed(2)}:${l.z0.toFixed(2)}`)).pick(TENANTS[0][1]); carpet(k, look.floor); if (k.bare) return;
+  clearWays(k, 1.1);
+  if (k.room.u0 < WALL + 0.1) {
+    const s = k.against(2.2, 1.5, 1.1, 0.4, ['left']);
+    if (s) { s.box(0, 0, 0.75, 2.2, 1.05, 1.25, k.paint('wood', look.wood)); s.box(0, 1.05, 0.7, 2.2, 1.1, 1.35, k.flat(DARK)); lcd(k, part(s, 0, 0, 2.2, 0.7, 0), 0.8, 0.75, 0.2); s.box(0.6, 0.68, 0.2, 1.7, 0.74, 0.75, k.paint('wood', look.wood)); if (k.rng.chance(0.7)) taken(k, s, 0.87, 0, 0, look.seat); else chair(k, s, 0.87, 0, 0, look.seat); }
+  }
+  // Cubicles go wherever the ways in and across leave room for them: back to back where the floor is deep enough, with an aisle between rows.
+  const busy = quota(k, 0.35, 4), C = 1.65, felt = k.paint('cloth', look.seat);
+  for (let v = 0.5, placed = 0, left = Math.max(2, Math.min(4, Math.floor((k.w * k.d) / 7))); left > 0 && v + 1.35 <= k.d - 0.4 && !(placed > 1 && k.lite);) {
+    const D = v + 2.7 <= k.d - 0.4 ? 2.7 : 1.35; let any = false;
+    for (let u = 0.15; left > 0 && u + C <= k.w - 0.15; u += 0.1) {
+      if (!k.free(u, v, u + C, v + D)) continue;
+      k.claim(u, v, u + C, v + D); left -= D > 2 ? 2 : 1; placed++; any = true; const s = k.frame('back', u, k.d - v - D, C, D), mid = D > 2 ? 1.32 : 0;
+      s.box(0, 0, mid, C, 1.35, mid + 0.06, felt); for (const x of [0, C - 0.05]) s.box(x, 0, D > 2 ? 0.35 : 0, x + 0.05, 1.35, D > 2 ? 2.35 : 1.1, felt);
+      if (D > 2) { cubicle(k, part(s, 0.05, 1.38, C - 0.1, 1.32), look, busy()); cubicle(k, part(s, 0.05, 0, C - 0.1, 1.32, 2), look, busy()); } else cubicle(k, part(s, 0.05, 0.06, C - 0.1, 1.29), look, busy());
+      u += C - 0.1;
+    }
+    v += any ? D + 0.85 : 0.2;
+  }
+  if (!k.lite) for (const add of k.rng.shuffle([cooler, copier, cabinet, plant, plant, clock]).slice(0, 2)) add(k);
+};
+
+/** A suite with private rooms off it, or open to the next: desks round the walls, and the middle left clear to walk across. */
+const openSuite = (k: Kit) => {
+  const t = tenant(k), look = t.pick(t.pick(TENANTS)[1]), busy = quota(k, 0.35, 4); carpet(k, look.floor); if (k.bare) return;
+  clearWays(k);
+  for (let i = Math.max(2, Math.min(6, Math.floor((k.w * k.d) / 7))); i > 0; i--) { const s = k.against(1.5, 1.35, 0.75, 0.2, k.rng.shuffle<Side>(['left', 'right'])) ?? k.against(1.5, 1.35, 0.75, 0.2, ['front', 'back']); if (s) station(k, s, look.wood, look.seat, busy(), k.rng.chance(0.5)); }
+  const extras = k.rng.shuffle([cooler, copier, cabinet, cabinet, plant, plant, clock, (q: Kit) => picture(q), (q: Kit) => mount(q, 1.6, 0.95, 1.95, 'board')]); for (const add of extras.slice(0, 4)) add(k);
+};
+
 // Corner offices.
 /** The big desk, its owner's chair at the window side and two visitors opposite, on a rug. */
 const bossDesk = (k: Kit, s: Spot, wood: number, leather: number, rug: number, modern: boolean) => {
@@ -169,6 +211,24 @@ const executive: Decorator = k => {
   for (let i = 0; i < 3; i++) picture(k); for (let i = 0; i < 2; i++) plant(k);
 };
 
+/** A manager's room: their back to the window, the desk between them and the door, a chair for whoever is called in. */
+const manager: Decorator = k => {
+  lamps(k, 3.4, 3, 0.45, 0.45); const t = tenant(k), look = t.pick(t.pick(TENANTS)[1]); carpet(k, look.floor); if (k.bare) return;
+  const w = Math.min(1.8, k.w - 0.9), u = (k.w - w) / 2; k.claim(u, 0, u + w, 1.95);
+  const s = k.frame('front', u, 0, w, 1.95), top = part(s, 0, 0.65, w, 0.7, 2);
+  s.box(0, 0.68, 0.65, w, 0.75, 1.35, k.paint('wood', look.wood)); for (const x of [0.04, w - 0.1]) s.box(x, 0, 0.7, x + 0.06, 0.68, 1.3, k.flat(DARK));
+  lcd(k, top, 0.15, 0.75, 0.05); phone(k, s, w - 0.3, 0.75, 0.85); paper(k, s, 0.15, 0.75, 1.05);
+  if (k.rng.chance(0.55)) taken(k, s, w / 2 - 0.23, 0.12, 0, look.seat); else chair(k, s, w / 2 - 0.23, 0.12, 0, look.seat);
+  chair(k, s, w / 2 - 0.23, 1.45, 2, look.seat);
+  if (!k.lite) { books(k, 0.9, look.wood); plant(k); } cabinet(k); picture(k); clock(k);
+};
+/** A conference room that is wider than it is deep, so the table runs along the windows. */
+const boardroom = (k: Kit, wood: number, seat: number) => {
+  const L = Math.min(k.w - 1.2, 4), u = (k.w - L) / 2; k.claim(u, 0, u + L, 2.1);
+  const s = k.frame('front', u, 0, L, 2.1), n = Math.max(2, Math.min(k.lite ? 3 : 4, Math.floor(L / 0.75)));
+  s.box(0.15, 0.68, 0.7, L - 0.15, 0.75, 1.55, k.paint('wood', wood, 1.5)); for (const x of [0.4, L - 0.6]) s.box(x, 0, 1, x + 0.2, 0.68, 1.25, k.flat(DARK)); s.box(L / 2 - 0.1, 0.75, 1.05, L / 2 + 0.1, 0.8, 1.2, k.flat(DARK), undefined, false);
+  for (let i = 0; i < n; i++) { const x = ((i + 0.5) * L) / n - 0.23; chair(k, s, x, 0.2, 0, seat); chair(k, s, x, 1.6, 2, seat); }
+};
 const MEETINGS: ((k: Kit, wood: number, seat: number) => void)[] = [
   (k, wood, seat) => { // One long table.
     const L = Math.min(k.d - 2.4, k.rng.pick([2.6, 3.6, 4.6])), s = centre(k, 1.9, L) ?? centre(k, 1.9, 2.4); if (!s) return; const v = (k.d - s.d) / 2; k.claim(k.w / 2, v, k.w, v + s.d); const n = Math.floor(s.d / 0.85), busy = k.rng.chance(0.35);
@@ -187,6 +247,7 @@ const MEETINGS: ((k: Kit, wood: number, seat: number) => void)[] = [
 ];
 const meeting: Decorator = k => {
   lamps(k, 4, 3.2, 0.3, 1.2); const t = tenant(k), look = t.pick(t.pick(TENANTS)[1]); carpet(k, look.floor); if (k.bare) return;
+  if (k.d < 4) { boardroom(k, look.wood, look.seat); mount(k, 1.4, 0.95, 2.05, 'board', 0xffffff, ['left', 'right']); clock(k); plant(k); picture(k); return; }
   picture(k, 'left'); clock(k); k.claim(0, 0, 0.78, k.d); // The door is on the left, so that side stays clear to walk along.
   k.rng.pick(MEETINGS)(k, look.wood, look.seat); mount(k, 1.8, 0.95, 2.05, 'board', 0xffffff, ['back', 'right', 'left']);
   const c = k.against(1.4, 0.45, 0.8, 0.45); if (c) { M.wardrobe(c.art, 1.4, 0.76, 0.43, k.paint('wood', look.wood)); c.solid(0, 0, 0, 1.4, 0.78, 0.45); c.art.can(0.25, 0.2, 0.08, 0.78, 1.04, k.flat(DARK), k.flat(CHROME)); for (let i = 0; i < 3; i++) M.mug(c.art, 0.5 + i * 0.12, 0.78, 0.2, 0xe8e4d8); }
@@ -359,8 +420,12 @@ const vault: Decorator = k => {
 
 export const WORK: Partial<Record<RoomKind, Decorator>> = {
   office: k => {
-    lamps(k, 3.8, 3.8, 1.2, 0.3); const t = tenant(k), [lay, looks] = t.pick(TENANTS.flatMap(x => Array<typeof x>(x[2]).fill(x))), look = t.pick(looks); carpet(k, look.floor); if (k.bare) return;
+    lamps(k, 3.8, 3.8, 1.2, 0.3);
+    const run = k.plan.use === 'offices' ? firmFloors(k.plan.lot) : null; if (run && k.level.n >= run.from && k.level.n <= run.to && k.plan.units.has(k.room.place)) return corporate(k);
+    // Keep the way to the private rooms and the next suite clear.
+    if (k.level.rooms.some(r => r.place === k.room.place && r.kind === 'manager') || k.plan.units.get(k.room.place)?.with || [...k.plan.units.values()].some(u => u.with === k.room.place)) return openSuite(k);
+    const t = tenant(k), [lay, looks] = t.pick(TENANTS.flatMap(x => Array<typeof x>(x[2]).fill(x))), look = t.pick(looks); carpet(k, look.floor); if (k.bare) return;
     lay(k, look); const extras = k.rng.shuffle([cooler, copier, cabinet, cabinet, plant, plant, clock, (q: Kit) => picture(q), (q: Kit) => mount(q, 1.4, 1, 1.9, 'cork'), (q: Kit) => mount(q, 1.6, 0.95, 1.95, 'board')]); for (const add of extras.slice(0, Math.min(6, 3 + Math.floor((k.w * k.d) / 25)))) add(k);
   },
-  executive, meeting, breakroom, warehouse, stock, vault,
+  manager, executive, meeting, breakroom, warehouse, stock, vault,
 };

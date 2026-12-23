@@ -97,7 +97,7 @@ export class Doors {
   add(lot: number, o: Opening, y: number) {
     const l = this.city.lots[lot], f = lotFrame(l), h = o.w / 2, [a, b] = o.along === 'u' ? [f.at(o.u - h, o.v - 0.05), f.at(o.u + h, o.v + 0.05)] : [f.at(o.u - 0.05, o.v - h), f.at(o.u + 0.05, o.v + h)];
     const shop = o.type === 'shop' ? shopDoor(l) : null, big = o.h === BAY_H, c = big ? STEEL : shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
-    for (const end of shop?.pair || big ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
+    for (const end of shop?.pair || big || o.w > 1.5 ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
     if (!leaves.length) return;
     const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop, hold: 0 };
     d.box.gate = !d.lock; if (shop?.glazed) d.box.clear = true;
