@@ -1,4 +1,5 @@
 import { tenantOf } from '../world/tenants';
+import { openSpot } from './talent';
 import { checkOver } from './damage';
 import { hoursText, securityOf, securityText } from '../sim/burglary';
 import type { Door } from '../render/doors';
@@ -182,6 +183,7 @@ export class Screens {
     if (f.kind === 'corkboard') return openBoard(this.g, this.panel);
     if (f.kind === 'workbench') return openBench(this.g, this.panel, f.lot);
     if (FURN[f.kind].club) return openClub(this.g, this.panel, f.lot);
+    if (FURN[f.kind].hang) return openSpot(this.g, this.panel, f.lot, FURN[f.kind].hang!.at);
     if (FURN[f.kind].game || f.kind === 'housebar') return openHouse(this.g, this.panel, f.lot);
     if (f.kind === 'safe') return this.panel.open(() => ({ title: 'Safe', tone: 'bank', sub: this.g.sim.lotName(f.lot), rows: safeRows(this.g, f.lot, () => this.at()) }));
     const { sim } = this.g, b = sim.bizAt(f.lot)!;
@@ -296,7 +298,7 @@ export class Screens {
         chips: [...(kw ? [{ text: `${kw} kW${short ? ', too much' : ''}`, tone: short ? 'bad' as const : undefined }] : []), ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []), ...stops.map(t => ({ text: `stops ${t}`, tone: 'cash' as const }))],
         detail: `${f.note}.`, tone: short ? 'bad' : undefined, off: cash < f.cost, run: () => sim.order(k, this.shopFor) };
     };
-    const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].trophy && !(PARTS as FurnKind[]).includes(k) && !GUARDS.includes(k));
+    const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !(PARTS as FurnKind[]).includes(k) && !GUARDS.includes(k));
     const shelves: Record<string, { tip: string; tiles: () => Tile[] }> = {
       Machines: { tip: 'What each one takes and turns out. ⚠ is what can go wrong with it: see Protect.', tiles: () => FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs).map(buy) },
       Computers: { tip: 'Mining rigs, phone walls, render nodes and disc towers each take slots on one computer in the same room. Render nodes also need a server rack and drives.', tiles: () => PARTS.map(buy) },
@@ -304,6 +306,7 @@ export class Screens {
       Room: { tip: 'Storage, beds and comforts.', tiles: () => rest.map(buy) },
       Gambling: { tip: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.', tiles: () => GAME_KEYS.map(buy) },
       Clubs: { tip: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.', tiles: () => CLUB_KEYS.map(buy) },
+      'Pool & games': { tip: 'A pool table makes any place you own your pool hall, an arcade cabinet or LAN desk your gaming den. People looking for work turn up, and you size them up before signing them on. Both can share a room with gambling tables.', tiles: () => FURN_KEYS.filter(k => FURN[k].hang).map(buy) },
       Gadgets: { tip: 'Things you carry rather than place.', tiles: () => [{ label: sim.state.drone ? 'Camera drone: owned' : `Camera drone · ${money(DRONE_COST)}`, detail: 'Scout ahead and tag guards.', off: sim.state.drone || cash < DRONE_COST, run: () => sim.buyDrone() }] },
     };
     const used = powerUsed(sim, this.shopFor), cap = powerCap(sim, this.shopFor), shelf = shelves[this.shelf];

@@ -4,12 +4,19 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
-## 0.62.0
+## 0.63.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
 - Brick is now cut into chips only at the cutting table. V and the storage rack no longer break it by hand.
 - Fixed: in the games for working a batch by hand, the key hints no longer stack into wide bars that push the title off the screen.
 - Test tour: a new check, "The cutting table", and "Brick chips for small deals" is now about selling them.
+
+## 0.62.0
+
+- Your own pool hall and gaming den: a new Order shelf, Pool & games, sells a pool table, punching bag, arcade cabinet and LAN desk. Any place you own with them takes table money, which is left there as cash at closing.
+- People looking for work turn up: muscle at your hall, hustlers and hackers at your den. Watch them for a few nights or stand them a game to learn how good they are and whether something is wrong with them, then sign them on.
+- Pool tables and arcade cabinets share a room with gambling tables or a club, and bring those more players.
+- Test tour: "Your own pool hall" and "Your own gaming den".
 - Goods no longer change hands with a gang at a shop's front door. One or two of theirs wait with a car in the yard behind a building near their shops, to take what you promised or to stand by the crate you are owed.
 - A deal at a sit-down is final. The boss says it is done, gets up, and walks out to the car, and can't be talked into another.
 
