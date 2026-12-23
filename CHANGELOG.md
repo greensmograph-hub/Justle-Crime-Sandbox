@@ -7,6 +7,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 
+## 0.52.0
+
+- A trade at a sit-down now works both ways. What you get waits outside one of the gang's shops for you to collect. What you offer, you have two days to bring them, and you can promise goods you don't have yet. Hand it in at their shop door or to any of their people.
+- Come late and they grumble. Never come and your word drops, any deal between you breaks into war, and without one they get angry and may come for one of your fronts. A gang on good terms with you waits longer.
+- Test tour: new check "Keeping your side of a trade".
+
 ## 0.51.0
 
 - Rare imports. Once the longshoremen's hall knows you, the steward sells a crate of vintage cognac, red saffron or raw emeralds off each ship, every third day. Nobody in the city can make them. Bars and barbers, diners and corner stores, pawn shops and jewelers pay well for them, a few at a time.
