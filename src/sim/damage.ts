@@ -54,6 +54,22 @@ export function batter(h: Harm, s: Size, damage: number, hit: number, x: number,
   }
   return broke;
 }
+/** What a bullet does for each point of the gun's damage, how deep it dents, and how far it works a tire loose. */
+export const BULLET = { damage: 0.0003, dent: 0.02, tire: 0.4 };
+/** A bullet into a car at (x, z), through a window or low down by a wheel. Returns the damage now, and what it broke. */
+export function shot(h: Harm, s: Size, damage: number, bite: number, x: number, z: number, at: { pane?: number; low?: boolean }, canLose: boolean) {
+  const broke = { glass: -1, tire: -1 }; let more = bite * BULLET.damage;
+  dent(h, x, z, BULLET.dent, s.wide, s.len);
+  // Whatever breaks has to be covered by the damage, so a window or a tire brings its own share with it.
+  const cover = (share: number) => { more = Math.max(more, parts(h) + share - damage); };
+  const p = at.pane;
+  if (p !== undefined && h.glass[p] < 2) { cover(h.glass[p] ? SHARE.smash - SHARE.crack : SHARE.crack); h.glass[p]++; broke.glass = p; }
+  if (at.low && canLose) for (let i = 0; i < 4; i++) {
+    if (h.tires[i] >= 1 || Math.hypot(((x - (i % 2 ? 0.85 : -0.85)) * s.wide) / 2, (z * s.len) / 2 - (i < 2 ? -s.front : s.back)) > 0.6) continue;
+    h.tires[i] = Math.min(1, h.tires[i] + BULLET.tire); if (h.tires[i] >= 1) { cover(SHARE.tire); broke.tire = i; } break;
+  }
+  return { damage: Math.min(1, damage + more), ...broke };
+}
 /** The fire has taken everything that could burn. */
 export function burnOut(h: Harm) { h.fire = 0; h.burnt = true; h.glass = [2, 2, 2, 2]; h.tires = [1, 1, 1, 1]; }
 

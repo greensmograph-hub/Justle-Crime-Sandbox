@@ -1,6 +1,6 @@
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
-import { FIRE, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
+import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
 import { KINDS, RIM, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
@@ -226,6 +226,16 @@ export class Traffic {
       for (let i = 0; i < 10; i++) this.bit('glass', w.x, w.y, w.z, 2.4, 1);
     }
     for (const i of broke.tires) this.shed(c, i);
+  }
+  /** A bullet into a car. `lx` is metres right of its middle and `lz` metres behind it. */
+  shoot(c: Car, bite: number, lx: number, lz: number, at: { pane?: number; low?: boolean }) {
+    const s = SPECS[c.kind], was = c.damage, x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
+    const hit = shot(c.harm, s, was, bite / s.mass, x, z, at, c.kind !== 'wreck' && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
+    if (hit.glass >= 0) { this.g.sfx('glass', 0.7, { x: c.x, z: c.z }); const w = this.spot(c, lx, s.tall * 0.75, lz); for (let i = 0; i < 5; i++) this.bit('glass', w.x, w.y, w.z, 2, 0.8); }
+    if (hit.tire >= 0) this.shed(c, hit.tire);
+    if (!c.stolen && c.mode === 'parked' && c.alarm <= 0) c.alarm = 9;
+    if (was < FIRE.from && c.damage >= FIRE.from && c === this.g.driving) this.g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
+    if (Math.random() < fireOdds(c.damage, FIRE.knock / 8)) this.ignite(c);
   }
   /** A place on a car, in the world: metres right of, above and behind its middle. */
   private spot(c: Car, x: number, y: number, z: number) { const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); return { x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs }; }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AIM, ballistic, fireAtPlayer, flyRounds, round } from '../src/game/ballistics';
 import type { Game, Input } from '../src/game/game';
+import { SPECS } from '../src/game/carPhysics';
+import type { Car } from '../src/game/traffic';
 import { WEAPONS, giveWeapon } from '../src/sim/arms';
+import { faults } from '../src/sim/damage';
 import { SIDEWALK } from '../src/world/city';
 import { put, street } from './street';
 
@@ -75,5 +78,36 @@ describe('rounds', () => {
       return sum / 200;
     };
     expect(spread(true)).toBeLessThan(0.001); expect(spread(false)).toBeGreaterThan(0.004);
+  });
+});
+
+describe('cars', () => {
+  /** A sedan broadside across the street, halfway between the player and the officer. */
+  function parked(away = 16) {
+    const r = range(away), { g } = r;
+    g.traffic.cars = [];
+    const c = (g.traffic as unknown as { make(x: number, z: number, yaw: number, color: number, kind: 'sedan'): Car }).make(g.player.x + away / 2, g.player.z, 0, 0, 'sedan');
+    g.traffic.cars.push(c); c.y = 0;
+    return { ...r, c };
+  }
+  const shoot = (g: Game, ly: number) => { g.rounds = [round(g.player.x, ly, g.player.z, -Math.PI / 2, 0, ballistic('pistol'), { reach: 70, atPlayer: false, damage: 38, head: 90 })]; for (let t = 0; t < 30; t++) flyRounds(g, 1 / 60); };
+  it('stop a round through the body, which dents them', () => {
+    const { g, a, c } = parked(); const hp = a.hp; shoot(g, 0.75);
+    expect(a.hp).toBe(hp); expect(c.harm.dents).toHaveLength(1); expect(c.damage).toBeGreaterThan(0);
+  });
+  it('lose a window, then let rounds through where it was', () => {
+    const { g, a, c } = parked(); const hp = a.hp, tall = SPECS.sedan.tall;
+    shoot(g, tall * 0.85); shoot(g, tall * 0.85); expect(Math.max(...c.harm.glass)).toBe(2); expect(a.hp).toBe(hp);
+    shoot(g, tall * 0.85); expect(a.hp).toBeLessThan(hp);
+  });
+  it('cover somebody crouched behind them', () => {
+    const { g, a, c } = parked(); c.x = g.player.x + 1.5; const health = g.sim.state.health;
+    run(g, 0.5, { crouch: true }); for (let i = 0; i < 20; i++) fireAtPlayer(g, a, 'pistol', true, 9);
+    run(g, 0.5, { crouch: true }); expect(g.sim.state.health).toBe(health);
+  });
+  it('break down under enough of it, and the faults still add up', () => {
+    const { g, c } = parked();
+    for (let i = 0; i < 200; i++) g.traffic.shoot(c, 38, (Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 4.4, { pane: i % 4, low: i % 2 === 0 });
+    expect(c.damage).toBeGreaterThan(0.9); expect(faults(c.damage, c.harm).reduce((n, f) => n + f.share, 0)).toBeCloseTo(c.damage, 1);
   });
 });

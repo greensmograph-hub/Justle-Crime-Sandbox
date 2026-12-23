@@ -14,6 +14,7 @@ import { missionsPlay } from './missions';
 import { crewPlay } from './crew';
 import { frontsPlay } from './fronts';
 import { rivalsPlay } from './rivals';
+import { sitdownPlay } from './sitdown';
 import { clubsPlay } from './clubs';
 import { routesPlay } from './routes';
 import { smugglingPlay } from './smuggling';
@@ -47,6 +48,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   crewPlay,
   frontsPlay,
   rivalsPlay,
+  sitdownPlay,
   clubsPlay,
   routesPlay,
   smugglingPlay,
