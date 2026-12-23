@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.25.0
+
+- Larger firms fill several floors of the taller office buildings, every suite on each, from the second floor up. The board by the door gives them one line with their floors.
+- Test tour: new check "Firms on several floors".
+
 ## 0.24.0
 
 - Office floors are divided into suites, with up to three firms on a floor. Some shops downtown and in the old town now have a floor or two of offices above them, with homes over that.

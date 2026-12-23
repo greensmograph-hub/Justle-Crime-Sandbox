@@ -1,6 +1,6 @@
 import { Rng } from '../core/rng';
 /** The list of things to test, and for each the scene that "Jump to it" sets up. Words here are what the player reads. */
-import { directory } from '../world/tenants';
+import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
 import { FURN, type FurnKind } from '../sim/data';
@@ -283,6 +283,8 @@ export const CHECKS: Check[] = [
       go: doorway(s => s.city.lots.find(l => !l.biz && !l.mark && !l.slant && !l.civic)!) },
     { id: 'mixed-use', title: 'Offices and their tenants', todo: 'Read the board beside the door. Go in and up to the second floor, between 9 and 5, and try a few office doors. Point at the building on the map.', expect: 'The board lists each firm with its suite, and there is no one name over the door for them. Let offices are open by day and empty ones are locked and for sale.',
       go: doorway(s => s.city.lots.filter(l => !l.slant).sort((a, b) => directory(s.city, b).length - directory(s.city, a).length)[0]) },
+    { id: 'corporations', title: 'Firms on several floors', todo: 'Read the board by the door: one firm has a run of floors. Go in, ride the lift to two or three of them and try the doors, between 9 and 5.', expect: 'The board and the lift name the same firm on each of its floors. All its doors open by day, and none of them is for sale.',
+      go: doorway(s => s.city.lots.filter(l => corporationOf(s.city, l)).sort((a, b) => b.floors - a.floors)[0]) },
     { id: 'gh-suites', title: 'Upstairs businesses', todo: 'This business is one floor up. Go in at the street door, take the stairs and look round. Visit a few other shops of different sizes.', expect: 'You reach the suite by the stairs, it is furnished and someone is at the counter in opening hours. Shops differ in size and nothing overlaps.',
       go: before(s => s.city.lots.find(l => shopLevel(l) === 1)!, 'Upstairs business', s => { s.state.hour = 12; }) },
     { id: 'gh-warehouses', title: 'Warehouse halls', todo: 'Go into this industrial building\u2019s ground floor and walk round the units. Look at the big doors on the street.', expect: 'The hall is two floors high, open or split into units, each with a large street door. You can walk everywhere without getting stuck.',

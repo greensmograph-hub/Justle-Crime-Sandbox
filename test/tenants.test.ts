@@ -3,7 +3,7 @@ import { settleOld } from '../src/sim/layout';
 import { Sim } from '../src/sim/sim';
 import { generateCity, isWhole } from '../src/world/city';
 import { planOf } from '../src/world/interior';
-import { directory, officeTenants, tenantOf } from '../src/world/tenants';
+import { corporationOf, directory, officeTenants, tenantOf } from '../src/world/tenants';
 
 const units = (city: ReturnType<typeof generateCity>) => city.lots.flatMap(l => [...planOf(city, l.id).units.values()]);
 
@@ -15,6 +15,13 @@ describe('offices and tenants', () => {
     const all = units(city).map(u => u.place);
     expect(new Set(all).size).toBe(all.length);
     expect(units(city).some(u => u.kind === 'office' && !tenantOf(city, u.place))).toBe(true);
+  });
+  it('fills several floors with one firm, on one line of the board', () => {
+    const city = generateCity(7), l = city.lots.find(q => corporationOf(city, q))!, firm = corporationOf(city, l)!;
+    expect(firm.to).toBeGreaterThan(firm.from);
+    const theirs = officeTenants(city, l).filter(t => t.name === firm.name);
+    expect(new Set(theirs.map(t => planOf(city, l.id).units.get(t.place)!.level)).size).toBe(firm.to - firm.from + 1);
+    expect(directory(city, l).filter(r => r.name === firm.name)).toEqual([{ suite: `2-${firm.to + 1}`, name: firm.name }]);
   });
   it('does not sell an office a firm rents', () => {
     const sim = new Sim(7), firm = sim.city.lots.flatMap(l => officeTenants(sim.city, l))[0];
