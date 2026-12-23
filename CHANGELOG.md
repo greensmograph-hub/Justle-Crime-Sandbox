@@ -4,6 +4,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Rats and roaches indoors, far more often in poor districts than in well-off ones.
+- Pest spray, sold at corner stores and garden supplies. Look at a rat or roach and press E to clear the whole place for some days.
+- Pest control for pay: calls come in under Empire on the phone, and shopkeepers pay if you spray their place while it is open.
+- Crew can be sent to spray, or kept on pest control from their card.
+- Test tour: "Rats, roaches and pest control".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BIRDS, beasts, type Beast } from '../game/animals';
 import type { Game } from '../game/game';
 import { balls, props, type Item } from '../game/life';
+import { vermin } from '../game/pests';
 import { MeshBuilder, type Paint } from './mesh';
 import * as M from './models';
 import { Shape } from './shape';
@@ -30,6 +31,9 @@ const beastOf = (cat: boolean) => (gait: number | 'sit'): Draw => (a, fur) => {
 };
 const rat: Draw = (a, fur) => { a.blob(0, 0.35, 0.05, 0.22, 0.24, 0.5, fur(0xffffff), 1, 0, 7, 5); a.blob(0, 0.33, -0.48, 0.14, 0.14, 0.24, fur(0xe8e0d8), 2, 0, 6, 4); const pink = a.flat(0xd89a90); for (const s of [-1, 1]) { a.blob(s * 0.12, 0.48, -0.38, 0.07, 0.08, 0.03, pink, 1, 0, 5, 3); a.blob(s * 0.07, 0.38, -0.64, 0.022, 0.022, 0.022, a.flat(0x100c0c), 1, 0, 4, 3); for (const z of [-0.3, 0.35]) a.tube(s * 0.14, 0.2, z, s * 0.16, 0, z - 0.06, 0.04, pink, 0.03, 4); } a.tube(0, 0.25, 0.5, 0.12, 0.08, 0.95, 0.035, pink, 0.025, 4); a.tube(0.12, 0.08, 0.95, -0.05, 0.05, 1.4, 0.025, pink, 0.008, 4); };
 
+/** A roach a unit long, facing -z. */
+const roach: Draw = (a, fur) => { const leg = a.flat(0x2a1c10); a.blob(0, 0.16, 0.08, 0.24, 0.12, 0.42, fur(0xffffff), 1, 0, 6, 4); a.blob(0, 0.15, -0.38, 0.14, 0.09, 0.13, fur(0xb0a090), 2, 0, 5, 3); for (const s of [-1, 1]) { a.tube(s * 0.06, 0.18, -0.46, s * 0.3, 0.2, -0.95, 0.012, leg, 0.004, 3); for (const z of [-0.2, 0.08, 0.34]) a.tube(s * 0.18, 0.13, z, s * 0.5, 0, z + (z - 0.08), 0.022, leg, 0.012, 3); } };
+
 /** Things in people's hands, in their own frame: feet at the origin, facing -z. The tinted parts differ from one person to the next. */
 const ITEMS: Record<Item, Draw> = {
   guitar: (a, fur) => { const w = fur(0xf0d0a0); for (const [x, y, r] of [[0.2, 0.98, 0.19], [-0.05, 1.04, 0.145]]) M.disc(a, x, y, -0.32, r, 0, -0.32, w, 12); const b = a.at(0, 0, 0, Math.PI); for (const [x, y, r] of [[-0.2, 0.98, 0.19], [0.05, 1.04, 0.145]]) { M.disc(b, x, y, 0.32, r, r * 0.3, 0.36, w, 12); M.disc(b, x, y, 0.355, r * 0.3, 0, 0.355, a.flat(0x1a1410), 9); } a.tube(-0.12, 1.06, -0.36, -0.72, 1.24, -0.38, 0.026, a.flat(0x3a2418), 0.022, 5); a.box(-0.86, 1.2, -0.4, -0.7, 1.31, -0.36, a.flat(0x2a1c14)); },
@@ -56,7 +60,7 @@ const SIZE: Record<Beast['kind'], number> = { pigeons: 0.33, gulls: 0.46, sparro
 export class CreatureView {
   readonly group = new THREE.Group(); private kinds = new Map<string, Kind>(); private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(0, 0, 0, 'YXZ'); private P = new THREE.Vector3(); private S = new THREE.Vector3(); private C = new THREE.Color(); private t = 0; private wheels: { hub: THREE.Object3D; x: number; z: number }[] | null = null;
   constructor(private mat: THREE.Material) {
-    this.add('perch', 60, bird(null)); this.add('up', 60, bird(0.42)); this.add('down', 60, bird(-0.3)); this.add('rat', 16, rat);
+    this.add('perch', 60, bird(null)); this.add('up', 60, bird(0.42)); this.add('down', 60, bird(-0.3)); this.add('rat', 24, rat); this.add('roach', 32, roach);
     for (const [k, of] of [['cat', beastOf(true)], ['dog', beastOf(false)]] as const) { this.add(`${k}sit`, 10, of('sit')); this.add(`${k}0`, 10, of(0)); this.add(`${k}1`, 10, of(1)); this.add(`${k}2`, 10, of(-1)); }
     for (const [k, d] of Object.entries(ITEMS)) this.add(k, 16, d); this.add('ball', 4, a => { a.blob(0, 0, 0, 0.12, 0.12, 0.12, a.flat(0xd87028), 1, 0, 10, 7); for (const x of [-0.045, 0.045]) M.disc(a, 0, 0, x, 0.114, 0.114, x + 0.006, a.flat(0x1c1410), 10); });
     this.add('lead', 4, a => { a.tube(0, 0, 0, 0, 0, 1, 0.008, a.flat(0xb83030), 0.008, 4); });
@@ -78,7 +82,8 @@ export class CreatureView {
   }
   update(g: Game, eye: { x: number; z: number }, dt: number) {
     this.t += dt; for (const { mesh } of this.kinds.values()) mesh.count = 0;
-    if (!g.city.life) return;
+    for (const v of vermin(g)) { const jig = v.go > 0 ? Math.sin(this.t * 40 + v.tint * 30) * 0.15 : 0; if (v.rat) this.put('rat', v.x, v.y, v.z, v.yaw + jig, 0.17 + v.tint * 0.05, TINTS.rats![Math.floor(v.tint * 97) % 3]); else this.put('roach', v.x, v.y + 0.005, v.z, v.yaw + jig, 0.14 + v.tint * 0.07, [0x6a3a1c, 0x4a2814, 0x7a4a20][Math.floor(v.tint * 97) % 3]); }
+    if (!g.city.life) { this.show(); return; }
     this.wheels ??= g.city.landmarks.filter(m => m.kind === 'ferris').map(m => { const hub = this.wheel(); hub.position.set(m.x, 12, m.z); this.group.add(hub); return { hub, x: m.x, z: m.z }; });
     for (const w of this.wheels) { const d = Math.hypot(w.x - eye.x, w.z - eye.z); w.hub.visible = d < 190; if (d > 190) continue; const turn = this.t * 0.12; w.hub.rotation.z = turn; for (let i = 0; i < 12; i++) { const t = turn + (i / 12) * TAU; this.put('gondola', w.x + Math.cos(t) * 9, 12 + Math.sin(t) * 9, w.z, 0, 1, [0xe05048, 0xf0b840, 0x48a0c0, 0x68b060][i % 4]); } }
     for (const [b, who] of beasts(g)) {
@@ -90,6 +95,9 @@ export class CreatureView {
     }
     props(g, (item, a, tint) => { if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 3600) this.put(item, a.x, a.y, a.z, a.yaw, 1, [0xe8e4d8, 0xf0d060, 0xe08060, 0x80c0d0, 0xc0a0d8, 0x90c880][Math.abs(tint) % 6]); });
     for (const b of balls(g)) this.put('ball', b.x, b.y, b.z, this.t * 3, 1, 0xffffff, this.t * 5);
+    this.show();
+  }
+  private show() {
     for (const { mesh } of this.kinds.values()) { mesh.visible = mesh.count > 0; if (mesh.visible) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; } }
   }
 }

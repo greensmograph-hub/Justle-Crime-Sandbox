@@ -83,6 +83,7 @@ export function load(a: Shape, item: Item) {
     case 'drill': bin(0x3a3d42); a.block(0.05, BED, 0.16, 0.3, 0.42, 0.36, a.flat(0xe0902a), a.flat(0xf0a84a), 0.02); a.tube(0.3, 0.33, 0.26, 0.38, 0.33, 0.26, 0.06, a.flat(0x24262a), 0.045, 9, true); a.tube(0.38, 0.33, 0.26, 0.56, 0.33, 0.26, 0.022, steel, 0.016, 7, true); a.box(0.12, 0.42, 0.22, 0.24, 0.47, 0.3, a.flat(0x24262a)); break;
     case 'strongbox': a.block(0.04, 0, 0.09, 0.48, 0.32, 0.43, a.flat(0x4c545e), a.flat(0x5e6772), 0.014); a.block(0.03, 0.2, 0.08, 0.49, 0.225, 0.44, a.flat(0x30363d), undefined, 0.004); for (const x of [0.12, 0.36]) a.box(x, 0, 0.428, x + 0.04, 0.32, 0.445, a.flat(0x30363d)); a.block(0.22, 0.13, 0.42, 0.3, 0.22, 0.46, a.flat(0xc8a040), undefined, 0.008); a.tube(0.18, 0.335, 0.26, 0.34, 0.335, 0.26, 0.012, a.flat(0xb8bcc0), 0.012, 6, true); break;
     case 'file': a.block(0.05, 0, 0.1, 0.47, 0.09, 0.42, a.flat(0xd8b878), a.flat(0xe4c88c), 0.006); a.block(0.07, 0.09, 0.12, 0.45, 0.12, 0.4, a.flat(0xf0ece0), a.flat(0xf6f2e6), 0.004); a.face(0.12, 0.02, 0.4, 0.07, 0.422, a.flat(0xa83a2a)); break;
+    case 'bugspray': box(); cells(3, 2, (x, z) => { a.can(x, z, 0.05, BED, 0.38, a.flat(0x3a8a3a), a.flat(0xd8dcd0), 8); a.can(x, z, 0.018, 0.38, 0.42, a.flat(0xd02828), undefined, 5); }); break;
     default: M.carton(a, 0, 0, 0, W, 0.44, W);
   }
 }

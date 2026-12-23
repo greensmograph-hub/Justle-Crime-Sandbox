@@ -1,3 +1,4 @@
+import { pests, pestsAt } from '../sim/pests';
 import { tenantOf } from '../world/tenants';
 import { placeLevel } from '../world/interior';
 import { LEASE, inPlace, lease, rentUnit } from '../sim/lease';
@@ -619,6 +620,13 @@ export const CHECKS: Check[] = [
       go: rented(true) },
     { id: 'bills', title: 'Unpaid upkeep', todo: 'You own this backroom and your bank is empty. Sleep at home until the utilities are cut off, then look at Empire on the phone. Put money in the bank and pay.', expect: 'Three days of warnings, then no power: machines stop. Paying brings it back at once. Left until ten days of upkeep are owed, it is foreclosed and chained, and you get half its price back less the debt.',
       go: rented(false, true) },
+  ]),
+  ...group('New 17: pests', [
+    { id: 'pests', title: 'Rats, roaches and pest control', todo: 'You own this run-down place and it has rats and roaches. Look at one and press E. Then open Empire (Tab): under Pest control, say yes to a call and go spray it, or send your crew member from their card, or keep them on it.', expect: 'Vermin scurry about the floor and keep away from your feet. One can clears the whole place. Calls are marked once you say yes, the flat lets you in, and the pay is in cash. Corner stores and garden supplies sell spray.',
+      go: (() => { let lot = -1; return {
+        sim: (s: Sim) => { s.state.wealth = s.state.wealth.map(() => 0.8); const b = shops(s, (b, k) => ['corner', 'video', 'diner', 'bar', 'pawn', 'barber'].includes(k) && !!pestsAt(s, b.lot)?.rats)[0]; lot = own(s, b).lot; cash(s, 500); s.state.hour = 12; s.state.bag.bugspray = 4; s.assign(hands(s, 1)[0], 'guard', lot); s.state.x.pests.calls = []; s.state.x.pests.filled = 0; pests.day(s); },
+        place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
+      }; })() },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },
