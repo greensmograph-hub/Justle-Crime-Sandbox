@@ -33,21 +33,28 @@ export class SecurityView {
     while (this.marks.length < over.length) { const m = new MeshBuilder(); m.box(-0.022, 0.035, -0.022, 0.022, 0.15, 0.022, flat(0xff2a1a, 1)); m.box(-0.022, -0.03, -0.022, 0.022, 0.012, 0.022, flat(0xff2a1a, 1)); const q = new THREE.Mesh(m.build(), this.mat); this.marks.push(q); this.group.add(q); }
     this.marks.forEach((q, i) => { const a = over[i]; q.visible = !!a; if (a) { q.position.set(a.x, a.y + (a.seat ? 1.56 : 2.05), a.z); q.rotation.y = performance.now() / 500; } });
   }
-  /** Turns the lights off in the closed businesses nearby. */
+  /** Turns the lights off in the closed businesses nearby. Cached until the player moves, the hour steps, or periodically. */
+  private darkKey = ''; private darkTick = 0;
   private dark(g: Game) {
-    const p = g.player, u = lightUniforms, near: { lot: number; d: number }[] = [];
+    const p = g.player, key = `${Math.round(p.x / 2.5)},${Math.round(p.z / 2.5)},${Math.floor(g.sim.state.hour * 12)},${g.sim.state.biz.length}`;
+    if (key === this.darkKey && ++this.darkTick % 15 !== 0) return;
+    this.darkKey = key;
+    const u = lightUniforms, near: { lot: number; d: number }[] = [];
     for (const b of g.sim.state.biz) {
       const q = lotPoint(g.city.lots[lotOf(b.lot)], 0), d = dist2(q.x, q.z, p.x, p.z);
       if (d < 70 ** 2 && closedPlace(g, b.lot)) near.push({ lot: b.lot, d });
     }
-    let n = 0;
+    let n = 0, minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, maxY = -1e9;
     for (const { lot } of near.sort((a, b) => a.d - b.d)) {
       const level = planOf(g.city, lotOf(lot)).levels.find(v => v.n === 0), rooms = level?.rooms.filter(r => r.place === lot); if (!level || !rooms?.length || n >= DARK) continue;
       const f = lotFrame(g.city.lots[lotOf(lot)]), [ax, az] = f.at(Math.min(...rooms.map(r => r.u0)) - 0.02, Math.max(0.02, Math.min(...rooms.map(r => r.v0)) - 0.02)), [bx, bz] = f.at(Math.max(...rooms.map(r => r.u1)) + 0.02, Math.max(...rooms.map(r => r.v1)) + 0.02);
-      const y = placeY(g.city, lot);
-      u.uDark.value[n].set(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)); u.uDarkY.value[n].set(y - 0.1, y + level.ceil + 0.05); n++;
+      const x0 = Math.min(ax, bx), z0 = Math.min(az, bz), x1 = Math.max(ax, bx), z1 = Math.max(az, bz), y = placeY(g.city, lot), y1 = y + level.ceil + 0.05;
+      u.uDark.value[n].set(x0, z0, x1, z1); u.uDarkY.value[n].set(y - 0.1, y1);
+      if (x0 < minX) minX = x0; if (z0 < minZ) minZ = z0; if (x1 > maxX) maxX = x1; if (z1 > maxZ) maxZ = z1; if (y1 > maxY) maxY = y1;
+      n++;
     }
     u.uDarkN.value = n;
+    if (n > 0) { u.uDarkBox.value.set(minX, minZ, maxX, maxZ); u.uDarkMaxY.value = maxY; } else { u.uDarkBox.value.set(0, 0, -1, -1); u.uDarkMaxY.value = -1e9; }
   }
   update(g: Game) {
     this.mark(g); this.dark(g);

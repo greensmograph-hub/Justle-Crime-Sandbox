@@ -26,7 +26,7 @@ interface Bill { from: THREE.Vector3; lift: THREE.Vector3; t: number; time: numb
 /** What moves at a bank or a check casher: drawers sliding out, the safe door, gold on the tray, and bills in the air. */
 export class BankView {
   readonly group = new THREE.Group();
-  private rooms = new Map<number, Room>(); private bills: Bill[] = []; private air: THREE.InstancedMesh;
+  private rooms = new Map<number, Room>(); private bankLots: Lot[] | null = null; private bills: Bill[] = []; private air: THREE.InstancedMesh;
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private P = new THREE.Vector3(); private S = new THREE.Vector3(); private to = new THREE.Vector3();
   constructor(private mat: THREE.Material) {
     const m = new MeshBuilder(); m.box(-0.065, -0.003, -0.032, 0.065, 0.003, 0.032, flat(0x86c878, 1)); m.box(-0.018, -0.004, -0.02, 0.018, 0.004, 0.02, flat(0xe4f0d8, 1));
@@ -89,7 +89,8 @@ export class BankView {
 
   update(g: Game, camera: THREE.Camera, dt: number) {
     const p = g.player, sim = g.sim, h = sim.state.x.heist, here = new Set<number>();
-    const lots = g.city.lots.filter(l => (l.biz === 'bank' || l.biz === 'checks') && (q => dist2(q.x, q.z, p.x, p.z) < NEAR * NEAR)(lotPoint(l, -2)) && g.interiors.at(...lotFrame(l).at(lotFrame(l).w / 2, 2)));
+    this.bankLots ??= g.city.lots.filter(l => l.biz === 'bank' || l.biz === 'checks');
+    const lots = this.bankLots.filter(l => (q => dist2(q.x, q.z, p.x, p.z) < NEAR * NEAR)(lotPoint(l, -2)) && g.interiors.at(...lotFrame(l).at(lotFrame(l).w / 2, 2)));
     for (const l of lots) {
       here.add(l.id);
       const room = this.rooms.get(l.id) ?? this.rooms.set(l.id, this.build(g, l)).get(l.id)!;
@@ -113,6 +114,7 @@ export class BankView {
 
   /** Bills come out of the drawer in a stream, loop up, and are sucked in below the player's eyes. */
   private fly(g: Game, camera: THREE.Camera, dt: number) {
+    if (g.bursts.length === 0 && this.bills.length === 0) { if (this.air.visible) { this.air.count = 0; this.air.visible = false; } return; }
     for (const b of g.bursts.splice(0)) for (let i = 0; i < b.n && this.bills.length < BILLS; i++) {
       const from = new THREE.Vector3(b.x + (Math.random() - 0.5) * 0.24, b.y, b.z + (Math.random() - 0.5) * 0.24);
       this.bills.push({ from, lift: new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.25 + Math.random() * 0.45, (Math.random() - 0.5) * 0.7), t: -(b.wait + (i / b.n) * 0.45), time: 0.45 + Math.random() * 0.25, spin: Math.random() * 6 });
@@ -128,6 +130,6 @@ export class BankView {
       this.Q.setFromEuler(this.E.set(Math.sin(b.spin + b.t * 11) * 1.1, b.spin + b.t * 7, Math.cos(b.spin + b.t * 9) * 0.6));
       this.air.setMatrixAt(n++, this.M.compose(this.P, this.Q, this.S.setScalar(k > 0.8 ? 1 - (k - 0.8) * 3.5 : 1)));
     }
-    this.air.count = n; if (n) this.air.instanceMatrix.needsUpdate = true;
+    this.air.count = n; this.air.visible = n > 0; if (n) this.air.instanceMatrix.needsUpdate = true;
   }
 }
