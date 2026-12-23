@@ -7,6 +7,7 @@ import type { Door } from '../render/doors';
 import { specOf } from '../sim/data';
 import { lairAt } from '../sim/rivals';
 import { officeAt } from '../sim/council';
+import { callAt } from '../sim/pests';
 import { ROOMS, roomAt } from '../sim/hall';
 import { JOBS, within } from '../sim/schedule';
 import { hasKey } from '../sim/street';
@@ -33,6 +34,8 @@ export function isLocked(g: Game, d: Door): boolean {
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
   if (k.kind === 'unit' && (roomAt(g.sim, k.place) || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
+  // Somebody who called about pests lets you in.
+  if (k.kind === 'unit' && !b && callAt(g.sim, k.place)?.taken) return false;
   // Somebody whose lease ran out while they were in there can still walk out.
   if (k.kind === 'unit' && !b && inside(g, k.place)) return false;
   if (k.kind === 'unit') return !b && !(officeHours(g.sim.state.hour) && tenantOf(g.city, k.place) && k.place !== fieldOffice(g.sim));
