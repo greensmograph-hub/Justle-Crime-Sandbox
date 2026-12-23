@@ -13,7 +13,7 @@ export interface Meter { label: string; n: number; of: number; value: string; to
 /** A button small enough to sit in a grid: a name, a few facts, and the rest shown when it is pointed at. */
 export interface Tile extends Action { chips?: Chip[]; detail?: string }
 export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | /** A sum in large figures. */ { total: string; tone?: Tone } | /** An explanation, kept behind the ? of its section. */ { tip: string | HTMLElement } | { chips: Chip[] } | { meters: Meter[] } | { tiles: Tile[] } | /** Picks what the rest of the page shows. */ { seg: Action[] } | /** Two columns of short words. */ { pairs: [string, string][]; keys?: boolean } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
-export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen. */ skin?: 'pc' | 'chart'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
+export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen, on its own or (plan) with a column beside it. */ skin?: 'pc' | 'chart' | 'plan'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
 
 const h = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.append(rich(text)); return e; };
 /** A banner is a chart across the whole width, above the columns. */
@@ -31,7 +31,7 @@ export class Panel {
   get view() { return this.make; }
   open(make: () => View, msg = '') { this.make = make; this.msg = msg; this.draw(true); }
   close() { if (!this.make) return; this.make = null; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  private act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
+  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
@@ -67,7 +67,7 @@ export class Panel {
   private draw(fresh = false) {
     if (!this.make) return;
     const v = this.make(); this.pc = v.skin === 'pc';
-    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
     x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', 'msg', msg), x);
@@ -112,6 +112,6 @@ export class Panel {
     if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { if (this.pc) this.onClick(); this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
     screen.push(body, foot);
     this.el.className = `${v.tone ?? 'goal'}${this.wide ? ' wide' : ''}${v.skin ? ` ${v.skin}` : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
-    if (!fresh) { body.scrollTop = old; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
+    if (!fresh) { body.scrollTop = old; if (v.skin === 'plan') col.scrollTop = side; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
   }
 }

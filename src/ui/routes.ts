@@ -5,11 +5,11 @@ import { carOf } from '../game/routes';
 import { BIZ, FURN, ITEMS, ITEM_KEYS, MATERIALS, PRODUCTS, type Item } from '../sim/data';
 import { FLEET, ROUTES, addStop, buyVan, doing, draft, editStops, emptyInto, forecourt, giveKeys, haul, keepStolen, load, mendAt, mendCost, mendsFor, newRoute, noSpace, order, ordersAt, parking, pointOf, respray, roomIn, routeOf, running, scrapRoute, sellPrice, sellVan, startRoute, stopName, stopRoute, takeOut, tow, vanOf, way, STOPS, type Do, type Order, type Route, type Rule, type Stop, type Van } from '../sim/routes';
 import { money, type Person } from '../sim/sim';
-import { lotOf, lotPoint, onLot } from '../world/city';
+import { lotOf, lotPoint } from '../world/city';
+import { BigMap } from './bigmap';
 import type { Screen } from './features';
 import { CityMap } from './map';
 import type { Action, Panel, Row, View } from './panel';
-import { TONES } from './tone';
 
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1), lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const vanName = (v: Van | string) => SPECS[(typeof v === 'string' ? v : v.kind) as CarKind].name;
@@ -55,27 +55,27 @@ export function openVan(g: Game, panel: Panel, id: number) {
 }
 
 // ---------- a route ----------
-/** The plan drawn over the city. Clicking a building adds it. */
-function planner(g: Game, r: Route, redraw: () => void, say: (t: string) => void): HTMLElement {
-  let m = maps.get(g); if (!m) maps.set(g, m = new CityMap(g.city)); const map = m, cv = document.createElement('canvas'), { sim } = g; cv.className = 'map'; map.full(cv, g);
-  const c = cv.getContext('2d')!, on = r.stops.filter(s => !s.off); c.lineWidth = 7; c.lineJoin = c.lineCap = 'round';
-  if (on.length > 1) for (const [color, w] of [['#000', 12], [TONES.goal, 6]] as const) { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); on.forEach((s, i) => { const a = pointOf(sim, s.at); if (!i) c.moveTo(...map.px(a.x, a.z)); for (const [x, z] of way(g.city, a, pointOf(sim, on[(i + 1) % on.length].at))) c.lineTo(...map.px(x, z)); }); c.stroke(); }
-  c.font = '34px "Jersey 10", Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  r.stops.forEach((s, i) => { const [x, y] = map.px(pointOf(sim, s.at).x, pointOf(sim, s.at).z); c.fillStyle = s.off ? '#777' : TONES.goal; c.strokeStyle = '#000'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#000'; c.fillText(String(i + 1), x, y + 1); });
-  cv.onclick = e => {
-    const q = cv.getBoundingClientRect(), x = (((e.clientX - q.left) / q.width) * cv.width) / map.k + map.x0, z = (((e.clientY - q.top) / q.height) * cv.height) / map.k + map.z0, l = g.city.lots.find(o => onLot(o, x, z) && ordersAt(sim, o.id).length);
-    if (!l) { say('Nothing there to call at. Shops and your own places work.'); redraw(); return; } say(addStop(sim, r, l.id).text); redraw();
+/** The full-screen map with this round on it. `picked` is the stop whose orders are open. */
+function planner(g: Game, panel: Panel, r: Route, picked?: Stop): HTMLElement {
+  let m = planners.get(g); if (!m) planners.set(g, m = new BigMap(g, new CityMap(g.city), true));
+  const { sim } = g, add = (at: Stop['at']) => addStop(sim, r, at);
+  m.round = {
+    stops: () => r.stops.map(s => ({ ...pointOf(sim, s.at), name: stopName(sim, s.at), off: !!s.off, picked: s === picked })),
+    line: () => { const on = r.stops.filter(s => !s.off); if (on.length < 2) return []; const a = pointOf(sim, on[0].at); return [[a.x, a.z], ...on.flatMap((s, i) => way(g.city, pointOf(sim, s.at), pointOf(sim, on[(i + 1) % on.length].at)))]; },
+    spots: () => STOPS.filter(h => (h.open?.(sim) ?? true) && !r.stops.some(s => s.at === h.id)).map(h => ({ ...h.point(sim), name: h.name(sim), add: () => panel.act(() => add(h.id)) })),
+    can: l => ordersAt(sim, l.id).length > 0,
+    add: l => panel.act(() => (l ? add(l.id) : { ok: false, text: 'Nothing there to call at. Shops and your own places work.' })),
+    open: i => openStop(g, panel, r, r.stops[i]),
   };
-  return cv;
+  m.refresh(); return m.el;
 }
-const maps = new WeakMap<Game, CityMap>();
+const planners = new WeakMap<Game, BigMap>();
 
 export function openRoute(g: Game, panel: Panel, id: number, note = '') {
   const { sim } = g, r = haul(sim).list.find(q => q.id === id); if (!r) return;
-  let msg = note; const again = () => openRoute(g, panel, id, msg);
   panel.open((): View => {
     if (!haul(sim).list.includes(r)) return { title: 'Route', rows: [{ p: 'That route is gone.' }] };
-    const p = sim.state.people[r.driver], v = vanOf(sim, r.driver), live = running(sim, r), rows: Row[] = [{ h: 'The round', tone: 'goal', n: plural(r.stops.length, 'stop') }, { p: 'Click a building on the map to add a stop. The van goes round in order, then starts again.' }, { el: planner(g, r, again, t => { msg = t; }) }];
+    const p = sim.state.people[r.driver], v = vanOf(sim, r.driver), live = running(sim, r), rows: Row[] = [{ banner: planner(g, panel, r) }, { h: 'The round', tone: 'goal', n: plural(r.stops.length, 'stop') }, { p: 'Click a building on the map to add a stop. The van goes round in order, then starts again.' }];
     r.stops.forEach((s, i) => rows.push({ label: `${i + 1}. ${stopName(sim, s.at)}`, tone: s.off ? undefined : 'goal', note: `${s.off ? 'Skipped' : s.orders.map(says).join(', ') || 'No orders yet'}${s.last ? ` · last time: ${s.last.toLowerCase()}` : ''}`, run: () => openStop(g, panel, r, s) }));
     const makers = sim.owned().filter(b => b.status === 'owned');
     if (!r.stops.length && makers.length) rows.push({ p: 'Or let somebody who knows the streets suggest a round from:' }, ...makers.slice(0, 6).map((b): Action => ({ label: sim.lotName(b.lot), note: 'Load up, visit the best buyers, come back', run: () => { draft(sim, r, b.lot); return `${plural(r.stops.length, 'stop')}. Change anything you like.`; } })));
@@ -89,7 +89,7 @@ export function openRoute(g: Game, panel: Panel, id: number, note = '') {
     rows.push({ h: 'Cash for buying', tone: 'cash' }, { row: [0, 100, 300, 800].map(n => ({ label: n ? money(n) : 'None', on: r.float === n, run: () => { r.float = n; return n ? `The driver keeps ${money(n)} from the takings, or gets it from you.` : 'The driver hands everything over.'; } })) });
     rows.push({ h: 'How often', tone: 'plain' }, { row: ([[0, 'Non-stop'], [12, 'Twice a day'], [24, 'Once a day']] as const).map(([n, label]) => ({ label, on: r.every === n, run: () => { r.every = n; } })) });
     rows.push({ h: '' }, { label: 'Scrap this route', tone: 'bad', run: () => { scrapRoute(sim, r); panel.close(); } });
-    return { title: r.name, tone: 'goal', sub: live ? doing(sim, live) : 'Not running', rows };
+    return { title: r.name, tone: 'goal', skin: 'plan', sub: live ? doing(sim, live) : 'Not running', rows };
   }, note);
 }
 
@@ -100,6 +100,7 @@ function openStop(g: Game, panel: Panel, r: Route, s: Stop, picked = 0) {
   const { sim } = g; let at = picked;
   panel.open((): View => {
     const i = r.stops.indexOf(s), can = ordersAt(sim, s.at), rows: Row[] = [], b = typeof s.at === 'number' ? sim.bizAt(s.at) : undefined, name = stopName(sim, s.at);
+    rows.push({ banner: planner(g, panel, r, s) }, { label: `Back to ${r.name}`, main: true, run: () => openRoute(g, panel, r.id) });
     if (b && b.faction <= 0 && !sim.canDeal(b)) rows.push({ p: `${sim.state.people[b.owner].first} will not deal with you yet. Win their trust, or the driver leaves with nothing.` });
     if (b && b.faction > 0) rows.push({ p: 'This place answers to a rival. Nobody will deal here.' });
     rows.push({ h: 'Orders', tone: 'goal', n: s.orders.length }); at = Math.min(at, s.orders.length - 1);
@@ -115,8 +116,8 @@ function openStop(g: Game, panel: Panel, r: Route, s: Stop, picked = 0) {
     }
     rows.push({ h: 'Add an order', tone: 'you' }, ...can.map((d): Action => ({ label: LABEL[d], off: s.orders.length >= 6, note: { settle: `Keeps ${money(r.float)} for buying`, wash: b && sim.kind(b) === 'bank' ? 'Up to what the bank takes in a day' : 'Through the books here', repair: 'Only when it needs it', collect: 'Or leave them cash if they are short' }[d as string], run: () => { s.orders.push(order(d, null, 'all', d === 'house' ? 1000 : 0)); at = s.orders.length - 1; } })));
     rows.push({ h: 'This stop', tone: 'plain' }, ...(s.last ? [{ p: `Last time: ${s.last}.` }] : []), { row: [{ label: 'Earlier', off: i < 1, run: () => editStops(sim, r, q => { q.splice(i - 1, 0, ...q.splice(i, 1)); }) }, { label: 'Later', off: i >= r.stops.length - 1, run: () => editStops(sim, r, q => { q.splice(i + 1, 0, ...q.splice(i, 1)); }) }] },
-      { label: 'Skip it for now', on: !!s.off, run: () => editStops(sim, r, () => { s.off = !s.off; }) }, { label: 'Remove this stop', tone: 'bad', run: () => { editStops(sim, r, q => { q.splice(i, 1); }); openRoute(g, panel, r.id, `${name} is off the route.`); } }, { label: `Back to ${r.name}`, main: true, run: () => openRoute(g, panel, r.id) });
-    return { title: name, tone: 'goal', sub: `Stop ${i + 1} of ${r.stops.length} on ${r.name}`, rows };
+      { label: 'Skip it for now', on: !!s.off, run: () => editStops(sim, r, () => { s.off = !s.off; }) }, { label: 'Remove this stop', tone: 'bad', run: () => { editStops(sim, r, q => { q.splice(i, 1); }); openRoute(g, panel, r.id, `${name} is off the route.`); } });
+    return { title: name, tone: 'goal', skin: 'plan', sub: `Stop ${i + 1} of ${r.stops.length} on ${r.name}`, rows };
   });
 }
 

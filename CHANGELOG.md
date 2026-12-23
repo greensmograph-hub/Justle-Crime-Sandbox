@@ -2,11 +2,17 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.41.0
+## 0.42.0
 
 - You choose how long to sleep or rest. A bed or sofa now opens a small menu that shows when you will get up, and your energy and health by then.
 - A bed gives 25 energy an hour and a sofa 20, so a short nap in bed no longer fills you up.
 - Test tour: new check "Choosing how long to sleep".
+
+## 0.41.0
+
+- Planning a delivery route now happens on the full-screen map. Drag and zoom it, see the shop pictures, and use Filters to find a kind of shop.
+- Click a building to add a stop, or click a stop's number to set its orders. The route's driver, cash and schedule are in the column beside the map.
+- Test tour: new check "Planning a round on the full map".
 
 ## 0.40.0
 
