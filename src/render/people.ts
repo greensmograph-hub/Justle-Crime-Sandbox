@@ -10,14 +10,17 @@ import type { Item } from '../sim/data';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms. */ carries?: Item;
+  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms, or a plain cardboard box. */ carries?: Load;
   /** What a feature has them do with their body: how they stand, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; aim?: boolean; raise?: number; phone?: boolean };
 }
+export type Load = Item | 'carton';
 /** A crate in somebody's arms, where their hands are this frame. */
-export interface Carried { item: Item; furn: null; x: number; y: number; z: number; yaw: number; size: number }
+export interface Carried { item: Load; furn: null; x: number; y: number; z: number; yaw: number; size: number }
 const HANDS = [bone('handL'), bone('handR')];
 /** A crate in the arms is a little smaller than one set down. */
 const HELD = 0.8;
+/** From the wrists up to the top of an upturned palm. */
+const PALM = 0.018;
 export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
 export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18 }, MIDDLE = { metres: 34, most: 40 };
@@ -27,7 +30,7 @@ const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   index: number; d2: number;
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
-  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; /** What was last in their arms, kept while they lower them. */ load?: Item; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
+  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -132,11 +135,11 @@ export class PeopleView {
     if (shades > 0) this.shade.instanceMatrix.needsUpdate = true;
     if (near.length > 0) this.pose.needsUpdate = true;
   }
-  /** Between the two hands, resting on them. */
+  /** Between the two hands, standing on their palms. */
   private inArms(s: Slot, b: Body, d: Float32Array, at: number): Carried {
     let x = 0, y = 0, z = 0;
     for (const h of HANDS) { const o = at + h * 12, jx = s.points[h * 3], jy = s.points[h * 3 + 1], jz = s.points[h * 3 + 2]; x += (d[o] * jx + d[o + 1] * jy + d[o + 2] * jz + d[o + 3]) / 2; y += (d[o + 4] * jx + d[o + 5] * jy + d[o + 6] * jz + d[o + 7]) / 2; z += (d[o + 8] * jx + d[o + 9] * jy + d[o + 10] * jz + d[o + 11]) / 2; }
-    return { item: s.load!, furn: null, x: x - Math.sin(b.yaw) * 0.08, y: y - 0.07, z: z - Math.cos(b.yaw) * 0.08, yaw: b.yaw, size: HELD };
+    return { item: s.load!, furn: null, x: x - Math.sin(b.yaw) * 0.08, y: y + PALM * s.tall, z: z - Math.cos(b.yaw) * 0.08, yaw: b.yaw, size: HELD };
   }
   /** Lets the next city start with nobody in it. */
   dispose() { this.shape.dispose(); this.pose.dispose(); }

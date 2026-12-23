@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { Carried } from './people';
+import type { Carried, Load } from './people';
 import { CRAFT, wetness } from '../sim/craft';
-import { CASH, FURN, type FurnKind, type Item } from '../sim/data';
+import { CASH, FURN, type FurnKind } from '../sim/data';
 import { onStill, type Crate, type Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
@@ -213,12 +213,12 @@ export const CRATE_HALF = LOAD_W / 2;
 const MOST = 90;
 /** Loose loads. Each kind of goods is one instanced draw, built the first time it is seen. */
 export class CrateView {
-  readonly mesh = new THREE.Group(); private kinds = new Map<Item | 'furn', THREE.InstancedMesh>(); private M = new THREE.Matrix4(); private size = new THREE.Vector3();
+  readonly mesh = new THREE.Group(); private kinds = new Map<Load | 'furn', THREE.InstancedMesh>(); private M = new THREE.Matrix4(); private size = new THREE.Vector3();
   constructor(private mat: THREE.Material) {}
-  private kind(k: Item | 'furn') {
+  private kind(k: Load | 'furn') {
     let i = this.kinds.get(k);
     if (!i) {
-      const m = new MeshBuilder(), a = new Shape(m, -CRATE_HALF, 0, -CRATE_HALF, 1, 0, 0, 1, 0.3); if (k === 'furn') flatPack(a); else load(a, k);
+      const m = new MeshBuilder(), a = new Shape(m, -CRATE_HALF, 0, -CRATE_HALF, 1, 0, 0, 1, 0.3); if (k === 'furn') flatPack(a); else if (k === 'carton') M.carton(a, 0, 0, 0, LOAD_W, 0.44, LOAD_W); else load(a, k);
       i = new THREE.InstancedMesh(m.build(), this.mat, MOST); i.frustumCulled = false; i.count = 0; this.kinds.set(k, i); this.mesh.add(i);
     }
     return i;
