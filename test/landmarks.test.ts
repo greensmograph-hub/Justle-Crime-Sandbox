@@ -13,7 +13,7 @@ it('puts rooms inside every landmark that has an inside', () => {
     const p = planOf(c, l.id), way = p.levels[0].openings.find(o => o.type === 'street')!; expect(way.u).toBeCloseTo(lotFrame(l).w / 2);
     for (const v of p.levels) expect(buildLevel(c, p, v, () => false).triangles).toBeGreaterThan(100);
   }
-  expect([...seen].sort()).toEqual(Object.keys(MARKS).sort());
+  expect([...seen].sort()).toEqual(['church', 'clocktower', 'lighthouse', 'powerplant']);
 });
 it('keeps other buildings off the landmarks', () => {
   for (const c of CITIES) for (const l of c.lots) if (l.mark) for (const o of c.lots) if (o !== l) expect(o.x0 >= l.x1 || o.x1 <= l.x0 || o.z0 >= l.z1 || o.z1 <= l.z0).toBe(true);

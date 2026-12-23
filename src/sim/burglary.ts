@@ -19,7 +19,7 @@ export const hoursText = (kind: BizKind) => (kind === 'home' ? 'Always open' : `
 export type Tier = 0 | 1 | 2 | 3;
 const GUARDED: Record<BizKind, Tier> = {
   corner: 0, diner: 0, laundry: 0, barber: 0, garden: 0, home: 0, bank: 0, checks: 2, video: 1, bar: 1, garage: 1, print: 1, streetwear: 1,
-  pawn: 2, phones: 2, chop: 2, miner: 2, clicks: 2, render: 2, jewelry: 3,
+  pawn: 2, phones: 2, chop: 2, miner: 2, clicks: 2, render: 2, jewelry: 3, gas: 1, liquor: 1, gym: 0, tattoo: 0, records: 0, arcade: 1,
 };
 /** Money buys more security: a step up downtown, and a step down in the projects. */
 export function securityOf(city: City, lot: number): Tier {
@@ -39,6 +39,7 @@ const LYING: Partial<Record<BizKind, Find[]>> = {
   laundry: ['coins', 'coins', 'bills', 'ring', 'book'], barber: ['bills', 'brush', 'mirror', 'watch', 'pager'], garden: ['bills', 'coins', 'pen', 'phone'], print: ['bills', 'pen', 'camera', 'player'],
   pawn: ['watch', 'ring', 'camera', 'player', 'necklace', 'bills'], jewelry: ['ring', 'ring', 'necklace', 'watch', 'watch'], phones: ['phone', 'phone', 'pager', 'player', 'camera'],
   video: ['bills', 'player', 'candy', 'coins'], streetwear: ['bills', 'shades', 'player', 'wallet'], garage: ['bills', 'lighter', 'phone', 'smokes'], chop: ['bills', 'wallet', 'watch', 'pager'],
+  gas: ['bills', 'coins', 'smokes', 'lighter', 'candy'], liquor: ['bills', 'smokes', 'lighter', 'wallet'], gym: ['wallet', 'watch', 'phone', 'player'], tattoo: ['bills', 'ring', 'lighter', 'pager'], records: ['player', 'player', 'bills', 'shades'], arcade: ['coins', 'coins', 'bills', 'player', 'gum'],
   checks: ['bills', 'bills', 'coins', 'pen'], miner: ['pager', 'phone', 'bills'], clicks: ['phone', 'phone', 'bills', 'pills'], render: ['player', 'camera', 'bills', 'pills'],
 };
 const AT_HOME: Find[] = ['bills', 'coins', 'wallet', 'purse', 'watch', 'ring', 'necklace', 'camera', 'player', 'perfume', 'book', 'photo'];

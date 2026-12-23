@@ -12,7 +12,7 @@ const REACH: Record<FenceKind, number> = { rails: 2, picket: 2.16, chain: 2.68, 
 export function yards(seed: number, blocks: Block[], districts: District[], lots: Lot[], props: readonly Prop[], cars: readonly { x: number; z: number }[], blocked: (x: number, z: number, g: number) => boolean): Prop[] {
   const rng = new Rng(seed ^ 0x3c6ef372), out: Prop[] = [];
   for (const b of blocks) {
-    if (b.kind === 'dock' || b.kind === 'water' || b.kind === 'hill' || b.cut) continue;
+    if (b.kind === 'dock' || b.kind === 'water' || b.kind === 'hill' || b.cut || b.yard || districts[b.district].kind === 'suburb') continue;
     const near = (p: { x: number; z: number }) => p.x > b.x0 - 3 && p.x < b.x1 + 3 && p.z > b.z0 - 3 && p.z < b.z1 + 3;
     const area = districts[b.district].kind, here = props.filter(near), parked = cars.filter(near), mine = lots.filter(l => l.block === b.id);
     const inside: Strip = { x0: b.x0 + SIDEWALK + 0.3, x1: b.x1 - SIDEWALK - 0.3, z0: b.z0 + SIDEWALK + 0.3, z1: b.z1 - SIDEWALK - 0.3 };

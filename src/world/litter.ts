@@ -11,20 +11,23 @@ export type HeapKind = 'bags' | 'boxes' | 'tyres' | 'bottles';
 export interface Heap { kind: HeapKind; x: number; z: number; turn: number; block: number; seed: number }
 
 /** How neglected each kind of district is. Downtown has street sweepers, and the works and the projects have been forgotten. */
-export const DIRT: Record<DistrictKind, number> = { downtown: 0.06, rowhouse: 0.32, oldtown: 0.58, projects: 1.05, industrial: 1.15 };
+export const DIRT: Record<DistrictKind, number> = { downtown: 0.06, suburb: 0.08, rowhouse: 0.32, oldtown: 0.58, projects: 1.05, industrial: 1.15 };
 type Mix = [MarkKind, number][];
 /** What blows about, and what is wrong with the ground, by district. */
 const LOOSE: Record<DistrictKind, Mix> = {
+  suburb: [['leaves', 8], ['newspaper', 1]],
   downtown: [['butts', 3], ['flyers', 1], ['leaves', 1]], rowhouse: [['leaves', 6], ['wrappers', 1], ['butts', 1], ['newspaper', 1]],
   oldtown: [['trash', 2], ['newspaper', 3], ['flyers', 4], ['butts', 3], ['wrappers', 3], ['cans', 2], ['leaves', 1]],
   projects: [['trash', 5], ['wrappers', 4], ['cans', 4], ['glass', 3], ['newspaper', 3], ['cardboard', 3], ['butts', 2], ['flyers', 2]],
   industrial: [['trash', 3], ['cardboard', 4], ['gravel', 4], ['cans', 2], ['glass', 1], ['newspaper', 1], ['wrappers', 1]],
 };
 const WORN: Record<DistrictKind, Mix> = {
+  suburb: [['crack', 3], ['weeds', 1], ['stain', 1]],
   downtown: [['survey', 2], ['crack', 1]], rowhouse: [['stain', 2], ['crack', 4], ['chalk', 2], ['weeds', 2]], oldtown: [['stain', 4], ['crack', 4], ['web', 2], ['puddle', 1], ['paint', 1], ['weeds', 1]],
   projects: [['stain', 8], ['web', 4], ['crack', 4], ['weeds', 4], ['puddle', 2], ['chalk', 1], ['paint', 1]], industrial: [['stain', 7], ['oil', 4], ['web', 3], ['drips', 3], ['weeds', 3], ['puddle', 2], ['gravel', 2], ['paint', 1]],
 };
 const ROAD: Record<DistrictKind, Mix> = {
+  suburb: [['patch', 3], ['leaves', 3], ['crack', 1]],
   downtown: [['patch', 3], ['survey', 2]], rowhouse: [['patch', 4], ['crack', 3], ['leaves', 1]], oldtown: [['patch', 4], ['web', 3], ['drips', 2], ['puddle', 1]],
   projects: [['web', 4], ['pothole', 3], ['patch', 3], ['skid', 2], ['puddle', 1]], industrial: [['pothole', 4], ['oil', 3], ['skid', 3], ['web', 3], ['drips', 3], ['gravel', 2]],
 };

@@ -31,6 +31,7 @@ import { type Layer } from './textures';
 const TINTS: Record<string, number[]> = {
   downtown: [0xd8d8dc, 0xc0b8a8, 0x9aa4b0], oldtown: [0xb86a50, 0xa8785c, 0xc8a078, 0x8a5a4c], projects: [0xc8b494, 0xb0a898, 0xa86c54],
   industrial: [0x8c9698, 0xa8765c, 0x7c8a78, 0xb0a088], rowhouse: [0xd8c8a0, 0x9cb0a4, 0xb87a68, 0xc8bcb0, 0x8c9cac],
+  suburb: [0xe8e4d8, 0xb8c8c4, 0xd8c8a8, 0xc8a090, 0xa8b4c4, 0xc8d0b0],
 };
 const AWNING = [0xb0402e, 0x2f6b52, 0x2c4a78, 0xc78a2a, 0x6b3a5c];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -112,7 +113,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
   }
   /** Paving is kept clean downtown and has been left to darken elsewhere. */
-  const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
+  const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, suburb: 0xf4f0e8, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
   const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
   if (markings.triangles) {

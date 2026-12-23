@@ -2,6 +2,8 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
 import { shapeOf, type CityType } from './types';
 import { yards } from './yards';
+import { dealBrands, type BrandId } from './brands';
+import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
@@ -9,13 +11,13 @@ import { carve, quaySpan, terrain, type MapKind } from './terrain';
 export const GRID = 7;
 export const ROAD_HALF = 5, SIDEWALK = 3, CURB = 0.15, GROUND_FLOOR = 3.6, FLOOR = 3.2, SHOP_DEPTH = 7;
 
-export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse';
-export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'home';
+export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse' | 'suburb';
+export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'home';
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
 export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[] }
-export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock' | 'water' | 'hill'; cut?: Cut }
+export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock' | 'water' | 'hill'; cut?: Cut; /** Paved over for one of the big public buildings. */ plaza?: true; /** The part that a gas station, a garage, a row of shops or a building site stands on. */ yard?: Strip }
 /** Centre line of an avenue that crosses a block: a point on it and its unit normal. */
 export interface Cut { x: number; z: number; nx: number; nz: number }
 export interface Lot {
@@ -29,19 +31,25 @@ export interface Lot {
   /** A police station or a clinic, in the lobby of a tall building. Nothing that can be owned changes. */
   civic?: Civic;
   /** On banks: a small branch rather than the main bank. */ branch?: boolean;
+  /** The chain it belongs to. */ brand?: BrandId;
+  /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
+  /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }
 export type Civic = 'police' | 'clinic';
 export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
-export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 } } as const;
+export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 },
+  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 } } as const;
 export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
 export interface Slant { a: number; b: number; c: number }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
 export interface Spot { x: number; z: number; yaw: number }
-export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence';
+export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
+/** Things that came with variety. They are drawn in src/render/flavor.ts. */
+export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
 export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
 export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
@@ -49,9 +57,9 @@ export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: 
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
-export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane';
+export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | Compound;
 /** `y` is the height the landmark stands on. */
-export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number }
+export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
 export interface Billboard { x: number; z: number; y: number; w: number; h: number; face: Facing; ad: number; block: number }
 /** The outline of a building in a sharp corner beside an avenue. `lot` is the building itself. */
@@ -70,9 +78,13 @@ export interface City {
   water: Strip[]; high: Strip[]; bridges: [number, number][];
   /** Wooded hills stand all round, past every side but the quay's. */
   ringed: boolean;
+  /** What sort of city it is, and what goes on in its streets. Only on cities made with variety. */
+  type?: CityType; life?: Life;
 }
 
 export const DOCK_DEPTH = 36, ADS = 12;
+/** From this many blocks a side a city has skyscrapers. */
+export const BIG = 9;
 /** Signed distance from an avenue's centre line. */
 export const offCut = (c: Cut, x: number, z: number) => (x - c.x) * c.nx + (z - c.z) * c.nz;
 /** The part of a polygon where a*x + b*z >= c. */
@@ -168,6 +180,7 @@ const ALL = 99, SIZES: Partial<Record<BizKind, Size>> = {
   jewelry: { w: [4.8, 6], d: [6.3, 7.2], up: 0.35 }, barber: { w: [4.8, 6.4], d: [6.2, 7.4], up: 0.25 }, phones: { w: [4.8, 7], d: [6.2, 7.8], up: 0.3 }, pawn: { w: [5, 6.6], d: [6.6, 9.2] },
   // Shops to walk around in. Launderettes are long and narrow.
   print: { w: [5.6, 8], d: [6.4, 7.8], up: 0.3 }, laundry: { w: [5.2, 6.8], d: [8.6, 11.4] }, video: { w: [6.2, 9.4], d: [7.4, 9.4] }, streetwear: { w: [5.4, 10], d: [7.4, 11.4], up: 0.2 }, corner: { w: [5.2, 7.4], d: [6.4, 8.4] },
+  liquor: { w: [5.4, 8], d: [6.4, 9] }, tattoo: { w: [4.8, 6.6], d: [6.4, 8.4], up: 0.25 }, records: { w: [5.6, 8.4], d: [7, 9.4] }, arcade: { w: [7, 12], d: [8, 11.4] }, gym: { w: [9, 16], d: [ALL, ALL] }, gas: { w: [9, 13], d: [ALL, ALL] },
   diner: { w: [7.5, 13], d: [6.6, 8.4] }, bar: { w: [5.8, 10.5], d: [8.6, 11.4] },
   // Offices full of machines, and sheds with as much floor as they can get.
   clicks: { w: [7, 12], d: [7, 11.4], up: 1 }, render: { w: [6.5, 10.5], d: [6.5, 9.2], up: 1 }, garden: { w: [10, 17], d: [ALL, ALL] }, garage: { w: [12, 20], d: [ALL, ALL] }, chop: { w: [12, 20], d: [ALL, ALL] }, miner: { w: [9, 18], d: [ALL, ALL] },
@@ -226,25 +239,30 @@ export function baysIn(l: Lot): { u: number; w: number; place: number; key: numb
   return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
 }
 
-const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3] };
+const FLOORS: Record<DistrictKind, [number, number]> = { downtown: [5, 13], oldtown: [2, 5], projects: [4, 9], industrial: [1, 3], rowhouse: [2, 3], suburb: [1, 2] };
 const MIX: Record<DistrictKind, [BizKind, number][]> = {
   downtown: [['bar', 3], ['diner', 3], ['print', 2], ['barber', 1], ['corner', 2], ['phones', 2], ['jewelry', 2], ['streetwear', 1], ['render', 1]],
   oldtown: [['bar', 3], ['diner', 2], ['barber', 2], ['pawn', 2], ['corner', 3], ['laundry', 1], ['video', 2], ['streetwear', 2], ['jewelry', 1]],
   projects: [['corner', 4], ['laundry', 2], ['barber', 2], ['pawn', 1], ['diner', 1], ['video', 1], ['phones', 1], ['streetwear', 1], ['clicks', 1]],
   industrial: [['garage', 3], ['garden', 2], ['print', 2], ['bar', 1], ['chop', 2], ['miner', 1], ['render', 1], ['clicks', 1]],
   rowhouse: [['corner', 3], ['garden', 2], ['diner', 1], ['laundry', 1], ['barber', 1], ['video', 1]],
+  suburb: [['corner', 2], ['garden', 2], ['diner', 1], ['barber', 1]],
 };
 const SUFFIX: Record<BizKind, string[]> = {
   corner: ['Deli', 'Mini Mart', 'Grocery'], garden: ['Garden Supply', 'Hydro & Seed'], print: ['Print & Copy', 'Paper Co'], phones: ['Phones & Pagers', 'Electronics', 'Net Cafe'], video: ['Video Rental', 'Video & Games'],
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
   pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], checks: ['Check Cashing', 'Money Express', 'Cash Advance'],
-  streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'], home: ['Your place'],
+  streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'],
+  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], home: ['Your place'],
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
-export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null): City {
+export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false): City {
   const NX = size, NZ = size;
-  const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FLOORS, MIX), floorsOf = plan?.floors ?? FLOORS, mixOf = plan?.mix ?? MIX;
+  const FL = variety ? FLOORS_NEW : FLOORS, MX = variety ? Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, [...v, ...MIX_NEW[k as DistrictKind]]])) as typeof MIX : MIX;
+  const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FL, MX), floorsOf = plan?.floors ?? FL, mixOf = plan?.mix ?? MX;
+  /** Everything variety adds draws from here. */
+  const more = new Rng(seed ^ 0x6c62272e);
 
   const axis = (n: number) => {
     const at = [0];
@@ -256,6 +274,7 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
 
   // Districts: scattered centres, each with a character. Every kind but one is guaranteed to appear.
   const kinds = plan ? rng.shuffle([...plan.kinds]) : rng.shuffle<DistrictKind>(['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse', rng.pick(['oldtown', 'projects', 'rowhouse'] as const)]);
+  const suburbs = !variety ? 0 : size >= BIG ? 2 : 1; for (let i = 0; i < suburbs; i++) kinds.push('suburb');
   const districts: District[] = [];
   for (let k = 0; k < kinds.length; k++) {
     let best = { x: 0, z: 0 }, far = -1;
@@ -267,7 +286,12 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
     districts.push({ id: k, name: names.district(), kind: kinds[k], ...best });
   }
   // With eight districts one can end up as a sliver at the edge. A downtown always gets the middle, where there is room for its offices.
-  if (plan) { const mid = districts.reduce((p, q) => (dist2(p.x, p.z, 0, 0) < dist2(q.x, q.z, 0, 0) ? p : q)), town = districts.find(d => d.kind === 'downtown')!; [mid.kind, town.kind] = [town.kind, mid.kind]; }
+  if (plan || variety) { const mid = districts.reduce((p, q) => (dist2(p.x, p.z, 0, 0) < dist2(q.x, q.z, 0, 0) ? p : q)), town = districts.find(d => d.kind === 'downtown')!; [mid.kind, town.kind] = [town.kind, mid.kind]; }
+  // Suburbs lie as far out as the city goes.
+  if (suburbs) {
+    const out = districts.filter(d => d.kind !== 'downtown').sort((p, q) => dist2(q.x, q.z, 0, 0) - dist2(p.x, p.z, 0, 0)).slice(0, suburbs);
+    for (const d of out) if (d.kind !== 'suburb') { const o = districts.find(q => q.kind === 'suburb' && !out.includes(q)); if (o) [d.kind, o.kind] = [o.kind, d.kind]; }
+  }
   const districtAt = (x: number, z: number) =>
     districts.reduce((b, d) => (dist2(x, z, d.x, d.z) < dist2(x, z, b.x, b.z) ? d : b)).id;
 
@@ -327,6 +351,16 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
     landmarks.push({ kind, name: `${d.name} ${title}`, x: (roadX[i] + roadX[i + 1]) / 2, z: (roadZ[j] + roadZ[j + 1]) / 2, y: CURB, block: id });
   }
 
+  const compounds = new Map<number, Compound>(), marksAt = (id: number) => [id % NX, Math.floor(id / NX)];
+  if (variety) for (const w of wishes(type, map, size)) {
+    const taken = [...reserved.keys(), ...compounds.keys()], open = more.shuffle(Array.from({ length: NX * NZ }, (_, n) => n)).filter(id => !cuts.has(id) && cells[id] === 'land' && !taken.includes(id)), [NI, NJ] = [NX, NZ];
+    const kindAt = (id: number) => { const [i, j] = marksAt(id); return districts[districtAt((roadX[i] + roadX[i + 1]) / 2, (roadZ[j] + roadZ[j + 1]) / 2)].kind; }, apart = (id: number, g: number) => taken.every(o => { const [a, b] = marksAt(o), [i, j] = marksAt(id); return Math.max(Math.abs(a - i), Math.abs(b - j)) >= g; });
+    const id = open.find(o => w.where.includes(kindAt(o)) && apart(o, 2)) ?? open.find(o => w.where.includes(kindAt(o))) ?? open.find(o => apart(o, 2) && marksAt(o)[0] < NI && marksAt(o)[1] < NJ); if (id === undefined) continue;
+    if (isCompound(w.kind)) { compounds.set(id, w.kind); continue; }
+    const [i, j] = marksAt(id), d = districts[districtAt((roadX[i] + roadX[i + 1]) / 2, (roadZ[j] + roadZ[j + 1]) / 2)];
+    reserved.set(id, w.kind); landmarks.push({ kind: w.kind, name: `${d.name} ${TITLES[w.kind]}`, x: (roadX[i] + roadX[i + 1]) / 2, z: (roadZ[j] + roadZ[j + 1]) / 2, y: CURB, block: id });
+  }
+
   // Streets: a grid with some interior roads closed into alleys, never leaving a corner with fewer than three.
   const key = (a: number, b: number) => `${a}-${b}`, { open, bridges, water, high } = carve(cells, size, roadX, roadZ, ROAD_HALF, map, seed);
   for (const [a, b] of open.values()) { corners[a].adj.push(b); corners[b].adj.push(a); }
@@ -356,8 +390,10 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
     const r = rng.next();
     const mark = reserved.get(b.id), cut = cuts.get(b.id);
     if (cut) b.cut = cut;
-    else if (mark) b.kind = mark === 'gasholder' || mark === 'powerplant' ? 'lot' : 'park';
-    else if (r < 0.07) b.kind = 'park'; else if (r < 0.13) b.kind = 'lot';
+    else if (mark) b.kind = mark === 'gasholder' || mark === 'powerplant' || mark === 'mill' ? 'lot' : 'park';
+    else if (compounds.has(b.id)) { /* built, on its own plan below */ }
+    else if (r < 0.07) b.kind = 'park'; else if (r < (variety ? 0.09 : 0.13)) b.kind = 'lot';
+    if (mark && ['theater', 'museum', 'capitol', 'market', 'fountain', 'arch', 'ferris'].includes(mark)) b.plaza = true;
     const under = cells[b.id]; if (under !== 'land') b.kind = under;
     blocks.push(b);
     if (under !== 'land') continue;
@@ -380,7 +416,7 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
     }
 
     const add = (lx0: number, lz0: number, lx1: number, lz1: number, face: Facing) => {
-      if (cut) { const fit = trim({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 }, face, cut); if (!fit) return; ({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 } = fit); }
+      if (cut) { const fit = trim({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 }, face, cut); if (!fit) return null; ({ x0: lx0, z0: lz0, x1: lx1, z1: lz1 } = fit); }
       const [f0, f1] = floorsOf[kind];
       const l: Lot = {
         id: lots.length, block: b.id, x0: lx0, z0: lz0, x1: lx1, z1: lz1, face, floors: rng.int(f0, f1),
@@ -388,14 +424,37 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
       };
       const p = lotPoint(l, 0);
       l.corner = nearestCorner(p.x, p.z);
-      if (rng.chance(0.34)) l.biz = rng.weighted(mixOf[kind]);
-      lots.push(l);
+      if (rng.chance(variety && size < GRID ? 0.52 : 0.34)) l.biz = rng.weighted(mixOf[kind]);
+      lots.push(l); return l;
     };
-    const split = (a: number, c: number, put: (p: number, q: number) => void) => {
+    /** Houses in their own gardens, in two rows back to back, with a drive beside each. */
+    const houses = (b: Block) => {
+      const n = Math.max(2, Math.floor((x1 - x0) / 14.2)), w = (x1 - x0) / n, S = 4.8, D = 11.4;
+      for (const face of [0, 1] as const) for (let k = 0; k < n; k++) {
+        const hx = x0 + k * w + 0.5, hw = Math.min(w - 4.4, 12.5), z = face ? z1 - S - D : z0 + S, l = add(hx, z, hx + hw, z + D, face); if (!l) continue;
+        l.yard = S; l.biz = more.chance(0.14) ? more.weighted(mixOf.suburb) : null; if (more.chance(0.6)) parked.push({ x: face ? hx + hw + 1.95 : hx + hw + 1.95, z: face ? b.z1 - SIDEWALK - 4.4 : b.z0 + SIDEWALK + 4.4, yaw: face ? Math.PI : 0 });
+      }
+    };
+    /** A gas station, a garage, a row of shops or a building site at the north end of the block, and ordinary buildings along the south. */
+    const compound = (what: Compound, b: Block, depth: number) => {
+      split(x0, x1, (p, q) => add(p, z1 - depth, q, z1, 1));
+      const y: Strip = { x0, x1, z0, z1: z1 - depth - 2.6 }, cx = (x0 + x1) / 2, deep = y.z1 - y.z0, d = districts[b.district]; b.yard = y;
+      const set = (z: number, w: number, dd: number, name = `${d.name} ${TITLES[what]}`) => landmarks.push({ kind: what, name, x: cx, z, y: CURB, block: b.id, w, d: dd });
+      if (what === 'canopy') { const l = add(cx - 8, y.z1 - 11.6, cx + 8, y.z1 - 0.4, 0)!; l.floors = 1; l.biz = 'gas'; set(z0 + 5.6, 14, 7.4); for (const [x, z] of [[cx - 3.4, z0 + 2.7], [cx + 3.6, z0 + 8.5]]) if (more.chance(0.7)) parked.push({ x, z, yaw: Math.PI / 2 }); for (const s of [-1, 1]) if (x1 - x0 > 46) parked.push({ x: cx + s * 14.5, z: y.z1 - 4, yaw: 0 }); }
+      else if (what === 'strip') {
+        const n = Math.max(3, Math.floor((x1 - x0) / 11.5)), w = (x1 - x0) / n, trades = more.shuffle<BizKind>(['diner', 'liquor', 'video', 'laundry', 'gym', 'phones', 'arcade', 'tattoo']);
+        for (let k = 0; k < n; k++) { const l = add(x0 + k * w, y.z1 - 11.4, x0 + (k + 1) * w, y.z1, 0)!; l.floors = 1; l.biz = trades[k % trades.length]; } set(z0 + 1.4, 3, 1.2);
+        for (let x = x0 + 5; x < x1 - 3; x += 3.3) if (more.chance(0.5) && Math.abs(x - cx) > 3) parked.push({ x, z: z0 + Math.min(4, deep - 16), yaw: 0 });
+      } else if (what === 'garage') { const w = Math.min(38, x1 - x0 - 1), dd = Math.min(25, deep - 1); set(z0 + 0.5 + dd / 2, w, dd); for (let x = cx - w / 2 + 2.4; x < cx + w / 2 - 2; x += 3.1) if (more.chance(0.5) && Math.abs(x - cx) > 4) parked.push({ x, z: z0 + 4.2, yaw: 0 }); }
+      else set(z0 + 1 + Math.min(20, deep - 2) / 2, Math.min(30, x1 - x0 - 2), Math.min(20, deep - 2));
+    };
+    const split = (a: number, c: number, put: (p: number, q: number) => unknown) => {
       const n = Math.max(1, Math.round((c - a) / rng.range(11, 15))), w = (c - a) / n;
       for (let k = 0; k < n; k++) put(a + k * w + (k && rng.chance(0.25) ? 1.6 : 0), a + (k + 1) * w);
     };
-    const depth = clamp((z1 - z0) * 0.32, 11, 17);
+    const depth = clamp((z1 - z0) * 0.32, 11, 17), special = compounds.get(b.id);
+    if (special) { compound(special, b, depth); continue; }
+    if (kind === 'suburb' && !cut) { houses(b); continue; }
     split(x0, x1, (p, q) => add(p, z0, q, z0 + depth, 0));
     split(x0, x1, (p, q) => add(p, z1 - depth, q, z1, 1));
     const iz0 = z0 + depth + 1.8, iz1 = z1 - depth - 1.8;
@@ -463,14 +522,16 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
   // Anything the older rules put on an avenue, against a rail column or inside a landmark goes.
   const stair = stationStairs(rail), hit = (s: Strip, x: number, z: number, g: number) => x > s.x0 - g && x < s.x1 + g && z > s.z0 - g && z < s.z1 + g;
   const blocked = (x: number, z: number, g: number) => inAvenue(x, z, ROAD_HALF + g) || hit(stair, x, z, g) || rail.columns.some(c => dist2(x, z, c.x, c.z) < (0.4 + g) ** 2)
-    || landmarks.some(l => l.kind !== 'crane' && l.kind !== 'lighthouse' && dist2(x, z, l.x, l.z) < (13.5 + g) ** 2);
+    || landmarks.some(l => (l.w ? Math.abs(x - l.x) < l.w / 2 + 0.8 + g && Math.abs(z - l.z) < l.d! / 2 + 0.8 + g : l.kind !== 'crane' && l.kind !== 'lighthouse' && dist2(x, z, l.x, l.z) < (13.5 + g) ** 2));
   const lotsOf = new Map<number, Lot[]>();
   for (const l of lots) (lotsOf.get(l.block) ?? lotsOf.set(l.block, []).get(l.block)!).push(l);
   const wedgeStrips = wedges.map(w => ({ x0: Math.min(...w.poly.map(p => p[0])), x1: Math.max(...w.poly.map(p => p[0])), z0: Math.min(...w.poly.map(p => p[1])), z1: Math.max(...w.poly.map(p => p[1])) }));
   const keep = props.filter(p => !blocked(p.x, p.z, 0.4) && !wedgeStrips.some(w => p.kind !== 'lamp' && hit(w, p.x, p.z, 0)));
   props.length = 0; props.push(...keep);
-  const cars = parked.filter(c => !landmarks.some(l => dist2(c.x, c.z, l.x, l.z) < 14 ** 2) && !avenues.some(v => { const b = blocks[v.block], o = Math.abs(offCut(b.cut!, c.x, c.z)); return hit(b, c.x, c.z, 5) && (o < 3.9 || (o > 4.1 && o < 8)); }));
+  const cars = parked.filter(c => !landmarks.some(l => !l.w && dist2(c.x, c.z, l.x, l.z) < 14 ** 2) && !avenues.some(v => { const b = blocks[v.block], o = Math.abs(offCut(b.cut!, c.x, c.z)); return hit(b, c.x, c.z, 5) && (o < 3.9 || (o > 4.1 && o < 8)); }));
   parked.length = 0; parked.push(...cars);
+
+  if (variety) raise(more, size, lots, blocks, b => districts[b.district].kind === 'downtown');
 
   // Denser street life, by district: kerbside furniture, back-yard clutter and adverts.
   let ad = shape.int(0, ADS - 1);
@@ -499,7 +560,7 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
       drop(shape.pick(kind === 'industrial' ? ['barrel', 'pallet', 'dumpster', 'crate'] as const : ['dumpster', 'crate', 'barrel', 'bin'] as const), shape.range(b.x0 + 17, b.x1 - 17), shape.range(b.z0 + 15, b.z1 - 15), 1.4, shape.int(0, 1) as Facing);
     for (const l of mine) {
       const f = lotFrame(l);
-      if (l.floors > 4 || f.w < 9.5 || !shape.chance(kind === 'rowhouse' ? 0.05 : 0.15)) continue;
+      if (l.floors > 4 || f.w < 9.5 || l.yard || !shape.chance(kind === 'rowhouse' ? 0.05 : 0.15)) continue;
       const [x, z] = f.at(f.w / 2, 0.8);
       billboards.push({ x, z, y: lotHeight(l) + 1.1, w: 8, h: 4, face: l.face, ad: ad++ % ADS, block: b.id });
     }
@@ -508,26 +569,28 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
       billboards.push({ ...m, y: 4.2, w: 10, h: 5, face, ad: ad++ % ADS, block: b.id });
     }
   }
-  const tallest = lots.reduce((p, q) => (q.floors > p.floors ? q : p)), roof = mid(tallest);
+  const tallest = lots.reduce((p, q) => (q.floors > p.floors ? q : p)), roof = mid(tallest); if (tallest.crown) tallest.crown = 6; // the mast is its top
   landmarks.push({ kind: 'mast', name: 'Channel 9 Tower', ...roof, y: lotHeight(tallest), block: tallest.block });
 
   // Home sits near the middle; the essentials are guaranteed to be close enough to walk to.
-  const byHome = [...lots].sort((p, q) => {
+  const byHome = lots.filter(l => !l.crown && l.biz !== 'gas').sort((p, q) => {
     const a = lotPoint(p, 0), c = lotPoint(q, 0);
     return a.x ** 2 + a.z ** 2 - c.x ** 2 - c.z ** 2;
   });
   const wanted = homeKind ? byHome.filter(l => districts[corners[l.corner].district].kind === homeKind) : [], among = wanted.length > 5 ? wanted : byHome, homeLot = among[rng.int(0, 5)];
   homeLot.biz = 'home'; homeLot.name = 'Your place';
   const hp = lotPoint(homeLot, 0);
-  const near = lots.filter(l => l !== homeLot).sort((p, q) => {
+  const near = lots.filter(l => l !== homeLot && !l.crown && l.biz !== 'gas' && !l.yard).sort((p, q) => {
     const a = lotPoint(p, 0), c = lotPoint(q, 0);
     return dist2(a.x, a.z, hp.x, hp.z) - dist2(c.x, c.z, hp.x, hp.z);
   });
   const forced = new Set<number>();
-  (['bar', 'garden', 'corner', 'diner', 'print', 'laundry', 'pawn', 'garage', 'bank', 'phones', 'chop', 'streetwear', 'clicks', 'miner', 'render', 'jewelry'] as BizKind[]).forEach((k, n) => {
-    const l = near.slice(n < 3 ? 0 : n < 10 ? 6 : 6 + (n - 9) * 5).find(l2 => !forced.has(l2.id))!;
+  (['bar', 'garden', 'corner', 'diner', 'print', 'laundry', 'pawn', 'garage', 'bank', 'phones', 'chop', 'streetwear', 'clicks', 'miner', 'render', 'jewelry', ...(variety ? ['liquor', 'gym', 'tattoo', 'records', 'arcade'] as const : [])] as BizKind[]).forEach((k, n) => {
+    const l = near.slice(n < 3 ? 0 : n < 10 ? 6 : 6 + (n - 9) * 5).find(l2 => !forced.has(l2.id)) ?? near.find(l2 => !forced.has(l2.id))!;
     l.biz = k; forced.add(l.id);
   });
+  // In a small city every corner needs a shop on it, or there would be too few to win it with.
+  if (variety && size < GRID) for (const c of corners) { const by = lots.filter(l => l.corner === c.id && l !== homeLot); if (by.length && !by.some(l => l.biz)) { const l = more.pick(by.filter(q => !q.crown)) ?? by[0]; l.biz = more.weighted(mixOf[districts[c.district].kind]); } }
   for (const l of lots) if (l.biz && l.biz !== 'home') l.name = l.biz === 'bank' ? 'City Savings Bank' : `${rng.chance(0.5) ? names.first() + "'s" : sx[corners[l.corner].i]} ${rng.pick(SUFFIX[l.biz])}`;
 
   // The corner buildings join the list last and draw their own random numbers, so everybody else's address stays the same.
@@ -541,23 +604,28 @@ export function generateCity(seed: number, size = GRID, map: MapKind = 'classic'
     lots.push(l);
   }
 
+  if (variety) dealBrands(more, lots);
   for (const m of landmarks) if (m.kind in MARKS) {
     const mark = m.kind as Marked, k = MARKS[mark]; lots.push({ id: lots.length, block: m.block, x0: m.x - k.half, x1: m.x + k.half, z0: m.z - k.front, z1: m.z + k.back, face: 0, floors: k.floors, style: 0, tint: 0.5, corner: nearestCorner(m.x, m.z), biz: null, name: m.name, mark });
   }
 
-  for (const l of lots) if (blocks[l.block].kind === 'dock' || districts[blocks[l.block].district].kind === 'industrial') sheds.add(l);
+  for (const l of lots) if (blocks[l.block].kind === 'dock' || (districts[blocks[l.block].district].kind === 'industrial' && !l.crown)) sheds.add(l);
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
   // Lamps along the bridges.
   for (const [a, b] of bridges) {
     const A = corners[a], B = corners[b], vertical = A.i === B.i;
     for (const t of [0.3, 0.7]) for (const s of [-1, 1]) props.push({ kind: 'lamp', x: vertical ? A.x + s * (ROAD_HALF - 0.4) : A.x + (B.x - A.x) * t, z: vertical ? A.z + (B.z - A.z) * t : A.z + s * (ROAD_HALF - 0.4), s: 1 });
   }
+  let life: Life | undefined;
+  if (variety) {
+    const made = enliven(more, { seed, type, blocks, lots, alleys, props, parked, landmarks, avenues, dock, roadX, roadZ, kindOf: b => districts[b.district].kind, blocked }); props.push(...made.props); life = made.life;
+  }
   const gangs = [names.gang(), names.gang(), names.gang(), names.gang()];
   civicLobbies(lots, blocks, homeLot);
   moneyHouses(seed, size, lots, blocks, districts, corners, homeLot, banks);
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs, roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock, map, water, high, bridges,
-    ringed: ring && (map === 'hills' || map === 'forks') };
+    ringed: ring && (map === 'hills' || map === 'forks'), ...(life ? { type, life } : {}) };
 }
 
 /** Puts Central Booking and a clinic in the lobbies of the two tall buildings nearest home. Older saves get them too, since a lobby holds nothing of anybody's. */
