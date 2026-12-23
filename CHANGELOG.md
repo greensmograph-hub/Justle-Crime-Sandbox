@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Standing orders. With three or more crew, Empire on the phone has a page where you say once how they are looked after: meals or coffee, when to get a night off, what to answer when they want more pay, and washing. It can cover everybody or one line of work, and has a daily spending limit.
+- "Wants a word" is now red, and that person's row is marked.
+- Test tour: new check "Standing orders".
+
 ## 0.48.0
 
 - People say things. Short lines pop up over their heads: small talk, a word and an answer between two who are close, what a worker is off to do, and shouts when a fight or a scare starts. Options turns them off.
