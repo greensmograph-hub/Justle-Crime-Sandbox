@@ -113,7 +113,7 @@ export const eachHour = (sim: Sim) => { for (const f of all) f.hour?.(sim); };
 export const eachDay = (sim: Sim) => { for (const f of all) f.day?.(sim); };
 export const asTimePasses = (sim: Sim, hours: number) => { for (const f of all) f.flow?.(sim, hours); };
 export const onCrime = (sim: Sim, district: number, amount: number) => { for (const f of all) f.crime?.(sim, district, amount); };
-export const onLoss = (sim: Sim, how: 'busted' | 'downed') => all.map(f => f[how]?.(sim)).filter(Boolean).map(t => ` ${t}`).join('');
+export const onLoss = (sim: Sim, how: 'busted' | 'downed') => all.map(f => f[how]?.(sim)).filter(Boolean).map(t => `\n${t}`).join('');
 /** Features call this as `sim.bend`, because importing from this file while it loads them would go round in a circle. */
 export const bend = (sim: Sim, what: Bend, p?: Person, lot?: number) => bends.reduce((n, f) => n * f.bend!(sim, what, p, lot), 1);
 export const wants = (sim: Sim, ask: Ask, p: Person) => all.reduce((n, f) => n + (f.wants?.(sim, ask, p) ?? 0), 0);

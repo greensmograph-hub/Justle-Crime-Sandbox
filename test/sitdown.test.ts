@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TABLE, beside, seats, expected, sitdownPlay, tableOf } from '../src/game/sitdown';
+import { ESCAPE, TABLE, beside, seats, expected, sitdownPlay, tableOf } from '../src/game/sitdown';
 import type { Game, Target } from '../src/game/game';
 import { askTalk, bossOf, moveTalk, outfitOf, type Talk } from '../src/sim/rivals';
 import { CLEAR, meetRoom, pickVenue, venueName, venues, type Meet, type Venue } from '../src/sim/sitdown';
@@ -89,4 +89,29 @@ describe('at the table', () => {
     // The table stays until the player has gone, and then nothing is left in the way.
     s.state.x.rivals.talk = null; tick(g); expect(tableOf(g)).toBeTruthy(); expect(targets()).toHaveLength(0); g.player.x += 40; g.interiors.update(g.player); tick(g); expect(tableOf(g)).toBeNull(); expect(g.crowd.list.some(a => a.kept === 'talk')).toBe(false); if (m.place < 0) expect(g.walls.resolve({ x: t.x, z: t.z }, 0.3, CURB)).toBe(false);
   });
+});
+
+describe('when it comes to blows', () => {
+  for (const venue of ['backroom', 'warehouse', 'park'] as Venue[]) it(`a badly hurt boss runs to their car and drives off (${venue})`, () => {
+    const g = street(7920), s = g.sim, m = venues(s).find(q => q.venue === venue)!; turnUp(g, m);
+    const boss = g.crowd.list.find(a => a.role === 'boss')!, full = boss.hp, cars = g.traffic.cars.length, step = () => { sitdownPlay.step!(g, 1 / 30); pass(g); };
+    s.state.health = 1e6; g.crowd.hurt(boss, 5, true); step(); expect(boss.kept).toBe('bolt'); expect(boss.mode).toBe('fight');
+    // Stepping well back from the table no longer makes them vanish.
+    g.player.x += 20; for (let i = 0; i < 60; i++) step(); expect(g.crowd.list).toContain(boss);
+    g.crowd.hurt(boss, full * (1 - ESCAPE.hurt), true); g.player.x -= 20;
+    let driving = null as null | (typeof g.traffic.cars)[number];
+    for (let i = 0; i < 30 * ESCAPE.most && g.crowd.list.includes(boss); i++) { step(); driving = g.traffic.cars.find(c => c.mode === 'route') ?? driving; }
+    expect(g.crowd.list, `stuck at ${boss.x}, ${boss.z}`).not.toContain(boss); expect(driving).toBeTruthy(); expect(g.traffic.cars.length).toBe(cars);
+    g.player.x += 200; tick(g); expect(g.crowd.list.some(a => a.kept === 'bolt')).toBe(false); expect(g.traffic.cars).not.toContain(driving);
+  }, 60000);
+});
+
+describe('when they have walked out on the talk', () => {
+  it('a boss attacked on the way out still gets to the car', () => {
+    const g = street(7920), s = g.sim, m = venues(s).find(q => q.venue === 'park')!; turnUp(g, m);
+    const boss = g.crowd.list.find(a => a.role === 'boss')!, step = () => { sitdownPlay.step!(g, 1 / 30); pass(g); };
+    s.state.health = 1e6; s.state.x.rivals.talk = null; g.crowd.hurt(boss, boss.hp * (1 - ESCAPE.hurt) + 1, true);
+    for (let i = 0; i < 30 * ESCAPE.most && g.crowd.list.includes(boss); i++) step();
+    expect(g.crowd.list).not.toContain(boss); expect(g.traffic.cars.some(c => c.mode === 'route')).toBe(true);
+  }, 60000);
 });
