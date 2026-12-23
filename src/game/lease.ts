@@ -5,7 +5,7 @@ import { lotFrame } from '../world/city';
 import type { Play } from './features';
 import type { Game } from './game';
 
-/** The chains on the doors of places the player was evicted from. The rules are in src/sim/lease.ts. */
+/** The chains on the doors of places the player was locked out of. The rules are in src/sim/lease.ts. */
 const hung = new WeakMap<Game, Map<number, THREE.Group>>();
 const link = new THREE.TorusGeometry(0.045, 0.013, 4, 8), lock = new THREE.BoxGeometry(0.13, 0.11, 0.06);
 const steel = new THREE.MeshBasicMaterial({ color: 0x9a9da3 }), dark = new THREE.MeshBasicMaterial({ color: 0x60646b }), brass = new THREE.MeshBasicMaterial({ color: 0xb08a34 });

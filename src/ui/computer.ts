@@ -1,4 +1,4 @@
-import { evicted } from '../sim/lease';
+import { troubleOf } from '../sim/lease';
 /** A computer's desktop, late nineties: coin, clicks, render contracts, the machines on this computer and its anti-virus. */
 import './computer.css';
 import type { Game } from '../game/game';
@@ -52,7 +52,7 @@ export function gigRows(sim: Sim, brief = false): Row[] {
 /** What one hooked-up machine is doing right now. */
 export function machineStatus(sim: Sim, f: Furn): string {
   const b = sim.bizAt(f.lot), o = sim.state.online;
-  if (!b || sim.isClosed(b)) return b && evicted(sim, b.lot) ? 'Stopped: you were evicted' : 'Stopped: the place is smashed up';
+  if (!b || sim.isClosed(b)) { const t = b && troubleOf(sim, b.lot); return t ? `Stopped: ${t.toLowerCase()}` : 'Stopped: the place is smashed up'; }
   if (f.kind === 'burner') return `${f.left > 0 ? `Burning, ${Math.ceil(f.left)}h left` : 'Waiting for blank discs'}${duplicated(sim, f) ? '' : '. No duplicator: some will fail'}`;
   if (FURN[f.kind].recipe) return f.left > 0 ? `Clicking, ${Math.ceil(f.left)}h left` : o.clicks >= ONLINE.clickCap ? 'Paused: spend some clicks' : 'Waiting for SIM cards';
   if (f.kind === 'node' && !workload(sim)) return 'Idle: no contract';

@@ -1,5 +1,5 @@
 import { stashOpen } from './stash';
-import { chained, hoursLeft, inPlace, leaseOf } from '../sim/lease';
+import { accountOf, chained, hoursLeft, inPlace } from '../sim/lease';
 import { ChainCut } from '../ui/chaincut';
 import { tenantOf } from '../world/tenants';
 import { dist2 } from '../core/rng';
@@ -61,15 +61,15 @@ function callPolice(g: Game, door: Door) {
   const a = home(g, door); if (!a) return;
   g.hooks.toast(a.kind === 'clerk' ? 'The shopkeeper heard you and is calling the police' : 'Someone is home, and they are calling the police', 'bad'); setTimeout(() => { if (a.mode !== 'down' && g.crowd.list.includes(a)) g.setWanted(1); }, 5000);
 }
-/** Starts on the landlord's chain. Police who see it come over, as at a lock. */
+/** Starts on the chain of an eviction or foreclosure. Police who see it come over, as at a lock. */
 export function cutChain(g: Game, door: Door) {
   const k = door.lock; if (!k || k.kind !== 'unit' || g.mini || !chained(g.sim, k.place)) return;
   g.lockAt = door; g.lockSeen = 0;
   g.startMini(new ChainCut(lockName(g, door), n => g.sfx(n)), o => {
     g.lockAt = null;
     if (o === 'lost') { g.hooks.toast('The cutters slipped and the chain clanged down the hall', 'bad'); g.commit(3); }
-    const l = leaseOf(g.sim, k.place); if (o !== 'won' || !l) return;
-    l.cut = true; g.doors.set(door, true, g.player); g.sfx('latch'); g.hooks.toast(`The chain is off. You have ${hoursLeft(g.sim, l)} hours to get your things out`, 'good'); g.hooks.save();
+    const a = accountOf(g.sim, k.place); if (o !== 'won' || !a) return;
+    a.cut = true; g.doors.set(door, true, g.player); g.sfx('latch'); g.hooks.toast(`The chain is off. You have ${hoursLeft(g.sim, a)} hours to get your things out`, 'good'); g.hooks.save();
   });
 }
 /** `quiet` for somebody who has the key: nobody in the hall thinks twice. */

@@ -11,7 +11,7 @@ import { noteMade, noteSold, OWN } from './tally';
 import { cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
 import { DEFAULTS, POLICE, RIVALS, type Options } from './options';
 import { looksAfter } from './posts';
-import { evicted, leaseOf } from './lease';
+import { dark, lockedOut } from './lease';
 import { asTimePasses, eachDay, eachHour, fillExtras, onClaim, onCrime, onLoss, type Extras, bend, crewRoom, makeReady, onShift, onTurf, refusal, wants, type Ask, type Bend } from './features';
 import { ENERGY, arrestTerms, charm, offence, perk, pocketOldJewelry } from './needs';
 import { hooked, type Hardware } from './hardware';
@@ -322,7 +322,7 @@ export class Sim {
   /** Nobody to deal with: smashed up, or gone home for the night. */
   isClosed(b: Biz) { return this.offline(b) || this.afterHours(b); }
   /** Out of action whatever the time, so it earns nothing and holds no corner. */
-  offline(b: Biz) { return b.closedUntil > this.now(); }
+  offline(b: Biz) { return b.closedUntil > this.now() || dark(this, b.lot); }
   /** Outside opening hours, see burglary.ts. Your own places open when you like. The bank's cash machine still works. */
   afterHours(b: Biz) { return b.faction !== 0 && !openAt(this.kind(b), this.state.hour); }
   /** The trust somebody wants before they agree to this. */
@@ -596,7 +596,7 @@ export class Sim {
   /** Can this piece stand here? Rooms have walls, a counter and other furniture. */
   fits(lotId: number, kind: FurnKind, u: number, v: number, rot: number, ignore = -1): boolean {
     const b = this.bizAt(lotId);
-    if (!b || b.status !== 'owned' || evicted(this, lotId)) return false;
+    if (!b || b.status !== 'owned' || lockedOut(this, lotId)) return false;
     if (isDepot(this, lotId) && (FURN[kind].recipe || FURN[kind].runs || FURN[kind].game || FURN[kind].club)) return false;
     const size = (k: FurnKind, r: number) => (r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d]), [w, d] = size(kind, rot);
     if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 })) return false;
@@ -634,6 +634,7 @@ export class Sim {
   /** Put what you are holding into a machine or onto a rack. */
   load(f: Furn): Result {
     const b = this.bizAt(f.lot)!, h = this.state.hand, r = FURN[f.kind].recipe;
+    if (r && dark(this, f.lot)) return no('There is no power. Pay what is owed on this place.');
     if (f.kind === 'safe') return lockGoods(this, f.lot);
     if (FURN[f.kind].stores) {
       if (h?.item === 'cash' && f.kind === 'shelf') return stashHeld(this, f.lot, 'rack');
@@ -707,7 +708,7 @@ export class Sim {
   }
   private clicksFull(f: Furn) { return !!FURN[f.kind].recipe?.clicks && this.state.online.clicks >= ONLINE.clickCap; }
   private work(f: Furn, h: number) {
-    const r = FURN[f.kind].recipe; if (!r || !hooked(this, f) || evicted(this, f.lot)) return;
+    const r = FURN[f.kind].recipe; if (!r || !hooked(this, f) || dark(this, f.lot)) return;
     if (f.left > 0) {
       f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
@@ -733,7 +734,7 @@ export class Sim {
   orderPrice(furn: FurnKind) { return FURN[furn].cost; }
   /** Ordered on the phone, flown in by courier drone. */
   order(furn: FurnKind, lot: number): Result {
-    if (evicted(this, lot)) return no('The landlord has that place chained up.');
+    if (lockedOut(this, lot)) return no('That place is chained up.');
     if (this.state.dirty < FURN[furn].cost) return no(`You need ${money(FURN[furn].cost)}.`);
     if (this.state.orders.length >= 4) return no('Four deliveries are already on the way.');
     this.state.dirty -= FURN[furn].cost; this.state.orders.push({ furn, lot, eta: 1 });
@@ -1026,7 +1027,6 @@ export class Sim {
         if (this.has(b.lot, 'server')) b.wash += takeKept(this, b.lot, Math.max(0, this.washRoom(b)));
       }
     }
-    s.bank = Math.max(0, s.bank - s.biz.reduce((n, b) => { const u = unitOf(this.city, b.lot); return n + (u && !leaseOf(this, b.lot) ? UNITS[u.kind].upkeep : 0); }, 0));
     dailyOnline(this, this.rng); this.economy(); this.gossip();
     s.bank += clean;
     const crew = this.crew(); let paid = 0;
