@@ -25,6 +25,7 @@ import { routes } from './routes';
 import { rough } from './rough';
 import { smuggling } from './smuggling';
 import { hall } from './hall';
+import { rare } from './rare';
 import { tied } from './tied';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
@@ -92,7 +93,7 @@ export const FEATURES = {
   rivals, barter, nemesis, chain,
   clubs,
   routes, rough,
-  smuggling, hall, tied,
+  smuggling, hall, rare, tied,
   schemes,
   upgrades,
   story, ranks,
