@@ -49,7 +49,7 @@ describe('style', () => {
     const s = new Sim(4); expect(wearGoods(s, 'knockoff').ok).toBe(false); s.state.bag.knockoffs = 3; expect(wearGoods(s, 'knockoff').ok).toBe(true); expect(s.state.bag.knockoffs).toBe(2); expect(style(s)).toBe(22);
   });
   it('sways people both ways, and keeps trust in whole points', () => {
-    const total = (clean: number, worn: Partial<ReturnType<typeof me>['worn']>, d: number) => { const s = new Sim(5); me(s).clean = clean; Object.assign(me(s).worn, worn); let n = 0; for (let i = 0; i < 400; i++) { const p = s.state.people[i % 40]; p.rel = 0; s.feel(p, d, 'x', false); expect(Number.isInteger(p.rel)).toBe(true); n += p.rel; } return n / 400; };
+    const total = (clean: number, worn: Partial<ReturnType<typeof me>['worn']>, d: number) => { const s = new Sim(5); me(s).clean = clean; Object.assign(me(s).worn, worn); let n = 0; for (let i = 0; i < 4000; i++) { const p = s.state.people[i % 40]; p.rel = 0; s.feel(p, d, 'x', false); expect(Number.isInteger(p.rel)).toBe(true); n += p.rel; } return n / 4000; };
     const best = { top: 'suit', shoes: 'loafers', chain: 'diamond', watch: 'iced' } as const;
     expect(total(1, {}, 2)).toBeCloseTo(2, 1); expect(total(1, best, 2)).toBeCloseTo(2.9, 0); expect(total(0.3, {}, 2)).toBeCloseTo(1.6, 0); expect(total(1, best, -10)).toBeCloseTo(-7, 0); expect(total(0.3, {}, -10)).toBeLessThan(-11); expect(total(0.3, {}, -10)).toBeGreaterThan(-13.5);
   });

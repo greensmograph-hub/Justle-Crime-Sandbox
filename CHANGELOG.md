@@ -4,6 +4,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Two sewing machines (order them from the phone, under Machines). The denim sewing machine makes knockoff denim from denim cloth and heavy thread, and the bag sewing machine makes knockoff bags from faux leather and bag hardware. The streetwear shop sells the supplies.
+- Sewn goods can come out with crooked seams. A stitching lamp, a new piece under Protect, makes that rare.
+- The knockoff clothes from the DTG printer are now called bootleg t-shirts. The ones you already have are kept.
+- Two new rare imports from the longshoremen's hall: designer bags and designer glasses.
+- Test tour: "Sewing knockoff denim and bags" and "Designer bags and glasses".
 - Meals can be bought to go. Pick "To go" under "Eat something" in any diner, bar or corner store, carry up to 4, and eat them from the Bag page. They keep until eaten.
 - At a food cart, X takes a snack with you in your pockets (Q eats it).
 - Test tour: new check "Food to go".
