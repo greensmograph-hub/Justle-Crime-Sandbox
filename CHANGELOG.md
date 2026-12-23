@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.14.0
+
+- The phone (Tab) has much less to read. Numbers are shown as bars, chips and tiles, and explanations sit behind a "?" beside each heading or appear when you point at a thing.
+- Order is split into shelves (Machines, Computers, Protect, Room, Gambling, Clubs, Gadgets), each item a tile that shows what it takes, the power it draws and what can go wrong. Protection tiles say what they stop.
+- Help is split into Keys, Making, Risks and Settings.
+- The Map page is not changed.
+
 ## 0.13.0
 
 - The Empire page on the phone (Tab) now charts your places: totals for power, rack space, cash and risks, what an ordinary day brings in and costs, and a card for each place with bars for power (and what draws it), rack space, cash by where it is, crew against what the place can hide, and each risk covered or not. Click a place's name to mark it on the map.

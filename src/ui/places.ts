@@ -35,8 +35,9 @@ function flows(g: Game) {
   const f = dailyFlows(g.sim), sum = (l: { n: number }[]) => l.reduce((n, x) => n + x.n, 0), inn = sum(f.in), out = sum(f.out), top = Math.max(1, ...f.in.map(x => x.n), ...f.out.map(x => x.n)), net = inn - out;
   const rows = (list: typeof f.in, sign: string, cls: string) => list.filter(x => x.n > 0).map(x => meterRow(x.label, bar([{ n: x.n, cls, label: `${x.label}: ${sign}${money(x.n)}, ${x.note}` }], top), `${sign}${money(x.n)}`));
   const box = el('div', 'flows', el('h4', '', `An ordinary day: ${net < 0 ? '−' : '+'}${money(Math.abs(net))}`));
-  if (!inn && !out) box.append(el('small', '', 'Nothing comes in or goes out yet. Sales are not counted here.'));
-  else box.append(...rows(f.in, '+', 'in'), ...rows(f.out, '−', 'out'), el('small', '', `Sales are not counted.${f.washing ? ` Washing ${money(f.washing)}, up to ${money(f.washPace)} of it today.` : ''}`));
+  if (!inn && !out) box.append(el('small', '', 'Nothing comes in or goes out yet.'));
+  else box.append(...rows(f.in, '+', 'in'), ...rows(f.out, '−', 'out'), ...(f.washing ? [el('small', '', `Washing ${money(f.washing)}, ${money(f.washPace)} today`)] : []));
+  box.title = 'Your sales are not counted here.';
   return box;
 }
 
@@ -46,16 +47,17 @@ function card(g: Game, b: Biz, s: PlaceStats, footer: string[], mark: () => void
   if (!front) {
     const p = s.power;
     box.append(meter('Power', p.used, p.cap, `${p.used} / ${p.cap} kW`));
-    if (p.draws.length) box.append(el('small', 'draws', p.draws.slice(0, 4).map(d => `${d.name} ${d.kw}`).join(' · ') + (p.draws.length > 4 ? ` · ${p.draws.length - 4} more` : '')));
+    if (p.draws.length) box.lastElementChild!.setAttribute('title', p.draws.map(d => `${d.name} ${d.kw} kW`).join('\n'));
     box.append(s.racks.room ? meter('Racks', s.racks.held, s.racks.room, `${s.racks.held} / ${s.racks.room}`) : meter('Racks', 0, 0, 'none', false));
   }
-  if (cashTotal(s.cash)) box.append(meterRow('Cash', bar(cashParts(s.cash), cashTotal(s.cash)), money(cashTotal(s.cash))), el('small', 'draws', cashWords(s.cash)));
+  if (cashTotal(s.cash)) box.append(meterRow('Cash', bar(cashParts(s.cash), cashTotal(s.cash)), money(cashTotal(s.cash))));
+  if (cashTotal(s.cash)) box.lastElementChild!.setAttribute('title', cashWords(s.cash));
   if (!front || s.crew.on) box.append(meter('Crew', s.crew.on, s.crew.room, `${s.crew.on} / ${s.crew.room}${s.crew.on > s.crew.room ? ' too many' : ''}`));
   if (s.threats.length) {
     const open = s.threats.filter(t => !t.covered), safe = s.threats.length - open.length;
     // One block for each kind of trouble, solid where it is covered.
     const blocks = el('span', 'blocks'); for (const t of [...s.threats].sort((x, y) => +y.covered - +x.covered)) { const i = el('i', t.covered ? 'on' : 'off'); i.title = t.covered ? `${t.risk}: covered` : `${t.risk}: ${t.fix}`; blocks.append(i); }
-    box.append(meterRow('Risks', blocks, `${safe} / ${s.threats.length} covered`, open.length ? 'over' : ''), ...open.map(t => el('small', 'warn', `✗ ${t.risk}: ${t.fix}`)));
+    box.append(meterRow('Risks', blocks, `${safe} / ${s.threats.length} covered`, open.length ? 'over' : ''), el('div', 'chips', ...open.map(t => { const c = el('em', 'bad', `✗ ${t.risk}`); c.title = t.fix; return c; })));
   }
   if (footer.length) box.append(el('small', 'foot', footer.join(' · ')));
   return box;
@@ -73,7 +75,7 @@ export function placesChart(g: Game, footer: (b: Biz) => string[], mark: (lot: n
       tile('Rack space', room ? `${held} / ${room}` : 'none', room ? `${Math.max(0, room - held)} free` : 'order a rack'),
       tile('Cash in your places', money(locked + loose), loose ? `${money(loose)} not in a safe` : 'none left out', loose ? 'over' : ''),
       tile('Crew posted', String(sum(s => s.crew.on)), many ? `${many} ${many === 1 ? 'place' : 'places'} crowded` : `${sim.crew().length} on the payroll`, many ? 'over' : ''),
-      tile('Open risks', String(bare), bare ? 'listed below' : 'all covered', bare ? 'over' : '')),
+      tile('Open risks', String(bare), bare ? 'see red below' : 'all covered', bare ? 'over' : '')),
     flows(g));
   if (stats.some(x => cashTotal(x.s.cash))) root.append(legend());
   root.append(el('div', 'cards', ...stats.map(({ b, s }) => card(g, b, s, footer(b), () => mark(b.lot)))));

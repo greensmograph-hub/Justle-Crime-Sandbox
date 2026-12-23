@@ -122,10 +122,10 @@ function openStop(g: Game, panel: Panel, r: Route, s: Stop, picked = 0) {
 /** The fleet and the routes, on the Empire page. */
 function empire(g: Game, panel: Panel): Row[] {
   const { sim } = g, H = haul(sim), p = parking(sim), rows: Row[] = [{ h: 'Routes', tone: 'goal', n: H.list.length }];
-  if (!H.list.length) rows.push({ p: H.vans.length ? 'Plan a round and one of your crew will drive it: load, sell, buy, pay in, repair.' : 'Crew with a car or a van can drive rounds you plan. Garages and chop shops sell them for cash.' });
+  if (!H.list.length) rows.push({ tip: H.vans.length ? 'Plan a round and one of your crew will drive it: load, sell, buy, pay in, repair.' : 'Crew with a car or a van can drive rounds you plan. Garages and chop shops sell them for cash.' });
   for (const r of H.list) { const v = running(sim, r); rows.push({ label: r.name, tone: v ? 'cash' : undefined, note: `${v ? doing(sim, v) : 'Not running'} · ${plural(r.stops.length, 'stop')} · ${money(r.today)} today`, run: () => openRoute(g, panel, r.id) }); }
   rows.push({ label: 'Plan a new route', off: H.list.length >= 12, run: () => openRoute(g, panel, newRoute(sim).id) });
-  rows.push({ h: 'Crew vehicles', tone: 'you', n: H.vans.length }, { p: `Cars ${p.usedCars} / ${p.cars}, one for each of the crew. Vans ${p.usedBig} / ${p.big}: garages, chop shops, lock-ups, warehouses and the corner by the rail station give more parking.` });
+  rows.push({ h: 'Crew vehicles', tone: 'you', n: H.vans.length }, { meters: [{ label: 'Cars', n: p.usedCars, of: p.cars, value: `${p.usedCars} / ${p.cars}` }, { label: 'Vans', n: p.usedBig, of: p.big, value: `${p.usedBig} / ${p.big}` }] }, { tip: 'One car for each of the crew. Garages, chop shops, lock-ups, warehouses and the corner by the rail station give more van parking.' });
   for (const v of H.vans) rows.push({ icon: 'car', label: cap(vanName(v)), tone: v.wear >= 1 ? 'bad' : undefined, note: `${doing(sim, v)} · ${v.driver < 0 ? 'no driver' : sim.state.people[v.driver].first} · ${load(v)} / ${FLEET[v.kind].room} · ${shape(v)}`, run: () => openVan(g, panel, v.id) });
   const c = g.lastCar; if (c && !c.bought && c.crew === undefined && !g.driving && FLEET[c.kind] && Math.hypot(c.x - g.player.x, c.z - g.player.z) < 25) rows.push({ label: `Give the crew the stolen ${vanName(c.kind)}`, note: noSpace(sim, c.kind) ?? 'Pulled over more often until it is resprayed', off: !!noSpace(sim, c.kind), run: () => {
     const a = keepStolen(sim, c); if (!a.ok) return a; const v = H.vans[H.vans.length - 1];

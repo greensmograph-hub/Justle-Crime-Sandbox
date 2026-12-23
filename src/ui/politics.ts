@@ -59,14 +59,14 @@ const effect = (id: LawId) => lawOf(id).note;
 function lawRows(g: Game, here: boolean): Row[] {
   const { sim } = g, all = lawList(sim), row = (id: LawId): Row => { const l = lawOf(id), why = lawBlock(sim, id); return { label: `${l.standing ? 'Repeal the ' : ''}${LAWS[id].name}`, note: `${effect(id)} · ${why && why !== 'Done' ? why : `${l.cost} influence`}`, off: !!why, run: () => changeLaw(sim, id) }; };
   const force = all.filter(id => changed(sim, id)), rows: Row[] = [];
-  rows.push({ h: 'Changed for you', tone: 'cash', n: force.length }, ...(force.length ? force.map(id => ({ p: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}: ${effect(id).toLowerCase()}.${lawOf(id).temp ? ' Until the next candidates are named.' : ''}` })) : [{ p: 'Nothing yet. Win wards to earn influence, then spend it here.' }]));
+  rows.push({ h: 'Changed for you', tone: 'cash', n: force.length }, ...(force.length ? force.map(id => ({ p: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}: ${effect(id).toLowerCase()}.${lawOf(id).temp ? ' Until the next candidates are named.' : ''}` })) : [{ chips: [{ text: 'Nothing yet' }] }, { tip: 'Win wards to earn influence, then spend it here.' }]));
   if (!here) return rows;
   const left = all.filter(id => !changed(sim, id));
   rows.push({ h: 'Laws you could repeal', tone: 'bank' }, ...left.filter(id => lawOf(id).standing).map(row), { h: 'Laws you could pass', tone: 'goal' }, ...left.filter(id => !lawOf(id).standing && !lawOf(id).temp).map(row), { h: 'Until the next election', tone: 'net' }, ...left.filter(id => lawOf(id).temp).map(row)); return rows;
 }
 function precinctRows(g: Game): Row[] {
   const { sim } = g, now = sim.now();
-  return [{ h: 'Precincts', tone: 'bad' }, ...officers(sim).map((o, d): Row => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })), { p: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
+  return [{ h: 'Precincts', tone: 'bad' }, { tiles: officers(sim).map((o, d) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
 }
 
 function sergeant(g: Game, d: number): View {
@@ -99,7 +99,7 @@ export const politicsScreen: Screen = {
   tab: {
     name: 'City', tone: 'you',
     rows(g) {
-      const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g) }];
+      const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g).split('. ').slice(-1)[0] }, { tip: season(g) }];
       if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is on the ground floor of ${hallName(sim)}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
       rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0]; return { label: q.name, on: q.id === d, note: running(sim) ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
       rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...precinctRows(g), ...lawRows(g, false)); return rows;
