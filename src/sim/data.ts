@@ -1,6 +1,6 @@
 import type { Harm } from './damage';
 import type { BizKind } from '../world/city';
-import type { UnitKind } from '../world/interior';
+import type { UnitKind, Unit } from '../world/interior';
 
 /** All tuning numbers live here. */
 export type Item =
@@ -314,6 +314,13 @@ export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: numb
   lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Backroom', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },
   loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 }, club: { label: 'Cellar club', cost: 3500, upkeep: 45 },
 };
+
+/** Units with a name and a price of their own: a whole house or half of one, and the penthouses with loft ceilings. */
+export const GRADES: Record<NonNullable<Unit['grade']>, { label: string; cost: number; upkeep: number }> = {
+  house: { label: 'House', cost: 2400, upkeep: 40 }, duplex: { label: 'Duplex half', cost: 1600, upkeep: 30 },
+  loft: { label: 'Loft penthouse', cost: 13000, upkeep: 190 }, open: { label: 'Open-plan penthouse', cost: 16000, upkeep: 230 },
+};
+export const specOf = (u: Unit) => (u.grade ? GRADES[u.grade] : UNITS[u.kind]);
 
 export const DAY_SECONDS = 480;
 export const DEPOSIT_CAP = 1000;

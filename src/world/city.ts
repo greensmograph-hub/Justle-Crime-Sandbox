@@ -1,8 +1,9 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
 import { shapeOf, type CityType } from './types';
+import { backDoorsOf, backStep, footing, frontStep, meets } from './backdoors';
 import { backyards } from './backyards';
-import { yards } from './yards';
+import { backGardens, yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
@@ -197,6 +198,20 @@ export const isSettled = (l: Lot) => settled.has(l);
 const whole = new WeakSet<Lot>();
 export const keepWhole = (l: Lot) => { whole.add(l); };
 export const isWhole = (l: Lot) => whole.has(l);
+/** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
+const plain = new WeakSet<Lot>();
+export const keepPlain = (l: Lot, on = true) => { if (on) plain.add(l); else plain.delete(l); };
+/** A house in a suburb is one family's, or a duplex split down the middle into two. Those with a business in them are planned as shops. So is building 0, whose place id would read as none. */
+export type House = 'single' | 'duplex';
+export const houseOf = (l: Lot): House | null => (!l.yard || !l.id || l.biz || l.slant || l.mark || l.civic || l.floors > 2 || plain.has(l) ? null : l.floors === 2 && own(l, 41) < 0.55 ? 'duplex' : 'single');
+/** How the penthouse of a tall enough building is laid out: loft ceilings two floors high, with rooms or open plan. Null for one of the old kind. */
+export type Tall = 'loft' | 'open';
+export const tallOf = (l: Lot): Tall | null => { if (l.floors < 5 || l.slant || l.mark || plain.has(l)) return null; const r = own(l, 42); return r < 0.2 ? null : r < 0.6 ? 'loft' : 'open'; };
+/** The front doors of a building. A house's open straight into a home, whose lock they carry. `place` is -1 for a door into shared space. */
+export function frontDoors(l: Lot): { u: number; place: number; key: number }[] {
+  const house = houseOf(l), first = { u: entryU(l), place: house ? l.id : -1, key: l.id * 10000 + 9999 };
+  return house === 'duplex' ? [first, { u: lotFrame(l).w - entryU(l), place: besideId(l, 7), key: l.id * 10000 + 9996 }] : [first];
+}
 /** A number from 0 to 1 that belongs to this building, for each `n`. Doesn't touch the city's own random numbers. */
 export const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
 /** The floor a business is on: 0 for the street, 1 for an office suite one floor up. */
@@ -626,6 +641,7 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
 
   for (const l of lots) if (blocks[l.block].kind === 'dock' || (districts[blocks[l.block].district].kind === 'industrial' && !l.crown)) sheds.add(l);
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
+  props.push(...backGardens(seed, blocks, districts, lots, props, blocked));
   // Lamps along the bridges.
   for (const [a, b] of bridges) {
     const A = corners[a], B = corners[b], vertical = A.i === B.i;
@@ -646,6 +662,9 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
     const made = enliven(more, { seed, type, blocks, lots, alleys, props, parked, landmarks, avenues, dock, roadX, roadZ, kindOf: b => districts[b.district].kind, blocked: taken }); props.push(...made.props); life = made.life;
     if (fenced) props.push(...backyards({ seed, blocks, districts, lots, props, parked, landmarks, spots: life.spots, blocked }));
   }
+  // Nothing in a yard stands in the way of a house's doors.
+  const steps = lots.filter(houseOf).flatMap(l => [...backDoorsOf({ lots } as City, l.id).map(q => backStep(l, q.u, 1.2, 0.6)), ...frontDoors(l).map(q => frontStep(l, q.u, l.yard!))]);
+  for (let i = props.length - 1; i >= 0; i--) if (props[i].kind !== 'vent' && props[i].kind !== 'lights' && steps.some(s => meets(s, footing(props[i])))) props.splice(i, 1);
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs, roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock, map, water, high, bridges,
     ringed: ring && (map === 'hills' || map === 'forks'), ...(life ? { type, life } : {}) };

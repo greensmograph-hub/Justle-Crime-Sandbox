@@ -398,7 +398,7 @@ export class Crowd {
   private door(lot: number, y: number, from: { x: number; z: number } | null, to: { x: number; z: number } | null, force = false): { x: number; z: number } | null {
     const g = this.g, l = g.city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), n = levelAt(y);
     const uv = (p: { x: number; z: number } | null) => p && { u: (p.x - ox) * f.rx + (p.z - oz) * f.rz, v: (p.x - ox) * f.nx + (p.z - oz) * f.nz };
-    const shut = (o: Opening) => { const d = g.doors.all.get(o.type === 'street' ? STREET_KEY(lot) : n === 0 && o.v === 0 ? SHOP_KEY(lot) : o.key); return !force && !!d && isLocked(g, d); };
+    const shut = (o: Opening) => { const d = g.doors.all.get(o.type === 'street' && o.place < 0 ? STREET_KEY(lot) : n === 0 && o.v === 0 ? SHOP_KEY(lot) : o.key); return !force && !!d && isLocked(g, d); };
     const q = wayThrough(g.city, lot, n, uv(from), uv(to), shut); if (!q) return null;
     const [x, z] = f.at(q.u, q.v); return { x, z };
   }

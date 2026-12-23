@@ -17,6 +17,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Billboards, bus stops and posters advertise products, films, radio stations and shops made up for your city. A shop's advert gives its real address, and the supplies you buy show who makes them.
 - Adverts follow the game: council candidates before a vote and thanks after it, new laws, police notices where it is hot, your own places, and "This space to let" when an advertised shop closes for good.
 - Signs show their age: faded paint, rust, dead neon letters, torn posters, graffiti, and old painted adverts on high brick walls.
+- Houses in the suburbs are rebuilt inside. A single family house has one front door, a back door from the kitchen to a fenced yard, and bedrooms upstairs. A duplex has two front doors, left and right, with the house split down the middle. A house costs $2,400 to buy and a duplex half $1,600.
+- Penthouses in buildings of five floors or more can now have loft ceilings two floors high: brick and timber lofts ($13,000) or open-plan ones with a kitchen island ($16,000). Some keep the old layout.
+- A house or penthouse you already own or have things in stays as it was.
+- Test tour: a new check, "Loft penthouses", and "The suburbs" is rewritten.
 
 ## 0.66.0
 
