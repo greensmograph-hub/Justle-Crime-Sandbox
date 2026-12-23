@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.39.0
+
+- Planning a delivery route now happens on the full-screen map. Drag and zoom it, see the shop pictures, and use Filters to find a kind of shop.
+- Click a building to add a stop, or click a stop's number to set its orders. The route's driver, cash and schedule are in the column beside the map.
+- Test tour: new check "Planning a round on the full map".
+
 ## 0.38.1
 
 - The game does less drawing work each frame: doors and windows that are far off or behind you are skipped, and closed shops' lights cost less.

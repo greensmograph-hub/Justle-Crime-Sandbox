@@ -90,6 +90,8 @@ Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 1
 
 M, or the Map tab on the phone, fills the screen with the city. The game is paused behind it. `src/ui/bigmap.ts` moves and zooms it and draws the column beside it; `src/ui/map.ts` paints the streets, the marks and the pictures on each business, and the small map in the corner uses the same code. A new kind of business needs a picture in `ART` there. A click sets the marker the route follows, a right click saves a pin (`state.pins`, up to 20).
 
+Planning a delivery route uses the same map with the route's column beside it: click a building to add a stop, or a stop's number for its orders. **Filters** holds the shop finder and layers.
+
 ## Addresses
 
 `src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
