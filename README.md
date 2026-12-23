@@ -38,7 +38,7 @@ Slightly transparent dark panels with bold colours that each mean one thing: gre
 
 ## Performance rules
 
-- The city shares one material and one texture array, with one mesh per block for buildings and two more for everything small on it: in full within 40 m, plain beyond (`cullCity`). A street view stays under 150,000 triangles before people and cars.
+- The city shares one material and one texture array, with one mesh per block for buildings and two more for everything small on it: in full within 40 m, plain beyond (`cullCity`). Aim to keep a street view under 150,000 triangles before people and cars. A Large city goes over that in about a quarter of its street corners, and reaches about 176,000 (it was 156,000 before the taller, fuller cities).
 - People, cars, crates and doors are instanced.
 - The picture is drawn at 540 lines and scaled up; players can change this.
 - Only people near the player exist as characters. Everyone else lives in the simulation.
@@ -91,6 +91,19 @@ Limits, enforced by `test/people.test.ts`: 3,000 triangles for somebody close, 1
 M, or the Map tab on the phone, fills the screen with the city. The game is paused behind it. `src/ui/bigmap.ts` moves and zooms it and draws the column beside it; `src/ui/map.ts` paints the streets, the marks and the pictures on each business, and the small map in the corner uses the same code. A new kind of business needs a picture in `ART` there. A click sets the marker the route follows, a right click saves a pin (`state.pins`, up to 20).
 
 Planning a delivery route uses the same map with the route's column beside it: click a building to add a stop, or a stop's number for its orders. **Filters** holds the shop finder and layers.
+
+## City variety
+
+New games set `options.variety`. Without it a city is drawn as it was before, which `test/story.test.ts` checks, so everything here must stay behind `variety` or `city.life`, and draw from its own random numbers.
+
+- `src/world/variety.ts` decides what a city has: `wishes()` lists landmarks and compounds by city type, map and size, `towersOf()` the skyscrapers, `MIX_NEW` the shops of each district, and `enliven()` the street furniture and `city.life`, the places where people and animals do things.
+- `src/world/brands.ts` has the chains. A brand changes how a shop looks and what its goods are called (`called`), never prices or effects.
+- `src/render/district.ts` has the architecture of each district, the houses and the tower tops; `sights.ts` the landmarks and compounds; `flavor.ts` the street furniture. Each has a plain version for far away (`lite`). Keep it plain: most of what a view costs is distant blocks.
+- `src/interiors/rooms/halls.ts` furnishes the landmarks, and `parades.ts` the six newer trades and the chains' own fittings.
+- `src/game/life.ts` puts people at those places near the player, at most `LIFE.most` at once, by the hours in `HOURS`. They have `kept = 'life'` and scatter when there is shooting. To add something to do, add a `Doing`, a place for it in `enliven()`, its hours and its `cast()`.
+- `src/game/animals.ts` moves the animals and `src/render/creatures.ts` draws them, instanced.
+- People in the game are adults, and not old ones. Don't add children, or places meant for them.
+- A test that needs an empty street uses `street(seed)`; pass `lively` for one with its people and animals.
 
 ## Addresses
 
