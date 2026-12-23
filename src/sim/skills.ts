@@ -7,7 +7,7 @@ import type { Person, Sim } from './sim';
  * Things the player learns from people, as thanks for a bigger job or from the host of an evening. A skill makes something
  * work better and never locks anything: every machine runs without one. Other features ask `knows(sim, 'still')`.
  */
-export interface Skill { name: string; note: string; /** Who can teach it: kinds of shop, or an evening out. */ from: (BizKind | 'dinner' | 'lunch' | 'poker')[]; /** Machines that run faster. */ machines?: FurnKind[]; bend?: Partial<Record<Bend, number>> }
+export interface Skill { name: string; note: string; /** Who can teach it: kinds of shop, or an evening out. */ from: (BizKind | 'dinner' | 'lunch' | 'poker' | 'opening')[]; /** Machines that run faster. */ machines?: FurnKind[]; bend?: Partial<Record<Bend, number>> }
 const sk = (name: string, note: string, from: Skill['from'], more: Pick<Skill, 'machines' | 'bend'>): Skill => ({ name, note, from, ...more });
 export const PACE = 1.15;
 export const SKILLS = {

@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import type { Biz, Person } from '../sim/sim';
 import type { Panel, Row, View } from './panel';
 import type { Tone } from './tone';
+import { artScreen } from './art';
 import { craftScreen } from './craft';
 import { cashScreen } from './cash';
 import { fedsScreen } from './feds';
@@ -66,5 +67,5 @@ export const SCREENS: Screen[] = [leaseScreen, needsScreen, heistScreen, fedsScr
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, artScreen,
 ];

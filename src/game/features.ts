@@ -1,5 +1,6 @@
 import { discoverPlay } from './discover';
 import { animalPlay } from './animals';
+import { artPlay } from './art';
 import { lifePlay } from './life';
 import type { Actor } from './actors';
 import type { Furn } from '../sim/sim';
@@ -71,7 +72,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, artPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

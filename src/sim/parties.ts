@@ -10,12 +10,12 @@ import { learnSkill, skill, taughtBy } from './skills';
 import type { Person, Result, Sim } from './sim';
 
 /** Evenings out, after City of Gangsters' neighborhood events. An invitation, a real room with guests in it at a set hour, and contacts or a skill to take home. How many people make time for the player depends on their style. */
-export type PartyKind = 'dinner' | 'lunch' | 'poker';
+export type PartyKind = 'dinner' | 'lunch' | 'poker' | 'opening';
 export interface Party { kind: PartyKind; /** A flat, or the shop of whoever is hosting. */ place: number; host: number; /** The hour it starts, counted like `sim.now()`. */ at: number; cost: number; guests: number[]; /** The player said they would come. */ going: boolean; /** Paid at the door. */ inside: boolean; met: number[]; /** How many more people will make time for the player. */ talks: number; taught: boolean }
 export const PARTIES: Record<PartyKind, { name: string; hour: number; note: string }> = {
-  dinner: { name: 'Dinner party', hour: 19, note: 'Good food and better introductions' }, lunch: { name: 'Lunch club', hour: 12, note: 'Shopkeepers swapping work and gossip' }, poker: { name: 'Poker night', hour: 21, note: 'A friendly game in the back of a bar' },
+  dinner: { name: 'Dinner party', hour: 19, note: 'Good food and better introductions' }, lunch: { name: 'Lunch club', hour: 12, note: 'Shopkeepers swapping work and gossip' }, poker: { name: 'Poker night', hour: 21, note: 'A friendly game in the back of a bar' }, opening: { name: 'Gallery opening', hour: 19, note: 'New work on the walls and money in the room' },
 };
-export const PARTY = { hours: 4, guests: 5, /** Trust from being introduced by the host. */ meet: 10, talks: 2, gap: 4, chance: 0.35, dinner: 80, perCorner: 15, most: 500, lunch: 120, poker: 250 };
+export const PARTY = { hours: 4, guests: 5, /** Trust from being introduced by the host. */ meet: 10, talks: 2, gap: 4, chance: 0.35, dinner: 80, perCorner: 15, most: 500, lunch: 120, poker: 250, opening: 150 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
 export const partyOn = (sim: Sim) => { const p = sim.state.x.missions.party; return !!p && sim.now() >= p.at && sim.now() < p.at + PARTY.hours; };
@@ -30,8 +30,8 @@ export function planParty(sim: Sim, rng: Rng, near?: number): boolean {
   const shops = (k: string) => s.biz.filter(b => b.lot < 1000 && b.faction === -1 && b.status === 'free' && sim.kind(b) === k && s.people[b.owner].rel > -8 && (near === undefined || apart(sim, b.lot, near) < 260)).map(b => ({ place: b.lot, host: b.owner }));
   const flats = () => { const q = rng.shuffle(s.people.filter(p => p.job === 'street' && !p.crew && p.rel > -5 && !sim.city.lots[lotOf(p.lot)].mark && (near === undefined || apart(sim, p.lot, near) < 260) && !m.hotels.some(h => h.who === p.id))); for (const p of q.slice(0, 12)) { const u = unitsNear(sim, p.lot, 1, k => ['flat', 'loft', 'penthouse'].includes(k)).filter(x => x.level < 4)[0]; if (u) return [{ place: u.place, host: p.id }]; } return []; };
   const taken = s.x.gambling.regulars.map(r => r.who);
-  for (const kind of rng.shuffle<PartyKind>(['dinner', 'lunch', 'poker'])) {
-    const list = kind === 'dinner' ? flats() : shops(kind === 'lunch' ? 'diner' : 'bar'); if (!list.length) continue;
+  for (const kind of rng.shuffle<PartyKind>(['dinner', 'lunch', 'poker', 'opening'])) {
+    const list = kind === 'dinner' ? flats() : shops(kind === 'opening' ? 'gallery' : kind === 'lunch' ? 'diner' : 'bar'); if (!list.length) continue;
     const { place, host } = rng.pick(list), h = s.people[host];
     // Friends of the host first, then shopkeepers from around there who don't know the player well yet.
     const fits = (p: Person) => p.id !== host && p.job !== 'gang' && p.job !== 'gone' && !p.crew && p.rel > -15 && !taken.includes(p.id) && (p.job !== 'owner' || sim.bizAt(p.lot)?.faction === -1), score = (p: Person) => (h.links.some(l => l.id === p.id && l.good) ? -200 : 0) + (p.job === 'owner' ? 0 : 150) + (p.rel >= sim.trustFor('deal', p) ? 250 : 0) + apart(sim, p.lot, place) + (p.id % 7) * 15;

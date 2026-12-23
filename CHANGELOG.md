@@ -4,6 +4,12 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Art galleries. One or two shops in every city are galleries now, in old saves too. Buy one like any other business and use it to launder money: pay cash for paintings, hang them, and offer them to collectors who pay clean money into your bank, less 15%.
+- Guests pay at the door of your gallery (free, $10, $25 or $50), and a house bar brings more of them and sells them drinks.
+- Some paintings offered to you are forged, unless you pay an appraiser. Cameras and guards stop thieves walking off with them.
+- You can now be invited to openings at other galleries in the city.
+- Test tour: a new check, "Your own art gallery".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.

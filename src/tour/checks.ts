@@ -41,6 +41,7 @@ import { banksOf, hasGuard, openStrongroom, theBank } from '../sim/heist';
 import { fresh, type Harm } from '../sim/damage';
 import { layGold } from '../game/heist';
 import { toFloor } from '../sim/cash';
+import { buyPiece, galleryLots, offers } from '../sim/art';
 import { isStraight } from '../sim/straight';
 import { sendMugger } from '../game/mugger';
 import { HOURS, openAt, securityOf } from '../sim/burglary';
@@ -355,6 +356,17 @@ const staffed = (pieces: FurnKind[], roles: ('operator' | 'runner' | 'guard')[],
   };
 };
 /** On the pavement at home with this much to spend. */
+/** A gallery of the player's own, with a bar and something already on the walls. */
+const gallery = (): Jump => {
+  let lot = -1;
+  return {
+    sim: s => {
+      lot = galleryLots(s)[0]; own(s, s.bizAt(lot)!); cash(s, 30000, 5000); s.state.hour = 12; furnish(s, lot, 'housebar');
+      for (const o of offers(s).slice(0, 2)) buyPiece(s, lot, o.key, false);
+    },
+    place: g => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, 1.5), y: CURB }); face(g, lotPoint(l, 4)); },
+  };
+};
 const flush = (money: number, more?: (sim: Sim) => void): Jump => ({ sim: s => { cash(s, money, 20000); more?.(s); }, place: g => pavement(g, home(g.sim)) });
 /** On the pavement outside one of these buildings. */
 /** A shopkeeper's package, or their parcels, waiting at a pickup of the given kind, with the player standing by it. */
@@ -721,6 +733,7 @@ export const CHECKS: Check[] = [
     { id: 'house-levels', title: 'A bigger gambling house and its bar', todo: 'You have rented a warehouse hall with five tables, a house bar and a manager. Press E on the bar and look at "The house". Build it up to a card club, then try a casino. Wait for 6 PM.', expect: 'A card club costs $1,500 and a casino $4,000 and needs a manager of house skill 2, which yours has. A bartender stands behind the bar, more people play for more money, and wages come out of the bank at closing.',
       go: house(false, (s, lot) => { // The bar goes in first facing the room, so the player sees the bartender across the counter.
         casinoFloor(s, lot); const p = s.state.people.filter(q => q.job === 'street' && !q.crew)[0]; p.crew = 'manager'; p.post = lot; s.state.x.gambling.days[p.id] = 10; cash(s, 6000); }, 'housebar', hall) },
+    { id: 'art-gallery', title: 'Your own art gallery', todo: 'You own a gallery with a house bar and two pictures on the wall. Press E on the bar. Buy a piece at the dealers, with and without the appraiser, offer one to collectors, set the door price, then sleep a few days.', expect: 'Pictures hang on the left wall as you buy them. Guests pay at the door into your bank, a sale comes in clean a few days after you offer a piece, and without a camera or guard a painting is sometimes stolen. Now and then an invitation is to an opening at a gallery.', go: gallery() },
     { id: 'debts', title: 'Collecting debts', todo: 'Press E at the card table and open a regular under "Regulars". Try asking for cash or goods, leaning on one and forgiving the other.', expect: 'Each option says its chance and how long it takes, and what was promised arrives or they run.', go: house(true) },
     { id: 'takings', title: 'Cash you have to move', todo: 'There is a crate of cash on the floor. Pick it up (E), then put it on the rack, take it off again and lock it in the safe. Take some out, carry it to the card table and see where "Takings" says it goes at closing. Open the Bag page to pocket it or bundle it up.', expect: 'Cash is a crate you carry, drop and store. Pockets take $5,000 from crates. The safe and the rack each say what they hold, and nothing goes missing on the way. Cash on the rack shows as bundles on it, and the safe shows its total in large figures.',
       go: house(false, (s, lot) => { for (const k of ['shelf', 'safe'] as const) furnish(s, lot, k); toFloor(s, lot, 3200); }) },
