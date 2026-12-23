@@ -100,7 +100,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | GuardKind | GameKind | ClubKind | TrophyKind;
 /** Equipment that only protects, see risks.ts. */
 export type GuardKind = 'filter' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
 /** Kept for show. Earned, never sold: see story.ts. */
@@ -143,6 +143,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   sofa: { name: 'Sofa', cost: 140, w: 1.8, d: 0.8, h: 0.7, note: 'Rest to heal' },
   lamp: { name: 'Lava lamp', cost: 40, w: 0.3, d: 0.3, h: 1.2, note: 'Sets the mood' },
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
+  corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },
   safe: { name: 'Safe', cost: 900, w: 0.8, d: 0.7, h: 1.1, note: 'Locks away $20,000 and 30 goods. Thieves and raiders almost never get in' },
   filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Stops smell complaints about weed in this room' },
@@ -364,6 +365,16 @@ export const RIVALS = {
   /** Share of a gang's cash in its safehouse, and the most one strongbox holds. */ share: 0.6, box: 2200,
   /** Corner crews: how many, what working their corner costs, a tip, a hit, sending them off, and joining you. */ crews: 5, permit: 100, calm: 150, tip: 200, lead: 140, hit: 1000, leave: 1000, join: [450, 800] as [number, number],
 };
+/** Named people in rival gangs, see src/sim/nemesis.ts. */
+export const NEMESIS = {
+  /** Chance of living through a beating in the street, by how often they did before, and hours in hospital. */ lives: [0.45, 0.2], hospital: 48,
+  /** Chance each morning that a soldier moves up into a job nobody has. */ promote: 0.3, /** How fast a gang hires without its recruiter, raids without its enforcer, and what is left of its cash without its money man. */ slow: 0.35, tame: 0.6, savings: 0.75,
+  /** Things learned for a favor, from a corner crew and its price, from one of their own and the price for each level, and from the phone on a body. */ favor: 3, sold: 3, names: 150, bought: 6, buy: 200, phone: 2,
+  /** Trust at which shopkeepers pass on what they see. */ friend: 20, /** Grudge that sends somebody after the player, and the chance each morning. */ mad: 60, hunts: 0.4,
+  /** Dead people each gang keeps on the board. */ crossed: 3, /** How near a face has to be to know it again, and for how many seconds. */ near: 13, look: 1.2,
+};
+/** What gangs sell in a day: for each open shop, at average wealth, and for each of their people. `war` is what is left of it while they fight the player. See src/sim/ranks.ts. */
+export const RANKS = { shop: 140, person: 40, war: 0.75 };
 /** Bank jobs. Times are real seconds, because they are played out on the spot. */
 export const HEIST = {
   /** A branch's box against the main bank's, and how much more per step of wealth. */ branch: 0.6, branchStep: 0.2,

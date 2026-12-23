@@ -12,6 +12,7 @@ import { Paths } from './paths';
 import type { Box } from './physics';
 import type { Game } from './game';
 import { fallen } from './feds';
+import { shapeUp } from './nemesis';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { onPlatform, stationOf } from '../world/landings';
@@ -33,7 +34,7 @@ export interface Actor extends Body {
   /** What to call somebody who isn't one of the city's people, as in "Talk to ...", and what using them does instead of talking. */ title?: string; use?: () => void;
   /** What is in their pockets, once anybody has felt inside. */ purse?: Thing[]; /** Seconds an ordinary person keeps fighting back. */ temper?: number; /** Seconds of standing still on the way somewhere. */ halt?: number;
   /** Walking somewhere on a job, so they open the doors in their way. */ errand?: boolean;
-  /** What a gang member fights with. Unset means their fists, or that they have not had to choose: `fists` tells which. */ arms?: WeaponId; fists?: boolean;
+  /** What a gang member fights with. Unset means their fists, or that they have not had to choose: `fists` tells which. */ arms?: WeaponId; fists?: boolean; /** How fast they run and how well they shoot, against the usual, and the health they started with. */ pace?: number; aim?: number; full?: number;
   /** Where a lookout stands, to walk back to. */ post?: Spot3 & { yaw: number };
   /** Brought in by a feature, which also takes them away. */ kept?: string; /** Somebody has been through their pockets. */ searched?: boolean;
 }
@@ -88,7 +89,7 @@ export class Crowd {
     return a;
   }
   /** Makes somebody the simulation knows out of a gang member. */
-  name(a: Actor, who: number, arms: WeaponId | null, boss: boolean) { a.person = this.g.sim.state.people[who]; a.look = a.person.look; a.arms = arms ?? undefined; if (boss) { a.role = 'boss'; a.hp = 110; } else a.hp = 90; return a; }
+  name(a: Actor, who: number, arms: WeaponId | null, boss: boolean) { a.person = this.g.sim.state.people[who]; a.look = a.person.look; a.arms = arms ?? undefined; if (boss) { a.role = 'boss'; a.hp = 110; } else a.hp = 90; shapeUp(this.g, a); return a; }
   private cornerPoint(b: Block, c: number): [number, number] {
     const m = SIDEWALK / 2;
     return [c === 0 || c === 3 ? b.x0 + m : b.x1 - m, c < 2 ? b.z0 + m : b.z1 - m];
@@ -221,7 +222,7 @@ export class Crowd {
     if (a.hp <= 0) {
       if (byPlayer && a.kind === 'cop') fallen(g, a);
       a.mode = 'down'; a.timer = a.kind === 'goon' ? 60 : 25; a.swing = 0; a.windup = 0; a.armed = false; a.holds = undefined;
-      if (a.person?.job === 'gang') fell(g.sim, a.person.id);
+      if (a.person?.job === 'gang') fell(g.sim, a.person.id, a.place < 0);
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }
     }
   }
@@ -472,7 +473,7 @@ export class Crowd {
     a.armed = armed && (sees || (sure && d < 30));
     if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
       a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
-      const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008;
+      const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008 + (a.aim ?? 0);
       fireAtPlayer(g, a, !cop && gun ? a.arms as WeaponId : 'pistol', onTarget, cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
     }
     // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
@@ -484,7 +485,7 @@ export class Crowd {
       return false;
     }
     if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }
-    if (!cop) return this.seek(a, p, 4.2, dt);
+    if (!cop) return this.seek(a, p, 4.2 * (a.pace ?? 1), dt);
     // Go to where the player was last seen, then look around there until somebody finds them again.
     if (!k.cleared) { a.hunt = null; const q = sure ? null : this.shutOut(k); if (q) Object.assign(k, q); }
     if (!sure && !k.cleared && Math.abs(a.y - k.y) < 1.6 && dist2(a.x, a.z, k.x, k.z) < 6 && g.walls.clear(a.x, a.z, k.x, k.z, a.y)) k.cleared = true;

@@ -2,16 +2,33 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.30.0
+## 0.32.0
 
 - Gambling houses come in three sizes: a den, a card club and a casino. Build one up from the house page. A card club needs three tables and a manager, a casino five tables, a seasoned manager and a house bar. Bigger houses draw more players who bet more, keep more regulars, pay staff every night and are noticed by the police sooner.
 - New: the house bar ($650), with a bartender. Players stay and bet more, and more of them have too much.
 - Test tour: new check "A bigger gambling house and its bar".
 
-## 0.29.0
+## 0.31.0
 
 - New table for gambling houses: the dice table ($750), with room for six and a dealer of its own. Everybody at it rides the same rolls, so it wins and loses in bigger steps than the others. A cheat there slips in loaded dice and the whole table gets lucky until a camera or guard catches them.
 - Test tour: new check "The dice table".
+
+## 0.30.0
+
+- City rankings, at the top of the Rivals tab: how you compare with every gang you know of in money, sales over the last seven days, corners and people. What gangs have and sell is what the street says, so those figures are rough.
+- You hear about it when you pass a gang in money, or one passes you.
+- Gangs you have not come across are left out.
+- Test tour: new check "City rankings".
+
+## 0.29.0
+
+- The people in rival gangs are individuals now. Each has a job, something they are good at and a weak spot: a recruiter, an enforcer, somebody who drinks, somebody who can be bought. Taking one out costs the gang what they did for it.
+- New item, the corkboard (Order, Room, $80). Put it down in any of your places and it becomes a murder board: photos of everybody you know of in each gang, with string between them and what you have found out. Pick somebody to go after, and their usual spot is marked on your map.
+- Nobody is on the board until you know their gang. After that it fills in as you get a look at people, talk to them, fight them or search them, and when shopkeepers near their turf who trust you hear something. You can also ask for a favor, pay a corner crew, or pay one of their own.
+- Somebody you leave for dead in the street may live. They come back tougher, with a scar, a new name and a grudge. Search them and you can make sure they stay down. Whoever puts you down makes a name for themselves.
+- Without a right hand ready to take over, a gang does not go to war over its dead boss.
+- Gang sit-downs in a park or square are on a park bench now, side by side, instead of at a table on the grass.
+- Test tour: "A sit-down in the open" is changed, so test it again. New checks "The murder board", "Getting to know a gang" and "An enemy who came back".
 
 ## 0.28.0
 

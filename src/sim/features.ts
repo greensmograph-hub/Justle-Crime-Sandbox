@@ -14,12 +14,14 @@ import { missions } from './missions';
 import { crew } from './crew';
 import { fronts } from './fronts';
 import { rivals } from './rivals';
+import { nemesis } from './nemesis';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { smuggling } from './smuggling';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
 import { story } from './story';
+import { ranks } from './ranks';
 import { layout } from './layout';
 
 /**
@@ -77,13 +79,13 @@ export const FEATURES = {
   missions,
   crew,
   fronts,
-  rivals,
+  rivals, nemesis,
   clubs,
   routes,
   smuggling,
   schemes,
   upgrades,
-  story,
+  story, ranks,
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
   layout,
