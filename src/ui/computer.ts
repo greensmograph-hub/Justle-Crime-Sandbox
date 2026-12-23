@@ -7,6 +7,7 @@ import { idleRooms, isMachine, lacking, slotsFor, slotsUsed, wiring, type Machin
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig, workload } from '../sim/online';
 import { money, type Furn, type Sim } from '../sim/sim';
 import { duplicated } from '../sim/risks';
+import { boardRows } from './hangouts';
 import type { Row, View } from './panel';
 
 /** What is wrong out there: no power, idle machines, hot rooms. */
@@ -111,15 +112,17 @@ const APPS = {
   clicks: { name: 'Clicks', title: 'ClickBroker', art: art('<path fill="#000" d="M3 1h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2h-4v1h1v2h1v3H7v-2H6v-2H5v1H4v1H3z"/><path fill="#fff" d="M4 3h1v1h1v1h1v1h1v1h1v1h1v1H7v2h1v2h1v2H8v-2H7v-2H5v1H4z"/>') },
   gigs: { name: 'Contracts', title: 'RenderMail', art: art('<path fill="#000" d="M0 3h16v11H0z"/><path fill="#fff" d="M1 4h14v9H1z"/><path fill="#808080" d="M1 4h2v1h2v1h2v1h2V6h2V5h2V4h2v1h-2v1h-2v1H9v1H7V7H5V6H3V5H1z"/>') },
   machines: { name: 'Machines', title: 'My Machines', art: art('<path fill="#000" d="M1 1h14v11H1zM5 13h6v1h2v2H3v-2h2z"/><path fill="#c0c0c0" d="M2 2h12v9H2zM4 14h8v1H4z"/><path fill="#000080" d="M3 3h10v7H3z"/><path fill="#3cff5a" d="M4 4h4v1H4zM4 6h6v1H4zM4 8h3v1H4z"/>') },
+  board: { name: 'Board', title: 'LocalBoard', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#b88850" d="M2 3h12v10H2z"/><path fill="#fff" d="M3 4h4v4H3zM9 5h4v3H9zM5 9h5v3H5z"/><path fill="#c83828" d="M4 4h1v1H4zM10 5h1v1h-1zM7 9h1v1H7z"/>') },
   virus: { name: 'Anti-virus', title: 'ShieldGuard 2000', art: art('<path fill="#000" d="M1 1h14v7h-1v2h-1v2h-2v2H9v2H7v-2H5v-2H3v-2H2V8H1z"/><path fill="#1c8cff" d="M2 2h12v6h-1v2h-1v1h-2v2H9v1H7v-1H6v-2H4v-1H3V8H2z"/><path fill="#fff" d="M11 4h2v2h-2v2H9v2H7V8H5V6h2v2h2V6h2z"/>') },
 };
 export type App = keyof typeof APPS;
+
 
 export function computerView(g: Game, id: number, state: { app: App }): View {
   const { sim } = g, s = sim.state, pc = computers(sim).find(f => f.id === id);
   if (!pc) return { title: 'No signal', skin: 'pc', close: 'Step away', rows: [{ p: 'This computer is gone.' }] };
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-  const rows = state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : virusRows(sim, pc);
+  const rows = state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : virusRows(sim, pc);
   return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) ? '' : 'Warning: this computer has no anti-virus.',
     tabs: (Object.keys(APPS) as App[]).map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
 }
