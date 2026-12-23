@@ -24,6 +24,7 @@ export interface Front {
 export interface Refusal { pushed: number; day: number }
 export interface Rackets {
   fronts: Record<number, Front>; /** Money waiting at each place, below zero for a front that is short. */ tills: Record<number, number>;
+  /** What was already waiting when last night's envelopes came in. */ stale?: Record<number, number>;
   refused: Record<number, Refusal>; /** Crew on their way to lean on somebody: the shop, and hours left. */ errands: Record<number, { lot: number; left: number }>;
   /** The cousin the player starts with, who never says no, or -1. */ cousin: number;
 }
@@ -93,6 +94,13 @@ function forget(sim: Sim, lot: number) { const s = of(sim); delete s.fronts[lot]
 // ---------- envelopes ----------
 /** Money waiting to be picked up at a place. Below zero, it is what a front is short. */
 export const tillOf = (sim: Sim, lot: number) => of(sim).tills[lot] ?? 0;
+/** Envelopes that have been left lying overnight: what somebody breaking in can carry off. Tonight's have only just arrived. */
+export const leftOvernight = (sim: Sim, lot: number) => Math.max(0, Math.min(tillOf(sim, lot), of(sim).stale?.[lot] ?? 0));
+export function stealEnvelopes(sim: Sim, lot: number): number {
+  const n = leftOvernight(sim, lot); if (!n) return 0;
+  if (!(of(sim).tills[lot] -= n)) delete of(sim).tills[lot];
+  return n;
+}
 /** What is left of an envelope once whoever holds it has taken their cut. */
 const yours = (n: number) => Math.round(n * (1 - FRONTS.cut));
 /** Places envelopes can be left: fronts, shops the player owns, and the safehouse. */
@@ -109,13 +117,14 @@ export const waiting = (sim: Sim) => Object.keys(of(sim).tills).map(Number).filt
 export function settle(sim: Sim, lot: number, by?: Person): Result {
   const s = of(sim), n = Math.round(tillOf(sim, lot)), name = sim.lotName(lot); if (!n) return no('Nothing to pick up.');
   if (n < 0 && sim.state.dirty < -n) return no(`You need ${money(-n)} to cover what ${name} is short.`);
-  sim.state.dirty += n; delete s.tills[lot]; if (s.fronts[lot]) s.fronts[lot].red = 0;
+  sim.state.dirty += n; delete s.tills[lot]; delete s.stale?.[lot]; if (s.fronts[lot]) s.fronts[lot].red = 0;
   if (n > 0) { sim.bump('envelopes'); sim.bump('earned', n); }
   return ok(n > 0 ? `${by ? `${by.first} picked up` : 'You pocket'} ${money(n)}${by ? ` from ${name}` : ''}.` : `${by ? `${by.first} covered` : 'You cover'} the ${money(-n)} ${name} was short.`);
 }
 /** Once a day: envelopes come in, and corners are paid for. Returns what came in. Called by `sim.daily`. */
 export function payDay(sim: Sim): number {
   const s = of(sim), places = drops(sim), add = (lot: number, n: number) => { s.tills[lot] = tillOf(sim, lot) + n; }; let sum = 0;
+  s.stale = { ...s.tills };
   for (const b of sim.state.biz) {
     if (b.status === 'shut' || sim.offline(b)) continue;
     if (isFront(b)) { const n = sim.protection(b); add(b.lot, n); sum += n; }

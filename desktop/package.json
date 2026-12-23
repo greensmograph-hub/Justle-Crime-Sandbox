@@ -2,7 +2,7 @@
   "name": "justle",
   "productName": "Justle",
   "private": true,
-  "version": "0.34.1",
+  "version": "0.35.0",
   "description": "Justle Crime Sandbox as a full-screen desktop app",
   "main": "main.cjs",
   "scripts": {
