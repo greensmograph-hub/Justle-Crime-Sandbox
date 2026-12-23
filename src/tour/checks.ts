@@ -1,3 +1,4 @@
+import { spotAt } from '../game/seating';
 import { Rng } from '../core/rng';
 /** The list of things to test, and for each the scene that "Jump to it" sets up. Words here are what the player reads. */
 import { corporationOf, directory } from '../world/tenants';
@@ -27,7 +28,7 @@ import { me, type ArrestLevel } from '../sim/needs';
 import type { Options } from '../sim/options';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot, shopDepth } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
@@ -142,8 +143,14 @@ const workshop = (kind: 'planter' | 'still', item: 'soil' | 'sugar', n: number, 
     standBy(g, { x, y: CURB, z }, t => t.label.startsWith(`Load ${FURN[kind].name.toLowerCase()}`), CURB);
   },
 });
+/** Like furnish, but never turned, so its front faces the street door. */
+function facingRoom(s: Sim, lot: number, kind: FurnKind) {
+  const l = s.city.lots[lotOf(lot)], w = lotFrame(l).w, D = shopDepth(l);
+  for (let v = D - 0.5 - FURN[kind].d / 2; v > 1; v -= 0.4) for (let u = 0.3 + FURN[kind].w / 2; u < w - 0.3; u += 0.4) if (s.fits(lot, kind, u, v, 0)) { s.state.furn.push({ id: s.state.nextId++, kind, lot, u, v, rot: 0, load: {}, left: 0, done: 0 }); return; }
+  furnish(s, lot, kind);
+}
 /** A table room of your own, open for the evening. */
-const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void): Jump => {
+const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void, by: FurnKind = 'cardtable'): Jump => {
   let lot = -1;
   return {
     sim: s => {
@@ -154,11 +161,13 @@ const house = (debtor: boolean, more?: (sim: Sim, lot: number) => void): Jump =>
       more?.(s, lot);
     },
     place: g => {
-      const l = g.sim.lot(g.sim.bizAt(lot)!), f = g.sim.state.furn.find(f => f.lot === lot && f.kind === 'cardtable');
+      const l = g.sim.lot(g.sim.bizAt(lot)!), f = g.sim.state.furn.find(f => f.lot === lot && f.kind === by);
       stand(g, { ...lotPoint(l, 1.5), y: CURB });
       // A crate of cash in the room is what there is to look at first.
       const loose = g.sim.state.crates.find(c => c.item === 'cash');
       if (loose && standBy(g, loose, t => t.label.startsWith('Pick up'), CURB)) return;
+      // A bar is looked at from the customers' side.
+      if (f?.kind === 'housebar') { const q = spotAt(g, f, { x: 1.2, z: 2.5, dx: 0, dz: -1, seat: 0 }); stand(g, { x: q.x, y: CURB, z: q.z }); face(g, g.furnPoint(f)); return; }
       if (f) { const [x, z] = lotFrame(l).at(f.u, f.v); if (!standBy(g, { x, y: CURB, z }, t => t.label.startsWith('Run the house'), CURB)) face(g, { x, z }); }
     },
   };
@@ -481,6 +490,11 @@ export const CHECKS: Check[] = [
     { id: 'raid', title: 'Rival gang raid', todo: 'A gang is coming for your shop, marked on screen. Stay near it, watch the street for their car and beat them.', expect: 'They drive up along the streets, stop by the shop and get out. Beat them all, or all but one who runs back and drives off, and the raid is beaten back. Walking far away leaves the shop smashed up and they drive off.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')); lot = b.lot; furnish(s, lot, 'camera'); s.state.weapons = { bat: true, pistol: true, ammo: 48 }; s.callRaid(1, b); s.state.raid!.eta = 1.4; }, place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, 1.6, 8)); face(g, lotPoint(l, 0)); g.weapon = 1; } }; })() },
     { id: 'gambling', title: 'Running a gambling house', todo: 'Press E at the card table. Put money in the bank, leave the doors open, and wait for 6 PM. Try lending, taking money out and watching the tables.', expect: 'People turn up and sit down, the bank goes up and down, and the Tables page on the phone shows the house.', go: house(false) },
+    { id: 'dice-table', title: 'The dice table', todo: 'You are in your own room with a dice table, just before 6 PM. Wait for it to open and watch. Then press E on the dice table and look under "Tables".', expect: 'Up to six stand round the table with a dealer behind it. It wins and loses in bigger steps than the card table, because everybody rides the same rolls.',
+      go: house(false, (s, lot) => { furnish(s, lot, 'dicetable'); const p = s.state.people.filter(q => q.job === 'street' && !q.crew)[0]; p.crew = 'manager'; p.post = lot; }, 'dicetable') },
+    { id: 'house-levels', title: 'A bigger gambling house and its bar', todo: 'Your room has five tables, a house bar and a manager. Press E on the bar and look at "The house". Build it up to a card club, then try a casino. Wait for 6 PM.', expect: 'A card club costs $1,500 and a casino $4,000 and needs a manager of house skill 2, which yours has. A bartender stands behind the bar, more people play for more money, and wages come out of the bank at closing.',
+      go: house(false, (s, lot) => { // The bar goes in first facing the room, so the player sees the bartender across the counter.
+        facingRoom(s, lot, 'housebar'); for (const k of ['slots', 'slots', 'dicetable'] as const) furnish(s, lot, k); const p = s.state.people.filter(q => q.job === 'street' && !q.crew)[0]; p.crew = 'manager'; p.post = lot; s.state.x.gambling.days[p.id] = 10; cash(s, 6000); }, 'housebar') },
     { id: 'debts', title: 'Collecting debts', todo: 'Press E at the card table and open a regular under "Regulars". Try asking for cash or goods, leaning on one and forgiving the other.', expect: 'Each option says its chance and how long it takes, and what was promised arrives or they run.', go: house(true) },
     { id: 'takings', title: 'Cash you have to move', todo: 'There is a crate of cash on the floor. Pick it up (E), then put it on the rack, take it off again and lock it in the safe. Take some out, carry it to the card table and see where "Takings" says it goes at closing. Open the Bag page to pocket it or bundle it up.', expect: 'Cash is a crate you carry, drop and store. Pockets take $5,000 from crates. The safe and the rack each say what they hold, and nothing goes missing on the way. Cash on the rack shows as bundles on it, and the safe shows its total in large figures.',
       go: house(false, (s, lot) => { for (const k of ['shelf', 'safe'] as const) furnish(s, lot, k); toFloor(s, lot, 3200); }) },

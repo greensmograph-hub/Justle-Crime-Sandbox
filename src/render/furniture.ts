@@ -7,7 +7,7 @@ import { placeY } from '../world/interior';
 import { baked } from './baked';
 import { club } from './club';
 import { trophies } from './trophies';
-import { gaming } from './gaming';
+import { gaming, houseBar } from './gaming';
 import { LOAD_W, flatPack, load } from './goods';
 import { MeshBuilder } from './mesh';
 import * as M from './models';
@@ -172,7 +172,8 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'safe': { const body = a.tex('steel', 0x4a5058, 1), trim = a.flat(0x2a2e34); for (const x of [0.06, w - 0.14]) for (const z of [0.06, d - 0.14]) a.box(x, 0, z, x + 0.08, 0.06, z + 0.08, trim); a.block(0, 0.06, 0, w, h, d, body, undefined, 0.03); a.face(0.07, 0.14, w - 0.07, h - 0.08, d + 0.003, a.tex('steel', 0x6a727c, 1)); M.disc(a, w * 0.42, h * 0.58, d + 0.012, 0.11, 0.03, d + 0.02, chrome, 14); M.disc(a, w * 0.42, h * 0.58, d + 0.022, 0.03, 0, d + 0.03, trim, 10); a.box(w * 0.66, h * 0.52, d, w * 0.72, h * 0.66, d + 0.05, chrome); for (const y of [0.24, h - 0.2]) a.box(0.08, y, d, 0.12, y + 0.09, d + 0.02, trim); break; }
     case 'tv': a.block(0, 0.05, 0.06, w, 0.4, d, a.tex('grain', 0x7a5438, 1), undefined, 0.012); for (const x of [0.05, w - 0.05]) for (const z of [0.12, d - 0.06]) a.tube(x, 0, z, x, 0.06, z, 0.018, dark, 0.022, 6); a.face(0.05, 0.1, w - 0.05, 0.34, d + 0.003, dark); a.block(0.1, 0.12, d - 0.12, 0.48, 0.2, d + 0.012, a.flat(0x34363a), undefined, 0.008); a.face(0.32, 0.145, 0.42, 0.17, d + 0.016, a.flat(0x50e0c0, 1)); M.tubeTv(a, 0.08, 0.4, 0.1, 0.74, a.tex('screen', 0x9ad0f0, 0, 1)); for (const s of [-1, 1]) a.tube(c, 0.96, 0.3, c + s * 0.2, 1.3, 0.24, 0.006, chrome, 0.004, 4); break;
     case 'camera': { const k = 0.15, s = a.flat(0xd8d8dc); a.lathe(k, k, [[0.14, 0], [0.13, 0.025], [0.025, 0.04]], dark, 10); a.tube(k, 0.03, k, k, h - 0.24, k, 0.022, steel, 0.018, 7); a.lathe(k, k, [[0.045, h - 0.25], [0.05, h - 0.2], [0, h - 0.19]], dark, 8); a.block(k - 0.06, h - 0.19, 0, k + 0.06, h - 0.06, 0.3, s, undefined, 0.02); a.box(k - 0.07, h - 0.06, 0, k + 0.07, h - 0.045, 0.34, s); M.disc(a, k, h - 0.125, 0.302, 0.05, 0.036, 0.315, dark, 10); M.disc(a, k, h - 0.125, 0.306, 0.036, 0, 0.314, a.flat(0x284060), 10); a.face(k + 0.03, h - 0.085, k + 0.045, h - 0.07, 0.306, a.flat(0xff3030, 1)); break; }
-    case 'cardtable': case 'slots': case 'blackjack': case 'roulette': case 'bookdesk': gaming(a, kind); break;
+    case 'cardtable': case 'slots': case 'blackjack': case 'roulette': case 'dicetable': case 'bookdesk': gaming(a, kind); break;
+    case 'housebar': houseBar(a); break;
     case 'clubbar': case 'booth': case 'dancefloor': case 'jukebox': case 'decks': case 'stage': club(a, kind, done); break;
     case 'armchair': case 'hatstand': case 'chess': case 'goldphone': case 'photos': case 'framedbat': case 'guncase': case 'rug': case 'modelship': case 'engine': case 'strongdoor': case 'neonsign': case 'bigwheel': case 'citykey': case 'bust': case 'fishtank': case 'grandclock': case 'statue': trophies(a, kind); break;
   }

@@ -2,12 +2,23 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.31.0
+## 0.33.0
 
 - A police sergeant who trusts you can lose the case on a captain who is in jail. It takes cash and a favor. The captain walks out at once with a clean record, which also makes their next arrest shorter and cheaper.
 - It has to be the sergeant of the precinct that has them. The captain's card says which one that is, and marks the sergeant on your map if you know them.
 - Bail for a captain costs three times what it did, because the police know who they have. Bail for everybody else is the same.
 - Test tour: new check "A captain in jail".
+
+## 0.32.0
+
+- Gambling houses come in three sizes: a den, a card club and a casino. Build one up from the house page. A card club needs three tables and a manager, a casino five tables, a seasoned manager and a house bar. Bigger houses draw more players who bet more, keep more regulars, pay staff every night and are noticed by the police sooner.
+- New: the house bar ($650), with a bartender. Players stay and bet more, and more of them have too much.
+- Test tour: new check "A bigger gambling house and its bar".
+
+## 0.31.0
+
+- New table for gambling houses: the dice table ($750), with room for six and a dealer of its own. Everybody at it rides the same rolls, so it wins and loses in bigger steps than the others. A cheat there slips in loaded dice and the whole table gets lucky until a camera or guard catches them.
+- Test tour: new check "The dice table".
 
 ## 0.30.0
 

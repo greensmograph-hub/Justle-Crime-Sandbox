@@ -1,9 +1,9 @@
 import { dist2 } from '../core/rng';
 import { FURN, GAMBLING, GAMES, type GameKind } from '../sim/data';
-import { denAt, denLots, inRoom, running, whyShut } from '../sim/gambling';
+import { denAt, denLots, inRoom, running, tablesIn, whyShut } from '../sim/gambling';
 import { trouble } from '../sim/crooks';
 import { floorFree, mainRoom } from '../world/interior';
-import { PLACES } from '../render/gaming';
+import { BARTENDER, PLACES } from '../render/gaming';
 import { CURB, SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
 import { placeLevel, placeY } from '../world/interior';
 import type { CarKind } from './carPhysics';
@@ -39,6 +39,7 @@ function seatPeople(g: Game, h: House, passed: number) {
     loaded.add(lot); if (whyShut(sim, lot)) continue;
     const { nest, fresh } = on, regulars = inRoom(sim, lot).map(r => r.who), tables = running(sim, lot); let { room } = on, left = denAt(sim, lot).crowd;
     for (const f of tables) { const { dealer } = PLACES[f.kind as GameKind]; if (dealer && room > 0) { wanted.set(`${f.id}:d`, { f, s: dealer, who: -1, role: 'dealer', nest, fresh }); room--; } }
+    const bar = sim.state.furn.find(f => f.lot === lot && f.kind === 'housebar'); if (bar && room > 0) { wanted.set(`${bar.id}:d`, { f: bar, s: BARTENDER, who: -1, role: 'dealer', nest, fresh }); room--; }
     const guards = lotOf(lot) ? sim.guards(sim.bizAt(lot)!) : [];
     guardSpots(g, lot, Math.min(guards.length, 2)).forEach((spot, i) => { postGuard(g, h, guards[i].id, lot, nest, spot, fresh); on_.add(guards[i].id); room--; });
     for (const f of tables) PLACES[f.kind as GameKind].players.forEach((s, i) => { if (left < 1 || room < 1) return; left--; room--; wanted.set(`${f.id}:${i}`, { f, s, who: regulars.shift() ?? -1, role: 'gambler', nest, fresh }); });
@@ -104,7 +105,7 @@ export const gamblingPlay: Play = {
     }
   },
   furn(g, f) {
-    const spec = FURN[f.kind]; if (!spec.game) return null;
+    const spec = FURN[f.kind]; if (f.kind === 'housebar') return g.sim.bizAt(f.lot)?.status === 'owned' && tablesIn(g.sim, f.lot).length ? { label: 'Run the house · House bar', act: () => g.hooks.rack(f) } : null; if (!spec.game) return null;
     const { sim } = g, b = sim.bizAt(f.lot); if (b?.status !== 'owned') return null;
     const why = whyShut(sim, f.lot), idle = !running(sim, f.lot).includes(f);
     return { label: `Run the house · ${spec.name}${idle ? ', needs a manager' : why ? `. ${why}` : f.kind === 'bookdesk' ? `. Settles at ${GAMBLING.settles - 12} pm` : `, ${GAMES[f.kind as GameKind].seats} ${GAMES[f.kind as GameKind].seats === 1 ? 'seat' : 'seats'}`}`, act: () => g.hooks.rack(f) };

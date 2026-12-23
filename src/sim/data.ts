@@ -100,7 +100,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | GuardKind | GameKind | ClubKind | TrophyKind;
 /** Equipment that only protects, see risks.ts. */
 export type GuardKind = 'filter' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
 /** Kept for show. Earned, never sold: see story.ts. */
@@ -161,6 +161,8 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   slots: { name: 'Slot machine', cost: 420, w: 0.75, d: 1.25, h: 1.7, note: 'Seats 1. Small bets, slow and steady', game: true },
   blackjack: { name: 'Blackjack table', cost: 900, w: 2.2, d: 1.9, h: 0.95, note: 'Seats 4. Good money with some bad nights. Watch for card counters', game: true },
   roulette: { name: 'Roulette table', cost: 1500, w: 2.5, d: 2.1, h: 0.95, note: 'Seats 5. The best earner, until somebody hits 60 to 1. Keep the bank full', game: true },
+  dicetable: { name: 'Dice table', cost: 750, w: 2.6, d: 2.1, h: 0.95, note: 'Seats 6. They all ride the same rolls, so a hot shooter costs you. Watch for loaded dice', game: true },
+  housebar: { name: 'House bar', cost: 650, w: 2.4, d: 1.4, h: 1.1, note: 'A bartender for your gambling house. Players stay and bet more, and more of them drink too much' },
   bookdesk: { name: 'Betting desk', cost: 650, w: 1.7, d: 1.4, h: 1.15, note: 'Takes bets on the evening game. One result settles them all at 11 pm', game: true },
   clubbar: { name: 'Club bar', cost: 550, w: 2.8, d: 2, h: 1.1, note: 'Turns a room into a club. Room for 6 guests and 40 units of stock', stores: 40, club: { holds: 6 } },
   booth: { name: 'Booth', cost: 220, w: 1.9, d: 1.2, h: 1.15, note: 'Room for 4 club guests', club: { holds: 4 } },
@@ -189,15 +191,30 @@ export const DRONE_COST = 500;
  * Gambling houses. Any place you own becomes one once a table stands in it, and it pays winners from its own bank.
  * `win` is a player's chance on each hourly bet and `pays` what they get on top of their stake. At cards they play each other and the house keeps `cut`.
  */
-export type GameKind = 'cardtable' | 'slots' | 'blackjack' | 'roulette' | 'bookdesk';
+export type GameKind = 'cardtable' | 'slots' | 'blackjack' | 'roulette' | 'dicetable' | 'bookdesk';
 export interface GameSpec { seats: number; bet: [number, number]; win: number; pays: number; cut?: number; /** What running it costs each night. */ upkeep: number }
 export const GAMES: Record<GameKind, GameSpec> = {
   cardtable: { seats: 4, bet: [15, 45], win: 0.5, pays: 1, cut: 0.08, upkeep: 6 },
   slots: { seats: 1, bet: [10, 40], win: 0.04, pays: 18, upkeep: 8 },
   blackjack: { seats: 4, bet: [15, 65], win: 0.42, pays: 1.1, upkeep: 25 },
   roulette: { seats: 5, bet: [10, 45], win: 0.012, pays: 60, upkeep: 40 },
+  dicetable: { seats: 6, bet: [10, 40], win: 0.43, pays: 1, upkeep: 12 },
   bookdesk: { seats: 0, bet: [20, 70], win: 0.42, pays: 1, upkeep: 15 },
 };
+/** Dice: how many rolls an hour's stake is spread over, and what loaded dice add to the shooter's chance. */
+export const DICE = { rolls: 3, loaded: 0.07 };
+/** What a bar with its bartender does for a house: bets and draw go up, wages are due each night it opens, and drink goes to more heads. */
+export const BAR = { bet: 1.15, draw: 1.1, wage: 15, drunk: 2 };
+/**
+ * How big a house is. A step up is bought once and then needs a manager, this many tables and, for a casino, a bar; short of
+ * those it runs as the step below. The staff are paid each night, and a bigger room is louder to the police.
+ */
+export interface HouseLevel { name: string; cost: number; wage: number; draw: number; bet: number; regulars: number; heat: number; tables: number; skill: number; bar?: boolean }
+export const HOUSE_LEVELS: HouseLevel[] = [
+  { name: 'Gambling den', cost: 0, wage: 0, draw: 1, bet: 1, regulars: 10, heat: 1, tables: 1, skill: 0 },
+  { name: 'Card club', cost: 1500, wage: 30, draw: 1.2, bet: 1.25, regulars: 12, heat: 1.15, tables: 3, skill: 1 },
+  { name: 'Casino', cost: 4000, wage: 80, draw: 1.45, bet: 1.6, regulars: 15, heat: 1.3, tables: 5, skill: 2, bar: true },
+];
 export const GAME_KEYS = Object.keys(GAMES) as GameKind[];
 export type Trait = 'careless' | 'confident' | 'cautious' | 'sharp' | 'rough';
 /** bet: how high they go. win: how their luck bends at cards and blackjack. borrow: whether they will play on your money. */

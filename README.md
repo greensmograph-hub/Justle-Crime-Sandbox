@@ -227,6 +227,8 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 
 - **A house** is any place of the player's with a table in it. Tables are furniture (`game: true` in `FURN`). Two run on their own; more need a crew member as manager.
 - **The bank** is cash kept in the house. Winners are paid from it, a dry bank shuts the house for the night, and police and raiders take it. Amounts are whole dollars.
+- **The dice table** resolves as one shooter for the whole table (`dice` in `gambling.ts`, `DICE` in `data.ts`): an hour's stake is spread over three rolls that everybody shares, and a cheat seated there loads the dice for all of them.
+- **House levels** (`HOUSE_LEVELS`, `levelOf`, `raiseHouse`): den, card club, casino. A house runs at the level it has bought only while it keeps the manager, tables and bar that level needs. The house bar (`BAR`, `housebar` furniture) works at any level.
 - **Walk-ins** depend on the homes nearby, wealth, heat, comfort and the house's name. **Regulars** are real people from the city, who can borrow. Debts are called in through `ASKS`: cash, goods, introductions, a car, protection, joining the crew, or their business.
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
