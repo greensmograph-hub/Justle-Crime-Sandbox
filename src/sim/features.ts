@@ -39,6 +39,7 @@ import { lease } from './lease';
 import { talent } from './talent';
 import { tally } from './tally';
 import { growth } from './growth';
+import { pests } from './pests';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -108,6 +109,7 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent,
+  pests,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

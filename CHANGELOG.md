@@ -4,6 +4,11 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Rats and roaches indoors, far more often in poor districts than in well-off ones.
+- Pest spray, sold at corner stores and garden supplies. Look at a rat or roach and press E to clear the whole place for some days.
+- Pest control for pay: calls come in under Empire on the phone, and shopkeepers pay if you spray their place while it is open.
+- Crew can be sent to spray, or kept on pest control from their card.
+- Test tour: "Rats, roaches and pest control".
 - Two sewing machines (order them from the phone, under Machines). The denim sewing machine makes knockoff denim from denim cloth and heavy thread, and the bag sewing machine makes knockoff bags from faux leather and bag hardware. The streetwear shop sells the supplies.
 - Sewn goods can come out with crooked seams. A stitching lamp, a new piece under Protect, makes that rare.
 - The knockoff clothes from the DTG printer are now called bootleg t-shirts. The ones you already have are kept.
