@@ -6,6 +6,7 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 - Your workers carry what they move. Operators take crates between their machines and the racks, runners leave with one, and drivers carry them between the van and each stop.
 - Test tour: new check "Workers carrying crates".
+- Test tour: "A bigger gambling house and its bar" is now set in a warehouse hall you rent, with the tables spread out and room to walk between them.
 
 ## 0.48.0
 
