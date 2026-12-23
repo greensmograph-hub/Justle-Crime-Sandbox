@@ -25,13 +25,38 @@ const ROOM_FOR = 420, SWING = Math.PI * 0.52;
 /** One kind of door leaf, instanced. */
 class Batch {
   readonly mesh: THREE.InstancedMesh; private slots: boolean[] = [];
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) { this.mesh = new THREE.InstancedMesh(geo, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); }
+  private mats: Float32Array; private cols: Float32Array; private pos: Float32Array; private dirty = true;
+  private cx = Infinity; private cz = Infinity; private fx = 0; private fz = 0; private lastFar = 0; private C = new THREE.Color();
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, max: number) {
+    this.mesh = new THREE.InstancedMesh(geo, mat, max); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color());
+    this.mats = new Float32Array(max * 16); this.cols = new Float32Array(max * 3); this.pos = new Float32Array(max * 2);
+  }
   take(color: number): number {
     let i = this.slots.indexOf(false); if (i < 0) i = this.slots.length; if (i >= this.mesh.instanceMatrix.count) return -1;
-    this.slots[i] = true; this.mesh.count = this.slots.length; this.mesh.setColorAt(i, new THREE.Color(color)); this.mesh.instanceColor!.needsUpdate = true; return i;
+    this.slots[i] = true; this.C.setHex(color);
+    this.cols[i * 3] = this.C.r; this.cols[i * 3 + 1] = this.C.g; this.cols[i * 3 + 2] = this.C.b;
+    this.dirty = true; return i;
   }
-  free(i: number, none: THREE.Matrix4) { this.slots[i] = false; this.put(i, none); while (this.slots.length && !this.slots[this.slots.length - 1]) this.slots.pop(); this.mesh.count = this.slots.length; }
-  put(i: number, m: THREE.Matrix4) { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
+  free(i: number, none: THREE.Matrix4) { this.slots[i] = false; this.put(i, none); while (this.slots.length && !this.slots[this.slots.length - 1]) this.slots.pop(); this.dirty = true; }
+  put(i: number, m: THREE.Matrix4) {
+    this.mats.set(m.elements, i * 16); this.pos[i * 2] = m.elements[12]; this.pos[i * 2 + 1] = m.elements[14];
+    this.dirty = true;
+  }
+  /** Compacts only doors within fog distance and ahead of the camera into the GPU buffers. */
+  cull(ex: number, ez: number, fx: number, fz: number, far: number, behind: number) {
+    if (!this.dirty && (ex - this.cx) ** 2 + (ez - this.cz) ** 2 < 36 && fx * this.fx + fz * this.fz > 0.985 && Math.abs(far - this.lastFar) < 5) return;
+    this.cx = ex; this.cz = ez; this.fx = fx; this.fz = fz; this.lastFar = far; this.dirty = false;
+    const dstM = this.mesh.instanceMatrix.array as Float32Array, dstC = this.mesh.instanceColor!.array as Float32Array, r2 = (far + 14) ** 2; let n = 0;
+    for (let i = 0, len = this.slots.length; i < len; i++) {
+      if (!this.slots[i]) continue;
+      const dx = this.pos[i * 2] - ex, dz = this.pos[i * 2 + 1] - ez;
+      if (dx * dx + dz * dz >= r2 || dx * fx + dz * fz <= -behind) continue;
+      dstM.set(this.mats.subarray(i * 16, i * 16 + 16), n * 16);
+      dstC[n * 3] = this.cols[i * 3]; dstC[n * 3 + 1] = this.cols[i * 3 + 1]; dstC[n * 3 + 2] = this.cols[i * 3 + 2]; n++;
+    }
+    this.mesh.count = n; this.mesh.visible = n > 0;
+    if (n > 0) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
+  }
 }
 const flat = (color: number): Paint => ({ tex: 'white', color, glow: 0.4 });
 /** Both leaves are a metre wide, hung at the origin, and stretched to fit. The handle is at the far end. */
@@ -58,7 +83,7 @@ function barnLeaf() {
 export class Doors {
   readonly group = new THREE.Group(); readonly all = new Map<number, Door>();
   private solid: Batch; private glazed: Batch; private barn: Batch; private moving = new Set<Door>(); private last = { x: 0, z: 0 };
-  private M = new THREE.Matrix4(); private S = new THREE.Matrix4(); private T = new THREE.Matrix4(); private none = new THREE.Matrix4().makeScale(0, 0, 0);
+  private M = new THREE.Matrix4(); private S = new THREE.Matrix4(); private T = new THREE.Matrix4(); private V = new THREE.Vector3(); private none = new THREE.Matrix4().makeScale(0, 0, 0);
   constructor(private city: City, mat: THREE.Material, private walls: Colliders, private glass: Glass) {
     const shops = city.lots.filter(streetShop).length, bays = city.lots.flatMap(baysIn).length;
     this.solid = new Batch(solidLeaf(), mat, city.lots.length + shops + ROOM_FOR); this.glazed = new Batch(glazedLeaf(), mat, shops * 2); this.barn = new Batch(barnLeaf(), mat, bays * 2 + 1);
@@ -118,6 +143,14 @@ export class Doors {
   private busy(d: Door, folk: Walker[], r: number) { const b = d.box; return folk.some(w => Math.abs(w.y - d.y) < 1.2 && w.x > b.x0 - r && w.x < b.x1 + r && w.z > b.z0 - r && w.z < b.z1 + r); }
   /** The way somebody is heading, from where they were last frame. */
   heading(p: { x: number; z: number }) { const x = p.x - this.last.x, z = p.z - this.last.z, l = Math.hypot(x, z); this.last = { x: p.x, z: p.z }; return l > 0.004 && l < 2 ? { dx: x / l, dz: z / l } : { dx: 0, dz: 0 }; }
+  /** Hides doors and window panes past the fog or behind the camera. */
+  cull(camera: THREE.Camera, far: number) {
+    const eye = camera.position, look = camera.getWorldDirection(this.V), l = Math.hypot(look.x, look.z) || 1, fx = look.x / l, fz = look.z / l;
+    // Looking down from high up shows the ground some way behind too.
+    const behind = 12 + Math.max(0, eye.y);
+    this.solid.cull(eye.x, eye.z, fx, fz, far, behind); this.glazed.cull(eye.x, eye.z, fx, fz, far, behind); this.barn.cull(eye.x, eye.z, fx, fz, far, behind);
+    this.glass.cull(eye.x, eye.z, fx, fz, far, behind);
+  }
   private pose(d: Door) {
     const f = lotFrame(this.city.lots[d.lot]), { o } = d, along = o.along === 'u', w = o.w / d.leaves.length, k = d.t * d.t * (3 - 2 * d.t) * SWING * d.dir;
     for (const leaf of d.leaves) {

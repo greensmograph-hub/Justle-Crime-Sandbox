@@ -2,6 +2,10 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.37.1
+
+- The game does less drawing work each frame: doors and windows that are far off or behind you are skipped, and closed shops' lights cost less.
+
 ## 0.37.0
 
 - Your crew work shifts now. Each worker's card has Days (8 AM to 8 PM), Nights (8 PM to 8 AM) and Around the clock. Half a day costs about 60% of the pay and takes up half a place on your payroll, so two people can split a day at one place.
