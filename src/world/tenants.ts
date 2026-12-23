@@ -12,11 +12,23 @@ const SURNAMES = ['Okafor', 'Delgado', 'Petrov', 'Moretti', 'Nguyen', 'Brooks', 
 /** How many offices are let. The rest stand empty, and can be bought. */
 const LET = 0.75;
 
+const BIG = ['Holdings', 'Industries', 'Group', 'Financial', 'Systems', 'Media', 'Logistics', 'Pharmaceuticals'];
+export interface Corporation { name: string; /** The first and last level it fills. Level 1 is the second floor. */ from: number; to: number }
+/** The firm that fills several floors of an office building, if one does. It takes every suite on them, from the second floor up. */
+export function corporationOf(city: City, l: Lot): Corporation | null {
+  if (l.floors < 4 || l.mark || l.civic || l.slant || isWhole(l) || own(l, 7) >= 0.6 || planOf(city, l.id).use !== 'offices') return null;
+  const pick = (list: string[], n: number) => list[Math.floor(own(l, n) * list.length)];
+  return { name: `${pick(SURNAMES, 8)} ${pick(BIG, 9)}`, from: 1, to: Math.min(l.floors - 1, 2 + Math.floor(own(l, 10) * 6)) };
+}
+
 /** Who rents this office, or null if it is empty or is not an office. */
 export function tenantOf(city: City, place: number): Tenant | null {
   if (place < 1000) return null;
   const l = city.lots[lotOf(place)], u = unitOf(city, place);
-  if (u?.kind !== 'office' || l.mark || l.civic || isWhole(l) || own(l, place) >= LET) return null;
+  if (u?.kind !== 'office' || l.mark || l.civic || isWhole(l)) return null;
+  const firm = corporationOf(city, l);
+  if (firm && u.level >= firm.from && u.level <= firm.to) return { place, suite: u.name, name: firm.name };
+  if (own(l, place) >= LET) return null;
   const pick = (list: string[], n: number) => list[Math.floor(own(l, place + n) * list.length)];
   return { place, suite: u.name, name: `${pick(SURNAMES, 1)} ${pick(TRADES, 2)}` };
 }
@@ -24,7 +36,9 @@ export function tenantOf(city: City, place: number): Tenant | null {
 export const officeTenants = (city: City, l: Lot): Tenant[] => [...planOf(city, l.id).units.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)).flatMap(u => tenantOf(city, u.place) ?? []);
 /** What the board by the door lists: the offices, and a business up a floor beside them. Empty where one sign will do. */
 export function directory(city: City, l: Lot): { suite: string; name: string }[] {
-  const offices = officeTenants(city, l); if (!offices.length) return [];
+  const firm = corporationOf(city, l), all = officeTenants(city, l); if (!all.length) return [];
+  // A firm on several floors has one line, by floor.
+  const offices = firm ? [{ suite: `${firm.from + 1}-${firm.to + 1}`, name: firm.name }, ...all.filter(t => t.name !== firm.name)] : all;
   return l.biz && shopLevel(l) ? [{ suite: '2', name: l.name }, ...offices] : offices;
 }
 /** Whether a business has its sign on the front of the building. One upstairs that shares with offices is on the board instead. */

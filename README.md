@@ -96,7 +96,7 @@ M, or the Map tab on the phone, fills the screen with the city. The game is paus
 
 ## Offices and tenants
 
-`src/world/tenants.ts` says which firm rents which office, worked out and never stored. `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
 
 ## Test tour
 
