@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.36.0
+
+- Tracers now start at the tip of the gun in your hands, and at the gun of whoever is shooting at you.
+- Every shot has a flash, a curl of smoke and, from a pistol or submachine gun, a casing.
+- Walls, pavements and shop windows keep bullet holes for a minute, with dust, chips and sparks as they are made. Cars throw sparks, and people bleed.
+
 ## 0.35.0
 
 - Envelopes left lying at your safehouse can now be stolen. A break-in takes the ones that have sat there overnight, along with loose cash. A camera or a guard makes it rarer, and money locked in a safe stays.
