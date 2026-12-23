@@ -31,7 +31,7 @@ import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CASH, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, ONLINE,
+  BIZ, BRIBE, CAR_TRUST, CASH, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier,
 } from './data';
 
@@ -855,6 +855,8 @@ export class Sim {
   }
   /** A lift in this shop with room for another car, if it is yours. */
   freeLift(b: Biz) { return b.faction === 0 && ['garage', 'chop'].includes(this.kind(b)) ? this.furnIn(b.lot).find(f => f.kind === 'lift' && (f.load.ride ?? 0) < 3) : undefined; }
+  /** A hot car is a bigger thing to ask than a bag of goods. */
+  takesCars(b: Biz) { return this.canDeal(b) && (b.faction === 0 || this.state.people[b.owner].rel >= CAR_TRUST); }
   /** Each garage only has room for one car a day. Your own lifts strip cars for parts instead. */
   chopCar(b: Biz, car: CarSale = {}): Result {
     if (car.wanted) return no('Not with the police after you. Lose them first.');
@@ -867,6 +869,7 @@ export class Sim {
     }
     if (b.chopDay === this.state.day) return no('The bay is full. Try again tomorrow.');
     if (!this.canDeal(b)) return no(isStraight(this, b) ? "They only fix cars with papers." : "They don't know you well enough for that.");
+    if (!this.takesCars(b)) return no(`${this.state.people[b.owner].first} won't touch a stolen car until they trust you much more.`);
     const pay = Math.round(this.rng.int(...CHOP_PAY) * (this.kind(b) === 'chop' ? CHOP_SHOP_BONUS : 1) * carWorth(car)); b.chopDay = this.state.day;
     this.state.dirty += pay; this.crime(this.district(b.lot), 5); this.bump('cars');
     this.feel(this.state.people[b.owner], 2, 'You brought in a car');

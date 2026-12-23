@@ -10,7 +10,7 @@ export const placeCashNote = (g: Game, lot: number) => (keptAt(g.sim, lot) >= 1 
 
 export function safeRows(g: Game, lot: number, at: At): Row[] {
   const { sim } = g, s = sim.state, held = Object.entries(safeOf(sim, lot).goods) as [Item, number][];
-  return [{ h: 'Cash', tone: 'bank', n: money(safeCash(sim, lot)) }, { p: `Room for ${money(safeRoom(sim, lot))} more. You have ${money(s.dirty)} in your pockets.` },
+  return [{ h: 'Cash in the safe', tone: 'bank' }, { total: money(safeCash(sim, lot)), tone: 'cash' }, { p: `Room for ${money(safeRoom(sim, lot))} more. You have ${money(s.dirty)} in your pockets.` },
     { row: [500, 2000, 1e9].map(n => ({ label: n > 1e6 ? 'Lock up all of it' : `Lock up ${money(n)}`, off: s.dirty < 1 || safeRoom(sim, lot) < 1, run: () => lockPocket(sim, lot, n) })) },
     ...(s.hand?.item === 'cash' ? [{ label: `Lock away the ${money(s.hand.n)} you are holding`, main: true, run: () => stashHeld(sim, lot, 'safe') }] : []),
     { label: 'Take cash out', note: `up to ${money(CASH.crate)}, carried as a crate`, off: safeCash(sim, lot) < 1, run: () => takeCash(sim, lot, 'safe') },

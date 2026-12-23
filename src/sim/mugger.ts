@@ -16,15 +16,23 @@ export function muggerOdds(sim: Sim, corner: number): number {
   if (look < MUGGER.style || sim.control(corner) === 0 || (last !== undefined && sim.now() < last + MUGGER.rest)) return 0;
   return (MUGGER.base + (look - MUGGER.style) * MUGGER.per) / (1 + sim.corners(0) * MUGGER.corner);
 }
-/** They take the chain and the watch off the player, and half the cash. Returns what to tell the player. */
-export function robbed(sim: Sim): string {
+export interface Loot { cash: number; items: Item[] }
+/** They take the chain and the watch off the player, and half the cash. Returns what to tell the player, and fills in `loot`. */
+export function robbed(sim: Sim, loot: Loot = { cash: 0, items: [] }): string {
   const s = sim.state, f = me(sim), took: string[] = [];
-  for (const slot of ['chain', 'watch'] as const) { const id = f.worn[slot]; if (id) { took.push(`your ${piece(id).name.toLowerCase()}`); delete f.worn[slot]; } }
+  for (const slot of ['chain', 'watch'] as const) { const id = f.worn[slot]; if (id) { took.push(`your ${piece(id).name.toLowerCase()}`); loot.items.push(piece(id).item!); delete f.worn[slot]; } }
   // With nothing on, they go through the pockets for the best piece.
   if (!took.length) {
     const best = (Object.keys(s.bag) as Item[]).filter(k => k.startsWith('j_') && s.bag[k] > 0).sort((a, b) => ITEMS[b].price - ITEMS[a].price)[0];
-    if (best) { s.bag[best]--; took.push(`your ${ITEMS[best].name.toLowerCase()}`); }
+    if (best) { s.bag[best]--; loot.items.push(best); took.push(`your ${ITEMS[best].name.toLowerCase()}`); }
   }
-  const cash = Math.round(s.dirty * MUGGER.cut); s.dirty -= cash; if (cash) took.push(`$${cash.toLocaleString('en-US')}`);
+  const cash = Math.round(s.dirty * MUGGER.cut); s.dirty -= cash; loot.cash += cash; if (cash) took.push(`$${cash.toLocaleString('en-US')}`);
   return took.length ? `They took ${took.join(', ')}.` : 'You had nothing worth taking.';
+}
+/** Gets it all back off them. Jewelry goes in the pockets. */
+export function recover(sim: Sim, loot: Loot): string {
+  for (const id of loot.items) sim.state.bag[id]++;
+  sim.state.dirty += loot.cash;
+  const back = [...loot.items.map(id => `your ${ITEMS[id].name.toLowerCase()}`), ...(loot.cash ? [`$${loot.cash.toLocaleString('en-US')}`] : [])];
+  return back.length ? `The mugger is down. You got back ${back.join(', ')}.` : 'The mugger is down. They had nothing of yours.';
 }

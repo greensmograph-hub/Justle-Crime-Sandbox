@@ -89,7 +89,7 @@ const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[
 /** Gambling houses on the phone, and debts in conversation. */
 export const gamblingScreen: Screen = {
   tab: {
-    name: 'Tables', tone: 'bank', show: g => denLots(g.sim).length > 0 || g.sim.state.x.gambling.regulars.length > 0 || g.sim.state.x.gambling.cars.length > 0,
+    name: 'Tables', tone: 'bank',
     rows(g) {
       const { sim } = g, G = sim.state.x.gambling, rows: Row[] = [{ h: 'Gambling houses', tone: 'bank', n: denLots(sim).length }], owing = G.regulars.filter(r => r.debt >= 1 || r.promise).sort((a, b) => b.debt - a.debt);
       for (const lot of denLots(sim)) { const d = denAt(sim, lot); rows.push({ label: sim.lotName(lot), note: `${whyShut(sim, lot) ?? `open, ${d.crowd} playing`} · ${money(d.bank)} in the bank · last night ${net(total(d.last))}`, run: () => mark(g, lot) }); }

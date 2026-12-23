@@ -109,7 +109,7 @@ A feature is three small files that share a name: rules in `src/sim`, the street
 - **Numbers that several features change** go through `sim.bend(what, person?, lot?)`, the product of every feature's `bend` hook. Traits, laws, captains and upgrades scale wages, prices, heat, fights and so on this way, without editing `sim.ts` or knowing about each other. The list is `Bend` in `src/sim/features.ts`; add to it when a new number is shared.
 - **Agreeing to things:** `sim.trustFor(ask, person)` is the trust somebody wants, moved by `wants` hooks. A `refuses` hook is a flat no. Never compare `rel` with a `TRUST_TO_` constant.
 - **Other shared hooks:** `ready` runs once a game is made or loaded and may add people. `turf` adds respect to corners. `shift` takes over a crew member's hour, for somebody in hospital, in jail or driving. `crewRoom` adds places on the payroll.
-- **Phone:** put rows on an existing page with `page` before adding a tab. Crew cards have `crew`, and `about` adds to what is known about anybody.
+- **Phone:** put rows on an existing page with `page` before adding a tab. A new tab gets an entry in `UNLOCKS` (`src/sim/unlocks.ts`) saying when it opens. Crew cards have `crew`, and `about` adds to what is known about anybody.
 - **Imports:** a file in `src/sim` may import running code from `data.ts` and from other features, but only types from `sim.ts` and `features.ts`. Those two load the features, so anything else goes round in a circle.
 
 `test/features.test.ts` checks that old saves load, and `test/persona.test.ts` checks the shared hooks.
@@ -221,7 +221,7 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 
 ## Lookouts and raids
 
-- `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with.
+- `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with. Time spent hanging about also builds hidden heat that cools slowly: it brings the warning and shove sooner, and at `boil` they attack.
 - `src/game/raid.ts` runs a raid: the car, getting out and back in, and driving off (`RAID`). `traffic.send(car, points)` drives any car along a line of points, and `drivingLine` makes one along the streets. `test/raids.test.ts` checks both.
 
 ## Trust, favors and bigger jobs

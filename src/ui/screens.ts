@@ -4,7 +4,7 @@ import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
@@ -21,6 +21,7 @@ import { bookPace } from '../sim/upgrades';
 import { openBench } from './upgrades';
 import { standing, title, troubleRows } from './crew';
 import { SCREENS, type Page } from './features';
+import { UNLOCKS, isOpen, unlock } from '../sim/unlocks';
 import { safeRows, rackCashRows, bagCashRows } from './cash';
 import { envelopeNote, placesChart } from './places';
 import { keptAt, washable } from '../sim/cash';
@@ -111,7 +112,7 @@ export class Screens {
       const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
       const mid = ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (k === 'chop' ? CHOP_SHOP_BONUS : 1), burning = !!c?.harm.fire;
       if (!mine && isStraight(sim, b)) rows.push({ p: 'They only fix cars with papers.' });
-      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !sim.canDeal(b), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
+      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : !lift && !sim.takesCars(b) ? `A stolen car takes ${CAR_TRUST} trust here` : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !(lift || sim.takesCars(b)), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
     }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business', tone: 'bank' });
@@ -131,7 +132,7 @@ export class Screens {
   private manage(b: Biz): Row[] {
     const { sim } = this.g, rows: Row[] = [];
     if (b.status === 'front') return [{ p: 'Your front. It holds this corner, pays you, and keeps the envelopes from shops nearby. Buy it outright to launder cash and furnish the room.' }, { label: 'Buy the business', note: `${sim.trustFor('sellup', sim.state.people[b.owner])} trust, ${money(sim.buyValue(b))} in the bank`, run: () => sim.buyOut(b) }];
-    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder * bookPace(sim, b.lot))} a day less 10%.` });
+    rows.push({ p: `Laundering ${money(b.wash)}. Room for ${money(sim.washRoom(b))} more, cleared at ${money(BIZ[sim.kind(b)].launder * bookPace(sim, b.lot))} a day less ${Math.round(LAUNDER_CUT * 100)}%.` });
     const have = washable(sim, b); rows.push({ p: keptAt(sim, b.lot) >= 1 ? `${money(keptAt(sim, b.lot))} in cash is kept here. It goes through first, then what you carry.` : 'Cash has to be here to be laundered: in your pockets, or carried in as a crate.' });
     rows.push({ row: [200, 1000, 1e9].map(n => ({ label: n > 1e6 ? 'Launder all it can' : `Launder ${money(n)}`, main: n > 1e6, off: have < 1 || sim.washRoom(b) < 1, run: () => sim.launder(b, n) })) });
     return rows;
@@ -213,8 +214,13 @@ export class Screens {
       const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
       const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
       for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
+      // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
+      unlock(sim);
+      const closed = Object.keys(pages).filter(n => !isOpen(sim, n));
+      for (const n of closed) delete pages[n];
       if (!pages[this.tab]) this.tab = 'Map';
-      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
+      const locked = closed.length ? [{ name: `+${closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
+      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
     });
   }
   private bigMap: BigMap | null = null;
@@ -304,6 +310,7 @@ export class Screens {
         { tip: 'Every place supplies only so much power. The Order page shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
       Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
         { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
+      Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };
     return [{ seg: Object.keys(sections).map(n => ({ label: n, on: n === this.topic, run: () => { this.topic = n; } })) }, ...sections[this.topic]()];
   }

@@ -12,13 +12,13 @@ export interface Chip { text: string; tone?: Tone }
 export interface Meter { label: string; n: number; of: number; value: string; tone?: Tone }
 /** A button small enough to sit in a grid: a name, a few facts, and the rest shown when it is pointed at. */
 export interface Tile extends Action { chips?: Chip[]; detail?: string }
-export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | /** An explanation, kept behind the ? of its section. */ { tip: string | HTMLElement } | { chips: Chip[] } | { meters: Meter[] } | { tiles: Tile[] } | /** Picks what the rest of the page shows. */ { seg: Action[] } | /** Two columns of short words. */ { pairs: [string, string][]; keys?: boolean } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
+export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | /** A sum in large figures. */ { total: string; tone?: Tone } | /** An explanation, kept behind the ? of its section. */ { tip: string | HTMLElement } | { chips: Chip[] } | { meters: Meter[] } | { tiles: Tile[] } | /** Picks what the rest of the page shows. */ { seg: Action[] } | /** Two columns of short words. */ { pairs: [string, string][]; keys?: boolean } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
 export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen. */ skin?: 'pc' | 'chart'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void } }
 
 const h = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.append(rich(text)); return e; };
 /** A banner is a chart across the whole width, above the columns. */
 /** Roughly how tall a row draws, for sharing sections between two columns. */
-const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r ? 34 : 'meters' in r ? 27 * r.meters.length : 'tiles' in r ? 60 * Math.ceil(r.tiles.length / 2) : 'seg' in r ? 44 : 'pairs' in r ? 26 * r.pairs.length : 'p' in r ? 12 + 22 * Math.ceil(r.p.length / 52) : 'mem' in r ? 24 : 'banner' in r ? 0 : 'el' in r ? (r.el instanceof HTMLCanvasElement ? (430 * r.el.height) / r.el.width : 15 * r.el.children.length + 12) : 'slots' in r ? 40 + 68 * Math.ceil(Math.max(r.slots.length, r.room ?? 0) / 6) : 'row' in r ? 54 : r.note ? 58 : 44);
+const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r ? 34 : 'meters' in r ? 27 * r.meters.length : 'tiles' in r ? 60 * Math.ceil(r.tiles.length / 2) : 'seg' in r ? 44 : 'pairs' in r ? 26 * r.pairs.length : 'p' in r ? 12 + 22 * Math.ceil(r.p.length / 52) : 'mem' in r ? 24 : 'total' in r ? 68 : 'banner' in r ? 0 : 'el' in r ? (r.el instanceof HTMLCanvasElement ? (430 * r.el.height) / r.el.width : 15 * r.el.children.length + 12) : 'slots' in r ? 40 + 68 * Math.ceil(Math.max(r.slots.length, r.room ?? 0) / 6) : 'row' in r ? 54 : r.note ? 58 : 44);
 
 /** One reusable screen for every conversation and phone page. It redraws after each action. */
 export class Panel {
@@ -92,7 +92,7 @@ export class Panel {
       const box = h('section'); col.append(box);
       for (const r of rows) {
         if ('h' in r) { if (r.h) { const t = h('h3', r.tone, r.h); if (r.n !== undefined) t.append(h('span', '', String(r.n))); box.append(t); } }
-        else if ('p' in r) box.append(h('p', '', r.p)); else if ('tip' in r) continue;
+        else if ('total' in r) box.append(h('p', `total ${r.tone ?? ''}`, r.total)); else if ('p' in r) box.append(h('p', '', r.p)); else if ('tip' in r) continue;
         else if ('chips' in r) box.append(this.chips(r.chips)); else if ('meters' in r) box.append(...r.meters.map(m => this.meter(m)));
         else if ('tiles' in r) { const d = h('div', 'tiles'); d.append(...r.tiles.map(t => this.tile(t))); box.append(d); }
         else if ('seg' in r) { const d = h('div', 'seg'); d.append(...r.seg.map(a => { const b = h('button', a.tone ?? '', a.label); b.setAttribute('aria-pressed', String(!!a.on)); b.onclick = () => this.act(a.run); return b; })); box.append(d); }

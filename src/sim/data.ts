@@ -272,7 +272,7 @@ export const DAY_SECONDS = 480;
 export const DEPOSIT_CAP = 1000;
 /** When the bank opens and closes. */
 export const BANK_HOURS = [7, 20];
-export const LAUNDER_CUT = 0.1;
+export const LAUNDER_CUT = 0.13;
 export const TRUST_TO_DEAL = 8;
 export const TRUST_TO_FRONT = 15;
 export const TRUST_TO_SELL_UP = 22;
@@ -293,6 +293,8 @@ export const WAGE = 60;
 export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */
 export const CHOP_PAY: [number, number] = [230, 390];
+/** How far a garage has to trust the player before it takes a stolen car off them. */
+export const CAR_TRUST = 22;
 /** How much of the price a totaled car loses, and what is left of it when people saw it being taken. */
 export const CAR_DAMAGE_CUT = 0.7, SEEN_CUT = 0.6;
 export interface CarSale { damage?: number; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }

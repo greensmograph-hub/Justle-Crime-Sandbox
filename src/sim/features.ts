@@ -39,6 +39,7 @@ import { posts } from './posts';
 import { hardware } from './hardware';
 import { hacking } from './hacking';
 import { risks } from './risks';
+import { unlocks } from './unlocks';
 
 /**
  * A part of the simulation that lives in its own file and keeps its own part of the save, at `state.x.<name>`.
@@ -86,6 +87,8 @@ export const FEATURES = {
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
   layout,
+  // Last, so it sees what everything else has set up.
+  unlocks,
 };
 export type Extras = { [K in keyof typeof FEATURES]: ReturnType<(typeof FEATURES)[K]['fresh']> };
 const all = Object.values(FEATURES) as Feature<object>[], bends = all.filter(f => f.bend);

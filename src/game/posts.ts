@@ -20,6 +20,7 @@ export interface Station extends Spot { yaw: number; furn: Furn | null; /** No s
 interface Hand {
   actor: Actor; post: number; role: Role;
   /** Where they are headed, or working. */ goal: Station | null; /** Seconds left of work there. */ work: number; /** Seconds spent getting there. */ spent: number;
+  /** Out on the pavement, walking away until they are out of sight. */ away?: boolean;
   /** A runner on the way out, or anybody who has no business here any more. */ out: boolean; leaving: boolean; /** Places since the last rack, and which station is next. */ turn: number; rack: boolean; doing: string;
 }
 interface Roster { hands: Map<number, Hand>; /** Runners who are out, and for how much longer. */ away: Map<number, number>; /** Floors that were there last time. */ loaded: Set<string> }
@@ -31,6 +32,8 @@ const WALK = 1.7;
 
 const nestOf = (g: Game, post: number) => `${lotOf(post)}:${placeLevel(g.city, post)}`;
 const floorUp = (g: Game, post: number) => !!g.interiors.active.get(lotOf(post))?.floors.has(placeLevel(g.city, post));
+/** Far enough off that nobody sees them go: well down the street, or some way off and behind the player or a wall. */
+const unseen = (g: Game, q: Spot) => { const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); return d > 40 || (d > 18 && !inView(g, q)); };
 const inView = (g: Game, q: Spot) => { const p = g.player, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); return d < 25 && Math.abs(q.y - p.y) < 2 && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / (d || 1) > 0.3 && g.walls.clear(p.x, p.z, q.x, q.z, q.y); };
 
 /** Where somebody comes from and goes to: the pavement outside the door, or the stair landing on other floors. */
@@ -110,6 +113,8 @@ function arrive(g: Game, r: Roster, p: Person, settled: boolean) {
     a = seen; a.floor = seen.floor ?? (placeLevel(g.city, post) ? door.y : null);
   } else {
     a = g.crowd.make('resident', door.x, door.z, p, lot); a.y = door.y; a.floor = placeLevel(g.city, post) ? door.y : null;
+    // A runner coming back while the player is about walks in from the corner.
+    if (!settled && p.crew === 'runner' && !placeLevel(g.city, post) && dist2(door.x, door.z, g.player.x, g.player.z) < 40 * 40) { const q = g.crowd.farCorner(lot); a.x = q.x; a.z = q.z; }
   }
   const h: Hand = { actor: a, post, role: p.crew!, goal: null, work: 0, spent: 0, out: false, leaving: false, turn: p.id, rack: false, doing: '' };
   Object.assign(a, { kind: 'resident', nest, lot, place: post, role: 'crew', mode: 'stand', visit: null, rest: a.yaw, via: null });
@@ -123,6 +128,8 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   if (!g.crowd.list.includes(a)) { r.hands.delete(id); return; }
   // Locked up, hurt or off on a job, they are not here at all.
   if (away(sim, p) && a.mode !== 'down') return gone(g, r, id);
+  // Seen off down the street.
+  if (h.away && a.mode === 'walk') { if (unseen(g, a)) { r.away.set(id, 12 + (id % 9) * 2); gone(g, r, id); } return; }
   // Hurt or frightened, they are on their own.
   if (a.mode !== 'stand') { a.errand = a.working = false; r.hands.delete(id); r.away.set(id, 30); return; }
   a.working = false;
@@ -134,7 +141,7 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
     if (near) { Object.assign(h, { post: p.post, role: p.crew!, leaving: false, goal: null, rack: false }); Object.assign(a, { nest: nestOf(g, p.post), lot: lotOf(p.post), place: p.post }); next(g, p, h); }
     else if (!h.leaving) { h.leaving = true; h.spent = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = 'Heading off'; }
   }
-  if (h.leaving && !inView(g, a)) return gone(g, r, id);
+  if (h.leaving && !h.away && !inView(g, a)) return gone(g, r, id);
   if (a.greet > 0) { a.errand = false; return; }
   // Furniture that was boxed up or moved is no longer somewhere to stand.
   const f = h.goal?.furn; if (f && !sim.state.furn.includes(f)) { next(g, p, h); return; }
@@ -152,12 +159,12 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
     h.spent = 0; return;
   }
   if (!there) return;
-  if (h.leaving) return gone(g, r, id);
-  if (h.out) {
-    // Out of the door, then along the pavement and away for a while.
-    const l = g.city.lots[lotOf(h.post)], fr = lotFrame(l), n = placeLevel(g.city, h.post), along = { x: h.goal.x + fr.rx * 11, y: CURB, z: h.goal.z + fr.rz * 11 };
-    if (!n && dist2(h.goal.x, h.goal.z, along.x, along.z) > 1 && h.doing !== 'Out selling') { h.goal = { ...along, yaw: 0, furn: null }; h.doing = 'Out selling'; h.spent = 0; return; }
-    r.away.set(id, 12 + (id % 9) * 2); return gone(g, r, id);
+  if (h.leaving || h.out) {
+    // Out of the street door, then along the pavement until nobody can see them go.
+    const lot = lotOf(h.post), l = g.city.lots[lot];
+    if (placeLevel(g.city, h.post) && Math.abs(h.goal.y - CURB) > 0.5) { const [x, z] = lotFrame(l).at(entryU(l), -SIDEWALK / 2); h.goal = { x, y: CURB, z, yaw: 0, furn: null }; h.spent = 0; return; }
+    if (unseen(g, a)) { if (h.out) r.away.set(id, 12 + (id % 9) * 2); return gone(g, r, id); }
+    h.away = true; h.doing = h.out ? 'Out selling' : h.doing; g.crowd.walkOff(a, lot); return;
   }
   a.floor = h.goal.furn ? h.goal.y : a.floor; h.work = p.crew === 'runner' ? 2.5 : h.rack ? 2 : 4 + (id % 4);
 }

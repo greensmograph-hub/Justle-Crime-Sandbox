@@ -2,10 +2,25 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.18.0
+## 0.19.0
 
 - Territory on the map now follows the blocks. Held ground is lightly tinted and edged, its buildings are coloured more strongly, and streets, water and shop pictures stay clear. Rival ground keeps a faint pattern of its own. The small map matches.
 - Pointing at a business now shows a card: its picture, coloured tags for who runs it, whether it is open, trading, protection, envelopes, raids and jobs, then hours, owner, trust and turf. The district's figures sit under their own heading.
+
+## 0.18.0
+
+- Phone (Tab) pages now open as you earn them. A new game starts with Map, Bag, Empire, Order, Help and You. People, News, Online, Heist, Rivals, Smuggling, City, Tables and Feds appear when you have what they need, with a message saying so. The "locked" button at the end of the row, or Help then Unlocks, says how to open each one. Saved games start with the pages they have already earned, and a page that has opened stays open.
+- Test tour: new check "Phone pages you earn". Other checks open every page.
+
+## 0.17.0
+
+- Lookouts lose patience. The more you hang about a guarded shop, the sooner they come over and shove you, and if you keep at it they attack. Walking off for a few minutes lets them cool down.
+- A mugger you chase down and beat drops everything they took.
+- A guard at your gambling house comes in through the door when the night starts and walks out to the pavement when it ends.
+- Your runners walk off down the street and walk back, instead of vanishing by the door.
+- A garage or chop shop takes a stolen car only from somebody it trusts a lot (22).
+- Cash on a rack shows as bundles on the shelves, and a safe shows its total in large figures.
+- Laundering through your own businesses now loses 13% instead of 10%.
 
 ## 0.16.0
 

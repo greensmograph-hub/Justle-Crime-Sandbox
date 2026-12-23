@@ -104,6 +104,16 @@ export class Crowd {
     a.corner = (a.corner + (Math.random() < 0.5 ? 1 : 3)) % 4;
     [a.tx, a.tz] = this.cornerPoint(b, a.corner);
   }
+  /** The corner of a building's block, on the side it faces, that is farther from the player. */
+  farCorner(lot: number) {
+    const l = this.g.city.lots[lot], p = this.g.player, b = this.g.city.blocks[l.block];
+    const [far] = SIDES[l.face].map(corner => { const [x, z] = this.cornerPoint(b, corner); return { x, z, corner, d: dist2(x, z, p.x, p.z) }; }).sort((q, r) => r.d - q.d); return far;
+  }
+  /** Sends somebody off along the pavement from outside a building, to walk on as any passer-by does. */
+  walkOff(a: Actor, lot: number) {
+    const q = this.farCorner(lot);
+    Object.assign(a, { mode: 'walk', block: this.g.city.lots[lot].block, corner: q.corner, tx: q.x, tz: q.z, via: null, visit: null, stairs: null, floor: null, nest: '' });
+  }
   /** Drop in at a shop on this side of the block: along the pavement, through the door, and up to the counter. */
   private shop(a: Actor): boolean {
     const g = this.g, open = g.city.lots.filter(l => l.block === a.block && streetShop(l) && l.biz !== 'home' && SIDES[l.face].includes(a.corner) && !this.list.some(b => b.visit?.lot === l.id)).filter(l => { const b = g.sim.bizAt(l.id); return !!b && (b.status === 'free' || b.status === 'front') && !g.sim.isClosed(b); });

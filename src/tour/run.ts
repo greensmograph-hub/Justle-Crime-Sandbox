@@ -9,6 +9,8 @@ import type { Jump } from './checks';
 export const TOUR_SEED = hashSeed('test-tour');
 export function tourSim(go: Jump): Sim {
   const sim = new Sim(TOUR_SEED, go.options); me(sim).arrest = go.arrest ?? 'medium';
+  // A tour opens every page of the phone, so that each jump can reach the one it is about.
+  sim.state.x.unlocks.all = !go.locked;
   go.sim?.(sim); return sim;
 }
 export function setScene(g: Game, go: Jump) { go.place(g); g.sim.feed.length = 0; }
