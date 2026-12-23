@@ -2,11 +2,16 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.55.0
+## 0.56.0
 
 - Sparkle is made like a crystal drug now. Glint salts grow into raw Sparkle in a crystal tank, and an inhaler press loads it into blank inhalers. The corner store sells the inhalers. The salts are at the garden supply now, not the electronics shop.
 - Two new jobs by hand: lift each crystal from the tank when it is full grown, and drop doses into a turning inhaler cartridge. They replace catching light and the bells.
 - Old saves keep their machines and goods under the new names. Glass stones left in a press become blank inhalers.
+
+## 0.55.0
+
+- Brick chips, for small deals. Press V while carrying Brick to break one into 5 chips in your pockets, or use the button on the storage rack. Offer chips to people in the street, or sell them at corner stores, barbers, laundromats and garages.
+- Test tour: new check "Brick chips for small deals".
 
 ## 0.54.0
 

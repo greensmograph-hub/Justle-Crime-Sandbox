@@ -6,7 +6,7 @@ import { lockGrade } from '../game/heist';
 import { lockName, pickLock } from '../game/locks';
 import { unitOf } from '../world/interior';
 import { openBoard } from './board';
-import { BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
+import { CHIPS, BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, DRONE_COST, FURN, spoken, CLUB_KEYS, GAME_KEYS, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, UNITS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
 import { money, type Biz, type Furn, type Person, type Role, type Sim } from '../sim/sim';
 import { contraband } from '../sim/laws';
 import { lotOf, lotPoint } from '../world/city';
@@ -163,7 +163,7 @@ export class Screens {
     const { sim } = this.g, d = this.g.corner().district;
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
-      { icon: 'weed', label: 'Offer them some weed', note: `You have ${sim.carrying('weed')}`, off: !sim.carrying('weed'), run: () => { const r = sim.sellStreet(p); if (r.ok) this.g.commit(1); return r; } },
+      ...(['weed', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(k => ({ icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)}`, off: !sim.carrying(k), run: () => { const r = sim.sellStreet(p, k); if (r.ok) this.g.commit(1); return r; } })),
       { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
       ...(p.job === 'street' ? [{ label: 'Come work for me', note: `${sim.trustFor('hire', p)} trust, $100 now, ${money(sim.wage(p))} a day`, run: () => sim.recruit(p) }] : []),
       ...SCREENS.flatMap(f => f.talk?.(this.g, p, a) ?? []), ...this.favorRows(p, d), ...this.known(p)] };
@@ -191,6 +191,7 @@ export class Screens {
         ...rackCashRows(this.g, f.lot), { label: 'Empty my pockets onto the rack', run: () => sim.load(f) }, ...pocketRows(sim, b), { h: 'Take a crate', n: held.reduce((n, k) => n + b.store[k], 0) },
         { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: b.store[k], label: `${ITEMS[k].name}${banned(sim, k)}, ${b.store[k]} stored. Click to take a crate.`, run: () => sim.takeFromStore(b, k, this.at()) })), room: 12 },
         ...(held.some(k => ITEMS[k].pocket) ? [{ h: 'Take some into your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...held.filter(k => ITEMS[k].pocket).flatMap(k => [{ p: `${ITEMS[k].name}: ${b.store[k]} stored` }, { row: [1, 5, POCKET].map(n => ({ label: n === POCKET ? 'Fill up' : `Take ${n}`, run: () => sim.pocketFromStore(b, k, n) })) }])] : []),
+        ...(b.store.brick > 0 ? [{ label: 'Break a Brick into chips', note: `${CHIPS.per} chips into your pockets, for small sales`, off: sim.pocketRoom('chip') < CHIPS.per, run: () => sim.breakBrick(b) }] : []),
         { p: 'Runners sell from these racks and operators feed machines from them.' }] };
     });
   }

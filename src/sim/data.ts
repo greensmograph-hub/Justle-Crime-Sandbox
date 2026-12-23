@@ -14,7 +14,8 @@ export type Item =
   | 'whisky' | 'cigars' | 'watches' | 'guns' // only from out of town: see smuggling.ts
   | 'strongbox' // a gang's savings, locked
   | 'cognac' | 'saffron' | 'emeralds' // only from the longshoremen's hall: see rare.ts
-  | 'loot' | 'drill' | 'jammer' | 'file' | 'bars'; // bank jobs: bundles of $100, the tools, and a federal case file
+  | 'loot' | 'drill' | 'jammer' | 'file' | 'bars' // bank jobs: bundles of $100, the tools, and a federal case file
+  | 'chip'; // Brick broken small enough to pocket: see CHIPS
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -42,7 +43,13 @@ export const ITEMS: Record<Item, ItemSpec> = {
   loot: it('Bank bundles', 100, true, 24, false, 0x7ab86a), drill: it('Core drill', 900, false, 1, false, 0xe0902a), jammer: it('Signal jammer', 400, true, 1, true, 0x7a88a0), file: it('Case file', 0, true, 1, false, 0xd8b878),
   bars: it('Gold bars', 1200, true, 6, false, 0xffc830),
   cognac: it('Vintage cognac', 420, true, 6, false, 0xd8862a), saffron: it('Red saffron', 220, true, 10, true, 0xc8382a), emeralds: it('Raw emeralds', 650, true, 8, true, 0x2fbf78),
+  // New goods go last: saved schemes number the goods by their order here.
+  chip: it('Brick chips', 26, true, 40, true, 0xff6a48),
 };
+/** Small dealing. One Brick breaks by hand into this many chips, which fit in the pockets and are worth a little more than the Brick was. */
+export const CHIPS = { per: 5 };
+/** What somebody in the street pays for one, before the district's price. */
+export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
@@ -60,15 +67,15 @@ export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.incl
 
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
-  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8 }, value: 2600, income: 90, launder: 500 },
+  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8, chip: 10 }, value: 2600, income: 90, launder: 500 },
   garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'sugar', 'clay', 'neon', 'lumber', 'bricks'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 7, whisky: 10 }, value: 4800, income: 160, launder: 900 },
   diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
-  laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10, brick: 6 }, value: 5200, income: 80, launder: 2400 },
+  laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10, brick: 6, chip: 15 }, value: 5200, income: 80, launder: 2400 },
   pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, sheets: 4, gold: 5, chains: 5, watches: 5, guns: 3 }, value: 4200, income: 120, launder: 800 },
-  garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8 }, value: 4600, income: 130, launder: 700 },
-  barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, cigars: 8 }, value: 2400, income: 80, launder: 500 },
+  garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8, chip: 15 }, value: 4600, income: 130, launder: 700 },
+  barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, cigars: 8, chip: 10 }, value: 2400, income: 80, launder: 500 },
   phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6, shimmer: 12 }, value: 2800, income: 90, launder: 600 },
   streetwear: { label: 'Streetwear shop', sells: ['tees', 'dtgink', 'paper'], buys: { knockoffs: 26, chains: 5, bootlegs: 6, weed: 6, sparkle: 10 }, value: 3600, income: 130, launder: 800, works: 'press' },
@@ -397,7 +404,7 @@ export const HEIST = {
 export const FEDS = {
   /** Watching, informants and tighter banks, search warrants, a warrant for you. */ stages: [25, 50, 72, 100],
   /** What a day adds: each running illegal machine, each shop owned, average heat, and cash lying about. */ machine: 0.08, shop: 0.2, heat: 0.012, cash: 1 / 25000, /** What a day takes off: always, and more after a day without a serious crime. */ cool: 0.9, quiet: 1.8, serious: 6, perCrime: 0.006,
-  /** Goods agents care about most: what each one sold adds, and what each running machine that makes them adds a day. */ dealt: { slab: 0.05, brick: 0.25, shimmer: 0.025, sparkle: 0.13 } as Partial<Record<Item, number>>, hot: 0.2,
+  /** Goods agents care about most: what each one sold adds, and what each running machine that makes them adds a day. */ dealt: { slab: 0.05, brick: 0.25, chip: 0.05, shimmer: 0.025, sparkle: 0.13 } as Partial<Record<Item, number>>, hot: 0.2,
   watched: 1.6, idle: 1.4, photo: 3, talks: 1.5, robbery: 26, parcel: 1.5, marked: 1.6, officer: 5, agent: 10, bribe: 8, found: 7, clean: 18, notice: 6, caught: 6, wrong: 0, /** A day, for each person more than a place can hide. */ crowd: 3,
   lawyer: { cost: 1500, off: 10, days: 3, trialCost: 4000, trialOff: 30 }, file: { off: 24, days: 10 }, /** After doing time for it. */ after: 40, bankShare: 0.3, hours: 20,
 };
