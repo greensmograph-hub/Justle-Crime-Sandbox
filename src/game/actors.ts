@@ -5,6 +5,7 @@ import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import { WEAPONS, type WeaponId } from '../sim/arms';
 import { away, memberOf, wound } from '../sim/crew';
+import { gait } from '../sim/wellbeing';
 import { bustle, outHours, within, working } from '../sim/schedule';
 import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
 import type { Faction, Gang, Person } from '../sim/sim';
@@ -83,7 +84,7 @@ export class Crowd {
   make(kind: ActorKind, x: number, z: number, person: Person | null, lot = -1): Actor {
     const a: Actor = {
       kind, person, lot, x, y: groundHeight(this.g.city, x, z), z, yaw: 0, look: person?.look ?? Math.floor(Math.random() * 1e6), walk: Math.random() * 6, swing: 0, down: 0,
-      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : kind === 'security' ? 100 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: 1.3 + Math.random() * 0.4, timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: NaN, climb: 0, visit: null, greet: 0, stairs: null, hunt: null, back: false, sees: false, glimpse: Math.random() * 0.15, still: 0, bash: 0, last: null,
+      hp: kind === 'cop' ? 90 : kind === 'goon' ? 75 : kind === 'security' ? 100 : 45, mode: 'stand', tx: x, tz: z, corner: 0, block: -1, speed: (1.3 + Math.random() * 0.4) * (person && kind === 'civ' ? gait(this.g.sim, person) : 1), timer: 0, hold: 0, gang: 0, raider: false, tagged: false, home: -1, via: null, floor: null, nest: '', place: -1, role: '', rest: NaN, climb: 0, visit: null, greet: 0, stairs: null, hunt: null, back: false, sees: false, glimpse: Math.random() * 0.15, still: 0, bash: 0, last: null,
     };
     this.list.push(a);
     return a;

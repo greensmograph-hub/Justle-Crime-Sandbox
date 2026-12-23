@@ -4,7 +4,10 @@ import { clockText } from '../sim/schedule';
 import { money, type Person, type Sim } from '../sim/sim';
 import type { Screen } from './features';
 import type { Row } from './panel';
+import { bodyOf } from '../sim/wellbeing';
+import { fatigueOf } from '../sim/needs';
 import { caseRows } from './politics';
+import { raiseRows } from './wellbeing';
 
 /** "Level 3" or "Enforcer, level 7". */
 export const title = (sim: Sim, p: Person) => { const m = memberOf(sim, p); return m.captain ? `${POSTS[m.captain].label}, level ${m.level}` : `Level ${m.level}`; };
@@ -12,7 +15,7 @@ export const title = (sim: Sim, p: Person) => { const m = memberOf(sim, p); retu
 export function standing(sim: Sim, p: Person): string {
   const m = memberOf(sim, p), bad = plight(sim, p); if (bad) return bad;
   const on = clockText(sim, p);
-  return `${title(sim, p)}, ${p.crew} at ${sim.lotName(p.post)}${on ? `, ${on}` : ''}${m.points ? ' · ready to learn' : m.level >= CREW.captain && !m.captain ? ' · could be a captain' : ''}`;
+  return `${title(sim, p)}, ${p.crew} at ${sim.lotName(p.post)}${on ? `, ${on}` : ''}${bodyOf(sim, p).waiting ? ' · wants a word' : ['', ' · tired', ' · worn out'][fatigueOf(bodyOf(sim, p).energy)]}${m.points ? ' · ready to learn' : m.level >= CREW.captain && !m.captain ? ' · could be a captain' : ''}`;
 }
 
 /** How a crew member's row is coloured: red in jail, orange too hurt to work, yellow hurt but working. The note says which. */
@@ -32,7 +35,7 @@ export function troubleRows(g: Game, p: Person): Row[] {
     const cost = doctorCost(sim, p); rows.push({ h: 'Health', tone: 'bad', n: `${Math.round(m.health)} / 100` }, { p: m.health < CREW.fit ? `Too badly hurt to work, on half pay. Back on their feet in about ${hoursToFit(m)} hours.` : 'Hurt, but working. Another beating could kill them.' },
       m.doctor ? { p: 'A doctor is looking after them.' } : { label: 'Send a doctor', note: `${money(cost)} · heals four times as fast`, off: sim.state.dirty < cost, run: () => callDoctor(sim, p) });
   }
-  return rows;
+  return [...rows, ...raiseRows(g, p)];
 }
 /** What they have learned, what comes next, and the posts they could take. */
 function growthRows(g: Game, p: Person): Row[] {

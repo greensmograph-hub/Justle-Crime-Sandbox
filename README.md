@@ -232,6 +232,16 @@ Everybody's hours are in one file, `src/sim/schedule.ts`: `HOURS` for each kind 
 - **Everybody else** is worked out from who they are and the hour: `outHours` for people in the street, `inRoom` for people in offices, homes and other rooms, `bustle` for how full streets and roads are.
 - In the street, `src/game/schedule.ts` walks people in and out: `comeIn` and `goHome`. Whoever the player can't see is simply put in place or taken away. Officers on patrol are out at all hours; only the sergeants go home.
 
+## Needs for everybody
+
+The player's needs, for the rest of the city. Rules are in `src/sim/wellbeing.ts` and the rows on cards in `src/ui/wellbeing.ts`. The numbers are the player's own, from `src/sim/needs.ts`. `test/wellbeing.test.ts` checks them.
+
+- **Crew** have energy, a meal boost, clothes and a haircut, saved in `x.wellbeing.crew`. Somebody with no record is rested and clean, which is what older saves get. People on half days sleep between shifts and never get tired.
+- **Around the clock** wears somebody out in about three days and then holds at 20 energy, about 83% of their usual work. `handsOf` scales work and fights, `slips` spoils part of a batch, and tired people draw more heat. A bed or sofa where they work (`hasCot`, one each, not the player's bed at home) keeps them going, and so does a night off, which counts as `away`.
+- Somebody tired may ask for 15% more pay. The extra ends when they stop working around the clock.
+- Dishes do for crew what they do for the player. `polish` changes a runner's share of the price by how they look.
+- **Everybody else** is worked out from who they are, the day and the hour, and nothing is saved: `energyOf`, `styleFor`, `neatness`. Tired people, and people much better dressed than the player, warm up a little slower, and tired people walk slower. Only the day somebody was last bought a coffee is kept, for a day.
+
 ## Gambling houses
 
 After City of Gangsters: the player owns the tables and the bank, never the luck. Rules in `src/sim/gambling.ts`, numbers in `data.ts` (`GAMES`, `TRAITS`, `KNACKS`, `GAMBLING`, `ASKS`), the room in `src/game/gambling.ts`, screens in `src/ui/gambling.ts`, table models in `src/render/gaming.ts`. Checked by `test/gambling.test.ts`.

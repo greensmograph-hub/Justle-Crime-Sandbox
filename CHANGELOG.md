@@ -2,11 +2,21 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.37.1
+## 0.38.1
 
 - Attack a boss at a sit-down and they no longer vanish when you step back. Badly hurt, they run to a car at the kerb and drive off, from a park bench or a back room.
 - A captain in jail: the two ways out are side by side on their card, bail or the sergeant, with what each costs and whether it stays on their record. You only need one.
 - Waking up at the clinic or Central Booking, what happened is one line to a sentence and stays up longer.
+
+## 0.38.0
+
+- People have needs like yours now: energy, meals and style.
+- Crew who work days or nights sleep between shifts and stay fresh. Somebody who works around the clock is tired after about three days. They work slower, spoil part of a batch, fight worse and draw more heat, and may ask you for more pay.
+- To help, put a bed or sofa where they work, give them a night off, or bring them coffee. One bed is enough for one person.
+- Buy your crew a meal, and it does for them what it does for you: noodles for steady hands, a burger for a fight, steak to take less damage.
+- Send a runner for a wash and a haircut and they get slightly better prices. Somebody who never goes home ends up filthy and gets worse ones.
+- Everybody else gets tired and dresses their own way too. You can read it when you talk to them. Buy them a coffee once a day, and it means more to somebody who is tired.
+- Test tour: new check "Tired crew".
 
 ## 0.37.0
 
