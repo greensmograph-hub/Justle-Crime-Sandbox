@@ -1,6 +1,7 @@
 /** The numbers behind the charts on the Empire page: how full each of your places is, and what a day brings in and costs. */
 import { unitOf } from '../world/interior';
 import { onFloor, onRacks, safeCash, safesIn } from './cash';
+import { leaseOf } from './lease';
 import { BIZ, CASH, FRONTS, FURN, ITEM_KEYS, UNITS } from './data';
 import { cornerCost, frontAt, tillOf } from './fronts';
 import { avBill, hackRisk, riskText, unprotected } from './hacking';
@@ -38,7 +39,7 @@ export interface Flow { label: string; n: number; /** Where it goes or comes fro
 export function dailyFlows(sim: Sim): { in: Flow[]; out: Flow[]; washing: number; washPace: number } {
   let trade = 0, envelopes = 0, corners = 0, upkeep = 0, washing = 0, washPace = 0;
   for (const b of sim.state.biz) {
-    const unit = unitOf(sim.city, b.lot); if (unit && b.faction === 0) upkeep += UNITS[unit.kind].upkeep;
+    const unit = unitOf(sim.city, b.lot); if (unit && b.faction === 0) upkeep += leaseOf(sim, b.lot)?.rent ?? UNITS[unit.kind].upkeep;
     if (b.faction === 0 && b.wash >= 1) { washing += b.wash; washPace += Math.min(b.wash, BIZ[sim.kind(b)].launder * bookPace(sim, b.lot)); }
     if (b.status === 'shut' || sim.offline(b)) continue;
     if (b.faction === 0 && b.status === 'owned') trade += Math.round(BIZ[sim.kind(b)].income * sim.footfall(b) * sim.bend('income', undefined, b.lot));

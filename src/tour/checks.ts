@@ -1,3 +1,8 @@
+import { tenantOf } from '../world/tenants';
+import { placeLevel } from '../world/interior';
+import { inPlace, lease, rentUnit } from '../sim/lease';
+import { fieldOffice } from '../sim/feds';
+import { isHideout } from '../sim/rivals';
 import { rareBuyers, rareOn } from '../sim/rare';
 import { BIG, type Big } from '../sim/missions';
 import { pickupNear, setUp, type SpotKind } from '../sim/stash';
@@ -104,6 +109,27 @@ const nightShop = (hour: number, kinds: BizKind[], tier: number, byThing = false
     },
   };
 };
+/** In the hallway at the door of a backroom near home: one to rent, or one the player was just evicted from, with things in it. */
+function rented(out: boolean): Jump {
+  let place = -1;
+  return {
+    sim: s => {
+      const near = buildings(s, l => !l.mark && !l.slant);
+      place = near.flatMap(l => [...planOf(s.city, l.id).units.values()]).find(u => u.kind === 'flat' && u.level === 1 && !s.bizAt(u.place) && !tenantOf(s.city, u.place) && u.place !== fieldOffice(s) && !isHideout(s, u.place))!.place;
+      cash(s, 500, out ? 2000 : 150);
+      if (!out) return;
+      rentUnit(s, place); s.bizAt(place)!.store.weed = 40; furnish(s, place, 'shelf'); furnish(s, place, 'sofa');
+      const l = s.city.lots[lotOf(place)], r = mainRoom(s.city, place), [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2);
+      crate(s, { x, y: placeY(s.city, place) + 0.05, z }, 'paper', 10);
+      s.state.bank = 0; lease.day(s); lease.day(s);
+    },
+    place: g => {
+      const l = g.city.lots[lotOf(place)], f = lotFrame(l), level = planOf(g.city, l.id).levels.find(k => k.n === placeLevel(g.city, place))!, o = level.openings.find(q => q.type === 'unit' && q.place === place)!;
+      const y = placeY(g.city, place), at = (d: number) => { const [x, z] = f.at(o.u + (o.along === 'v' ? d : 0), o.v + (o.along === 'u' ? d : 0)); return { x, y, z }; };
+      const spot = inPlace(g.sim, place, at(1.1)) ? at(-1.1) : at(1.1); stand(g, spot); face(g, { ...at(0), y: y + 1.15 });
+    },
+  };
+}
 /** A few steps back from a building's street door, far enough to read the number over it. */
 const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
 const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
@@ -565,6 +591,12 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [...Array.from({ length: 6 }, (_, i) => ({ kind: 'cop' as const, look: 40 + i * 13 })), ...Array.from({ length: 3 }, (_, i) => ({ kind: 'cop' as const, role: 'agent', look: 90 + i * 17 })), ...Array.from({ length: 5 }, (_, i) => ({ kind: 'security' as const, look: 200 + i * 19 }))]) } },
     { id: 'street-dress', title: 'People dressed for the place and the hour', todo: 'From left to right stand people from downtown, old town, the projects, the docks and the row houses, by day in front and by night behind.', expect: 'Office clothes downtown and party clothes there after dark, artists in old town, streetwear in the projects, work clothes by the docks. Faces, hair, height and build differ from one to the next, and everybody is an adult.',
       go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [12, 23].flatMap(hour => (['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse'] as const).flatMap(district => [0, 1].map(i => ({ kind: 'civ' as const, look: hour * 100 + district.length * 31 + i * 7, at: { district, hour } }))))) } },
+  ]),
+  ...group('New 16: renting', [
+    { id: 'rent', title: 'Renting a place', todo: 'You are at a locked backroom with $150 in the bank. Press E and choose Rent it. Go in, look at Empire on the phone, then sleep at home twice without adding money.', expect: 'The deposit is two days of rent. Each morning the rent leaves your bank. Short one morning gives a warning; short the next and you are evicted. Empire shows the rent, and lets you pay what is owed, buy the place or give it up.',
+      go: rented(false) },
+    { id: 'eviction', title: 'Evicted', todo: 'You were evicted and there is a chain across the door. Press E on it, cut the chain and get your things out. Then wait two days.', expect: 'Cutting takes three links: close the jaws on the weld, then tap fast. Inside, your shelf, crates and goods are still there to carry out. Two days after the eviction the place is emptied and the rest is gone.',
+      go: rented(true) },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },

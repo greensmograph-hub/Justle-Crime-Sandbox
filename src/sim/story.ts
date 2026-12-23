@@ -1,3 +1,4 @@
+import { leaseOf } from './lease';
 import { money } from '../core/money';
 import { Rng, dist2 } from '../core/rng';
 import { lotOf, lotPoint, type BizKind, type DistrictKind } from '../world/city';
@@ -87,7 +88,7 @@ export const cousin = (sim: Sim) => sim.state.people.find(p => p.memory.some(m =
 export interface Legacy { id: string; text: string; hint: string; /** How far along it is, out of `want`. */ have: (s: Sim) => number; want: number; cash?: boolean; only?: Partial<Start>; /** Only counted on the day the paper looks back. */ last?: boolean }
 const stat = (k: string) => (s: Sim) => s.state.stats[k] ?? 0, kindOf = (s: Sim, lot: number) => s.city.districts[s.district(lot)].kind;
 /** Everything the player could sell up for: cash, savings, and the deeds. */
-export const worth = (s: Sim) => Math.round(s.state.dirty + s.state.bank + s.state.biz.reduce((n, b) => n + (b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home ? (b.lot > 999 ? s.unitCost(b.lot) : s.buyValue(b)) : 0), 0));
+export const worth = (s: Sim) => Math.round(s.state.dirty + s.state.bank + s.state.biz.reduce((n, b) => n + (b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home && !leaseOf(s, b.lot) ? (b.lot > 999 ? s.unitCost(b.lot) : s.buyValue(b)) : 0), 0));
 /** Goods sold in earnest so far. */
 const RANGE = 20, kinds = (s: Sim) => PRODUCTS.filter(k => stat(`sold:${k}`)(s) >= RANGE).length;
 const crews = (s: Sim) => s.state.x.rivals.crews.filter(c => !c.hustle);
@@ -115,7 +116,7 @@ export const LEGACY: Legacy[] = [
   { id: 'capital', text: 'Win 5 ward elections', hint: 'The wards vote every two weeks.', have: s => s.state.x.politics.wins, want: 5, only: { city: 'capital' } },
   { id: 'oldport', text: 'Rob the bank twice', hint: 'Case it, crack the vault and get away with it.', have: stat('heists'), want: 2, only: { city: 'oldport' } },
   // And what would make the old neighborhood proud.
-  { id: 'downtown', text: 'Buy a penthouse', hint: 'At the top of the tallest buildings.', have: s => s.owned().filter(b => unitOf(s.city, b.lot)?.kind === 'penthouse').length, want: 1, only: { from: 'downtown' } },
+  { id: 'downtown', text: 'Buy a penthouse', hint: 'At the top of the tallest buildings.', have: s => s.owned().filter(b => unitOf(s.city, b.lot)?.kind === 'penthouse' && !leaseOf(s, b.lot)).length, want: 1, only: { from: 'downtown' } },
   { id: 'oldtown', text: 'Be like family to 10 people in old town', hint: '30 trust each.', have: s => s.state.people.filter(p => p.job !== 'gone' && p.rel >= 30 && kindOf(s, p.lot) === 'oldtown').length, want: 10, only: { from: 'oldtown' } },
   { id: 'projects', text: 'Run a crew of 10', hint: 'Give people from the projects something to do.', have: s => s.crew().length, want: 10, only: { from: 'projects' } },
   { id: 'industrial', text: 'Own 5 businesses in industrial districts', hint: 'With the deed, not as a front.', have: s => s.owned().filter(b => b.status === 'owned' && b.lot < 1000 && b.lot !== s.city.home && kindOf(s, b.lot) === 'industrial').length, want: 5, only: { from: 'industrial' } },
