@@ -7,8 +7,8 @@ import { MeshBuilder } from './mesh';
 import { Shape } from './shape';
 
 /** Campaign colours and skin tones, picked from the candidate's own number so every poster of one person matches. */
-const INKS = [0xb8323a, 0x2f5aa8, 0x2f7d54, 0x7a3f96, 0xc8762a, 0x1f7f8c], SKIN = [0xe8b896, 0xc68a62, 0x8a5a3c, 0x5c3a28], HAIR = [0x2a201c, 0x5a3a22, 0x8a8a88, 0xb08a4a];
-const pick = (list: number[], look: number, by: number) => list[Math.floor(look / by) % list.length];
+export const INKS = [0xb8323a, 0x2f5aa8, 0x2f7d54, 0x7a3f96, 0xc8762a, 0x1f7f8c], SKIN = [0xe8b896, 0xc68a62, 0x8a5a3c, 0x5c3a28], HAIR = [0x2a201c, 0x5a3a22, 0x8a8a88, 0xb08a4a];
+export const pick = (list: number[], look: number, by: number) => list[Math.floor(look / by) % list.length];
 /** How far posters are drawn, and how far the player goes before they are worked out again. */
 const FAR = 85, STEP = 12;
 
