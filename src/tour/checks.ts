@@ -1,3 +1,5 @@
+import { finish } from '../sim/growth';
+import { sites } from '../world/growth';
 import { pests, pestsAt } from '../sim/pests';
 import { tenantOf } from '../world/tenants';
 import { placeLevel } from '../world/interior';
@@ -580,6 +582,8 @@ export const CHECKS: Check[] = [
       go: staffed(['trap', 'dome', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { neon: 12, inhaler: 16, shimmer: 8 }); s.state.hand = { item: 'neon', furn: null, n: 4 }; s.state.hour = 22; }, 'trap') },
     { id: 'addresses', title: 'Street addresses', todo: 'Read the number over the door. Walk along the block and across the street, then open the map and point at a few buildings, shops and others.', expect: 'Every door has a number and a street. Numbers climb along the street, odd on one side and even on the other. The top of the screen and the map show the same address.',
       go: doorway(s => s.city.lots.find(l => !l.biz && !l.mark && !l.slant && !l.civic)!) },
+    { id: 'new-buildings', title: 'Sites become buildings', todo: 'Read the number on the new building. Go in at the street door, climb the stairs and try a few floors. Sleep two or three days, then look again and read the board or the signs.', expect: 'A finished building stands where the frame and crane were, with its own street number. At first the rooms are bare. Over the next days tenants move in: a shop opens downtown, offices get furniture and people, homes fill with neighbors.',
+      go: before(s => { const l = finish(s, sites(s.city)[0].block)!; return l; }, 'New building', s => { s.state.hour = 12; }) },
     { id: 'mixed-use', title: 'Offices and their tenants', todo: 'Read the board beside the door. Go in, between 9 and 5, and try the office doors on a few floors. Look for suites with rooms walled off by the windows, and two doors that lead into one big space. Point at the building on the map.', expect: 'The board lists each firm with its suites, and there is no one name over the door for them. Let offices are open by day and differ: some open plan, some with a manager office and meeting room, some twice the size. Empty ones are locked and for sale.',
       go: doorway(s => s.city.lots.filter(l => !l.slant).sort((a, b) => directory(s.city, b).length - directory(s.city, a).length)[0]) },
     { id: 'corporations', title: 'Firms on several floors', todo: 'Read the board by the door: one firm has a run of floors. Go in, ride the lift to two or three of them, between 9 and 5, and walk round inside.', expect: 'The board and the lift name the same firm on each floor. Each floor is one big space behind double doors, with a reception desk, rows of cubicles, manager offices along the windows and a conference room. None of it is for sale.',

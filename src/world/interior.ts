@@ -85,7 +85,7 @@ export function liftOf(l: Lot) {
 function plan(city: City, l: Lot): Plan {
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), { w } = lotFrame(l), style = styleOf(city, l), k = skeleton(l), R = w - WALL;
   const basement = city.blocks[l.block].kind !== 'dock', lift = l.floors >= 5;
-  const use: Use = l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
+  const use: Use = l.grown ? ({ commercial: 'offices', residential: 'homes', industrial: 'lofts' } as const)[l.grown.kind] : l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
   const p: Plan = { lot: l, use, levels: [], units: new Map(), basement, lift, low: basement ? -1 : 0, gone: new Map() };
   let units = 0, level!: Level, ghost = false, quiet = false;
   const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; if (!ghost) level.rooms.push(r); return r; };

@@ -68,7 +68,7 @@ function arrive(sim: Sim) {
   const rng = new Rng(s.seed ^ 0x2f6e2b1), names = makeNamer(rng), at = (lot: number) => lotPoint(sim.city.lots[lotOf(lot)], 0);
   for (const via of VIAS) {
     const { contact: q } = landingOf(sim.city, via), far = (lot: number) => { const p = at(lot); return dist2(p.x, p.z, q.x, q.z); };
-    const lot = sim.city.lots.filter(l => !l.biz && !l.mark).reduce((a, b) => (far(a.id) < far(b.id) ? a : b)).id, id = s.people.length;
+    const lot = sim.city.lots.filter(l => !l.grown && !l.biz && !l.mark).reduce((a, b) => (far(a.id) < far(b.id) ? a : b)).id, id = s.people.length;
     const p: Person = { id, first: names.first(), last: names.surname(), family: 20000 + id, job: 'owner', lot, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
     const near = s.people.filter(o => o.job === 'owner' && sim.bizAt(o.lot)?.owner === o.id).sort((a, b) => far(a.lot) - far(b.lot)).slice(0, SMUGGLING.friends);
     s.people.push(p); for (const o of near) { p.links.push({ id: o.id, good: true }); o.links.push({ id, good: true }); }

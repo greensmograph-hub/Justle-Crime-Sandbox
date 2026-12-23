@@ -21,6 +21,8 @@ export class Glass {
     if (lot >= 0) { const list = this.shop.get(lot); if (list) list.push([i, color, alpha]); else this.shop.set(lot, [[i, color, alpha]]); }
     return i;
   }
+  /** Takes out the panes of a building that is about to be drawn again. */
+  drop(lot: number) { for (const [i] of this.shop.get(lot) ?? []) this.move(i, UNIT); this.shop.delete(lot); }
   tint(i: number, color: number, alpha: number) {
     if (i < 0) return; this.C.setHex(color);
     this.cols[i * 3] = this.C.r; this.cols[i * 3 + 1] = this.C.g; this.cols[i * 3 + 2] = this.C.b; this.alphas[i] = alpha; this.dirty = true;

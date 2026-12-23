@@ -95,7 +95,7 @@ const open = new WeakMap<City, Map<number, boolean>>();
 /** Is there open space beside this building, rather than a neighbour? End 0 is on the left as seen from the street. */
 export function openSide(city: City, l: Lot, end: 0 | 1): boolean {
   let known = open.get(city); if (!known) open.set(city, (known = new Map())); const key = l.id * 2 + end; let is = known.get(key);
-  if (is === undefined) { const f = lotFrame(l); known.set(key, (is = [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }))); }
+  if (is === undefined) { const f = lotFrame(l); known.set(key, (is = [0.2, 0.8].every(k => { const [x, z] = f.at(end ? f.w + 3 : -3, f.d * k); return !city.lots.some(o => !o.grown && onLot(o, x, z)) && !city.wedges.some(w => w.poly.some(p => Math.hypot(p[0] - x, p[1] - z) < 7)); }))); }
   return is;
 }
 /** A place on a side wall: `s` metres from its left edge as seen from outside, and y up from the ground. */
@@ -105,7 +105,7 @@ export function onSide(l: Lot, end: 0 | 1, s: number, y: number, w: number, h: n
 }
 /** The highest thing standing against a side wall, so a sign painted above it can be seen. */
 function against(city: City, l: Lot, end: 0 | 1) {
-  const f = lotFrame(l), near = city.lots.filter(o => o !== l && Math.abs(o.x0 + o.x1 - l.x0 - l.x1) < 70 && Math.abs(o.z0 + o.z1 - l.z0 - l.z1) < 70); let top = 0;
+  const f = lotFrame(l), near = city.lots.filter(o => o !== l && !o.grown && Math.abs(o.x0 + o.x1 - l.x0 - l.x1) < 70 && Math.abs(o.z0 + o.z1 - l.z0 - l.z1) < 70); let top = 0;
   for (const k of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const out of [0.6, 2.4]) { const [x, z] = f.at(end ? f.w + out : -out, f.d * k); for (const o of near) if (onLot(o, x, z)) top = Math.max(top, o.mark || o.crown ? 99 : lotHeight(o) + (o.yard ? 3 : 0)); } return top;
 }
 const FOUNDERS = ['Aldous', 'Brannigan', 'Crowther', 'Dabrowski', 'Eberhart', 'Fennimore', 'Galbraith', 'Hollis', 'Ingersol', 'Jessup', 'Kessler', 'Lindqvist'], LOST = ['Harness & Feed', 'Buttons & Trimmings', 'Cold Storage', 'Stove Works', 'Hat Blocks', 'Coal & Ice', 'Rope & Twine', 'Lamp Oil', 'Cigar Boxes', 'Piano Movers'];
@@ -115,8 +115,10 @@ const shown = new WeakMap<City, Displays>();
 export function displaysOf(city: City): Displays {
   let all = shown.get(city); if (all) return all;
   const r = new Rng(city.seed ^ 0x2d51c7e9), products = productsOf(city), films = filmsOf(city), hung: Hung[] = [], scrawls: Scrawl[] = [], ghosts: Ghost[] = [];
-  const shops = city.lots.filter(l => l.biz && l.biz !== 'home' && !l.brand && l.biz !== 'bank' && l.biz !== 'miner'), firms = [...new Set(city.lots.flatMap(l => corporationOf(city, l)?.name ?? []))];
-  const branches = Object.keys(BRANDS).flatMap(id => { const l = city.lots.find(q => q.brand === id); return l ? [l] : []; });
+  // Buildings that went up on a construction site are left out, so nothing already on a wall changes when one does.
+  const lots = city.lots.filter(l => !l.grown);
+  const shops = lots.filter(l => l.biz && l.biz !== 'home' && !l.brand && l.biz !== 'bank' && l.biz !== 'miner'), firms = [...new Set(lots.flatMap(l => corporationOf(city, l)?.name ?? []))];
+  const branches = Object.keys(BRANDS).flatMap(id => { const l = lots.find(q => q.brand === id); return l ? [l] : []; });
   // Each kind of advert comes from a shuffled deck, so that none is seen twice before all have been.
   const deck = <T,>(from: readonly T[]) => { let left: T[] = []; return () => { if (!left.length) left = r.shuffle([...from]); return left.pop(); }; };
   const product = deck(products), film = deck(films), radio = deck(STATIONS.map((_, i) => i)), firm = deck(firms), chain = deck(branches);
@@ -137,7 +139,7 @@ export function displaysOf(city: City): Displays {
     hung.push({ where: 'bus', x: p.x + nz * u + nx * v, y: CURB + 0.34, z: p.z - nx * u + nz * v, rx: nz, rz: -nx, nx, nz, w: 0.9, h: 1.77, ad: choose('bus', wealthAt(d), p.x, p.z), district: d, torn: 0 });
   }
   // Fly posters and tags on blank walls that face open ground, and old painted adverts on brick that shows over a lower neighbour.
-  for (const l of city.lots) {
+  for (const l of lots) {
     if (l.mark || l.slant || l.yard || l.civic) continue;
     const kind = kindOf(city, l), wealth = wealthOf(kind), d = districtAt(l.block), f = lotFrame(l), rough = { downtown: 0.12, suburb: 0.08, rowhouse: 0.35, oldtown: 0.7, projects: 0.9, industrial: 0.8 }[kind], faded = facadeOf(city, l)[0] === 'brick' ? { downtown: 0.4, suburb: 0, rowhouse: 0.4, oldtown: 0.75, projects: 0.4, industrial: 0.75 }[kind] : 0;
     for (const end of [0, 1] as const) {

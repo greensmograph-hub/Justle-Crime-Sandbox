@@ -8,7 +8,7 @@ import { BRANDS, brandOf, type BrandId } from './brands';
 import { lotFrame, shopLevel, wealthOf, type BizKind, type City, type DistrictKind, type Lot, type Wealth } from './city';
 import { hotelsOf } from './hotels';
 import type { Logo, Place } from './logos';
-import { corporationOf } from './tenants';
+import { corporationOf, officeTenants } from './tenants';
 
 export type Lettering = 'block' | 'narrow' | 'serif' | 'slab' | 'script' | 'round' | 'digital' | 'marker';
 /** How a logo sits: on its own, on a disc, on a tile, or in a ring. */
@@ -132,4 +132,4 @@ function work(city: City, l: Lot): Branding {
   };
 }
 /** Buildings that carry a name of their own on the front although they are no business of their own: public ones, hotels, and the seats of corporations. */
-export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l)))); }
+export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }

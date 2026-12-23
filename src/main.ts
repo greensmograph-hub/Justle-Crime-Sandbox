@@ -21,9 +21,11 @@ import { Ambience } from './game/ambience';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
-import { buildCity, cullCity } from './render/cityMesh';
+import { buildCity, cullCity, growCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
+import { CURB } from './world/city';
+import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
@@ -118,10 +120,18 @@ class Session {
   save() { store.set(JSON.stringify(this.game.snapshot())); }
   dispose() { this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 
+  /** Puts up whatever the city has finished building since the last look, and takes the player out from inside it. */
+  private grow() {
+    for (const l of growCity(this.city)) {
+      this.interiors.add(l); this.doors.build(l); this.map.add(l);
+      const p = this.game.player; if (inside(l, p.x, p.z)) Object.assign(p, outFront(l), { y: CURB });
+    }
+  }
+  private growAt = 0;
   step(dt: number) {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
-    this.game.update(dt, i); if (held.has('Mouse0')) this.game.hold();
+    this.game.update(dt, i); if ((this.growAt -= dt) <= 0) { this.growAt = 0.5; this.grow(); } if (held.has('Mouse0')) this.game.hold();
     audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }

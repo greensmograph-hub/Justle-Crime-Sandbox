@@ -39,6 +39,7 @@ import { hangouts } from './hangouts';
 import { lease } from './lease';
 import { talent } from './talent';
 import { tally } from './tally';
+import { growth } from './growth';
 import { pests } from './pests';
 
 /**
@@ -105,7 +106,7 @@ export const FEATURES = {
   story, ranks,
   laws, precinct, politics,
   burglary, cash, posts, hardware, hacking, risks,
-  layout, tally, lease,
+  layout, tally, lease, growth,
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art,

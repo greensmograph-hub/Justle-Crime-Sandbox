@@ -32,6 +32,8 @@ function build(city: City): Address[] {
   }
   return out;
 }
+/** Call after a building is added, so that it gets a number too. Numbers already given out don't change. */
+export const readdress = (city: City) => { cache.delete(city); };
 export function addressOf(city: City, lot: number): Address {
   let all = cache.get(city); if (!all) cache.set(city, (all = build(city)));
   return all[lot];

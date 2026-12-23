@@ -26,6 +26,9 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
 - Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
 - Test tour: "Searching furniture and racks".
+- Construction sites turn into brand new buildings: the first after six days, then one every four. Downtown they are offices over a shop, in industrial districts warehouses with lofts above, and elsewhere homes. Each gets its own street number and nothing else moves.
+- A new building stands bare at first. Over the next days the shop opens, firms and warehouses move in, and neighbors take up the homes. A place you buy or rent first is left to you.
+- Test tour: "Sites become buildings".
 - Every business has its own brand: a logo, colors, lettering and a slogan, different in every city. Branches of a chain and offices of a corporation look the same wherever they are.
 - More kinds of signs: painted boards, neon, light boxes, raised letters, hand-made signs, signs that stick out over the pavement, printed awnings, and lettering, hours and notes on shop windows. They fit the district, its money and the trade.
 - New games give independent shops more varied names. Saved games keep the names they have.

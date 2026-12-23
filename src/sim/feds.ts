@@ -40,7 +40,7 @@ function upstairsOffices(city: City, lot: number) {
 }
 export function fieldOffice(sim: Sim): number {
   const { city } = sim; let id = offices.get(city); if (id !== undefined) return id;
-  const all = city.lots.flatMap(l => (city.districts[city.corners[l.corner].district].kind === 'downtown' ? upstairsOffices(city, l.id) : []));
+  const all = city.lots.flatMap(l => (!l.grown && city.districts[city.corners[l.corner].district].kind === 'downtown' ? upstairsOffices(city, l.id) : []));
   // Start somewhere in the list and take the first the player does not own, so buying other offices never moves it.
   id = -1; for (let i = 0; i < all.length && id < 0; i++) { const u = all[((city.seed >>> 3) + i) % all.length]; if (u.there && !sim.bizAt(u.place)) id = u.place; }
   offices.set(city, id); return id;

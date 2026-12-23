@@ -7,7 +7,7 @@ import { SHOP_KEY, type Doors } from '../render/doors';
 import { MeshBuilder } from '../render/mesh';
 import type { CeilingLamp } from '../render/light';
 import { uniforms } from '../render/psx';
-import { CURB, GROUND_FLOOR, MARKS, WALL, entryU, frontDoors, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, type City, type Lot } from '../world/city';
+import { CURB, GROUND_FLOOR, MARKS, WALL, entryU, frontDoors, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, vacant, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
 import { DOOR_H, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
@@ -34,6 +34,9 @@ export class Interiors {
   lit: { lot: Lot; inside: boolean; /** Height of its walls, and of its tallest room. */ high: number; tall: number; lamps: CeilingLamp[] } | null = null;
   private shells = new Map<number, Box[]>(); private cap: THREE.Mesh; private capKey = '';
   constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) { this.shells.set(l.id, this.shell(l)); if (l.slant) this.slope(l); } this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
+
+  /** A building that has just gone up. */
+  add(l: Lot) { this.shells.set(l.id, this.shell(l)); }
 
   private box(l: Lot, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number) { const f = lotFrame(l), [a, b] = f.at(u0, v0), [c, d] = f.at(u1, v1); return this.walls.add(a, b, c, d, y0, y1); }
   /** A building nobody is in: solid, apart from the shop behind its windows. */
@@ -111,7 +114,7 @@ export class Interiors {
     for (const a of this.active.values()) { const l = a.plan.lot, f = lotFrame(l), d = Math.min(...[f.at(entryU(l), 0), ...backDoorsOf(this.city, l.id).map(q => f.at(q.u, f.d))].map(([x, z]) => dist2(x, z, p.x, p.z))); if (d < far) { far = d; best = a; } }
     return best;
   }
-  private mine(level: Level) { return level.rooms.map(r => (r.place >= 0 && this.host.owned(r.place) ? 1 : 0)).join(''); }
+  private mine(level: Level) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join(''); }
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p)), mesh = new THREE.Mesh(b.geometry, this.mat);

@@ -1,4 +1,4 @@
-import { lotOf, lotPoint, onLot, shopLevel, type City } from '../world/city';
+import { lotOf, lotPoint, onLot, shopLevel, type City, type Lot } from '../world/city';
 import { BIZ, GANGS } from '../sim/data';
 import { errands } from '../sim/missions';
 import { tillOf, waiting } from '../sim/fronts';
@@ -114,6 +114,8 @@ export class CityMap {
     for (const a of city.alleys) r(PAL.block, a.x0, a.z0, a.x1, a.z1);
     for (const l of city.lots) if (!l.slant) r(l.biz ? PAL.shop : PAL.lot, l.x0 + 0.3, l.z0 + 0.3, l.x1 - 0.3, l.z1 - 0.3);
   }
+  /** Draws a building that went up after the map was made. */
+  add(l: Lot) { const g = this.base.getContext('2d')!; g.fillStyle = l.biz ? PAL.shop : PAL.lot; const [x, z] = this.px(l.x0 + 0.3, l.z0 + 0.3); g.fillRect(x, z, (l.x1 - l.x0 - 0.6) * this.k, (l.z1 - l.z0 - 0.6) * this.k); }
   px(x: number, z: number): [number, number] { return [(x - this.x0) * this.k, (z - this.z0) * this.k]; }
   /** Turf, the way to your marker, your places, the raid and tagged threats, in base-map pixels. */
   overlay(g: CanvasRenderingContext2D, game: Game, scale: number) { this.turf(g, game, scale); this.marks(g, game, scale); }

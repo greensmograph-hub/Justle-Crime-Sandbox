@@ -34,11 +34,17 @@ export interface Lot {
   civic?: Civic;
   /** On banks: a small branch rather than the main bank. */ branch?: boolean;
   /** The chain it belongs to. */ brand?: BrandId; /** What the building was laid out for, where a gallery has since moved in. */ was?: BizKind;
+  /** A building that went up on a construction site during the game, see growth.ts. */ grown?: Grown;
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }
 export type Civic = 'police' | 'clinic';
+export type GrownKind = 'commercial' | 'residential' | 'industrial';
+/** `in` holds the places somebody has moved into. The rest of a new building stands empty. */
+export interface Grown { kind: GrownKind; in: Set<number> }
+/** A place in a new building that nobody has moved into yet. */
+export const vacant = (l: Lot, place: number) => !!l.grown && !l.grown.in.has(place);
 export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
@@ -197,6 +203,8 @@ export const isSettled = (l: Lot) => settled.has(l);
 /** Buildings a save from before offices were divided holds on to, because something in it points at a room in them. */
 const whole = new WeakSet<Lot>();
 export const keepWhole = (l: Lot) => { whole.add(l); };
+/** Gives a building the big ground floor of a warehouse. */
+export const makeShed = (l: Lot) => { sheds.add(l); };
 export const isWhole = (l: Lot) => whole.has(l);
 /** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
 const plain = new WeakSet<Lot>();
@@ -265,7 +273,7 @@ const MIX: Record<DistrictKind, [BizKind, number][]> = {
   rowhouse: [['corner', 3], ['garden', 2], ['diner', 1], ['laundry', 1], ['barber', 1], ['video', 1]],
   suburb: [['corner', 2], ['garden', 2], ['diner', 1], ['barber', 1]],
 };
-const SUFFIX: Record<BizKind, string[]> = {
+export const SUFFIX: Record<BizKind, string[]> = {
   corner: ['Deli', 'Mini Mart', 'Grocery'], garden: ['Garden Supply', 'Hydro & Seed'], print: ['Print & Copy', 'Paper Co'], phones: ['Phones & Pagers', 'Electronics', 'Net Cafe'], video: ['Video Rental', 'Video & Games'],
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
   pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], checks: ['Check Cashing', 'Money Express', 'Cash Advance'],

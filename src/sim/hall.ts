@@ -40,7 +40,7 @@ export const roomAt = (sim: Sim, place: number): Via | null => VIAS.find(v => of
 /** Close to where the goods come in, on the ground floor if there is one, and with room for a few people. Never a place that is anybody's already. */
 function find(sim: Sim, via: Via): number {
   const { contact: q } = landingOf(sim.city, via), { kinds, space } = HALL[via], door = (lot: number) => lotPoint(sim.city.lots[lotOf(lot)], 0);
-  const near = sim.city.lots.reduce((a, b) => { const p = door(a.id), o = door(b.id); return dist2(o.x, o.z, q.x, q.z) < dist2(p.x, p.z, q.x, q.z) ? b : a; }).id;
+  const near = sim.city.lots.filter(l => !l.grown).reduce((a, b) => { const p = door(a.id), o = door(b.id); return dist2(o.x, o.z, q.x, q.z) < dist2(p.x, p.z, q.x, q.z) ? b : a; }).id;
   for (const far of [HALL.far, 1e4]) for (const least of [space, 0]) {
     const all = unitsNear(sim, near, far, k => kinds.includes(k as UnitKind)).filter(u => u.level >= 0 && roomAt(sim, u.place) === null).map(u => { const r = mainRoom(sim.city, u.place), p = door(u.place); return { place: u.place, size: (r.u1 - r.u0) * (r.v1 - r.v0), off: Math.sqrt(dist2(p.x, p.z, q.x, q.z)) + u.level * HALL.stairs }; }).filter(u => u.size >= least);
     if (all.length) return all.reduce((a, b) => (b.off < a.off ? b : a)).place;
