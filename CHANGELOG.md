@@ -10,6 +10,13 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Billboards, bus stops and posters advertise products, films, radio stations and shops made up for your city. A shop's advert gives its real address, and the supplies you buy show who makes them.
 - Adverts follow the game: council candidates before a vote and thanks after it, new laws, police notices where it is hot, your own places, and "This space to let" when an advertised shop closes for good.
 - Signs show their age: faded paint, rust, dead neon letters, torn posters, graffiti, and old painted adverts on high brick walls.
+- Meals can be bought to go. Pick "To go" under "Eat something" in any diner, bar or corner store, carry up to 4, and eat them from the Bag page. They keep until eaten.
+- At a food cart, X takes a snack with you in your pockets (Q eats it).
+- Test tour: new check "Food to go".
+- Furniture can be searched: drawers, wardrobes, kitchen cupboards, fridges, bookcases and lockers in other people's homes, offices and back rooms. Each gives up what is in it once, until it is restocked days later, and anybody who sees you going through their things reacts.
+- Racks in stockrooms, warehouses, storage cages and plant rooms hold different amounts of goods, taken one at a time. Every warehouse has at least one.
+- Stray stacks of cartons are gone from lobbies, hallways and boiler rooms. They stay where goods are stored or delivered.
+- Test tour: "Searching furniture and racks".
 
 ## 0.66.0
 

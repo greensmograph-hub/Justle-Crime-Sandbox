@@ -22,6 +22,8 @@ export class Shape {
     const c = Math.cos(turn), s = Math.sin(turn), { ax, az, bx, bz } = this;
     return new Shape(this.m, this.ox + ax * x + bx * z, this.oy + y, this.oz + az * x + bz * z, ax * c - bx * s, az * c - bz * s, ax * s + bx * c, az * s + bz * c, this.glow, this.lite, this.grounded);
   }
+  /** Where a point of this frame is in the world. */
+  world(x: number, y: number, z: number): [number, number, number] { return [this.ox + this.ax * x + this.bx * z, this.oy + y, this.oz + this.az * x + this.bz * z]; }
   /** The same frame turned a half turn in place, over a footprint of w by d. */
   back(w: number, d: number) { return this.at(w, 0, d, Math.PI); }
   flat(color: number, glow = this.glow): Paint { return { tex: 'white', color, glow }; }
