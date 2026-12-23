@@ -23,7 +23,7 @@ export interface Risks {
 }
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
-  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper'] },
+  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper', 'cutting'] },
   { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
   { risk: 'bad burns', guard: ['duplicator'], machines: ['burner'] },

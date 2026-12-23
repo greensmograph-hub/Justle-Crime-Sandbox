@@ -1,5 +1,5 @@
 import type { Sfx } from '../audio';
-import { Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, type Job } from '../game/craftRules';
+import { Cut, Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, type Job } from '../game/craftRules';
 import type { MiniGame, Outcome } from '../game/minigame';
 import type { Task } from '../sim/craft';
 import type { FurnKind } from '../sim/data';
@@ -13,9 +13,9 @@ const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)';
 const HINT: Record<Task, string> = {
   sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
-  knead: 'Fold as each ring closes on the clay', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
+  knead: 'Fold as each ring closes on the clay', cut: 'Start at the top of the dashed line and hold to draw the blade down it', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
 };
-const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '' };
+const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '' };
 const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
@@ -47,8 +47,8 @@ export class CraftView implements MiniGame {
   private draw() {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
-    else if (j instanceof Knead) this.clay(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j);
-    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : HINT[this.task];
+    else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j);
+    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : HINT[this.task];
     if (text !== this.said) { this.said = text; this.note.textContent = text; this.note.className = `ui-hint${j.done ? ` says ${j.score > 0.3 ? 'cash' : 'bad'}` : ''}`; }
   }
   private box(c: string, x: number, y: number, w: number, h: number) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
@@ -154,6 +154,27 @@ export class CraftView implements MiniGame {
     g.save(); g.translate(cx, 178 - 105 * (1 - sq) - 34 * (1 - hit)); this.box('#e0a878', -30, -26, 60, 24); for (let k = 0; k < 4; k++) this.box(k % 2 ? '#c98f60' : '#d49c6c', -30 + k * 15, -8, 14, 12); g.restore();
     for (let i = 0; i < j.marks.length; i++) { const m = j.marks[i], x = 350 + (i % 7) * 22, y = 70 + Math.floor(i / 7) * 34; if (m === null) { g.strokeStyle = DIM; g.lineWidth = 1.5; g.strokeRect(x, y, 14, 22); } else if (m > 0) this.box(m > 0.5 ? TONES.cash : TONES.bank, x, y + (m > 0.5 ? 0 : 10), 14, m > 0.5 ? 22 : 12); else this.line([[x + 1, y + 4], [x + 13, y + 18]], TONES.bad, 3); }
     g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'left'; g.fillStyle = INK; g.fillText(`${n} folds`, 350, 56);
+  }
+  /** A Brick on the block, seen from above, with its scored lines and the blade. */
+  private slab(j: Cut) {
+    const { g } = this, x0 = 40, w = 440, X = (v: number) => x0 + v * w, Y = (down: number) => 24 + down * 180;
+    this.box('#6e4d30', 12, 8, W - 24, H - 16); for (let i = 0; i < 9; i++) this.box('rgba(0,0,0,.14)', 12, 20 + i * 23, W - 24, 2);
+    this.box('#e8402a', x0, Y(0), w, 180); this.box('rgba(255,255,255,.25)', x0, Y(0), w, 4); this.box('rgba(0,0,0,.3)', x0, Y(1) - 6, w, 6);
+    for (let i = 0; i < 90; i++) this.box(i % 2 ? '#c8341f' : '#ff6a48', x0 + ((i * 83) % (w - 6)), Y(0) + 6 + ((i * 47) % 164), 4, 3);
+    const path = (cut: number, from: number, to: number): [number, number][] => Array.from({ length: 21 }, (_, k) => { const d = from + ((to - from) * k) / 20; return [X(j.line(cut, d)), Y(d)]; });
+    for (let i = 0; i < Cut.CUTS; i++) {
+      // A finished cut is a gap right through, as crooked as the score it followed.
+      if (i < j.marks.length) { this.line(path(i, 0, 1), '#3a1c10', 7); g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.fillStyle = j.marks[i] > 0.5 ? TONES.cash : TONES.bad; g.fillText(j.marks[i] > 0.5 ? 'Clean' : 'Ragged', X(j.line(i, 0)), 19); continue; }
+      const on = i === j.at && !j.done; g.setLineDash([7, 6]); this.line(path(i, 0, 1), on ? INK : 'rgba(255,255,255,.35)', on ? 3 : 2); g.setLineDash([]);
+      if (on && j.deep > 0) this.line(path(i, 0, j.deep), '#3a1c10', 6);
+    }
+    if (j.done) return;
+    const x = X(j.x), y = Y(Math.max(-0.1, Math.min(1.1, j.reach)));
+    if (!j.held) { g.beginPath(); g.arc(X(j.line(j.at, j.deep)), Y(j.deep), 9, 0, 7); g.strokeStyle = TONES.goal; g.lineWidth = 2; g.stroke(); }
+    g.save(); g.translate(x, y); g.rotate(0.35);
+    g.fillStyle = '#dfe4ea'; g.beginPath(); g.moveTo(0, 4); g.lineTo(-7, -18); g.lineTo(-7, -46); g.lineTo(5, -46); g.lineTo(5, -8); g.closePath(); g.fill(); this.line([[0, 4], [5, -8], [5, -46]], '#0a0a0a', 2);
+    this.box('#1a1a1c', -9, -78, 16, 32); this.box(TONES.goal, -9, -50, 16, 4); g.restore();
+    const left = 1 - j.time / Cut.LIMIT; this.box('rgba(255,255,255,.18)', W - 26, 40, 8, 164); this.box(left > 0.25 ? INK : TONES.bad, W - 26, 40 + 164 * (1 - left), 8, 164 * left);
   }
   /** The mould, cut open, with the next chunks waiting beside it. */
   private mould(j: Pack) {

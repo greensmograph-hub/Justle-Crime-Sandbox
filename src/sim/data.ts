@@ -49,7 +49,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   coffee: it('Mountain coffee', 120, true, 16, false, 0x8a5a34), sneakers: it('Unreleased sneakers', 280, true, 8, false, 0xf07838), processors: it('Prototype processors', 500, true, 8, true, 0x3a9a78),
   silk: it('Raw silk', 240, true, 8, false, 0xd8589a), scent: it('French perfume', 260, true, 10, true, 0xe8b0d8), vinyl: it('Import pressings', 110, true, 20, false, 0x5868c8),
 };
-/** Small dealing. One Brick breaks by hand into this many chips, which fit in the pockets and are worth a little more than the Brick was. */
+/** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
 export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30 };
@@ -121,7 +121,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
@@ -154,6 +154,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   computer: { name: 'Computer', cost: 250, w: 1.1, d: 0.7, h: 1.25, note: '12 slots: 4 mining rigs, 3 phone walls, 4 render nodes or a mix. Gets you online, and can be hacked' },
   netrack: { name: 'Server rack', cost: 400, w: 0.7, d: 0.8, h: 1.8, note: 'Feeds frames to 4 render nodes in the room' },
   drives: { name: 'Hard drives', cost: 180, w: 0.8, d: 0.5, h: 1.3, note: 'Holds the footage for 3 render nodes in the room' },
+  cutting: { name: 'Cutting table', cost: 220, w: 1.2, d: 0.7, h: 1.0, note: '2 Brick in, 10 Brick chips out', recipe: { needs: { brick: 2 }, hours: 2, out: { chip: 2 * CHIPS.per }, cash: 0, verb: 'Cutting' } },
   kneader: { name: 'Clay kneader', cost: 350, w: 1.1, d: 0.7, h: 1.2, note: '6 ember clay in, 6 raw slabs out', recipe: { needs: { clay: 6 }, hours: 3, out: { slab: 6 }, cash: 0, verb: 'Kneading' } },
   kiln: { name: 'Block kiln', cost: 600, w: 1.1, d: 0.9, h: 1.6, note: '6 raw slabs and 1 bond paper in, 4 Brick out. Faster with other kilns lit in the room', recipe: { needs: { slab: 6, paper: 1 }, hours: 4, out: { brick: 4 }, cash: 0, verb: 'Firing' } },
   trap: { name: 'Crystal tank', cost: 350, w: 1, d: 0.7, h: 1.7, note: '4 glint salts in, 8 raw Sparkle out. Grows fast in the cool of night, slowly by day', recipe: { needs: { neon: 4 }, hours: 4, out: { shimmer: 8 }, cash: 0, verb: 'Growing' } },
@@ -169,7 +170,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },
   safe: { name: 'Safe', cost: 900, w: 0.8, d: 0.7, h: 1.1, note: 'Locks away $20,000 and 30 goods. Thieves and raiders almost never get in' },
-  filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Stops smell complaints about weed in this room' },
+  filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Stops smell complaints about weed and Brick cutting in this room' },
   vent: { name: 'Vent hood', cost: 200, w: 0.8, d: 0.5, h: 1.7, note: 'Stills and bottling in this room rarely catch fire' },
   extinguisher: { name: 'Fire extinguisher', cost: 90, w: 0.35, d: 0.35, h: 0.9, note: 'Usually puts a fire in this room out before it costs you a batch' },
   uvcheck: { name: 'UV checker', cost: 300, w: 0.7, d: 0.6, h: 1.05, note: 'Catches bad bills and IDs in this room before they are traced' },

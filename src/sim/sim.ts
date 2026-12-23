@@ -38,7 +38,7 @@ import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CAR_TRUST, CASH, CHIPS, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
+  BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier,
 } from './data';
 
@@ -569,21 +569,12 @@ export class Sim {
   pocketHeld(): Result {
     const h = this.state.hand;
     if (h?.item === 'cash') return pocketCash(this);
-    if (h?.item === 'brick') return this.breakBrick();
+    if (h?.item === 'brick') return no('Brick is cut into chips at a cutting table.');
     if (!h?.item || !ITEMS[h.item].pocket) return no("That won't fit in your pockets.");
     const n = Math.min(h.n, this.pocketRoom(h.item!));
     if (n < 1) return this.pocketsFull();
     this.state.bag[h.item] += n; h.n -= n; if (!h.n) this.state.hand = null;
     return ok(`Pocketed ${n}.`);
-  }
-  /** Break one Brick, from the crate in your arms or off a rack, into chips in your pockets. */
-  breakBrick(rack?: Biz): Result {
-    const h = this.state.hand;
-    if (rack ? rack.store.brick < 1 : h?.item !== 'brick') return no('No Brick to break.');
-    if (this.pocketRoom('chip') < CHIPS.per) return no(`One Brick makes ${CHIPS.per} chips. Make room in your pockets first: ${this.pocketUsed()} of ${POCKET} are full.`);
-    if (rack) rack.store.brick--; else if (!--h!.n) this.state.hand = null;
-    this.state.bag.chip += CHIPS.per;
-    return ok(`Broke a Brick into ${CHIPS.per} chips.`);
   }
   eat(): Result {
     if (this.carrying('snacks') < 1) return no('Nothing to eat.');
