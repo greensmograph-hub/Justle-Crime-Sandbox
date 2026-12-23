@@ -16,6 +16,7 @@ export interface Self {
   /** The car that was bought, not stolen, and where it stands. */ ride: Ride | null; arrest: ArrestLevel;
   /** The hour somebody last tried to rob the player in the street. */ jumped?: number;
   /** What the last good meal is doing for the player, and the hour it wears off. */ fed?: { dish: DishId; until: number } | null;
+  /** Meals bought to go and not yet eaten, under the name the shop sold them by. */ takeout?: Takeout[];
 }
 export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; yaw: number }
 
@@ -56,6 +57,10 @@ export const DISH_KEYS = Object.keys(DISHES) as DishId[];
 export const dish = (id: DishId): Dish => DISHES[id];
 /** The dish still working, and the hours it has left. */
 export function fedOn(sim: Sim): { id: DishId; left: number } | null { const f = me(sim).fed, left = f ? f.until - sim.now() : 0; return f && left > 0 ? { id: f.dish, left } : null; }
+/** Food in a bag keeps until it is eaten. It takes its own room, not the pockets'. */
+export interface Takeout { dish: DishId; name: string }
+export const TAKEOUT = 4;
+export const takeout = (sim: Sim): Takeout[] => me(sim).takeout ?? [];
 const has = (sim: Sim, id: DishId) => fedOn(sim)?.id === id;
 /** What each boost does to the numbers. */
 export const hitPower = (sim: Sim) => (has(sim, 'burger') ? 1.35 : 1), toughness = (sim: Sim) => (has(sim, 'steak') ? 0.7 : 1), fleet = (sim: Sim) => (has(sim, 'pancakes') ? 1.12 : 1);
@@ -117,7 +122,7 @@ export const needs = {
   flow: (sim, hours) => tire(sim, ENERGY.hour * hours),
   day: sim => soil(sim, GRIME),
   // There is a bench in the cell, and a bed on the ward.
-  busted: sim => { me(sim).energy = Math.max(me(sim).energy, 50); },
+  busted: sim => { me(sim).energy = Math.max(me(sim).energy, 50); if (me(sim).arrest === 'hard') me(sim).takeout = []; },
   downed: sim => { me(sim).energy = Math.max(me(sim).energy, 60); soil(sim, 0.15); },
 } satisfies Feature<Self>;
 
@@ -161,11 +166,31 @@ export function coffee(sim: Sim, b: Biz): Result {
   if (!pay(sim, b, COFFEE)) return no(`You need ${money(COFFEE)}.`);
   perk(sim, ENERGY.coffee, 1); return ok(me(sim).cups > 3 ? 'It barely touches you now. You need to sleep.' : 'That wakes you up.');
 }
-export function meal(sim: Sim, b: Biz, id: DishId = 'burger'): Result {
-  const s = sim.state, d = dish(id); if (me(sim).energy > 95 && s.health > 95 && (fedOn(sim)?.left ?? 0) > d.hours - 2 && has(sim, id)) return no("You couldn't eat another bite.");
-  if (!pay(sim, b, d.cost)) return no(`You need ${money(d.cost)}.`);
+const stuffed = (sim: Sim, id: DishId) => me(sim).energy > 95 && sim.state.health > 95 && (fedOn(sim)?.left ?? 0) > dish(id).hours - 2 && has(sim, id);
+function digest(sim: Sim, id: DishId): Result {
+  const s = sim.state, d = dish(id);
   s.health = Math.min(100, s.health + d.health); perk(sim, d.energy, 0.6); me(sim).fed = { dish: id, until: sim.now() + d.hours };
   return ok(`${d.boost}: ${d.does} for ${d.hours} hours.`);
+}
+export function meal(sim: Sim, b: Biz, id: DishId = 'burger'): Result {
+  if (stuffed(sim, id)) return no("You couldn't eat another bite.");
+  if (!pay(sim, b, dish(id).cost)) return no(`You need ${money(dish(id).cost)}.`);
+  return digest(sim, id);
+}
+/** Pays for a meal and bags it for later. It does nothing until it is eaten. */
+export function takeAway(sim: Sim, b: Biz, id: DishId, name = dish(id).name): Result {
+  const bag = takeout(sim);
+  if (bag.length >= TAKEOUT) return no(`You can't carry more than ${TAKEOUT} meals.`);
+  if (!pay(sim, b, dish(id).cost)) return no(`You need ${money(dish(id).cost)}.`);
+  me(sim).takeout = [...bag, { dish: id, name }];
+  return ok(`${name} to go. It is on your Bag page.`);
+}
+export function eatTakeout(sim: Sim, i: number): Result {
+  const bag = takeout(sim), t = bag[i];
+  if (!t) return no('Nothing to eat.');
+  if (stuffed(sim, t.dish)) return no("You couldn't eat another bite.");
+  me(sim).takeout = bag.filter((_, k) => k !== i);
+  return digest(sim, t.dish);
 }
 
 // ---------- looks ----------

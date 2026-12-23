@@ -194,7 +194,10 @@ export const lifePlay: Play = {
       if (k === 'cart') into.push({ ...at, y: 1.15, label: `Buy something to eat · $${SNACK.cost}`, act: () => {
         if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } s.dirty -= SNACK.cost; g.sfx('cash', 0.5); const fresh = g.sim.now() - l.ate >= SNACK.every; if (fresh) { l.ate = g.sim.now(); me(g.sim).energy = Math.min(100, me(g.sim).energy + SNACK.energy); s.health = Math.min(100, s.health + SNACK.health); }
         g.hooks.toast(fresh ? 'Greasy, salty and exactly right.' : 'You are still full from the last one.', fresh ? 'good' : 'info');
-      } });
+      }, alt: { label: `Take one to go · $${SNACK.cost}`, act: () => {
+        if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } if (g.sim.pocketRoom('snacks') < 1) { g.hooks.toast('Your pockets are full.', 'bad'); return; }
+        s.dirty -= SNACK.cost; s.bag.snacks++; g.sfx('cash', 0.5); g.hooks.toast('Wrapped up in your pocket. Press Q to eat it.', 'good');
+      } } });
       else if (k === 'busker') { const q = out(c.spot, 0, 0.9); into.push({ ...q, y: 0.4, label: 'Drop $2 in the guitar case', act: () => { if (s.dirty < 2) { g.hooks.toast('Your pockets are empty.', 'bad'); return; } s.dirty -= 2; g.sfx('cash', 0.4); g.hooks.toast('"Much appreciated. This one is for you."', 'good'); } }); }
       else if (k === 'hustle') { const q = out(c.spot, 0, 0.55); into.push({ ...q, y: 0.95, label: `Bet $${BET} on the red card`, act: () => {
         if (s.dirty < BET) { g.hooks.toast(`You need $${BET}.`, 'bad'); return; } const won = Math.random() < 0.3; s.dirty += won ? BET : -BET; g.sfx(won ? 'cash' : 'deny', 0.6); g.hooks.toast(won ? `The red card. You win $${BET}. The dealer smiles a little too wide.` : 'Black. You could have sworn it was the middle one.', won ? 'good' : 'bad');

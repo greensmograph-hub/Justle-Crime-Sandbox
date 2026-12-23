@@ -12,7 +12,7 @@ import { ROOMS, roomAt } from '../sim/hall';
 import { JOBS, within } from '../sim/schedule';
 import { hasKey } from '../sim/street';
 import { LockPick } from '../ui/lockpick';
-import { shopLevel } from '../world/city';
+import { onLot, shopLevel } from '../world/city';
 import { unitOf } from '../world/interior';
 import type { Game, Near, Target } from './game';
 import { dexterity } from '../sim/needs';
@@ -103,11 +103,11 @@ export function doorStep(g: Game, dt: number) {
 }
 /** What the player can do with the doors in reach. */
 export function doorTargets(g: Game, near: Near, out: Target[]) {
-  const p = g.player;
+  const p = g.player, inside = (d: Door) => onLot(g.city.lots[d.lot], p.x, p.z);
   for (const d of g.doors.all.values()) {
     if (Math.abs(d.y - p.y) > 1.5 || !near(d.x, d.z, 2.2)) continue;
     const { type } = d.o, k = d.lock, locked = isLocked(g, d); if (type === 'shop' && !locked) continue; // these push open
     const mine = !!k && !locked && g.sim.bizAt(k.place)?.faction === 0, room = k?.kind === 'unit' ? roomAt(g.sim, k.place) : null, seat = k?.kind === 'unit' && officeAt(g.sim, k.place) !== null;
-    out.push({ ...g.doors.point(d), door: true, label: locked && k!.kind === 'unit' && chained(g.sim, k!.place) ? `Chained. ${unitOf(g.city, k!.place)!.name}` : locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
+    out.push({ ...g.doors.point(d), door: true, label: locked && k!.kind === 'unit' && chained(g.sim, k!.place) ? `Chained. ${unitOf(g.city, k!.place)!.name}` : locked ? `Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', back: inside(d) ? 'Go out the back' : 'Go in the back way', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
   }
 }
