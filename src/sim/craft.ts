@@ -10,9 +10,9 @@ import type { Furn, Sim } from './sim';
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
 
 /** The jobs there are to do by hand. */
-export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'pack' | 'harvest' | 'load';
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load';
 /** The job a running batch offers on each machine. */
-export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh', kneader: 'knead', kiln: 'pack', trap: 'harvest', dome: 'load' };
+export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh', kneader: 'knead', cutting: 'cut', kiln: 'pack', trap: 'harvest', dome: 'load' };
 export const CRAFT = {
   /** Most that good work adds to a batch, as a share of it: sowing and trimming for plants, one job for everything else. */ sow: 0.1, trim: 0.2, work: 0.25,
   /** Soil goes from soaked to dry in this many hours of growing. */ soak: 10, /** How fast plants grow in dry soil. */ dry: 0.6,

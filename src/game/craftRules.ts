@@ -145,6 +145,35 @@ export class Knead extends Job {
   }
 }
 
+/** Draws a blade down the scored lines of a Brick, one after another. The scores wander, so the hand has to follow them. */
+export class Cut extends Job {
+  static readonly CUTS = 4; static readonly TOP = 0.15; static readonly BOTTOM = 0.85; static readonly LIMIT = 28;
+  /** How straight each finished cut came out. */ readonly marks: number[] = []; time = 0; /** How far down the line in hand the blade has got, 0 to 1. */ deep = 0; readonly room: number;
+  private good = 0; private readonly bends: number[];
+  constructor(hand = 1, random: () => number = Math.random) {
+    super(hand, random); this.room = 0.022 * (0.5 + hand / 2); this.x = 0.2; this.y = Cut.TOP;
+    this.bends = Array.from({ length: Cut.CUTS }, () => random() * 6.28);
+  }
+  get at() { return Math.min(this.marks.length, Cut.CUTS - 1); }
+  /** Where a scored line runs, across the board, at a share of the way down it. */
+  line(cut: number, down: number) { return (cut + 1) / (Cut.CUTS + 1) + 0.035 * Math.sin(this.bends[cut] + down * 5); }
+  /** How far down the Brick the blade is held. */
+  get reach() { return (this.y - Cut.TOP) / (Cut.BOTTOM - Cut.TOP); }
+  get inside() { return Math.abs(this.x - this.line(this.at, this.deep)) <= this.room; }
+  private end() { this.finish(this.marks.reduce((a, m) => a + m, 0) / Cut.CUTS); }
+  protected run(dt: number) {
+    this.time += dt; if (this.time >= Cut.LIMIT) { this.end(); return; }
+    // The blade only bites where it already is: a hand that jumps ahead has to come back. Brick is stiff, so it goes at its own pace.
+    const ahead = this.reach - this.deep;
+    if (!this.held || ahead <= 0 || ahead > 0.25) return;
+    const step = Math.min(ahead, dt * 0.55, 1 - this.deep); if (this.inside) this.good += step; this.deep += step;
+    if (this.sounds.length === 0 && Math.floor(this.deep * 8) !== Math.floor((this.deep - step) * 8)) this.sounds.push(this.inside ? 'tick' : 'slip');
+    if (this.deep < 1 - 1e-6) return;
+    this.marks.push(clamp(this.good * 1.08)); this.sounds.push(this.marks[this.marks.length - 1] > 0.5 ? 'snap' : 'drop');
+    this.deep = 0; this.good = 0; this.held = false; if (this.marks.length >= Cut.CUTS) this.end();
+  }
+}
+
 type Cells = [number, number][];
 /** Clay chunks to pack, each of four squares, as [across, up]. */
 const CHUNKS: Cells[] = [[[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0], [1, 1]], [[0, 0], [1, 0], [2, 0], [0, 1]], [[0, 0], [1, 0], [2, 0], [2, 1]], [[0, 0], [1, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [0, 1], [1, 1]]];
@@ -267,10 +296,10 @@ export class Load extends Job {
 
 const JOBS: Record<Task, (hand: number) => Job> = {
   sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
-  knead: h => new Knead(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
+  knead: h => new Knead(h), cut: h => new Cut(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
 };
 export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers' };
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers' };
 /** What the player is asked to do, by machine. */
-export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
+export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', cutting: 'Cut it yourself', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${TITLE[task].toLowerCase()}`);

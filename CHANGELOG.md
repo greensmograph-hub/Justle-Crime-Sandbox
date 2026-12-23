@@ -4,6 +4,13 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.65.0
+
+- A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.
+- Brick is now cut into chips only at the cutting table. V and the storage rack no longer break it by hand.
+- Fixed: in the games for working a batch by hand, the key hints no longer stack into wide bars that push the title off the screen.
+- Test tour: a new check, "The cutting table", and "Brick chips for small deals" is now about selling them.
+
 ## 0.64.0
 
 - Floating markers in the world show where you have something to do: gold to collect, green to hand something over, blue to meet somebody, red for trouble, and white for your own map marker. They cover jobs, parcels, dead drops, sit-downs, raids, places chained over unpaid bills, parties, hotel orders, goods owed, crates left for you or landed by train and boat, and envelopes nearby.
