@@ -22,6 +22,7 @@ import { planOf } from './world/interior';
 import { loadCars } from './render/carModels';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
+import { SitdownView } from './render/sitdown';
 import { Glass } from './render/glass';
 import { droneMesh } from './render/drones';
 import { CampaignView } from './render/campaign';
@@ -67,7 +68,7 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
-  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private tracers = new TracerView(); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private sitdown = new SitdownView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private banks = new BankView(material); private tracers = new TracerView(); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private hud: Hud; private hudAt = 0; private saveAt = 30; private city: THREE.Group; readonly shadows: SunShadows;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -90,7 +91,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.banks.group, this.tracers.group, camera);
+    this.scene.add(this.city, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.sitdown.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.banks.group, this.tracers.group, camera);
   }
   show(f: () => void) { release(); f(); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -136,7 +137,7 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
-    this.crates.update(s.crates); this.envelopes.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
+    this.crates.update(s.crates); this.envelopes.update(g); this.sitdown.update(g); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.security.update(g); this.banks.update(g, camera, dt);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.

@@ -1,0 +1,123 @@
+import { bossOf, moveTalk, outfitOf, type Talk } from '../sim/rivals';
+import { meetRoom, meetY, wayIn } from '../sim/sitdown';
+import { CURB, lotFrame, lotOf } from '../world/city';
+import { clearance, planOf, type Lock, type Rect } from '../world/interior';
+import type { Actor } from './actors';
+import type { Play } from './features';
+import type { Game } from './game';
+import type { Box } from './physics';
+
+/** A sit-down as it happens: a table with chairs, the boss in one of them, and one empty for the player. Where it is comes from src/sim/sitdown.ts. */
+export interface Table {
+  x: number; y: number; z: number; /** From the boss's side of the table to the player's. */ dx: number; dz: number; outdoors: boolean;
+  /** Which talk it was laid for. */ at: number; nest: string; place: number; /** Which of POSTS somebody stands at. */ post: number;
+}
+interface Live { think: number; table: Table | null; boxes: Box[]; /** Where the player stood before sitting down. */ up: { x: number; y: number; z: number; yaw: number } | null }
+const games = new WeakMap<Game, Live>();
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { think: 0, table: null, boxes: [], up: null }); return s; };
+/** The table that is out right now, for the picture. */
+export const tableOf = (g: Game) => live(g).table;
+
+/** The table top, how far the chairs stand from the middle of it and from each other, and the height of a seat. */
+export const TABLE = { w: 1.5, d: 0.8, h: 0.75, chair: 0.74, apart: 0.37, seat: 0.46 };
+/** How near the player is when it is laid, and how far off it is cleared away. */
+const NEAR = 45, FAR = 62, EYE = 1.2;
+/** A point beside the table: metres along it to the boss's right, and out toward the player. */
+export const beside = (t: Pick<Table, 'x' | 'z' | 'dx' | 'dz'>, along: number, out: number) => ({ x: t.x - t.dz * along + t.dx * out, z: t.z + t.dx * along + t.dz * out });
+const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+
+const talkOn = (g: Game): Talk | null => { const t = g.sim.state.x.rivals.talk, now = g.sim.now(); return t && now >= t.at && now < t.until ? t : null; };
+/** The people waiting see to the lock. */
+export const expected = (g: Game, k: Lock) => { const t = talkOn(g); return !!t && t.place >= 0 && k.place === t.place && (k.kind === 'unit' || k.kind === 'stock'); };
+
+/** Where the one who stays standing can be: at either shoulder of the boss, or at an end of the table. */
+const POSTS = [[1.1, -0.75], [-1.1, -0.75], [1.15, 0], [-1.15, 0]];
+/** Whether the table, its chairs and the people at it all fit on clear floor. Returns which of the posts is free, or -1. */
+function fits(g: Game, t: Pick<Table, 'x' | 'z' | 'dx' | 'dz'>, y: number): number {
+  for (const a of [-0.6, -0.2, 0.2, 0.6]) for (const o of [-0.85, -0.45, 0, 0.45, 0.85]) if (g.walls.resolve(beside(t, a, o), 0.18, y)) return -1;
+  // The player needs a way to the chair.
+  if (g.walls.resolve(beside(t, -TABLE.apart, 1.4), 0.32, y)) return -1;
+  return POSTS.findIndex(([a, o]) => !g.walls.resolve(beside(t, a, o), 0.28, y));
+}
+/** The floor of a room that can be walked on, in steps of `S` metres, to tell whether a chair can be reached from the door. */
+const S = 0.2;
+function floorOf(g: Game, r: Rect, y: number, at: (u: number, v: number) => [number, number]) {
+  const w = Math.floor((r.u1 - r.u0) / S) + 1, d = Math.floor((r.v1 - r.v0) / S) + 1, free = Array.from({ length: w * d }, (_, i) => { const [x, z] = at(r.u0 + (i % w) * S, r.v0 + Math.floor(i / w) * S); return !g.walls.resolve({ x, z }, 0.3, y); });
+  const near = (u: number, v: number) => { let best = -1, least = 0.5; free.forEach((ok, i) => { if (!ok) return; const q = Math.hypot(r.u0 + (i % w) * S - u, r.v0 + Math.floor(i / w) * S - v); if (q < least) { least = q; best = i; } }); return best; };
+  /** Whether one point leads to another round a block of furniture. */
+  return (u0: number, v0: number, u1: number, v1: number, block: Rect) => {
+    const from = near(u0, v0), to = near(u1, v1), seen = new Set([from]), todo = [from]; if (from < 0 || to < 0) return false;
+    while (todo.length) {
+      const i = todo.pop()!; if (i === to) return true;
+      for (const n of [i % w ? i - 1 : -1, i % w < w - 1 ? i + 1 : -1, i - w, i + w]) { if (!free[n] || seen.has(n)) continue; const u = r.u0 + (n % w) * S, v = r.v0 + Math.floor(n / w) * S; if (u > block.u0 && u < block.u1 && v > block.v0 && v < block.v1) continue; seen.add(n); todo.push(n); }
+    }
+    return false;
+  };
+}
+/** Lays the table in the clearest part of the room, with the boss facing the way in. Null if there is no room for it, or no way to it. */
+function lay(g: Game, t: Talk): Table | null {
+  const base = { at: t.at, place: t.place };
+  if (t.place < 0) {
+    for (let r = 0; r < 5; r += 0.6) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, q = { x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, dx: Math.sin(a), dz: Math.cos(a) }; const post = fits(g, q, CURB); if (post >= 0) return { ...base, ...q, y: CURB, outdoors: true, nest: '', post }; }
+    return null;
+  }
+  const l = g.city.lots[lotOf(t.place)], f = lotFrame(l), [ox, oz] = f.at(0, 0), level = planOf(g.city, l.id).levels.find(k => k.n === 0)!, y = meetY(g.sim, t)!, r = meetRoom(g.sim, t.place), cu = (r.u0 + r.u1) / 2, cv = (r.v0 + r.v1) / 2;
+  const doors = level.openings.filter(o => { const c = clearance(o, 0.3); return o.type && c.u0 < r.u1 && c.u1 > r.u0 && c.v0 < r.v1 && c.v1 > r.v0; }), door = doors.find(o => o.along === 'u' && Math.abs(o.v - r.v1) < 0.2) ?? doors[0];
+  const spots: { u: number; v: number; d: number }[] = []; for (let u = r.u0 + 0.8; u < r.u1 - 0.75; u += 0.1) for (let v = r.v0 + 0.8; v < r.v1 - 0.75; v += 0.1) spots.push({ u, v, d: Math.hypot(u - cu, v - cv) });
+  // Just inside the door from the hall.
+  const leads = floorOf(g, r, y, (u, v) => f.at(u, v)), inside = door && (door.along === 'u' ? { u: door.u, v: door.v + (door.v > cv ? -0.6 : 0.6) } : { u: door.u + (door.u > cu ? -0.6 : 0.6), v: door.v });
+  for (const q of spots.sort((a, b) => a.d - b.d)) {
+    if (doors.some(o => Math.hypot(o.u - q.u, o.v - q.v) < 1.45)) continue;
+    const [x, z] = f.at(q.u, q.v), ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((a, b) => (door ? (b[0] - a[0]) * (door.u - q.u) + (b[1] - a[1]) * (door.v - q.v) : 0));
+    for (const [du, dv] of ways) { const s = { x, z, dx: f.rx * du + f.nx * dv, dz: f.rz * du + f.nz * dv }; const post = fits(g, s, y); if (post < 0) continue;
+      // The chair has to be reachable from the door, round the table.
+      const long = TABLE.chair + 0.45, wide = TABLE.w / 2 + 0.25, a = du ? long : wide, b = du ? wide : long, chair = beside(s, -TABLE.apart, TABLE.chair + 0.65), cu1 = (chair.x - ox) * f.rx + (chair.z - oz) * f.rz, cv1 = (chair.x - ox) * f.nx + (chair.z - oz) * f.nz;
+      if (!inside || leads(inside.u, inside.v, cu1, cv1, { u0: q.u - a, u1: q.u + a, v0: q.v - b, v1: q.v + b })) return { ...base, ...s, y, outdoors: false, nest: `${l.id}:0`, post }; }
+  }
+  return null;
+}
+const sitters = (g: Game) => g.crowd.list.filter(a => a.kept === 'talk');
+function clear(g: Game, s: Live) { g.walls.remove(s.boxes); s.boxes = []; s.table = null; g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk' || a.mode === 'down'); }
+
+function arrive(g: Game, s: Live, talk: Talk) {
+  const t = lay(g, talk), o = outfitOf(g.sim, talk.gang), boss = bossOf(o); if (!boss) return;
+  // Machines or crates in the way: they send word and wait somewhere else.
+  if (!t) { g.waypoint = moveTalk(g.sim); return; }
+  s.table = t; const solid = (a0: number, o0: number, a1: number, o1: number, h: number) => { const p = beside(t, a0, o0), q = beside(t, a1, o1); s.boxes.push(g.walls.add(p.x, p.z, q.x, q.z, t.y, t.y + h)); };
+  solid(-TABLE.w / 2, -TABLE.d / 2, TABLE.w / 2, TABLE.d / 2, TABLE.h);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
+  const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
+  const lead = g.crowd.name(put(-TABLE.apart, -TABLE.chair, TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
+  const [along, out] = POSTS[t.post]; put(along, out, 0).arms = 'pistol';
+}
+/** Takes the chair across from the boss. Getting up again happens once the talking stops. */
+function sit(g: Game, boss: Actor) {
+  const s = live(g), t = s.table; if (!t || boss.mode !== 'stand') return;
+  const p = g.player; s.up ??= { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; Object.assign(p, beside(t, -TABLE.apart, TABLE.chair), { y: t.y, yaw: yawTo(-t.dx, -t.dz), pitch: 0, vy: 0, lag: 0 }); g.body.eye = EYE;
+  g.hooks.talk(boss);
+}
+
+export const sitdownPlay: Play = {
+  step(g, dt) {
+    const s = live(g); if (s.up) { Object.assign(g.player, s.up, { yaw: g.player.yaw }); s.up = null; }
+    if ((s.think -= dt) > 0) return; s.think = 0.4;
+    const talk = talkOn(g), t = s.table, p = g.player;
+    if (t) {
+      const d = Math.hypot(t.x - p.x, t.z - p.z), gone = !t.outdoors && !g.interiors.active.get(lotOf(t.place))?.floors.has(0);
+      // They stay in their seats until nobody is there to see them go.
+      if (gone || d > FAR || (talk?.at !== t.at && d > 14)) clear(g, s);
+    }
+    if (talk && !s.table && Math.hypot(talk.x - p.x, talk.z - p.z) < NEAR && (talk.place < 0 || g.interiors.active.get(lotOf(talk.place))?.floors.has(0))) {
+      g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk'); arrive(g, s, talk);
+    }
+    // Whoever works in there has been told to take a walk.
+    if (talk && talk.place >= 0) g.crowd.list = g.crowd.list.filter(a => a.place !== talk.place || a.kind !== 'resident');
+    // The marker leads to the building first, and then to the table.
+    if (talk && s.table && talk.place >= 0 && !talk.met && !g.waypoint && g.interiors.at(p.x, p.z)?.plan.lot.id === lotOf(talk.place)) { if (Math.hypot(s.table.x - p.x, s.table.z - p.z) > 6) { g.waypoint = { x: s.table.x, z: s.table.z, label: 'The table' }; g.hooks.toast(wayIn(talk)); } }
+  },
+  targets(g, near, out) {
+    const t = live(g).table, boss = sitters(g).find(a => a.role === 'boss'); if (!t || !boss || boss.mode !== 'stand' || !talkOn(g)) return;
+    const q = beside(t, -TABLE.apart, TABLE.chair); if (near(q.x, q.z, 2)) out.push({ ...q, y: t.y + 0.6, label: `Sit down with ${boss.person!.first}`, act: () => sit(g, boss) });
+  },
+  home(g) { const s = live(g); s.up = null; clear(g, s); },
+};

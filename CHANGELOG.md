@@ -2,6 +2,13 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.28.0
+
+- Gang sit-downs are held at a table. The boss waits in the back room of a shop or in a warehouse, or now and then in a park or a square, and somebody stands guard. Where is picked at random each time, and it is never the pavement or a doorway.
+- The door is open for you while they wait, and the marker leads to the building and then to the table. Take the empty chair to talk, and you get up again when you are done.
+- A sit-down arranged in a saved game moves indoors by itself.
+- Test tour: new checks "A sit-down in a back room" and "A sit-down in the open". "Four rival gangs" is updated, so test it again.
+
 ## 0.27.0
 
 - Cars stop bullets, yours and everyone else's, so you can take cover behind one. Crouch to get your head down.

@@ -62,7 +62,7 @@ describe('rival gangs', () => {
 
 describe('deals', () => {
   it('are made at a sit-down in a neutral place, and cost more when they are angry', () => {
-    const s = new Sim(1); expect(askTalk(s, 1).ok).toBe(true); const t = s.state.x.rivals.talk!; expect(s.bizAt(t.lot)!.faction).toBe(-1); expect(askTalk(s, 2).ok).toBe(false);
+    const s = new Sim(1); expect(askTalk(s, 1).ok).toBe(true); const t = s.state.x.rivals.talk!; expect(s.bizAt(t.place)?.faction ?? -1).toBe(-1); expect(askTalk(s, 2).ok).toBe(false);
     const calm = terms(s, 1)[1].price; s.state.hostility[1] = 80; expect(terms(s, 1)[1].price).toBeGreaterThan(calm); at(s); expect(whereIs(s, outfitOf(s, 1), bossOf(outfitOf(s, 1))!)).toBe('talk');
     s.state.dirty = 0; expect(agree(s, 1, terms(s, 1)[1]).ok).toBe(false); expect(deal(s, 1, 'peace').ok).toBe(true); expect(atPeace(s, 1)).toBe(true); expect(s.state.hostility[1]).toBeLessThanOrEqual(20);
   });
@@ -103,7 +103,6 @@ describe('corner crews', () => {
 describe('in the street', () => {
   const g = street(7920), { sim } = g, r = sim.state.x.rivals, tick = (n = 1) => { for (let i = 0; i < n; i++) { rivalsPlay.step!(g, 0.5); pass(g); } };
   it('a crew stands on its corner', () => { const c = r.crews[0], q = lotPoint(g.city.lots[c.lot], -4); put(g, q.x, 0.15, q.z); tick(2); expect(g.crowd.list.filter(a => a.kept === `crew${c.corner}`)).toHaveLength(2); expect(g.crowd.list.some(a => a.person?.id === c.boss)).toBe(true); });
-  it('a boss waits at the sit-down', () => { sim.state.hour = 9; expect(askTalk(sim, 1).ok).toBe(true); const t = r.talk!; t.at = sim.now(); const q = lotPoint(g.city.lots[t.lot], -4); put(g, q.x, 0.15, q.z); tick(2); expect(g.crowd.list.find(a => a.kept === 'talk' && a.role === 'boss')?.person?.id).toBe(bossOf(outfitOf(sim, 1))!.who); r.talk = null; });
   it('a safehouse has its people in at night, fights back, and gives up its strongboxes', () => {
     sim.state.hour = 2; const o = outfitOf(sim, 1), place = o.lair, m = mainRoom(g.city, place), [x, z] = lotFrame(g.city.lots[lotOf(place)]).at((m.u0 + m.u1) / 2, (m.v0 + m.v1) / 2), y = placeY(g.city, place), n = o.members.length;
     put(g, x, y, z); expect(hideoutOpened(g, place)).toBe(true); expect(o.found).toBe(true); tick(2);

@@ -2,7 +2,7 @@ import { dist2 } from '../core/rng';
 import { WEAPONS, giveWeapon, type WeaponId } from '../sim/arms';
 import type { Gang, Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
-import { atHome, bossOf, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
+import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
 import type { Crate } from '../sim/sim';
 import { LockPick } from '../ui/lockpick';
 import { lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
@@ -12,7 +12,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import { GRADES, shaky } from './lockpick';
 
-/** Rival gangs at street level: corner crews, sit-downs, ambushes, friends in a fight, and safehouses. The rules are in src/sim/rivals.ts. */
+/** Rival gangs at street level: corner crews, ambushes, friends in a fight, and safehouses. The rules are in src/sim/rivals.ts. */
 interface Live { think: number; /** Seconds until the next ambush, and until friends come again. */ ambush: number; help: number; /** The safehouse floor that is loaded and has its people in. */ nest: string; /** Seconds the drone has watched each gang's building. */ watched: number[] }
 const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { think: 0, ambush: 150, help: 0, nest: '', watched: [] }); return s; };
@@ -35,15 +35,6 @@ function corners(g: Game) {
     g.crowd.name(outside(g, c.lot, 3.4, 0, key), c.boss, c.taste === 'fists' ? 'bat' : 'blade', false); outside(g, c.lot, 4.6, 0, key, 2.1).yaw += 1.2;
   }
 }
-/** The boss and somebody to watch their back wait outside a neutral place. */
-function table(g: Game) {
-  const t = g.sim.state.x.rivals.talk, now = g.sim.now(), on = !!t && now >= t.at && now < t.until, there = kept(g, 'talk');
-  if (!on || away(g, t!.lot) > FAR) { if (there.some(a => a.mode !== 'down' && a.mode !== 'fight')) dismiss(g, 'talk'); return; }
-  if (there.length || away(g, t!.lot) > NEAR) return;
-  const o = outfitOf(g.sim, t!.gang), boss = bossOf(o); if (!boss) return;
-  g.crowd.name(outside(g, t!.lot, 2.8, t!.gang, 'talk'), boss.who, boss.gun, true); outside(g, t!.lot, 4.2, t!.gang, 'talk', 2).arms = 'pistol';
-}
-
 // ---------- fights ----------
 /** At war they come looking for the player, wherever that is. */
 function hunt(g: Game, s: Live, dt: number) {
@@ -132,7 +123,7 @@ function pockets(g: Game, a: Actor) {
 export const rivalsPlay: Play = {
   step(g, dt) {
     const s = live(g); s.help = Math.max(0, s.help - dt); hunt(g, s, dt); charge(g, dt); scout(g, s, dt);
-    if ((s.think -= dt) > 0) return; s.think = 0.4; corners(g); table(g); friends(g, s); household(g, s);
+    if ((s.think -= dt) > 0) return; s.think = 0.4; corners(g); friends(g, s); household(g, s);
     // The ones who lost the player's trail go home.
     g.crowd.list = g.crowd.list.filter(a => a.kept !== 'hunt' || a.mode !== 'stand');
   },
