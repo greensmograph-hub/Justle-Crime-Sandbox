@@ -135,6 +135,19 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (const y of [h - 0.04, 1.14]) { a.tube(0.04, y, d / 2, w - 0.04, y, d / 2, 0.012, chrome, 0.012, 5); if (on) for (let i = 0; i < 6; i++) { const x = 0.16 + i * 0.176, s = 0.05 - growing * 0.012; a.tube(x, y, d / 2, x, y - 0.08, d / 2, 0.005, dark, 0.005, 3); const low = y - 0.36 + rnd() * 0.05; a.lathe(x, d / 2, [[0, low], [s, low + 0.07], [s * 0.7, low + 0.17], [0.012, y - 0.07]], leaf, 7); for (let k = 0; k < 4; k++) a.leaf(x, low + 0.07 + k * 0.05, d / 2, k * 2.4 + i, 0.1 - growing * 0.03, 0.05, -0.02, 0.06, leaf); } }
       for (let i = 0; i < Math.min(8, done * 4); i++) { const x = 0.17 + (i % 4) * 0.28, z = 0.2 + Math.floor(i / 4) * 0.2; a.lathe(x, z, [[0.06, 0.29], [0.062, 0.42], [0.05, 0.44], [0.054, 0.44], [0.054, 0.47], [0, 0.472]], [a.flat(0x6f9a48), a.flat(0xc0d0b8), chrome, chrome, chrome], 8); } break;
     }
+    case 'cutting': { // a butcher's block on steel legs: Brick waiting on the left, a cleaver in the middle, a tray of chips on the right
+      const y = h - 0.1, block = a.tex('grain', 0xd0a878, 0.7), brick = a.flat(0xe8402a, 0.35), steelDark = a.tex('steel', 0x5c6268, 1);
+      M.table(a, w, d, y - 0.06, steelDark, steelDark, true); a.block(0.02, y - 0.06, 0.02, w - 0.02, y + 0.02, d - 0.02, block, block, 0.012); const top = y + 0.02;
+      if (on) for (let i = 0; i < 3; i++) a.block(0.08, top + i * 0.065, 0.1 + i * 0.02, 0.32, top + 0.06 + i * 0.065, 0.42 + i * 0.02, brick, undefined, 0.01);
+      // The Brick under the blade comes apart as the batch goes on.
+      if (on) for (let i = 0; i < 5; i++) { const x = 0.44 + i * (0.052 + 0.012 * growing); a.block(x, top, d - 0.38, x + 0.05, top + 0.05, d - 0.14, brick, undefined, 0.006); }
+      a.quad([0.44, top + 0.004, d - 0.1], [0.78, top + 0.004, d - 0.1], [0.78, top + 0.004, 0.2], [0.44, top + 0.004, 0.2], a.flat(0x8a6a48));
+      a.block(0.5, top + 0.004, 0.08, 0.76, top + 0.018, 0.17, chrome, undefined, 0.004); a.block(0.76, top, 0.11, 0.92, top + 0.034, 0.15, dark, undefined, 0.008); // the cleaver, lying flat
+      const tray = a.tex('steel', 0xb0b8c0, 1); a.block(w - 0.36, top, d - 0.46, w - 0.06, top + 0.015, d - 0.08, tray); for (const z of [d - 0.46, d - 0.095]) a.block(w - 0.36, top, z, w - 0.06, top + 0.05, z + 0.015, tray);
+      for (let i = 0; i < Math.min(24, done * 12); i++) { const x = w - 0.33 + (i % 4) * 0.062 + rnd() * 0.012, z = d - 0.43 + (Math.floor(i / 4) % 3) * 0.1 + rnd() * 0.02; a.block(x, top + 0.015 + Math.floor(i / 12) * 0.03, z, x + 0.04, top + 0.045 + Math.floor(i / 12) * 0.03, z + 0.045, a.flat(i % 3 ? 0xe8402a : 0xff6a48, 0.35), undefined, 0.005); }
+      if (on) for (let i = 0; i < 6; i++) { const x = 0.38 + rnd() * 0.4, z = 0.3 + rnd() * 0.3; a.block(x, top, z, x + 0.014, top + 0.008, z + 0.014, brick); }
+      break;
+    }
     case 'kneader': { // a trough under two rollers, fed from a hopper
       const e = a.flat(0xd8683a, on ? 0.6 : 0.2); a.block(0, 0, 0.04, w, 0.62, d - 0.04, a.tex('steel', 0x7a6458, 1), steel, 0.015); a.block(0.08, 0.62, 0.08, w - 0.08, 0.66, d - 0.08, dark, a.flat(0x7a3a22), 0.008); for (const x of [0.04, w - 0.14]) a.block(x, 0.62, d / 2 - 0.16, x + 0.1, 1, d / 2 + 0.16, a.flat(0x9a4a30), undefined, 0.015);
       for (const z of [d / 2 - 0.09, d / 2 + 0.09]) a.tube(0.14, 0.8, z, w - 0.14, 0.8, z, 0.08, chrome, 0.08, 10); a.loft([0.36, d / 2 - 0.1, w - 0.36, d / 2 + 0.1], 0.94, [0.24, 0.1, w - 0.24, d - 0.1], h, a.tex('steel', 0xa89888, 1)); panel(0.12, 0.4, d - 0.04, 0.26); if (on) for (let i = 0; i < 4; i++) a.blob(0.26 + i * 0.19, 0.69, d / 2 + 0.17, 0.09, 0.05, 0.08, e, i, 0.2, 6, 3);

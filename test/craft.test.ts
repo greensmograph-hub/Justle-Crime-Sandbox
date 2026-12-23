@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
-import { Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
+import { Cut, Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
 import { CRAFT, canWork, progress, workByHand, type Task } from '../src/sim/craft';
 import type { FurnKind } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
@@ -18,6 +18,7 @@ function play(j: Job, limit = 90) {
       const s = j.sprigs.find(x => !x.bud && !x.cut)!, p = j.at(s); j.x += Math.max(-0.02, Math.min(0.02, p.x - j.x)); j.y += Math.max(-0.02, Math.min(0.02, p.y - j.y));
       if (j.under === s && wait <= 0) { j.press(true); j.press(false); wait = 0.35; }
     } else if (j instanceof Heat) { if (wait <= 0) { j.press(j.heat < j.mark); wait = 0.12; } }
+    else if (j instanceof Cut) { const top = j.deep < 1e-6, gx = j.line(j.at, Math.min(1, j.deep + 0.02)), gy = Cut.TOP + Math.min(1, j.deep + (top ? 0 : 0.06)) * (Cut.BOTTOM - Cut.TOP); j.x += Math.max(-0.01, Math.min(0.01, gx - j.x)); j.y += Math.max(-0.03, Math.min(0.03, gy - j.y)); j.press(Math.abs(j.x - gx) < 0.012 && j.reach >= j.deep && j.reach - j.deep < 0.2); if (!j.held && top) j.y = Math.min(j.y, gy); else if (j.held && top) j.y += 0.004; }
     else if (j instanceof Fill) j.press(j.level[j.at] < j.line[j.at] - (j.lumpy ? 0.03 : 0.05));
     else if (j instanceof Knead) { const due = j.beats.findIndex((b, i) => j.marks[i] === null && b <= j.time + 0.03); if (due >= 0) { j.press(true); j.press(false); } }
     else if (j instanceof Pack) { if (wait <= 0) { const q = j.queue[0]; if (JSON.stringify(q.cells) !== JSON.stringify(q.home.cells)) j.hit('KeyW'); else if (j.col !== q.home.x) j.hit(j.col < q.home.x ? 'KeyD' : 'KeyA'); else { j.press(true); j.press(false); } wait = 0.35; } }
@@ -29,9 +30,9 @@ function play(j: Job, limit = 90) {
 }
 /** Somebody mashing the button without looking. */
 function mash(j: Job) { let t = 0; for (; !j.done && t < 120; t += DT) { j.press(Math.floor(t * 1.7) % 2 === 0); j.nudge(Math.sin(t * 2) > 0 ? 1 : -1, Math.cos(t * 3) > 0 ? 1 : -1); j.step(DT); } return j.score; }
-const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh', 'knead', 'pack', 'harvest', 'load'];
+const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh', 'knead', 'cut', 'pack', 'harvest', 'load'];
 const rand = (seed: number) => { const r = new Rng(seed); return () => r.next(); };
-const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : t === 'knead' ? new Knead(hand, rand(seed)) : t === 'pack' ? new Pack(hand, rand(seed)) : t === 'harvest' ? new Harvest(hand, rand(seed)) : t === 'load' ? new Load(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
+const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : t === 'knead' ? new Knead(hand, rand(seed)) : t === 'cut' ? new Cut(hand, rand(seed)) : t === 'pack' ? new Pack(hand, rand(seed)) : t === 'harvest' ? new Harvest(hand, rand(seed)) : t === 'load' ? new Load(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
 
 describe('jobs by hand', () => {
   it.each(TASKS)('%s rewards care, ends in good time, and gets harder with unsteady hands', t => {

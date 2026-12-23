@@ -333,7 +333,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .theft .slips .gone { background: none; box-shadow: inset 0 0 0 1px var(--bad); }
 .craft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 0 0 8px; border: 1px solid var(--line); }
 .craft .ui-hint { margin-bottom: 8px; }
-.craft .keys { margin: 0; }
+.craft .keys { display: block; margin: 0; }
 .craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }
 
