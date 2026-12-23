@@ -141,7 +141,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       // The Brick under the blade comes apart as the batch goes on.
       if (on) for (let i = 0; i < 5; i++) { const x = 0.44 + i * (0.052 + 0.012 * growing); a.block(x, top, d - 0.38, x + 0.05, top + 0.05, d - 0.14, brick, undefined, 0.006); }
       a.quad([0.44, top + 0.004, d - 0.1], [0.78, top + 0.004, d - 0.1], [0.78, top + 0.004, 0.2], [0.44, top + 0.004, 0.2], a.flat(0x8a6a48));
-      a.block(0.5, top + 0.05, 0.14, 0.76, top + 0.17, 0.165, chrome, undefined, 0.004); a.block(0.76, top + 0.11, 0.135, 0.9, top + 0.16, 0.172, dark, undefined, 0.008);
+      a.block(0.5, top + 0.004, 0.08, 0.76, top + 0.018, 0.17, chrome, undefined, 0.004); a.block(0.76, top, 0.11, 0.92, top + 0.034, 0.15, dark, undefined, 0.008); // the cleaver, lying flat
       const tray = a.tex('steel', 0xb0b8c0, 1); a.block(w - 0.36, top, d - 0.46, w - 0.06, top + 0.015, d - 0.08, tray); for (const z of [d - 0.46, d - 0.095]) a.block(w - 0.36, top, z, w - 0.06, top + 0.05, z + 0.015, tray);
       for (let i = 0; i < Math.min(24, done * 12); i++) { const x = w - 0.33 + (i % 4) * 0.062 + rnd() * 0.012, z = d - 0.43 + (Math.floor(i / 4) % 3) * 0.1 + rnd() * 0.02; a.block(x, top + 0.015 + Math.floor(i / 12) * 0.03, z, x + 0.04, top + 0.045 + Math.floor(i / 12) * 0.03, z + 0.045, a.flat(i % 3 ? 0xe8402a : 0xff6a48, 0.35), undefined, 0.005); }
       if (on) for (let i = 0; i < 6; i++) { const x = 0.38 + rnd() * 0.4, z = 0.3 + rnd() * 0.3; a.block(x, top, z, x + 0.014, top + 0.008, z + 0.014, brick); }
