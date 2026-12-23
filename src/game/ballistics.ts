@@ -5,6 +5,8 @@
 import { WEAPONS, type WeaponId } from '../sim/arms';
 import type { Actor } from './actors';
 import type { Game } from './game';
+import { SPECS } from './carPhysics';
+import type { Car } from './traffic';
 
 export const GRAVITY = 9.8;
 /** Metres a second, the distance the sights are set to, the field of view down them, and how far the top of the sights stands above the grip. */
@@ -33,13 +35,14 @@ export interface Round {
   damage: number; head: number;
   /** From where the eye is to where the muzzle is drawn. The tracer starts there and joins the true path. */
   off: [number, number, number];
+  /** What it does to a car it hits, whether or not it was on target. */ bite: number;
 }
 export interface Impact { x: number; y: number; z: number; t: number; blood: boolean }
 
 /** A new round along a direction, lifted so that it crosses the line of sight at the distance the sights are set to. */
-export function round(x: number, y: number, z: number, yaw: number, pitch: number, b: Ballistic, more: Pick<Round, 'reach' | 'atPlayer' | 'damage' | 'head'> & { off?: Round['off'] }): Round {
+export function round(x: number, y: number, z: number, yaw: number, pitch: number, b: Ballistic, more: Pick<Round, 'reach' | 'atPlayer' | 'damage' | 'head'> & { off?: Round['off']; bite?: number }): Round {
   const up = pitch + (GRAVITY * b.zero) / (2 * b.speed * b.speed), c = Math.cos(up);
-  return { x, y, z, vx: -Math.sin(yaw) * c * b.speed, vy: Math.sin(up) * b.speed, vz: -Math.cos(yaw) * c * b.speed, far: 0, off: [0, 0, 0], ...more };
+  return { x, y, z, vx: -Math.sin(yaw) * c * b.speed, vy: Math.sin(up) * b.speed, vz: -Math.cos(yaw) * c * b.speed, far: 0, off: [0, 0, 0], bite: more.damage, ...more };
 }
 
 /** How far along a step (0 to 1) it passes through an upright body, or -1 if it misses. */
@@ -47,6 +50,49 @@ function through(x: number, y: number, z: number, sx: number, sy: number, sz: nu
   const flat = sx * sx + sz * sz, t = flat ? Math.max(0, Math.min(1, ((who.x - x) * sx + (who.z - z) * sz) / flat)) : 0;
   const h = y + sy * t - who.y;
   return Math.hypot(x + sx * t - who.x, z + sz * t - who.z) < wide && h > low && h < high ? t : -1;
+}
+
+/** Kinds that are a box from end to end, with windows only up front. */
+const BOXY = new Set(['van', 'truck', 'icecream', 'riot']);
+/** Where a bonnet or boot stands against the roof, and how high a tire reaches. */
+const WAIST = 0.64, TIRE = 0.6;
+
+export interface CarHit { c: Car; /** How far along the step, 0 to 1. */ t: number; lx: number; lz: number; pane?: number; low?: boolean }
+
+/** Where a step (sx, sy, sz) first meets a car: its body up to the waist, or the cab above it. A smashed window lets rounds through. */
+export function throughCar(c: Car, x: number, y: number, z: number, sx: number, sy: number, sz: number): CarHit | null {
+  const s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), ox = x - c.x, oz = z - c.z, base = c.y;
+  // The step in the car's own terms: across it (right positive) and along it (tail positive).
+  const from = [ox * cs - oz * sn, y - base, ox * sn + oz * cs], by = [sx * cs - sz * sn, sy, sx * sn + sz * cs];
+  const box = (y0: number, y1: number, z0: number, z1: number) => {
+    const lo = [-s.wide / 2, y0, z0], hi = [s.wide / 2, y1, z1]; let t0 = 0, t1 = 1, face = -1;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(by[i]) < 1e-9) { if (from[i] < lo[i] || from[i] > hi[i]) return null; continue; }
+      const a = (lo[i] - from[i]) / by[i], b = (hi[i] - from[i]) / by[i];
+      if (Math.min(a, b) > t0) { t0 = Math.min(a, b); face = i; }
+      t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return null;
+    }
+    // A round that starts inside one is somebody leaning on the car, not a hit.
+    return face < 0 ? null : { t: t0, face, lx: from[0] + by[0] * t0, ly: from[1] + by[1] * t0, lz: from[2] + by[2] * t0 };
+  };
+  const boxy = BOXY.has(c.kind), L = s.len / 2, waist = c.kind === 'wreck' ? s.tall * 0.8 : s.tall * (boxy ? 1 : WAIST);
+  const body = box(0, waist, -L, L), cab = !boxy && c.kind !== 'wreck' ? box(waist, s.tall, -s.len * 0.18, s.len * 0.22) : null;
+  const q = cab && (!body || cab.t < body.t) ? cab : body; if (!q) return null;
+  // The window on the face it came in by: 0 front, 1 back, 2 left, 3 right.
+  const glassy = q === cab || (boxy && q.ly > s.tall * WAIST && q.lz < -s.len / 4), pane = !glassy || q.face === 1 ? undefined : q.face === 2 ? (q.lz < 0 ? 0 : 1) : q.lx < 0 ? 2 : 3;
+  if (pane !== undefined && c.harm.glass[pane] >= 2 && q === cab) return body ? { c, t: body.t, lx: body.lx, lz: body.lz } : null;
+  return { c, t: q.t, lx: q.lx, lz: q.lz, pane, low: q.ly < TIRE };
+}
+
+/** The first car in the way of a step, not counting one the player is sitting in. */
+function carInWay(g: Game, x: number, y: number, z: number, sx: number, sy: number, sz: number, stop: number): CarHit | null {
+  let first: CarHit | null = null; const long = Math.hypot(sx, sz) + 5;
+  for (const c of g.traffic.cars) {
+    if (c === g.driving || Math.abs(c.x - x) > long || Math.abs(c.z - z) > long) continue;
+    const q = throughCar(c, x, y, z, sx, sy, sz);
+    if (q && q.t < stop) { stop = q.t; first = q; }
+  }
+  return first;
 }
 
 /** Moves every round on, and settles what it runs into. */
@@ -73,9 +119,15 @@ export function flyRounds(g: Game, dt: number) {
       const d = g.police;
       if (d.on) { const t = Math.max(0, Math.min(1, ((d.x - r.x) * sx + (d.y - r.y) * sy + (d.z - r.z) * sz) / (len * len))); if (t < stop && Math.hypot(r.x + sx * t - d.x, r.y + sy * t - d.y, r.z + sz * t - d.z) < 0.6) { stop = t; who = null; flyer = true; } }
     }
+    // A car in front of all that takes the round instead.
+    const car = carInWay(g, r.x, r.y, r.z, sx, sy, sz, stop);
+    if (car) { stop = car.t; who = null; you = flyer = false; wall = true; }
     const x = r.x + sx * stop, y = r.y + sy * stop, z = r.z + sz * stop, far = r.far + len * stop;
     const soft = Math.max(0, Math.min(1, (far / r.reach - FALLOFF.from) / (1 - FALLOFF.from))), force = r.atPlayer ? 1 : 1 - soft * (1 - FALLOFF.to);
     if (far > r.reach) return false;
+    if (car) g.traffic.shoot(car.c, r.bite, car.lx, car.lz, car);
+    // The car the player is in takes it too.
+    const ride = you && g.driving; if (ride) { const q = throughCar(ride, r.x, r.y, r.z, sx, sy, sz); g.traffic.shoot(ride, r.bite, q?.lx ?? 0, q?.lz ?? 0, q ?? {}); }
     if (who) hits.set(who, (hits.get(who) ?? 0) + (Math.abs(y - who.y - HEAD.at) < HEAD.size ? r.head : r.damage) * force);
     if (flyer) drone++;
     if (you) hurt += r.damage;
@@ -104,6 +156,6 @@ export function fireAtPlayer(g: Game, a: Actor, gun: WeaponId, onTarget: boolean
   const pitch = Math.atan2(ty - y, flat) + (GRAVITY * (flat - b.zero)) / (2 * b.speed * b.speed);
   const off: Round['off'] = [(-Math.sin(yaw)) * 0.5, 0, (-Math.cos(yaw)) * 0.5];
   const spec = WEAPONS[gun];
-  g.rounds.push(round(a.x, y, a.z, yaw, pitch, b, { reach: spec.reach * 1.2, atPlayer: true, damage: onTarget ? damage : 0, head: 0, off }));
-  for (let i = 1; i < Math.min(5, spec.pellets); i++) g.rounds.push(round(a.x, y, a.z, yaw + (Math.random() - 0.5) * 0.12, pitch + (Math.random() - 0.5) * 0.08, b, { reach: spec.reach, atPlayer: true, damage: 0, head: 0, off }));
+  g.rounds.push(round(a.x, y, a.z, yaw, pitch, b, { reach: spec.reach * 1.2, atPlayer: true, damage: onTarget ? damage : 0, head: 0, off, bite: spec.damage }));
+  for (let i = 1; i < Math.min(5, spec.pellets); i++) g.rounds.push(round(a.x, y, a.z, yaw + (Math.random() - 0.5) * 0.12, pitch + (Math.random() - 0.5) * 0.08, b, { reach: spec.reach, atPlayer: true, damage: 0, head: 0, off, bite: spec.damage }));
 }

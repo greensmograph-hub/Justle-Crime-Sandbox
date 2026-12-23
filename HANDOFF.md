@@ -35,8 +35,8 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **Addresses (0.22.0).** Every building has one. Text that sends the player somewhere uses `sim.directions(place)`.
 - **Offices and firms (0.24.0, 0.25.0).** Office floors are divided into suites, firms rent most of them, and larger firms fill several floors (`src/world/tenants.ts`). A rented office is not for sale, so do not assume a unit is free to use, for a meeting place or a safehouse. A save keeps a building undivided where anything points at a room in it (`src/sim/layout.ts`).
 - **Discovery (0.18.0, 0.21.0).** Phone pages and their panels stay hidden until they matter. Gangs, corner crews and sergeants are named only once `knownGang`, `knownCrew` or `knownCop` says so (`src/sim/unlocks.ts`). New pages and panels follow the same rule.
-- **Bullets (0.26.0).** Every shot, by anybody, is a `Round` in `src/game/ballistics.ts` that takes time to arrive and drops.
-- **Sit-downs (0.27.0).** `x.rivals.talk` has a `venue` and a `place` instead of a `lot`. Places come from `src/sim/sitdown.ts` and the table from `src/game/sitdown.ts`. Only shop back rooms and ground floor warehouses are used, never an office.
+- **Bullets (0.26.0).** Every shot, by anybody, is a `Round` in `src/game/ballistics.ts` that takes time to arrive and drops. Cars stop them and take damage (0.27.0).
+- **Sit-downs (0.28.0).** `x.rivals.talk` has a `venue` and a `place` instead of a `lot`. Places come from `src/sim/sitdown.ts` and the table from `src/game/sitdown.ts`. Only shop back rooms and ground floor warehouses are used, never an office.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
 
 ## What the merge kept
