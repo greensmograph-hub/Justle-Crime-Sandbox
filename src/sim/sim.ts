@@ -37,7 +37,7 @@ import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import {
-  BIZ, BRIBE, CAR_TRUST, CASH, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
+  BIZ, BRIBE, CAR_TRUST, CASH, CHIPS, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier,
 } from './data';
 
@@ -86,7 +86,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK = [...FOREIGN, ...MATERIALS];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -170,6 +170,7 @@ export class Sim {
     for (const b of s.biz.filter(q => q.lot > 999 && !unitOf(this.city, q.lot))) { s.bank += UNITS.lockup.cost + s.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].cost : 0), 0); s.furn = s.furn.filter(f => f.lot !== b.lot); s.orders = s.orders.filter(o => o.lot !== b.lot); s.biz = s.biz.filter(q => q !== b); for (const p of s.people) if (p.post === b.lot) p.post = this.city.home; if (s.raid?.biz === b.lot) s.raid = null; }
     for (const bag of [s.bag, ...s.biz.map(b => b.store)]) for (const k of ITEM_KEYS) bag[k] ??= 0;
     this.unpackKits();
+    this.swapStones();
     pocketOldJewelry(this);
     for (const b of s.biz) for (const k of BIZ[this.kind(b)].sells) b.stock[k] ??= this.stockMax(k);
     for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
@@ -190,6 +191,10 @@ export class Sim {
       const at = 'x' in c ? (c as Crate) : { x: home[0], y: 0.15, z: home[1] };
       for (const [k, m] of parts) s.crates.push({ id: s.nextId++, item: k, furn: null, n: c.n * m, x: at.x, y: at.y, z: at.z });
     }
+  }
+  /** Sparkle used to be finished with glass stones. Stones left waiting in an inhaler press become blank inhalers. */
+  private swapStones() {
+    for (const f of this.state.furn) if (f.kind === 'dome' && f.load.stones) { f.load.inhaler = (f.load.inhaler ?? 0) + f.load.stones * 4; delete f.load.stones; }
   }
   snapshot(): State { this.state.rng = this.rng.state; return this.state; }
 
@@ -427,15 +432,17 @@ export class Sim {
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5, this.keeper(b));
     return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
-  sellStreet(p: Person): Result {
-    if (this.carrying('weed') < 1) return no("You're not holding.");
+  /** A few small goods to somebody in the street, once a day each. */
+  sellStreet(p: Person, item: Item = 'weed'): Result {
+    const each = STREET[item];
+    if (!each || this.carrying(item) < 1) return no("You're not holding.");
     if (p.rel < -5) return no(`${p.first} isn't interested.`);
     if (p.chatDay === -this.state.day) return no(`${p.first} is good for today.`);
     p.chatDay = -this.state.day;
-    const n = Math.min(this.carrying('weed'), this.rng.int(1, 3)), total = Math.round(n * 17 * this.state.market[this.district(p.lot)].weed!);
-    this.spend('weed', n); this.state.dirty += total; noteSold(this, OWN, 'weed', n, total); this.bump('sales'); this.bump('sold:weed', n); this.bump('earned', total);
-    this.feel(p, 2, 'You sorted them out'); if (contraband(this, 'weed')) this.crime(this.district(p.lot), 2.5);
-    return ok(`Sold ${n} for ${money(total)}.`);
+    const n = Math.min(this.carrying(item), this.rng.int(1, 3)), total = Math.round(n * each * this.state.market[this.district(p.lot)][item]!);
+    this.spend(item, n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.bump('sales'); this.bump('earned', total);
+    this.feel(p, 2, 'You sorted them out'); if (contraband(this, item)) this.crime(this.district(p.lot), 2.5);
+    return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
 
   // ---------- property and turf ----------
@@ -561,11 +568,21 @@ export class Sim {
   pocketHeld(): Result {
     const h = this.state.hand;
     if (h?.item === 'cash') return pocketCash(this);
+    if (h?.item === 'brick') return this.breakBrick();
     if (!h?.item || !ITEMS[h.item].pocket) return no("That won't fit in your pockets.");
     const n = Math.min(h.n, this.pocketRoom(h.item!));
     if (n < 1) return this.pocketsFull();
     this.state.bag[h.item] += n; h.n -= n; if (!h.n) this.state.hand = null;
     return ok(`Pocketed ${n}.`);
+  }
+  /** Break one Brick, from the crate in your arms or off a rack, into chips in your pockets. */
+  breakBrick(rack?: Biz): Result {
+    const h = this.state.hand;
+    if (rack ? rack.store.brick < 1 : h?.item !== 'brick') return no('No Brick to break.');
+    if (this.pocketRoom('chip') < CHIPS.per) return no(`One Brick makes ${CHIPS.per} chips. Make room in your pockets first: ${this.pocketUsed()} of ${POCKET} are full.`);
+    if (rack) rack.store.brick--; else if (!--h!.n) this.state.hand = null;
+    this.state.bag.chip += CHIPS.per;
+    return ok(`Broke a Brick into ${CHIPS.per} chips.`);
   }
   eat(): Result {
     if (this.carrying('snacks') < 1) return no('Nothing to eat.');

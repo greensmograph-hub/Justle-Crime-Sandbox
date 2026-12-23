@@ -63,7 +63,7 @@ See "Exclusive deals" in the README and `src/sim/tied.ts`.
 
 Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip up new work.
 
-- **City variety (branch `city-variety`, not merged).** The owner is still testing `justle-next` and will say when to merge this. New games get suburbs, skyscrapers, landmarks by city type and map, gas stations, parking garages, six more trades, chains, and people and animals with things to do. See City variety in the README. Everything is behind `options.variety`, so older saves keep their city.
+- **City variety (0.58.0).** New games get suburbs, skyscrapers, landmarks by city type and map, gas stations, parking garages, six more trades, chains, and people and animals with things to do. See City variety in the README. Everything is behind `options.variety`, so older saves keep their city. If the newer landmarks leave no open block for City Hall, `generateCity` lays the city out again with one held back.
 - **Addresses (0.22.0).** Every building has one. Text that sends the player somewhere uses `sim.directions(place)`.
 - **Offices and firms (0.24.0, 0.25.0).** Office floors are divided into suites, firms rent most of them, and larger firms fill several floors (`src/world/tenants.ts`). A rented office is not for sale, so do not assume a unit is free to use, for a meeting place or a safehouse. A save keeps a building undivided where anything points at a room in it (`src/sim/layout.ts`).
 - **Discovery (0.18.0, 0.21.0).** Phone pages and their panels stay hidden until they matter. Gangs, corner crews and sergeants are named only once `knownGang`, `knownCrew` or `knownCop` says so (`src/sim/unlocks.ts`). New pages and panels follow the same rule.

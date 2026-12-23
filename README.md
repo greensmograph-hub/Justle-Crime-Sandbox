@@ -111,7 +111,7 @@ New games set `options.variety`. Without it a city is drawn as it was before, wh
 
 ## Offices and tenants
 
-`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. It also walls private rooms off along the windows of let suites (`manager` and `meeting`), opens neighbouring suites to each other (`Unit.with`, one tenant), and makes each of a corporation's floors one space behind double doors. Every suite keeps its place id, and empty offices are never changed, so saves need nothing. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
 
 ## Test tour
 
@@ -228,10 +228,10 @@ The framework for anything that produces: it is an object placed in a space the 
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
 - `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 16 game hours. Soil stays wet for 10 hours, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
-- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Catch` (light trap) and `Tune` (singing dome). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Harvest` (crystal tank) and `Load` (inhaler press). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
-- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. Sparkle: `neon` to `shimmer` in a light trap, which works best at night, then with glass stones to `sparkle` in a singing dome.
+- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. A Brick breaks by hand into pocket-sized `chip`s (`CHIPS`, `Sim.breakBrick`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which grows best in the cool of night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
 ## Crew

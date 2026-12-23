@@ -7,7 +7,7 @@
  * src/game/ambience.ts and hums.ts what there is to hear, and it all arrives here as plain numbers.
  */
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
-  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip' | 'note1' | 'note2' | 'note3' | 'note4'
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip'
   /** A computer: its mouse, starting up, a warning and new mail. */
   | 'click' | 'boot' | 'alert' | 'mail'
   /** What lives in the city besides people, and a ball on asphalt. */
@@ -153,7 +153,6 @@ const bell = (t: number, hz: number, time: number) => t < 0 ? 0 : (Math.sin(TAU 
 const chime = (t: number, hz: number, time: number) => t < 0 ? 0 : Math.sin(TAU * hz * t + 1.6 * decay(t, time / 3) * Math.sin(TAU * hz * 2 * t)) * decay(t, time);
 
 interface Recipe { level: number; variants: number; wave: () => Wave; /** Seconds before it may sound again. */ gap?: number; /** Random pitch spread. */ bend: number }
-const chimeAt = (hz: number): Recipe => ({ level: 0.22, variants: 1, bend: 0, wave: () => close(normal(make(0.7, t => bell(t, hz, 0.28) + 0.4 * bell(t, hz * 2, 0.12)))) });
 const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   // A swing through air; the landing is 'hit'.
   punch: { level: 0.2, variants: 3, bend: 0.08, wave: () => {
@@ -213,8 +212,6 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   unlock: { level: 0.3, variants: 1, bend: 0.02, wave: () => { const f = band(1300, 2), g = low(500); return close(normal(make(0.3, t => f(rnd()) * decay(t, 0.012) + (f(rnd()) * 1.6 + g(rnd()) * 3) * decay(t - 0.12, 0.02) + Math.sin(TAU * 140 * t) * decay(t - 0.12, 0.03)))); } },
   // Soil, water and heat all sound as a short rush, repeated for as long as it goes on.
   pour: { level: 0.09, variants: 4, bend: 0.12, wave: () => { const f = band(1900, 0.8), g = low(3800); return close(normal(make(0.24, t => g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 2))); } },
-  // The singing dome's four bells, far enough apart to tell by ear.
-  note1: chimeAt(523), note2: chimeAt(659), note3: chimeAt(784), note4: chimeAt(1047),
   // A one-button mouse going down and coming back up.
   click: { level: 0.16, variants: 3, bend: 0.05, wave: () => { const f = band(2900, 2.5), g = low(900); return close(normal(make(0.11, t => f(rnd()) * (decay(t, 0.004) + 0.55 * decay(t - 0.07, 0.003)) + g(rnd()) * 2 * decay(t, 0.006)))); } },
   // A warm chord from a small speaker, with the drive waking under it.
@@ -639,7 +636,7 @@ const KEEP_MB = 10, KEEP_FOR = 30;
 const CARRY: Partial<Record<Sfx, number>> = { shot: 12, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
-const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click', 'note1', 'note2', 'note3', 'note4']);
+const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);
 /** Rings are kept for these lengths, in seconds, and a place gets the nearest. */
 const RINGS = [0.25, 0.4, 0.65, 1, 1.5, 2.3, 3.6];
 export const ringFor = (s: Space) => RINGS.reduce((a, b) => (Math.abs(Math.log(b / s.rt)) < Math.abs(Math.log(a / s.rt)) ? b : a));

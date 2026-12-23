@@ -99,7 +99,7 @@ export const bustle = (hour: number) => { const h = hour % 24, at = [0.3, 0.25, 
 /** Who is in a room of a building, by what they are there for. `id` tells the people of one room apart. */
 export function inRoom(role: 'resident' | 'worker' | 'staff' | 'guest' | 'dancer', room: RoomKind | undefined, hour: number, id: number): boolean {
   const h = habit(id, 3);
-  if (room === 'office') return within(hour - h * 0.75, JOBS.office) || (h > 0.9 && within(hour, JOBS.cleaner));
+  if (room === 'office' || room === 'manager') return within(hour - h * 0.75, JOBS.office) || (h > 0.9 && within(hour, JOBS.cleaner));
   // Homes empty out while people are at work, though somebody often stays in.
   if (role === 'resident') return h < 0.45 || !within(hour - h, [9, 17]);
   if (role === 'worker') return h < 0.25 || within(hour - h, [7, 19]);

@@ -206,7 +206,7 @@ export function targets(sim: Sim, id: SchemeId): Target[] {
   }
 }
 /** Plain supplies, in an order that never changes, because saves store places in it. */
-const NEEDS: Item[] = ['soil', 'seeds', 'water', 'snacks', 'sugar', 'paper', 'ink', 'cards', 'shells', 'discs', 'tees', 'stones', 'sims', 'clay', 'neon'];
+const NEEDS: Item[] = ['soil', 'seeds', 'water', 'snacks', 'sugar', 'paper', 'ink', 'cards', 'shells', 'discs', 'tees', 'stones', 'sims', 'clay', 'neon', 'inhaler'];
 const goodsOf = (n: number): Item => (n >= 0 ? PRODUCTS[n] : NEEDS[-2 - n]);
 /** What a scheme that is under way is about, in a few words. */
 export function aim(sim: Sim, r: Run): string {

@@ -61,7 +61,7 @@ export function trace(w: Colliders, doors: Iterable<Door>, a: Point, b: Point, b
 const SOFT: Record<RoomKind, number> = {
   shop: 0.16, stock: 0.14, vault: 0.05, lobby: 0.08, passage: 0.08, corridor: 0.1, stairs: 0.045, hut: 0.1, staff: 0.12,
   living: 0.28, studio: 0.26, kitchen: 0.13, bath: 0.07, bedroom: 0.36, study: 0.3, loft: 0.15, penthouse: 0.17,
-  office: 0.26, executive: 0.3, meeting: 0.28, breakroom: 0.16, warehouse: 0.06, club: 0.24, boiler: 0.07, electrical: 0.08, laundry: 0.07, lockup: 0.1,
+  office: 0.26, manager: 0.26, executive: 0.3, meeting: 0.28, breakroom: 0.16, warehouse: 0.06, club: 0.24, boiler: 0.07, electrical: 0.08, laundry: 0.07, lockup: 0.1,
   nave: 0.08, turbine: 0.06, clockroom: 0.07, lighthouse: 0.05, rotunda: 0.07, chamber: 0.16, ward: 0.3, foyer: 0.2, auditorium: 0.3, capitolhall: 0.07, gallery: 0.09, millhall: 0.08, markethall: 0.1, dome: 0.08,
 };
 /** Sabine's formula: seconds until a sound has died away by 60 dB, and how far from its source the ring is as loud as the sound itself. `things` is how much furniture there is to soak it up. */

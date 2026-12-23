@@ -82,12 +82,13 @@ describe('a bigger house', () => {
   it('earns back what it costs', () => {
     const run = (level: number) => {
       let n = 0;
-      for (let i = 0; i < 10; i++) {
+      // Ten houses are too few for dice and cards: a change anywhere else in the city deals them other luck.
+      for (let i = 0; i < 40; i++) {
         const { s, lot, d } = house(600 + i, ['blackjack', 'slots', 'slots', 'dicetable', 'cardtable'], 20000); runner(s, lot); if (level) { bar(s, lot); d.level = level; }
         // Enough in pocket to pay the manager, and a bank that never has to be topped up.
         for (let day = 0; day < 20; day++) { s.state.dirty = 5000; d.bank = d.float = 20000; nights(s, 1); n += Object.values(d.last).reduce((a, b) => a + b, 0) - wages(s, lot) - tablesIn(s, lot).reduce((u, f) => u + GAMES[f.kind as GameKind].upkeep, 0); }
       }
-      return n / 200;
+      return n / 800;
     };
     const den = run(0), casino = run(2); expect(casino).toBeGreaterThan(den + 100); expect((casino - den) * 45).toBeGreaterThan(HOUSE_LEVELS[1].cost + HOUSE_LEVELS[2].cost + FURN.housebar.cost);
   });
