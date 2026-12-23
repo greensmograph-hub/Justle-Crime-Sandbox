@@ -113,7 +113,7 @@ function hideout(sim: Sim, rng: Rng, near: number, wide: boolean): number {
   return out.length ? rng.pick(out) : -1;
 }
 /** Everybody gets a shop to stand at. One of them minds the safehouse, unless there are too few. */
-function posts(sim: Sim, o: Outfit) {
+export function posts(sim: Sim, o: Outfit) {
   const shops = shopsOf(sim, o.gang).filter(b => b.status !== 'shut').sort((a, b) => Number(['bar', 'diner'].includes(sim.kind(b))) - Number(['bar', 'diner'].includes(sim.kind(a))) || a.lot - b.lot), rest = o.members.filter(m => !m.boss), boss = bossOf(o);
   if (boss) boss.post = shops[0]?.lot ?? -1;
   rest.forEach((m, i) => { m.post = shops.length && (i || rest.length < 3) ? shops[(i + (shops.length > 1 ? 1 : 0)) % shops.length].lot : -1; });
@@ -215,7 +215,7 @@ export function moveTalk(sim: Sim): { x: number; z: number; label: string } | nu
   return { x: m.x, z: m.z, label: `Sit-down ${venueName(sim, m)}` };
 }
 export const clock = (t: number) => { const h = Math.floor(t % 24); return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`; };
-export interface Term { kind: Deal; against: Gang | 0; /** What the player pays, or what they pay the player when it is below zero. */ price: number; no?: string }
+export interface Term { kind: Deal; against: Gang | 0; /** What the deal is worth to them in dollars, or what they would pay for it when it is below zero. */ price: number; no?: string }
 /** What could be agreed at the table right now. */
 export function terms(sim: Sim, g: Gang): Term[] {
   const r = of(sim), o = outfitOf(sim, g), { hostility, gangCash } = sim.state, t = TEMPERS[o.temper], offer = r.talk?.gang === g ? r.talk.theirs : null, out: Term[] = [];
@@ -237,16 +237,14 @@ export function terms(sim: Sim, g: Gang): Term[] {
   return out;
 }
 export const daysLeft = (sim: Sim, t: Treaty) => { const h = Math.max(0, t.until - sim.now()), d = Math.max(1, Math.round(h / 24)); return `${d} ${d === 1 ? 'day' : 'days'}`; };
-export function agree(sim: Sim, g: Gang, t: Term): Result {
-  const s = sim.state, o = outfitOf(sim, g), r = of(sim), now = terms(sim, g).find(q => q.kind === t.kind && q.against === t.against);
-  if (!now || now.no) return no(now?.no ?? 'Not possible.');
-  if (s.dirty < now.price) return no(`You need ${money(now.price)} in cash.`);
-  s.dirty -= now.price; s.gangCash[g] += now.price; if (o.war) endWar(sim, o, 30); else s.hostility[g] = Math.min(s.hostility[g], t.kind === 'turf' ? 40 : 20);
-  o.treaties = o.treaties.filter(q => q.until > sim.now()); o.treaties.push({ kind: t.kind, against: t.against, until: sim.now() + RIVALS.days * 24 }); sim.bump('treaties');
+/** The two shake hands on a deal. What it cost is settled in barter.ts. Returns what was agreed, as a sentence. */
+export function seal(sim: Sim, g: Gang, kind: Deal, against: Gang | 0): string {
+  const s = sim.state, o = outfitOf(sim, g), r = of(sim); if (o.war) endWar(sim, o, 30); else s.hostility[g] = Math.min(s.hostility[g], kind === 'turf' ? 40 : 20);
+  o.treaties = o.treaties.filter(q => q.until > sim.now()); o.treaties.push({ kind, against, until: sim.now() + RIVALS.days * 24 }); sim.bump('treaties');
   if (r.talk?.gang === g) r.talk.theirs = null;
-  if (t.kind === 'pact' && t.against) { anger(sim, t.against, 25); r.feuds[pair(g, t.against)] = s.day; }
-  const text = t.kind === 'turf' ? `You and the ${sim.factionName(g)} keep your distance for ${RIVALS.days} days` : t.kind === 'peace' ? `You and the ${sim.factionName(g)} are at peace for ${RIVALS.days} days` : `You and the ${sim.factionName(g)} stand together against the ${sim.factionName(t.against)} for ${RIVALS.days} days`;
-  sim.report(text); return ok(`"Done." ${text}.${now.price < 0 ? ` They hand over ${money(-now.price)}.` : ''}`);
+  if (kind === 'pact' && against) { anger(sim, against, 25); r.feuds[pair(g, against)] = s.day; }
+  const text = kind === 'turf' ? `You and the ${sim.factionName(g)} keep your distance for ${RIVALS.days} days` : kind === 'peace' ? `You and the ${sim.factionName(g)} are at peace for ${RIVALS.days} days` : `You and the ${sim.factionName(g)} stand together against the ${sim.factionName(against as Gang)} for ${RIVALS.days} days`;
+  sim.report(text); return text;
 }
 
 // ---------- safehouses ----------
