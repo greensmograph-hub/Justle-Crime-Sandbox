@@ -4,6 +4,8 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Brick chips, for small deals. Press V while carrying Brick to break one into 5 chips in your pockets, or use the button on the storage rack. Offer chips to people in the street, or sell them at corner stores, barbers, laundromats and garages.
+- Test tour: new check "Brick chips for small deals".
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 
