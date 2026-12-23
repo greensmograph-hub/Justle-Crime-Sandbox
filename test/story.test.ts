@@ -60,7 +60,7 @@ describe('starts', () => {
   });
   it('come back the same from a save, and a save from before them stays as it was', () => {
     const s = new Sim(33, start({ city: 'capital', from: 'projects', past: 'hustler' })); s.advance(30); const t = copy(s); expect(bare(t.city)).toBe(bare(s.city)); expect(tale(t)).toEqual(tale(s));
-    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(generateCity(33, 7, 'classic', true, true, 'metro', null, true))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
+    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(generateCity(33, 7, 'classic', true, true, 'metro', null, true, true))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
   });
 });
 
