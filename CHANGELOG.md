@@ -2,6 +2,11 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.18.0
+
+- Territory on the map now follows the blocks. Held ground is lightly tinted and edged, its buildings are coloured more strongly, and streets, water and shop pictures stay clear. Rival ground keeps a faint pattern of its own. The small map matches.
+- Pointing at a business now shows a card: its picture, coloured tags for who runs it, whether it is open, trading, protection, envelopes, raids and jobs, then hours, owner, trust and turf. The district's figures sit under their own heading.
+
 ## 0.16.0
 
 - Crashes show on cars where they happened: metal is pushed in, paint scrapes off and lamps go out. The cars you hit take damage too.
