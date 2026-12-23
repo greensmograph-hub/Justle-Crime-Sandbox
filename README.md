@@ -38,7 +38,7 @@ Slightly transparent dark panels with bold colours that each mean one thing: gre
 
 ## Performance rules
 
-- The city shares one material and one texture array, with one mesh per block for buildings and two more for everything small on it: in full within 40 m, plain beyond (`cullCity`). A street view stays under 150,000 triangles before people and cars.
+- The city shares one material and one texture array, with one mesh per block for buildings and two more for everything small on it: in full within 40 m, plain beyond (`cullCity`). Aim to keep a street view under 150,000 triangles before people and cars. A Large city goes over that in about a quarter of its street corners, and reaches about 176,000 (it was 156,000 before the taller, fuller cities).
 - People, cars, crates and doors are instanced.
 - The picture is drawn at 540 lines and scaled up; players can change this.
 - Only people near the player exist as characters. Everyone else lives in the simulation.
@@ -92,13 +92,26 @@ M, or the Map tab on the phone, fills the screen with the city. The game is paus
 
 Planning a delivery route uses the same map with the route's column beside it: click a building to add a stop, or a stop's number for its orders. **Filters** holds the shop finder and layers.
 
+## City variety
+
+New games set `options.variety`. Without it a city is drawn as it was before, which `test/story.test.ts` checks, so everything here must stay behind `variety` or `city.life`, and draw from its own random numbers.
+
+- `src/world/variety.ts` decides what a city has: `wishes()` lists landmarks and compounds by city type, map and size, `towersOf()` the skyscrapers, `MIX_NEW` the shops of each district, and `enliven()` the street furniture and `city.life`, the places where people and animals do things.
+- `src/world/brands.ts` has the chains. A brand changes how a shop looks and what its goods are called (`called`), never prices or effects.
+- `src/render/district.ts` has the architecture of each district, the houses and the tower tops; `sights.ts` the landmarks and compounds; `flavor.ts` the street furniture. Each has a plain version for far away (`lite`). Keep it plain: most of what a view costs is distant blocks.
+- `src/interiors/rooms/halls.ts` furnishes the landmarks, and `parades.ts` the six newer trades and the chains' own fittings.
+- `src/game/life.ts` puts people at those places near the player, at most `LIFE.most` at once, by the hours in `HOURS`. They have `kept = 'life'` and scatter when there is shooting. To add something to do, add a `Doing`, a place for it in `enliven()`, its hours and its `cast()`.
+- `src/game/animals.ts` moves the animals and `src/render/creatures.ts` draws them, instanced.
+- People in the game are adults, and not old ones. Don't add children, or places meant for them.
+- A test that needs an empty street uses `street(seed)`; pass `lively` for one with its people and animals.
+
 ## Addresses
 
 `src/world/address.ts` gives every building a number and a street, worked out from the city and never stored. A block is a hundred numbers along its street, odd on one side and even on the other. `sim.directions(place)` is the name and the address, for anything that sends the player somewhere. The plates over the doors are `plates` in `src/render/cityMesh.ts`.
 
 ## Offices and tenants
 
-`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
+`src/world/tenants.ts` says which firm rents which office, worked out and never stored, and which buildings have a corporation on several floors (`corporationOf`). `suites` in `src/world/interior.ts` divides an office floor, and puts offices over some shops. It also walls private rooms off along the windows of let suites (`manager` and `meeting`), opens neighbouring suites to each other (`Unit.with`, one tenant), and makes each of a corporation's floors one space behind double doors. Every suite keeps its place id, and empty offices are never changed, so saves need nothing. A save keeps a building undivided (`x.layout.whole`, see `src/sim/layout.ts`) where anything in it points at a room there. New rooms take ids from `suiteId`, so no room that was there before changes its number.
 
 ## Test tour
 
@@ -215,10 +228,10 @@ The framework for anything that produces: it is an object placed in a space the 
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
 - `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 16 game hours. Soil stays wet for 10 hours, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
-- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Catch` (light trap) and `Tune` (singing dome). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Harvest` (crystal tank) and `Load` (inhaler press). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
-- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. A Brick breaks by hand into pocket-sized `chip`s (`CHIPS`, `Sim.breakBrick`), sold in the street (`STREET`) and by some shops. Sparkle: `neon` to `shimmer` in a light trap, which works best at night, then with glass stones to `sparkle` in a singing dome.
+- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. A Brick breaks by hand into pocket-sized `chip`s (`CHIPS`, `Sim.breakBrick`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which grows best in the cool of night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
 ## Crew

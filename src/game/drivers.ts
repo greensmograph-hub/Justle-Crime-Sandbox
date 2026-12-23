@@ -55,7 +55,7 @@ function goal(g: Game, at: Stop['at']): Spot | null {
     const q = STOPS.find(h => h.id === at)?.point(sim); return q ? { x: q.x, y: 0.15, z: q.z } : null;
   }
   const b = sim.bizAt(at); if (!b) return null;
-  if (b.status === 'shut' || sim.offline(b) || !floorUp(g, at)) return doorstep(g, at);
+  if (b.status === 'shut' || sim.isClosed(b) || sim.offline(b) || !floorUp(g, at)) return doorstep(g, at);
   if (b.faction === 0 && b.status === 'owned') {
     for (const f of sim.furnIn(at).filter(isRack)) { const s = standAt(g, f); if (s && !s.boxed) return { x: s.x, y: s.y, z: s.z, inside: at }; }
     return { ...wayIn(g, at), inside: at };

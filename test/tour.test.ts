@@ -5,12 +5,13 @@ import { CHECKS } from '../src/tour/checks';
 import { report, tally } from '../src/tour/report';
 import { setScene, tourSim } from '../src/tour/run';
 import { loadMarks, REAL_SAVE, saveMarks, saveSlot, TOUR_MARKS, TOUR_SAVE } from '../src/tour/store';
+import { scenes } from '../src/game/life';
 import { street } from './street';
 import { wiring } from '../src/sim/hardware';
 import { Sim } from '../src/sim/sim';
 
 const still: Input = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
-const scene = (id: string) => { const go = CHECKS.find(c => c.id === id)!.go!, g = street(0, tourSim(go)); setScene(g, go); return g; };
+const scene = (id: string) => { const go = CHECKS.find(c => c.id === id)!.go!, g = street(0, tourSim(go), id.startsWith('city-')); setScene(g, go); return g; };
 const run = (g: Game, seconds: number, i: Partial<Input> = {}) => { for (let t = 0; t < seconds; t += 1 / 30) g.update(1 / 30, { ...still, ...i }); };
 
 describe('test tour', () => {
@@ -19,13 +20,14 @@ describe('test tour', () => {
     for (const c of CHECKS) { expect(c.todo.length, c.id).toBeGreaterThan(20); expect(c.expect.length, c.id).toBeGreaterThan(20); }
   });
   it.each(CHECKS.filter(c => c.go).map(c => [c.id, c] as const))('sets up %s and runs it', (_, c) => {
-    const g = street(0, tourSim(c.go!)); setScene(g, c.go!);
+    const g = street(0, tourSim(c.go!), c.id.startsWith('city-')); setScene(g, c.go!);
     const p = g.player; expect([p.x, p.y, p.z, p.yaw, p.pitch].every(Number.isFinite)).toBe(true);
     run(g, 0.5);
     // It survives a save and a load, which "Resume the tour game" relies on.
     new Sim(JSON.parse(JSON.stringify(g.snapshot())));
   });
   const prompts: [string, RegExp, boolean?][] = [
+    ['city-trades', /^Talk to/], ['city-cart', /^Buy something to eat/], ['city-cat', /^Pet the cat/],
     ['heist-quiet', /^Cut the alarm/], ['cashboxes', /^Open the cashbox/], ['teller-drawers', /^Empty the cash drawer/], ['check-cashing', /^(Empty the cash drawer|Pick up)/], ['heist-loud', /^Talk to/], ['cars', /^(Break into|Hot-wire)/], ['locks', /^Try/], ['mugging', /Stick them up|Shake/, true], ['pickpocket', /Pick their pocket|Reach into/, true],
     ['growing', /^Load planter/], ['handwork', /^Load still/], ['deliveries', /^Talk to/], ['trust', /^Talk to/], ['fronts', /^Talk to/], ['crew', /^Talk to/], ['energy', /^Talk to/], ['sleep-time', /^Sleep$/], ['clothes', /^Talk to/], ['jewelry', /^Talk to/], ['hours', /^Try the front door/], ['owned-things', /^Take /],
     ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer$/], ['hacking', /something is wrong/],
@@ -35,6 +37,12 @@ describe('test tour', () => {
     if (id === 'bridges') { expect(g.targets().some(t => label.test(t.label))).toBe(true); return; }
     g['aim'](); const t = g.target!;
     expect(second ? [t?.label, t?.alt?.label].join() : t?.label).toMatch(label);
+  });
+  it('finds the real thing for each part of the livelier city', () => {
+    const lot = (id: string) => { const g = scene(id), w = g.waypoint!; return { g, w, l: g.city.lots.filter(q => q.x0 - 2 < w.x && q.x1 + 2 > w.x && q.z0 - 2 < w.z && q.z1 + 2 > w.z) }; };
+    expect(lot('city-towers').l.some(l => l.floors > 19)).toBe(true); expect(lot('city-suburbs').l.some(l => l.yard)).toBe(true);
+    for (const [id, name] of [['city-gas', 'canopy'], ['city-garage', 'garage'], ['city-theater', 'theater'], ['city-capitol', 'capitol'], ['city-resort', 'ferris']]) { const { g, w } = lot(id), m = g.city.landmarks.find(q => q.kind === name); expect(m?.name, id).toBe(w.label); expect(Math.hypot(g.player.x - m!.x, g.player.z - m!.z), id).toBeLessThan(60); }
+    for (const id of ['city-busker', 'city-chess']) expect(scenes(scene(id)).some(s => `city-${s.kind}` === id), id).toBe(true);
   });
   it('leaves too little power for the lift in the power check', () => {
     const g = scene('power'), b = g.sim.owned().find(x => g.sim.furnIn(x.lot).some(f => f.kind === 'press'))!;

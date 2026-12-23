@@ -31,8 +31,8 @@ describe('a gambling house', () => {
   });
   it('earns on every kind of table over time, and never loses at cards', () => {
     for (const k of GAME_KEYS) {
-      let made = 0, worst = 0; for (let i = 0; i < 8; i++) { const { s, d } = house(100 + i, [k], 60000); let was = d.bank; d.credit = false; nights(s, 25, () => { d.bank += 0; worst = Math.min(worst, d.bank - was); was = d.bank; }); made += d.bank - 60000; }
-      const night = made / 200; expect(night, k).toBeGreaterThan(15); expect(night, k).toBeLessThan(500);
+      let made = 0, worst = 0; for (let i = 0; i < 16; i++) { const { s, d } = house(100 + i, [k], 60000); let was = d.bank; d.credit = false; nights(s, 25, () => { d.bank += 0; worst = Math.min(worst, d.bank - was); was = d.bank; }); made += d.bank - 60000; }
+      const night = made / 400; expect(night, k).toBeGreaterThan(15); expect(night, k).toBeLessThan(500);
       if (k === 'cardtable') expect(worst).toBeGreaterThanOrEqual(-GAMES[k].upkeep); if (k === 'roulette') expect(worst).toBeLessThan(-500);
     }
   });
@@ -55,8 +55,8 @@ describe('a gambling house', () => {
     const before = pull(s, lot), b = s.state.biz.filter(x => x.lot !== lot).sort((x, y) => Math.abs(s.lot(x).x0 - s.lot(s.home()).x0) + Math.abs(s.lot(x).z0 - s.lot(s.home()).z0) - Math.abs(s.lot(y).x0 - s.lot(s.home()).x0) - Math.abs(s.lot(y).z0 - s.lot(s.home()).z0))[0]; b.faction = 0; b.status = 'owned'; table(s, b.lot, 'slots'); expect(pull(s, lot)).toBeLessThan(before);
   });
   it('gathers regulars who run up debts', () => {
-    let regulars = 0, stuck = 0, owed = 0; for (let i = 0; i < 6; i++) { const { s, lot } = house(300 + i, ['blackjack', 'cardtable'], 20000); runner(s, lot); denAt(s, lot).float = 20000; nights(s, 25); const G = s.state.x.gambling; regulars += G.regulars.length; stuck += G.regulars.filter(r => r.stuck >= 0).length; owed += G.regulars.reduce((n, r) => n + r.debt, 0); for (const r of G.regulars) expect(r.debt).toBeLessThanOrEqual(GAMBLING.credit[r.tier]); }
-    expect(regulars).toBeGreaterThan(18); expect(stuck).toBeGreaterThan(3); expect(owed).toBeGreaterThan(2000);
+    let regulars = 0, stuck = 0, owed = 0; for (let i = 0; i < 24; i++) { const { s, lot } = house(300 + i, ['blackjack', 'cardtable'], 20000); runner(s, lot); denAt(s, lot).float = 20000; nights(s, 25); const G = s.state.x.gambling; regulars += G.regulars.length; stuck += G.regulars.filter(r => r.stuck >= 0).length; owed += G.regulars.reduce((n, r) => n + r.debt, 0); for (const r of G.regulars) expect(r.debt).toBeLessThanOrEqual(GAMBLING.credit[r.tier]); }
+    expect(regulars).toBeGreaterThan(72); expect(stuck).toBeGreaterThan(12); expect(owed).toBeGreaterThan(8000);
   });
 });
 
@@ -82,12 +82,13 @@ describe('a bigger house', () => {
   it('earns back what it costs', () => {
     const run = (level: number) => {
       let n = 0;
-      for (let i = 0; i < 10; i++) {
+      // Ten houses are too few for dice and cards: a change anywhere else in the city deals them other luck.
+      for (let i = 0; i < 40; i++) {
         const { s, lot, d } = house(600 + i, ['blackjack', 'slots', 'slots', 'dicetable', 'cardtable'], 20000); runner(s, lot); if (level) { bar(s, lot); d.level = level; }
         // Enough in pocket to pay the manager, and a bank that never has to be topped up.
         for (let day = 0; day < 20; day++) { s.state.dirty = 5000; d.bank = d.float = 20000; nights(s, 1); n += Object.values(d.last).reduce((a, b) => a + b, 0) - wages(s, lot) - tablesIn(s, lot).reduce((u, f) => u + GAMES[f.kind as GameKind].upkeep, 0); }
       }
-      return n / 200;
+      return n / 800;
     };
     const den = run(0), casino = run(2); expect(casino).toBeGreaterThan(den + 100); expect((casino - den) * 45).toBeGreaterThan(HOUSE_LEVELS[1].cost + HOUSE_LEVELS[2].cost + FURN.housebar.cost);
   });

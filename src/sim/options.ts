@@ -9,6 +9,8 @@ export interface Options {
   ring?: boolean;
   /** Set on games that have branch banks and check cashers. Older saves leave it out, for the same reason. */
   banks?: boolean;
+  /** Set on games whose city has suburbs, skyscrapers, chains and a street life of its own. Older saves leave it out, for the same reason. */
+  variety?: boolean;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */

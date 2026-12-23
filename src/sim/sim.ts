@@ -133,13 +133,13 @@ export class Sim {
     const { city: type, from, past, ...options } = chosen, start: Start = { ...PLAIN, ...(type && { city: type }), ...(from && { from }), ...(past && { past }) };
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
-      this.options.ring = this.options.banks = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from);
+      this.options.ring = this.options.banks = this.options.variety = true;
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from); settleOld(this.city, seedOrState);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety); settleOld(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -170,6 +170,7 @@ export class Sim {
     for (const b of s.biz.filter(q => q.lot > 999 && !unitOf(this.city, q.lot))) { s.bank += UNITS.lockup.cost + s.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].cost : 0), 0); s.furn = s.furn.filter(f => f.lot !== b.lot); s.orders = s.orders.filter(o => o.lot !== b.lot); s.biz = s.biz.filter(q => q !== b); for (const p of s.people) if (p.post === b.lot) p.post = this.city.home; if (s.raid?.biz === b.lot) s.raid = null; }
     for (const bag of [s.bag, ...s.biz.map(b => b.store)]) for (const k of ITEM_KEYS) bag[k] ??= 0;
     this.unpackKits();
+    this.swapStones();
     pocketOldJewelry(this);
     for (const b of s.biz) for (const k of BIZ[this.kind(b)].sells) b.stock[k] ??= this.stockMax(k);
     for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
@@ -190,6 +191,10 @@ export class Sim {
       const at = 'x' in c ? (c as Crate) : { x: home[0], y: 0.15, z: home[1] };
       for (const [k, m] of parts) s.crates.push({ id: s.nextId++, item: k, furn: null, n: c.n * m, x: at.x, y: at.y, z: at.z });
     }
+  }
+  /** Sparkle used to be finished with glass stones. Stones left waiting in an inhaler press become blank inhalers. */
+  private swapStones() {
+    for (const f of this.state.furn) if (f.kind === 'dome' && f.load.stones) { f.load.inhaler = (f.load.inhaler ?? 0) + f.load.stones * 4; delete f.load.stones; }
   }
   snapshot(): State { this.state.rng = this.rng.state; return this.state; }
 
@@ -240,7 +245,7 @@ export class Sim {
       influence: city.corners.map(() => [0, 0, 0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, ...GANGS.map(() => RIVALS[this.options.rivals].hostility)],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
       market: city.districts.map(d => Object.fromEntries(PRODUCTS.map(k => [k, roll(rng, k, 0.85, 1.15, d.id)]))),
-      wealth: city.districts.map(x => ({ downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05 })[x.kind]), gangCash: [0, ...GANGS.map(() => RIVALS[this.options.rivals].cash)],
+      wealth: city.districts.map(x => ({ downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05, suburb: 1.15 })[x.kind]), gangCash: [0, ...GANGS.map(() => RIVALS[this.options.rivals].cash)],
       jobs: [], nextJob: 1, raid: null, robbed: {}, weapons: { bat: false, pistol: false, ammo: 0 }, health: 100, stats: {}, goal: 0, won: false, x: {} as Extras,
     };
     s.bag.weed = 4; s.bag.seeds = 2; s.bag.water = 4;
@@ -1073,7 +1078,7 @@ export class Sim {
       }
     }
     for (let d = 0; d < s.wealth.length; d++) {
-      const base = { downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05 }[city.districts[d].kind], health = 1 - (shut[d] / Math.max(1, all[d])) * 0.8 - s.heat[d] / 260;
+      const base = { downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05, suburb: 1.15 }[city.districts[d].kind], health = 1 - (shut[d] / Math.max(1, all[d])) * 0.8 - s.heat[d] / 260;
       s.wealth[d] = clamp(s.wealth[d] + (base * (health + 0.1) - s.wealth[d]) * 0.12 + rng.range(-0.02, 0.02), 0.45, 1.6);
       for (const k of PRODUCTS) s.market[d][k] = clamp(s.market[d][k]! + (0.75 + 0.3 * s.wealth[d] - s.market[d][k]!) * 0.18 + roll(rng, k, -0.05, 0.05, s.seed + s.day * 31 + d), 0.5, 1.6);
     }

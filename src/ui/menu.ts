@@ -104,7 +104,7 @@ export class MainMenu {
 
   private preview() {
     const o = this.options, of = `${this.seed}/${o.size}/${o.map}/${o.city}/${o.from}`;
-    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), o.size, o.map, true, true, o.city, o.from); this.city = { of, city, map: new CityMap(city) }; }
+    if (this.city?.of !== of) { const city = generateCity(hashSeed(this.seed.trim() || 'justle'), o.size, o.map, true, true, o.city, o.from, true); this.city = { of, city, map: new CityMap(city) }; }
     return this.city;
   }
   private cityStep() {

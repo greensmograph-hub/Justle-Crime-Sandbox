@@ -4,6 +4,7 @@ import type { Colliders } from '../game/physics';
 import { facing, pickBy } from './cityKit';
 import type { MeshBuilder, Paint } from './mesh';
 import { baked } from './baked';
+import { flavorProp } from './flavor';
 import * as M from './models';
 import { Shape } from './shape';
 
@@ -98,5 +99,6 @@ export function streetProp(m: MeshBuilder, p: Prop, walls: Colliders, smart: boo
       { const f = q.at(X, 0, Z, Math.PI / 2); f.face(0.12, 0.12, Z - 0.12, H - 0.12, -0.03, post); f.face(Z / 2 - 0.012, 0.14, Z / 2 + 0.012, H - 0.14, -0.015, dark); for (const u of [0.42, 0.9, 1.54, 2.02]) { f.tube(u, 0.16, 0.04, u, H - 0.16, 0.04, 0.022, chrome, 0.022, 5); f.block(u - 0.02, 1.05, 0.04, u + 0.2, 1.1, 0.075, chrome); } }
     } wall(3.05, 1.22, s * 2.6); break;
     case 'bollard': { const c = a.flat(0x33363a); a.lathe(0, 0, [[0.26, 0], [0.26, 0.05], [0.16, 0.1], [0.14, 0.38], [0.24, 0.48], [0.27, 0.56], [0.2, 0.63], [0, 0.65]], c, 10); a.tube(-0.36, 0.42, 0, 0.36, 0.42, 0, 0.05, c, 0.05, 6, true); wall(0.25, 0.25, 0.62); break; }
+    default: flavorProp(a, p, wall, rnd);
   }
 }

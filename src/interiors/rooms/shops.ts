@@ -5,6 +5,7 @@ import type { Decorator, Kit, Skin, Spot } from '../kit';
 import { BAR } from './nightlife';
 import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
 import { COUNTER, plan, shopLook, type Floor } from './shopfront';
+import { PARADES, flair } from './parades';
 import { TRADES } from './trades';
 
 /**
@@ -177,8 +178,8 @@ const bank: Decorator = k => {
 const other: Decorator = k => { k.hang(0.6, 1.3, 2, k.paint('poster', k.rng.pick([0xf08060, 0x70c0c8, 0xf0c860]))); };
 /** The newer trades place things freely, so keep the way along the counter to the staff door open for them. */
 const trade = (d: Decorator): Decorator => k => { k.claim(0, k.d - COUNTER - 0.85, k.w, k.d); k.glow = shopLook(k.plan.lot).glow; d(k); };
-const BY_BIZ: Partial<Record<BizKind, Decorator>> = { corner, garden, print, diner, laundry, pawn, garage, barber, phones, video, bank, checks, bar: BAR, ...Object.fromEntries(Object.entries(TRADES).map(([k, d]) => [k, trade(d)])) };
+const BY_BIZ: Partial<Record<BizKind, Decorator>> = { corner, garden, print, diner, laundry, pawn, garage, barber, phones, video, bank, checks, bar: BAR, ...Object.fromEntries(Object.entries({ ...TRADES, ...PARADES }).map(([k, d]) => [k, trade(d)])) };
 
 export const SHOPS: Partial<Record<RoomKind, Decorator>> = {
-  shop: k => { const biz = k.plan.lot.biz; if (!k.bare && biz && biz !== 'home') (BY_BIZ[biz] ?? other)(k); },
+  shop: k => { const biz = k.plan.lot.biz; if (!k.bare && biz && biz !== 'home') { (BY_BIZ[biz] ?? other)(k); flair(k); } },
 };
