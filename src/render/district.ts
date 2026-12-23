@@ -1,4 +1,4 @@
-import { FLOOR, GROUND_FLOOR, lotFrame, skeleton, streetShop, type DistrictKind, type Lot } from '../world/city';
+import { houseOf, FLOOR, GROUND_FLOOR, lotFrame, skeleton, streetShop, type DistrictKind, type Lot } from '../world/city';
 import { baysOf, signSpan } from '../world/facade';
 import { brandOf } from '../world/brands';
 import type { CityType } from '../world/types';
@@ -88,8 +88,10 @@ function house(a: ReturnType<typeof overLot>, l: Lot, w: number, d: number, plai
   a.quad([w + over, y - 0.02, z1], [-over, y - 0.02, z1], [-over, y - 0.02, 0], [w + over, y - 0.02, 0], white); a.box(-over, y - 0.16, z1 - 0.04, w + over, y, z1 + 0.02, white);
   { const x = w * (l.id % 2 ? 0.2 : 0.84), b = a.tex('brick', 0xb07860, 2); a.box(x - 0.35, H, c - 0.75, x + 0.35, y + rise + 0.75, c - 0.15, b, a.flat(0x2a2624)); }
   // The porch, over the front door, and steps to it.
-  const p = Math.min(w - 0.3, 3.4 + (l.id % 3) * 2); a.quad([-0.1, 2.72, 2], [p, 2.72, 2], [p, 3.2, 0], [-0.1, 3.2, 0], tile); a.box(-0.1, 2.58, 1.86, p, 2.72, 2, white); a.quad([p, 2.6, 0], [-0.1, 2.6, 0], [-0.1, 2.6, 1.9], [p, 2.6, 1.9], white); for (let x = 0.05; x < p; x += Math.max(1.5, (p - 0.25) / 3)) a.box(x, 0.15, 1.8, x + 0.14, 2.6, 1.94, white); a.tube(0.12, 0.95, 1.87, 0.12, 0.95, 0.05, 0.03, white, 0.03, 4);
-  if (!lite && p > 5) { const s = a.at(p - 1.5, 0.15, 0.35); M.bench(s, 1.3, a.tex('grain', 0xd8d0c0, 1.2), true); } if (rng.chance(0.25)) { const f = a.at(p + 0.1, 2.4, 0.2); f.tube(0, 0, 0, 0.1, 0.9, 1.1, 0.02, white, 0.02, 4); f.quad([0.1, 0.3, 0.4], [0.1, 0.55, 1.05], [0.1, 0.95, 1.05], [0.1, 0.7, 0.4], a.flat([0xc83a3a, 0x3a5a9a, 0xe0b040][l.id % 3])); }
+  // A duplex's porch covers both its doors.
+  const duplex = houseOf(l) === 'duplex', p = duplex ? w + 0.1 : Math.min(w - 0.3, 3.4 + (l.id % 3) * 2);
+  a.quad([-0.1, 2.72, 2], [p, 2.72, 2], [p, 3.2, 0], [-0.1, 3.2, 0], tile); a.box(-0.1, 2.58, 1.86, p, 2.72, 2, white); a.quad([p, 2.6, 0], [-0.1, 2.6, 0], [-0.1, 2.6, 1.9], [p, 2.6, 1.9], white); for (let x = 0.05; x < p; x += Math.max(1.5, (p - 0.25) / 3)) a.box(x, 0.15, 1.8, x + 0.14, 2.6, 1.94, white); a.tube(0.12, 0.95, 1.87, 0.12, 0.95, 0.05, 0.03, white, 0.03, 4);
+  if (!lite && !duplex && p > 5) { const s = a.at(p - 1.5, 0.15, 0.35); M.bench(s, 1.3, a.tex('grain', 0xd8d0c0, 1.2), true); } if (rng.chance(0.25)) { const f = a.at(p + 0.1, 2.4, 0.2); f.tube(0, 0, 0, 0.1, 0.9, 1.1, 0.02, white, 0.02, 4); f.quad([0.1, 0.3, 0.4], [0.1, 0.55, 1.05], [0.1, 0.95, 1.05], [0.1, 0.7, 0.4], a.flat([0xc83a3a, 0x3a5a9a, 0xe0b040][l.id % 3])); }
 }
 /** Keeps people on the roof out of the pitched part. */
 export function houseWalls(l: Lot, walls: Colliders) { const f = lotFrame(l), H = top(l), v1 = skeleton(l).s0 - 1.7, [p, q] = f.at(-0.3, -0.5), [r, s] = f.at(f.w + 0.3, v1); walls.add(Math.min(p, r), Math.min(q, s), Math.max(p, r), Math.max(q, s), H, H + 1.6); }

@@ -2,7 +2,7 @@ import { Rng } from '../core/rng';
 import { SIDEWALK, type Block, type District, type FenceKind, type Lot, type Prop, type Strip } from './city';
 
 /** How far one panel of each reaches along a run, in metres. */
-const REACH: Record<FenceKind, number> = { rails: 2, picket: 2.16, chain: 2.68, slabs: 2.95, brick: 4 };
+const REACH: Record<FenceKind, number> = { rails: 2, picket: 2.16, chain: 2.68, slabs: 2.95, brick: 4, gate: 0, shutgate: 0 };
 
 /**
  * Fences, walls and bushes, added once the rest of the city stands. It draws from its own random numbers, so everything
@@ -50,6 +50,27 @@ export function yards(seed: number, blocks: Block[], districts: District[], lots
       if (blocked(x, z, 0.5) || [...here, ...fences].some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.2)) continue;
       out.push({ kind: 'bush', x, z, s: rng.range(0.8, 1.3), tint: rng.next() });
     }
+  }
+  return out;
+}
+
+/**
+ * Picket fences round the back yards of the houses in the suburbs: down both sides from the house and across the
+ * middle of the block, with a way in left beside the house and one panel open at the back.
+ */
+export function backGardens(seed: number, blocks: Block[], districts: District[], lots: Lot[], props: readonly Prop[], blocked: (x: number, z: number, g: number) => boolean): Prop[] {
+  const rng = new Rng(seed ^ 0x1b873593), out: Prop[] = [], long = REACH.picket;
+  for (const l of lots) {
+    const b = blocks[l.block]; if (!l.yard || districts[b.district].kind !== 'suburb') continue;
+    const mid = (b.z0 + b.z1) / 2, away = l.face ? -1 : 1, back = l.face ? l.z0 : l.z1, deep = (mid - back) * away, open = rng.int(0, Math.floor((l.x1 - l.x0) / long) - 1);
+    if (deep < long + 1) continue;
+    const put = (x: number, z: number, along: boolean) => {
+      const there = (p: Prop) => (p.x - x) ** 2 + (p.z - z) ** 2 < 1.4;
+      if (!blocked(x, z, long / 2) && !out.some(there) && !props.some(there)) out.push({ kind: 'fence', fence: 'picket', x, z, s: 1, face: along ? 1 : 3, tint: 0.5 });
+    };
+    // Sides start a panel's width clear of the house, which is the way round from the drive.
+    for (const x of [l.x0, l.x1]) for (let n = Math.floor((deep - 1.2) / long), i = 0; i < n; i++) put(x, mid - away * (i + 0.5) * long, false);
+    for (let n = Math.floor((l.x1 - l.x0) / long), i = 0; i < n; i++) if (i !== open) put(l.x0 + (l.x1 - l.x0 - n * long) / 2 + (i + 0.5) * long, mid, true);
   }
   return out;
 }

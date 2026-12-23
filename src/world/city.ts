@@ -1,7 +1,9 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
 import { shapeOf, type CityType } from './types';
-import { yards } from './yards';
+import { backDoorsOf, backStep, footing, frontStep, meets } from './backdoors';
+import { backyards } from './backyards';
+import { backGardens, yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
@@ -51,7 +53,7 @@ export interface Spot { x: number; z: number; yaw: number }
 export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
 /** Things that came with variety. They are drawn in src/render/flavor.ts. */
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
-export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick';
+export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick' | /** Across an alley as wide as the prop's `s`, standing open or shut for good. */ 'gate' | 'shutgate';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
 export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
 /** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
@@ -199,9 +201,9 @@ export const isWhole = (l: Lot) => whole.has(l);
 /** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
 const plain = new WeakSet<Lot>();
 export const keepPlain = (l: Lot, on = true) => { if (on) plain.add(l); else plain.delete(l); };
-/** A house in a suburb is one family's, or a duplex split down the middle into two. Those with a business in them are planned as shops. */
+/** A house in a suburb is one family's, or a duplex split down the middle into two. Those with a business in them are planned as shops. So is building 0, whose place id would read as none. */
 export type House = 'single' | 'duplex';
-export const houseOf = (l: Lot): House | null => (!l.yard || l.biz || l.slant || l.mark || l.civic || l.floors > 2 || plain.has(l) ? null : l.floors === 2 && own(l, 41) < 0.55 ? 'duplex' : 'single');
+export const houseOf = (l: Lot): House | null => (!l.yard || !l.id || l.biz || l.slant || l.mark || l.civic || l.floors > 2 || plain.has(l) ? null : l.floors === 2 && own(l, 41) < 0.55 ? 'duplex' : 'single');
 /** How the penthouse of a tall enough building is laid out: loft ceilings two floors high, with rooms or open plan. Null for one of the old kind. */
 export type Tall = 'loft' | 'open';
 export const tallOf = (l: Lot): Tall | null => { if (l.floors < 5 || l.slant || l.mark || plain.has(l)) return null; const r = own(l, 42); return r < 0.2 ? null : r < 0.6 ? 'loft' : 'open'; };
@@ -272,15 +274,15 @@ const SUFFIX: Record<BizKind, string[]> = {
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
-export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false): City {
-  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false);
+export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false): City {
+  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false, fenced);
   if (!variety || city.landmarks.some(m => m.kind === 'cityhall')) return city;
   // The newer landmarks can take every open block, so such a city is laid out again with one held back for City Hall,
   // unless that would leave the player no home in the neighborhood they asked for.
-  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true);
+  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true, fenced);
   return !homeKind || held.districts[held.corners[held.lots[held.home].corner].district].kind === homeKind ? held : city;
 }
-function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean): City {
+function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean, fenced: boolean): City {
   const NX = size, NZ = size;
   const FL = variety ? FLOORS_NEW : FLOORS, MX = variety ? Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, [...v, ...MIX_NEW[k as DistrictKind]]])) as typeof MIX : MIX;
   const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FL, MX), floorsOf = plan?.floors ?? FL, mixOf = plan?.mix ?? MX;
@@ -639,6 +641,7 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
 
   for (const l of lots) if (blocks[l.block].kind === 'dock' || (districts[blocks[l.block].district].kind === 'industrial' && !l.crown)) sheds.add(l);
   props.push(...yards(seed, blocks, districts, lots, props, parked, blocked));
+  props.push(...backGardens(seed, blocks, districts, lots, props, blocked));
   // Lamps along the bridges.
   for (const [a, b] of bridges) {
     const A = corners[a], B = corners[b], vertical = A.i === B.i;
@@ -657,7 +660,11 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
     if (hall) blocks[hall.block].plaza = true;
     const taken = hall ? (x: number, z: number, g: number) => blocked(x, z, g) || (Math.abs(x - hall.x) < half + 2 + g && z > hall.z - front - 7 - g && z < hall.z) : blocked;
     const made = enliven(more, { seed, type, blocks, lots, alleys, props, parked, landmarks, avenues, dock, roadX, roadZ, kindOf: b => districts[b.district].kind, blocked: taken }); props.push(...made.props); life = made.life;
+    if (fenced) props.push(...backyards({ seed, blocks, districts, lots, props, parked, landmarks, spots: life.spots, blocked }));
   }
+  // Nothing in a yard stands in the way of a house's doors.
+  const steps = lots.filter(houseOf).flatMap(l => [...backDoorsOf({ lots } as City, l.id).map(q => backStep(l, q.u, 1.2, 0.6)), ...frontDoors(l).map(q => frontStep(l, q.u, l.yard!))]);
+  for (let i = props.length - 1; i >= 0; i--) if (props[i].kind !== 'vent' && props[i].kind !== 'lights' && steps.some(s => meets(s, footing(props[i])))) props.splice(i, 1);
   return { seed, districts, corners, blocks, lots, alleys, parked, props, gangs, roadX, roadZ, home: homeLot.id, edges: [...open.values(), ...avenues.map((v): [number, number] => [v.a, v.b])],
     avenues, rail, landmarks, billboards, wedges, dock, map, water, high, bridges,
     ringed: ring && (map === 'hills' || map === 'forks'), ...(life ? { type, life } : {}) };

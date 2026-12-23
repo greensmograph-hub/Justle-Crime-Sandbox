@@ -4,6 +4,22 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Houses in the suburbs are rebuilt inside. A single family house has one front door, a back door from the kitchen to a fenced yard, and bedrooms upstairs. A duplex has two front doors, left and right, with the house split down the middle. A house costs $2,400 to buy and a duplex half $1,600.
+- Penthouses in buildings of five floors or more can now have loft ceilings two floors high: brick and timber lofts ($13,000) or open-plan ones with a kitchen island ($16,000). Some keep the old layout.
+- A house or penthouse you already own or have things in stays as it was.
+- Test tour: a new check, "Loft penthouses", and "The suburbs" is rewritten.
+
+## 0.66.0
+
+- Fixed: people in the alleys between blocks sat in mid-air. Their tables and chairs were there all along but were never drawn, and neither were the stalls, planters, tents and strings of lights around them. You see them all now, and can't walk through them.
+- Phone booths, news boxes and mailboxes face the pavement instead of the road.
+- Barrel fires burn with moving flames, sparks and smoke, and light up the ground at night.
+- Steam hisses out of street vents and some manholes now and then, for a few seconds at a time.
+- Back doors on most buildings. They lead through the staff room to the hall, so you can slip in or out the back.
+- New games only: chain link fences split up the yards behind buildings, and the narrow alleys into them have gates. Some gates are locked, but there is always another way through.
+- Fixed: the police sometimes couldn't find their way through a narrow alley to somebody hiding behind the buildings.
+- Test tour: a new group of checks, "New 11: streets and back alleys".
+
 ## 0.65.0
 
 - A new machine, the cutting table (order it from the phone, under Machines). It takes 2 Brick and turns out 10 Brick chips in two hours, and works like a drying rack: crew can run it, or you can cut the batch yourself for a bigger one by drawing the blade down the scored lines. It can draw smell complaints, which a carbon filter stops.

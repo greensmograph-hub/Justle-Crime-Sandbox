@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BACK_W, backDoorsOf, staffRoom } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -21,7 +22,7 @@ export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
-export type DoorType = 'street' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
+export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
@@ -99,7 +100,9 @@ function plan(city: City, l: Lot): Plan {
     if (Math.abs(a.v1 - b.v0) < 0.01) { const lo = Math.max(a.u0, b.u0), hi = Math.min(a.u1, b.u1); door(null, (lo + hi) / 2, a.v1, 'u', hi - lo, h); }
     else { const lo = Math.max(a.v0, b.v0), hi = Math.min(a.v1, b.v1); door(null, a.u1, (lo + hi) / 2, 'v', hi - lo); }
   };
-  const front = k.c0 - 0.12, bx = lift ? 4.5 : 2.87;
+  const front = k.c0 - 0.12, bx = staffRoom(l);
+  /** The doors to the yard, on the ground floor. */
+  const backWay = (to: Level) => { for (const q of backDoorsOf(city, l.id)) to.openings.push({ u: q.u, v: lotFrame(l).d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: q.place, key: q.key }); };
 
   /** A home between the façade and the corridor: a kitchen strip and bathroom by the door, living space at the windows. */
   const home = (kind: UnitKind, u0: number, u1: number, place = 0, tall: Tall | null = null) => {
@@ -170,6 +173,7 @@ function plan(city: City, l: Lot): Plan {
         }
       });
     }
+    backWay(p.levels.find(q => q.n === 0)!);
     name(p); return p;
   }
 
@@ -210,6 +214,7 @@ function plan(city: City, l: Lot): Plan {
     }
   }
   intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
+  backWay(level);
 
   /**
    * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
@@ -376,7 +381,7 @@ export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop'; p
 /** The lock on a door, or null if it never has one. Shop doors have one, though it is only used when the business is gone. */
 export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   // The doors of a house go straight into a home, and lock like the door of any other.
-  if (o.type === 'unit' || (o.type === 'street' && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
+  if (o.type === 'unit' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
   const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));
@@ -411,16 +416,16 @@ export const TRAY = { du: 0.3, v: 1.9, y: 0.78 };
 export const ALARM = { u: 0.12, w: 0.6, y0: 1, y1: 1.75 };
 type At = { u: number; v: number };
 /**
- * Where to walk next to get from one point on a floor to another, going through doors. Null stands for the street.
+ * Where to walk next to get from one point on a floor to another, going through doors. Null stands for the street, or the yard behind.
  * `shut` says which openings can't be used. Returns null when there is no way, or none is needed.
  */
 export function wayThrough(city: City, lot: number, n: number, from: At | null, to: At | null, shut: (o: Opening) => boolean): At | null {
   const level = planOf(city, lot).levels.find(l => l.n === n); if (!level) return null;
-  const { rooms } = level, away = (r: Rect, p: At) => Math.hypot(Math.max(r.u0 - p.u, 0, p.u - r.u1), Math.max(r.v0 - p.v, 0, p.v - r.v1)), OUT = rooms.length;
-  const room = (p: At | null) => { if (!p || p.v < 0) return OUT; let b = 0; for (let i = 1; i < rooms.length; i++) if (away(rooms[i], p) < away(rooms[b], p)) b = i; return b; };
+  const { rooms } = level, { d } = lotFrame(city.lots[lot]), away = (r: Rect, p: At) => Math.hypot(Math.max(r.u0 - p.u, 0, p.u - r.u1), Math.max(r.v0 - p.v, 0, p.v - r.v1)), OUT = rooms.length;
+  const room = (p: At | null) => { if (!p || p.v < 0 || p.v > d) return OUT; let b = 0; for (let i = 1; i < rooms.length; i++) if (away(rooms[i], p) < away(rooms[b], p)) b = i; return b; };
   const a = room(from), b = room(to); if (a === b) return null;
   // Search back from the goal, so that the first link reached from the start is the next opening.
-  const seen = new Set([b]), todo = [b], front = (o: Opening) => n === 0 && o.along === 'u' && o.v < WALL;
+  const seen = new Set([b]), todo = [b], front = (o: Opening) => n === 0 && o.along === 'u' && (o.v < WALL || o.type === 'back');
   while (todo.length) {
     const c = todo.shift()!;
     for (const o of level.openings) {
@@ -429,7 +434,7 @@ export function wayThrough(city: City, lot: number, n: number, from: At | null, 
       for (const e of ends) if (!seen.has(e)) {
         if (e !== a) { seen.add(e); todo.push(e); continue; }
         const u = o.u, v = o.v === 0 ? 0.06 : o.v, r = rooms[c];
-        const s = c !== OUT && (o.along === 'u' ? (r.v0 + r.v1) / 2 > v : (r.u0 + r.u1) / 2 > u) ? 1 : -1, step = (k: number): At => (o.along === 'u' ? { u, v: v + k * s } : { u: u + k * s, v }), before = step(-0.8);
+        const s = c === OUT ? (o.type === 'back' ? 1 : -1) : (o.along === 'u' ? (r.v0 + r.v1) / 2 > v : (r.u0 + r.u1) / 2 > u) ? 1 : -1, step = (k: number): At => (o.along === 'u' ? { u, v: v + k * s } : { u: u + k * s, v }), before = step(-0.8);
         if (!from) return before;
         // Line up with the doorway first, then go through it.
         const off = o.along === 'u' ? Math.abs(from.u - u) : Math.abs(from.v - v), far = o.along === 'u' ? (v - from.v) * s : (u - from.u) * s;

@@ -385,6 +385,8 @@ const BEDS = {
   wind: () => { const f = low(t => 260 + 130 * Math.sin(TAU * t / 5) + 60 * Math.sin(TAU * t / 2 + 2)), g = band(520, 2.2), h = low(60); return half(loop(10, t => { const n = rnd(), x = f(n, t); return (x - h(x)) * 2 + g(n) * 0.16 * (1 + Math.sin(TAU * t / 3.33)); }, 0.8)); },
   /** Leaves: thousands of small dry taps. */
   leaves: () => { const h = low(1500), f = low(5200), s = low(2); return loop(6, () => { const n = rnd(), x = f(n); return (x - h(x)) * (0.35 + 9 * Math.abs(s(rnd()))) * (Math.abs(rnd()) > 0.7 ? 1.5 : 0.6); }, 0.7); },
+  /** Steam forced out through a grate. */
+  hiss: () => { const h = low(1100), f = low(5600), s = low(3); return loop(4, () => { const n = rnd(), x = f(n); return (x - h(x)) * (0.8 + 5 * Math.abs(s(rnd()))); }, 0.7); },
   /** Water slapping at a quay. */
   water: () => {
     const f = low(420), g = band(950, 1.2), at = [0.3, 1.9, 2.7, 4.4, 5.8, 7.1], D = 8;
