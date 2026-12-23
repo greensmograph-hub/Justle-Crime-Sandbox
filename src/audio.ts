@@ -9,7 +9,9 @@
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
   | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip'
   /** A computer: its mouse, starting up, a warning and new mail. */
-  | 'click' | 'boot' | 'alert' | 'mail';
+  | 'click' | 'boot' | 'alert' | 'mail'
+  /** What lives in the city besides people, and a ball on asphalt. */
+  | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
   /** m/s, 0 when not driving. */
@@ -256,6 +258,17 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const air = low(420), pop = band(1500, 1.4); let p = 0;
     return close(normal(make(0.55, t => { if (Math.abs(rnd()) > 0.9985) p = 1; p *= 0.992; return (air(rnd()) * 2.2 + pop(rnd() * p) * 3) * Math.min(1, t * 12) * Math.min(1, (0.55 - t) * 8); })));
   } },
+  // Animals. Most are a tone that bends, with a little breath in it.
+  coo: { level: 0.09, variants: 3, bend: 0.06, gap: 0.2, wave: () => { let p = 0; const f = low(900); return close(normal(make(0.75, t => { p += (300 + 45 * Math.sin(TAU * 1.4 * t)) / SR; const e = Math.max(0, Math.sin(Math.min(1, t / 0.75) * Math.PI)); return f(Math.sin(TAU * p) * (0.7 + 0.3 * Math.sin(TAU * 26 * t)) + rnd() * 0.06) * e; }))); } },
+  caw: { level: 0.15, variants: 3, bend: 0.07, gap: 0.2, wave: () => { let p = 0; const f = band(1500, 1.2); return close(normal(make(0.36, t => { p += (620 - 190 * t) / SR; return f((p % 1) * 2 - 1 + rnd() * 0.7) * Math.min(1, t * 40) * decay(t - 0.14, 0.07); }))); } },
+  gull: { level: 0.14, variants: 3, bend: 0.08, gap: 0.2, wave: () => { let p = 0; const f = band(1900, 1.5); return close(normal(make(0.62, t => { p += (900 + 620 * Math.sin(Math.min(1, t / 0.6) * Math.PI) - 300 * t) / SR; return f((p % 1) * 2 - 1 + rnd() * 0.1) * Math.sin(Math.min(1, t / 0.62) * Math.PI); }))); } },
+  chirp: { level: 0.05, variants: 4, bend: 0.15, gap: 0.08, wave: () => { let p = 0; return close(normal(make(0.13, t => { p += (3300 + 1500 * Math.sin(TAU * 11 * t)) / SR; return Math.sin(TAU * p) * Math.sin(Math.min(1, t / 0.13) * Math.PI); }))); } },
+  flap: { level: 0.16, variants: 3, bend: 0.12, gap: 0.12, wave: () => { const f = low(1500); return close(normal(make(0.7, t => f(rnd()) * Math.max(0, Math.sin(TAU * 13 * t)) ** 2 * decay(t, 0.3)))); } },
+  bark: { level: 0.26, variants: 3, bend: 0.1, gap: 0.16, wave: () => { let p = 0; const f = band(780, 1.1); return close(normal(make(0.2, t => { p += (240 + 210 * decay(t, 0.05)) / SR; return Math.tanh(2.4 * f((p % 1) * 2 - 1 + rnd() * 0.5)) * Math.min(1, t * 160) * decay(t - 0.05, 0.035); }))); } },
+  meow: { level: 0.1, variants: 3, bend: 0.1, gap: 0.4, wave: () => { let p = 0; const f = band(1300, 1.3); return close(normal(make(0.62, t => { p += (520 + 260 * Math.sin(Math.min(1, t / 0.5) * Math.PI)) / SR; return f((p % 1) * 2 - 1) * Math.sin(Math.min(1, t / 0.62) * Math.PI); }))); } },
+  squeak: { level: 0.05, variants: 3, bend: 0.12, gap: 0.12, wave: () => { let p = 0; return close(normal(make(0.09, t => { p += (3900 + 900 * t * 11) / SR; return Math.sin(TAU * p) * Math.sin(Math.min(1, t / 0.09) * Math.PI); }))); } },
+  // A basketball: a dull thump with a ring of air in it.
+  bounce: { level: 0.17, variants: 2, bend: 0.05, gap: 0.05, wave: () => { const b = sweep(190, 95, 0.02), f = low(1500); return close(normal(make(0.18, t => b(t) * decay(t, 0.035) + f(rnd()) * decay(t, 0.006)))); } },
   // Two notes a third apart, as on most cars of the time.
   horn: { level: 0.2, variants: 1, bend: 0.004, gap: 0.3, wave: () => {
     const f = low(2600), saw = (t: number, hz: number) => 1 - 2 * ((t * hz) % 1);
@@ -396,6 +409,11 @@ const BEDS = {
   fridge: () => { const f = low(500); return half(loop(4, t => 0.8 * Math.sin(TAU * 59 * t) + 0.5 * Math.sin(TAU * 118 * t + 0.4 * Math.sin(TAU * 1.5 * t)) + 0.22 * Math.sin(TAU * 236 * t) + f(rnd()) * 0.5, 0.7)); },
   /** A room full of people talking, too many to follow any of them. */
   murmur: () => { const v = Array.from({ length: 7 }, (_, i) => talker(i % 2 ? 195 + i * 7 : 105 + i * 6, 0.75)); return half(loop(9, () => v.reduce((n, f) => n + f(), 0), 0.8)); },
+  /** Somebody playing guitar for change: four chords, picked, on steel strings. */
+  busker: () => {
+    const C = [[110, 165, 220, 277], [98, 147, 196, 247], [131, 165, 196, 262], [98, 123, 196, 294]], S = 0.24, strings = C.flatMap((c, i) => [0, 2, 1, 3, 2, 1, 3, 2].map((k, j) => ({ at: (i * 8 + j) * S, hz: c[k] * (j === 3 || j === 6 ? 2 : 1), a: j % 4 ? 0.6 : 1 }))), whole = C.length * 8 * S;
+    return half(loop(whole, t => strings.reduce((n, s) => { const u = (t - s.at + whole) % whole; return u > 1.3 ? n : n + s.a * decay(u, 0.32) * (Math.sin(TAU * s.hz * u) + 0.5 * Math.sin(TAU * s.hz * 2 * u) * decay(u, 0.2) + 0.3 * Math.sin(TAU * s.hz * 3 * u) * decay(u, 0.1)); }, 0), 0.05));
+  },
   /** A television next door: one voice at a time, through a small speaker. */
   tv: () => { const a = talker(118, 0.86), b = talker(205, 0.86), h = low(260), hiss = low(3000); return half(loop(9, t => { const x = t % 4.5 < 2.6 ? a() : b(); return x - h(x) + hiss(rnd()) * 0.03; }, 0.8)); },
   /** A washing machine: water over the drum, a load that drops, and the motor. */
@@ -615,7 +633,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);

@@ -38,6 +38,7 @@ export const HOMES: Record<DistrictKind, Choice> = {
   projects: { name: 'The projects', note: 'Room for one more on your crew.' },
   industrial: { name: 'Industrial', note: 'Your crew get 6% more done.', bend: { work: 1.06 } },
   rowhouse: { name: 'Row houses', note: 'Protection pays 15% more.', bend: { protection: 1.15 } },
+  suburb: { name: 'The suburbs', note: 'A quiet name out here: crimes draw 6% less heat.', bend: { heat: 0.94 } },
 };
 export const ANYWHERE = { name: 'Anywhere', note: 'You live near the middle, and nobody knows you.' }, KIN = 1.2;
 export const PASTS: Record<Past, Choice & { wants?: Partial<Record<Ask, number>> }> = {
@@ -119,6 +120,7 @@ export const LEGACY: Legacy[] = [
   { id: 'projects', text: 'Run a crew of 10', hint: 'Give people from the projects something to do.', have: s => s.crew().length, want: 10, only: { from: 'projects' } },
   { id: 'industrial', text: 'Own 5 businesses in industrial districts', hint: 'With the deed, not as a front.', have: s => s.owned().filter(b => b.status === 'owned' && b.lot < 1000 && b.lot !== s.city.home && kindOf(s, b.lot) === 'industrial').length, want: 5, only: { from: 'industrial' } },
   { id: 'rowhouse', text: 'Protect 12 shops at once', hint: 'Every shop that pays you counts.', have: s => s.state.biz.filter(b => b.protect).length, want: 12, only: { from: 'rowhouse' } },
+  { id: 'suburb', text: 'Keep $25,000 in the bank', hint: 'What the neighbors back home would call doing well.', have: s => s.state.bank, want: 25000, cash: true, only: { from: 'suburb' } },
 ];
 /** The goals of this game: the same fifteen for everybody, one for the city, and one for the old neighborhood. */
 export const goalsOf = (sim: Sim) => { const t = tale(sim); return LEGACY.filter(g => (!g.only?.city || g.only.city === t.city) && (!g.only?.from || g.only.from === t.from)); };

@@ -1,4 +1,5 @@
 import { Rng } from '../core/rng';
+import { brandOf } from '../world/brands';
 import { shopSpan, type Lot } from '../world/city';
 import { frontKind, shopDoor } from '../world/fixtures';
 import { DOOR_H } from '../world/interior';
@@ -15,7 +16,7 @@ export interface FrontSink {
   /** Something solid. People can see and shoot through `clear` ones, but not walk through them. */
   solid(u0: number, y0: number, u1: number, y1: number, v0: number, v1: number, clear: boolean): void;
 }
-const AWNED = new Set(['corner', 'garden', 'diner', 'barber', 'laundry', 'video', 'print', 'streetwear', 'pawn']);
+const AWNED = new Set(['corner', 'garden', 'diner', 'barber', 'laundry', 'video', 'print', 'streetwear', 'pawn', 'liquor', 'records']);
 export const hasAwning = (l: Lot) => !!l.biz && AWNED.has(l.biz);
 /** The front's depth, and the top of the opening it fills. */
 export const FRONT_V0 = -0.03, FRONT_V1 = 0.15, FRONT_TOP = 2.75;
@@ -25,7 +26,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
   const [a0, a1] = shopSpan(l), W = a1 - a0, d = shopDoor(l), c = d.u - a0, kind = frontKind(l), rng = new Rng(Math.imul(l.id + 3, 0x9e3779b1) >>> 0), A = FRONT_V0, B = FRONT_V1, H = FRONT_TOP;
   const P = (tex: Paint['tex'], color = 0xffffff, scale?: number, g = 0): Paint => ({ tex, color, scale, glow: g }), F = (color: number, g = 0): Paint => ({ tex: 'white', color, glow: g });
   const inn: Paint = { ...wall, glow }, g0 = c - d.w / 2, g1 = c + d.w / 2, J = 0.08;
-  const frame = rng.pick(kind === 'pub' ? [0x8a5440, 0x4a7058, 0x744464] : kind === 'stone' ? [0x6a5a30] : kind === 'glass' ? [0x2a2c30, 0x8a9094, 0x5a3a28, 0x2f4a40, 0xc8c4b8] : [0x3a3e42, 0x5a5048]), trim = F(frame), trimIn = F(frame, glow * 0.8);
+  const frame = rng.pick(kind === 'pub' ? [0x8a5440, 0x4a7058, 0x744464] : kind === 'stone' ? [0x6a5a30] : kind === 'glass' ? [0x2a2c30, 0x8a9094, 0x5a3a28, 0x2f4a40, 0xc8c4b8] : [0x3a3e42, 0x5a5048]), own = brandOf(l), trim = F(own?.board ?? frame), trimIn = F(own?.board ?? frame, glow * 0.8);
   const bar = (u0: number, y0: number, u1: number, y1: number, e: Edges, v0 = A + 0.02, v1 = B - 0.02) => o.slab(u0, y0, u1, y1, v0, v1, trim, trimIn, e);
   const base = (u0: number, u1: number, y0: number, y1: number, p: Paint, e: Edges) => o.slab(u0, y0, u1, y1, A, B, p, inn, e);
   // The door frame, with glass or a panel over it.
@@ -45,13 +46,18 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
   };
   switch (kind) {
     case 'glass': {
-      const sill = { jewelry: 0.85, pawn: 0.7, diner: 0.75, streetwear: 0.18, laundry: 0.35 }[l.biz as string] ?? 0.45, below = l.biz === 'diner' || l.biz === 'laundry' ? P('tiles', [0xd8e4e4, 0xe0b0a0, 0xb0c8b8][l.id % 3], 1) : rng.chance(0.5) ? P('panel', frame, 1.4) : P('brick', 0xb08870, 3);
+      const sill = { jewelry: 0.85, pawn: 0.7, diner: 0.75, streetwear: 0.18, laundry: 0.35, gas: 0.3, gym: 0.12, tattoo: 0.8, arcade: 0.6 }[l.biz as string] ?? 0.45, below = own ? P('tiles', own.wall, 1) : l.biz === 'diner' || l.biz === 'laundry' ? P('tiles', [0xd8e4e4, 0xe0b0a0, 0xb0c8b8][l.id % 3], 1) : rng.chance(0.5) ? P('panel', frame, 1.4) : P('brick', 0xb08870, 3);
       for (const [a, b] of sides) {
         const { n, w } = windows(a, b, sill, 2.3, 1.7, below, trim), side = a === 0 ? 0 : 1;
         // Goods in the window, on a low stage that is solid.
         const show = (tex: Paint['tex'], h: number, scale: number, color = 0xffffff, v = 0.28) => { const m = Math.min(b - a - 0.2, 5.4), u = a + (b - a - m) / 2; o.slab(u, 0, u + m, sill + h, v, v + 0.25, P(tex, color, scale, Math.max(glow, 0.9)), P('wood', 0xb09070, 1.4, glow), 'lrt'); o.solid(u, 0, u + m, sill + h, v, v + 0.25, false); };
         switch (l.biz) {
           case 'corner': show(side ? 'shelf' : 'crate', 0.45, side ? 1.2 : 0.7); break;
+          case 'gas': show(side ? 'crate' : 'shelf', 0.5, 1.1); break;
+          case 'liquor': show('bottles', 0.55, 0.9); break;
+          case 'records': show('covers', 0.6, 0.6); break;
+          case 'tattoo': o.slab(a, sill, b, sill + 0.5, 0.08, 0.1, P('curtain', 0x8a2430, 1, glow), inn, 't'); break;
+          case 'arcade': o.slab(a, 2, b, 2.3, 0.08, 0.1, F(0xb040ff, 1), F(0x40d0ff, 1), 'b'); break;
           case 'garden': show('leaves', 0.5, 0.9); break;
           case 'video': show('covers', 0.6, 1.1); break;
           case 'phones': show('covers', 0.4, 0.8, 0xc0d8ff); break;
@@ -62,7 +68,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
             const u = a + (i + 0.5) * w, top = P('cloth', rng.pick([0xc83a3a, 0xe8e4dc, 0x2a2a30, 0x3a62a8, 0xd0a030]), undefined, 0.95), body = F(0xd8d0c4, 0.9), legs = P('cloth', rng.pick([0x2c3446, 0x5a5648, 0x1e1e22]), undefined, 0.9);
             o.slab(u - 0.15, 0.2, u + 0.15, 0.98, 0.34, 0.5, legs, legs, ''); o.slab(u - 0.25, 0.98, u + 0.25, 1.55, 0.32, 0.52, top, top, 'lrt'); o.slab(u - 0.09, 1.6, u + 0.09, 1.86, 0.34, 0.5, body, body, ''); o.slab(u - 0.35, 0, u + 0.35, 0.2, 0.2, 0.62, F(0xe8e8e8, glow), F(0xe8e8e8, glow), 't'); o.solid(u - 0.35, 0, u + 0.35, 1.8, 0.2, 0.62, false); } break;
           case 'diner': case 'barber': case 'laundry': { // A half-height net or a painted band, so people inside show over it.
-            o.slab(a, sill, b, sill + (l.biz === 'barber' ? 0.35 : 0.12), 0.08, 0.1, l.biz === 'barber' ? P('curtain', 0xe8e0d0, 1, glow) : F(0xd8503c), inn, 't'); break; }
+            o.slab(a, sill, b, sill + (l.biz === 'barber' ? 0.35 : 0.12), 0.08, 0.1, l.biz === 'barber' ? P('curtain', 0xe8e0d0, 1, glow) : F(own?.board ?? 0xd8503c), inn, 't'); break; }
         }
         // Bars over a pawnbroker's glass.
         if (l.biz === 'pawn') { const k = Math.min(12, Math.floor((b - a) / 0.32)); for (let i = 1; i < k; i++) { const u = a + ((b - a) * i) / k; o.slab(u - 0.015, sill, u + 0.015, 2.3, 0.01, 0.02, F(0x202226), F(0x202226), ''); } }

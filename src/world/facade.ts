@@ -5,12 +5,14 @@ import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, ent
 export const FACADE: Record<string, [Layer, Layer][]> = {
   downtown: [['panel', 'tower'], ['panel', 'panelWin'], ['brick', 'brickWin']], oldtown: [['brick', 'brickWin'], ['brick', 'brickWin'], ['siding', 'sidingWin']],
   projects: [['panel', 'panelWin'], ['brick', 'brickWin'], ['panel', 'panelWin']], industrial: [['metal', 'metalWin'], ['brick', 'brickWin'], ['metal', 'metalWin']], rowhouse: [['siding', 'sidingWin'], ['brick', 'brickWin'], ['siding', 'sidingWin']],
+  suburb: [['siding', 'sidingWin'], ['brick', 'brickWin'], ['painted', 'paintedWin']],
 };
 /** Other fronts that buildings of one style can have instead, by district and plain wall. They change only the look, so cities and saves stay the same. */
 const TURNS: Record<string, [Layer, Layer][]> = {
   'downtown panel panelWin': [['panel', 'gridWin']], 'downtown brick brickWin': [['brick', 'tripleWin'], ['pale', 'paleWin'], ['brick', 'loftWin']],
   'oldtown brick brickWin': [['brick', 'loftWin'], ['pale', 'paleWin'], ['painted', 'paintedWin']], 'oldtown siding sidingWin': [['painted', 'paintedWin']],
   'projects panel panelWin': [['panel', 'gridWin']], 'projects brick brickWin': [['pale', 'paleWin'], ['brick', 'tripleWin']],
+  'suburb brick brickWin': [['pale', 'paleWin']], 'suburb siding sidingWin': [['painted', 'paintedWin']],
   'industrial brick brickWin': [['brick', 'loftWin'], ['brick', 'tripleWin']], 'rowhouse brick brickWin': [['pale', 'paleWin']], 'rowhouse siding sidingWin': [['siding', 'sidingWin'], ['painted', 'paintedWin']],
 };
 export function frontOf(kind: string, style: number, id: number): [Layer, Layer] {

@@ -9,6 +9,7 @@ import type { Item } from '../sim/data';
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
   kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms. */ carries?: Item;
+  /** What a feature has them do with their body: how they stand, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; aim?: boolean; raise?: number; phone?: boolean };
 }
 /** A crate in somebody's arms, where their hands are this frame. */
 export interface Carried { item: Item; furn: null; x: number; y: number; z: number; yaw: number; size: number }
@@ -78,7 +79,7 @@ export class PeopleView {
     const fighting = b.mode === 'fight' && !b.armed && b.kind !== 'cop'; let clip: Clip;
     if (b.down > 0) clip = 'fall'; else if (b.swing > 1 && s.swing <= b.swing - 0.2 && !b.armed) { clip = 'punch'; s.act = length('punch') / 1.7; }
     else if (s.act > 0) clip = 'punch';
-    else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else clip = s.stand;
+    else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else clip = b.pose?.clip ?? s.stand;
     if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
     s.swing = b.swing; s.act = Math.max(0, s.act - dt);
     if (clip !== p.b.clip || s.fresh) {
@@ -93,13 +94,13 @@ export class PeopleView {
     s.glance -= dt; if (near && !watch && s.glance < -GLANCE_REST && hash(b.look + 0.9) < CURIOUS) s.glance = GLANCE;
     const notice = near && (watch || s.glance > 0);
     p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
-    p.aim = damp(p.aim, b.armed && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, s.call && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' || b.holds === 'bat' ? 1 : 0, k);
-    p.yield = damp(p.yield, b.mode === 'held' ? 1 : 0, k);
+    p.aim = damp(p.aim, (b.armed || (b.pose?.aim && s.speed < 0.25)) && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, (b.pose ? b.pose.phone : s.call) && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' || b.holds === 'bat' ? 1 : 0, k);
+    p.yield = damp(p.yield, b.mode === 'held' ? 1 : b.mode === 'stand' ? b.pose?.raise ?? 0 : 0, k);
     p.tend = damp(p.tend, b.working && alive && s.speed < 0.25 ? 1 : 0, k * 0.6); p.time += dt; if (b.working) p.phone = 0;
     // Running for it, fighting, hands up or at work on something, the arms are wanted elsewhere.
     const laden = !!b.carries && alive > 0 && !b.working && !b.seat && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held';
     s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
-    if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : s.stand === 'talk' ? 0.35 : 0;
+    if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = b.role === 'worker' ? 1 : (b.pose?.clip ?? s.stand) === 'talk' ? 0.35 : 0;
     if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
   }

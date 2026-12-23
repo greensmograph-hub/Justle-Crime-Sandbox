@@ -15,7 +15,8 @@ export function lookFor({ seed, kind, role = '', gang = 0, first }: Who): Look {
   const pick = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)], chance = (p: number) => r() < p, bell = () => r() + r() + r() - 1.5;
   const rough = kind === 'goon' || kind === 'guard' || kind === 'security', coin = r(), female = first ? WOMEN.has(first) : coin < (rough ? 0.12 : kind === 'cop' ? 0.25 : role === 'dancer' ? 0.7 : 0.48);
   const origin = [0, 1, 1, 0, 2][Math.floor(r() * 5)], blend = 0.65 + r() * 0.35, shape: Partial<Record<Shape, number>> = origin === 1 ? { african: blend } : origin === 2 ? { asian: blend } : { african: -0.45 * blend, asian: -0.45 * blend };
-  const age = rough || role === 'dancer' || kind === 'cop' ? r() * 0.25 : Math.max(0, r() * 1.25 - 0.4), build = bell(); if (age > 0.05) shape.old = Math.min(0.85, age);
+  // Everybody in the city is a grown adult short of old age.
+  const age = rough || role === 'dancer' || kind === 'cop' ? r() * 0.25 : Math.max(0, r() * 0.85 - 0.4), build = bell(); if (age > 0.05) shape.old = Math.min(0.85, age);
   if (role === 'dancer') shape.thin = 0.2; else if (build > 0) shape.heavy = Math.min(1.1, build * 1.3); else shape.thin = Math.min(0.7, -build * 0.8);
   if (rough) shape.buff = 0.35 + r() * 0.55; else if (kind === 'cop') shape.buff = 0.35; else if (!female) shape.buff = r() * 0.4;
   const face: Partial<Record<Feature, number>> = {}; for (const [f, a] of [['noseWide', 0.55], ['noseLong', 0.6], ['noseHump', 0.7], ['jawWide', 0.6], ['chinOut', 0.5], ['square', 0.4], ['oval', 0.4], ['lips', 0.5], ['mouthWide', 0.5], ['brow', female ? 0.25 : 0.55], ['cheeks', 0.6]] as [Feature, number][]) face[f] = bell() * a;

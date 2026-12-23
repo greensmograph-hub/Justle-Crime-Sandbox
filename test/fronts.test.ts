@@ -11,7 +11,7 @@ const seeds = [3, 11, 42];
 const quiet = (seed: number) => { const s = new Sim(seed); s.state.x.rivals.crews.length = 0; for (const b of s.state.biz) if (b.faction > 0) { b.faction = -1; b.status = 'free'; } for (const v of s.state.influence) v.fill(0, 1); s.state.gangCash.fill(0); return s; };
 /** A front well away from home, with a street running off every way. */
 const start = (seed: number) => {
-  const s = quiet(seed), home = s.city.corners[s.city.lots[s.city.home].corner], b = s.state.biz.find(q => { const c = s.city.corners[s.lot(q).corner]; return q.faction === -1 && q.owner >= 0 && s.kind(q) !== 'bank' && s.control(c.id) < 0 && !crewAt(s, c.id) && c.adj.length >= 4 && Math.hypot(c.x - home.x, c.z - home.z) > 200 && c.adj.every(n => s.control(n) < 0 && !crewAt(s, n)); })!, p = s.state.people[b.owner]; p.rel = 40; p.favors = 1; s.state.dirty = 9000; expect(s.makeFront(b).ok).toBe(true); return { s, b, f: frontAt(s, b.lot)! };
+  const s = quiet(seed), home = s.city.corners[s.city.lots[s.city.home].corner], b = s.state.biz.find(q => { const c = s.city.corners[s.lot(q).corner]; return q.faction === -1 && q.owner >= 0 && s.kind(q) !== 'bank' && !isStraight(s, q) && s.control(c.id) < 0 && !crewAt(s, c.id) && c.adj.length >= 4 && Math.hypot(c.x - home.x, c.z - home.z) > 200 && c.adj.every(n => s.control(n) < 0 && !crewAt(s, n)); })!, p = s.state.people[b.owner]; p.rel = 40; p.favors = 1; s.state.dirty = 9000; expect(s.makeFront(b).ok).toBe(true); return { s, b, f: frontAt(s, b.lot)! };
 };
 const hold = (s: Sim, b: Biz) => { s.state.influence[s.lot(b).corner] = [60, 0, 0, 0, 0]; return b; };
 const owner = (s: Sim, b: Biz) => s.state.people[b.owner];

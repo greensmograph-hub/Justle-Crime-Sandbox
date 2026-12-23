@@ -44,9 +44,14 @@ import { lookAround, shelvesNear } from '../game/security';
 import type { Biz } from '../sim/sim';
 import { me, type ArrestLevel } from '../sim/needs';
 import type { Options } from '../sim/options';
+import type { Start } from '../sim/story';
+import { settle } from '../game/life';
+import { animalPlay, beasts } from '../game/animals';
+import { brandOf } from '../world/brands';
+import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, type BizKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type LandmarkKind, type Lot } from '../world/city';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
 
@@ -62,7 +67,7 @@ function atBed(g: Game) {
 }
 
 export interface Jump {
-  options?: Partial<Options>; arrest?: ArrestLevel;
+  options?: Partial<Options & Pick<Start, 'city'>>; arrest?: ArrestLevel;
   /** Phone pages have to be earned, as in a real game. */ locked?: boolean;
   /** Changes to the world before the street is built. */ sim?(sim: Sim): void;
   /** Puts the player and the people where the check needs them. */ place(g: Game): void;
@@ -86,7 +91,7 @@ const nightShop = (hour: number, kinds: BizKind[], tier: number, byThing = false
   let lot = -1;
   return {
     sim: s => {
-      const all = shops(s, (b, k) => b.status === 'free' && kinds.includes(k)), b = all.find(b => securityOf(s.city, b.lot) === tier) ?? all[0] ?? shop(s, ...kinds);
+      const all = shops(s, (b, k) => b.status === 'free' && kinds.includes(k) && streetShop(s.lot(b))), b = all.find(b => securityOf(s.city, b.lot) === tier) ?? all[0] ?? shop(s, ...kinds);
       lot = b.lot; s.state.hour = hour; cash(s, 500);
     },
     place: g => {
@@ -242,6 +247,24 @@ const lookouts = (weapon = 1, seen = 0): Jump => {
   };
 };
 const mark = (g: Game, l: Lot, label: string) => { g.waypoint = { ...lotPoint(l, 0), label }; };
+/** In front of a landmark or a compound, looking at it, in a city that has one. */
+const sight = (kind: LandmarkKind, options: Jump['options'], back = 14): Jump => ({ options, sim: s => { s.state.hour = 13; }, place: g => {
+  const m = g.city.landmarks.find(q => q.kind === kind) ?? g.city.landmarks[0], l = g.city.lots.find(q => q.mark === kind && q.block === m.block);
+  if (l) { outside(g, l); mark(g, l, m.name); return; }
+  const b = g.city.blocks[m.block], [x, z] = [[b.x0 + 1.4, m.z], [b.x1 - 1.4, m.z], [m.x, b.z0 + 1.4], [m.x, b.z1 - 1.4]].sort((p, q) => Math.abs(Math.hypot(p[0] - m.x, p[1] - m.z) - back) - Math.abs(Math.hypot(q[0] - m.x, q[1] - m.z) - back))[0];
+  stand(g, { x, y: CURB, z }); face(g, m); g.waypoint = { x: m.x, z: m.z, label: m.name };
+} });
+/** On the pavement a few steps from the building that fits best. */
+const finest = (options: Jump['options'], best: (g: Game, l: Lot) => number, label: string): Jump => ({ options, sim: s => { s.state.hour = 13; }, place: g => { const l = [...g.city.lots].filter(q => !q.slant && !q.mark).sort((a, b) => best(g, b) - best(g, a))[0]; outside(g, l); mark(g, l, label); } });
+/** Beside something people or animals do, once whoever does it has turned up. */
+const among = (kind: Doing | Critter, hour: number, options: Jump['options'] = {}): Jump => ({ options, sim: s => { s.state.hour = hour; cash(s, 100); }, place: g => {
+  const all = [...(g.city.life?.spots ?? []), ...(g.city.life?.animals ?? [])].filter(q => q.kind === kind); if (!all.length) { pavement(g, home(g.sim)); return; }
+  const h = lotPoint(home(g.sim), 0), s = all.sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0], yaw = 'yaw' in s ? s.yaw : 0;
+  for (const [d, turn] of [[2.4, 0], [2.4, 0.7], [2.4, -0.7], [3, 1.6], [3, -1.6], [3, 3.1], [5, 0], [5, 3.1]]) { const q = { x: s.x - Math.sin(yaw + turn) * d, z: s.z - Math.cos(yaw + turn) * d }, was = { ...q }; g.walls.resolve(q, 0.35, CURB); stand(g, { x: q.x, y: CURB, z: q.z }); if (Math.hypot(q.x - was.x, q.z - was.z) < 0.05) break; }
+  g.crowd.list = g.crowd.list.filter(a => a.kept !== 'life'); settle(g); animalPlay.step!(g, 0.01); face(g, s);
+  if (kind === 'cat') { const b = [...beasts(g)].find(([q]) => q.kind === 'cat' && q.hx === q.x && Math.hypot(q.x - s.x, q.z - s.z) < 3)?.[0]; if (b) standBy(g, { ...b, y: b.y + 0.4 }, t => t.label === 'Pet the cat', b.y); }
+  g['aim'](); g.waypoint = { x: s.x, z: s.z, label: 'Look here' };
+} });
 /** Somebody on the pavement outside home, with the player right by them. */
 const passerby = (behind: boolean, weapon: number): Jump => ({
   sim: s => { s.state.weapons.bat = true; },
@@ -429,6 +452,24 @@ export const CHECKS: Check[] = [
     { id: 'job-basement', title: 'A package in a basement', todo: 'Ask nobody: the job is already taken. Go in at the marker, take the stairs down and pick up the bag in the lock-up. Take it to the shopkeeper who asked.', expect: 'The lock-up is open for you. You hold no parcel until you pick it up, and then the marker moves to where it goes.', go: pickup('fetch', 'basement', 14) },
     { id: 'job-trunk', title: 'Parcels in a car trunk', todo: 'Find the parked sedan near the marker, stand behind it and take the goods from the trunk. Then make the drop-offs.', expect: 'The trunk opens and you have three parcels. Each drop-off is marked after the one before.', go: pickup('run', 'car', 14) },
     { id: 'job-night', title: 'Drop-offs after dark', todo: 'It is one in the morning. Pick up the bag by the marker, then follow the marker to each drop.', expect: 'No job points you at a locked door. Where a shop is shut you leave the parcel at a dead drop beside the bins or the front of the building.', go: pickup('run', 'drop', 1) },
+  ]),
+  ...group('New 9: a livelier city', [
+    { id: 'city-towers', title: 'Skyscrapers', todo: 'This is a Large city. Look up at the tower ahead, walk round downtown to see the others, then go in and take the lift to the roof.', expect: 'Several towers stand well over the rest, each with a different top. The lift reaches the highest floor, and the picture stays smooth.', go: finest({ size: 9 }, (_, l) => (l.crown ? l.floors : 0), 'The tallest tower') },
+    { id: 'city-suburbs', title: 'The suburbs', todo: 'Walk down the street past the houses, then look round the side and back of one. Try a front door.', expect: 'Low houses stand back from the pavement with pitched roofs, porches, lawns and yards. They have rooms inside like any other home.', go: finest({ size: 9 }, (_, l) => (l.yard && !l.biz ? 1 : 0), 'A house in the suburbs') },
+    { id: 'city-oldtown', title: 'Districts that look different', todo: 'Start in the old town, then walk or drive through three other districts. The map names them.', expect: 'Each kind of district has a look of its own: shutters and stepped gables here, bay windows in the row houses, balconies on the projects, saw-tooth roofs and stacks by the factories.', go: finest({}, (g, l) => (g.city.districts[g.city.blocks[l.block].district].kind === 'oldtown' && l.biz ? l.floors : 0), 'The old town') },
+    { id: 'city-gas', title: 'A gas station', todo: 'Walk under the canopy, look at the pumps and price sign, and go into the shop. Then drive a car through.', expect: 'The pumps, canopy and sign carry one brand, and the shop is open to walk into and sells goods like other shops.', go: sight('canopy', {}, 12) },
+    { id: 'city-garage', title: 'A parking garage', todo: 'Walk in at the marker and go up the ramps to the top. Then take a car up.', expect: 'There are parked cars on the decks, and you can walk and drive in without getting stuck.', go: sight('garage', { size: 9 }, 12) },
+    { id: 'city-theater', title: 'The Palace Theater', todo: 'Go in through the foyer and look at the hall behind it.', expect: 'A lit sign outside, a foyer with a box office, and a hall with rows of seats and a stage.', go: sight('theater', { size: 9 }) },
+    { id: 'city-capitol', title: 'A capital city', todo: 'This is a capital. Go into the capitol, then look for the museum on the map.', expect: 'A dome stands over the capitol, with a round hall under it. Other types of city have other landmarks.', go: sight('capitol', { size: 9, city: 'capital' }) },
+    { id: 'city-resort', title: 'A resort with a wheel', todo: 'This is a resort. Look at the big wheel and wait a little, then come back after dark.', expect: 'The wheel turns slowly, its cabins stay upright, and it is lit at night.', go: sight('ferris', { size: 9, city: 'resort' }, 26) },
+    { id: 'city-trades', title: 'New kinds of shops', todo: 'You are at an arcade counter. Look round and see what they buy. Then find a gym, a tattoo parlor, a record store and a liquor store on the map.', expect: 'Each has its own fittings and its own goods to trade, and can be bought or fronted like other shops.', go: atShop(20, 0, 3000, ['arcade']) },
+    { id: 'city-chains', title: 'Fast food chains', todo: 'Look at the sign, go in and read the menu. Then find two more places to eat with different names.', expect: 'Each chain has its own colors, sign, counter and dish names. Prices and boosts work the same as in any diner.', go: finest({}, (_, l) => (l.biz === 'diner' && brandOf(l) ? 1 : 0), 'A fast food chain') },
+    { id: 'city-clothes', title: 'Clothing chains', todo: 'Look at the front, go in and see what is on the racks. Then find another clothes shop with a different name.', expect: 'The two shops look different and call their clothes by different names. Clothes change your style just as before.', go: finest({}, (_, l) => (l.biz === 'streetwear' && brandOf(l) ? 1 : 0), 'A clothing chain') },
+    { id: 'city-cart', title: 'A food cart', todo: 'Buy something at the cart, then stand back and watch the street for a minute.', expect: 'It costs $6 and gives a little energy. The seller stays at the cart, and other people nearby are busy with things of their own.', go: among('cart', 13) },
+    { id: 'city-busker', title: 'A busker', todo: 'Listen, then put $2 in the guitar case. Fire a shot in the air if you have a gun.', expect: 'You hear a guitar that fades as you walk away. The busker thanks you, and runs when there is shooting.', go: among('busker', 14) },
+    { id: 'city-chess', title: 'People with something to do', todo: 'Watch the chess players, then walk about and look for five other things people are doing. Come back at night.', expect: 'People play, sit, sweep, take pictures, cook, wait for a bus and more. Different things go on by day and by night.', go: among('chess', 14) },
+    { id: 'city-pigeons', title: 'Birds', todo: 'Walk slowly at the birds, then run at them.', expect: 'They peck about, fly up together when you come close, and settle again a while after you leave.', go: among('pigeons', 12) },
+    { id: 'city-cat', title: 'Cats, dogs and rats', todo: 'Walk up to the cat and press E to pet it. Then look for a dog on a lead by day, and for rats by the dumpsters at night.', expect: 'The cat turns to you and sits. Dogs walk beside their owners, and rats run when you come close.', go: among('cat', 18) },
   ]),
   ...group('New 6: places and making', [
     { id: 'gh-upgrades', title: 'Building upgrades', todo: 'You are in your shop with a workbench and materials in stock. Press E on the bench, plan an upgrade and hand over what it needs.', expect: 'The bench shows the cost, materials and hours. Work goes on by itself, faster with crew or your own hammering, then the upgrade is listed as in place.',

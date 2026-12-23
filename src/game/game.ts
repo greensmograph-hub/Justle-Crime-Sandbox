@@ -1,3 +1,4 @@
+import { startle } from './animals';
 import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
 import type { WeaponId } from '../sim/arms';
 import { tenantOf } from '../world/tenants';
@@ -194,7 +195,7 @@ export class Game {
     const p = this.player, id = inSlot(this.sim, this.weapon), w = id && WEAPONS[id], gun = w?.slot === 'gun', ey = p.y + this.body.eye;
     if (gun && s.weapons.ammo < w.rounds) { this.hooks.toast('Out of ammo', 'bad'); this.sfx('deny'); return; }
     this.cool = w ? w.pause : 0.42; this.hooks.strike(); if (gun) this.body.kick(w.kick * (1 - 0.35 * this.ads)); else tire(this.sim, ENERGY.swing); this.sfx(gun ? 'shot' : 'punch');
-    if (gun) { s.weapons.ammo -= w.rounds; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, p.x, p.z) < w.loud ** 2) { a.mode = 'flee'; a.hold = 7; } }
+    if (gun) { s.weapons.ammo -= w.rounds; this.commit(6); for (const a of this.crowd.list) if (a.kind === 'civ' && (a.mode === 'walk' || a.kept === 'life') && a.mode !== 'down' && dist2(a.x, a.z, p.x, p.z) < w.loud ** 2) { a.mode = 'flee'; a.hold = 7; } startle(this, p, w.loud); }
     if (gun) return this.fire(id!, ey);
     // A swing lands at once: the nearest body in front, within reach.
     const dx = -Math.sin(p.yaw) * Math.cos(p.pitch), dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * Math.cos(p.pitch);

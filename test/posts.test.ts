@@ -50,7 +50,7 @@ describe('crew work', () => {
 });
 
 describe('crew on the floor', () => {
-  for (const seed of [1, 4, 9]) it(`walks in by the door and goes round the machines, city ${seed}`, () => {
+  for (const seed of [4, 7, 9]) it(`walks in by the door and goes round the machines, city ${seed}`, () => {
     const { g, s, b, made } = works(seed, ['still', 'dryer', 'shelf']), p = hands(s, 1)[0];
     for (const f of made) expect(standAt(g, f)).not.toBeNull();
     run(g, 1); s.assign(p, 'operator', b.lot);

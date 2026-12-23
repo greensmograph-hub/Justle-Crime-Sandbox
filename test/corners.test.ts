@@ -47,7 +47,7 @@ describe('corner buildings', () => {
     expect([...new Set(bad)].slice(0, 20)).toEqual([]);
   });
   it('get shopkeepers in a new game, and in a save from before they had any', () => {
-    const s = new Sim(7920), corner = (q: Sim) => q.city.lots.filter(l => l.slant && l.biz), old = JSON.parse(JSON.stringify(s.snapshot())), ids = new Set(corner(s).map(l => l.id));
+    const s = new Sim(1), corner = (q: Sim) => q.city.lots.filter(l => l.slant && l.biz), old = JSON.parse(JSON.stringify(s.snapshot())), ids = new Set(corner(s).map(l => l.id)); expect(ids.size).toBeGreaterThan(0);
     for (const l of corner(s)) { const b = s.bizAt(l.id)!; expect(s.state.people[b.owner].lot).toBe(l.id); expect(s.state.people[b.owner].links.length).toBeGreaterThanOrEqual(2); }
     delete old.x.smuggling; delete old.x.hall; // nor were there any contacts at the station and the docks
     const first = Math.min(...old.biz.filter((b: { lot: number }) => ids.has(b.lot)).map((b: { owner: number }) => b.owner));
