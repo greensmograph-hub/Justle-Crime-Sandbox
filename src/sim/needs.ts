@@ -29,6 +29,18 @@ export const ENERGY = {
 };
 export const COFFEE = 5, MEAL = 14, MEAL_HEALTH = 30, WASH = 12, HAIRCUT = 25, VALET = 40;
 
+// ---------- sleep and rest ----------
+/** What an hour in bed or on a sofa gives back. `most` is the longest that can be picked by the hour. */
+export const REST = { bed: { energy: 25, health: 35, most: 12 }, sofa: { energy: ENERGY.sofa, health: 25, most: 8 }, /** Sleeping this long, or waking up full, clears the coffees. */ clears: 4 };
+export type RestSpot = 'bed' | 'sofa';
+/** Hours left until 7 in the morning. */
+export const untilMorning = (hour: number) => (hour < 7 ? 7 - hour : 31 - hour);
+/** How the player gets up after so long. Time on a sofa is spent awake, so it tires a little as well. */
+export function restedAfter(energy: number, health: number, spot: RestSpot, hours: number) {
+  const r = REST[spot], left = spot === 'bed' ? energy : Math.max(0, energy - ENERGY.hour * hours);
+  return { energy: Math.min(100, left + r.energy * hours), health: Math.min(100, health + r.health * hours) };
+}
+
 // ---------- meals ----------
 /** Each dish does one thing for a while. Only the last one counts, so it is worth choosing for what comes next. */
 export interface Dish { name: string; cost: number; health: number; energy: number; /** In-game hours it lasts. */ hours: number; boost: string; does: string; at: ('diner' | 'bar' | 'corner')[] }
@@ -131,8 +143,15 @@ export const arrestTerms = (sim: Sim) => { const a = ARRESTS[me(sim).arrest]; re
 // ---------- energy ----------
 export function rest(sim: Sim, n: number) { const f = me(sim); f.energy = clamp(f.energy + n, 0, 100); }
 export const tire = (sim: Sim, n: number) => rest(sim, -n);
-/** A full night. */
+/** A full night, all at once. */
 export function sleepOff(sim: Sim) { const f = me(sim); f.energy = 100; f.cups = 0; }
+/** Sleeps or rests for so many hours while the city carries on. */
+export function restFor(sim: Sim, spot: RestSpot, hours: number) {
+  const s = sim.state, energy = me(sim).energy; sim.advance(hours);
+  const up = restedAfter(energy, s.health, spot, hours), f = me(sim);
+  f.energy = up.energy; s.health = up.health;
+  if (spot === 'bed' && (hours >= REST.clears || up.energy >= 100)) f.cups = 0;
+}
 /** Energy from food or drink. The more since the last sleep, the less it does. */
 export function perk(sim: Sim, n: number, cups: number) { const f = me(sim); rest(sim, n * ENERGY.wear ** f.cups); f.cups += cups; }
 /** Pays for something over the counter. Part of it stays in the till. */

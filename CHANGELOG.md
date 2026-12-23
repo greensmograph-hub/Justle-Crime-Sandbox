@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.45.0
+
+- You choose how long to sleep or rest. A bed or sofa now opens a small menu that shows when you will get up, and your energy and health by then.
+- A bed gives 25 energy an hour and a sofa 20, so a short nap in bed no longer fills you up.
+- Test tour: new check "Choosing how long to sleep".
+
 ## 0.44.0
 
 - Exclusive deals: ask a shopkeeper who trusts you to buy only from you. It lasts ten days, and you can renew it in the last two.

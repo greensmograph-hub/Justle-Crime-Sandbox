@@ -2,7 +2,7 @@ import { harmRows } from './damage';
 import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, fedOn, PIECE_KEYS, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, fedOn, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
 import type { Screen } from './features';
 import type { Action, Row } from './panel';
@@ -23,7 +23,7 @@ function you(g: Game): Row[] {
     { meters: [{ label: ['Rested', 'Tired', 'Worn out'][tired], n: s.energy, of: 100, value: `${Math.round(s.energy)}`, tone: tired === 2 ? 'bad' : tired ? 'goal' : 'you' }] },
     { chips: [...(f ? [{ text: `${dish(f.id).boost} ${Math.ceil(f.left)}h`, tone: 'cash' as const }] : [{ text: 'No meal boost' }])] },
     { tip: ['Rested. Steady hands and quick feet.', 'Tired. You sprint slower, you can\'t slide, and locks and wires are harder.', 'Worn out. No sprinting, sliding or climbing, and your hands shake.'][tired] },
-    { tip: `Sleep in a bed to fill it. Resting on a sofa gives ${ENERGY.sofa}. Diners and corner stores sell coffee, but each cup does less until you sleep.` },
+    { tip: `Sleep in a bed to fill it, ${REST.bed.energy} an hour. A sofa gives ${ENERGY.sofa} an hour. Diners and corner stores sell coffee, but each cup does less until you sleep.` },
     { tip: f ? `${dish(f.id).boost}: ${dish(f.id).does}.` : 'A good meal gives a boost for a few hours, and every dish gives a different one.' },
     { h: 'Style', tone: 'cash', n: `${style(sim)} · ${r.name}` },
     { chips: [{ text: `Clothes ${Math.round(s.clean * 100)}% clean`, tone: s.clean < 0.5 ? 'bad' : undefined }, s.cut > day ? { text: `Haircut +${HAIRCUT_STYLE}, ${s.cut - day}d`, tone: 'cash' } : { text: 'No haircut' }, s.car >= 1 ? { text: `Car +${Math.round(s.car)}`, tone: 'cash' } : { text: 'No car nearby' }] },

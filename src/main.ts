@@ -1,5 +1,6 @@
 import { ballistic } from './game/ballistics';
 import { TracerView } from './render/tracers';
+import { openRest } from './ui/rest';
 import { openShelf } from './ui/shelf';
 import { openCasherSafe, openGuard } from './ui/safe';
 import { BankView } from './render/bankfx';
@@ -75,7 +76,7 @@ class Session {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
-      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)),
+      talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
       fade: t => {

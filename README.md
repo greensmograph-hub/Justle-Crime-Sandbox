@@ -184,6 +184,7 @@ After City of Gangsters: long jobs that captains run by themselves, one at a tim
 Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/needs.ts`, and the You page and shop rows in `src/ui/needs.ts`. `test/needs.test.ts` checks them.
 
 - **Energy** drops about 2.6 an hour, and faster with sprinting, climbing and fighting. At 35 the player can't slide and sprints slower; at 15 they can't sprint or climb. Walking and jumping always work, and standing still brings energy back to 20, so nobody gets stuck. `dexterity` shrinks what has to be hit in games of skill, down to 0.6.
+- **Sleep and rest** open a menu (`src/ui/rest.ts`) for how long. `restFor` runs that time, and `REST` says what an hour gives back: 25 energy and 35 health in a bed, 20 and 25 on a sofa. Sleeping four hours or more, or waking full, clears the coffees.
 - **Style** runs from 0 to 100 and adds up clothes (less when dirty), jewelry, a haircut and the car nearby. `RANKS` says how far each rank bends trust gained and lost, and what a first meeting is worth. New things to wear go in `PIECES`.
 - **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
 - A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
