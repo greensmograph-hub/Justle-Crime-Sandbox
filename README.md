@@ -264,6 +264,10 @@ After City of Gangsters: the player owns the tables and the bank, never the luck
 - **Seats** for each table are in `PLACES`. At most 16 people are drawn in a house, however many are playing. A table model stays under 1,300 triangles.
 - The `gambling` route in `test/players.ts` plays it for the economy check.
 
+## Police help
+
+`src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.
+
 ## Lookouts and raids
 
 - `src/game/guards.ts` has the lookouts at gang shops: what sets them off and how long they let somebody hang about (`GUARD`). `arm` in `actors.ts` picks what each one fights with. Time spent hanging about also builds hidden heat that cools slowly: it brings the warning and shove sooner, and at `boil` they attack.
