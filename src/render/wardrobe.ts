@@ -6,12 +6,13 @@ import type { Look } from './peopleWear';
  * Who wears what. A rack is a set of pieces to pick from; where somebody is, what they do there and the hour decide which
  * racks are open to them. Everybody in the city is a grown adult, and gangs are told apart by how they dress.
  */
-export type District = DistrictKind | 'suburb'; export type Trade = BizKind | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade'; export type Room = RoomKind | 'millhall' | 'markethall';
-export interface Scene { district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room }
+export type District = DistrictKind; export type Trade = BizKind; export type Room = RoomKind;
+export interface Scene { district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room; /** What they came out to do, when it takes its own clothes. One of these is picked. */ dress?: readonly RackName[] }
 type Pieces = { [K in keyof Look]?: Look[K] | readonly Look[K][] };
 /** `f` and `m` replace pieces for women and men. `also` adds more, each with its odds. */
 export interface Rack extends Pieces { f?: Pieces; m?: Pieces; also?: readonly (readonly [number, Pieces])[] }
 export interface Dice { next(): number; pick<T>(a: readonly T[]): T; chance(p: number): boolean }
+export type RackName = keyof typeof RACKS;
 type Odds = readonly (readonly [keyof typeof RACKS, number])[];
 
 const WHITE = 0xe8e4da, CREAM = 0xd8ceb4, BLACK = 0x1c1b1d, CHAR = 0x33333a, GREY = 0x6e7078, NAVY = 0x232f4a, OLIVE = 0x4a5136, KHAKI = 0xa08c62, TAN = 0xb4945e, BROWN = 0x4a3220, RUST = 0x9a4a26, RED = 0x9a2a28, WINE = 0x5c1f2c, GOLD = 0xd8a83c, SILVER = 0xc4c8d0, GREEN = 0x2f5a3c, TEAL = 0x2a6a6a, BLUE = 0x34548a, SKY = 0x8aa8c4, PINK = 0xc87a94, PURPLE = 0x5a3a7a, MUSTARD = 0xb88a2c, ORANGE = 0xe87a24;
@@ -38,6 +39,16 @@ export const RACKS = {
   raver: { top: ['tank', 'tee', 'camp', 'jersey'], print: ['tiedye', 'graphic', 'camo', 'check'], topColor: [0xd04a8a, 0x30b0a0, 0xd8e040, PURPLE], trim: [0xd8e040, WHITE, BLACK], under: [BLACK, 0x30d0e0], bottom: ['cargo', 'baggy', 'trackpants'], bottomColor: [BLACK, PURPLE, OLIVE], shoe: ['hightop', 'combat'], shoes: [WHITE, BLACK], hat: ['none', 'bucket', 'visor', 'none'], hatColor: [0xd8e040, 0xd04a8a], shades: [0, 6, 3], dye: [0, 0xd04a8a, 0x30a0d0, 0x40c060], f: { top: ['bra', 'crop'], bottom: ['mini', 'baggy', 'hotpants'], shoe: ['combat', 'heelboot'] } },
   punk: { top: ['leather', 'cutoff', 'tee'], print: ['patch', 'patch', 'graphic'], word: ['RIOT', 'NOISE', 'RATS'], topColor: [BLACK, BLACK, CHAR], trim: [WHITE, RED], under: [BLACK, RED, WHITE], bottom: ['jeans', 'leathers', 'jeans'], bottomColor: [BLACK, 0x1f2430], legPrint: ['plain', 'plaid', 'plain'], shoe: 'combat', shoes: [BLACK, 0x5a1a1a], ink: [3, 1, 7], dye: [0x40b050, 0xd03060, 0x3080d0, 0], earrings: [1, 2], neckwear: ['none', 'chain'], neckColor: SILVER, f: { bottom: ['mini', 'leathers', 'jeans'], makeup: BLACK } },
   drifter: { top: ['coat', 'hoodie', 'flannel', 'peacoat', 'puffer'], print: ['plain', 'plaid', 'plain'], topColor: [0x4a4640, 0x5a5440, OLIVE, BROWN], trim: [BROWN, CHAR], under: [GREY, 0x7a6a50], bottom: ['baggy', 'work', 'joggers'], bottomColor: [0x4a4038, CHAR, 0x5e574a], shoe: ['boot', 'sneaker'], shoes: [BROWN, CHAR], hat: ['beanie', 'watchcap', 'none', 'cap'], hatColor: [0x3a3c40, OLIVE, BROWN], neckwear: ['none', 'scarf'], neckColor: [0x6a5a44, GREY], gloves: [0, 0x4a4038] },
+  // ---------- out doing something
+  hooper: { top: ['jersey', 'jersey', 'tank', 'tee', 'cutoff'], print: ['number', 'panels', 'plain'], word: ['3', '13', '21', '40', '55'], topColor: [RED, BLUE, WHITE, BLACK, PURPLE], trim: [WHITE, MUSTARD, BLACK], bottom: 'shorts', bottomColor: [BLACK, RED, BLUE, GREY], shoe: ['hightop', 'hightop', 'sneaker'], shoes: [WHITE, BLACK, RED], hat: ['none', 'headband', 'durag', 'none'], hatColor: [WHITE, BLACK, RED], ink: [0, 0, 1] },
+  yoga: { top: ['tank', 'tee'], topColor: [TEAL, PURPLE, GREY, WHITE, 0x9ab09a], bottom: ['joggers', 'shorts', 'leggings'], bottomColor: [CHAR, BLACK, TEAL], shoe: ['sneaker', 'sandal'], shoes: [WHITE, GREY], hat: ['none', 'none', 'headband'], hatColor: [WHITE, TEAL], f: { top: ['bra', 'tank', 'tee'], bottom: 'leggings', bottomColor: [BLACK, PURPLE, TEAL, WINE] } },
+  angler: { top: ['vest', 'flannel', 'sweater', 'windbreaker'], print: ['plain', 'plaid', 'plain'], topColor: [OLIVE, KHAKI, 0x5a6a48, NAVY], trim: [BROWN, BLACK], under: [CREAM, GREY], bottom: ['cargo', 'work', 'jeans'], bottomColor: [KHAKI, OLIVE, FADED[0]], shoe: 'boot', shoes: [GREEN, BROWN], hat: ['bucket', 'cap', 'sunhat', 'watchcap'], hatColor: [KHAKI, OLIVE, NAVY], mouth: ['none', 'cigarette', 'none'] },
+  vendor: { top: ['apron', 'apron', 'chef', 'camp'], print: ['plain', 'check', 'hoops'], topColor: [WHITE, RED, SKY, MUSTARD], trim: [RED, WHITE], under: [WHITE, 0x9a2a28, GREEN, CHAR], bottom: ['jeans', 'chinos'], bottomColor: [...INDIGO, CHAR], shoe: 'sneaker', shoes: [WHITE, BLACK], hat: ['cap', 'visor', 'bandana', 'flatcap'], hatColor: [WHITE, RED, MUSTARD] },
+  griller: { top: 'apron', print: ['plain', 'plaid', 'floral', 'check'], topColor: [RED, BLUE, WHITE, MUSTARD], trim: [WHITE, BLACK], under: [BLACK, WINE, WHITE], bottom: ['shorts', 'jeans', 'chinos'], bottomColor: [KHAKI, FADED[1], OLIVE], shoe: ['sandal', 'sneaker'], shoes: [BROWN, WHITE], hat: ['cap', 'bucket', 'none', 'sunhat'], hatColor: [WHITE, KHAKI, RED], shades: [0, 1, 4] },
+  muralist: { top: ['dungarees', 'hoodie', 'long', 'tee'], print: ['plain', 'tiedye', 'graphic'], topColor: [CREAM, CHAR, 0x3a2a4a, WHITE], trim: [ORANGE, TEAL, PINK], under: [WHITE, MUSTARD, BLACK], bottom: ['cargo', 'work'], bottomColor: [KHAKI, CREAM, CHAR], shoe: ['hightop', 'combat'], shoes: [WHITE, BLACK], hat: ['bandana', 'cap', 'beanie', 'beret'], hatColor: [RED, BLACK, MUSTARD], turn: [0, 1], gloves: [0, CHAR], dye: [0, 0x30a0d0, 0xd04a8a, 0] },
+  sharp: { top: ['camp', 'waistcoat', 'leather', 'blazer'], print: ['hoops', 'paisley', 'plain'], topColor: [BLACK, WINE, MUSTARD, 0x2a5a8a], trim: [GOLD, WHITE], under: [WHITE, BLACK], bottom: ['slacks', 'jeans'], bottomColor: [BLACK, CHAR], shoe: ['dress', 'cowboy'], shoes: LEATHERS, hat: ['fedora', 'flatcap', 'cap', 'none'], hatColor: [BLACK, BROWN, WINE], shades: [1, 4, 3], neckwear: ['chain', 'none'], neckColor: SHINE, mouth: ['toothpick', 'none', 'cigarette'], watch: GOLD },
+  preacher: { top: ['suit', 'coat'], print: 'plain', topColor: [BLACK, 0x3c3a38, BROWN, CREAM], under: [WHITE, BLACK], trim: [WHITE], bottom: 'slacks', bottomColor: [BLACK, CHAR], shoe: 'dress', shoes: LEATHERS, hat: ['none', 'fedora'], hatColor: [BLACK, BROWN], neckwear: ['tie', 'bowtie', 'pendant'], neckColor: [WINE, BLACK, SILVER] },
+  marcher: { top: ['denim', 'hoodie', 'tee', 'flannel', 'cutoff', 'jacket'], print: ['patch', 'word', 'plain', 'plaid'], word: ['RENT', 'FAIR', 'NOW', 'STRIKE'], topColor: [RED, BLACK, OLIVE, BLUE, MUSTARD], trim: [WHITE, BLACK], under: [WHITE, BLACK, RED], bottom: ['jeans', 'cargo', 'work'], bottomColor: [...INDIGO, KHAKI], shoe: ['combat', 'sneaker', 'boot'], shoes: [BLACK, WHITE, BROWN], hat: ['none', 'beanie', 'beret', 'cap', 'none'], hatColor: [RED, BLACK], neckwear: ['none', 'bandana', 'none'], neckColor: [RED, BLACK], bag: ['none', 'backpack', 'sling'], bagColor: [OLIVE, BLACK] },
   // ---------- at work
   dock: { top: ['peacoat', 'sweater', 'vest', 'flannel', 'coverall', 'bomber'], print: ['plain', 'plain', 'plain', 'plaid'], topColor: [NAVY, 0x2c3a44, OLIVE, RUST, ORANGE], trim: [BLACK, CREAM], under: [GREY, CREAM, NAVY], bottom: ['work', 'jeans', 'cargo'], bottomColor: [0x4a4038, INDIGO[0], KHAKI], shoe: 'boot', shoes: TIMBS, hat: ['watchcap', 'hardhat', 'beanie', 'hardhat', 'trucker'], hatColor: [NAVY, MUSTARD, BLACK, WHITE, ORANGE], gloves: [TAN, TAN, 0, CHAR], also: [[0.3, { bag: 'toolbelt', bagColor: BROWN }], [0.25, { ink: 1 }]] },
   hivis: { top: 'vest', topColor: [ORANGE, 0xd8d030, ORANGE], under: [GREY, NAVY, WHITE, CHAR], print: 'tape', bottom: ['work', 'jeans', 'cargo'], bottomColor: [KHAKI, INDIGO[0], CHAR], shoe: 'boot', shoes: TIMBS, hat: 'hardhat', hatColor: [MUSTARD, WHITE, ORANGE, BLUE], gloves: [TAN, 0, CHAR], also: [[0.3, { bag: 'toolbelt', bagColor: BROWN }], [0.2, { shades: 2 }]] },
@@ -86,17 +97,21 @@ const KEEPERS: Partial<Record<Trade, Odds>> = {
 const GUESTS: Partial<Record<Trade, Odds>> = { bar: [['nightout', 3], ['casual', 2], ['bluecollar', 2]], gym: [['gym', 1]], arcade: [['geek', 1], ['street', 1], ['raver', 1]], records: [['artist', 1], ['punk', 1]], tattoo: [['punk', 2], ['street', 1]], streetwear: [['street', 1]], jewelry: [['moneyed', 1]] };
 /** People at work, by the room they are in. */
 const ROOMS: Partial<Record<Room, Odds>> = { executive: [['executive', 1]], office: [['office', 2], ['shirtsleeves', 4]], meeting: [['office', 3], ['executive', 1]], warehouse: [['hivis', 2], ['dock', 2], ['bluecollar', 2]], lockup: [['bluecollar', 1]], boiler: [['maintenance', 1]], electrical: [['maintenance', 1]], laundry: [['laundress', 1]], stock: [['bluecollar', 1], ['shopkeeper', 1]], kitchen: [['cook', 1]], turbine: [['hivis', 2], ['maintenance', 1]], millhall: [['mechanic', 1], ['bluecollar', 1]], markethall: [['grocer', 2], ['cook', 1]] };
+/** Visitors who dress up for the place. */
+const VISITORS: Partial<Record<Room, Odds>> = { auditorium: [['moneyed', 3], ['nightout', 2], ['artist', 1]], foyer: [['moneyed', 3], ['nightout', 2], ['tourist', 1]], gallery: [['artist', 3], ['tourist', 3], ['moneyed', 1]], capitolhall: [['office', 3], ['executive', 1], ['tourist', 2]], dome: [['tourist', 2], ['geek', 2], ['casual', 2]] };
 export const isNight = (hour = 12) => hour >= 19 || hour < 5.5;
 /** Which racks somebody dresses from. */
 export function racksFor(kind: string, role: string, at: Scene): Odds {
-  const { trade, room, district = 'rowhouse' } = at, night = isNight(at.hour), street = STREET[district][+night];
+  // Upstairs, a room says more than the shop on the ground floor does.
+  const { room, district = 'rowhouse' } = at, trade = kind === 'clerk' || !room || ['shop', 'stock', 'club', 'kitchen', 'staff'].includes(room) ? at.trade : undefined, night = isNight(at.hour), street = STREET[district][+night];
+  if (at.dress) return at.dress.map(k => [k, 1] as const);
   if (kind === 'clerk') return (trade && KEEPERS[trade]) ?? [['shopkeeper', 1]];
   if (kind === 'guard') return [['minder', 1]];
   switch (role) {
-    case 'politician': return [['politician', 1]]; case 'dancer': return [['dancer', 1]]; case 'crew': return [['crew', 1]]; case 'mugger': return [['drifter', 1], ['street', 2]];
+    case 'politician': return [['politician', 1]]; case 'dancer': return [['dancer', 1]]; case 'crew': return trade && KEEPERS[trade] ? [['crew', 1], ...KEEPERS[trade].map(([k, w]) => [k, w * 0.5] as const)] : [['crew', 1]]; case 'mugger': return [['drifter', 1], ['street', 2]];
     case 'staff': return room === 'club' ? [['bartender', 1]] : (trade && KEEPERS[trade]) ?? [['waiter', 1]];
     case 'worker': return (trade && trade !== 'bank' && KEEPERS[trade]) || (room && ROOMS[room]) || (district === 'industrial' ? ROOMS.warehouse! : ROOMS.office!);
-    case 'guest': return room === 'club' ? [['nightout', 5], ['raver', 2], ['moneyed', 1]] : (trade && GUESTS[trade]) ?? street;
+    case 'guest': return room === 'club' ? [['nightout', 5], ['raver', 2], ['moneyed', 1]] : (trade && GUESTS[trade]) ?? (room && VISITORS[room]) ?? street;
     case 'resident': return room === 'penthouse' || room === 'executive' ? [['moneyed', 2], ['home', 1]] : room === 'loft' ? [['artist', 2], ['home', 2]] : room === 'lobby' || room === 'corridor' ? street : [['home', 4], ['casual', 2]];
   }
   return street;
@@ -193,7 +208,7 @@ export function clothes(kind: string, role: string, at: Scene, female: boolean, 
   const odds = racksFor(kind, role, at); let t = d.next() * odds.reduce((n, q) => n + q[1], 0), pick = odds[0][0]; for (const [k, w] of odds) { if ((t -= w) <= 0) { pick = k; break; } }
   const c: Partial<Look> = { ...none, ...choose(RACKS[pick] as Rack, female, d) };
   // Darker clothes after dark in the rough parts of town, and something warmer.
-  if (isNight(at.hour) && at.district !== 'downtown' && c.top === 'tank' && kind === 'civ' && d.chance(0.6)) c.top = 'hoodie';
+  if (isNight(at.hour) && at.district !== 'downtown' && !at.dress && c.top === 'tank' && kind === 'civ' && d.chance(0.6)) c.top = 'hoodie';
   if (role === 'mugger') Object.assign(c, { top: 'hoodie', topColor: d.pick([0x24262c, 0x33333a, 0x3a3428]), print: 'plain', hat: d.pick(['hood', 'hood', 'beanie']), hatColor: 0x1c1b1d, mask: d.chance(0.6) ? d.pick([0x24262c, 0x5a1a1a]) : 0, gloves: 0x1c1b1d, bag: 'none' });
   return c;
 }

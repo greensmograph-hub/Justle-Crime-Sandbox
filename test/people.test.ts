@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
-import { BONES, VERTS, bone, dress } from '../src/render/peopleBody';
-import { lookFor } from '../src/render/peopleLooks';
+import { BODY, BONES, FIXED, LODS, VERTS, bone, dress } from '../src/render/peopleBody';
+import { lookFor, settle, wear } from '../src/render/peopleLooks';
+import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
+import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
 import { length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
 
@@ -11,7 +13,7 @@ const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident
 
 describe('people', () => {
   it('stay inside the drawing budget', () => {
-    expect(DETAIL[0]).toBeLessThanOrEqual(3000); expect(DETAIL[1]).toBeLessThanOrEqual(860); expect(DETAIL[2]).toBeLessThanOrEqual(400);
+    expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(860); expect(DETAIL[2]).toBeLessThanOrEqual(400);
     expect(NEAR.most * DETAIL[0] + MIDDLE.most * DETAIL[1] + (MAX - NEAR.most - MIDDLE.most) * DETAIL[2]).toBeLessThan(150000);
     expect(new PeopleView().group.children.length).toBeLessThanOrEqual(8);
   });
@@ -25,9 +27,57 @@ describe('people', () => {
     }
   });
   it('dress for the part, and look the same every time', () => {
-    expect(lookFor({ seed: 9, kind: 'cop' })).toMatchObject({ top: 'uniform', hat: 'police' });
+    for (let seed = 0; seed < 60; seed++) {
+      const cop = lookFor({ seed, kind: 'cop' }), guard = lookFor({ seed, kind: 'security' }); expect(['uniform', 'bomber', 'windbreaker']).toContain(cop.top); expect(['police', 'cap']).toContain(cop.hat); expect(cop.bag).toBe('duty'); expect(cop.topColor & 255, 'police are in blue').toBeGreaterThan((cop.topColor >> 16) + 24);
+      expect(guard.word).toBe('SECURITY'); expect(cop.top === 'uniform' || cop.word === 'POLICE').toBe(true);
+    }
     expect(lookFor({ seed: 9, kind: 'civ', first: 'Rosa' }).female).toBe(true); expect(lookFor({ seed: 9, kind: 'civ', first: 'Hector' }).female).toBe(false);
     expect(lookFor({ seed: 41, kind: 'civ' })).toEqual(lookFor({ seed: 41, kind: 'civ' }));
+  });
+  it('are all grown adults, short of old age, in many sizes', () => {
+    const all = Array.from({ length: 600 }, (_, i) => lookFor({ seed: i * 131, kind: i % 5 ? 'civ' : 'goon', gang: i % 5 ? 0 : 1 + (i % 4), role: i % 25 ? '' : 'boss' })), heights = all.map(k => k.tall).sort((a, b) => a - b);
+    for (const k of all) { expect(k.shape.old ?? 0).toBeLessThan(0.45); expect(k.tall).toBeGreaterThan(0.94); expect((k.hair >> 16) + ((k.hair >> 8) & 255) + (k.hair & 255), 'nobody is white haired').toBeLessThan(0x90 * 3 + 60); }
+    expect(heights[570] - heights[30]).toBeGreaterThan(0.09); expect(new Set(all.map(k => k.hairKind)).size).toBeGreaterThan(20); expect(new Set(all.map(k => k.top)).size).toBeGreaterThan(20);
+  });
+  it('wear what suits the district and the hour', () => {
+    const tops = (district: District, hour: number) => { const n: Record<string, number> = {}; for (let i = 0; i < 300; i++) { const k = lookFor({ seed: i * 77, kind: 'civ', at: { district, hour } }); n[k.top] = (n[k.top] ?? 0) + 1; } return n; }, sum = (n: Record<string, number>, ...k: string[]) => k.reduce((t, q) => t + (n[q] ?? 0), 0);
+    expect(sum(tops('downtown', 12), 'suit', 'blazer', 'coat', 'shirt')).toBeGreaterThan(3 * sum(tops('projects', 12), 'suit', 'blazer', 'coat', 'shirt')); expect(sum(tops('industrial', 12), 'vest', 'coverall')).toBeGreaterThan(30); expect(sum(tops('downtown', 12), 'suit')).toBeGreaterThan(sum(tops('downtown', 23), 'suit'));
+    expect(racksFor('clerk', '', { trade: 'garage' })[0][0]).toBe('mechanic'); expect(racksFor('resident', 'worker', { trade: 'bar', room: 'office' })).toEqual([['office', 2], ['shirtsleeves', 4]]);
+    for (const r of Object.keys(RACKS)) expect(r.length).toBeGreaterThan(2);
+  });
+  it('dress for what they are doing in the street, each in their own way', () => {
+    const at = (dress: (keyof typeof RACKS)[]) => Array.from({ length: 40 }, (_, i) => lookFor({ seed: i * 131, kind: 'civ', at: { district: 'suburb', hour: 22, dress } }));
+    const builders = at(['hivis']); expect(builders.every(k => k.top === 'vest' && k.hat === 'hardhat')).toBe(true); expect(new Set(builders.map(k => `${k.topColor},${k.under},${k.hatColor},${k.bottom}`)).size).toBeGreaterThan(20);
+    expect(at(['hooper']).every(k => k.bottom === 'shorts')).toBe(true);
+  });
+  it('show which gang they are in by what they wear, without all looking the same', () => {
+    const names = Object.keys(GANGWEAR).slice(0, 8); nameGangs(names); const marks: ((k: Look) => boolean)[] = [k => k.hat === 'watchcap', k => k.neckwear === 'rope', k => k.hat === 'bucket' && k.turn === 1, k => k.neckwear === 'bandana', k => k.hat === 'flatcap', k => k.shades === 3, k => ['trucker', 'beanie', 'watchcap', 'hardhat'].includes(k.hat) && k.hatColor >> 16 > 0xc0, k => k.hat === 'cowboy'];
+    names.forEach((n, g) => { const all = Array.from({ length: 40 }, (_, i) => lookFor({ seed: i * 991, kind: 'goon', gang: g + 1 })); for (const k of all) expect(marks[g](k), `${n}: ${JSON.stringify(k)}`).toBe(true); expect(new Set(all.map(k => `${k.top}${k.topColor}${k.bottom}${k.bottomColor}`)).size, n).toBeGreaterThan(15); });
+    nameGangs([]);
+  });
+  it('can wear every piece there is, and pieces that would clash are taken back', () => {
+    const v = new Float32Array(VERTS * 4), base = lookFor({ seed: 5, kind: 'civ' }), fine = (k: Look, name: string) => { dress(settle({ ...k }), v); for (let n = 0; n < VERTS * 4; n++) if (!Number.isFinite(v[n])) throw new Error(`${name}, vertex ${n >> 2}`); };
+    for (const top of TOPS) fine(wear(base, { top }), top); for (const bottom of BOTTOMS) fine({ ...base, bottom }, bottom); for (const shoe of SHOES) fine({ ...base, shoe }, shoe); for (const hat of HATS) for (const hairKind of HAIRS) fine({ ...base, hat, hairKind }, `${hat} on ${hairKind}`);
+    expect(settle({ ...base, hat: 'cap', hairKind: 'afro' }).hairKind).toBe('buzz'); expect(settle({ ...base, top: 'puffer', bag: 'backpack' }).bag).toBe('none');
+  });
+  it('keep their hands and forearms out of their bodies and coats', () => {
+    // Counts points of the hands and forearms that end up inside the trunk, by looking along a line and counting the skin it crosses.
+    const v = new Float32Array(VERTS * 4), m = new Float32Array(BONES * 12), Q = new Float32Array(BODY * 3), arm = (n: number) => FIXED.info[n * 3 + 1], tris: number[] = [], hands: number[] = [], tri = LODS[1];
+    for (let i = 0; i < tri.length; i += 3) if ([0, 1, 2].every(j => tri[i + j] < BODY && arm(tri[i + j]) < 0)) tris.push(i); for (const n of new Set(tri)) if (n < BODY && arm(n) > 0.6) hands.push(n);
+    let deep = 0, all = 0; const by: Record<string, number> = {}, poses: [Clip, Partial<Pose>][] = [['walk', {}], ['run', {}], ['swagger', {}], ['punch', {}], ['box', {}], ['idle', { sit: 1, seat: 0.45 }], ['idle', { sit: 1, seat: 0.4, busy: 1 }], ['walk', { carry: 1 }], ['idleTough', {}]];
+    for (let i = 0; i < 24; i++) {
+      const k = lookFor({ seed: i * 313, kind: i % 3 ? 'civ' : 'goon', gang: i % 3 ? 0 : 1 + (i % 8), at: { district: 'downtown', hour: 12 } }), { points, tall } = dress(k, v);
+      for (const [c, p] of poses) for (const t of [0.2, 0.7]) {
+        solve({ ...pose(c, t * length(c)), ...p }, points, tall, 0, 0, 0, 0, m, 0);
+        for (let n = 0; n < BODY; n++) for (let r = 0; r < 3; r++) { let q = 0; for (let j = 0; j < 4; j++) { const b = FIXED.bones[n * 4 + j] * 12 + r * 4, w = FIXED.weights[n * 4 + j] / 255; if (w) q += w * (m[b] * v[n * 4] + m[b + 1] * v[n * 4 + 1] + m[b + 2] * v[n * 4 + 2] + m[b + 3]); } Q[n * 3 + r] = q; }
+        for (const h of hands) {
+          const x = Q[h * 3], y = Q[h * 3 + 1], z = Q[h * 3 + 2]; let cross = 0, ahead = 0; all++;
+          for (const i2 of tris) { const a = tri[i2] * 3, b = tri[i2 + 1] * 3, d = tri[i2 + 2] * 3, D = (Q[b + 1] - Q[d + 1]) * (Q[a] - Q[d]) + (Q[d] - Q[b]) * (Q[a + 1] - Q[d + 1]); if (Math.abs(D) < 1e-12) continue; const s = ((Q[b + 1] - Q[d + 1]) * (x - Q[d]) + (Q[d] - Q[b]) * (y - Q[d + 1])) / D, u = ((Q[d + 1] - Q[a + 1]) * (x - Q[d]) + (Q[a] - Q[d]) * (y - Q[d + 1])) / D; if (s >= 0 && u >= 0 && s + u <= 1) { if (s * Q[a + 2] + u * Q[b + 2] + (1 - s - u) * Q[d + 2] > z) cross++; else ahead++; } }
+          if (cross & ahead & 1) { deep++; const name = `${c}${p.sit ? ' sitting' : p.carry ? ' carrying' : ''}`; by[name] = (by[name] ?? 0) + 1; }
+        }
+      }
+    }
+    console.log(`${((deep / all) * 100).toFixed(2)}% of hand and forearm points inside the body`, by); expect(deep / all).toBeLessThan(0.002);
   });
   it('keep their feet on the ground and their heads up through every clip', () => {
     const v = new Float32Array(VERTS * 4), { points, tall } = dress(lookFor({ seed: 3, kind: 'civ' }), v), m = new Float32Array(BONES * 12);

@@ -40,7 +40,7 @@ export function dice(seed: number): Dice & { bell(): number; of<T>(a: Bag<T>): T
 
 export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who): Look {
   const root = (Math.imul(seed | 0, 2654435761) ^ 0x9e3779b9) >>> 0, d = dice(root), g = dice(Math.imul(root ^ 0x5bd1e995, 0x2545f491)), c = dice(Math.imul(root ^ 0x1b873593, 0x27d4eb2f));
-  const goon = kind === 'goon', cop = kind === 'cop', guard = kind === 'guard', security = kind === 'security', boss = goon && role === 'boss', dancer = role === 'dancer', rough = goon || guard || security;
+  const goon = kind === 'goon' || kind === 'guard' && gang > 0, cop = kind === 'cop', guard = kind === 'guard', security = kind === 'security', boss = goon && role === 'boss', dancer = role === 'dancer', rough = goon || guard || security;
   const coin = d.next(), female = first ? WOMEN.has(first) : coin < (rough ? 0.12 : cop ? 0.25 : dancer ? 0.7 : 0.48);
   const from = d.of(ROOTS.map(q => [q, q.odds] as const)), blend = 0.7 + d.next() * 0.35, shape: Partial<Record<Shape, number>> = { african: from.african * blend, asian: from.asian * blend };
   // Age runs from about twenty to the fifties. `old` is how far a face has gone towards MakeHuman's oldest, so it stays low.
@@ -80,6 +80,8 @@ export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who
   return settle(look);
 }
 const BASE: Look = { ...choose({ hat: 'none' }, false, dice(1)), female: false, shape: {}, face: {}, tall: 1, skin: 0, hair: 0, eyes: 0, lips: 0, beard: 0, beardKind: 'full', freckles: 0, scar: 0, makeup: 0, dye: 0, ink: 0, top: 'tee', topColor: 0x33333a, under: 0xe8e4da, trim: 0xe8e4da, print: 'plain', word: '', bottom: 'jeans', bottomColor: 0x2c3a55, legPrint: 'plain', shoe: 'sneaker', shoes: 0xe8e4da, hairKind: 'short', hat: 'none', hatColor: 0x1c1b1d, turn: 0, shades: 0, neckwear: 'none', neckColor: 0xd8a83c, bag: 'none', bagColor: 0x1c1b1d, gloves: 0, watch: 0, earrings: 0, jewel: 0xd8a83c, mouth: 'none', mask: 0, prop: 'none' };
+/** Puts chosen clothes on somebody. What went with the old top, such as a tie or a print, goes with it. */
+export function wear(k: Look, w?: Partial<Look>): Look { return w ? settle({ ...k, ...(w.top && w.top !== k.top ? { print: 'plain', neckwear: 'none', bag: 'none' } as const : {}), ...(w.bottom ? { legPrint: 'plain' } as const : {}), ...w }) : k; }
 /** Tops with a collar that a tie goes with, and tops whose collar leaves no room for anything round the neck. */
 const TIED = new Set(['shirt', 'suit', 'waistcoat', 'uniform', 'braces', 'blazer', 'windbreaker']), HIGH = new Set(['turtle', 'puffer', 'fur', 'hoodie', 'track']), BULKY = new Set(['puffer', 'fur', 'coat', 'duster']), SUITED = new Set(['suit', 'waistcoat', 'blazer', 'coat', 'peacoat']);
 /** Takes back pieces that would push through each other. Run it again after changing anything a person has on. */
