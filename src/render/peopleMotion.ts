@@ -1,5 +1,5 @@
 import { HEAD } from './peopleData';
-import { BONES, POINTS, bone, i16, point } from './peopleBody';
+import { BONES, GIRTH, LEGR, POINTS, bone, i16, point } from './peopleBody';
 
 /** Captured human motion, played back on any body. Positions are metres, rotations quaternions, facing -z. */
 export type Clip = keyof typeof HEAD.clips;
@@ -61,6 +61,30 @@ function joints(J: Float32Array, legs: number) {
     P[b * 3] = P[q * 3] + vx + w * tx + qy * tz - qz * ty; P[b * 3 + 1] = P[q * 3 + 1] + vy + w * ty + qz * tx - qx * tz; P[b * 3 + 2] = P[q * 3 + 2] + vz + w * tz + qx * ty - qy * tx;
   }
 }
+/** Turns the bones in `list` so that whatever is at `from`, seen from `pivot`, moves by `by`. */
+function swing(pivot: number, from: number, by: Float32Array, list: readonly number[], w: number) {
+  const a = pivot * 3, b = from * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = ux + by[0], vy = uy + by[1], vz = uz + by[2], n = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz) || 1;
+  const cx = (uy * vz - uz * vy) / n, cy = (uz * vx - ux * vz) / n, cz = (ux * vy - uy * vx) / n, s = Math.hypot(cx, cy, cz); if (s < 1e-4) return;
+  turn(cx / s, cy / s, cz / s, Math.asin(Math.min(1, s)) * w); for (const o of list) { mul(D, 0, A, 0, G, o * 4); G.set(D, o * 4); }
+}
+const away = new Float32Array(3);
+/** How far a joint has to move, sideways or forward, to be `r` clear of the trunk. `frame` is the part of the trunk it is next to. */
+function inside(J: Float32Array, b: number, frame: number, r: number) {
+  const i = frame * 4, qx = -G[i], qy = -G[i + 1], qz = -G[i + 2], w = G[i + 3], dx = P[b * 3] - P[frame * 3], dy = P[b * 3 + 1] - P[frame * 3 + 1], dz = P[b * 3 + 2] - P[frame * 3 + 2];
+  let tx = 2 * (qy * dz - qz * dy), ty = 2 * (qz * dx - qx * dz), tz = 2 * (qx * dy - qy * dx); const x = dx + w * tx + qy * tz - qz * ty + J[frame * 3], y = dy + w * ty + qz * tx - qx * tz + J[frame * 3 + 1], z = dz + w * tz + qx * ty - qy * tx + J[frame * 3 + 2];
+  const n = GIRTH.length, up = Math.max(0, Math.min(n - 1.001, y < GIRTH[1] ? (y - GIRTH[0]) / (GIRTH[1] - GIRTH[0]) : 1 + (y - GIRTH[1]) / (GIRTH[2] - GIRTH[1]))), l = Math.floor(up), t = up - l, at = (k: number) => J[(POINTS + l) * 3 + k] * (1 - t) + J[(POINTS + l + 1) * 3 + k] * t;
+  if (y < GIRTH[0] - 0.22 || y > 1.36) return false; const a = at(0) + r, c = (z < 0 ? at(1) : at(2)) + r, d = Math.hypot(x / a, z / c); if (d >= 1 || d < 0.05) return false;
+  // Out along the ellipse's own slope. A hand in front of somebody goes forward, one at their side goes sideways.
+  const nx = x / (a * a), nz = z / (c * c), m = Math.hypot(nx, nz), far = (1 - d) * d / m, gx = nx / m * far, gz = nz / m * far, X = -qx, Y = -qy, Z = -qz;
+  tx = 2 * (Y * gz); ty = 2 * (Z * gx - X * gz); tz = 2 * (-Y * gx); away[0] = gx + w * tx + Y * tz - Z * ty; away[1] = w * ty + Z * tx - X * tz; away[2] = gz + w * tz + X * ty - Y * tx; return true;
+}
+/** Keeps an arm out of the body and whatever hangs on it. */
+function clear(J: Float32Array, arm: number, fore: number, hand: number, fing: number, w: number) {
+  const thick = J[LEGR - 1];
+  if (inside(J, fore, CHEST, 0.046 + thick)) { swing(arm, fore, away, [arm, fore, hand, fing], w); joints(J, J[HIPS * 3 + 1] / 0.884); }
+  if (inside(J, hand, HIPS, 0.036 + thick)) { swing(fore, hand, away, [fore, hand, fing], w); joints(J, J[HIPS * 3 + 1] / 0.884); }
+  if (inside(J, fing, HIPS, 0.034)) swing(hand, fing, away, [hand, fing], w);
+}
 const PHONE = CLIPS.phone, ARM_R = [bone('clavR'), ARMR, FORER, HANDR, NECK, HEADB];
 /**
  * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
@@ -120,6 +144,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     point_(arm, J, fore, ux, slope, uz, limp); point_(fore, J, hand, gx, slope * (Math.hypot(gx, gz) || 1), gz, limp);
     G.copyWithin(hand * 4, fore * 4, fore * 4 + 4); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
+  if (falling < 1) { joints(J, legs); clear(J, ARML, FOREL, HANDL, FINGL, 1 - falling); clear(J, ARMR, FORER, HANDR, FINGR, 1 - falling); }
   // Joints follow their parents, then the lowest foot is put on the floor.
   joints(J, legs);
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
@@ -134,4 +159,3 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     out[o + 8] = k * (c * m6 - s * m0); out[o + 9] = k * (c * m7 - s * m1); out[o + 10] = k * (c * m8 - s * m2); out[o + 11] = z + k * (c * tz - s * tx);
   }
 }
-void POINTS;
