@@ -4,6 +4,17 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.62.0
+
+- Fixed: people in the alleys between blocks sat in mid-air. Their tables and chairs were there all along but were never drawn, and neither were the stalls, planters, tents and strings of lights around them. You see them all now, and can't walk through them.
+- Phone booths, news boxes and mailboxes face the pavement instead of the road.
+- Barrel fires burn with moving flames, sparks and smoke, and light up the ground at night.
+- Steam hisses out of street vents and some manholes now and then, for a few seconds at a time.
+- Back doors on most buildings. They lead through the staff room to the hall, so you can slip in or out the back.
+- New games only: chain link fences split up the yards behind buildings, and the narrow alleys into them have gates. Some gates are locked, but there is always another way through.
+- Fixed: the police sometimes couldn't find their way through a narrow alley to somebody hiding behind the buildings.
+- Test tour: a new group of checks, "New 11: streets and back alleys".
+
 ## 0.61.0
 
 - Six more import-only goods off the longshoremen's hall: mountain coffee, unreleased sneakers, prototype processors, raw silk, French perfume and import pressings. Each ship now brings three kinds, one crate of each, and shops of many kinds across the city buy them, including liquor stores, gas stations, gyms, tattoo parlors, record stores and arcades.
