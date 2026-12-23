@@ -41,6 +41,11 @@ function atComputer(g: Game) {
   stand(g, q); standBy(g, { ...q, y: q.y + 0.02 + FURN.computer.h * 0.6 }, t => t.label.startsWith('Use the computer'), q.y);
 }
 
+function atBed(g: Game) {
+  const f = g.sim.state.furn.find(x => x.kind === 'bed' && x.lot === g.city.home)!, q = g.furnPoint(f);
+  stand(g, q); standBy(g, { ...q, y: q.y + 0.02 + FURN.bed.h * 0.6 }, t => t.label === 'Sleep', q.y);
+}
+
 export interface Jump {
   options?: Partial<Options>; arrest?: ArrestLevel;
   /** Phone pages have to be earned, as in a real game. */ locked?: boolean;
@@ -516,6 +521,8 @@ export const CHECKS: Check[] = [
   ...group('You', [
     { id: 'energy', title: 'Energy', todo: 'You start tired. Try to slide and sprint. Then buy coffee and try dishes under "Eat something", and open the phone page "You".', expect: 'Tired means a slower sprint, no slide and shakier hands. Food and coffee raise energy. Each dish gives its own boost, shown above the health bar with the hours left, and only the last one counts.',
       go: atShop(20, 0, 300, ['diner', 'corner'], s => { me(s).energy = 18; }) },
+    { id: 'sleep-time', title: 'Choosing how long to sleep', todo: 'You are tired, beside your bed late in the evening. Press E and try the hours, then sleep. Buy a sofa (Empire on the phone) and do the same on it.', expect: 'A small menu shows when you will get up and what energy and health you will have, before you choose. A bed gives more than a sofa for the same hours, and Till 7 AM sleeps through to morning.',
+      go: { sim: s => { me(s).energy = 20; s.state.hour = 23; }, place: atBed } },
     { id: 'clothes', title: 'Clothes and style', todo: 'Buy a top and shoes here and change them on the "You" page. Then visit a barber and a laundromat: on the map they are marked BB and LN.', expect: 'The style number and rank change with each piece, a haircut adds to it, and washing restores dirty clothes.',
       go: atShop(20, 0, 3000, ['streetwear'], s => { me(s).clean = 0.5; }) },
     { id: 'jewelry', title: 'Jewelry', todo: 'Buy a chain and a watch, then take them off on the "You" page. Look at the Bag page, put one on again from there, and sell the other back over the counter.', expect: 'Each piece changes your style number. Taken off, it sits in your pockets without using up room, and it can be stored on a rack or in a safe like any goods.', go: atShop(20, 0, 9000, ['jewelry']) },

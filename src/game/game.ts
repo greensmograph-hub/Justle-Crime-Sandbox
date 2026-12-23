@@ -6,7 +6,7 @@ import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
 import { INK_TANK, spoken } from '../sim/data';
 import { powerShort } from '../sim/power';
-import { hitPower, toughness, ENERGY, arrestTerms, rest, sleepOff, soil, tire } from '../sim/needs';
+import { hitPower, toughness, ENERGY, arrestTerms, restFor, soil, tire, type RestSpot } from '../sim/needs';
 import { isMachine, lacking } from '../sim/hardware';
 import { clamp, dist2 } from '../core/rng';
 import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, shopLevel, skeleton, type City, type Civic } from '../world/city';
@@ -45,7 +45,7 @@ const DRONE = { sight: 14, speed: 5, gives: 14 };
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
 }
 
@@ -275,8 +275,8 @@ export class Game {
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'safe') out.push({ ...t, label: s.hand ? 'Put in the safe' : 'Open the safe', act: () => (s.hand ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
-      else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep until morning', act: () => this.sleep(), alt: box(f) });
-      else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest for an hour', act: () => { this.sim.advance(1); s.health = Math.min(100, s.health + 25); rest(this.sim, ENERGY.sofa); this.hooks.fade('An hour passes.'); }, alt: box(f) });
+      else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
+      else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
       else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer', act: () => this.hooks.computer(f), alt: box(f) });
       else if (spec.runs) out.push({ ...t, label: lacking(this.sim, f) ? `${spec.name} ${lacking(this.sim, f)}` : `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
@@ -305,10 +305,11 @@ export class Game {
     }
     this.target = best;
   }
-  sleep() {
-    if (this.wanted) { this.hooks.toast('Not with the police outside', 'bad'); return; }
-    const h = this.sim.state.hour; this.sim.advance(h < 7 ? 7 - h : 31 - h); this.sim.state.health = 100; sleepOff(this.sim);
-    this.hooks.fade(`Day ${this.sim.state.day}`); this.hooks.save();
+  /** Sleeps in a bed or rests on a sofa for as long as was picked. */
+  sleep(spot: RestSpot, hours: number) {
+    if (spot === 'bed' && this.wanted) { this.hooks.toast('Not with the police outside', 'bad'); return; }
+    const day = this.sim.state.day; restFor(this.sim, spot, hours);
+    this.hooks.fade(this.sim.state.day > day ? `Day ${this.sim.state.day}` : hours === 1 ? 'An hour passes.' : `${Math.round(hours)} hours pass.`); this.hooks.save();
   }
   use() { if (this.fallen) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
   useAlt() { if (!this.fallen && !this.driving && !this.drone.on) this.target?.alt?.act(); }

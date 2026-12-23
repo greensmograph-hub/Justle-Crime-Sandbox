@@ -138,7 +138,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
   pump: { name: 'Drip pump', cost: 180, w: 0.6, d: 0.6, h: 1, note: 'Waters every planter in the room, using water from your racks' },
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew', stores: 60 },
-  bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep until morning' },
+  bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep and get your energy back' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },
   sofa: { name: 'Sofa', cost: 140, w: 1.8, d: 0.8, h: 0.7, note: 'Rest to heal' },
   lamp: { name: 'Lava lamp', cost: 40, w: 0.3, d: 0.3, h: 1.2, note: 'Sets the mood' },
