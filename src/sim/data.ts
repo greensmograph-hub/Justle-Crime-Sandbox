@@ -33,7 +33,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   j_digital: it('Digital watch', 60, false, 8, true, 0x808890), j_steel: it('Steel watch', 700, false, 8, true, 0xb8bcc4), j_goldwatch: it('Gold watch', 2800, false, 8, true, 0xf0b830), j_iced: it('Iced out watch', 7500, false, 8, true, 0xd8f0ff),
   j_ring: it('Found ring', 42, false, 20, true, 0xf0c848), j_necklace: it('Found necklace', 30, false, 20, true, 0xf0d060), j_watch: it('Found watch', 34, false, 20, true, 0xc8b070),
   whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
-  clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Glint salts', 10, false, 12, false, 0x9ad0e8), inhaler: it('Blank inhalers', 2, false, 24, true, 0x8c98a8),
+  clay: it('Ember clay', 8, false, 12, false, 0xd8683a), neon: it('Glint salts', 10, false, 12, false, 0x9ad0e8), inhaler: it('Blank inhalers', 1, false, 48, true, 0x8c98a8),
   lumber: it('Lumber', 12, false, 10, false, 0xc89058), bricks: it('Bricks', 8, false, 12, false, 0xb0604a), pipes: it('Pipes', 14, false, 8, false, 0x8fa8b8), sheet: it('Sheet metal', 16, false, 8, false, 0xa8b0bc),
   slab: it('Raw slab', 20, true, 12, false, 0xb8563a), brick: it('Brick', 110, true, 8, false, 0xe8402a), shimmer: it('Raw Sparkle', 16, true, 16, true, 0xc0a0ff), sparkle: it('Sparkle inhalers', 58, true, 16, true, 0xff80e8),
   parcel: it('Parcel', 0, true, 1, true, 0xd0a070), ride: it('Stolen car', 0, true, 1, false, 0xa04040),

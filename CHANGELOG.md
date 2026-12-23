@@ -2,6 +2,12 @@
 
 What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.55.0
+
+- Sparkle is made like a crystal drug now. Glint salts grow into raw Sparkle in a crystal tank, and an inhaler press loads it into blank inhalers. The corner store sells the inhalers. The salts are at the garden supply now, not the electronics shop.
+- Two new jobs by hand: lift each crystal from the tank when it is full grown, and drop doses into a turning inhaler cartridge. They replace catching light and the bells.
+- Old saves keep their machines and goods under the new names. Glass stones left in a press become blank inhalers.
+
 ## 0.54.0
 
 - Corner crews have a pool hall. They stand on their corner from 8 AM to 6 PM and spend the evening at the hall until 2 AM, with pool tables, a bar and a jukebox.
