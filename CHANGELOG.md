@@ -11,6 +11,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 - Pool tables and arcade cabinets share a room with gambling tables or a club, and bring those more players.
 - Test tour: "Your own pool hall" and "Your own gaming den".
 
+## 0.60.1
+
+- Fixed: after the 0.59.0 update the game could sit on the title screen for most of a minute without its buttons. The buttons now come up right away. The first time, people appear a few seconds later.
+
 ## 0.60.0
 
 - Loaders in the street now carry their boxes in their arms as they walk, instead of the box hanging in the air in front of them.
