@@ -1,6 +1,6 @@
 import { onLot, lotFrame, lotOf } from '../world/city';
 import { levelAt, placeLevel, roomsOf, unitOf } from '../world/interior';
-import { ITEM_KEYS, UNITS } from './data';
+import { specOf, ITEM_KEYS } from './data';
 import type { Feature } from './features';
 import type { Biz, Crate, Result, Sim } from './sim';
 
@@ -40,7 +40,7 @@ export const hoursLeft = (sim: Sim, a: Account) => Math.max(0, Math.ceil((a.out 
 /** What a place in trouble is called, or null. */
 export const troubleOf = (sim: Sim, place: number) => { const a = accountOf(sim, place); return !a ? null : a.out !== undefined ? (a.rent === undefined ? 'Foreclosed' : 'Evicted') : a.off ? 'Power cut off' : null; };
 
-const upkeepOf = (sim: Sim, place: number) => UNITS[unitOf(sim.city, place)!.kind].upkeep;
+const upkeepOf = (sim: Sim, place: number) => specOf(unitOf(sim.city, place)!).upkeep;
 /** What a place costs a day. */
 export const dailyOf = (sim: Sim, place: number) => accountOf(sim, place)?.rent ?? upkeepOf(sim, place);
 

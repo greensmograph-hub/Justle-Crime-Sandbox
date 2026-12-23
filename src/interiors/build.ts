@@ -1,10 +1,10 @@
 import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { MeshBuilder, type Paint } from '../render/mesh';
-import { WALL, clip, depthAt, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
+import { WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room } from '../world/interior';
-import { Kit, type PersonSpot, type Skin } from './kit';
+import { Kit, type Decorator, type PersonSpot, type Skin } from './kit';
 import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
@@ -16,6 +16,7 @@ import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
 import { HANGOUTS, HANGOUT_SKINS } from './rooms/hangouts';
 
 const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS };
+const TALL_LOOK: Record<string, string> = { loft: 'skyloft', open: 'openplan' };
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
@@ -26,11 +27,14 @@ const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), c0 = k.u, m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [];
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
   const y = level.y, flatTop = y + level.ceil, roof = level.n === l.floors, lowest = level.n === plan.low;
+  // A house has no way onto its roof, so its stairs end on the top floor. A duplex's second stair has no basement under it.
+  const house = houseOf(l), last = !!house && level.n === l.floors - 1, under = plan.levels.find(q => q.n === level.n - 1);
+  const bottom = (r: Room) => lowest || !under?.rooms.some(q => q.kind === 'stairs' && Math.abs(q.u0 - r.u0) < 0.01);
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...(l.slant ? [] : windowsOf(city, l, level.n, true)).map(p => ({ ...p, v0: 1, v1: 1 }))];
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
 
@@ -39,7 +43,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
     // A council member's office is furnished as one, whatever the room was built as.
-    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : plan.units.get(r.place)?.with ?? r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
+    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : house && r.kind === 'corridor' ? 'househall' : r.kind === 'penthouse' ? TALL_LOOK[plan.units.get(r.place)?.grade ?? ''] ?? r.kind : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : plan.units.get(r.place)?.with ?? r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
     // Halls reach up through the floor above, and have its windows too.
     const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
@@ -83,16 +87,16 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     // Floor and ceiling. The stairwell only has a floor where nothing leads down, and no ceiling at all.
     const [e0, e1, e2, e3] = [r.u0 - HALF, r.v0 === 0 ? 0 : r.v0 - (r.v0 <= WALL + 0.01 ? WALL : HALF), r.u1 + HALF, r.v1 + HALF], floor: Paint = { ...skin.floor, glow: glow * 0.9 }, fs = floor.scale || 3;
     const deck = (u0: number, v0: number, u1: number, v1: number) => cut ? sheet({ u0, v0, u1, v1 }, y + 0.02, floor, fs, 1, true) : m.quad(P(u0, y + 0.02, v0), R(u1 - u0), N(v1 - v0), (u1 - u0) / fs, (v1 - v0) / fs, floor);
-    if (!shaft || lowest) { if (!baked) deck(e0, e1, e2, e3); solid(e0, y - 0.3, e1, e2, y, e3); }
+    if (!shaft || bottom(r)) { if (!baked) deck(e0, e1, e2, e3); solid(e0, y - 0.3, e1, e2, y, e3); }
     else { deck(r.u0, r.v0 - HALF, r.u1, k.s1); solid(r.u0 - HALF, y - 0.3, r.v0 - HALF, r.u1 + HALF, y, k.s1); }
-    if (!baked && (r.kind !== 'stairs')) { const c: Paint = { ...(skin.ceil ?? { tex: 'white', color: 0xc8c2b4 }), glow: glow * 0.75 }, cs = c.scale || 2; if (cut) sheet(r, top, c, cs, 0.8, false); else m.quad(P(r.u0, top, r.v1), R(W), N(-D), W / cs, D / cs, c, 0.8); }
-    if (r.kind === 'stairs') stairs(r); if (r.kind === 'hut') hut(r);
+    if (!baked && (r.kind !== 'stairs' || last)) { const c: Paint = { ...(skin.ceil ?? { tex: 'white', color: 0xc8c2b4 }), glow: glow * 0.75 }, cs = c.scale || 2; if (cut) sheet(r, top, c, cs, 0.8, false); else m.quad(P(r.u0, top, r.v1), R(W), N(-D), W / cs, D / cs, c, 0.8); }
+    if (r.kind === 'stairs') { if (last) rail(r); else stairs(r); } if (r.kind === 'hut') hut(r);
     if (r.kind !== 'hut') {
-      const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place));
+      const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place) && level.n === (plan.units.get(r.place)?.level ?? level.n));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
-      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); DECOR[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      const from = m.mark; kit.glow = glow; if (lookUp) fittings(r); (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit); lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
@@ -125,29 +129,34 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   }
   /** Two flights that turn back on themselves: up on the left, down on the right. */
   function stairs(r: Room) {
-    const H = levelY(level.n + 1) - y, rise = H / STEPS, mid = r.v0 + 0.45 + 7 * TREAD, tread: Paint = { tex: 'panel', color: 0xb8b0a4, glow: 0.7 }, edge: Paint = { tex: 'white', color: 0x8a8478, glow: 0.7 };
+    const H = levelY(level.n + 1) - y, rise = H / STEPS, mid = r.v0 + 0.45 + 7 * TREAD, post = r.u0 + 1.15, tread: Paint = { tex: 'panel', color: 0xb8b0a4, glow: 0.7 }, edge: Paint = { tex: 'white', color: 0x8a8478, glow: 0.7 };
     for (let i = 0; i < 7; i++) {
-      const a = k.s1 + i * TREAD, h = y + (i + 1) * rise; box(r.u0, h - 0.24, a, c0 + 1.5, h, a + TREAD, edge, tread);
-      const b = mid - (i + 1) * TREAD, g = y + (9 + i) * rise; box(c0 + 1.6, g - 0.24, b, r.u1, g, b + TREAD, edge, tread);
+      const a = k.s1 + i * TREAD, h = y + (i + 1) * rise; box(r.u0, h - 0.24, a, post, h, a + TREAD, edge, tread);
+      const b = mid - (i + 1) * TREAD, g = y + (9 + i) * rise; box(post + 0.1, g - 0.24, b, r.u1, g, b + TREAD, edge, tread);
     }
     box(r.u0, y + 8 * rise - 0.24, mid, r.u1, y + 8 * rise, r.v1, edge, tread);
     // The wall between the flights starts at the underside of the stairs beside it. Any lower and it hangs in the face of somebody turning on the landing a floor below.
-    for (let i = 0; i < 7; i++) box(c0 + 1.5, y + (i + 1) * rise - 0.24, k.s1 + i * TREAD, c0 + 1.6, y + H - 0.3, k.s1 + (i + 1) * TREAD, { tex: 'plaster', glow: 0.7, scale: 3 });
-    m.quad(P(c0 + 1.2, y + level.ceil + 0.2, r.v1 - 0.02), [f.rx * 0.7, 0, f.rz * 0.7], [0, 0.12, 0], 1, 1, { tex: 'white', color: 0xe8f0ff, glow: 1 });
+    for (let i = 0; i < 7; i++) box(post, y + (i + 1) * rise - 0.24, k.s1 + i * TREAD, post + 0.1, y + H - 0.3, k.s1 + (i + 1) * TREAD, { tex: 'plaster', glow: 0.7, scale: 3 });
+    m.quad(P(post - 0.3, y + level.ceil + 0.2, r.v1 - 0.02), [f.rx * 0.7, 0, f.rz * 0.7], [0, 0.12, 0], 1, 1, { tex: 'white', color: 0xe8f0ff, glow: 1 });
     // The walls of the shaft carry on through the thickness of the floor above.
     const wall: Paint = { tex: 'plaster', glow: 0.6 }, g = H - level.ceil; if (g > 0.01) {
       m.quad(P(r.u0, flatTop, r.v0), [f.nx * (r.v1 - r.v0), 0, f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u1, flatTop, r.v1), [-f.nx * (r.v1 - r.v0), 0, -f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u0, flatTop, r.v1), [f.rx * (r.u1 - r.u0), 0, f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
       m.quad(P(r.u1, flatTop, r.v0 - HALF), [-f.rx * (r.u1 - r.u0), 0, -f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
     }
   }
-  /** The top of the stairs: a landing with a rail on the open side, and the roof itself as something to stand on. */
-  function hut(r: Room) {
+  /** The top of the stairs: a landing with a rail on the open side. */
+  function rail(r: Room) {
+    const post = r.u0 + 1.15;
     const grey: Paint = { tex: 'panel', color: 0xb0a89c, glow: 0.7 };
     // The landing stops short of the half landing below it: anybody walking down there needs the headroom.
     const end = k.s1 + LANDING;
-    box(r.u0, y - 0.24, k.s1, c0 + 1.5, y, end, grey); box(r.u0, y, end - 0.05, c0 + 1.5, y + 0.95, end, grey); 
+    box(r.u0, y - 0.24, k.s1, post, y, end, grey); box(r.u0, y, end - 0.05, post, y + 0.95, end, grey); 
     // Only a corner post on the open side: a rail along it would stand dead in line with the middle of the door.
-    box(c0 + 1.5, y, end - 0.1, c0 + 1.6, y + 0.95, end, grey);
+    box(post, y, end - 0.1, post + 0.1, y + 0.95, end, grey);
+  }
+  /** The same in the hut on a flat roof, with the roof itself as something to stand on. */
+  function hut(r: Room) {
+    rail(r);
     const h = lotHeight(l); solid(0, h - 0.3, 0, f.w, h, r.v0 - HALF); solid(r.u1 + HALF, h - 0.3, r.v0 - HALF, f.w, h, f.d); solid(0, h - 0.3, r.v0 - HALF, r.u0 - HALF, h, f.d); solid(0, h - 0.3, r.v1 + HALF, f.w, h, f.d);
   }
 }

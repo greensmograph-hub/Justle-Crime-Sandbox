@@ -196,6 +196,20 @@ export const isSettled = (l: Lot) => settled.has(l);
 const whole = new WeakSet<Lot>();
 export const keepWhole = (l: Lot) => { whole.add(l); };
 export const isWhole = (l: Lot) => whole.has(l);
+/** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
+const plain = new WeakSet<Lot>();
+export const keepPlain = (l: Lot, on = true) => { if (on) plain.add(l); else plain.delete(l); };
+/** A house in a suburb is one family's, or a duplex split down the middle into two. Those with a business in them are planned as shops. */
+export type House = 'single' | 'duplex';
+export const houseOf = (l: Lot): House | null => (!l.yard || l.biz || l.slant || l.mark || l.civic || l.floors > 2 || plain.has(l) ? null : l.floors === 2 && own(l, 41) < 0.55 ? 'duplex' : 'single');
+/** How the penthouse of a tall enough building is laid out: loft ceilings two floors high, with rooms or open plan. Null for one of the old kind. */
+export type Tall = 'loft' | 'open';
+export const tallOf = (l: Lot): Tall | null => { if (l.floors < 5 || l.slant || l.mark || plain.has(l)) return null; const r = own(l, 42); return r < 0.2 ? null : r < 0.6 ? 'loft' : 'open'; };
+/** The front doors of a building. A house's open straight into a home, whose lock they carry. `place` is -1 for a door into shared space. */
+export function frontDoors(l: Lot): { u: number; place: number; key: number }[] {
+  const house = houseOf(l), first = { u: entryU(l), place: house ? l.id : -1, key: l.id * 10000 + 9999 };
+  return house === 'duplex' ? [first, { u: lotFrame(l).w - entryU(l), place: besideId(l, 7), key: l.id * 10000 + 9996 }] : [first];
+}
 /** A number from 0 to 1 that belongs to this building, for each `n`. Doesn't touch the city's own random numbers. */
 export const own = (l: Lot, n: number) => new Rng((Math.imul(l.id + 1, 0x2545f491) ^ Math.imul(n + 1, 0x9e3779b1) ^ Math.floor(l.tint * 0xffffff)) >>> 0).next();
 /** The floor a business is on: 0 for the street, 1 for an office suite one floor up. */

@@ -127,7 +127,7 @@ function rented(out: boolean, owned = false): Jump {
       s.state.bank = 0; for (let i = 0; i <= LEASE.grace; i++) lease.day(s);
     },
     place: g => {
-      const l = g.city.lots[lotOf(place)], f = lotFrame(l), level = planOf(g.city, l.id).levels.find(k => k.n === placeLevel(g.city, place))!, o = level.openings.find(q => q.type === 'unit' && q.place === place)!;
+      const l = g.city.lots[lotOf(place)], f = lotFrame(l), level = planOf(g.city, l.id).levels.find(k => k.n === placeLevel(g.city, place))!, o = level.openings.find(q => (q.type === 'unit' || q.type === 'street') && q.place === place)!;
       const y = placeY(g.city, place), at = (d: number) => { const [x, z] = f.at(o.u + (o.along === 'v' ? d : 0), o.v + (o.along === 'u' ? d : 0)); return { x, y, z }; };
       const spot = inPlace(g.sim, place, at(1.1)) ? at(-1.1) : at(1.1); stand(g, spot); face(g, { ...at(0), y: y + 1.15 });
     },
