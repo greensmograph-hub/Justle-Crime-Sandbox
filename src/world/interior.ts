@@ -12,7 +12,8 @@ export type RoomKind =
   | 'shop' | 'stock' | 'vault' | 'lobby' | 'passage' | 'corridor' | 'stairs' | 'hut' | 'staff'
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
   | 'office' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
-  | 'nave' | 'turbine' | 'clockroom' | 'lighthouse';
+  | 'nave' | 'turbine' | 'clockroom' | 'lighthouse'
+  | 'rotunda' | 'chamber' | 'ward';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
 /** Place ids of offices that came with dividing the floors. */
 export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10000 + i * 1000 + l.id;
@@ -29,6 +30,8 @@ export type Use = 'homes' | 'offices' | 'lofts';
 export interface Plan { lot: Lot; use: Use; levels: Level[]; units: Map<number, Unit>; basement: boolean; lift: boolean; low: number; /** Units there would be if shops and warehouses did not take up their floor, for saves from before they did. */ gone: Map<number, UnitKind> }
 
 export const DOOR_H = 2.15, OPEN = 9;
+/** The places in each city where a council member has their office. Filled in once a game is made or loaded, and furnished to match. */
+export const wardOffices = new WeakMap<City, Set<number>>();
 /** Rooms where the player's own furniture never goes, because the fittings are built in. */
 const FITTED: RoomKind[] = ['kitchen', 'bath'];
 export const levelY = (n: number) => (n < 0 ? CURB - 3 : n === 0 ? CURB : GROUND_FLOOR + (n - 1) * FLOOR);
@@ -219,9 +222,14 @@ function marked(l: Lot): Plan {
   const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
   if (l.mark === 'church') room('nave', WALL, WALL, R, B);
   else if (l.mark === 'lighthouse') room('lighthouse', WALL, WALL, R, B);
+  else if (l.mark === 'cityhall') {
+    // The entrance hall right across the front, with the council chamber behind it between the records office and the mayor's.
+    const F = 7, a = 6.6, b = w - 6.6; room('rotunda', WALL, WALL, R, F); room('office', WALL, F + 0.12, a - 0.12, B); room('chamber', a, F + 0.12, b, B); room('executive', b + 0.12, F + 0.12, R, B);
+    door(null, w / 2, F + 0.06, 'u', 3); door('inner', 3.4, F + 0.06, 'u', 1.1); door('inner', w - 3.4, F + 0.06, 'u', 1.1);
+  }
   else if (l.mark === 'powerplant') {
     const c = R - 4.6; room('turbine', WALL, WALL, c - 0.12, B); room('office', c, WALL, R, 5.4); room('electrical', c, 5.52, R, B); door('staff', c - 0.06, 3.6, 'v'); door('staff', c - 0.06, 8, 'v');
   } else {

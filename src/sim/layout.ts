@@ -9,7 +9,7 @@ export interface Layout { keep: number[]; whole?: number[] }
 export const layout = { fresh: (): Layout => ({ keep: [], whole: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
-function numbers(v: unknown, out = new Set<number>()): Set<number> {
+export function numbers(v: unknown, out = new Set<number>()): Set<number> {
   if (typeof v === 'number') { if (Number.isInteger(v)) out.add(v); }
   else if (Array.isArray(v)) for (const q of v) numbers(q, out);
   else if (v && typeof v === 'object') for (const [k, q] of Object.entries(v)) if (k !== 'look' && k !== 'seed' && k !== 'rng') { if (/^\d+$/.test(k)) out.add(+k); numbers(q, out); }

@@ -4,6 +4,7 @@ import { Rng, clamp, dist2 } from '../core/rng';
 import { hasLobby, lotOf, lotPoint, type City, type Lot } from '../world/city';
 import { makeNamer } from '../world/names';
 import { planOf } from '../world/interior';
+import { officeAt } from './council';
 import { UNITS } from './data';
 import { evidence, fieldOffice } from './feds';
 import type { Feature } from './features';
@@ -93,16 +94,16 @@ export function worth(sim: Sim, district: number, who: Politician) { const shops
 export const standOf = (sim: Sim, district: number, i: number): Lot => { const p = streetPosts(sim, district); return p[(1 + i) % p.length]; };
 export const rallyAt = (sim: Sim, district: number): Lot => { const p = streetPosts(sim, district); return p[4 % p.length]; };
 const halls = new WeakMap<City, Lot | undefined>();
-/** The council meets in the clock tower. The few cities without one use the lobby of their tallest office building. */
+/** City Hall stands on its own square. A small city with no room for one has its council in the clock tower, or else the lobby of its tallest office building. */
 export function cityHall(sim: Sim): Lot | undefined {
-  const c = sim.city; if (!halls.has(c)) halls.set(c, c.lots.find(l => l.mark === 'clocktower') ?? c.lots.filter(l => hasLobby(l) && !l.biz && planOf(c, l.id).use === 'offices').sort((a, b) => b.floors - a.floors || a.id - b.id)[0]);
+  const c = sim.city; if (!halls.has(c)) halls.set(c, c.lots.find(l => l.mark === 'cityhall') ?? c.lots.find(l => l.mark === 'clocktower') ?? c.lots.filter(l => hasLobby(l) && !l.biz && planOf(c, l.id).use === 'offices').sort((a, b) => b.floors - a.floors || a.id - b.id)[0]);
   return halls.get(c);
 }
-export const hallName = (sim: Sim) => { const l = cityHall(sim); return !l ? 'City Hall' : l.mark ? 'the clock tower' : `the lobby of ${sim.lotName(l.id)}`; };
+export const hallName = (sim: Sim) => { const l = cityHall(sim); return !l || l.mark === 'cityhall' ? 'City Hall' : l.mark ? 'the clock tower' : `the lobby of ${sim.lotName(l.id)}`; };
 /** Where an opponent lives: a home in the ward that isn't the player's. */
 export function homeOf(sim: Sim, district: number, who: Politician): number {
   const lots = sim.city.lots.filter(l => !l.mark && l.id !== sim.city.home && sim.district(l.id) === district); if (!lots.length) return -1;
-  for (let i = 0; i < lots.length; i++) { const l = lots[(who.look + i) % lots.length], u = [...planOf(sim.city, l.id).units.values()].filter(q => ['flat', 'studio', 'loft', 'penthouse'].includes(q.kind) && !sim.bizAt(q.place)); if (u.length) return u[who.look % u.length].place; }
+  for (let i = 0; i < lots.length; i++) { const l = lots[(who.look + i) % lots.length], u = [...planOf(sim.city, l.id).units.values()].filter(q => ['flat', 'studio', 'loft', 'penthouse'].includes(q.kind) && !sim.bizAt(q.place) && officeAt(sim, q.place) === null); if (u.length) return u[who.look % u.length].place; }
   return -1;
 }
 /** The strongest candidate other than yours. */
