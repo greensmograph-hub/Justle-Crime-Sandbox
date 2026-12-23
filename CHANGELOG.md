@@ -4,6 +4,10 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+## 0.61.0
+
+- Six more import-only goods off the longshoremen's hall: mountain coffee, unreleased sneakers, prototype processors, raw silk, French perfume and import pressings. Each ship now brings three kinds, one crate of each, and shops of many kinds across the city buy them, including liquor stores, gas stations, gyms, tattoo parlors, record stores and arcades.
+
 ## 0.60.2
 
 - A loading bar on the title screen. The buttons come up once everything is ready, the people included, so nobody appears late during play.
