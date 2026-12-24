@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The county is overgrown: grass, weeds, ferns, wildflowers, bushes and reeds in the woods, round the lake, along the fences and verges and at the foot of the trees. Roads, fields, yards' paths and drives and doorways stay clear. Saved games with a county get it too.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 
 ## 0.71.0
