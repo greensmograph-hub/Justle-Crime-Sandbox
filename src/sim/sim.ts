@@ -8,7 +8,7 @@ import { nameShops } from '../world/shopnames';
 import { addressOf } from '../world/address';
 import { settleOld } from './layout';
 import { regrow } from './growth';
-import { placePrecinct } from '../world/precinct';
+import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
@@ -83,7 +83,7 @@ export interface State {
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
   car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
-  station?: { after: number };
+  station?: { after: number; small?: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
   /** Places you have saved on the map. */
   pins?: { x: number; z: number; label: string }[];
@@ -144,9 +144,9 @@ export class Sim {
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city); placePrecinct(this.city);
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city); placePrecinct(this.city); placeStations(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
-      this.state = this.populate(seedOrState); this.state.station = { after: 0 }; this.state.x.story = { ...story.fresh(), ...start };
+      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0 }; this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced); if (this.options.branded) nameShops(this.city); settleOld(this.city, seedOrState); regrow(this.city, seedOrState);
@@ -840,7 +840,7 @@ export class Sim {
   crime(district: number, amount: number, by?: Person) {
     amount *= this.bend('heat', by);
     const bribed = this.state.bribedUntil[district] > this.now();
-    this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (bribed ? 0.4 : 1), 0, 100);
+    this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (policed(this.city, district) ? POLICING.heat : 1) * (bribed ? 0.4 : 1), 0, 100);
     onCrime(this, district, amount);
   }
   /** What any officer takes to look away for three days. A sergeant's deal lasts longer: see precinct.ts. */

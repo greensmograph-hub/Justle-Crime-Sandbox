@@ -3,7 +3,7 @@ import { makeNamer } from '../world/names';
 import { lotOf, vacant, type City, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { inside, outFront, raiseSite, sites } from '../world/growth';
-import { placePrecinct, stationGround } from '../world/precinct';
+import { placePrecinct, placeStations, stationGround } from '../world/precinct';
 import { planOf } from '../world/interior';
 import { corporationOf, lessee } from '../world/tenants';
 import { BIZ, PRODUCTS } from './data';
@@ -24,23 +24,28 @@ const PACE = { commercial: 1, residential: 2, industrial: 1 };
 
 const of = (s: State) => (s.x as { growth?: Growth }).growth;
 /**
- * The station house joins the buildings once, after however many sites a saved game had already seen finished, so
- * their numbers stay as they were. `after` is that count, and is written down the first time.
+ * The station houses join the buildings once, after however many sites a saved game had already seen finished, so their
+ * numbers stay as they were. `after` is that count for the full Central Booking and `small` for the small houses, which
+ * came later. Both are written down the first time.
  */
 /** Puts back the buildings a saved game has seen go up. Call before anything looks at the buildings. */
 export function regrow(city: City, s: State) {
   const x = s.x ? of(s) : undefined, built = x?.built ?? [], moved = new Set(x?.in ?? []);
-  const first = !s.station, after = (s.station ??= { after: built.length }).after;
+  const first = !s.station, station = (s.station ??= { after: built.length }), later = station.small === undefined, small = (station.small ??= built.length);
   const raise = (b: Growth['built'][number]) => { const l = raiseSite(city, b.block); if (l) for (const p of moved) if (lotOf(p) === l.id) l.grown!.in.add(p); };
-  built.slice(0, after).forEach(raise);
-  const station = placePrecinct(city);
-  built.slice(after).forEach(raise);
-  if (station && first) moveOut(s, station);
+  built.slice(0, station.after).forEach(raise);
+  const full = placePrecinct(city);
+  built.slice(station.after, small).forEach(raise);
+  const added = placeStations(city);
+  built.slice(small).forEach(raise);
+  if (full && first) moveOut(s, full);
+  if (later) for (const l of added) moveOut(s, l);
 }
 /** Nothing of an older game is left inside the walls that have gone up, and nobody is standing in them. */
 function moveOut(s: State, l: Lot) {
   const g = stationGround(l), out = outFront(l), covered = (p: { x: number; z: number }) => p.x > g.x0 && p.x < g.x1 && p.z > g.z0 && p.z < g.z1;
-  for (const c of [...(s.crates ?? []), ...(s.car ? [s.car] : []), ...(s.at ? [s.at] : [])]) if (covered(c)) { c.x = out.x; c.z = out.z; }
+  const ride = s.x?.needs?.ride;
+  for (const c of [...(s.crates ?? []), ...(s.car ? [s.car] : []), ...(ride ? [ride] : []), ...(s.at ? [s.at] : [])]) if (covered(c)) { c.x = out.x; c.z = out.z; }
 }
 
 /** Who is coming to a new building, in the order they arrive. Places that are one tenant's come together. */

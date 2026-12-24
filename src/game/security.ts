@@ -1,4 +1,5 @@
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
+import { POLICING, policed } from '../world/precinct';
 import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
@@ -76,9 +77,9 @@ export function crossing(g: Game, sys: System): Beam | null {
 }
 
 function alarm(g: Game, sys: System, why: string) {
-  const s = live(g), b = sys.biz; s.delay = null; s.call = CALL; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
+  const s = live(g), b = sys.biz; s.delay = null; const call = Math.round(CALL * (policed(g.city, g.sim.district(b.lot)) ? POLICING.response : 1)); s.call = call; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
   if (g.mini?.game instanceof KeypadView) g.endMini('quit');
-  g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${CALL} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
+  g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${call} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
 }
 
 function watch(g: Game, dt: number) {

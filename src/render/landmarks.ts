@@ -82,36 +82,37 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       for (const u of COLS) walls.add(x + u - 0.5, z - 10.5, x + u + 0.5, z - 9.5, 0, y + 7.5);
       walls.add(x - 13, z - 8, x - 12.7, z + 10, y + 8.8, y + 11); break;
     }
-    case 'precinct': {
-      // A two-storey brick station house with a stone base, blue lamps by the door, and a fenced lot of cruisers behind.
+    case 'precinct': case 'substation': {
+      // A brick station house with a stone base, blue lamps by the door, and a fenced lot of cruisers behind. Two storeys, or one.
+      const small = l.kind === 'substation', H = small ? 6 : 8, D = small ? 6 : 8.5, top = small ? 5 : 7.2, park = small ? 6.8 : 9.3, rearDoor = 3 - H;
       const brick = a.tex('brick', 0xb08468, 3.2), trim = a.tex('panel', 0xd8d0bc, 3), glass = a.flat(0x7a98b0, 0.35), lit = a.flat(0xffe0a0, 0.6), navy = a.flat(0x1c2c5c), lamp = a.flat(0x4c8cff, 1), tar = a.tex('asphalt', 0xc0bcb8, 4), mesh = a.flat(0x6a7078), line = a.flat(0xd8d4c0);
       // The walls, inside the edges of the building's ground, and a flat roof with a stone lip.
-      a.box(-8, 0, -8.5, 8, 7.2, 8.5, brick, a.tex('roof', 0xffffff, 4)); a.box(-8.2, 7.2, -8.7, 8.2, 7.6, 8.7, trim, a.tex('roof', 0xffffff, 4)); a.box(-3, 7.6, -4, 2, 8.4, 1, a.tex('steel', 0x8a9094, 2)); a.tube(5, 7.6, 3, 5, 11.6, 3, 0.05, dark, 0.03, 5); a.blob(5, 11.7, 3, 0.1, 0.1, 0.1, red, 1, 0, 6, 4);
+      a.box(-H, 0, -D, H, top, D, brick, a.tex('roof', 0xffffff, 4)); a.box(-H - 0.2, top, -D - 0.2, H + 0.2, top + 0.4, D + 0.2, trim, a.tex('roof', 0xffffff, 4)); a.box(-3, top + 0.4, -4, 2, top + 1.2, 1, a.tex('steel', 0x8a9094, 2)); a.tube(H - 3, top + 0.4, 3, H - 3, top + 4.4, 3, 0.05, dark, 0.03, 5); a.blob(H - 3, top + 4.5, 3, 0.1, 0.1, 0.1, red, 1, 0, 6, 4);
       // Front, back and both sides: a stone base, a band between the storeys and windows with their bars.
-      for (const [f, half, front, rear] of [[a.at(0, 0, -8.5, Math.PI), 8, true, false], [a.at(0, 0, 8.5, 0), 8, false, true], [a.at(-8, 0, 0, -Math.PI / 2), 8.5, false, false], [a.at(8, 0, 0, Math.PI / 2), 8.5, false, false]] as const) {
-        const door = front ? 0 : rear ? 5 : null;
+      for (const [f, half, front, rear] of [[a.at(0, 0, -D, Math.PI), H, true, false], [a.at(0, 0, D, 0), H, false, true], [a.at(-H, 0, 0, -Math.PI / 2), D, false, false], [a.at(H, 0, 0, Math.PI / 2), D, false, false]] as const) {
+        const door = front ? 0 : rear ? rearDoor : null;
         for (const [p, q] of door === null ? [[-half, half]] : [[-half, door - 0.8], [door + 0.8, half]]) f.box(p, 0, 0, q, 0.9, 0.06, stone, stone, false);
-        f.box(-half, 3.45, 0, half, 3.75, 0.1, trim, trim, false);
-        for (let u = -half + 1.6; u <= half - 1.5; u += 2.55) for (const [y, h] of [[1.25, 1.6], [4.6, 1.7]] as const) {
+        if (!small) f.box(-half, 3.45, 0, half, 3.75, 0.1, trim, trim, false);
+        for (let u = -half + 1.6; u <= half - 1.5; u += 2.55) for (const [y, h] of small ? [[1.25, 1.6] as const] : [[1.25, 1.6] as const, [4.6, 1.7] as const]) {
           if (y < 3 && door !== null && Math.abs(u - door) < 1.9) continue;
           f.face(u - 0.66, y - 0.14, u + 0.66, y + h + 0.16, 0.07, trim); f.face(u - 0.52, y, u + 0.52, y + h, 0.085, (Math.round(u * 2) + y * 3) % 4 < 1 ? lit : glass);
           for (const k of [-0.18, 0.18]) f.box(u + k - 0.015, y, 0.085, u + k + 0.015, y + h, 0.12, dark, dark, false);
         }
       }
       // The front door's stone surround, the blue lamps and the badge over it.
-      for (const u of [-1.15, 0.75]) a.box(u, 0, -8.8, u + 0.4, 3, -8.5, trim); a.box(-1.35, 3, -8.95, 1.35, 3.4, -8.5, trim);
-      for (const u of [-1.55, 1.55]) { a.box(u - 0.06, 1.9, -8.75, u + 0.06, 2.1, -8.5, dark); a.blob(u, 2.35, -8.78, 0.2, 0.28, 0.2, lamp, 1, 0, 8, 6); a.box(u - 0.14, 2.62, -8.92, u + 0.14, 2.7, -8.64, dark); }
-      { const f = a.at(0, 0, -8.62, Math.PI); disc(f, 0, 4.9, 0.02, 0.62, 0.48, 0.08, gold, 6); disc(f, 0, 4.9, 0.05, 0.46, 0, 0.05, navy, 6); }
-      entrance(m, from, l, 8.65, 8.5, stone, 7.75, 8.28, 3.5); m.carve(from, x + 5 - 0.48, -1, z + 8.1, x + 5 + 0.48, y + 2.15, z + 8.7);
+      for (const u of [-1.15, 0.75]) a.box(u, 0, -D - 0.3, u + 0.4, 3, -D, trim); a.box(-1.35, 3, -D - 0.45, 1.35, 3.4, -D, trim);
+      for (const u of [-1.55, 1.55]) { a.box(u - 0.06, 1.9, -D - 0.25, u + 0.06, 2.1, -D, dark); a.blob(u, 2.35, -D - 0.28, 0.2, 0.28, 0.2, lamp, 1, 0, 8, 6); a.box(u - 0.14, 2.62, -D - 0.42, u + 0.14, 2.7, -D - 0.14, dark); }
+      { const f = a.at(0, 0, -D - 0.12, Math.PI), y = small ? 4.25 : 4.9; disc(f, 0, y, 0.02, 0.62, 0.48, 0.08, gold, 6); disc(f, 0, y, 0.05, 0.46, 0, 0.05, navy, 6); }
+      entrance(m, from, l, D + 0.15, D, stone, H - 0.25, D - 0.22, 3.5); m.carve(from, x + rearDoor - 0.48, -1, z + D - 0.4, x + rearDoor + 0.48, y + 2.15, z + D + 0.2);
       // The lot behind: tarmac, painted bays, and chain link on three sides with the way in on the east.
-      const z0 = 8.5, z1 = 8.5 + 9.3; a.quad([-9.6, 0.025, z1], [9.6, 0.025, z1], [9.6, 0.025, z0 + 0.1], [-9.6, 0.025, z0 + 0.1], tar);
-      for (const u of [-7.1, -2.9, 1.3, 5.5]) a.quad([u - 0.05, 0.035, z0 + 7.6], [u + 0.05, 0.035, z0 + 7.6], [u + 0.05, 0.035, z0 + 2.4], [u - 0.05, 0.035, z0 + 2.4], line);
+      const z0 = D, z1 = D + park, W = H + 1.6; a.quad([-W, 0.025, z1], [W, 0.025, z1], [W, 0.025, z0 + 0.1], [-W, 0.025, z0 + 0.1], tar);
+      for (const u of small ? [-4.4, 0, 4.4] : [-7.1, -2.9, 1.3, 5.5]) a.quad([u - 0.05, 0.035, z0 + park - 1.2], [u + 0.05, 0.035, z0 + park - 1.2], [u + 0.05, 0.035, z0 + 1.6], [u - 0.05, 0.035, z0 + 1.6], line);
       const fence = (p0: number, q0: number, p1: number, q1: number) => {
         const n = Math.ceil(Math.hypot(p1 - p0, q1 - q0) / 2.4); for (let i = 0; i <= n; i++) { const u = p0 + ((p1 - p0) * i) / n, v = q0 + ((q1 - q0) * i) / n; a.tube(u, 0, v, u, 2, v, 0.04, mesh, 0.04, 5); }
         for (const h of [0.15, 0.6, 1.05, 1.5, 1.95]) a.tube(p0, h, q0, p1, h, q1, 0.018, mesh, 0.018, 3);
         walls.add(x + Math.min(p0, p1) - 0.05, z + Math.min(q0, q1) - 0.05, x + Math.max(p0, p1) + 0.05, z + Math.max(q0, q1) + 0.05, 0, y + 2);
       };
-      fence(-9.7, z0, -9.7, z1); fence(-9.7, z1, 9.7, z1); fence(9.7, z0 + 7.2, 9.7, z1);
+      fence(-W - 0.1, z0, -W - 0.1, z1); fence(-W - 0.1, z1, W + 0.1, z1); fence(W + 0.1, z0 + park - 2.1, W + 0.1, z1);
       break;
     }
     case 'church': {
