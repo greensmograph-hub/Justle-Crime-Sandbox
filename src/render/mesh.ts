@@ -17,6 +17,8 @@ export class MeshBuilder {
   private nv = 0; private ni = 0; private r = 255; private g = 255; private b = 255; private l = 0; private w = 0; private t = 0;
   /** Sets the surface for the corners that follow. */
   pen(m: Paint) { const c = m.color ?? 0xffffff; this.r = (c >> 16) & 255; this.g = (c >> 8) & 255; this.b = c & 255; this.l = layer(m.tex); this.w = (m.glow ?? 0) * 255; this.t = m.tint ?? 0; }
+  /** How many corners there are so far, which is the number the next one gets. */
+  get verts() { return this.nv; }
   /** Adds one corner in the current surface and returns its number. */
   vert(x: number, y: number, z: number, u: number, v: number, shade: number): number {
     const n = this.nv++, i = n * 3, j = n * 2;
