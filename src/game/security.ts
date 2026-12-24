@@ -5,7 +5,8 @@ import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
-import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, isOf, markSearched, search, stashKey, stashStock, type Stash } from '../sim/burglary';
+import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
+import { collecting, seize } from '../sim/seize';
 import { FINDS, keep, type Find } from '../sim/street';
 import { inRoom } from '../sim/schedule';
 import type { Biz } from '../sim/sim';
@@ -182,7 +183,8 @@ export function witness(g: Game, place: number) {
 export function take(g: Game, q: Loose) {
   const { sim } = g, owner = ownerOf(sim, q.place), seen = witness(g, q.place), name = FINDS[q.item.thing.kind].name.toLowerCase();
   markTaken(sim, q.place, q.item.id); const s = live(g); s.loose = s.loose.filter(k => k !== q);
-  g.say(keep(sim, q.item.thing, null)); if (q.item.thing.cash) g.sfx('cash', 0.5);
+  const aside = seize(sim, q.place, worthOf(q.item.thing.kind, q.item.thing.cash), FINDS[q.item.thing.kind].name);
+  g.say(aside ? { ok: true, text: aside } : keep(sim, q.item.thing, null)); if (q.item.thing.cash) g.sfx('cash', 0.5);
   if (seen && owner) sim.feel(owner, -12, `You pocketed their ${name}`);
   report(g, seen);
 }
@@ -251,7 +253,7 @@ export function searchables(g: Game, nearby: (c: Cache) => boolean = () => true)
     if (a.plan.lot.biz === 'bank') continue;
     for (const floor of a.floors.values()) for (const c of floor.caches) {
       if (!nearby(c)) continue;
-      const b = c.place >= 0 ? sim.bizAt(c.place) : undefined; if (b && (b.faction === 0 || b.status === 'shut')) continue;
+      const b = c.place >= 0 ? sim.bizAt(c.place) : undefined; if (b && (b.faction === 0 || (b.status === 'shut' && !collecting(sim, c.place)))) continue;
       const stash: Stash = { key: stashKey(c.place, a.plan.lot.id), id: c.id, kind: c.kind };
       // Furniture stays to be searched until it has been: only then is it known to be bare.
       const gone = sim.state.x.burglary.taken[stash.key], done = !!gone && sim.state.day - gone.day < RESTOCK && gone.ids.some(id => isOf(id, c.id));

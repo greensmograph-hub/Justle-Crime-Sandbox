@@ -11,17 +11,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A gang that trusts you, or a crew you back, may ask you to drive for them. They bring the car and the money. Win and you get a share and more trust. Lose and you owe them. Drive for one gang too often and you count as theirs. Somebody may pay you to lose, and that can come out.
 - Things go wrong at a meet now and then: police, somebody who won't pay, a car that was tampered with, or a race that was sold. Look your car over before you race it, and listen to the crowd.
 - Test tour: "A night at the races", "A race for a car" and "Drive for a gang", and a scenario, "Quarter mile".
-- Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
+- A debt you can't get out of somebody in person can be made up in goods. Whatever you take of value from a debtor's business or home counts against what they owe. A collection job is done and paid the moment it is covered. For somebody who owes your gambling house, you get the money and their debt goes down. Businesses that have closed down can come up for collection jobs too, and there are always enough valuables inside. Breaking in still counts as breaking in.
+- Test tour: "A debt at a place that closed down".
 - Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
 - A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.
 - Make it yours: frame, fork, rims, tires, saddle and spoke lights, a basket for 1 crate, a lock, better gears and brakes, knobby tires, mudguards, axle pegs and cards in the spokes. You see it on your bicycle before you pay.
 - Bicycles stand at racks and other people ride them. You can steal one, with bolt cutters if it is chained, and yours can be stolen. A lock makes that rare, and so does wheeling it inside.
 - Run your own bicycle shop. Weld frames on a jig, build bicycles on an assembly stand, true the wheels and put them on a rack. Buyers come in by day and ride off on them. Work on your own bicycle there at half price, take one apart, or sell one to somebody in the street.
 - Test tour: "Riding a bicycle", "The bicycle store", "Taking one, and losing one" and "Your own bicycle shop". The Grow house game starts with an old bicycle outside.
-- Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
-- Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
-- Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
-- Test tour: "A stolen car that will not stay yours".
+- Taxis you can ride. Wave down one with a lit roof sign, or call one from the Order page on the phone. One always comes, and fewer are about late at night.
+- Pick a building on the map, your marker, a job or one of your places, and see the fare before you agree. Ride along and look around, ask to stop early, or skip ahead while the clock moves on.
+- Drivers talk about the ward you are in, and now and then pass on a rumor. They won't take crates, a loaded hand truck, or anybody the police are after. If they notice something illegal on you, a good tip keeps them quiet.
+- You can run off without paying or take the driver's money. A robbed driver stays home for two days.
+- Test tour: "Waving down a taxi", "Calling a taxi at night", "Skipping the ride" and "What a driver notices". The Grow house scenario has a taxi task.
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
@@ -59,6 +61,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+
+## 0.69.4
+
+- Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
+- Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
+- Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
+- Test tour: "A stolen car that will not stay yours".
+- Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
 
 ## 0.69.3
 

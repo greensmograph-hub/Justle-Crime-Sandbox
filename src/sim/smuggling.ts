@@ -9,6 +9,7 @@ import { FURN, ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
 import { dealt, evidence, stageOf } from './feds';
 import { ROOMS, buyer, roomFor } from './hall';
+import { isDriver } from './taxi';
 import { contraband, law } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
 
@@ -50,7 +51,7 @@ export const contact = (sim: Sim, via: Via): Person => sim.state.people[sim.stat
 export const runs = (sim: Sim, p: Person): Via | null => VIAS.find(v => sim.state.x.smuggling.who[v] === p.id) ?? null;
 /** Where somebody with a business works, by name, and the door to walk to. The two contacts and the hall's buyer have no shop of their own, but a room. */
 const roomOf = (sim: Sim, p: Person): Via | null => runs(sim, p) ?? (buyer(sim) === p ? 'sea' : null);
-export const workplace = (sim: Sim, p: Person) => { const v = roomOf(sim, p); return v ? `the ${ROOMS[v].toLowerCase()}` : sim.lotName(p.lot); };
+export const workplace = (sim: Sim, p: Person) => { const v = roomOf(sim, p); return v ? `the ${ROOMS[v].toLowerCase()}` : isDriver(sim, p) ? 'a taxi' : sim.lotName(p.lot); };
 export const doorstep = (sim: Sim, p: Person) => { const v = roomOf(sim, p); return lotPoint(sim.city.lots[lotOf(v ? roomFor(sim, v) : p.lot)], 0); };
 const corners = new WeakMap<object, Record<Via, number>>();
 const cornerOf = (sim: Sim, via: Via) => { let c = corners.get(sim.city); if (!c) corners.set(sim.city, c = Object.fromEntries(VIAS.map(v => { const { contact: q } = landingOf(sim.city, v); return [v, nearestCornerId(sim.city, q.x, q.z)]; })) as Record<Via, number>); return c[via]; };

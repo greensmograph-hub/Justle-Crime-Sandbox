@@ -43,6 +43,7 @@ import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
 import { tuneScreen } from './tune';
 import { hotcarScreen } from './hotcar';
+import { taxiScreen } from './taxi';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
@@ -81,5 +82,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen,
 ];

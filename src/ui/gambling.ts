@@ -1,6 +1,8 @@
 import type { Game } from '../game/game';
 import { BAR, FURN, GAMBLING, GAMES, HOUSE, HOUSE_LEVELS, KNACKS, TRAITS, type GameKind } from '../sim/data';
 import { ask, asksFor, debtorOf, denAt, denLots, forgive, hasBar, houseLevel, inRoom, isNight, knackOf, lean, levelLack, levelOf, lowerHouse, managerOf, raiseHouse, nameWord, putBank, raidRisk, running, skillOf, tablesIn, takeBank, throwOut, wages, whyShut, worstWin, type Gambler } from '../sim/gambling';
+import { placeOf } from '../sim/seize';
+import { whereLives } from '../sim/visits';
 import { money, type Person } from '../sim/sim';
 import { bookIt, callCab, camerasIn, cutOff, ejectCrook, guardsAt, roughUp, sleepItOff, trouble } from '../sim/crooks';
 import { onFloor, onRacks, safeCash, safesIn } from '../sim/cash';
@@ -35,6 +37,9 @@ function debtRows(g: Game, r: Gambler): Row[] {
     { label: 'Let them sleep it off', note: sim.has(r.den, 'sofa') ? 'On your sofa · trust +3' : 'Needs a sofa here', off: !sim.has(r.den, 'sofa'), run: () => sleepItOff(sim, r) }, { h: 'What they owe', tone: 'bank' });
   rows.push({ p: `Plays at ${sim.lotName(r.den)}, ${net(r.up)} on you over ${r.nights} ${r.nights === 1 ? 'night' : 'nights'}. ${known(g, r) ? `${TRAITS[r.trait].label}: ${TRAITS[r.trait].note.toLowerCase()}.` : 'You are still working them out.'}` });
   if (r.promise) { rows.push({ p: `Promised to settle ${money(r.promise.debt)} within ${days(g, r.promise.due)}. ${percent(r.promise.chance)} likely to come through.` }); return rows; }
+  const place = r.debt >= 1 ? placeOf(sim, p) : null;
+  if (place !== null) rows.push({ p: `Can't get the money out of them? Anything of value you take from ${p.job === 'owner' ? sim.lotName(place) : 'their home'} comes off what they owe.` },
+    { label: p.job === 'owner' ? 'Mark their business' : 'Mark their home', note: p.job === 'owner' ? sim.lotName(place) : whereLives(sim, p)!, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(place)], 0), label: p.job === 'owner' ? sim.lotName(place) : `${p.first}'s home` }; return 'Marked on your map.'; } });
   const asks = asksFor(sim, r);
   if (asks.length) rows.push({ p: 'Settle what they owe. If they let you down, they run and the debt is gone.' }, ...asks.map(a => ({ label: a.label, note: [a.note, `${percent(a.chance)} likely`, `${a.days} ${a.days === 1 ? 'day' : 'days'}`].filter(Boolean).join(' · '), run: () => ask(sim, r, a.kind) })));
   if (r.debt >= 1) rows.push(
