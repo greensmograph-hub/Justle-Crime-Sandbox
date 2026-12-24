@@ -1,7 +1,7 @@
 import { dist2 } from '../core/rng';
 import { CURB, SIDEWALK, entryU, groundHeight, lotFrame, lotOf, skeleton } from '../world/city';
 import { shopDoor } from '../world/fixtures';
-import { levelY, placeLevel } from '../world/interior';
+import { floorY, placeLevel } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -26,7 +26,7 @@ const hidden = (g: Game, q: Spot) => unseen(g, q) || Math.abs(q.y - g.player.y) 
 export function wayInto(g: Game, lot: number, level: number, shop: boolean): Spot {
   const l = g.city.lots[lot], f = lotFrame(l);
   if (level === 0) { const [x, z] = f.at(shop && l.biz ? shopDoor(l).u : entryU(l), -SIDEWALK / 2); return { x, y: CURB, z }; }
-  const k = skeleton(l), [x, z] = f.at(k.u + 1.5, k.s0 - 0.6); return { x, y: levelY(level), z };
+  const k = skeleton(l), [x, z] = f.at(k.u + 1.5, k.s0 - 0.6); return { x, y: floorY(g.city, l.id, level), z };
 }
 const doorOf = (g: Game, a: Actor) => { const lot = lotOf(a.lot), level = a.nest ? Number(a.nest.split(':')[1]) : a.floor === null ? 0 : placeLevel(g.city, a.lot); return { lot, level, door: wayInto(g, lot, level, a.kind === 'clerk' || a.kind === 'guard' || a.place === lot) }; };
 

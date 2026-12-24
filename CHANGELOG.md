@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
+- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
+- A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
+- Test tour: "Washrooms, balconies and VIP rooms".
+
 ## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.
