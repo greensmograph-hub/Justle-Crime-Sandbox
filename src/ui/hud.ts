@@ -50,8 +50,8 @@ export class Hud {
     this.map.mini($<HTMLCanvasElement>('mini'), g);
     document.body.classList.toggle('at-wheel', (!!g.driving || !!g.riding) && !g.drone.on);
     const key = (k: string, t: string) => `<kbd>${k}</kbd>${t.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}`;
-    const t = g.riding ? rideKeys(g) : g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', SPECS[g.driving.kind].bike ? 'Get off' : 'Get out') : '')
-      : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : powerShort(g.sim, g.ghost.lot, g.ghost.kind) ? 'Not enough power here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
+    const t: { label: string; alt?: { label: string }; extra?: { label: string } } | null | undefined = g.riding ? rideKeys(g) : g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', SPECS[g.driving.kind].bike ? 'Get off' : 'Get out') : '')
+      : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : powerShort(g.sim, g.ghost.lot, g.ghost.kind) ? 'Not enough power here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') + (t.extra ? `<small>${key('Z', t.extra.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
     if ($('prompt').innerHTML !== html) $('prompt').innerHTML = html;
   }
 }
