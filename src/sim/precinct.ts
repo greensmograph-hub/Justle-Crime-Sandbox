@@ -31,7 +31,7 @@ export const PRECINCT = {
 };
 export interface Officer {
   first: string; last: string; look: number; temper: Temper; rel: number; favors: number; progress: number; met: boolean;
-  /** Hour the deal runs out. */ until: number; told: boolean; chatDay: number; giftDay: number; callDay: number; /** No deals before this day. */ grudge: number; /** Shopkeepers who can put in a word. */ knows: number[];
+  /** Hour the deal runs out. */ until: number; told: boolean; chatDay: number; giftDay: number; callDay: number; /** No deals before this day. */ grudge: number; /** Out in the county. */ sheriff?: true; /** Shopkeepers who can put in a word. */ knows: number[];
 }
 export interface Precincts { officers: Officer[] }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -41,13 +41,13 @@ export function officers(sim: Sim): Officer[] {
   const p = sim.state.x.precinct; if (p.officers.length) return p.officers;
   const rng = new Rng(sim.state.seed ^ 0x5e29ea7), names = makeNamer(rng), tempers = rng.shuffle<Temper>(['greedy', 'upright', 'careful', 'loud', 'greedy', 'careful']);
   p.officers = sim.city.districts.map((d, i) => ({
-    first: names.first(), last: names.surname(), look: rng.int(0, 1e6), temper: tempers[i % tempers.length], rel: 0, favors: 0, progress: 0, met: false, until: 0, told: true, chatDay: 0, giftDay: 0, callDay: 0, grudge: 0,
+    first: names.first(), last: names.surname(), look: rng.int(0, 1e6), temper: tempers[i % tempers.length], rel: 0, favors: 0, progress: 0, met: false, until: 0, told: true, chatDay: 0, giftDay: 0, callDay: 0, grudge: 0, ...(d.id === sim.city.country?.district && { sheriff: true as const }),
     knows: rng.shuffle(sim.state.people.filter(q => q.job === 'owner' && sim.district(q.lot) === d.id).map(q => q.id)).slice(0, 5),
   }));
   return p.officers;
 }
 export const officerOf = (sim: Sim, district: number) => officers(sim)[district];
-export const rankName = (o: Officer) => `Sergeant ${o.last}`;
+export const rankName = (o: Officer) => `${o.sheriff ? 'Sheriff' : 'Sergeant'} ${o.last}`;
 
 /** Shops in a district where somebody can stand on the pavement, the same ones all game: the sergeant's beat first, then ward politics. */
 const posts = new WeakMap<object, Lot[][]>();

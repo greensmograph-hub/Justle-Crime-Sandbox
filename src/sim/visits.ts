@@ -3,6 +3,7 @@ import { planOf, unitOf, type UnitKind } from '../world/interior';
 import { tenantOf } from '../world/tenants';
 import { specOf } from './data';
 import type { Feature } from './features';
+import { flatAt, rentalOf } from './landlord';
 import { habit, outHours, within } from './schedule';
 import type { Person, Sim } from './sim';
 
@@ -27,10 +28,11 @@ function built(sim: Sim, lot: number): number[] {
   let m = rooms.get(sim.city); if (!m) rooms.set(sim.city, (m = new Map()));
   let all = m.get(lot);
   if (!all) m.set(lot, (all = [...planOf(sim.city, lot).units.values()].filter(u => HOMES.has(u.kind) && !tenantOf(sim.city, u.place)).map(u => u.place).sort((a, b) => a - b)));
-  return all.filter(place => !sim.bizAt(place) && !vacant(sim.city.lots[lot], place));
+  return all.filter(place => !sim.bizAt(place) && !flatAt(sim, place) && !vacant(sim.city.lots[lot], place));
 }
 /** The building somebody lives in: the one they are from, or the nearest with homes where that is all offices and stores. */
 export function homeLotOf(sim: Sim, p: Person): number {
+  const rented = rentalOf(sim, p.id); if (rented !== null) return lotOf(rented);
   if (built(sim, p.lot).length) return p.lot;
   let m = near.get(sim.city); if (!m) near.set(sim.city, (m = new Map()));
   let list = m.get(p.lot);
@@ -40,6 +42,7 @@ export function homeLotOf(sim: Sim, p: Person): number {
 /** The home of somebody, or null for whoever has none the player could call at. */
 export function livesAt(sim: Sim, p: Person): number | null {
   if (p.job !== 'street' || p.crew) return null;
+  const rented = rentalOf(sim, p.id); if (rented !== null) return rented;
   const homes = built(sim, homeLotOf(sim, p));
   return homes.length ? homes[Math.floor(habit(p.id, 9) * homes.length)] : null;
 }

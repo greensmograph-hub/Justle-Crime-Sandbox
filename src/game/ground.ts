@@ -14,5 +14,5 @@ export function surfaceAt(g: Game, p: { x: number; y: number; z: number }): Surf
   const inner = p.x > b.x0 + 2.5 && p.x < b.x1 - 2.5 && p.z > b.z0 + 2.5 && p.z < b.z1 - 2.5;
   // The station house's cars stand on tarmac, in the Memorial park as anywhere.
   const tarmac = g.city.lots.some(l => { if (!isStation(l)) return false; const q = stationGround(l); return p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1; });
-  return tarmac ? 'asphalt' : inner && b.kind === 'park' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
+  return tarmac ? 'asphalt' : (inner && b.kind === 'park') || b.kind === 'field' || b.kind === 'wood' || b.kind === 'lake' ? 'grass' : inner && b.kind === 'lot' ? 'asphalt' : 'concrete';
 }

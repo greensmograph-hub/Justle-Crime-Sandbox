@@ -6,6 +6,7 @@ import { backyards } from './backyards';
 import { backGardens, yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
+import { FILLS, addCountry, inBore, inLake, outOfTown, type Country } from './country';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
@@ -18,8 +19,8 @@ export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
-export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[] }
-export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock' | 'water' | 'hill'; cut?: Cut; /** Paved over for one of the big public buildings. */ plaza?: true; /** The part that a gas station, a garage, a row of shops or a building site stands on. */ yard?: Strip }
+export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[]; /** Out in the county: the roads that meet here. Nobody holds a crossroads out there, so `adj` stays empty. */ roads?: number[] }
+export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock' | 'water' | 'hill' | /** Only out in the county. */ 'field' | 'wood' | 'lake'; cut?: Cut; /** Paved over for one of the big public buildings. */ plaza?: true; /** The part that a gas station, a garage, a row of shops or a building site stands on. */ yard?: Strip }
 /** Centre line of an avenue that crosses a block: a point on it and its unit normal. */
 export interface Cut { x: number; z: number; nx: number; nz: number }
 export interface Lot {
@@ -38,6 +39,7 @@ export interface Lot {
   /** The chain it belongs to. */ brand?: BrandId; /** What the building was laid out for, where a gallery has since moved in. */ was?: BizKind;
   /** A building that went up on a construction site during the game, see growth.ts. */ grown?: Grown;
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
+  /** A barn: a shed under a high roof, out on a farm. */ barn?: true;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }
@@ -91,6 +93,8 @@ export interface City {
   ringed: boolean;
   /** What sort of city it is, and what goes on in its streets. Only on cities made with variety. */
   type?: CityType; life?: Life;
+  /** The land outside town, on cities made with it. */
+  country?: Country;
 }
 
 export const DOCK_DEPTH = 36, ADS = 12;
@@ -207,8 +211,18 @@ export const isSettled = (l: Lot) => settled.has(l);
 /** Buildings a save from before offices were divided holds on to, because something in it points at a room in them. */
 const whole = new WeakSet<Lot>();
 export const keepWhole = (l: Lot) => { whole.add(l); };
-/** Gives a building the big ground floor of a warehouse. */
-export const makeShed = (l: Lot) => { sheds.add(l); };
+/** Body shops and chop shops are in warehouse spaces: the shop floor goes up two floors, unless a save holds something of the player's up there. */
+const lowBay = new WeakSet<Lot>();
+export const keepLowBay = (l: Lot, on = true) => { if (on) lowBay.add(l); else lowBay.delete(l); };
+export const highBay = (l: Lot) => (l.biz === 'garage' || l.biz === 'chop') && !l.slant && !l.mark && !l.civic && !l.former && l.floors > 1 && !lowBay.has(l);
+/** Buildings that are a warehouse and nothing else: a body shop has the whole front, with nobody living over it. See sim/bodyshops.ts. */
+const works = new WeakSet<Lot>();
+export const keepWorks = (l: Lot) => { works.add(l); };
+export const isWorks = (l: Lot) => works.has(l);
+/** Height of the ceiling in one. */
+export const BAY_CEIL = GROUND_FLOOR + 2.9;
+/** Gives a building the big ground floor of a warehouse, or takes it away. */
+export const makeShed = (l: Lot, on = true) => { if (on) sheds.add(l); else sheds.delete(l); };
 export const isWhole = (l: Lot) => whole.has(l);
 /** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
 const plain = new WeakSet<Lot>();
@@ -239,6 +253,7 @@ const LET = 4, NOOK = 1.8, BACK = 2;
 interface Layout { /** The shop floor, along the front. */ a: number; b: number; /** Where it starts, from the street, and how deep it is. */ from: number; deep: number; /** What is left beside it, and whether that is the shop's own storeroom or space for somebody else. */ rest: [number, number] | null; store: boolean }
 function layout(l: Lot): Layout {
   const end = lotFrame(l).w - WALL, up = shopLevel(l) > 0, start = up ? WALL : PASSAGE, front = up ? WALL : 0, full = skeleton(l).c0 - 0.12 - front, size = l.biz && !settled.has(l) ? sizeOf(l) : undefined;
+  if (works.has(l)) return { a: PASSAGE, b: end, from: 0, deep: full, rest: null, store: false };
   if (!size) return { a: PASSAGE, b: end, from: 0, deep: full > 9 ? SHOP_DEPTH : full, rest: null, store: false };
   const pick = ([p, q]: [number, number], n: number) => p + (q - p) * own(l, n), room = end - start;
   // The width first. What is left over is let to somebody else, or is the shop's own storeroom if it is too narrow for that.
@@ -294,15 +309,19 @@ export const SUFFIX: Record<BizKind, string[]> = {
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
-export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false): City {
-  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false, fenced);
+export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false, country = false, airport = false): City {
+  // Whoever comes from the suburbs still has them in town. Everybody else finds them out in the county.
+  const moved = country && homeKind !== 'suburb', made = townOf(seed, size, map, ring, banks, type, homeKind, variety, fenced, moved); return country ? addCountry(made, airport) : made;
+}
+function townOf(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, fenced: boolean, moved: boolean): City {
+  const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false, fenced, moved);
   if (!variety || city.landmarks.some(m => m.kind === 'cityhall')) return city;
   // The newer landmarks can take every open block, so such a city is laid out again with one held back for City Hall,
   // unless that would leave the player no home in the neighborhood they asked for.
-  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true, fenced);
+  const held = layCity(seed, size, map, ring, banks, type, homeKind, variety, true, fenced, moved);
   return !homeKind || held.districts[held.corners[held.lots[held.home].corner].district].kind === homeKind ? held : city;
 }
-function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean, fenced: boolean): City {
+function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, holdSquare: boolean, fenced: boolean, moved: boolean): City {
   const NX = size, NZ = size;
   const FL = variety ? FLOORS_NEW : FLOORS, MX = variety ? Object.fromEntries(Object.entries(MIX).map(([k, v]) => [k, [...v, ...MIX_NEW[k as DistrictKind]]])) as typeof MIX : MIX;
   const rng = new Rng(seed), names = makeNamer(rng), plan = shapeOf(type, FL, MX), floorsOf = plan?.floors ?? FL, mixOf = plan?.mix ?? MX;
@@ -319,7 +338,7 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
 
   // Districts: scattered centres, each with a character. Every kind but one is guaranteed to appear.
   const kinds = plan ? rng.shuffle([...plan.kinds]) : rng.shuffle<DistrictKind>(['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse', rng.pick(['oldtown', 'projects', 'rowhouse'] as const)]);
-  const suburbs = !variety ? 0 : size >= BIG ? 2 : 1; for (let i = 0; i < suburbs; i++) kinds.push('suburb');
+  const suburbs = !variety ? 0 : size >= BIG ? 2 : 1; for (let i = 0; i < suburbs; i++) kinds.push(moved ? FILLS[i % FILLS.length] : 'suburb');
   const districts: District[] = [];
   for (let k = 0; k < kinds.length; k++) {
     let best = { x: 0, z: 0 }, far = -1;
@@ -333,7 +352,7 @@ function layCity(seed: number, size: number, map: MapKind, ring: boolean, banks:
   // With eight districts one can end up as a sliver at the edge. A downtown always gets the middle, where there is room for its offices.
   if (plan || variety) { const mid = districts.reduce((p, q) => (dist2(p.x, p.z, 0, 0) < dist2(q.x, q.z, 0, 0) ? p : q)), town = districts.find(d => d.kind === 'downtown')!; [mid.kind, town.kind] = [town.kind, mid.kind]; }
   // Suburbs lie as far out as the city goes.
-  if (suburbs) {
+  if (suburbs && !moved) {
     const out = districts.filter(d => d.kind !== 'downtown').sort((p, q) => dist2(q.x, q.z, 0, 0) - dist2(p.x, p.z, 0, 0)).slice(0, suburbs);
     for (const d of out) if (d.kind !== 'suburb') { const o = districts.find(q => q.kind === 'suburb' && !out.includes(q)); if (o) [d.kind, o.kind] = [o.kind, d.kind]; }
   }
@@ -808,6 +827,8 @@ export function blockAt(c: City, x: number, z: number): Block | null {
 export const SEA = -1.6;
 /** Whether there is water here: a river or channel inside the town, or the open sea past its edge. */
 export function isWater(c: City, x: number, z: number): boolean {
+  if (outOfTown(c, x)) return inLake(c.country!, x, z);
+  if (c.country && inBore(c, x, z) !== null) return false;
   const X0 = c.roadX[0] - ROAD_HALF, X1 = c.roadX[c.roadX.length - 1] + ROAD_HALF, Z0 = c.roadZ[0] - ROAD_HALF, Z1 = c.roadZ[c.roadZ.length - 1] + ROAD_HALF;
   const on = (s: Strip) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
   if (x >= X0 && x <= X1 && z >= Z0 && z <= Z1) return c.water.some(on);

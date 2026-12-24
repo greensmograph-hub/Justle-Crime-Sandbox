@@ -1,3 +1,4 @@
+import { outOfTown, roadsAt } from '../world/country';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
 import { bustle } from '../sim/schedule';
@@ -60,13 +61,17 @@ export class Traffic {
     const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
     const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
   }
+  /** Whether the player is out in the county, where the roads are quiet and no taxi goes. */
+  private get away() { return outOfTown(this.g.city, this.g.player.x); }
+  /** Everybody on the road where the player was goes home, and others are out where they are now. Cars with something to do, and the player's own, stay. */
+  resettle() { const busy = (c: Car) => c.mode !== 'traffic' || !!c.mark || !!c.beat || c.stolen || !!c.cab?.held || !!c.bicycle?.id; this.cars = this.cars.filter(busy); for (let i = this.drivers(); i > 0; i--) this.join(i, 45); for (let i = this.away ? 1 : ridersOut(this.g); i > 0; i--) this.join(i, 45, PEDALED[i % 2]); }
   /** How many are out driving: 22 in a city of 7 by 7 blocks, the same crowding at other sizes, and fewer by night. */
-  private drivers() { const { roadX, roadZ } = this.g.city; return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
+  private drivers() { const { roadX, roadZ } = this.g.city; if (this.away) return Math.round(6 * Math.max(0.35, bustle(this.g.sim.state.hour))); return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
   /** Puts another car on a random stretch of road, at least this far from the player. */
   private join(i: number, clear = 0, rides?: CarKind) {
     // Taxis make up their own number, with a driver each.
-    const { g } = this, cabs = this.cars.filter(c => c.cab).length, off = spareDrivers(g, this.cars), spare = !rides && cabs < outNow(g.sim, g.city) ? off[Math.floor(Math.random() * off.length)] : undefined;
-    const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, rides ?? (spare === undefined ? i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length] : 'taxi')); if (spare !== undefined) c.cab = { driver: spare, taken: Math.random() < TAXI.taken };
+    const { g } = this, cabs = this.cars.filter(c => c.cab).length, off = spareDrivers(g, this.cars), spare = !rides && !this.away && cabs < outNow(g.sim, g.city) ? off[Math.floor(Math.random() * off.length)] : undefined;
+    const all = this.away ? g.city.country!.edges : g.city.edges, [a, b] = all[Math.floor(Math.random() * all.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, rides ?? (spare === undefined ? i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length] : 'taxi')); if (spare !== undefined) c.cab = { driver: spare, taken: Math.random() < TAXI.taken };
     Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
     this.choose(c);
     const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to, c), t = 0.2 + Math.random() * 0.6;
@@ -75,7 +80,7 @@ export class Traffic {
   }
   /** The roads fill up in the morning and empty at night, one car at a time and well out of sight. */
   private flow() {
-    this.flowOf(false, this.drivers()); this.flowOf(true, ridersOut(this.g));
+    this.flowOf(false, this.drivers()); this.flowOf(true, this.away ? 1 : ridersOut(this.g));
   }
   private flowOf(pedal: boolean, want: number) {
     const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked && !c.mark && SPECS[c.kind].pedal === pedal), n = Math.floor(Math.random() * 1000), gone = (c: Car) => dist2(c.x, c.z, p.x, p.z) > FAR * FAR, cabs = out.filter(c => c.cab && gone(c));
@@ -112,7 +117,7 @@ export class Traffic {
   cycle(x: number, z: number, yaw: number, kind: CarKind, bicycle: Cycle, damage = 0): Car { const c = Object.assign(this.make(x, z, yaw, 0, kind), { bicycle, damage, turnF: 0, turnR: 0 }); this.cars.push(c); return c; }
   /** Somebody rides away on one from here, into the traffic. */
   rideOff(x: number, z: number, kind: CarKind, bicycle: Cycle) {
-    const { corners } = this.g.city, from = corners.reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a)), to = from.adj.map(n => corners[n]).reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a));
+    const { corners } = this.g.city, from = corners.reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a)), to = roadsAt(from).map(n => corners[n]).reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a));
     const c = Object.assign(this.make(x, z, Math.atan2(-(to.x - from.x), -(to.z - from.z)), 0, kind), { bicycle, mode: 'traffic' as const, from: from.id, to: to.id, leg: 1 as const }); this.choose(c); this.cars.push(c);
   }
   private lane(a: number, b: number, c: Car): [number, number] {
@@ -128,7 +133,7 @@ export class Traffic {
   circle(c: Car, beat: number[]) {
     const [a, b] = beat, A = this.g.city.corners[a], B = this.g.city.corners[b], [ox, oz] = this.lane(a, b, c); Object.assign(c, { mode: 'traffic', beat, from: a, to: b, leg: 1, speed: 6, y: 0, x: A.x + (B.x - A.x) * 0.3 + ox, z: A.z + (B.z - A.z) * 0.3 + oz, yaw: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }); this.choose(c);
   }
-  private choose(c: Car) { if (c.beat) { c.next = c.beat[(c.beat.indexOf(c.to) + 1) % c.beat.length]; return; } const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
+  private choose(c: Car) { if (c.beat) { c.next = c.beat[(c.beat.indexOf(c.to) + 1) % c.beat.length]; return; } const o = roadsAt(this.g.city.corners[c.to]).filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
 
   update(dt: number) {
     const { city, player: p } = this.g; if (Math.floor(this.clock) !== Math.floor(this.clock + dt)) this.flow(); this.clock += dt;

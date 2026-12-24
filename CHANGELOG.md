@@ -2,6 +2,27 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.71.0
+
+- Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
+- It draws trouble too, and how much depends on where you are. Downtown takes a lot of showing off; the projects take very little. Muggers and carjackers go by it, and police may stop you and go through your pockets.
+- Dress down and change back with one button, lock your jewelry away, or look at one of your guards and press X to have them walk with you. A better guard puts robbers off more.
+- A new scenario, Dressed to be seen.
+- A small airfield in the county, in new games: security that keeps your guns and searches your bag, a baggage handler who gets goods past it and flies them out, and a freight agent who sends stolen cars abroad. Nobody sells a way out of the country yet.
+- Life out in the county: a motorcycle club and a liquor family to pay, sell to or be robbed by, a sheriff who notices strangers, a room to lie low in at the roadhouse, and city heat that fades three times as fast while you are out of town. Barns hide bigger grows.
+- There is a county outside town, in new games. A tunnel at the edge of the city leads to it: drive, ride or walk in, and you come out among farms, barns, woods, a lake, a gas station, a roadhouse and a few shops. It takes 20 minutes by car, 45 by bicycle and an hour and a half on foot. The police shut the tunnel while they are after you.
+- The suburbs are out there now, and more of the city stands where they were. If you start as somebody from the suburbs, you still have them in town. Games you have already started keep their city.
+- The county is on the map beside the city, with directions through the tunnel. It has its own police heat and a sheriff, and few people and cars.
+- Taxis go out to the county and back. The tunnel is $20 on top of the fare and takes 20 minutes. To get home, call one from the phone; it takes a while to come out.
+- Crew vans on a route go out to the county and back through the tunnel.
+- The county is only drawn up the first time you go there, so the city loads faster.
+- Body shops and chop shops have warehouses of their own now, two floors high, with nobody living over them. Shops that were under flats have moved to the industrial part of town and the docks, taking their owners and stock with them. In a game you already have, a shop you own or have things in stays where it was.
+- The blocky cars indoors are gone. Cars on the hoists, the stripped shells in chop shops and the car on your own lift are the same models that drive around town. On your lift it loses its wheels, then its doors, as the stripping goes.
+- You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
+- People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
+- Rent comes into the bank each morning, less upkeep. Ask late payers at their door, take what is theirs against what they owe, or give them notice. Pipes burst, pests cut the rent until you spray, and insurance is there if you want it.
+- A new scenario, Landlord.
+
 ## 0.70.3
 
 - Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.

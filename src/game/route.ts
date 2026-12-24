@@ -1,4 +1,5 @@
 import type { City, Corner } from '../world/city';
+import { roadsAt, waysAt } from '../world/country';
 
 type Spot = { x: number; z: number };
 /** The nearest point of an open street, and the corners at its two ends. */
@@ -7,7 +8,7 @@ interface Snap extends Spot { a: Corner; b: Corner }
 const len = (p: Spot, q: Spot) => Math.hypot(q.x - p.x, q.z - p.z);
 function snap(city: City, p: Spot): Snap {
   let best: Snap | null = null, near = Infinity;
-  for (const a of city.corners) for (const id of a.adj) {
+  for (const a of city.corners) for (const id of roadsAt(a)) {
     if (id < a.id) continue;
     const b = city.corners[id], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
     const x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(p.x - x, p.z - z);
@@ -30,7 +31,7 @@ export function route(city: City, from: Spot, to: Spot): Spot[] {
     for (let i = 0; i < n; i++) if (!done[i] && far[i] < Infinity && (at < 0 || far[i] < far[at])) at = i;
     if (at < 0) break;
     done[at] = 1;
-    for (const id of city.corners[at].adj) {
+    for (const id of waysAt(city, city.corners[at])) {
       const d = far[at] + len(city.corners[at], city.corners[id]);
       if (d < far[id]) { far[id] = d; back[id] = at; }
     }

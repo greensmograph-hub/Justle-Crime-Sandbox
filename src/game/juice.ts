@@ -38,6 +38,9 @@ function after(g: Game, wait: number, name: Sfx, v: number, at?: At) {
   if (list.length < 12) list.push({ wait, name, v, at });
 }
 
+/** Heads turning: a short bright ring. */
+export function turnHeads(g: Game) { g.sfx('cash', 0.35); for (let i = 0; i < 3; i++) after(g, 0.1 + i * 0.09, 'tick', 0.5); }
+
 /** Seconds a nod takes. */
 export const NOD = 0.8;
 

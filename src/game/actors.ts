@@ -1,3 +1,4 @@
+import { outOfTown } from '../world/country';
 import { awaited } from '../sim/visits';
 import { hurtInShop } from './breaking';
 import { POLICING, policed } from '../world/precinct';
@@ -74,7 +75,7 @@ const FORCE = 2.4;
 const CLOSE = 18;
 
 /** Blocks with pavement round them: not water, not hillside. */
-const streets = (blocks: Block[]) => blocks.filter(b => b.kind !== 'water' && b.kind !== 'hill');
+const streets = (blocks: Block[]) => blocks.filter(b => !['water', 'hill', 'field', 'wood', 'lake'].includes(b.kind));
 /** Everyone near the player. People further off exist only in the simulation. */
 export class Crowd {
   list: Actor[] = [];
@@ -164,7 +165,7 @@ export class Crowd {
   private spawnWalker(kind: 'civ' | 'cop', near: number, far: number) {
     const { city, player: p, sim } = this.g;
     for (let t = 0; t < 8; t++) {
-      const open = streets(city.blocks), b = open[Math.floor(Math.random() * open.length)], c = Math.floor(Math.random() * 4), [x, z] = this.cornerPoint(b, c), d = Math.sqrt(dist2(x, z, p.x, p.z));
+      const out = outOfTown(city, p.x), open = streets(city.blocks).filter(q => outOfTown(city, q.x0) === out), b = open[Math.floor(Math.random() * open.length)], c = Math.floor(Math.random() * 4), [x, z] = this.cornerPoint(b, c), d = Math.sqrt(dist2(x, z, p.x, p.z));
       if (d < near || d > far) continue;
       const ahead = ((x - p.x) * -Math.sin(p.yaw) + (z - p.z) * -Math.cos(p.yaw)) / d;
       if (ahead > 0.5 && d < 60) continue;
@@ -231,7 +232,7 @@ export class Crowd {
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
-    for (let i = civs, most = Math.round(28 * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
+    for (let i = civs, most = Math.round((outOfTown(city, p.x) ? 9 : 28) * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2 + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
@@ -396,7 +397,7 @@ export class Crowd {
     }
     // Your guards take on anyone attacking nearby.
     for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
-      const foe = this.list.find(a => a.kind === 'goon' && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
+      const foe = this.list.find(a => (a.kind === 'goon' || (a.role === 'mugger' && w.kept === 'escort')) && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
       if (foe) { const gap = Math.hypot(foe.x - w.x, foe.z - w.z); if (gap > 1) this.go(w, foe, 4, dt); if (gap < 1.6 && g.walls.clear(w.x, w.z, foe.x, foe.z, w.y) && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); if (foe.mode !== 'down' && Math.random() < 0.6) { foe.swing = 2; this.hurt(w, HITBACK, false); } } }
     }
   }

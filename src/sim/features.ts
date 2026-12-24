@@ -28,6 +28,8 @@ import { rough } from './rough';
 import { smuggling } from './smuggling';
 import { hall } from './hall';
 import { rare } from './rare';
+import { county } from './county';
+import { airport } from './airport';
 import { tied } from './tied';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
@@ -44,6 +46,7 @@ import { pests } from './pests';
 import { grow } from './grow';
 import { decor } from './decor';
 import { reno } from './reno';
+import { landlord } from './landlord';
 import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
@@ -62,6 +65,7 @@ import { cartrouble } from './cartrouble';
 import { breaking } from './breaking';
 import { bust } from './bust';
 import { taxi } from './taxi';
+import { flashPart } from './flash';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -131,9 +135,10 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art, bicycles: bicyclesPart,
-  pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble,
+  pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, racing,
+  county, airport,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

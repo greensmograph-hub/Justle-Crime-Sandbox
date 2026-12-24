@@ -1,13 +1,17 @@
+import { forSale } from '../sim/landlord';
+import { haunt } from '../game/county';
+import { outOfTown } from '../world/country';
 import { introduce, newList, onYard, spotsFor, yardOf, type Mark } from '../sim/exporter';
 import { addOrder } from '../sim/carwork';
 import { plantBait, plantBoss } from '../sim/cartrouble';
 import { exporterPlay, garageDoor } from '../game/exporter';
 import { cartroublePlay, jack } from '../game/cartrouble';
 import { enterCar } from '../game/drive';
+import { comingOut } from '../game/tunnel';
 import { took } from '../game/hotcar';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Car } from '../game/traffic';
-import { houseOf, frontDoors } from '../world/city';
+import { houseOf, frontDoors, shopCentre } from '../world/city';
 import { BUST, bustFrom, offerBust, takeBust, collectionsFor, noteCollection } from '../sim/bust';
 import { expectAt, homeLotOf, livesAt } from '../sim/visits';
 import { rundown } from '../world/rundown';
@@ -159,7 +163,8 @@ const nightShop = (hour: number, kinds: BizKind[], tier: number, byThing = false
       lot = b.lot; s.state.hour = hour; cash(s, 500);
     },
     place: g => {
-      const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, front(l, 1.8)); face(g, front(l, -4)); mark(g, l, g.sim.lotName(lot));
+      // The shop's own door, which on a wide building is not in the middle of the front.
+      const l = g.sim.lot(g.sim.bizAt(lot)!), side = shopCentre(l) - lotFrame(l).w / 2; stand(g, front(l, 1.8, side)); face(g, front(l, -4, side)); mark(g, l, g.sim.lotName(lot));
       if (!byThing) return;
       // Inside, looking at one of the shelves.
       stand(g, front(l, -1)); lookAround(g);
@@ -371,6 +376,7 @@ const among = (kind: Doing | Critter, hour: number, options: Jump['options'] = {
   for (const [d, turn] of [[2.4, 0], [2.4, 0.7], [2.4, -0.7], [3, 1.6], [3, -1.6], [3, 3.1], [5, 0], [5, 3.1]]) { const q = { x: s.x - Math.sin(yaw + turn) * d, z: s.z - Math.cos(yaw + turn) * d }, was = { ...q }; g.walls.resolve(q, 0.35, CURB); stand(g, { x: q.x, y: CURB, z: q.z }); if (Math.hypot(q.x - was.x, q.z - was.z) < 0.05) break; }
   g.crowd.list = g.crowd.list.filter(a => a.kept !== 'life'); settle(g); animalPlay.step!(g, 0.01); face(g, s);
   if (kind === 'cat') { const b = [...beasts(g)].find(([q]) => q.kind === 'cat' && q.hx === q.x && Math.hypot(q.x - s.x, q.z - s.z) < 3)?.[0]; if (b) standBy(g, { ...b, y: b.y + 0.4 }, t => t.label === 'Pet the cat', b.y); }
+  if (kind === 'cart') standBy(g, { x: s.x, y: CURB + 1, z: s.z }, t => t.label.startsWith('Buy something'), CURB); // clear of whoever is waiting
   g['aim'](); g.waypoint = { x: s.x, z: s.z, label: 'Look here' };
 } });
 /** Somebody on the pavement outside home, with the player right by them. */
@@ -797,6 +803,8 @@ export const CHECKS: Check[] = [
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
       }; })() },
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
+    { id: 'landlord', title: 'Your own apartment building', todo: 'You have money in the bank. Open Empire (Tab), and under "Run-down buildings for sale" mark one, walk there and buy it. Plan the repairs on a flat, have the materials sent round, and do the walls at the ladder. Give the keys to somebody who is asking, then sleep.', expect: 'The flat is grimy until it is repaired and clean after. Applicants say something about themselves, and $40 tells you what they are really like. Rent comes into the bank each morning with a till sound. A late payer owes, and can be asked at the door or given notice.',
+      go: { sim: (s: Sim) => { s.state.bank = 12000; s.state.dirty = 1500; s.state.hour = 10; }, place: (g: Game) => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; } } },
   ]),
   ...group('New 19: corners', [
     { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, add a second product beside it, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. Up close you hear quiet money when one is served, and both nod. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
@@ -848,6 +856,18 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 13; cash(s, 200); bare(s); }, place: g => { const h = home(g.sim), from = lotPoint(h, 0); pavement(g, h); getIn(g, bringCab(g, true)); const far = shops(g.sim, () => true).map(b => ({ b, q: lotPoint(g.sim.lot(b), 0) })).sort((a, b) => Math.hypot(b.q.x - from.x, b.q.z - from.z) - Math.hypot(a.q.x - from.x, a.q.z - from.z))[0]; setOff(g, { ...far.q, label: g.sim.lotName(far.b.lot) }); } } },
     { id: 'taxi-catch', title: 'What a driver notices', todo: 'You carry a lot of weed and a taxi is waiting. Ride somewhere near. If the driver says something about it, pay without a tip, and on another ride with a good one. Then try running off, taking their money, and dragging one out from the street.', expect: 'Without a good tip, a driver who saw it trusts you less, the area heats up a little and they may call the police. A good tip settles it. Running off is a small crime, and a driver you cheated or robbed won\'t take you again. A robbed one stays home for two days. With the police after you nobody stops.',
       go: { sim: s => { s.state.hour = 13; cash(s, 400); s.state.bag.weed = 25; }, place: g => { pavement(g, home(g.sim)); face(g, bringCab(g, true)); } } },
+  ]),
+  ...group('New 23: out of town', [
+    { id: 'county-road', title: 'The road out of town', todo: 'You are at the wheel in front of the tunnel at the edge of town. Drive in, look round the county on the other side, then turn back and drive through the other way. Then get out and walk in (E). Open the map as well (M).', expect: 'The screen fades and 20 minutes pass, or an hour and a half on foot. You come out among fields, woods, houses and hills, with nothing of the city in sight, and with your car. The map shows the county beside the city with the tunnel as a dashed line, and a marker set out there leads you through it. The suburbs are out here and not in town.',
+      go: { sim: s => { s.state.hour = 15; me(s).ride = { kind: 'pickup', color: 1, damage: 0, x: 0, z: 0, yaw: 0 }; }, place: g => { const q = comingOut(g, 0, -26, -1.9), yaw = q.yaw + Math.PI; g.traffic.cars = g.traffic.cars.filter(c => Math.hypot(c.x - q.x, c.z - q.z) > 16); const c = g.traffic.leave(q.x, q.z, yaw, 'pickup'); keepRide(g); g.lastCar = g.traffic.bring(me(g.sim).ride!, c); stand(g, { ...q, y: 0 }); enterCar(g, g.lastCar); } } },
+    { id: 'county-farm', title: 'A farm in the county', todo: 'You are on a farm track in the county. Walk round the house, the barns and the fields, then find the lake and the shops on the main road. Go into the barn, and up its stairs to the hayloft.', expect: 'A house, one or two barns with high roofs, rows of crops or bales, a silo and a fence by the road. Few people and cars about, crickets at night, and no city noise. The police boss here is a sheriff. A taxi only comes out here if you call one.',
+      go: { sim: s => { s.state.hour = 16; }, place: g => { const c = g.city.country!, f = c.farms[0], d = f.dirt[0], b = g.city.blocks[f.block], z = Math.abs(d.z0 - b.z0) < 1 ? d.z0 - 1 : d.z1 + 1, x = (d.x0 + d.x1) / 2; stand(g, { x, y: 0, z }); g.traffic.resettle(); face(g, { x, z: (d.z0 + d.z1) / 2 }); } } },
+    { id: 'county-life', title: 'Gangs and the sheriff out in the county', todo: 'You are by the roadhouse, a stranger with weed in your bag. Talk to the biker boss: pay the dues and sell to them. Walk to the farmhouse marked on your map and meet the family. In the roadhouse, talk to whoever runs it and take the room upstairs. Then go back to town through the tunnel and come out again with the weed still on you, a few times.', expect: 'Both gangs sell and collect only as they say. A line says you are a stranger here and the sheriff is watching. Now and then a deputy takes a look and you are wanted. The room passes eight hours. Punch one of them and they stop dealing for a week.',
+      go: { sim: s => { s.state.hour = 15; cash(s, 1000); s.state.bag.weed = 30; }, place: g => { const bar = g.city.lots.find(l => l.biz === 'bar' && outOfTown(g.city, l.x0))!; stand(g, front(bar, 3)); g.traffic.resettle(); face(g, front(bar, 0)); const far = haunt(g, 'family')!; mark(g, far.lot, 'The family'); } } },
+    { id: 'airfield', title: 'The county airfield', todo: 'A stolen sedan stands in the freight yard and you have a pistol and weed on you. Talk to the freight agent and send the car abroad. Walk to the gate behind the terminal and go through it, and back out. Pay the baggage handler, send goods, and go through again. Visit the ticket window and, airside, the pilot in the hangar.', expect: 'A terminal, a fence with one gate, a tower, a hangar, a runway and two small planes. The gate keeps your pistol and gives it back. Without the handler your weed is sometimes found. Climbing the fence raises the alarm, and so does any crime in front of the cameras. Nobody sells a way out of the country yet.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 1500); s.state.bag.weed = 25; s.state.weapons = { bat: false, pistol: true, ammo: 24 }; }, place: g => { const a = g.city.country!.airport!, c = park(g, home(g.sim), 'sedan')!; c.x = a.freight.x0 + 10; c.z = a.freight.z0 + 10; c.stolen = c.open = true; g.lastCar = c; const q = { x: a.freight.x0 - 4, y: 0, z: a.freight.z0 + 10 }; stand(g, q); g.traffic.resettle(); face(g, { x: c.x, z: c.z }); } } },
+    { id: 'county-taxi', title: 'A taxi out of town and back', todo: 'You are in the back of a taxi in town. Pick a place out in the county on the map, check the fare and press Go. At the other end, pay, open the phone (Tab), Order, call a taxi and ride back to town. Try it once with Skip ahead (X). If you have a motorcycle, ride it through the tunnel too.', expect: 'The fare includes the tunnel. The taxi drives to the mouth, the screen fades, and it comes out in the county and drives on to the door. The clock moves on. A taxi called from the county takes a little longer to come. The ride home works the same way. A motorcycle takes 20 minutes through, like a car.',
+      go: { sim: s => { s.state.hour = 14; cash(s, 600); bare(s); }, place: g => { pavement(g, home(g.sim)); getIn(g, bringCab(g, true)); } } },
   ]),
   ...group('Getting around', [
     { id: 'crew-grown', title: 'A crew on its way up', todo: 'You back this crew, and they are one night from being a small gang. Look at them, talk to the leader and try everything under "Help them along". Open Rivals (Tab) and look at their card and what they buy. Then sleep one night and come back to this corner.', expect: 'Whoever joined them later dresses alike, and each other corner has a seller and customers. The card shows loyalty, how far they have come, and what they pay. After the night a message says they are a small gang, there are more of them, and the first time you walk up they whistle and wave you over.',
@@ -1032,6 +1052,13 @@ export const CHECKS: Check[] = [
     { id: 'jewelry', title: 'Jewelry', todo: 'Buy a chain and a watch, then take them off on the "You" page. Look at the Bag page, put one on again from there, and sell the other back over the counter.', expect: 'Each piece changes your style number. Taken off, it sits in your pockets without using up room, and it can be stored on a rack or in a safe like any goods.', go: atShop(20, 0, 9000, ['jewelry']) },
     { id: 'mugger', title: 'Being mugged yourself', todo: 'You are dressed up and alone, and somebody is coming up behind you. When they ask, press E to pay, or fight, run or draw a pistol (3).', expect: 'Paying costs what you have on and half your cash. Run or hit them and they come at you with a bat; beat them and they drop cash and a ring. Pay, then chase them down and beat them, and you get your things back. In a real game this only happens to a sharp dresser, alone on foot, away from their own corners.',
       go: { sim: s => { Object.assign(me(s).worn, { top: 'suit', shoes: 'loafers', chain: 'diamond', watch: 'iced' }); s.state.weapons.pistol = true; s.state.weapons.ammo = 6; cash(s, 600); }, place: g => { pavement(g, home(g.sim)); g.weapon = 0; sendMugger(g); } } },
+  ]),
+  ...group('New: Flash', [
+    { id: 'flash', title: 'Looking the part', todo: 'You are dressed Flashy on the pavement by your own shop. Open the You page (Tab) and read the Flash section. Press X on your guard to have them walk with you, go round the block, then dress down.', expect: 'The corner of the screen shows your Flash, in red where you stand out. The guard keeps up and can be sent back. Dressing down puts the jewelry in your pockets, and an officer who stops you takes any contraband you are carrying.',
+      go: (() => { let lot = -1; return {
+        sim: (s: Sim) => { lot = own(s, shop(s, 'video', 'pawn', 'corner')).lot; const who = hands(s, 1)[0]; who.rel = s.trustFor('hire', who) + 20; s.assign(who, 'guard', lot); Object.assign(me(s).worn, { top: 'leather', shoes: 'trainers', chain: 'gold', watch: 'steel' }); cash(s, 900); s.state.bag.weed = 8; s.state.hour = 14; },
+        place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, -2.9), y: CURB }); const q = lotPoint(l, -1.1), y = outwardYaw(l); face(g, { x: q.x + Math.cos(y) * 2.4, z: q.z - Math.sin(y) * 2.4 }); },
+      }; })() },
   ]),
   ...group('App and menu', [
     { id: 'title-screen', title: 'Title screen', todo: 'Start Justle World and look and listen on the title screen for a minute. Then turn Sound off under Options, and on again.', expect: 'A tilted, deep-sided logo with graffiti on brick for "Justle", shimmering gold for "World" and a chain swinging under it, pulsing gently in time with a 90s rap beat that loops without a gap. Sound off silences it.', menu: 'options' },

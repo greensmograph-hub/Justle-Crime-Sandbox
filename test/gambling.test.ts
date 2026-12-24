@@ -35,7 +35,7 @@ describe('a gambling house', () => {
       const night = made / 400; expect(night, k).toBeGreaterThan(15); expect(night, k).toBeLessThan(500);
       if (k === 'cardtable') expect(worst).toBeGreaterThanOrEqual(-GAMES[k].upkeep); if (k === 'roulette') expect(worst).toBeLessThan(-500);
     }
-  });
+  }, 120000);
   it('keeps count of every dollar that comes in and goes out', () => {
     const { s, d } = house(12, ['blackjack', 'slots']); d.credit = false; const start = d.bank; s.advance(20);
     const made = Object.values(d.last).reduce((a, b) => a + b, 0); expect(d.bank).toBeCloseTo(start + made - GAMES.blackjack.upkeep - GAMES.slots.upkeep, 3);

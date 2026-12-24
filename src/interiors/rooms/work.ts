@@ -34,6 +34,7 @@ const part = (s: Spot, x: number, z: number, w: number, d: number, turn: Turn = 
     solid: (x0, y0, z0, x1, y1, z1) => { const [a, b] = at(x0, z0), [c, e] = at(x1, z1); s.solid(Math.min(a, c), y0, Math.min(b, e), Math.max(a, c), y1, Math.max(b, e)); },
     // A spot can only draw a face toward the room, so a turned one becomes a very thin box.
     face: (x0, y0, x1, y1, f, p) => { if (turn) box(x0, y0, f - 0.008, x1, y1, f + 0.004, p, p, false); else s.face(x + x0, y0, x + x1, y1, z + f, p); },
+    car: (a, b, y, kind, color, stage, len) => { const [p, q] = at(a, b); s.car(p, q, y, kind, color, stage, len); },
     person: (a, b, role, toWall = false) => { const [p, q] = at(a, b); s.person(p, q, role, turn === 2 ? !toWall : toWall); },
     sitter: (a, b, role, dx, dz, seat) => { const [p, q] = at(a, b), [e, g] = at(a + dx, b + dz); s.sitter(p, q, role, e - p, g - q, seat); },
   };

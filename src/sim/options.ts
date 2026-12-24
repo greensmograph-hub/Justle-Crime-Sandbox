@@ -15,6 +15,10 @@ export interface Options {
   fenced?: boolean;
   /** Set on games whose shops are named in many styles. Older saves leave it out and keep the names they know. */
   branded?: boolean;
+  /** Set on games with a county outside town, where the suburbs are. Older saves leave it out and keep the suburbs they have. */
+  country?: boolean;
+  /** Set on games whose county has an airfield. Older saves leave it out and keep their farm there. */
+  airport?: boolean;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */

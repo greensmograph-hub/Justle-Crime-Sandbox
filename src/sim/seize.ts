@@ -1,5 +1,6 @@
 import { money } from '../core/money';
 import type { Gambler } from './gambling';
+import { flatAt } from './landlord';
 import type { Job, Person, Sim } from './sim';
 import type { Find } from './street';
 import { livesAt } from './visits';
@@ -33,6 +34,12 @@ export function seize(sim: Sim, place: number, worth: number, name: string): str
     if (!covered(j)) return `${name}, worth ${money(worth)}: ${money(j.got)} of the ${money(owedOf(j))} for ${giver}`;
     sim.finishJob(j);
     return `${name} covers the ${money(owedOf(j))}. Job done: ${money(j.pay)} from ${giver}`;
+  }
+  // A tenant behind with the rent.
+  const t = flatAt(sim, place)?.tenant;
+  if (t && t.owed >= 1) {
+    sim.state.dirty += worth; sim.bump('rentIn', worth); t.owed = Math.max(0, t.owed - worth);
+    return t.owed >= 1 ? `${name}, ${money(worth)} off the rent: ${money(t.owed)} left` : `${name}, worth ${money(worth)}. The rent is square`;
   }
   const r = debtor(sim, place); if (!r) return null;
   const who = sim.state.people[r.who].first;

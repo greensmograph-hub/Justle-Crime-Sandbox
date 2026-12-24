@@ -1,3 +1,4 @@
+import { mouthOf, waysAt } from '../world/country';
 import { handsFull, settleHand } from './dolly';
 import { winBack } from './hotcar';
 import { money } from '../core/money';
@@ -29,7 +30,7 @@ export interface Van {
   cargo: Partial<Record<Item, number>>; cash: number; run: Run | null; /** The player is sitting in it. */ taken?: boolean;
 }
 export interface Run {
-  route: number; stop: number; /** Points still to pass, the last one being the stop. */ path: [number, number][]; /** Hours left of standing still. */ wait: number;
+  route: number; stop: number; /** Points still to pass, the last one being the stop. */ path: Leg[]; /** Hours left of standing still. */ wait: number;
   state: 'drive' | 'work' | 'rest' | 'held' | 'broken'; /** The driver is on the job until then. Each hour of `shift` moves it on. */ until: number; /** Something was done on this lap. */ busy: boolean; /** When this round began, or -1. */ since: number; /** Has waited for this round already. */ rested: boolean; /** On the way back to park. */ home: boolean;
 }
 export type Do = 'load' | 'unload' | 'sell' | 'buy' | 'settle' | 'wash' | 'house' | 'collect' | 'repair' | 'call';
@@ -250,16 +251,26 @@ export function pointOf(sim: Sim, at: Stop['at']): { x: number; z: number } {
 }
 /** A place at the kerb outside a building. */
 export function kerbOf(city: City, lot: number) { const l = city.lots[lotOf(lot)]; return { ...lotPoint(l, -4.1), yaw: outwardYaw(l) + Math.PI / 2 }; }
+/** A point to drive through. One marked `through` is the far end of the tunnel: the van is taken straight there from the point before it. */
+export type Leg = [x: number, z: number, through?: 1];
+/** The hours a van is in the tunnel. */
+const TUNNEL_HOURS = 1 / 3;
 /** The shortest way by road, as points to drive through. */
-export function way(city: City, a: { x: number; z: number }, b: { x: number; z: number }): [number, number][] {
+export function way(city: City, a: { x: number; z: number }, b: { x: number; z: number }): Leg[] {
   const near = nearestCornerId(city, a.x, a.z), last = nearestCornerId(city, b.x, b.z), C = city.corners, end: [number, number] = [b.x, b.z];
   if (near === last && (Math.abs(a.x - b.x) < 5 || Math.abs(a.z - b.z) < 5)) return [end]; // further along the same street
   const cost = C.map(() => Infinity), from = C.map(() => -1), open = new Set([near]); cost[near] = 0;
   while (open.size) {
     let c = -1; for (const o of open) if (c < 0 || cost[o] < cost[c]) c = o; if (c === last) break; open.delete(c);
-    for (const n of C[c].adj) { const d = cost[c] + Math.hypot(C[n].x - C[c].x, C[n].z - C[c].z); if (d < cost[n]) { cost[n] = d; from[n] = c; open.add(n); } }
+    for (const n of waysAt(city, C[c])) { const d = cost[c] + Math.hypot(C[n].x - C[c].x, C[n].z - C[c].z); if (d < cost[n]) { cost[n] = d; from[n] = c; open.add(n); } }
   }
-  const out: [number, number][] = [end]; for (let c = last; c >= 0; c = from[c]) out.unshift([C[c].x, C[c].z]);
+  const out: Leg[] = [end], gates = city.country?.gates;
+  for (let c = last; c >= 0; c = from[c]) {
+    out.unshift([C[c].x, C[c].z]);
+    // The only road between the two tunnel corners is the tunnel: in at one mouth and out of the other.
+    const to = gates?.findIndex(g => g.corner === c) ?? -1; if (to < 0 || from[c] !== gates![1 - to].corner) continue;
+    const near = mouthOf(city, to ? 0 : 1), there = mouthOf(city, to as 0 | 1); out.unshift([near.x, near.z], [there.x, there.z, 1]);
+  }
   return out;
 }
 /** Sets off for the next stop. A round starts and ends at the first one: the driver rests there until the next is due, then loads up again. */
@@ -285,6 +296,7 @@ function move(sim: Sim, v: Van, hours: number) {
     if (run.wait > 0) { const t = Math.min(run.wait, h); run.wait -= t; h -= t; if (run.wait > 1e-6) return; const was = run.state; run.wait = 0; run.state = 'drive'; if (was === 'work') { const r = H.list.find(q => q.id === run.route); if (r && !run.home) { onward(sim, r, v); continue; } } }
     const next = run.path[0];
     if (next && afoot.has(v.id) && hours < 0.05) return;
+    if (next?.[2]) { v.x = next[0]; v.z = next[1]; run.path.shift(); run.wait = TUNNEL_HOURS; continue; }
     if (!next) {
       const r = H.list.find(q => q.id === run.route);
       if (run.home || !r) { v.run = null; park(sim, v, r?.stops[0]?.at ?? null); return; }
