@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { dist2 } from '../core/rng';
-import { buildLevel, type Cache } from '../interiors/build';
+import { buildLevel, type Breakable, type Cache } from '../interiors/build';
+import { STUMP, drawBreakable } from '../render/breakables';
+import { Shape } from '../render/shape';
 import type { Theme } from '../sim/decor';
 import type { PersonSpot } from '../interiors/kit';
 import { BACK_W, backDoorsOf } from '../world/backdoors';
@@ -13,7 +15,9 @@ import { GROUND_TOP, slantOf } from '../world/facade';
 import { DOOR_H, floorY, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
-interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; triangles: number; caches: Cache[]; /** Which rooms were the player's when it was built. */ mine: string }
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; triangles: number; caches: Cache[]; pieces: Piece[]; /** Which rooms were the player's when it was built. */ mine: string }
+/** A breakable thing as it stands now. */
+interface Piece { q: Breakable; stage: number; mesh: THREE.Mesh; box: Box }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
@@ -21,6 +25,8 @@ export interface Host {
   owned(place: number): boolean;
   /** The wall and floor theme on a place, if it has one. */
   worn?(place: number): Theme | undefined;
+  /** How broken a thing is: 0 whole, 1 cracked, 2 wrecked. */
+  wreck?(q: Breakable): number;
   /** People belong to a floor and leave with it. */
   arrive(nest: string, lot: number, spots: PersonSpot[]): void; leave(nest: string): void;
 }
@@ -76,6 +82,7 @@ export class Interiors {
   private behind(l: Lot, p: { x: number; z: number }) { const f = lotFrame(l); return backDoorsOf(this.city, l.id).some(q => { const [x, z] = f.at(q.u, f.d); return dist2(x, z, p.x, p.z) < NEAR * NEAR; }); }
   /** Call before anything moves. Builds at most one floor a frame, unless the player is standing on one that is missing. */
   update(p: { x: number; y: number; z: number }) {
+    for (const a of this.active.values()) for (const f of a.floors.values()) for (const k of f.pieces) if ((this.host.wreck?.(k.q) ?? 0) !== k.stage) this.redraw(k);
     for (const l of this.city.lots) {
       const dx = Math.max(l.x0 - p.x, 0, p.x - l.x1), dz = Math.max(l.z0 - p.z, 0, p.z - l.z1), off = Math.max(dx, dz), a = this.active.get(l.id);
       if (a) { if (off > FAR) this.drop(l.id); continue; }
@@ -124,13 +131,25 @@ export class Interiors {
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL));
     for (const o of doors) this.doors.add(l.id, o, level.y);
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), triangles: b.triangles, caches: b.caches, mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {
     const f = a.floors.get(n); if (!f) return;
-    this.group.remove(f.mesh); f.mesh.geometry.dispose(); this.walls.remove(f.boxes); this.doors.remove(f.doors); a.floors.delete(n); this.host.leave(`${a.plan.lot.id}:${n}`);
+    this.group.remove(f.mesh); f.mesh.geometry.dispose(); this.walls.remove(f.boxes); this.walls.remove(f.pieces.map(k => k.box)); this.doors.remove(f.doors); for (const k of f.pieces) { this.group.remove(k.mesh); k.mesh.geometry.dispose(); } a.floors.delete(n); this.host.leave(`${a.plan.lot.id}:${n}`);
   }
+  private piece(q: Breakable): Piece {
+    const stage = this.host.wreck?.(q) ?? 0, mesh = new THREE.Mesh(this.shape(q, stage), this.mat); mesh.matrixAutoUpdate = false; this.group.add(mesh);
+    return { q, stage, mesh, box: this.solidPiece(q, stage) };
+  }
+  private shape(q: Breakable, stage: number) { const m = new MeshBuilder(); drawBreakable(new Shape(m, q.ox, q.oy, q.oz, q.ax, q.az, q.bx, q.bz, q.glow), q.kind, stage, q.id * 7 + q.i + 1); return m.build(); }
+  private solidPiece(q: Breakable, stage: number) { return this.walls.add(q.x0, q.z0, q.x1, q.z1, q.y0, stage === 2 ? q.y0 + (q.y1 - q.y0) * STUMP : q.y1); }
+  private redraw(k: Piece) {
+    k.stage = this.host.wreck?.(k.q) ?? 0; k.mesh.geometry.dispose(); k.mesh.geometry = this.shape(k.q, k.stage);
+    this.walls.remove([k.box]); k.box = this.solidPiece(k.q, k.stage);
+  }
+  /** The breakable things on the floors that are loaded. */
+  pieces(): Breakable[] { const out: Breakable[] = []; for (const a of this.active.values()) for (const f of a.floors.values()) for (const k of f.pieces) out.push(k.q); return out; }
   private drop(id: number) {
     const a = this.active.get(id)!; for (const n of [...a.floors.keys()]) this.unload(a, n);
     this.walls.remove(a.ring); this.active.delete(id); this.shells.set(id, this.shell(a.plan.lot));

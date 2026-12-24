@@ -1,4 +1,5 @@
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
+import { swingAt, type Hittable } from './breaking';
 import { bringAlong, letGo } from './dolly';
 import { inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
 import { rentUnit } from '../sim/lease';
@@ -227,7 +228,7 @@ export class Game {
       if (k < bd && off < 0.75 && h > -0.2 && h < 1.95) { best = a; bd = k; }
     }
     if (best) this.crowd.hurt(best, (w?.damage ?? 14) * hitPower(this.sim), true);
-    else hitBag(this, bd);
+    else if (!swingAt(this, bd, (w?.damage ?? 14) * hitPower(this.sim), p.x, ey, p.z, dx, dy, dz)) hitBag(this, bd);
   }
   /** Sends the rounds on their way. From the hip they stray further, more so on the move; down the sights they hold tighter. */
   private fire(id: WeaponId, ey: number) {
@@ -269,6 +270,9 @@ export class Game {
   }
   /** Wake crates resting on something that just moved. */
   settle(x: number, z: number) { for (const c of this.sim.state.crates) if (c.on === undefined && dist2(c.x, c.z, x, z) < 9 && !this.flying.has(c.id)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 }); }
+
+  /** Everything near that can be smashed, see game/breaking.ts. */
+  hittable(): Hittable[] { return [...this.interiors.pieces(), ...PLAYS.flatMap(f => f.breakables?.(this) ?? [])]; }
 
   // ---------- what can I use ----------
   furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
