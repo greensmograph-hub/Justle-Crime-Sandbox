@@ -17,7 +17,7 @@ const repair = (sim: Sim, place: number) => { landOf(sim).faults = []; planRepai
 describe('the apartment building', () => {
   it('can be found in most cities, at about the price of the plan', () => {
     let found = 0;
-    for (let seed = 1; seed <= 20; seed++) { const sim = new Sim(seed), list = forSale(sim); if (!list.length) continue; found++; const price = priceOf(sim, list[0]); expect(price).toBeGreaterThanOrEqual(2500); expect(price).toBeLessThanOrEqual(11000); }
+    for (let seed = 1; seed <= 20; seed++) { const sim = new Sim(seed), list = forSale(sim); if (!list.length) continue; found++; const price = priceOf(sim, list[0]); expect(price).toBeGreaterThanOrEqual(LAND.perFlat * LAND.flats[0] * LAND.floor); expect(price).toBeLessThanOrEqual(11000); }
     expect(found).toBe(20);
   });
   it('is bought whole, repaired and let, and the tenant lives there', () => {

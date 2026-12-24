@@ -173,7 +173,8 @@ describe('in the building', () => {
     const go = CHECKS.find(c => c.id === 'repair-games')!.go!, g = street(0, tourSim(go)); setScene(g, go);
     for (const f of broken(g.sim)) {
       const at = faultAt(g, f)!, to = thingAt(g, f)!; stand(g, at); face(g, { x: to.x, z: to.z, y: to.y + (f.kind === 'windows' ? 1.5 : 1) });
-      g.update(1 / 30, { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }); g['aim']();
+      // Furniture may nudge the player aside, so look at it again from wherever that leaves them.
+      g.update(1 / 30, { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }); face(g, { x: to.x, z: to.z, y: to.y + (f.kind === 'windows' ? 1.5 : 1) }); g['aim']();
       expect(g.target?.label, idOf(f)).toMatch(/^Repair: /);
     }
   });
