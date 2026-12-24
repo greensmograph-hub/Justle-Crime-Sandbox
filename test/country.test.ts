@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CURB, SEA, generateCity, groundHeight, houseOf, isWater, lotFrame, lotPoint, shedOf } from '../src/world/city';
+import { CURB, SEA, generateCity, groundHeight, houseOf, isWater, lotFrame, lotPoint, onLot, shedOf } from '../src/world/city';
 import { BORE, bore, cornersBy, inBore, outOfTown, roadsAt } from '../src/world/country';
 import { MAPS, type MapKind } from '../src/world/terrain';
 import { route } from '../src/game/route';
+import { way } from '../src/sim/routes';
 import { comingOut, through, tunnelPlay } from '../src/game/tunnel';
 import { street } from './street';
 import { Sim } from '../src/sim/sim';
@@ -71,5 +72,32 @@ describe('taxis and the county', () => {
   it('takes longer to send one out to the county than round town', () => {
     const wait = (x: (s: Sim) => number) => { const s = new Sim(9); callTaxi(s, { x: x(s), z: 0 }); return taxis(s).call!.due - s.now(); };
     expect(wait(s => s.city.country!.roadX[1]) - wait(s => s.city.roadX[1])).toBeCloseTo(TAXI.away);
+  });
+});
+
+describe('crew vans and the county', () => {
+  it('go by the tunnel mouths, both ways, and never cross a building', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = new Sim(seed), c = s.city, gates = c.country!.gates, home = c.corners[c.lots[c.home].corner], far = c.corners[gates[1].corner];
+      for (const [a, b] of [[home, far], [far, home]]) {
+        const path = way(c, a, b); let at = { x: a.x, z: a.z }, jumps = 0;
+        for (const [x, z, through] of path) {
+          if (through) { jumps++; expect(inBore(c, at.x, at.z), `${seed}`).not.toBeNull(); expect(inBore(c, x, z), `${seed}`).toBe(1 - inBore(c, at.x, at.z)!); }
+          else for (let t = 0, long = Math.hypot(x - at.x, z - at.z); t <= long; t++) {
+            const px = at.x + ((x - at.x) * t) / (long || 1), pz = at.z + ((z - at.z) * t) / (long || 1);
+            expect(c.lots.find(l => onLot(l, px, pz))?.id, `seed ${seed} at ${Math.round(px)}, ${Math.round(pz)}`).toBeUndefined();
+          }
+          at = { x, z };
+        }
+        expect(jumps, `${seed}`).toBe(1);
+      }
+    }
+  });
+});
+
+describe('a van on a round out of town', () => {
+  it('goes in at the town mouth and comes out at the county one', () => {
+    const s = new Sim(3), c = s.city, gates = c.country!.gates, path = way(c, c.corners[gates[0].corner], c.corners[gates[1].corner]);
+    expect(path.map(p => !!p[2])).toEqual([false, false, true, false, false]);
   });
 });

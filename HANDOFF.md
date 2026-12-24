@@ -118,7 +118,7 @@ Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/ro
 - Countryside: rich homes, farms, barns, woods, a lake, a gas station, a roadhouse. Good for large grows and stills, stash barns, burglary and hiding. The catch is long supply runs, few buyers and a sheriff who notices strangers. Gangs: a biker club and an old moonshine family.
 - Airport: couriers for stones, air freight for cars, arriving cartel people, a crooked baggage handler. No guns past security, cameras everywhere, federal agents on site. Leave on a ticket under a fake identity, or from a private hangar that costs more and asks less.
 - Only one space loaded at a time.
-- Not settled by the owner: whether the city fills the space the suburbs leave or gets a little smaller. It is built so that the city fills it (`FILLS` in `src/world/country.ts`) until the owner says otherwise.
+- Settled by the owner: the city fills the space the suburbs leave (`FILLS` in `src/world/country.ts`), in new games only. Old saves keep their map.
 
 Moving the suburbs changes city generation, so it applies to **new games only**, behind its own option, as `options.variety` does. Old saves keep their city.
 

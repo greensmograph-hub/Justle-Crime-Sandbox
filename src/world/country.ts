@@ -45,6 +45,8 @@ const gridOf = (city: City, i: 0 | 1) => (i ? city.country! : city);
 export function bore(city: City, i: 0 | 1, half = BORE, deep = TUNNEL, from = 0): Strip { const g = city.country!.gates[i]; return shoreRect(gridOf(city, i), g.side, g.t - half, from, g.t + half, deep); }
 /** Which way leads into a tunnel: a unit step along x and z. */
 export const inward = (g: Gate): [number, number] => ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const)[g.side] as [number, number];
+/** The middle of the road well inside a mouth, where whoever goes through leaves one side and turns up on the other. */
+export const mouthOf = (city: City, i: 0 | 1) => { const s = bore(city, i, 0, 0), [x, z] = inward(city.country!.gates[i]); return { x: s.x0 + x * 9, z: s.z0 + z * 9 }; };
 export const inBore = (city: City, x: number, z: number): 0 | 1 | null => { if (city.country) for (const i of [0, 1] as const) { const s = bore(city, i); if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) return i; } return null; };
 export const inLake = (c: Country, x: number, z: number) => !(x > c.jetty.x0 && x < c.jetty.x1 && z > c.jetty.z0 && z < c.jetty.z1) && c.lake.every((p, i) => { const q = c.lake[(i + 1) % c.lake.length]; return (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0; });
 

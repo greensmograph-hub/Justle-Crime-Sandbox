@@ -68,7 +68,7 @@ describe('planned routes', () => {
     const { s, r, home } = yard(), b = buyer(s); home.store.weed = 40; addStop(s, r, home.lot); addStop(s, r, b.lot); go(s, r); quiet(s, 1.3); const t = new Sim(JSON.parse(JSON.stringify(s.snapshot()))); quiet(s, 9); quiet(t, 9); expect(JSON.stringify(t.state.x.routes)).toBe(JSON.stringify(s.state.x.routes));
   });
   it('go by road, whatever the way', () => {
-    for (const seed of [1, 7920]) { const s = new Sim(seed), { corners } = s.city; for (let i = 0; i < 60; i++) { const a = pointOf(s, (i * 7) % s.city.lots.length), path = way(s.city, a, pointOf(s, (i * 13 + 5) % s.city.lots.length)), ids = path.slice(0, -1).map(([x, z]) => corners.find(c => c.x === x && c.z === z)!); expect(path.length).toBeLessThan(20); ids.forEach((c, k) => { if (k) expect(waysAt(s.city, c)).toContain(ids[k - 1].id); }); } }
+    for (const seed of [1, 7920]) { const s = new Sim(seed), { corners } = s.city; for (let i = 0; i < 60; i++) { const a = pointOf(s, (i * 7) % s.city.lots.length), path = way(s.city, a, pointOf(s, (i * 13 + 5) % s.city.lots.length)), ids = path.slice(0, -1).flatMap(([x, z]) => corners.find(c => c.x === x && c.z === z) ?? []); /* the tunnel's two mouths aren't corners */ expect(path.length).toBeLessThan(20); ids.forEach((c, k) => { if (k) expect(waysAt(s.city, c)).toContain(ids[k - 1].id); }); } }
   });
   it('can be drafted from what a place makes', () => {
     const { s, r, home } = yard(), b = buyer(s); home.store.weed = 60; draft(s, r, home.lot); expect(r.stops[0].at).toBe(home.lot); expect(r.stops.some(x => x.at === b.lot && x.orders[0].do === 'sell')).toBe(true); go(s, r); quiet(s, 20); expect(r.total).toBeGreaterThan(100);
