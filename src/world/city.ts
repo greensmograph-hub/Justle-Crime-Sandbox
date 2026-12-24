@@ -215,6 +215,10 @@ export const houseOf = (l: Lot): House | null => (!l.yard || !l.id || l.biz || l
 /** How the penthouse of a tall enough building is laid out: loft ceilings two floors high, with rooms or open plan. Null for one of the old kind. */
 export type Tall = 'loft' | 'open';
 export const tallOf = (l: Lot): Tall | null => { if (l.floors < 5 || l.slant || l.mark || plain.has(l)) return null; const r = own(l, 42); return r < 0.2 ? null : r < 0.6 ? 'loft' : 'open'; };
+/** Tall penthouses a save holds on to with the one or two bedrooms they had, because the player has things there. */
+const snug = new WeakSet<Lot>();
+export const keepSnug = (l: Lot) => { snug.add(l); };
+export const isSnug = (l: Lot) => snug.has(l);
 /** The front doors of a building. A house's open straight into a home, whose lock they carry. `place` is -1 for a door into shared space. */
 export function frontDoors(l: Lot): { u: number; place: number; key: number }[] {
   const house = houseOf(l), first = { u: entryU(l), place: house ? l.id : -1, key: l.id * 10000 + 9999 };

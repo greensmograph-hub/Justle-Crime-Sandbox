@@ -6,6 +6,8 @@ import { WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, str
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Skin } from './kit';
+import { decayFlats, decayWall } from './decay';
+import { neglected } from '../world/rundown';
 import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
@@ -32,6 +34,8 @@ const GOODS_ROOMS: RoomKind[] = ['stock', 'warehouse', 'lockup', 'boiler', 'elec
 const SAME = 1.3;
 /** Triangles a floor may use before its rooms start drawing things more simply. */
 const FULL = 5200, /** The one floor of City Hall is big, and worth looking at. */ GRAND = 9000, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
+/** Past this many triangles a floor gets no more wear. */
+const CROWDED = 11600;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's. */
@@ -48,6 +52,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
 
   let area = level.rooms.reduce((n, r) => n + size(r), 0);
+  // Wear goes on once everything else is in, so it takes nothing from the furniture and is the first to be left out of a crowded floor.
+  const wear: (() => void)[] = [];
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
@@ -55,6 +61,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : house && r.kind === 'corridor' ? 'househall' : r.kind === 'penthouse' ? TALL_LOOK[plan.units.get(r.place)?.grade ?? ''] ?? r.kind : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : plan.units.get(r.place)?.with ?? r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, skin: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
     // Halls reach up through the floor above, and have its windows too.
     const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
+    const decay = neglected(city, l, r, owned) ? new Rng((city.seed ^ Math.imul(l.id * 64 + (level.n + 1) * 4096 + level.rooms.indexOf(r) + 3, 0x2545f491)) >>> 0) : null;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
     // Four walls, each cut into strips around its openings. Side: which edge, where it sits, and which way it faces.
     const sides: ['u' | 'v' | 's', number, number, number, 1 | -1][] = [['u', r.v0, r.u0, r.u1, -1], ['u', r.v1, r.u0, r.u1, 1], ['v', r.u0, r.v0, r.v1, -1], ['v', r.u1, r.v0, r.v1, 1]];
@@ -92,6 +99,11 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         }
       }
       panel(t, b, low, high); } block(s, b);
+      if (decay && !baked && axis !== 's') {
+        // Measured from the left as somebody in the room sees it.
+        const from = (x: number) => (flip ? b - x : a + x), left = holes.map(h => ({ ...h, a: flip ? b - h.b : h.a - a, b: flip ? b - h.a : h.b - a }));
+        wear.push(() => decayWall(decay, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const n = from(x1) - from(x0), e = dirv(n); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, y, top, left, glow));
+      }
     }
     // Floor and ceiling. The stairwell only has a floor where nothing leads down, and no ceiling at all.
     const [e0, e1, e2, e3] = [r.u0 - HALF, r.v0 === 0 ? 0 : r.v0 - (r.v0 <= WALL + 0.01 ? WALL : HALF), r.u1 + HALF, r.v1 + HALF], floor: Paint = { ...skin.floor, glow: glow * 0.9 }, fs = floor.scale || 3;
@@ -100,6 +112,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     else { deck(r.u0, r.v0 - HALF, r.u1, k.s1); solid(r.u0 - HALF, y - 0.3, r.v0 - HALF, r.u1 + HALF, y, k.s1); }
     if (!baked && (r.kind !== 'stairs' || last)) { const c: Paint = { ...(skin.ceil ?? { tex: 'white', color: 0xc8c2b4 }), glow: glow * 0.75 }, cs = c.scale || 2; if (cut) sheet(r, top, c, cs, 0.8, false); else m.quad(P(r.u0, top, r.v1), R(W), N(-D), W / cs, D / cs, c, 0.8); }
     if (r.kind === 'stairs') { if (last) rail(r); else stairs(r); } if (r.kind === 'hut') hut(r);
+    if (decay && r.kind !== 'stairs') wear.push(() => decayFlats(decay, m, P, R, N, r, y, top, glow, (u, v) => within(l, u, v, WALL), !shaft));
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place) && level.n === (plan.units.get(r.place)?.level ?? level.n));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
@@ -115,6 +128,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
   }
+  for (const put of wear) if (m.triangles < CROWDED) put();
   if (plan.lift && !roof) {
     // Lift doors on the corridor. The shaft behind them is never seen.
     const steel: Paint = { tex: 'metal', color: 0xb8bcc4, glow: 0.8 }, q = liftOf(l), eu = -q.dv, ev = q.du;
