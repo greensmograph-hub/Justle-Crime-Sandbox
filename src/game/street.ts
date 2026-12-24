@@ -1,9 +1,12 @@
 import type { Actor } from './actors';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { dexterity } from '../sim/needs';
+import { looksAway } from '../sim/precinct';
 import { crossed } from '../sim/rivals';
 import { MUGGED, CAUGHT, keep, mugged, nerveOf, rollPockets, rollWorn, standOff, touchOf, waryOf, type Mark, type Thing } from '../sim/street';
 import { lookFor } from '../render/peopleLooks';
+import { POLICING, policed } from '../world/precinct';
+import { say } from './chatter';
 import { PocketView } from '../ui/pockets';
 import type { Play } from './features';
 import type { Game, Target } from './game';
@@ -16,9 +19,10 @@ interface Live {
   /** The mugging going on: seconds to the next thing, what is still to come, how close they are to breaking, and how long nobody has kept an eye on them. */
   mug: { a: Actor; next: number; left: Thing[]; got: number; panic: number; lapse: number } | null;
   /** People on their way to tell the police: when, who, and where it happened. */ calls: { t: number; a: Actor; x: number; y: number; z: number }[];
+  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a: Actor; x: number; z: number; y: number } | null;
 }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { pick: null, look: 0, mug: null, calls: [] }); return s; };
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { pick: null, look: 0, mug: null, calls: [], tip: null }); return s; };
 
 /** How far a hold-up carries, and how close somebody has to be to reach into a pocket. */
 const HOLD = 4.6, TOUCH = 1.9, CALL = [7, 12];
@@ -113,6 +117,43 @@ function mugStep(g: Game, dt: number) {
   m.got++; g.hooks.toast(keep(g.sim, t, a.person).text, 'good'); g.sfx(t.cash ? 'cash' : 'pickup', 0.7);
 }
 
+// ---------- selling to somebody in the street ----------
+/**
+ * How a small sale is noticed. An officer who sees it wants the player at once. Anybody else standing by may ring it in,
+ * and then there are a few seconds to get clear before somebody comes to look.
+ */
+export const HANDSALE = { /** How far an officer sees it: ahead, and all round. */ cop: 20, near: 6, /** How close somebody else has to be to tell what it is. */ by: 10, /** Chance of a call for each of them, and the most. */ each: 0.12, most: 0.5, chips: 1.5, hot: 40, /** Seconds to get away, and how far is away. */ wait: 20, clear: 35, heat: 1 };
+export interface SaleRisk { level: 'none' | 'low' | 'high' | 'seen'; chance: number; why: string; who: Actor[] }
+/** What a sale to `buyer` would risk right now. The person's menu shows this, and the sale is decided by it. */
+export function saleRisk(g: Game, buyer: Actor, item: string): SaleRisk {
+  const p = g.player, d = g.corner().district, near = (a: Actor, far: number) => a !== buyer && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < far * far && g.walls.clear(a.x, a.z, p.x, p.z, p.y);
+  if (looksAway(g.sim, d)) return { level: 'none', chance: 0, why: 'the police here are paid to look away', who: [] };
+  const cops = g.crowd.list.filter(a => a.kind === 'cop' && (near(a, HANDSALE.near) || (near(a, HANDSALE.cop) && watches(g, a, HANDSALE.cop))));
+  if (cops.length) return { level: 'seen', chance: 1, why: 'an officer can see you', who: cops };
+  const who = g.crowd.list.filter(a => a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && near(a, HANDSALE.by));
+  if (!who.length) return { level: 'none', chance: 0, why: 'nobody else is watching', who };
+  const chance = Math.min(HANDSALE.most, who.length * HANDSALE.each * (item === 'chip' ? HANDSALE.chips : 1) * (g.localHeat() > HANDSALE.hot ? 1.5 : 1));
+  return { level: chance < 0.2 ? 'low' : 'high', chance, why: who.length === 1 ? '1 person watching' : `${who.length} people watching`, who };
+}
+/** Goods have changed hands. `risk` is what saleRisk said as the player chose to sell. */
+export function sold(g: Game, risk: SaleRisk) {
+  const s = live(g), p = g.player; g.sim.crime(g.corner().district, HANDSALE.heat);
+  if (risk.level === 'seen') { g.setWanted(1); return; }
+  if (s.tip || g.wanted || Math.random() >= risk.chance) return;
+  const a = risk.who[Math.floor(Math.random() * risk.who.length)], t = HANDSALE.wait * (policed(g.city, g.corner().district) ? POLICING.response : 1);
+  s.tip = { t, a, x: p.x, y: p.y, z: p.z };
+  say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
+  g.hooks.toast(`Somebody is calling the police. Get away from here in the next ${Math.round(t)} seconds`, 'bad');
+}
+function tipStep(g: Game, dt: number) {
+  const s = live(g), c = s.tip!;
+  if (g.wanted) { s.tip = null; return; }
+  if (dist2(c.x, c.z, g.player.x, g.player.z) > HANDSALE.clear ** 2) { s.tip = null; g.hooks.toast('You got clear before the police came', 'good'); return; }
+  if (c.a.mode === 'down') { s.tip = null; return; }
+  if ((c.t -= dt) > 0) return;
+  s.tip = null; g.setWanted(1); g.crowd.tip(c);
+}
+
 // ---------- hooks ----------
 export const streetPlay: Play = {
   person(g, a) {
@@ -126,7 +167,7 @@ export const streetPlay: Play = {
     out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: HOLD, label: 'Let them go', act: () => letGo(g), alt: { label: `Hurry them up${m.panic > 0.75 ? ' (they are about to break)' : m.panic > 0.45 ? ' (they are shaking)' : ''}`, act: () => hurry(g) } } satisfies Target);
   },
   step(g, dt) {
-    const s = live(g); if (s.pick) shadow(g, s.pick, dt); if (s.mug) mugStep(g, dt);
+    const s = live(g); if (s.pick) shadow(g, s.pick, dt); if (s.mug) mugStep(g, dt); if (s.tip) tipStep(g, dt);
     if (!s.calls.length) return;
     for (const c of s.calls) c.t -= dt;
     for (const c of s.calls.filter(q => q.t <= 0)) {
