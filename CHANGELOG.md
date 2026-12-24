@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Guards are only as good as their experience and what they carry, and are paid to match. A new, unarmed one costs far less than before and stops part of the trouble. Hand one your bat or pistol, or buy them one, from their card. The card and the hiring line show how good they are first.
+- As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
+- The estimate on a corner now counts the custom that comes as the corner gets known.
+- Test tour: "Cheap muscle and good muscle".
 - Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
 - Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
 - Test tour: "Renovate a place", and a second scenario, "Fixer-upper".

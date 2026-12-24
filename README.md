@@ -509,21 +509,22 @@ Selling in the street on a corner the player holds. `src/sim/corners.ts` has the
 - A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
 - **Two products** draw `CORNERS.both` of their usual crowd each and share the same daily limit, so they pay about what one does, but each price falls more slowly and the corner turns both ways. `CLASH` and `CORNERS.wary` are for Brick, whose crowd keeps the others away.
 - `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops, sweeps and arrests. It doesn't know about skimming.
-- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Risks only ever take from that. Over 30 days in 4 cities, with nobody on the lookout, no deals with gangs, and the count checked whenever the money looks light:
+- **Balance:** without police or rivals, eight corners across town net about $1,100 a day after wages and stock (chips counted at $16, weed at $2 and vapes at $7.30). Trouble takes a good part of that and guards win some of it back. Over 30 days in 16 cities, one product, with the count checked whenever the money looks light when guarded:
 
-| A day | Weed | Vapes | Brick chips |
+| Eight corners, a day | Weed | Vapes | Brick chips |
 | --- | --- | --- | --- |
-| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
-| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
-| 1 corner | $188, $101 | $315, $172 | $557, $182 |
-| 8 corners across town | $1,564, $840 | $1,720, $776 | $3,918, $959 |
-| The same without any of the risks | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+| No police, rivals or skimming | $1,058 | $1,094 | $1,200 |
+| Nobody on the lookout | $712 | $713 | $491 |
+| Cheap lookouts (level 1, unarmed) | $792 | $845 | $886 |
+| Middle (level 3, bat) | $794 | $856 | $917 |
+| Top (level 5, pistol) | $883 | $885 | $963 |
 
-Eight corners with two products each net $931 (weed and vapes), $1,014 (weed and Brick) and $1,034 (vapes and Brick). If the count is never checked, eight corners lose another $30 to $130 a day.
+Corners bunched in one district earn little or lose money, chips worst: police heat does that.
 
 - `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
-- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work their corner and the ones next to it lose nothing to a sweep but two hours, and are stopped less (`RISK.eyes`). One on every corner costs more in wages than it saves: they pay where corners lie side by side, or heat is high.
-- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A lookout, guards at the player's places on that corner, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work they cover their corner and the ones next to it. A sweep they spot costs two hours, and police stop the seller less (`RISK.eyes`). How often they spot it is their grade. One they miss costs goods and the money taken that day.
+- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A good lookout or guard at the player's places on that corner makes it less likely (`RISK.watched`), and they, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Guard grade** (`sim/grade.ts`): from 0 to 0.95, out of level, the careful skill and a bat or pistol. It sets the wage, the odds of spotting a sweep, how much a push is put off and how hard they fight in a raid. `GRADED` has one line, for guards. Another kind of worker gets a line there and reads `gradeOf` where its work is worked out.
 - **Skimming** (`skimOdds`) comes from low trust, character and a raise nobody answered. The seller keeps 15%, a message says the money looks light after two days, and `checkCount` finds out. Checking somebody honest costs a little trust.
 - **Gangs' own corners:** `wareOf` gives each gang one product from the seed, `gangOn` says which corners it sells on, and those turn like the player's, up to `RISK.theirs`. Known gangs show it on the Rivals page.
 - **What you see:** `CornerView` pastes bills and boards windows in one draw call, rebuilt only when a corner turns or the player has walked on. `wallsAt` finds the clear wall. Crowds grow with the mood, up to 7 round a seller.

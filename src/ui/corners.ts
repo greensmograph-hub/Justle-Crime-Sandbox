@@ -2,7 +2,8 @@ import type { Game } from '../game/game';
 import { paid } from '../game/juice';
 import { BIZ } from '../sim/data';
 import { CORNERS, GOODS, MOODS, SELL, closeCorner, cornerOf, goodsOf, held, hiding, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, forecast, mostOf, supply, swing, trendWord, wants, waresOf, worked, type Good, type Mood } from '../sim/corners';
-import { RISK, callOff, checkCount, lookoutAt, postLookout, pressAt, sweepOdds, warnSeller, watchFor, watching } from '../sim/pressure';
+import { RISK, callOff, checkCount, lookoutAt, postLookout, pressAt, sweepOdds, warnSeller, sharp, watchFor, watching } from '../sim/pressure';
+import { gradeOf, gradeWord } from '../sim/grade';
 import { calling } from '../sim/chain';
 import { clock, shiftText } from '../sim/schedule';
 import { money, type Person, type Sim } from '../sim/sim';
@@ -32,9 +33,9 @@ function riskRows(g: Game, corner: number): Row[] {
     const G = press.gang; rows.push({ h: `${sim.factionName(G)} pushed in`, tone: sideTone(G) }, { p: `They sell a few steps from ${p.first} and take ${Math.round((1 - RISK.left) * 100)}% of the trade. Post a guard here or at a place of yours on this corner, chase them off yourself, or make a deal with them.` });
     if (calling(sim, G)) rows.push(answer(g, G)); else rows.push({ tip: 'A deal to keep your distance, or not to attack each other, ends it. Deals are made at a sit-down, see Rivals.' });
   }
-  rows.push({ h: 'Lookout', tone: 'you', n: w ? sim.name(w) : near ? 'Covered from next door' : 'Nobody' }, { p: w || near ? `If police sweep the corner, ${(w ?? near)!.first} whistles and your seller is gone for ${RISK.hide} hours. Nothing is lost. Police also stop them less.` : `${day ? `About a ${day}% chance of a police sweep on a day like this. Without` : 'Police pay little attention here now. Later on, without'} a lookout they take up to ${RISK.grab} goods, and sometimes the seller.` });
+  rows.push({ h: 'Lookout', tone: 'you', n: w ? sim.name(w) : near ? 'Covered from next door' : 'Nobody' }, { p: w || near ? `${(w ?? near)!.first} is ${gradeWord(sharp(sim, corner)).toLowerCase()} and spots about ${Math.round(sharp(sim, corner) * 100)}% of police sweeps. When they do, your seller is gone for ${RISK.hide} hours and nothing is lost. Police also stop them less.` : `${day ? `About a ${day}% chance of a police sweep on a day like this. Without` : 'Police pay little attention here now. Later on, without'} a lookout they take up to ${RISK.grab} goods, the day's money and sometimes the seller. A better guard sees more of them coming.` });
   if (w) rows.push({ label: `Send ${w.first} back`, note: `To guard ${sim.lotName(w.post)}`, run: () => callOff(sim, corner) });
-  for (const o of guards.slice(0, 5)) { const at = watching(sim, o); rows.push({ label: `Post ${sim.name(o)} here`, note: at >= 0 ? `Watches ${name(sim, at)} now` : `Guards ${sim.lotName(o.post)} now`, run: () => postLookout(sim, corner, o) }); }
+  for (const o of guards.slice(0, 5)) { const at = watching(sim, o); rows.push({ label: `Post ${sim.name(o)} here`, note: `${gradeWord(gradeOf(sim, o))}, ${money(sim.wage(o))} a day · ${at >= 0 ? `watches ${name(sim, at)} now` : `guards ${sim.lotName(o.post)} now`}`, run: () => postLookout(sim, corner, o) }); }
   if (!w && !guards.length) rows.push({ tip: 'Make somebody on your crew a guard to post them here. One lookout also covers the corners next to theirs.' });
   rows.push({ h: 'The money', tone: k?.told ? 'bad' : 'cash', n: k?.told ? 'Looks light' : undefined });
   if (k?.caught) rows.push({ p: `${p.first} kept about ${money(k.kept)}.` }, { label: 'Give them a warning', main: true, note: 'Half of it back. They behave for a while', run: () => { const r = warnSeller(sim, corner); if (r.ok) paid(g, k.kept * RISK.back); return r; } }, { label: `Let ${p.first} go`, note: 'Off the corner and off the payroll', run: () => { closeCorner(sim, corner); sim.dismiss(p); return `${p.first} doesn't work for you any more.`; } });
