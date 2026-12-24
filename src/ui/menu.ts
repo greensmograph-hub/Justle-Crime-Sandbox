@@ -21,7 +21,7 @@ export function savePrefs(p: Prefs) { try { localStorage.setItem(PREFS, JSON.str
 export interface MenuHooks {
   saved: { day: number; cash: number; bank: number; corners: number; total: number } | null;
   resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ start(seed: string, options: Options & Start, forTour: boolean): void; tour(): void;
-  lines(): number; setLines(n: number): void; sound(): boolean; setSound(on: boolean): void;
+  lines(): number; setLines(n: number): void; sound(): boolean; setSound(on: boolean): void; speech(): boolean; setSpeech(on: boolean): void;
 }
 
 interface Choice<T> { value: T; name: string; note: string }
@@ -149,6 +149,7 @@ export class MainMenu {
     return this.sheet('Options', el('div', 'field'),
       this.field('lines', 'Picture', LINES.map(n => ({ value: n, name: `${n} lines`, note: n === 540 ? 'The usual picture' : n < 540 ? 'Chunkier and faster' : 'Sharper' })), this.hooks.lines(), v => this.hooks.setLines(v)),
       this.field('sound', 'Sound', [{ value: true, name: 'On', note: 'Effects and radio' }, { value: false, name: 'Off', note: 'Silent' }], this.hooks.sound(), v => this.hooks.setSound(v)),
+      this.field('speech', 'Spoken lines (experimental)', [{ value: false, name: 'Off', note: 'Recommended default' }, { value: true, name: 'On', note: 'Generated voices from scratch' }], this.hooks.speech(), v => this.hooks.setSpeech(v)),
       this.back());
   }
   private help() {

@@ -31,6 +31,7 @@ The right button aims (`g.aiming`, and `g.ads` from 0 to 1, which the lens, the 
 | `src/render/` | Texture painting, the PSX shader, city and character meshes |
 | `src/ui/` | Phone, dialogs, map |
 | `src/audio.ts` | All sound, synthesised. See Sound below |
+| `src/speech/` | Experimental from-scratch Klatt formant speech synthesizer (G2P, phonemes, prosody, moods, adult voices, inline worker & LRU cache). Off by default |
 
 ## Interface style
 
@@ -476,6 +477,7 @@ No sound files: everything is worked out from formulas while the game runs.
 | File | What it does |
 | --- | --- |
 | `src/audio.ts` | Makes the waveforms, plays them, and makes the rooms' echoes. Knows nothing about the city: it is handed a level, a high cut, a direction, a delay and an amount of echo |
+| `src/speech/` | Experimental generated speech (`Spoken lines (experimental)`, off by default): letter-to-sound rules + game dictionary (`g2p.ts`, `dict.ts`), Klatt-style cascade/parallel formant synthesizer (`phonemes.ts`, `klatt.ts`), prosody and moods (`prosody.ts`, `mood.ts`), deterministic adult-only voices (`voice.ts`), and inline Web Worker controller (`speech.worker.ts`, `engine.ts`) with LRU cache and max 2 concurrent speakers |
 | `src/game/acoustics.ts` | Works those numbers out: distance, air, walls, doors, corners, and the size and softness of the room you are in |
 | `src/game/ambience.ts` | What the city sounds like: which shops, lamps, trees, water, traffic, trains, bells and steps are near, and how busy the hour is |
 | `src/game/hums.ts` | The machines, yours and the buildings' |
@@ -485,6 +487,7 @@ No sound files: everything is worked out from formulas while the game runs.
 - Walls follow the mass law (thick and heavy blocks more, and high notes first), corners bend low notes better than high ones, and an open door counts as a hole. Outdoors no path loses more than 24 dB, because streets carry sound over and round the blocks.
 - Limits: the 14 loudest lasting sounds play, 5 paths are traced per update, 20 updates a second. Loops are made one at a time in idle time when first needed. Above 10 MB, those not heard for 30 seconds are dropped.
 - `test/sound.test.ts` holds the acoustics and the limits.
+- **Spoken lines (experimental):** Behind a setting in Options and Phone > Help > Settings (off by default; zero work and no worker when off). Speaks written street chatter and conversation lines through `src/audio.ts` (spatial pan, distance, wall muffling, room reverb), ducks nearby wordless `murmur` only while a person speaks, caps playback at 2 concurrent voices, and drives light envelope-based head movement. Adult voices only, zero external speech libraries or samples. Test tour: "Spoken lines (experimental)" (`L` opens the Speech Lab during the tour).
 
 ## Rival gangs, deals and corner crews
 Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screens in `src/ui/rivals.ts`, and every number in `RIVALS` in `src/sim/data.ts`. Checked by `test/rivals.test.ts`.

@@ -63,6 +63,12 @@ export interface AudioOut {
   muted: boolean;
   /** For performance checks: megabytes held in buffers, and how many loops and rooms are sounding. */
   readonly load: { mb: number; loops: number; rings: number };
+  /** Play a synthesized speech buffer in the world (or directly via `fx` when `heard` is omitted). At most 2 play at once. */
+  speak(id: string, wave: Float32Array<ArrayBuffer>, heard?: Heard, level?: number, onEnd?: () => void): boolean;
+  /** Update panning, attenuation, and wall muffling for an active speech voice. */
+  updateSpeech(id: string, heard: Heard): void;
+  /** Stop one active speech voice, or all if `id` is omitted. */
+  stopSpeech(id?: string): void;
 }
 
 // ---- Signal helpers. Half-rate mono keeps memory low and sounds right for the era. ----
@@ -866,6 +872,17 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   };
   const drop = (id: string, v: Voice) => { const now = ctx!.currentTime; for (const g of [v.dry, v.wet]) g.gain.setTargetAtTime(0, now, 0.12); letGo([v.src, v.far, v.dry, v.wet, v.pan], v.src, 0.8); placed.delete(id); };
 
+  // ---- Spoken lines (experimental, at most 2 concurrent) ----
+  interface SpeechVoice { src: AudioBufferSourceNode; far: BiquadFilterNode; dry: GainNode; wet: GainNode; pan: StereoPannerNode; level: number; nodes: AudioNode[] }
+  const speaking = new Map<string, SpeechVoice>();
+  const stopOneSpeech = (id: string) => {
+    const v = speaking.get(id); if (!v) return;
+    speaking.delete(id);
+    const now = ctx!.currentTime;
+    v.dry.gain.setTargetAtTime(0, now, 0.02); v.wet.gain.setTargetAtTime(0, now, 0.02);
+    letGo(v.nodes, v.src, 0.1);
+  };
+
   // ---- The place around the player ----
   interface Room { key: string; node: ConvolverNode; gain: GainNode }
   let room: Room | null = null, leaving = 0, here: Space = { kind: 'street', rt: 0.9, wet: 0, reach: 2, left: null, right: null };
@@ -932,6 +949,38 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       makeEffects();
     },
     menuTime() { return title && ctx!.state === 'running' ? ctx!.currentTime - title.at : null; },
+    speak(id, wave, heard, level = 0.72, onEnd) {
+      if (!ctx || ctx.state !== 'running' || level <= 0) return false;
+      if (speaking.has(id)) stopOneSpeech(id);
+      if (speaking.size >= 2) return false;
+      const b = ctx.createBuffer(1, wave.length, SR); b.copyToChannel(wave, 0);
+      const src = ctx.createBufferSource(); src.buffer = b;
+      const far = lowpass(heard ? Math.min(heard.hz, 9000) : 9000);
+      const dry = gain(heard ? level * heard.gain : level);
+      const wet = gain(heard ? level * heard.wet : 0, verb);
+      const pan = ctx.createStereoPanner(); pan.pan.value = heard?.pan ?? 0;
+      const dest = heard ? world : fx;
+      src.connect(far); far.connect(dry).connect(pan).connect(dest); far.connect(wet);
+      const nodes: AudioNode[] = [src, far, dry, wet, pan];
+      const v: SpeechVoice = { src, far, dry, wet, pan, level, nodes };
+      speaking.set(id, v);
+      src.onended = () => { if (speaking.get(id) === v) { speaking.delete(id); for (const n of nodes) n.disconnect(); onEnd?.(); } };
+      src.start(ctx.currentTime + (heard?.lag ?? 0));
+      return true;
+    },
+    updateSpeech(id, heard) {
+      if (!ctx || ctx.state !== 'running') return;
+      const v = speaking.get(id); if (!v) return;
+      aim(v.dry.gain, v.level * heard.gain, 0.06);
+      aim(v.wet.gain, v.level * heard.wet, 0.08);
+      aim(v.far.frequency, Math.min(heard.hz, 9000), 0.08);
+      aim(v.pan.pan, heard.pan, 0.05);
+    },
+    stopSpeech(id) {
+      if (!ctx) return;
+      if (id) stopOneSpeech(id);
+      else for (const k of [...speaking.keys()]) stopOneSpeech(k);
+    },
     play(name, volume = 1, surface = 'concrete', heard) {
       if (!ctx || ctx.state !== 'running' || voices >= MAX_VOICES || volume <= 0) return;
       const now = ctx.currentTime, r = name === 'step' ? null : FX[name], level = (r ? r.level : STEPS[surface].level) * volume, key = heard ? name + '@' : name;

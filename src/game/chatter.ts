@@ -52,7 +52,7 @@ export function say(g: Game, a: Actor, text: string, tone: Bubble['tone'] = 'tal
   if (!s.said.has(a) && s.said.size >= CHATTER.most) {
     const idle = tone === 'talk' ? undefined : [...s.said].find(([, b]) => b.tone === 'talk'); if (!idle) return false; s.said.delete(idle[0]);
   }
-  const all = 2 + text.length * 0.05; s.said.set(a, { text, t: all, all, tone }); s.quiet.set(a, s.clock + CHATTER.again); return true;
+  const all = 2 + text.length * 0.05; s.said.set(a, { text, t: all, all, tone }); s.quiet.set(a, s.clock + CHATTER.again); g.hooks.speak?.(a, text, tone); return true;
 }
 
 /** What has changed about somebody since the last look, as a line, or nothing. */

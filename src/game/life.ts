@@ -94,7 +94,7 @@ function open(g: Game, id: number, spot: Doings, room: number): Scene | null {
     // Never inside a wall or a building. Those at a table or behind a counter are where they should be.
     const c = { ...q }; if (g.city.lots.some(l => onLot(l, q.x, q.z)) || (!role.seat && i > 0 && g.walls.resolve(c, 0.28, groundHeight(g.city, q.x, q.z)) && Math.hypot(c.x - q.x, c.z - q.z) > 0.3)) { if (i) continue; return null; }
     const a = g.crowd.make('civ', q.x, q.z, null); a.look = r.int(1, 999999); a.kept = 'life'; a.title = role.title; a.wears = role.wears; if (role.dress) a.at = { ...a.at, dress: role.dress }; a.seat = role.seat ?? 0; a.working = role.work; a.pose = { clip: role.clip, aim: role.aim, phone: role.phone, raise: role.raise };
-    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]);
+    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; const says = SAYS[spot.kind]; if (says) a.use = () => { const line = says[Math.floor(Math.random() * says.length)]; g.hooks.toast(line); g.hooks.speak?.(a, line, 'talk', 2); };
     hands.push({ a, role, to: null, t: r.next() * 3, carry: false, corner });
   }
   return hands.length ? { spot, id, hands, t: 0, ball: spot.kind === 'hoop' ? { ...hands[0].a, by: 0, fly: 0, from: null } : null } : null;

@@ -23,7 +23,7 @@ const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r 
 /** One reusable screen for every conversation and phone page. It redraws after each action. */
 export class Panel {
   private make: (() => View) | null = null; private msg = ''; private wide = false; private split = '';
-  constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}) {}
+  constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}, /** Called when an action returns a message string (e.g. a spoken reply). */ private onMsg: (msg: string) => void = () => {}) {}
   private pc = false;
   /** Sections whose explanation is open. */ private told = new Set<string>();
   get isOpen() { return !!this.make; }
@@ -31,7 +31,7 @@ export class Panel {
   get view() { return this.make; }
   open(make: () => View, msg = '') { this.make = make; this.msg = msg; this.draw(true); }
   close() { if (!this.make) return; this.make = null; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
+  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.onMsg(r); } else if (r) { this.msg = r.text; this.onMsg(r.text); if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }

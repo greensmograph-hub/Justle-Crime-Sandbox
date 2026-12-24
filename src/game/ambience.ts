@@ -67,21 +67,23 @@ export class Ambience {
   /** The tones a lot's clubs in the cellar make, worked out once. */ private cellars = new Map<number, Point | null>();
   constructor(private g: Game, private play: Play) { this.ears = new Ears(g); this.out = { sources: [], air: {}, outside: this.ears.outside, space: this.ears.space, yaw: 0 }; }
 
-  /** Once a frame. `ear` is where the player listens from and fx, fz the way they look. */
-  update(dt: number, ear: Point, fx: number, fz: number, night: number): Part {
+  /** Once a frame. `ear` is where the player listens from and fx, fz the way they look. `speaking` lists active spoken-line positions so nearby wordless murmur ducks out. */
+  update(dt: number, ear: Point, fx: number, fz: number, night: number, speaking?: readonly Point[]): Part {
     const { ears, g } = this; this.clock += dt; ears.place(ear, fx, fz, dt); this.steps(); this.bells(dt); this.drops(dt);
     if ((this.fast -= dt) > 0) return this.out; this.fast = 0.05;
     if ((this.slow -= 0.05) <= 0) { this.slow = 0.25; this.still = []; this.city(night); this.rooms(); machineHums(g, ears, this.still); lifeSounds(g, ears, this.still); steamSounds(g.city, ears, this.still); }
     const list = [...this.still]; this.traffic(list); this.train(list); this.stats.points = list.length;
-    this.out = { sources: this.loudest(list), air: this.air(night), outside: ears.outside, space: ears.space, yaw: Math.atan2(-fx, -fz) }; return this.out;
+    this.out = { sources: this.loudest(list, speaking), air: this.air(night), outside: ears.outside, space: ears.space, yaw: Math.atan2(-fx, -fz) }; return this.out;
   }
   /** What a single sound at a point is like from here. */
   hear(at: At & { up?: number }, carry: { ref: number; reach: number }) { const e = this.ears; return e.hear({ x: at.x, y: at.y === undefined ? e.y : at.y + (at.up ?? 1.2), z: at.z }, carry.ref, carry.reach); }
 
   /** Picks the loudest, and works out again how the ones whose answer is oldest get here. */
-  private loudest(list: Emitter[]): Source[] {
+  private loudest(list: Emitter[], speaking?: readonly Point[]): Source[] {
     const { ears, paths, clock } = this, known: { e: Emitter; guess: number; age: number }[] = [];
     for (const e of list) {
+      // Replace wordless murmur only right where someone is actively speaking a generated line.
+      if (e.loop === 'murmur' && speaking?.length && speaking.some(p => Math.hypot(e.x - p.x, e.z - p.z) < 3.5 && Math.abs(e.y - p.y) < 3)) continue;
       const d = Math.hypot(e.x - ears.x, e.y - ears.y, e.z - ears.z); if (d > e.reach) continue;
       const p = paths.get(e.id), guess = (e.level * e.ref) / Math.max(e.ref, d) * (p ? 10 ** (-p.path.db / 20) : 1); if (e.level * e.ref / Math.max(e.ref, d) > FAINT) known.push({ e, guess, age: p ? clock - p.at : 99 });
     }

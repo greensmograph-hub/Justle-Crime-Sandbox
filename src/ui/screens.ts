@@ -82,21 +82,41 @@ function pocketRows(sim: Sim, b: Biz): Row[] {
 
 export class Screens {
   private tab = 'Map'; private shopFor = -1; private shelf = 'Machines'; private topic = 'Keys';
-  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void }) {}
+  /** Actor currently in a conversation panel, so quoted replies are spoken in their voice. */
+  talking: Actor | null = null;
+  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void; speech(): boolean; setSpeech(on: boolean): void; speechLab(): void }) {}
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
+  /** Speak the first quoted line inside a conversation view, if any. */
+  private speakView(a: Actor, v: View) {
+    for (const r of v.rows) {
+      if ('p' in r) {
+        const m = /"([^"]+)"/.exec(r.p);
+        if (m) { this.g.hooks.speak?.(a, m[1], 'talk', 2); return; }
+      }
+    }
+  }
+  /** Speak a quoted reply returned by a conversation action. */
+  onReply(text: string) {
+    const a = this.talking;
+    if (!a || !this.panel.isOpen) return;
+    const m = /"([^"]+)"/.exec(text);
+    if (m) this.g.hooks.speak?.(a, m[1], 'talk', 2);
+  }
 
   talk(a: Actor) {
     const { sim } = this.g;
-    for (const f of SCREENS) if (f.meet?.(this.g, a)) return this.panel.open(() => f.meet!(this.g, a)!);
-    if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
-    if (a.kind === 'cop') return this.panel.open(() => this.cop());
-    if (a.kind === 'goon') return this.panel.open(() => rivalView(this.g, a));
+    this.talking = a;
+    const open = (make: () => View) => { this.panel.open(make); this.speakView(a, make()); };
+    for (const f of SCREENS) if (f.meet?.(this.g, a)) return open(() => f.meet!(this.g, a)!);
+    if (a.role === 'agent') return open(() => agentView(this.g));
+    if (a.kind === 'cop') return open(() => this.cop());
+    if (a.kind === 'goon') return open(() => rivalView(this.g, a));
     // Your own bar staff, wherever the guests leave no way through to the bar.
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
-    const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
+    const p = a.person; if (!p) return open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
     meet(sim, p);
-    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
-    this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
+    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
+    open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = SCREENS.flatMap(f => f.about?.(this.g, p) ?? []);
@@ -359,7 +379,7 @@ export class Screens {
       Risks: () => [{ h: 'What can go wrong', tone: 'bad' }, { pairs: HAZARDS.map(h => [h.risk, `${h.guard.map(spoken).join(' or ')} · ${h.machines.map(k => FURN[k].name.toLowerCase()).join(', ')}`] as [string, string]) },
         { tip: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
         { tip: 'Every place supplies only so much power. The Order page shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
-      Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
+      Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Spoken lines (experimental)', note: 'Generated voices from scratch, off by default', on: this.actions.speech(), run: () => this.actions.setSpeech(!this.actions.speech()) }, { label: 'Open speech lab', note: 'Test voices, moods, and your own lines', run: () => this.actions.speechLab() }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
         { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
       Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };

@@ -78,14 +78,17 @@ import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
 import { openVan } from './ui/routes';
 import { Screens } from './ui/screens';
+import { openSpeechLab } from './ui/speechLab';
 import { rich } from './ui/tone';
+import { SPEECH_CARRY, SpeechEngine } from './speech/engine';
+import { say as chatterSay } from './game/chatter';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
 let touring = false, inRun = false;
 const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
-/** Choices about the picture, kept apart from the saved game. */
-const options = { shadows: true, chatter: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
+/** Choices about the picture and experimental features, kept apart from the saved game. */
+const options = { shadows: true, chatter: true, speech: false }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
 const held = new Set<string>(), carModels = await loadCars();
@@ -96,13 +99,13 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
-  readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
+  readonly game: Game; readonly ambience: Ambience; readonly speech: SpeechEngine; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
   private crates = new CrateView(material); private dollies = new DollyView(material); private corners = new CornerView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
-    this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
+    this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'), msg => this.screens.onReply(msg));
     nameGangs(sim.city.gangs);
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
@@ -115,15 +118,18 @@ class Session {
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
       }, save: () => this.save(),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
+      speak: (a, text, tone, priority) => this.speech.speak(a, text, tone, priority),
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
+    this.speech = new SpeechEngine(audio, p => this.ambience.hear(p, SPEECH_CARRY), () => this.game);
+    this.speech.enabled = !!options.speech;
     const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); } });
+    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, speech: () => options.speech, setSpeech: on => { options.speech = this.speech.enabled = on; keep(); }, speechLab: () => openSpeechLab(this.panel, audio, () => this.playBanter()) });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; keepPrefs(); };
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
@@ -134,7 +140,14 @@ class Session {
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
-  dispose() { this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  dispose() { this.speech.dispose(); this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  playBanter() {
+    options.speech = this.speech.enabled = true; keep(); audio.unlock();
+    const near = this.game.crowd.list.filter(a => a.mode !== 'down' && Math.hypot(a.x - this.game.player.x, a.z - this.game.player.z) < 12).slice(0, 2);
+    if (!near.length) { toast('No one nearby to speak.', 'info'); return; }
+    chatterSay(this.game, near[0], 'You hear about the raid?');
+    if (near[1]) setTimeout(() => chatterSay(this.game, near[1], 'I heard nothing. So did you.'), 2400);
+  }
 
   /** Puts up whatever the city has finished building since the last look, and takes the player out from inside it. */
   private grow() {
@@ -148,6 +161,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if ((this.growAt -= dt) <= 0) { this.growAt = 0.5; this.grow(); } if (held.has('Mouse0')) this.game.hold();
+    this.speech.update(dt);
     audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
@@ -155,7 +169,7 @@ class Session {
   /** From the player's own ears, the car they drive or the drone they fly, facing the way the picture does. */
   private listen(dt: number) {
     const g = this.game, p = g.player, c = g.driving, d = g.drone, look = camera.getWorldDirection(this.look), flat = Math.hypot(look.x, look.z) > 0.01;
-    const s = this.ambience.update(dt, d.on ? d : c ? { x: c.x, y: 1.2, z: c.z } : { x: p.x, y: p.y + g.body.eye, z: p.z }, flat ? look.x : -Math.sin(p.yaw), flat ? look.z : -Math.cos(p.yaw), uniforms.uNight.value);
+    const s = this.ambience.update(dt, d.on ? d : c ? { x: c.x, y: 1.2, z: c.z } : { x: p.x, y: p.y + g.body.eye, z: p.z }, flat ? look.x : -Math.sin(p.yaw), flat ? look.z : -Math.cos(p.yaw), uniforms.uNight.value, this.speech.speakingPoints());
     // A windscreen and a roof keep half of it out.
     return c && !d.on ? { ...s, outside: { ...s.outside, gain: s.outside.gain * 0.5, hz: Math.min(1400, s.outside.hz) }, sources: s.sources.map(q => ({ ...q, heard: { ...q.heard, gain: q.heard.gain * 0.6, wet: q.heard.wet * 0.5, hz: Math.min(2600, q.heard.hz) } })) } : s;
   }
@@ -293,6 +307,7 @@ addEventListener('keydown', e => {
     case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': { const r = eatAny(g.sim); if (r.ok) g.sfx('chew'); g.say(r); break; }
     case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
     case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
+    case 'KeyL': if (touring) session.show(() => openSpeechLab(session.panel, audio, () => session.playBanter())); break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
     default: for (const f of PLAYS) if (f.key?.(g, e.code)) break;
   }
@@ -304,7 +319,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) { session.game.crowd.greet(dt); session.speech.update(dt); } else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
@@ -348,6 +363,7 @@ const menu = new MainMenu($('menuBody'), {
   start: (seed, chosen, forTour) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; if (forTour) touring = true; begin(sim); tour.drawCard(); },
   lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
+  speech: () => options.speech, setSpeech: on => { options.speech = session.speech.enabled = on; keep(); },
 });
 const part = sessionStorage.getItem('justle-tour-menu'); if (part) { sessionStorage.removeItem('justle-tour-menu'); menu.show(part as 'options' | 'setup', true); }
 resize();

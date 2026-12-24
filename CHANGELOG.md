@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Experimental generated speech (`Spoken lines (experimental)`, off by default in Options and Phone > Help > Settings). Written entirely from scratch with no external TTS models, libraries, browser speech, or recorded samples: English letter-to-sound rules plus a game dictionary, a Klatt-style formant synthesizer (glottal pulse with breath/jitter, moving vowel formants, frication noise, stop closures and bursts with coarticulation gliding), stress/intonation/punctuation pauses, moods (calm, angry, scared, drunk, tired), and deterministic adult-only voices derived from each person.
+- Plays street chatter, street-life lines, and quoted conversation replies through `src/audio.ts` (distance fade, stereo pan, wall muffling, reverb, volume/mute), ducks wordless `murmur` only for the person speaking, caps playback at 2 simultaneous speakers, caches repeated lines in an LRU cache, synthesizes off the main thread in an inline Web Worker, and drives light head movement from the speech envelope.
+- Test tour: "Spoken lines (experimental)" with an interactive Speech Lab (press `L` during the tour, or open it from Phone > Help > Settings) to type a line, pick a voice and mood, hear it, and trigger street banter.
+
 - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
 - Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
 - Fixed: the back door of the police station now shows in the wall where it opens.
