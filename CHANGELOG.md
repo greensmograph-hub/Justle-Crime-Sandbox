@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- You can knock on the door of any home. Whoever is in comes to the door and talks, so you can reach people, hire them included, without breaking in. "Can I come in?" gets you asked inside once they know you a little. Walk in without being asked and they call the police.
+- Everybody on the street now has one home of their own, and is there when they are not out. A contact who names somebody gives you the address and the door, and that person waits in for a day and a half.
+- A door nobody answers tells you when they are usually back. Late at night, or with the police after you, people keep the door shut. The lock, renting and buying are on X.
+- Test tour: "Knocking on a door".
 - Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
 - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
 - Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.

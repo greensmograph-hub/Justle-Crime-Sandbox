@@ -1,3 +1,5 @@
+import { houseOf, frontDoors } from '../world/city';
+import { expectAt, homeLotOf, livesAt } from '../sim/visits';
 import { rundown } from '../world/rundown';
 import { finish } from '../sim/growth';
 import { sites } from '../world/growth';
@@ -379,6 +381,20 @@ function inShop(g: Game, kind: FurnKind, which: (f: Furn) => boolean = () => tru
   stand(g, front(l, -1.5)); if (!standBy(g, { ...q, y: q.y + 0.02 + FURN[kind].h * 0.6 }, t => t.label.includes(FURN[kind].name) || t.label.includes(FURN[kind].name.toLowerCase()), q.y)) face(g, q);
 }
 
+/** On the step of a duplex, where somebody looking for work is expecting the player. */
+function knockOn(): Jump {
+  let who = -1;
+  return { options: { size: 9 }, sim: s => {
+    s.state.hour = 13; cash(s, 500);
+    const duplex = s.city.lots.find(l => houseOf(l) === 'duplex' && s.state.people.some(p => p.job === 'street' && !p.crew && p.lot === l.id)) ?? s.city.lots.find(l => houseOf(l) === 'duplex'), street = s.state.people.filter(p => p.job === 'street' && !p.crew);
+    const p = street.find(q => q.lot === duplex?.id) ?? street[0]; if (duplex) p.lot = duplex.id;
+    p.met = true; p.rel = s.trustFor('hire', p); who = p.id; expectAt(s, p);
+  }, place: g => {
+    const p = g.sim.state.people[who], l = g.city.lots[homeLotOf(g.sim, p)], place = livesAt(g.sim, p)!, door = frontDoors(l).find(q => q.place === place), [x, z] = lotFrame(l).at(door?.u ?? entryU(l), -1);
+    stand(g, { x, y: CURB, z }); const d = door && g.doors.all.get(door.key); if (d) face(g, d); mark(g, l, `${p.first}'s home`);
+  } };
+}
+
 // ---------- scenes for what came over from GitHub ----------
 const hands = (sim: Sim, n: number) => sim.state.people.filter(p => p.job === 'street' && !p.crew).slice(0, n);
 /** A runner of the player's selling on a corner of theirs, with enough on the racks. */
@@ -570,6 +586,7 @@ export const CHECKS: Check[] = [
     { id: 'fob-cars', title: 'Cars with key fobs', todo: 'A muscle car is at the kerb. Press E at it and work the fob scanner: turn the dial to the peak, then hold Space. A phone shop or chop shop sells the scanner if you start without one.', expect: 'No slim jim and no wires. The scanner copies the code in two or three parts, the car starts, and three mistakes set off the alarm. Ordinary cars still take the slim jim and wires.', go: { place: g => { g.sim.state.x.fobs.scanner = true; const l = home(g.sim); park(g, l, 'coupe'); stand(g, front(l, SIDEWALK - 1)); face(g, front(l, SIDEWALK + 1.3)); } } },
     { id: 'fob-locks', title: 'Fob locks on your places', todo: 'Your safehouse has a key fob lock standing in it. Look at it, then find it under Protect on the Order page of the phone.', expect: 'The lock costs $650 and can be boxed and moved like other equipment. Where one stands, break-ins are much rarer and raids take longer to get in.', go: { sim: s => { cash(s, 2000); furnish(s, s.home().lot, 'fobdoor'); }, place: g => inShop(g, 'fobdoor') } },
     { id: 'city-suburbs', title: 'The suburbs', todo: 'Walk down the street and find a house with one front door and one with two. Go in, walk through to the kitchen and out of the back door, then look upstairs.', expect: 'A single family house has one front door into the living room, a kitchen with a door to a fenced yard, and bedrooms upstairs. A duplex has a front door at each end and is split down the middle. Front and back doors are locked like any home, unless the place is yours.', go: finest({ size: 9 }, (_, l) => (l.yard && !l.biz ? 1 : 0), 'A house in the suburbs') },
+    { id: 'knock', title: 'Knocking on a door', todo: 'A contact has sent you to somebody looking for work who lives in one half of a duplex. Press E to knock, hire them on the doorstep or ask to come in first. Then leave, and knock again at another home.', expect: 'The prompt names who lives there. They open the door and talk, "Can I come in?" gets you asked in, and nobody calls the police. "Come work for me" is on the card. Walk away and the door shuts and locks. At other homes somebody may answer, or you are told when they are usually back.', go: knockOn() },
     { id: 'city-lofts', title: 'Loft penthouses', todo: 'Take the lift one floor below the top and go into the penthouse. Then find another with a different layout.', expect: 'The ceiling is two floors high, with windows high up. A loft penthouse has brick and timber and hanging lamps. An open-plan one has a kitchen island and pale stone in one big room. A loft one has 2 or 3 bedrooms off the great room, and an open-plan one 3 or 4 in the widest buildings. Both cost more to buy and rent than the old kind.', go: finest({ size: 9 }, (g, l) => ([...planOf(g.city, l.id).units.values()].some(u => u.grade === 'loft') ? l.floors : 0), 'A loft penthouse') },
     { id: 'city-oldtown', title: 'Districts that look different', todo: 'Start in the old town, then walk or drive through three other districts. The map names them.', expect: 'Each kind of district has a look of its own: shutters and stepped gables here, bay windows in the row houses, balconies on the projects, saw-tooth roofs and stacks by the factories. Abandoned cars on empty lots are rusted shells.', go: finest({}, (g, l) => (g.city.districts[g.city.blocks[l.block].district].kind === 'oldtown' && l.biz ? l.floors : 0), 'The old town') },
     { id: 'city-gas', title: 'A gas station', todo: 'Walk under the canopy, look at the pumps and price sign, and go into the shop. Then drive a car through.', expect: 'The pumps, canopy and sign carry one brand, and the shop is open to walk into and sells goods like other shops.', go: sight('canopy', {}, 12) },

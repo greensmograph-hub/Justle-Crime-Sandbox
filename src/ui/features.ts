@@ -1,3 +1,4 @@
+import { visitsScreen } from './visits';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import type { Biz, Person } from '../sim/sim';
@@ -76,5 +77,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, dollyScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, dollyScreen, visitsScreen,
 ];
