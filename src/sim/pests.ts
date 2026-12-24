@@ -39,7 +39,7 @@ const luck = (sim: Sim, place: number, what: string) => new Rng(hashSeed(`${sim.
 /** What is crawling about in a place, or null when it is clean. Banks, public buildings and the landmarks never have any. */
 export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number } | null {
   const l = sim.city.lots[lotOf(place)];
-  if (place < 0 || !l || l.civic || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
+  if (place < 0 || !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
   if (sim.state.day < (pestsOf(sim).clear[place] ?? 0) || luck(sim, place, 'has') >= chance(sim, place)) return null;
   const rats = wealth(sim, place) <= PESTS.rats ? Math.floor(luck(sim, place, 'rats') * 3.5) : 0;
   return { rats, bugs: 3 + Math.floor(luck(sim, place, 'bugs') * 6) };

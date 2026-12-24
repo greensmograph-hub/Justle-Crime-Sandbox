@@ -12,7 +12,7 @@ describe('City Hall', () => {
     const s = new Sim(23), hall = cityHall(s)!; expect(hall.mark).toBe('cityhall'); expect(hallName(s)).toBe('City Hall');
     expect(s.city.lots.filter(l => l !== hall && l.x0 < hall.x1 && l.x1 > hall.x0 && l.z0 < hall.z1 && l.z1 > hall.z0)).toEqual([]);
     expect([...s.city.props, ...s.city.parked].filter(p => onLot(hall, p.x, p.z))).toEqual([]);
-    expect(hall.id).toBe(s.city.lots.length - 1);
+    expect(hall.id).toBe(s.city.lots.filter(l => l.mark !== 'precinct').length - 1);
     expect(planOf(s.city, hall.id).levels[0].rooms.map(r => r.kind)).toEqual(['rotunda', 'office', 'chamber', 'executive']);
   });
   it('is built in nearly every full size city', () => {

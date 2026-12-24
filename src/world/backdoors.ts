@@ -24,7 +24,7 @@ export const meets = (a: Strip, b: Strip) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 
 export function backDoors(c: Ground): Map<number, number> {
   const out = new Map<number, number>();
   for (const l of c.lots) {
-    if (l.grown || l.mark || l.slant || l.civic || houseOf(l) || own(l, 77) > 0.88) continue;
+    if (l.grown || l.mark || l.slant || l.civic || l.former || houseOf(l) || own(l, 77) > 0.88) continue;
     const { w } = lotFrame(l), a = staffRoom(l) + BACK_W / 2 + 0.2, b = w - WALL - BACK_W / 2 - 0.2, mid = (a + b) / 2; if (b < a || skeleton(l).back - skeleton(l).s0 < 2) continue;
     const near = c.props.filter(p => !FLAT.has(p.kind) && p.x > l.x0 - 6 && p.x < l.x1 + 6 && p.z > l.z0 - 6 && p.z < l.z1 + 6);
     for (const u of [mid, (mid + a) / 2, (mid + b) / 2, a, b]) {
@@ -43,8 +43,11 @@ export function backDoor(city: City, lot: number): number | undefined { let m = 
  * Every back door of a building, with the home it opens into, or -1 for shared space. A house always has one out of its
  * kitchen, one for each half of a duplex, and it locks like the front.
  */
+/** How far along the back of Central Booking its door to the cars is. */
+export const stationBackDoor = (w: number) => w - 3;
 export function backDoorsOf(city: City, lot: number): { u: number; place: number; key: number }[] {
   const l = city.lots[lot], house = houseOf(l);
+  if (l.mark === 'precinct') return [{ u: stationBackDoor(lotFrame(l).w), place: -1, key: BACK_KEY(lot) }];
   if (!house) { const u = backDoor(city, lot); return u === undefined ? [] : [{ u, place: -1, key: BACK_KEY(lot) }]; }
   const { w } = lotFrame(l), from = staffRoom(l);
   if (house === 'single') return [{ u: (from + w - WALL - (l.floors > 1 ? 0 : 2.5)) / 2, place: l.id, key: BACK_KEY(lot) }];
