@@ -502,23 +502,33 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 
 ## Corners
 
-Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/ui/corners.ts` the phone, and `src/game/corners.ts` the seller and customers. `test/cornerselling.test.ts` checks them (`corners.test.ts` is about buildings on slanted corners).
+Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/sim/pressure.ts` what can go wrong and what helps (numbers in `RISK`), `src/ui/corners.ts` the phone, `src/game/corners.ts` the people, and `src/render/corners.ts` the walls. `test/cornerselling.test.ts` and `test/cornerrisks.test.ts` check them (`corners.test.ts` is about buildings on slanted corners).
 
-- One runner to a corner, selling one product from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
+- One runner to a corner, selling one product, or two (`second`), from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
 - Prices come from `ITEMS` and the market. `SELL` only says what a corner's crowd pays against that, when they are out and which districts suit them. Brick is sold as chips (`chip`). Vapes also follow `trend`, which is worked out from the day and the seed.
 - A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
-- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops and arrests.
-- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Over 30 days in 4 cities:
+- **Two products** draw `CORNERS.both` of their usual crowd each and share the same daily limit, so they pay about what one does, but each price falls more slowly and the corner turns both ways. `CLASH` and `CORNERS.wary` are for Brick, whose crowd keeps the others away.
+- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops, sweeps and arrests. It doesn't know about skimming.
+- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Risks only ever take from that. Over 30 days in 4 cities, with nobody on the lookout, no deals with gangs, and the count checked whenever the money looks light:
 
 | A day | Weed | Vapes | Brick chips |
 | --- | --- | --- | --- |
 | 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
 | 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
-| 1 corner | $207, $119 | $337, $196 | $566, $196 |
-| 8 corners across town | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+| 1 corner | $188, $101 | $315, $172 | $557, $182 |
+| 8 corners across town | $1,564, $840 | $1,720, $776 | $3,918, $959 |
+| The same without any of the risks | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+
+Eight corners with two products each net $931 (weed and vapes), $1,014 (weed and Brick) and $1,034 (vapes and Brick). If the count is never checked, eight corners lose another $30 to $130 a day.
 
 - `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
-- `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
+- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work their corner and the ones next to it lose nothing to a sweep but two hours, and are stopped less (`RISK.eyes`). One on every corner costs more in wages than it saves: they pay where corners lie side by side, or heat is high.
+- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A lookout, guards at the player's places on that corner, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Skimming** (`skimOdds`) comes from low trust, character and a raise nobody answered. The seller keeps 15%, a message says the money looks light after two days, and `checkCount` finds out. Checking somebody honest costs a little trust.
+- **Gangs' own corners:** `wareOf` gives each gang one product from the seed, `gangOn` says which corners it sells on, and those turn like the player's, up to `RISK.theirs`. Known gangs show it on the Rivals page.
+- **What you see:** `CornerView` pastes bills and boards windows in one draw call, rebuilt only when a corner turns or the player has walked on. `wallsAt` finds the clear wall. Crowds grow with the mood, up to 7 round a seller.
+- **Feel:** `quickHand` in `src/game/juice.ts` is a deal between two other people, seen up close. The `whistle` sound comes from the lookout.
+- `standsOf` finds clear bits of pavement for the seller, a lookout and a rival; `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
