@@ -16,7 +16,7 @@ export interface Body {
 export type Load = Item | 'carton';
 /** A crate in somebody's arms, where their hands are this frame. */
 export interface Carried { item: Load; furn: null; x: number; y: number; z: number; yaw: number; size: number }
-const HANDS = [bone('handL'), bone('handR')];
+const HANDS = [bone('handL'), bone('handR')], HIPS_BONE = bone('hips');
 /** A crate in the arms is a little smaller than one set down. */
 const HELD = 0.8;
 /** From the wrists up to the top of an upturned palm. */
@@ -29,8 +29,8 @@ export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18
 const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   index: number; d2: number;
-  body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; pose: Pose; seed: number;
-  x: number; z: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number;
+  body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; legs: number; pose: Pose; seed: number;
+  x: number; z: number; yaw: number; yawRate: number; speed: number; fresh: boolean; swing: number; act: number; hp: number; stand: Clip; stride: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number; footLock: Float32Array;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -57,18 +57,18 @@ export class PeopleView {
   private claim(b: Body): Slot | null {
     let s = this.at.get(b); if (s) return s;
     s = this.slots.find(q => q.used < this.frame - 1);
-    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
+    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), legs: 1, footLock: new Float32Array(12), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
-    this.at.set(b, s); const h = hash(b.look);
-    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, speed: 0, fresh: true, load: undefined, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
-    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0 };
+    this.at.set(b, s); const h = hash(b.look); s.footLock.fill(0);
+    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, yaw: b.yaw, yawRate: 0, speed: 0, legs: 1, fresh: true, load: undefined, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0, footLock: s.footLock };
     return s;
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
     const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first, at: { ...b.at, room: b.here?.room } }, k = s.who = wear(lookFor(who), b.wears), slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
     if (b.holds) k.prop = b.holds; if (b.seat && (k.bag === 'backpack' || k.bag === 'sling' || k.bag === 'tote')) k.bag = 'none'; // put down beside them
-    const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.ready = true;
+    const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.legs = r.points[HIPS_BONE * 3 + 1] / 0.884; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.28, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security', walks: Clip[] = tough ? ['swagger', 'walk'] : old ? ['stroll'] : ['walk', 'stroll', 'walk', 'swagger'], idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
     s.stride = walks[Math.floor(h * 97) % walks.length]; s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length]; s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
@@ -78,7 +78,9 @@ export class PeopleView {
   }
   /** Chooses what a person's body is doing from how they are moving and what they are up to. */
   private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {
-    const p = s.pose, dx = b.x - s.x, dz = b.z - s.z, gone = Math.hypot(dx, dz), step = dt > 0 && gone < 2 ? gone / dt : 0; s.x = b.x; s.z = b.z;
+    const p = s.pose, dx = b.x - s.x, dz = b.z - s.z, gone = Math.hypot(dx, dz), moved = gone >= 0.0005 && gone < 2 ? gone : 0, step = dt > 0 && gone < 2 ? moved / dt : 0; s.x = b.x; s.z = b.z;
+    s.yawRate = dt > 0 && !s.fresh ? wrap(b.yaw - s.yaw) / dt : 0; s.yaw = b.yaw;
+    if (s.fresh || gone >= 2) s.footLock.fill(0);
     s.speed = s.fresh ? step : damp(s.speed, step, 1 - Math.exp(-dt * 10)); if (gone < 2) s.idle += dt;
     const fighting = b.mode === 'fight' && !b.armed && b.kind !== 'cop'; let clip: Clip;
     if (b.down > 0) clip = 'fall'; else if (b.swing > 1 && s.swing <= b.swing - 0.2 && !b.armed) { clip = 'punch'; s.act = length('punch') / 1.7; }
@@ -88,13 +90,16 @@ export class PeopleView {
     if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
     s.swing = b.swing; s.act = Math.max(0, s.act - dt);
     if (clip !== p.b.clip || s.fresh) {
-      // Strides keep in step with each other; everything else starts from its own beginning.
-      const from = p.mix > 0.5 ? p.b : p.a, gait = (c: Clip) => travel(c) > 0, t = gait(clip) && gait(from.clip) ? (from.t / length(from.clip)) * length(clip) : clip === 'fall' || clip === 'punch' ? 0 : s.idle * 0.9 + s.seed * 7;
-      p.a = { ...from }; p.b = { clip, t: s.fresh ? s.idle : t, once: clip === 'fall' || clip === 'punch' }; p.mix = s.fresh ? 1 : 0; if (s.fresh && b.down >= 1) p.b.t = 9;
+      // Strides keep in step with each other; everything else starts from its own beginning. Mutate in place to avoid allocations.
+      const from = p.mix > 0.5 ? p.b : p.a, fromClip = from.clip, fromT = from.t, fromOnce = from.once, gait = (c: Clip) => travel(c) > 0, t = gait(clip) && gait(fromClip) ? (fromT / length(fromClip)) * length(clip) : clip === 'fall' || clip === 'punch' ? 0 : s.idle * 0.9 + s.seed * 7;
+      p.a.clip = fromClip; p.a.t = fromT; p.a.once = fromOnce;
+      p.b.clip = clip; p.b.t = s.fresh ? (b.down >= 1 ? 9 : s.idle) : t; p.b.once = clip === 'fall' || clip === 'punch';
+      p.mix = s.fresh ? 1 : 0;
     }
     p.mix = Math.min(1, p.mix + dt / (clip === 'punch' ? 0.07 : clip === 'fall' ? 0.12 : 0.24));
-    for (const d of [p.a, p.b]) { const l = travel(d.clip); d.t += l ? ((gone < 2 ? gone : 0) / (l * s.tall)) * length(d.clip) : dt * (d.clip === 'punch' ? 1.7 : d.clip === 'fall' ? 1.25 : d.clip === 'dance' ? 1.15 : 1); }
-    if (p.mix >= 1) p.a = { ...p.b };
+    const scaleLen = s.tall * s.legs;
+    for (let di = 0; di < 2; di++) { const dr = di ? p.b : p.a, l = travel(dr.clip); dr.t += l ? (moved / (l * scaleLen)) * length(dr.clip) : dt * (dr.clip === 'punch' ? 1.7 : dr.clip === 'fall' ? 1.25 : dr.clip === 'dance' ? 1.15 : 1); }
+    if (p.mix >= 1) { p.a.clip = p.b.clip; p.a.t = p.b.t; p.a.once = p.b.once; }
     const k = 1 - Math.exp(-dt * 9), alive = b.down ? 0 : 1, toX = eye.x - b.x, toZ = eye.z - b.z, far = Math.hypot(toX, toZ), up = eye.y - b.y - 1.58 * s.tall, off = wrap(Math.atan2(-toX, -toZ) - b.yaw), watch = b.mode === 'fight' || b.mode === 'held' || !!b.greet || b.kind === 'cop' || b.kind === 'goon' || b.kind === 'clerk', near = alive && Math.abs(up) < 1.5 && far < (b.mode === 'fight' ? 20 : b.greet ? 6 : watch ? 4.5 : 2.6) && Math.abs(off) < (watch ? 1.7 : 1.1) && b.role !== 'dancer';
     s.glance -= dt; if (near && !watch && s.glance < -GLANCE_REST && hash(b.look + 0.9) < CURIOUS) s.glance = GLANCE;
     const notice = !rides && near && (watch || s.glance > 0);
@@ -128,7 +133,7 @@ export class PeopleView {
     const count = [0, 0, 0]; this.triangles = 0; let shades = 0; this.carried.length = 0;
     for (const s of near) {
       const b = s.body!, slot = s.index, at = slot * ROW * 4, r = Math.sqrt(s.d2), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
-      solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at); if (b.astride) tip(d, at, b, Math.sin(b.yaw), Math.cos(b.yaw), b.astride, 0); if (b.tumble) tip(d, at, b, Math.cos(b.yaw), -Math.sin(b.yaw), -b.tumble, 0.9);
+      solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at, l === 2); if (b.astride) tip(d, at, b, Math.sin(b.yaw), Math.cos(b.yaw), b.astride, 0); if (b.tumble) tip(d, at, b, Math.cos(b.yaw), -Math.sin(b.yaw), -b.tumble, 0.9);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       if (s.load && s.pose.carry > 0.5) this.carried.push(this.inArms(s, b, d, at));
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
