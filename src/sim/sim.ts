@@ -50,6 +50,8 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
 import { customName } from './names';
 import { leave } from './porch';
 import { watching } from './pressure';
+import { called, helper, standsBy } from './rise';
+import { helpedRival } from './turning';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
@@ -902,7 +904,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; noteSold(this, OWN, k, n, total); this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
-    dealt(this, k, n);
+    dealt(this, k, n); helpedRival(this, g);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -1124,12 +1126,12 @@ export class Sim {
   /** Settle a raid. If you weren't there, your guards decide it. */
   resolveRaid(defended: boolean) {
     const r = this.state.raid; if (!r) return;
-    const b = this.bizAt(r.biz)!, guards = this.guards(b);
+    const b = this.bizAt(r.biz)!, guards = this.guards(b), h = helper(this), friend = h && called(this, h.c);
     this.state.raid = null;
-    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
+    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands + standsBy(this))) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
-      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
+      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : guards.length ? ' by your guards' : friend ? ` by ${friend}` : ''}`, 'good'); if (!defended && guards.length && friend) this.say(`${friend[0].toUpperCase()}${friend.slice(1)} turned up to help them`, 'good');
       if (defended) for (const p of guards) learn(this, p, CREW.learn.raid, 'fights'); else fought(this, guards, true, this.lotName(b.lot));
       return;
     }
