@@ -11,11 +11,12 @@ import type { Car } from './traffic';
 import { dexterity } from '../sim/needs';
 import { fobCar, hasScanner } from '../sim/fobs';
 import { scanFob } from './scan';
+import { robbed, stepOut } from './taxi';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
 export function enterCar(g: Game, c: Car) {
   if (c.mode === 'traffic') {
-    const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
+    robbed(g, c); const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
     c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); if (g.commit(7) || law) c.seen = true;
   }
   sitIn(g, c);
@@ -62,7 +63,7 @@ function alarm(g: Game, c: Car) { c.alarm = 12; g.sfx('horn'); g.hooks.toast('Yo
 /** Too fast to step out. */
 const JUMP = 5;
 export function leaveCar(g: Game, asked = false) {
-  const c = g.driving; if (!c) return;
+  if (g.riding) stepOut(g); const c = g.driving; if (!c) return;
   if (asked && Math.hypot(c.vx, c.vz) > JUMP) { g.hooks.toast('Slow down first', 'bad'); return; }
   const w = SPECS[c.kind].wide / 2 + 0.8;
   // The driver's side, or the other one when that is against a wall.
@@ -84,7 +85,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
   /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
   const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || c.cab?.held || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     if (spec.bike && both) continue; // no trunk, and both hands are needed to ride
