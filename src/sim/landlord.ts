@@ -14,7 +14,7 @@ import { hangoutAt } from './hangouts';
 import { LEASE } from './lease';
 import { pestsAt, sendPestControl } from './pests';
 import { jobAt, planRepair } from './reno';
-import { lairAt } from './rivals';
+import { isHideout, lairAt } from './rivals';
 import { onClock } from './schedule';
 import type { Person, Result, Sim } from './sim';
 
@@ -85,9 +85,32 @@ export function buyBuilding(sim: Sim, lot: number): Result {
   const cost = priceOf(sim, lot); if (sim.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
   sim.state.bank -= cost; L.building = lot; L.flats = Object.fromEntries(units.map(p => [p, { fixed: false }]));
   sim.bump('buildings'); sim.bump('paidProperty', cost);
+  claim(sim);
   return ok(`Yours: ${units.length} flats at ${buildingName(sim, lot)}. Every one needs work before anybody will live in it.`);
 }
 export function setInsured(sim: Sim, on: boolean): Result { landOf(sim).insured = on; return ok(on ? 'Insured.' : 'Insurance dropped.'); }
+
+// ---------- the rest of the building ----------
+/** Stores and workshop space in the player's building come with it: no rent, no price and no upkeep. */
+const storesIn = (sim: Sim, lot: number) => [...planOf(sim.city, lot).units.values()].filter(u => (u.kind === 'lockup' || u.kind === 'warehouse') && !vacant(sim.city.lots[lot], u.place));
+export const inBuilding = (sim: Sim, place: number) => { const L = sim.state.x?.landlord; return !!L && L.building >= 0 && lotOf(place) === L.building; };
+export const included = (sim: Sim, place: number) => inBuilding(sim, place) && sim.bizAt(place)?.faction === 0 && storesIn(sim, lotOf(place)).some(u => u.place === place);
+/**
+ * Hands over every store that nobody else has, and ends what the player was paying for one before the building was theirs.
+ * One a gang or somebody else holds follows when they are gone. Does nothing the second time.
+ */
+function claim(sim: Sim) {
+  const L = landOf(sim); if (L.building < 0) return;
+  let got = 0, back = 0;
+  for (const { place } of storesIn(sim, L.building)) {
+    if (!sim.bizAt(place)) { if (place !== fieldOffice(sim) && !isHideout(sim, place) && sim.buyFlat(place, true).ok) got++; continue; }
+    const a = sim.state.x.lease.places[place]; if (!a || sim.bizAt(place)!.faction !== 0) continue;
+    if (a.rent !== undefined) back += Math.max(0, a.deposit! - a.owed);
+    delete sim.state.x.lease.places[place];
+  }
+  sim.state.bank += back;
+  if (got || back) sim.say(`The stores at ${buildingName(sim, L.building)} come with the building${back ? `. ${money(back)} of deposit is back in your bank` : ''}`, 'good');
+}
 
 // ---------- repairs ----------
 export const needsRepair = (sim: Sim, place: number) => { const f = flatAt(sim, place); return !!f && (!f.fixed || !!f.damaged); };
@@ -207,9 +230,11 @@ function morning(sim: Sim) {
 
 export const landlord = {
   fresh: (): Landlord => ({ building: -1, flats: {}, super: -1, insured: false }),
+  ready: claim,
   day: morning,
   hour(sim) {
     const L = landOf(sim); if (L.building < 0) return;
+    claim(sim);
     for (const place of flats(sim)) {
       const t = L.flats[place].tenant; if (!t) continue;
       const p = sim.state.people[t.who];
