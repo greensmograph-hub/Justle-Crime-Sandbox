@@ -35,6 +35,7 @@ import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
 import { risksScreen } from './risks';
+import { dollyScreen } from './dolly';
 import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
 
@@ -75,5 +76,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, dollyScreen,
 ];

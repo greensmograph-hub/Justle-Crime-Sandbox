@@ -11,6 +11,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
 - The estimate on a corner now counts the custom that comes as the corner gets known.
 - Test tour: "Cheap muscle and good muscle".
+- Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
+- You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
+- Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.
+- The Grow house scenario starts with a hand truck in the room. Test tour: "Hand truck".
 - Selling to somebody in the street no longer brings a wanted star every time. The offer shows the risk and why. Somebody watching may call the police, and you have about 20 seconds to get clear. Only an officer who sees the sale wants you at once.
 - You can get behind a crew and help it grow. A corner crew becomes a known crew with a name, a color and more corners, and then a small gang with a seat when gangs sit down. It takes weeks of looking after them, and they decide for themselves.
 - What you give a crew shapes it. Guns make them feared, goods make them rich, advice makes them last. You get a cut you set yourself, and they can buy from one of your places every morning.

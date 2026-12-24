@@ -1,3 +1,4 @@
+import { inTheOpen } from '../sim/dolly';
 import { dist2 } from '../core/rng';
 import { ITEMS } from '../sim/data';
 import { contraband } from '../sim/laws';
@@ -30,7 +31,7 @@ function watch(g: Game, s: Street) {
 }
 /** A picture of the player with something they should not have goes straight into the file. */
 function photograph(g: Game, s: Street, dt: number) {
-  const p = g.player, k = g.sim.state.hand?.item; s.film = Math.max(0, s.film - dt);
+  const p = g.player, k = inTheOpen(g.sim).find(c => c.item && contraband(g.sim, c.item))?.item; s.film = Math.max(0, s.film - dt);
   if (s.film || !k || !contraband(g.sim, k) || g.driving || !g.crowd.list.some(a => isAgent(a) && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 26 * 26 && g.walls.clear(a.x, a.z, p.x, p.z, p.y))) { s.view = 0; return; }
   if ((s.view += dt) < 1.4) return;
   s.view = 0; s.film = 25; evidence(g.sim, 'photo', `A photograph of you carrying ${ITEMS[k].name.toLowerCase()}`); g.sfx('tick'); g.hooks.toast('An agent took your picture with that in your arms', 'bad');
