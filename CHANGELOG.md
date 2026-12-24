@@ -4,6 +4,17 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
+- You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
+- Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
+- Gangs push in on corners near their own places, set up a seller beside yours and take part of the trade. Post a guard, knock their seller down, or sit down with them and make a deal.
+- Sellers who don't trust you may keep some of the money. When it looks light, check the count on the corner's card, then warn them or let them go.
+- Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
+- Stand near a deal and you catch the nods, the bills and the quiet cash.
+- Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+
+## 0.69.0
+
 - The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.
 - The weed chain has more feel to it. Soil, water, leaves and steam fly as you work, the hand-work picture shakes on a slip and stamps your result, and a street sale ends with a nod, flying bills and cash that rings longer the bigger the deal.
 - Moldy plants give off glowing sick-green motes, so you can spot them across a room.
@@ -46,14 +57,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A corner only buys so much in a day, and selling there brings the price down in its district. The estimate on the phone counts that, and what police take, over the week to come.
 - Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
 - Your seller stands on the corner during their hours, with customers coming and going.
-- A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
-- You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
-- Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
-- Gangs push in on corners near their own places, set up a seller beside yours and take part of the trade. Post a guard, knock their seller down, or sit down with them and make a deal.
-- Sellers who don't trust you may keep some of the money. When it looks light, check the count on the corner's card, then warn them or let them go.
-- Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
-- Stand near a deal and you catch the nods, the bills and the quiet cash.
-- Test tour: "Selling on a corner", "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+- Test tour: "Selling on a corner".
 
 ## 0.68.0
 

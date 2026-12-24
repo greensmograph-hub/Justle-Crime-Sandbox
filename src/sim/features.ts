@@ -46,8 +46,8 @@ import { decor } from './decor';
 import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
-import { corners } from './corners';
 import { trial } from './trial';
+import { corners } from './corners';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
