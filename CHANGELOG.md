@@ -7,6 +7,11 @@ until the next app update gives them a number.
 
 ## Unreleased
 
+- Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
+- Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
+- Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
+- A good looking car adds to your style, and part of the work counts when you trade the car in.
+- Test tour: "Work on your own car".
 - People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
 - Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
 - Test tour: "People animation".

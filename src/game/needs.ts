@@ -1,6 +1,7 @@
 import { inSlot } from '../sim/arms';
-import { ENERGY, buyRide, carStyle, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
+import { ENERGY, buyRide, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
 import type { Result } from '../sim/sim';
+import { carShow } from '../sim/tune';
 import type { Play } from './features';
 import type { Game } from './game';
 
@@ -32,7 +33,7 @@ export const needsPlay: Play = {
     const now = fatigue(g.sim); if (now > was) g.hooks.toast(now > 1 ? "You're worn out. No sprinting or climbing until you rest" : "You're getting tired. Your hands are less steady", 'bad'); was = now;
     if ((look -= dt) > 0) return; look = 0.5;
     const mine = [g.driving, g.lastCar, g.traffic.bought()].filter(c => c && Math.hypot(c.x - g.player.x, c.z - g.player.z) < SEEN);
-    s.car = Math.max(0, ...mine.map(c => carStyle(c!.kind, c!.damage, !!c!.bought)));
+    s.car = Math.max(0, ...mine.map(c => carShow(c!.kind, c!.damage, !!c!.bought, c!.tune)));
   },
   home(g) { if (!inSlot(g.sim, g.weapon)) g.weapon = 0; },
 };

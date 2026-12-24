@@ -508,3 +508,12 @@ span.chips { margin: 4px 0 0; }
 /* One line under each button on the phone, the rest when it is pointed at. */
 #panel:has(nav) .act:not(.tile) small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 #panel:has(nav) .act:is(:hover, :focus-visible) small { -webkit-line-clamp: unset; }
+
+/* Working on a car: a column at the left, and the car beside it */
+#panel.bay { left: 20px; top: 20px; transform: none; width: min(430px, 94vw); height: calc(100vh - 40px); max-height: none; }
+#panel.bay h2 { font-size: 32px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+#panel .swatches button { width: 38px; height: 30px; border: 1px solid var(--line); }
+#panel .swatches button:hover { border-color: var(--ink); }
+#panel .swatches button[aria-pressed=true] { outline: 3px solid var(--goal); outline-offset: 1px; }
+#panel .swatches .none { background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%), var(--fill); }

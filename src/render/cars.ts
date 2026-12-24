@@ -8,13 +8,14 @@ import { KIND } from './vehicles';
 import { SKIN, UNIT, wheelSpots, type CarModels } from './carModels';
 import { LIGHT } from './light';
 import { uniforms } from './psx';
+import { NEONS, PAINTS, RIMS, STRIPES, TINTS, boostOf } from '../sim/tune';
 
 /** Closer than this a car has turning wheels and working doors. */
 const NEAR = 55, PIECES = 900, SPRITES = 900;
 /** Damaged cars drawn at once. Each has a row in a small table the shader reads: its dents, glass, state, and where its doors hang. */
-const HARMED = 64, COLS = 18, DOORS = 10;
-/** What a piece is, for the shader: the body, a door (from 1), a bare rim, its barrel, or a tire with no wheel in it. */
-const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22 };
+const HARMED = 64, COLS = 22, DOORS = 10, /** Paint, stripes, rims and window tint, after the doors. */ TUNED = 18;
+/** What a piece is, for the shader: the body, a door (from 1), a bare rim, its barrel, a tire with no wheel in it, or a wheel with new rims. */
+const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22, /** A wheel with other rims in it. */ custom: 23 };
 type Ids = { whole: number; open: number; inside: number; far: number; wheel: number; parts: number[]; stand: number };
 
 export interface Husk { x: number; y: number; z: number; yaw: number }
@@ -27,7 +28,9 @@ export class CarView {
   husks: Husk[] = [];
   private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
   private table = new Float32Array(HARMED * COLS * 4); private harmTex = new THREE.DataTexture(this.table, COLS, HARMED, THREE.RGBAFormat, THREE.FloatType);
+  private coat: number[];
   constructor(models: CarModels) {
+    this.coat = models.coat;
     this.harmTex.needsUpdate = true;
     const all = new Set<THREE.BufferGeometry>([models.crate]); for (const k of Object.values(models.kinds)) for (const g of [k.whole, k.open, k.inside, k.far, k.wheel, k.stand ?? null, ...k.parts]) if (g) all.add(g);
     let corners = 0, indices = 0; for (const g of all) { corners += g.attributes.position.count; indices += g.index!.count; }
@@ -46,14 +49,21 @@ export class CarView {
     const i = this.used++; if (this.shape[i] !== shape) this.batch.setGeometryIdAt(i, this.shape[i] = shape);
     this.batch.setMatrixAt(i, this.Q.multiplyMatrices(m, this.S)); this.batch.setColorAt(i, this.C.setRGB(skin, row, piece));
   }
-  /** Writes a car into the table and returns its row. Row 0 is a sound car. */
+  /** Writes a car into the table and returns its row. Row 0 is a sound car in the paint it came with. */
   private harm(c: Car): number {
     const h = c.harm; const bike = SPECS[c.kind].bike;
-    if (this.rows >= HARMED || (!h.burnt && (bike ? !h.fire : !h.dents.length && !h.glass.some(v => v > 0)))) return 0;
+    const u = c.tune, dressed = !!u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined;
+    if (this.rows >= HARMED || (!dressed && !h.burnt && (bike ? !h.fire : !h.dents.length && !h.glass.some(v => v > 0)))) return 0;
     const s = SPECS[c.kind], row = this.rows++, at = row * COLS * 4, t = this.table; t.fill(0, at, at + COLS * 4);
     // A dent sized for a car would fold a motorcycle up.
     if (!bike) h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
-    t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, 0], at + 36);
+    t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, this.coat[KIND[c.kind].skins[c.color % KIND[c.kind].skins.length]]], at + 36);
+    if (dressed) {
+      const put = (col: number, hex: number, w: number) => { t.set([((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, w], at + (TUNED + col) * 4); };
+      // The finish is the whole number, and how badly it went on is the rest.
+      if (u!.paint !== undefined) put(0, PAINTS[u!.paint].hex, 1 + (u!.finish ?? 0) + 0.9 * (1 - (u!.coat ?? 1)));
+      if (u!.stripe !== undefined) put(1, STRIPES[u!.stripe].hex, 1); if (u!.rims !== undefined) put(2, RIMS[u!.rims].hex, 1 + RIMS[u!.rims].cut); if (u!.tint !== undefined) put(3, TINTS[u!.tint].hex, 1);
+    }
     KIND[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4)); return row;
   }
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
@@ -61,13 +71,15 @@ export class CarView {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
     for (const c of t.cars) {
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
+      if (t.shown && c !== t.shown && d < 5) continue; // in the way of the one being looked at
       const s = SPECS[c.kind], k = KIND[c.kind], id = this.ids[c.kind], skin = k.skins[c.color % k.skins.length];
       G.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
       if (s.bike) { this.bike(c, d > NEAR && c.mode !== 'player', skin, night, t.clock, alert); continue; }
       if (d > NEAR && c.mode !== 'player') { this.put(id.far, G, skin, this.harm(c)); this.lamps(c, G, night, t.clock, false, alert); continue; }
       const row = this.harm(c), h = c.harm, lost = lostTires(h), up = (lost * (1 - RIM.size) * s.wheel) / 4;
       // The body leans about a point near the road while the wheels stay down.
-      B.makeRotationFromEuler(E.set(c.pitch, c.yaw, c.roll)).setPosition(c.x, c.y, c.z);
+      B.makeRotationFromEuler(E.set(c.pitch, c.yaw, c.roll)).setPosition(c.x, c.y - boostOf(c.tune).low, c.z);
+      const rim = c.tune?.rims !== undefined && row ? PIECE.custom : 0;
       if (c.hinges) { this.put(id.open, B, skin, row); this.put(id.inside, B, 0, row); k.parts.forEach((p, i) => this.put(id.parts[i], hinge(M.copy(B), T, p, c.hinges![i].at), skin, row, 1 + i)); } else this.put(id.whole, B, skin, row);
       const boxes = c === loaded ? cargo : c.boxes; if (boxes && k.cargo && (c.hinges || k.bed)) this.crates(k.cargo, s.wide, boxes);
       for (const [i, w] of wheelSpots(c.kind).entries()) {
@@ -75,10 +87,10 @@ export class CarView {
         const right = w.x > 0, a = w.front ? c.turnF : c.turnR, gone = h.tires[i] >= 1, loose = h.tires[i] > 0.5 ? (h.tires[i] - 0.5) * 0.28 : 0; M.copy(G).multiply(T.makeTranslation(w.x, up + s.wheel * (gone ? RIM.size : 1), w.z));
         M.multiply(T.makeRotationY((w.front ? -c.steer : 0) + (right ? Math.PI : 0))); if (loose) M.multiply(T.makeRotationZ(loose * Math.sin(a))); // about to come off
         M.multiply(T.makeRotationX((right ? a : -a) % (Math.PI * 2))).multiply(T.makeScale(s.wheel, s.wheel, s.wheel));
-        if (gone) { this.put(id.wheel, M, skin, h.burnt ? row : 0, PIECE.rim); this.put(id.wheel, M.multiply(T.makeScale(0.94, RIM.size, RIM.size)), skin, h.burnt ? row : 0, PIECE.barrel); } else this.put(id.wheel, M, skin);
+        if (gone) { this.put(id.wheel, M, skin, h.burnt ? row : 0, PIECE.rim); this.put(id.wheel, M.multiply(T.makeScale(0.94, RIM.size, RIM.size)), skin, h.burnt ? row : 0, PIECE.barrel); } else this.put(id.wheel, M, skin, rim ? row : 0, rim);
       }
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(s.wide * 1.32, s.len * 1.14, 1)), 0x000000, 0.62, 2);
-      this.lamps(c, B, night, t.clock, true, alert);
+      this.glow(c, night); this.lamps(c, B, night, t.clock, true, alert);
     }
     for (const q of this.husks) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > far * far || dx * look.x + dz * look.z < -7) continue;
@@ -102,6 +114,7 @@ export class CarView {
   /** A motorcycle leans as one piece, wheels and all. Parked it rests on its stand, and knocked over it lies on its side. */
   private bike(c: Car, far: boolean, skin: number, night: number, clock: number, alert: boolean) {
     const { B, M, T, E, sprites } = this, s = SPECS[c.kind], id = this.ids[c.kind], row = this.harm(c), parked = c.mode === 'parked' && !c.knocked;
+    const rim = c.tune?.rims !== undefined && row ? PIECE.custom : 0; if (!far) this.glow(c, night);
     const lean = c.down ? 1.38 : parked ? 0.14 : c.roll;
     B.makeRotationFromEuler(E.set(parked || c.down ? 0 : c.pitch, c.yaw, lean)).setPosition(c.x, c.y + (c.down ? 0.12 : 0), c.z);
     if (far) this.put(id.far, B, skin, row);
@@ -109,11 +122,17 @@ export class CarView {
       this.put(id.whole, B, skin, row); if (parked && !c.down) this.put(id.stand, B, skin, row);
       for (const w of wheelSpots(c.kind)) {
         M.copy(B).multiply(T.makeTranslation(0, s.wheel, w.z)).multiply(T.makeRotationY(w.front ? -Math.max(-0.2, Math.min(0.2, c.steer)) : 0));
-        this.put(id.wheel, M.multiply(T.makeRotationX((w.front ? c.turnF : c.turnR) % (Math.PI * 2))).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin);
+        this.put(id.wheel, M.multiply(T.makeRotationX((w.front ? c.turnF : c.turnR) % (Math.PI * 2))).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin, rim ? row : 0, rim);
       }
       sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, c.y + 0.035, c.z).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(c.down ? 1.3 : 0.6, s.len * 1.05, 1)), 0x000000, 0.55, 2);
     }
     if (!c.down) this.lamps(c, B, night, clock, !far, alert);
+  }
+  /** Neon under the car: a pool of light on the road, wider than the car so it shows all round it. */
+  private glow(c: Car, night: number) {
+    const n = c.tune?.neon; if (n === undefined || c.harm.burnt || c.down) return; const s = SPECS[c.kind], { M, T, sprites } = this;
+    M.makeRotationY(c.yaw).setPosition(c.x, c.y + 0.045, c.z).multiply(T.makeRotationX(-Math.PI / 2));
+    sprites.add(this.Q.copy(M).multiply(T.makeScale(s.wide + 2.1, s.len + 1.9, 1)), NEONS[n].hex, 0.3 + 0.65 * night, 1); sprites.add(M.multiply(T.makeScale(s.wide + 0.7, s.len + 0.5, 1)), NEONS[n].hex, 0.25 + 0.5 * night, 2);
   }
   /** Boxes stacked two wide from the back of the trunk forwards. */
   private crates([y, z0, z1]: [number, number, number], wide: number, n: number) {
@@ -201,10 +220,38 @@ function carMaterial(models: CarModels, table: THREE.DataTexture) {
         if (state.x > 0.0) { float soot = state.x > 0.9 ? 0.94 : state.x * smoothstep(1.2, -1.0, vBody.z + state.z); vec2 g = floor(vec2(vBody.x + vBody.z * 0.7, vBody.y) * 22.0); c = mix(c, mix(vec3(0.03), vec3(0.16, 0.085, 0.05), step(0.62, hash(floor(g / 3.0)) * 0.7 + hash(g) * 0.3)), soot); }
         return c;
       }
+      /** New paint, stripes and window film, with the shading of the skin under them. */
+      vec3 dressed(vec3 c, float mark, vec3 n) {
+        vec4 paint = texelFetch(uHarm, ivec2(${TUNED}, vPiece.x), 0), film = texelFetch(uHarm, ivec2(${TUNED + 3}, vPiece.x), 0); vec3 eye = normalize(cameraPosition - vWorld); float rim = pow(1.0 - abs(dot(n, eye)), 3.0);
+        if (mark < 0.5) return film.w > 0.0 ? film.rgb * (0.55 + 0.5 * smoothstep(0.5, 1.25, vBody.y)) + 0.22 * rim : c;
+        if (mark < 0.87) return c;
+        vec4 stripe = texelFetch(uHarm, ivec2(${TUNED + 1}, vPiece.x), 0); float tone = clamp(max(c.r, max(c.g, c.b)) / texelFetch(uHarm, ivec2(9, vPiece.x), 0).w, 0.45, 1.5);
+        if (paint.w > 0.0) {
+          float kind = floor(paint.w), bad = fract(paint.w) / 0.9; vec3 p = paint.rgb;
+          if (kind > 2.5) p = mix(p, p.gbr * 0.6 + vec3(0.25), 0.42 * smoothstep(0.3, 1.0, 1.0 - abs(dot(n, eye)))); // pearl turns another color at a slant
+          // Runs hang down from where too much went on, and thin places show what was there before.
+          if (bad > 0.15) { float side = floor((vBody.x + vBody.z) * 26.0), run = step(n.y, 0.4) * step(1.0 - bad * 0.45, hash(vec2(side, 3.0))) * step(hash(vec2(side, 9.0)) * 0.9, vBody.y); p = mix(p * (1.0 - 0.45 * run), c, 0.55 * bad * step(0.72, hash(floor(vBody.zy * 5.0) + floor(vBody.x * 5.0)))); }
+          c = p * tone; c += (kind > 1.5 && kind < 2.5 ? 0.0 : 0.3) * rim * vec3(0.8, 0.9, 1.0);
+        }
+        float x = abs(vBody.x); if (stripe.w > 0.0 && n.y > 0.3 && x > 0.07 && x < 0.27) c = stripe.rgb * clamp(tone, 0.8, 1.15);
+        return c;
+      }
+      /** The face of a wheel with new rims in it, inside a tire that stays as it was. */
+      vec3 rims(vec3 c, float r) {
+        vec4 rim = texelFetch(uHarm, ivec2(${TUNED + 2}, vPiece.x), 0); if (rim.w <= 0.0 || r > 0.7) return c;
+        float turn = atan(vBody.z, vBody.y) / 6.2832 + 0.5, cut = rim.w - 1.0, lit = 1.0; vec3 dark = vec3(0.035);
+        if (cut < 0.5) { float l = max(c.r, max(c.g, c.b)); return l > 0.2 ? rim.rgb * (0.45 + l) : c; }
+        bool metal = r > 0.61 || r < 0.14;
+        if (cut < 1.5) metal = metal || abs(fract(turn * 5.0) - 0.5) * r * 1.2566 < 0.075 + 0.05 * r;
+        else if (cut < 2.5) { metal = metal || r < 0.36; lit = r > 0.36 ? 1.15 : 0.75 + 0.25 * step(0.3, r); if (!metal) return rim.rgb * mix(0.3, 0.7, smoothstep(0.36, 0.61, r)); }
+        else { float a = turn * 10.0 + r * 3.0, b = turn * 10.0 - r * 3.0; metal = metal || min(abs(fract(a) - 0.5), abs(fract(b) - 0.5)) * r < 0.07; }
+        return metal ? rim.rgb * lit * (0.75 + 0.35 * smoothstep(0.0, 0.7, r)) : dark;
+      }
       void main() {
         float r = length(vBody.yz); if (vPiece.y == 20 && r > 0.7) discard; if (vPiece.y == 22 && r < 0.68 && abs(vBody.x) > 0.05) discard;
-        vec4 skin = texture(uSkins, vec3(vUv, vSkin)); vec3 c = skin.rgb; if (vPiece.y == 21) c = vec3(0.2, 0.2, 0.21); if (vPiece.x > 0) c = harmed(c, skin.a < 0.5);
-        c *= vLight * lightAt(vWorld, facing(vWorld), 0.0); if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
+        vec4 skin = texture(uSkins, vec3(vUv, vSkin)); vec3 c = skin.rgb; if (vPiece.y == 21) c = vec3(0.2, 0.2, 0.21); vec3 n = facing(vWorld);
+        if (vPiece.y == 23) c = rims(c, r); else if (vPiece.x > 0) { if (vPiece.y < 8) c = dressed(c, skin.a, n); c = harmed(c, skin.a < 0.5); }
+        c *= vLight * lightAt(vWorld, n, 0.0); if (!gl_FrontFacing) c = c * 0.3; // the inside of a door or the shell
         float f = clamp(vDist / uFogFar, 0.0, 1.0); frag = vec4(mix(c, haze((vWorld - cameraPosition) / vDist), f * f), 1.0);
       }`,
   });

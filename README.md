@@ -454,6 +454,14 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Working on your own car
+
+- `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
+- `carShow(kind, damage, bought, tune)` is the one number for how showy a car is. Style reads it, and Flash should too.
+- `specWith(kind, tune)` in `carPhysics.ts` gives the car as it drives with its parts. Only the player's own car has any.
+- `findPaint` in `carModels.ts` works out which pixels of a skin are paint by comparing the colors a car is sold in, and marks them in the skin's fourth byte. The shader in `cars.ts` puts new paint, stripes, tint and rims on from the same small table as the dents, so none of it costs a mesh, a texture or a draw call. Neon is two of the soft squares that lamps use.
+- `src/game/tune.ts` has the view round the car (`g.bay`) and the rules of the two jobs by hand, `Spray` and `Timing`. `src/ui/tune.ts` has the workshop screen and draws the jobs. A look being tried on is only on `Car.tune`, and `leaveBay` puts back what was paid for.
+
 ### Motorcycles
 
 `roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
