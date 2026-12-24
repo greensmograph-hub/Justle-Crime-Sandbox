@@ -1,3 +1,4 @@
+import { SHOP_CARS } from '../../render/indoorCars';
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
 import { BICYCLE } from '../../render/bicycleData';
@@ -50,11 +51,12 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
     k.lamp(k.w / 2, k.d * 0.35, 1.6, 0.12, 0xffe8b0);
   },
   chop: k => {
+    for (const u of k.w > 8 ? [0.3, 0.7] : [0.5]) k.lamp(k.w * u, k.d * 0.42, 1.4, 0.2, 0xf4fcff);
     // A stripped shell up on stands, with its doors and wheels round the walls.
     for (let i = Math.min(3, many(k, 1)); i > 0; i--) {
-      const c = k.middle(2.8, 1.5, 0.5) ?? k.middle(2.3, 1.4, 0.2); if (!c) break;
-      const paint = k.rng.pick([0xa04a40, 0x4a6a8a, 0x8a8a90]); for (const x of [0.15, c.w - 0.35]) for (const z of [0.25, c.d - 0.45]) c.box(x, 0, z, x + 0.2, 0.4, z + 0.2, k.flat(0xc8a020));
-      c.box(0, 0.4, 0, c.w, 0.85, c.d, k.paint('steel', paint)); c.box(c.w * 0.25, 0.85, 0.12, c.w * 0.72, 1.3, c.d - 0.12, k.flat(0x24262a)); c.person(c.w * 0.5, c.d + 0.35, 'worker', true);
+      const c = k.middle(4.4, 2.1, 0.5) ?? k.middle(3.4, 1.8, 0.2); if (!c) break;
+      for (const x of [c.w * 0.2, c.w * 0.8 - 0.2]) for (const z of [0.3, c.d - 0.5]) c.box(x, 0, z, x + 0.2, 0.42, z + 0.2, k.flat(0xc8a020));
+      c.car(c.w / 2, c.d / 2, 0.18, k.rng.pick(SHOP_CARS), k.rng.int(0, 99), 'stripped', c.w); c.solid(0.1, 0, 0.1, c.w - 0.1, 1.4, c.d - 0.1); c.person(c.w * 0.5, c.d + 0.35, 'worker', true);
     }
     const b = k.against(1.6, 0.6, 1.5, 0.5, SIDES); if (b) { M.drawers(b.art, 1.6, 0.85, 0.6, k.paint('steel', 0xc04a3a), 3, 4, 0xc4c8cc); b.solid(0, 0, 0, 1.6, 0.85, 0.6); b.face(0, 1, 1.6, 1.75, 0.005, k.flat(0x3a3c40)); M.tools(b.art, 0, 1.2, 1.6, k.rnd); }
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(0.65, 0.65, 0.9, 0, SIDES); if (s) { for (let n = 0; n < 4; n++) M.tyre(s.art, 0.32 + 0.015 * (n % 2), n * 0.19, 0.32); s.solid(0.02, 0, 0.02, 0.62, 0.76, 0.62); } }

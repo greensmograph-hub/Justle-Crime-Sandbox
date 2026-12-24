@@ -207,6 +207,12 @@ export const isSettled = (l: Lot) => settled.has(l);
 /** Buildings a save from before offices were divided holds on to, because something in it points at a room in them. */
 const whole = new WeakSet<Lot>();
 export const keepWhole = (l: Lot) => { whole.add(l); };
+/** Body shops and chop shops are in warehouse spaces: the shop floor goes up two floors, unless a save holds something of the player's up there. */
+const lowBay = new WeakSet<Lot>();
+export const keepLowBay = (l: Lot, on = true) => { if (on) lowBay.add(l); else lowBay.delete(l); };
+export const highBay = (l: Lot) => (l.biz === 'garage' || l.biz === 'chop') && !l.slant && !l.mark && !l.civic && !l.former && l.floors > 1 && !lowBay.has(l);
+/** Height of the ceiling in one. */
+export const BAY_CEIL = GROUND_FLOOR + 2.9;
 /** Gives a building the big ground floor of a warehouse. */
 export const makeShed = (l: Lot) => { sheds.add(l); };
 export const isWhole = (l: Lot) => whole.has(l);

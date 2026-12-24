@@ -40,7 +40,7 @@ export interface Breakable {
   /** Its frame: where its back left corner stands, and where a metre along it and a metre out from it go. */ ox: number; oy: number; oz: number; ax: number; az: number; bx: number; bz: number; glow: number;
   /** The space it takes, in the world. */ x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
 }
-export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
+export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; cars: Kit['cars']; triangles: number }
 /** Rooms whose fittings are a bank's or nobody's to go through. */
 const NOT_SEARCHED: RoomKind[] = ['vault', 'stairs', 'hut'];
 /** Rooms where what stands on shelves is goods rather than somebody's belongings. */
@@ -55,7 +55,7 @@ const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's, and `worn` what they have put on one's walls and floor. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn, /** Places somebody has seen to, which are not run down. */ tidy: (place: number) => boolean = () => false): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], cars: Kit['cars'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
@@ -146,7 +146,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
       // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
-      const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r); } lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r); } lamps.push(...kit.lamps); cars.push(...kit.cars); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
@@ -160,7 +160,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
-  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles, caches, breakables };
+  return { geometry: m.build(), solids, people, lamps, cars, triangles: m.triangles, caches, breakables };
 
   /** The two pieces that can be smashed, against a side wall in the customers' half, or wherever else there is room. */
   function equip(kit: Kit, r: Room) {
