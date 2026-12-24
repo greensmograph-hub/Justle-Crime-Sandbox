@@ -51,6 +51,7 @@ import { learn } from '../sim/heist';
 import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
 import { lootRows } from './street';
+import { owedOf } from '../sim/seize';
 import { favorRows, jobRows } from './missions';
 import { memoryText } from '../sim/trust';
 import { openHouse } from './gambling';
@@ -309,7 +310,7 @@ export class Screens {
     if (all && !sim.crew().length) rows.push({ chips: [{ text: 'Nobody yet' }] }, { tip: 'Win over someone on the street, then ask them to work for you.' });
     rows.push(...ordersRows(this.g, this.panel, () => this.phone()));
     for (const p of sim.crew()) rows.push({ label: sim.name(p), ...troubleTone(sim, p), note: `${report(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
-    if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
+    if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left${j.got ? ` · ${money(j.got)} of ${money(owedOf(j))} taken` : ''}`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
     const done = Math.min(s.goal, sim.goals.length), next = sim.goals[done];
     rows.push({ h: 'Goals', tone: 'goal' }, { meters: [{ label: 'Done', n: done, of: sim.goals.length, value: `${done} / ${sim.goals.length}`, tone: 'goal' }] }, ...(next ? [{ mem: ['now', next.text] as [string, string] }] : []),
       { tip: sim.goals.map((q, i) => `${i < s.goal ? '✓' : '·'} ${q.text}`).join('\n') });
