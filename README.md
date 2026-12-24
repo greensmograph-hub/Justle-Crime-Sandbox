@@ -579,7 +579,7 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 - `src/render/bicycles.ts` draws every bicycle from shared instanced parts in the world's own material, with a plainer one past 26 m. `src/render/pedaling.ts` puts the feet on the pedals.
 - The store (`BIZ.cycles`) takes over one or two ordinary shops the first time a game or save is loaded (`choose`), so city generation, lot ids and old saves stay as they were. The shop it was is kept in `lot.was`.
 - An unlocked bicycle is safe for three hours outside, then has a 4.5% chance an hour of being stolen, 0.4% with a lock, and more at night. Nothing is taken within 30 m of the player, from indoors, or with a guard at the door.
-- The player's own shop: a frame jig (pipes and paint into frames), an assembly stand (frames and parts into bicycles), a truing stand and a rack. Any place of theirs with a rack and a street door sells, a bicycle store best, 9 AM to 7 PM, to the bank. People in the street can be offered one too. Other bicycle stores buy parts, pipes and paint and sell none: parts come from garden supplies.
+- The player's own shop: a frame jig (pipes and paint into frames), an assembly stand (frames and parts into bicycles), a truing stand and a rack. Any place of theirs with a rack and a street door sells, a bicycle store best, 9 AM to 7 PM, to the bank. People in the street can be offered one too.
 
 ## The county
 
