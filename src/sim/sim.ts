@@ -1,5 +1,6 @@
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import { tradeLeft } from './shopfit';
+import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
 import { sow } from './grow';
@@ -83,7 +84,7 @@ export interface Biz {
 }
 /** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
 export const JOB = { hours: 26, missed: 6 };
-export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
+export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt, see seize.ts. */ got?: number }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
@@ -791,15 +792,18 @@ export class Sim {
     if (p.rel < -8) return `${p.first} has nothing for you.`;
     if (this.jobFrom(p)) return 'You already have a job from them.';
     if (this.state.jobs.length >= 5) return 'Finish what you started first.';
-    const others = this.state.biz.filter(b => b.faction === -1 && b.owner !== p.id && b.status !== 'shut' && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
+        // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
+    const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
+    const kind = rng.weighted<Job['kind']>([['deliver', 5], ['collect', 3], ['fetch', 3]]);
+    // A debt can be taken out of a place that has gone under; everything else needs somebody there.
+    const others = this.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && b.owner !== p.id && (b.status !== 'shut' || kind === 'collect') && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
     const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
     const near = others.sort((a, b) => {
       const q = lotPoint(this.lot(a), 0), r = lotPoint(this.lot(b), 0);
       return dist2(q.x, q.z, here.x, here.z) - dist2(r.x, r.z, here.x, here.z);
     }).slice(2, 16);
-    // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
-    const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
-    const kind = rng.weighted<Job['kind']>([['deliver', 5], ['collect', 3], ['fetch', 3]]), target = rng.pick(near);
+    if (!near.length) return `${p.first} has nothing for you.`;
+    const target = rng.pick(near);
     const item = rng.pick(['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]), n = item === 'soil' || item === 'paper' ? 2 : 8;
     const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
     j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p));
@@ -814,7 +818,7 @@ export class Sim {
   }
   jobText(j: Job) {
     const g = this.state.people[j.giver], at = this.directions(j.target), name = this.lotName(j.target), where = addressOf(this.city, lotOf(j.target)).text;
-    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect what ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
+    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect the ${money(owedOf(j))} ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}${this.bizAt(j.target)?.status === 'shut' ? '. It has closed down, so take it out in valuables' : ''}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
   }
   /** Load what you're holding into the car you last drove. */
   toTrunk(): Result {
@@ -833,7 +837,13 @@ export class Sim {
     const g = this.state.people[j.giver];
     if (j.kind !== 'collect' && this.carrying(j.item) < j.n) return no(`You need ${j.n} ${ITEMS[j.item].name.toLowerCase()}.`);
     if (j.kind !== 'collect') this.spend(j.item, j.n);
-    else { this.feel(this.state.people[this.bizAt(j.target)!.owner], -4, `You collected a debt for ${g.first}`); this.crime(this.district(j.target), 3); }
+    else {
+      const b = this.bizAt(j.target), inGoods = covered(j);
+      if (!inGoods && b?.status === 'shut') return no('Nobody is here to pay. Take valuables from the place instead.');
+      // Goods were already answered for when they were taken.
+      if (b && b.owner >= 0) this.feel(this.state.people[b.owner], inGoods ? -8 : -4, inGoods ? `You cleared out valuables for ${g.first}` : `You collected a debt for ${g.first}`);
+      if (!inGoods) this.crime(this.district(j.target), 3);
+    }
     j.done = true; this.state.dirty += j.pay; this.bump('jobs');
     this.feel(g, 8, 'You did a job for them');
     this.state.jobs = this.state.jobs.filter(x => x !== j);

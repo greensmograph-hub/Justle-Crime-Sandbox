@@ -9,6 +9,7 @@ import { BIG, bigFrom, bigPlace, bigSpot, bigText, bigWhy, claimBig, dropFor, dr
 import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, partyName, partyOn, partyWhen, thankHost } from '../sim/parties';
 import { SKILL_KEYS, knows, skill } from '../sim/skills';
 import { JOB, money, type Job, type Person } from '../sim/sim';
+import { owedOf } from '../sim/seize';
 import { doorstep, workplace } from '../sim/smuggling';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -45,9 +46,9 @@ export function favorRows(g: Game, panel: Panel, p: Person, district: number): R
 // ---------- jobs ----------
 export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   const { sim } = g, rows: Row[] = [], mine = sim.jobFrom(p), drop = dropFor(sim, lot);
-  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
+  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot && !(j.kind === 'collect' && sim.bizAt(lot)?.status === 'shut')) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
-  if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
+  if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h${mine.got ? ` · ${money(mine.got)} of ${money(owedOf(mine))} taken` : ''}`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
   else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
   rows.push(...bustRows(g, panel, p));
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
@@ -75,7 +76,7 @@ function bustRows(g: Game, panel: Panel, p: Person): Row[] {
 /** A small job put to the player, to take or leave. */
 function workView(g: Game, p: Person, j: Job, back: () => void): View {
   const { sim } = g, item = ITEMS[j.item].name.toLowerCase();
-  return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${j.kind === 'fetch' ? `You have ${sim.carrying(j.item)} ${item} on you.` : j.kind === 'deliver' ? 'They hand you the parcel now.' : 'Whoever pays up will think less of you, and police may notice.'}` },
+  return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${j.kind === 'fetch' ? `You have ${sim.carrying(j.item)} ${item} on you.` : j.kind === 'deliver' ? 'They hand you the parcel now.' : `Get the ${money(owedOf(j))} from whoever runs the place. If you can't, take that much in valuables from inside and the job is done. Either way they think less of you.`}` },
     { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(j.pay)}. You have ${JOB.hours} hours.` }, { p: `If you miss it: ${p.first} trusts you less (-${JOB.missed}). No money lost.` },
     { label: "Yes, I'll do it", main: true, run: () => { const r = sim.askForWork(p), mine = sim.jobFrom(p); if (r.ok) { back(); if (mine && mine.kind !== 'fetch') mark(g, mine.target); } return r; } },
     { label: 'No thanks', note: 'Costs you nothing', run: () => { back(); return 'No harm done.'; } }] };
