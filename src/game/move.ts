@@ -1,3 +1,4 @@
+import { pushPace } from './dolly';
 import { FALL } from './game';
 import type { PerspectiveCamera } from 'three';
 import type { Surface } from '../audio';
@@ -29,9 +30,11 @@ export function surfaceAt(g: Game, p: { x: number; y: number; z: number }): Surf
 }
 /** One frame on foot. */
 export function walkStep(g: Game, i: Input, dt: number) {
-  g.carYaw = null;
+  g.carYaw = null; const pace = pushPace(g);
+  // Behind a hand truck there is no running, jumping or ducking.
+  if (pace !== null) i = { ...i, run: false, jump: false, crouch: false };
   g.body.step(g.player, i, dt, {
-    walls: g.walls, laden: !!g.sim.state.hand, pace: g.aiming ? AIM.walk : 1, tired: fatigue(g.sim), fleet: fleet(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
+    walls: g.walls, laden: !!g.sim.state.hand || pace !== null, pace: pace ?? (g.aiming ? AIM.walk : 1), tired: fatigue(g.sim), fleet: fleet(g.sim), effort: w => tire(g.sim, ENERGY[w]), refuse: w => tooTired(g, w), ground: (x, z) => g.ground(x, z),
     sea: SEA, water: (x, z) => !g.interiors.at(x, z) && isWater(g.city, x, z),
     splash: () => { g.sfx('drop'); g.hooks.toast('In the water. Jump beside a bank to climb out', 'bad'); },
     push: p => { for (const c of g.traffic.cars) if (p.y > -1 && dist2(p.x, p.z, c.x, c.z) < 9) carPush(g, c); },

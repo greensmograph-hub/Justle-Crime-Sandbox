@@ -289,10 +289,11 @@ export class CrateView {
     return i;
   }
   /** The crates lying about, and then those in people's arms, which turn with whoever holds them. */
-  update(list: Crate[], carried: Carried[] = []) {
+  update(list: Crate[], carried: Carried[] = [], /** Crates on hand trucks, placed by dolly.ts. */ wheeled: { kind: Load | 'furn'; at: THREE.Matrix4 }[] = []) {
     for (const i of this.kinds.values()) i.count = 0;
-    for (let k = 0, n = Math.min(list.length, MOST); k < n; k++) { const c = list[k], i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
+    for (let k = 0, n = Math.min(list.length, MOST); k < n; k++) { const c = list[k]; if (c.on !== undefined) continue; const i = this.kind(c.furn ? 'furn' : c.item!), s = c.furn ? 1.35 : 1; i.setMatrixAt(i.count++, this.M.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); }
     for (const c of carried) { const i = this.kind(c.item); if (i.count < MOST) i.setMatrixAt(i.count++, this.M.makeRotationY(c.yaw).scale(this.size.setScalar(c.size)).setPosition(c.x, c.y, c.z)); }
+    for (const c of wheeled) { const i = this.kind(c.kind); if (i.count < MOST) i.setMatrixAt(i.count++, c.at); }
     for (const i of this.kinds.values()) { i.visible = i.count > 0; if (i.visible) i.instanceMatrix.needsUpdate = true; }
   }
 }

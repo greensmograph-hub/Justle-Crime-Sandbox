@@ -17,6 +17,7 @@ export type Item =
   | 'loot' | 'drill' | 'jammer' | 'file' | 'bars' // bank jobs: bundles of $100, the tools, and a federal case file
   | 'chip' // Brick broken small enough to pocket: see CHIPS
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
+  | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray'
   | 'shake'; // weed from a plant that was let go dry
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
@@ -54,6 +55,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   leather: it('Faux leather', 18, false, 8, false, 0x7a4a2c), fittings: it('Bag hardware', 9, false, 16, true, 0xd8b048),
   denim: it('Knockoff denim', 46, true, 12, false, 0x4a70b0), bags: it('Knockoff bags', 115, true, 6, false, 0x9a5a34),
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
+  handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
 };

@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.69.2
+
+- Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
+- You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
+- Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.
+- The Grow house scenario starts with a hand truck in the room. Test tour: "Hand truck".
+- Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
+
 ## 0.69.1
 
 - Selling to somebody in the street no longer brings a wanted star every time. The offer shows the risk and why. Somebody watching may call the police, and you have about 20 seconds to get clear. Only an officer who sees the sale wants you at once.

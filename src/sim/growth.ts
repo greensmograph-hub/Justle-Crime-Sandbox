@@ -40,7 +40,7 @@ export function regrow(city: City, s: State) {
 /** Nothing of an older game is left inside the walls that have gone up, and nobody is standing in them. */
 function moveOut(s: State, l: Lot) {
   const g = stationGround(l), out = outFront(l), covered = (p: { x: number; z: number }) => p.x > g.x0 && p.x < g.x1 && p.z > g.z0 && p.z < g.z1;
-  for (const c of [...(s.crates ?? []), ...(s.car ? [s.car] : []), ...(s.at ? [s.at] : [])]) if (covered(c)) { c.x = out.x; c.z = out.z; }
+  for (const c of [...(s.crates ?? []), ...(s.x?.dolly?.list ?? []), ...(s.car ? [s.car] : []), ...(s.at ? [s.at] : [])]) if (covered(c)) { c.x = out.x; c.z = out.z; }
 }
 
 /** Who is coming to a new building, in the order they arrive. Places that are one tenant's come together. */
@@ -79,7 +79,7 @@ export function finish(sim: Sim, block: number): Lot | undefined {
   if (l.biz) fitShop(sim, l);
   // Nothing of the player's is left inside the walls.
   const out = outFront(l);
-  for (const c of [...s.crates, ...(s.car ? [s.car] : []), ...(s.at ? [s.at] : [])]) if (inside(l, c.x, c.z)) { c.x = out.x; c.z = out.z; }
+  for (const c of [...s.crates, ...s.x.dolly.list, ...(s.car ? [s.car] : []), ...(s.at ? [s.at] : [])]) if (inside(l, c.x, c.z)) { c.x = out.x; c.z = out.z; }
   sim.say(`The building at ${addressOf(sim.city, l.id).text} is finished. Tenants will be moving in.`, 'good');
   return l;
 }

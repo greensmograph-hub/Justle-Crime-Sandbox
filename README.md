@@ -331,6 +331,17 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
+## Hand trucks
+
+A hand truck moves up to four crates on foot, before there is a car with a trunk (a trunk holds eight). Rules and numbers are in `src/sim/dolly.ts` (`DOLLY`), pushing in `src/game/dolly.ts`, the model in `src/render/dolly.ts`, the shop row and the Bag page in `src/ui/dolly.ts`. Checked by `test/dolly.test.ts`.
+
+- **A crate on one is an ordinary crate** in `state.crates` with `on` set to the truck's id, so arrests, saves and drawing still find it. Skip those with `on` wherever loose crates are picked up, stacked or tidied. The trucks themselves are in `x.dolly.list`.
+- **While it is pushed** (`pushed`), its load counts as carried (`carrying`, `spend`), and anything the player is handed goes on it (`settleHand`, `withTop`). A purchase also goes on one parked within four meters.
+- **Never stuck:** it is held out in front of the player and slides along or draws in at walls, so it only ever stops them walking forward. A parked one is not solid. On stairs and curbs it is hauled at half pace.
+- **It lets go by itself** when the player gets in a car, falls, swims, flies the drone or is moved more than three meters. An elevator takes it along.
+- **Theft** is the porch's (`tempt` in `src/sim/porch.ts`): outside, out of sight and loaded, it loses the top crate at a time after a warning. The truck itself is never stolen.
+- **Crew** can't use one yet. `Dolly.by` takes a person's id for when they do.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.

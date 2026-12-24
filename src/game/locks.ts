@@ -1,3 +1,4 @@
+import { pushed } from '../sim/dolly';
 import { stashOpen } from './stash';
 import { READER_SAYS, readerLocked } from './fob';
 import { accountOf, chained, hoursLeft, inPlace } from '../sim/lease';
@@ -101,7 +102,8 @@ export function lockStep(g: Game, dt: number) {
 /** Swings the doors, and lets people through the ones that are not locked. */
 export function doorStep(g: Game, dt: number) {
   const p = g.player, foot = !g.driving && !g.drone.on, way = g.doors.heading(p);
-  const folk = [{ x: p.x, y: foot ? p.y : -99, z: p.z, ...way, opens: false }];
+  const folk = [{ x: p.x, y: foot ? p.y : -99, z: p.z, ...way, opens: false }], push = foot && pushed(g.sim);
+  if (push) folk.push({ x: push.x, y: push.y, z: push.z, ...way, opens: false });
   for (const a of g.crowd.list) if (a.mode !== 'down') { const go = a.mode === 'fight' || a.mode === 'flee' || !!a.visit || !!a.errand; folk.push({ x: a.x, y: a.y, z: a.z, dx: go ? -Math.sin(a.yaw) : 0, dz: go ? -Math.cos(a.yaw) : 0, opens: go }); }
   g.doors.update(dt, folk, d => isLocked(g, d), (n, d) => g.sfx(n, 1, d));
 }

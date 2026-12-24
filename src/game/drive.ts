@@ -1,3 +1,4 @@
+import { foldAway, loadOf, pushed, withTop } from '../sim/dolly';
 import type { PerspectiveCamera } from 'three';
 import { clamp, wrapAngle } from '../core/rng';
 import { HotWire } from '../ui/hotwire';
@@ -79,25 +80,27 @@ export function driveStep(g: Game, i: Input, dt: number) {
 }
 /** What the player can do with a car while standing next to it: the body for driving, each side for the doors, the back for the trunk. */
 export function carTargets(g: Game, near: Near, out: Target[]) {
-  const s = g.sim.state, p = g.player;
+  const s = g.sim.state, p = g.player, push = pushed(g.sim), load = push ? loadOf(g.sim, push).length : 0, both = !!s.hand || !!push;
+  /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
+  const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
     if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
-    if (spec.bike && s.hand) continue; // no trunk, and both hands are needed to ride
-    if (c.crew !== undefined && (s.hand || along > spec.len / 2 - 0.35)) continue; // see routes.ts
+    if (spec.bike && both) continue; // no trunk, and both hands are needed to ride
+    if (c.crew !== undefined && (both || along > spec.len / 2 - 0.35)) continue; // see routes.ts
     // Behind the car: the trunk.
     if (!spec.bike && along > spec.len / 2 - 0.35 && along < spec.len / 2 + 2.6 && Math.abs(across) < spec.wide / 2 + 0.8 && c.mode === 'parked' && free) {
       const at = { ...spot(0, 0.95, KIND[c.kind].rear - 0.15), reach: 2.9 }, lid = hasTrunk(c.kind), open = isOpen(c, trunk);
       const lift = (hold = Infinity) => { if (!lid) return; if (!open) g.sfx('door'); swing(c, trunk, true, hold); };
-      if (s.hand) { if (own) out.push({ ...at, label: 'Put it in the trunk', act: () => { lift(open ? Infinity : 1.6); g.say(g.sim.toTrunk()); } }); continue; }
+      if (both) { if (own) out.push({ ...at, label: word, act: () => { lift(open ? Infinity : 1.6); stow(); }, alt: push && s.trunk.length ? { label: 'Unload the trunk', act: () => { lift(); g.hooks.trunk(); } } : undefined }); continue; }
       const shut = open ? { label: 'Shut the trunk', act: () => swing(c, trunk, false) } : undefined;
       if (own) out.push({ ...at, label: !lid ? 'Look behind the seats' : open ? 'Unload the trunk' : 'Open the trunk', act: () => { if (open || !lid) g.hooks.trunk(); else lift(); }, alt: shut });
       else if (lid) out.push(shut ? { ...at, ...shut } : { ...at, label: 'Open the trunk', act: () => lift() });
       continue;
     }
     if (Math.abs(along) > spec.len / 2 + 0.9 || Math.abs(across) > spec.wide / 2 + 2.3) continue;
-    if (s.hand) { if (own) out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Put it in the trunk', act: () => { swing(c, trunk, true, 1.6); g.say(g.sim.toTrunk()); } }); continue; }
+    if (both) { if (own) out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: word, act: () => { swing(c, trunk, true, 1.6); stow(); } }); continue; }
     // Beside it: the nearest door on this side.
     if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);
