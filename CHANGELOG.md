@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.
+- As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Filthy places attract rats and roaches (pest spray clears them only briefly if the place stays dirty), and a filthy shop loses a few customers.
+- Corner stores and garden supplies sell a cheap broom ($10) and mop ($18). Look at a dirty spot and press E for a couple of seconds to clear it with dust puffs and a clean shine, or tell a crew member on their card to keep a place clean (they improve with experience).
+- Test tour: "Dirt, stains and cleaning" check, and a short "Clean house" scenario where a filthy shop draws pests and cleaning fixes it.
 - Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.
 - Shopkeepers who keep it clean no longer ask for anything crooked. No weed orders, parcels, debt collecting, bust up jobs or stolen cars from them. They still ask for legal goods, a loan, or help guarding the shop.
 - Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.

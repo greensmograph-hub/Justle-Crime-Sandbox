@@ -2,6 +2,7 @@ import { flatAt } from './landlord';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
+import { dirtFootfall } from './dirt';
 import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
@@ -1087,7 +1088,7 @@ export class Sim {
     if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} in envelopes, ${money(paid)} wages`);
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
-  footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1) * tradeLeft(this, b.lot); }
+  footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1) * tradeLeft(this, b.lot) * dirtFootfall(this, b.lot); }
   /** Selling a lot in a district brings the price down there. It comes back over the days after, see `economy`. */
   glut(d: number, k: Item, n: number) {
     const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * GLUT);

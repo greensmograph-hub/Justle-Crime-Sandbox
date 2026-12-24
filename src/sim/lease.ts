@@ -1,6 +1,7 @@
 import { onLot, lotFrame, lotOf } from '../world/city';
 import { levelAt, placeLevel, roomsOf, unitOf } from '../world/interior';
 import { specOf, ITEM_KEYS } from './data';
+import { forgetPlace } from './dirt';
 import type { Feature } from './features';
 import type { Biz, Crate, Result, Sim } from './sim';
 
@@ -89,7 +90,7 @@ export function isEmpty(sim: Sim, place: number) {
 function vacate(sim: Sim, place: number) {
   const s = sim.state, x = s.x, gone = cratesIn(sim, place);
   s.crates = s.crates.filter(c => !gone.has(c)); s.furn = s.furn.filter(f => f.lot !== place);
-  delete x.cash.rack[place]; delete x.cash.safe[place]; delete x.gambling.dens[place]; delete x.clubs.halls[place]; delete x.upgrades.sites[place]; delete x.lease.places[place]; delete x.names.places[place]; delete x.reno.jobs[place]; delete x.reno.finish[place];
+  delete x.cash.rack[place]; delete x.cash.safe[place]; delete x.gambling.dens[place]; delete x.clubs.halls[place]; delete x.upgrades.sites[place]; delete x.lease.places[place]; delete x.names.places[place]; delete x.reno.jobs[place]; delete x.reno.finish[place]; forgetPlace(sim, place);
   for (const g of x.gambling.regulars) if (g.den === place) g.here = false;
   for (const p of s.people) if (p.post === place) p.post = sim.city.home;
   if (s.raid?.biz === place) s.raid = null;

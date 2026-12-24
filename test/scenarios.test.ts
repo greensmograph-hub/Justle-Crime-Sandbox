@@ -12,6 +12,8 @@ import { matchOffer } from '../src/sim/turning';
 import { street } from './street';
 import { decorPlaces } from '../src/sim/decor';
 import { planLook, sendRound } from '../src/sim/reno';
+import { buyTool, cleanSpot, dirtAt, dirtSpots, setCleaner } from '../src/sim/dirt';
+import { pestsAt, spray } from '../src/sim/pests';
 
 const weed = SCENARIOS[0];
 const build = (of = weed) => { const sim = tourSim(of.start); beginRun(sim, of); const g = street(0, sim); setScene(g, of.start); return g; };
@@ -78,5 +80,33 @@ describe('test tour scenarios', () => {
     for (const lot of places) { expect(planLook(s, lot, 'fresh').ok).toBe(true); const had = s.state.dirty; expect(sendRound(s, lot).ok).toBe(true); expect(s.state.dirty).toBeLessThan(had); }
     expect(s.city.landmarks.some(m => m.kind === 'site')).toBe(true);
     expect(advanceRun(s).map(t => t.id)).toEqual(['reno.plan']);
+  });
+  it('runs the clean house scenario: dirty shop gets pests and cleaning fixes it', () => {
+    const cleanRun = SCENARIOS.find(q => q.id === 'clean')!, g = build(cleanRun), s = g.sim;
+    expect(advanceRun(s)).toEqual([]);
+    const shop = s.state.biz.find(b => b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home && b.lot < 1000)!;
+    expect(dirtAt(s, shop.lot)).toBeGreaterThan(90);
+    expect(pestsAt(s, shop.lot)).not.toBeNull();
+
+    // Buy a mop, spray pests, scrub the shop clean, assign a crew cleaner, and advance a day
+    expect(buyTool(s, 'mop').ok).toBe(true);
+    expect(spray(s, shop.lot).ok).toBe(true);
+    for (let i = 0; i < 4 && dirtAt(s, shop.lot) > 0; i++) {
+      const spot = dirtSpots(s, shop.lot)[0];
+      expect(spot).toBeDefined();
+      expect(cleanSpot(s, shop.lot, spot.id).ok).toBe(true);
+    }
+    expect(dirtAt(s, shop.lot)).toBe(0);
+    const helper = s.state.people.find(p => p.job === 'street' && !p.crew && p.met && p.rel >= s.trustFor('hire', p))!;
+    expect(s.recruit(helper).ok).toBe(true);
+    expect(setCleaner(s, helper, shop.lot).ok).toBe(true);
+    expect(advanceRun(s).map(t => t.id.split('.')[1])).toEqual(['tool', 'spray', 'scrub', 'crew']);
+
+    // Advance into day 2: shop stays clean and pest-free, finishing the scenario
+    s.advance(16);
+    expect(dirtAt(s, shop.lot)).toBeLessThan(20);
+    expect(pestsAt(s, shop.lot)).toBeNull();
+    expect(advanceRun(s).map(t => t.id)).toEqual(['clean.goal']);
+    expect(runLines(s).join('\n')).toContain('Goal reached');
   });
 });
