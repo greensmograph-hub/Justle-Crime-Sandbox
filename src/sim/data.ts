@@ -18,7 +18,8 @@ export type Item =
   | 'chip' // Brick broken small enough to pocket: see CHIPS
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
   | 'bugspray'
-  | 'shake'; // weed from a plant that was let go dry
+  | 'shake' // weed from a plant that was let go dry
+  | 'paint' | 'tile' | 'marble'; // for renovation jobs: see reno.ts
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -56,6 +57,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
+  paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
@@ -80,7 +82,7 @@ export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.incl
 export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
   corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler', 'bugspray'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8, chip: 10 }, value: 2600, income: 90, launder: 500 },
-  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'sugar', 'clay', 'neon', 'lumber', 'bricks', 'bugspray'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
+  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'sugar', 'clay', 'neon', 'lumber', 'bricks', 'paint', 'tile', 'bugspray'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   gallery: { label: 'Art gallery', sells: [], buys: { whisky: 12, topshelf: 12, cigars: 9 }, value: 9000, income: 90, launder: 500 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 7, whisky: 10 }, value: 4800, income: 160, launder: 900 },

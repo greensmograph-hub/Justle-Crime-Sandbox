@@ -43,6 +43,7 @@ import { growth } from './growth';
 import { pests } from './pests';
 import { grow } from './grow';
 import { decor } from './decor';
+import { reno } from './reno';
 import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
@@ -115,7 +116,7 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art,
-  pests, grow, names, porch, fobs, decor,
+  pests, grow, names, porch, fobs, decor, reno,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

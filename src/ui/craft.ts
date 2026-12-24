@@ -1,5 +1,5 @@
 import type { Sfx } from '../audio';
-import { Cut, Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, type Job } from '../game/craftRules';
+import { Cut, Fill, Harvest, Heat, Knead, Lay, Load, PLANTS, Pack, Pour, Roll, Trim, type Job } from '../game/craftRules';
 import type { MiniGame, Outcome } from '../game/minigame';
 import type { Task } from '../sim/craft';
 import type { FurnKind } from '../sim/data';
@@ -14,13 +14,14 @@ const HINT: Record<Task, string> = {
   sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
   knead: 'Fold as each ring closes on the clay', cut: 'Start at the top of the dashed line and hold to draw the blade down it', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
+  roll: 'Hold and roll it over the wall. Dip at the tray when it runs dry', lay: 'Set each piece as it passes over its place',
 };
-const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '' };
-const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose' };
+const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '', roll: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', lay: '' };
+const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
   private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
-  constructor(readonly job: Job, private task: Task, private kind: FurnKind, private title: string, private play: (n: Sfx, v?: number) => void) {}
+  constructor(readonly job: Job, private task: Task, private kind: FurnKind, private title: string, private play: (n: Sfx, v?: number) => void, /** The color going on the wall. */ private tint = '#e8e4f0') {}
   mount(el: HTMLElement) {
     el.innerHTML = '<div class="craft"><div class="ui-title"></div><div class="ui-hint"></div><canvas role="img"></canvas><div class="ui-hint keys"></div></div>';
     el.querySelector('.ui-title')!.textContent = this.title; this.note = el.querySelector('.ui-hint')!; this.hint = el.querySelector('.keys')!;
@@ -54,6 +55,8 @@ export class CraftView implements MiniGame {
     if (j instanceof Harvest) return [60 + j.rod * 100, 120];
     if (j instanceof Cut) return [40 + j.x * 440, 24 + Math.max(0, Math.min(1, j.reach)) * 180];
     if (j instanceof Heat) return [112, 110];
+    if (j instanceof Roll) return [j.x * W, 20 + j.y * 190];
+    if (j instanceof Lay) return [76 + (j.off.length % 5) * 92, j.off.length < 5 ? 110 : 168];
     return [W / 2, j instanceof Load ? 60 : 170];
   }
   private spray(n: number, colors: string[], x: number, y: number) {
@@ -85,10 +88,10 @@ export class CraftView implements MiniGame {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 34, (Math.random() - 0.5) * this.shake * 34);
     if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
-    else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j);
+    else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j); else if (j instanceof Roll) this.wall(j); else if (j instanceof Lay) this.laying(j);
     for (const b of this.bits) this.box(b.c, b.x - 2, b.y - 2, 4, 4);
     g.restore(); g.textBaseline = 'alphabetic'; if (j.done) this.stamp(j.score);
-    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : HINT[this.task];
+    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : j instanceof Roll ? `${HINT.roll}. ${Math.round(j.share * 100)}% covered` : j instanceof Lay ? `${HINT.lay}. ${Lay.PIECES - j.off.length} to go` : HINT[this.task];
     if (text !== this.said) { this.said = text; this.note.textContent = text; this.note.className = `ui-hint${j.done ? ` says ${j.score > 0.3 ? 'cash' : 'bad'}` : ''}`; }
   }
   private box(c: string, x: number, y: number, w: number, h: number) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
@@ -103,6 +106,26 @@ export class CraftView implements MiniGame {
     const { g } = this; g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = c;
     for (let i = -2; i <= 2; i++) { g.save(); g.rotate(i * 0.55); const l = size * (1 - Math.abs(i) * 0.17); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.18, -l * 0.5, 0, -l); g.quadraticCurveTo(-l * 0.18, -l * 0.5, 0, 0); g.fill(); g.restore(); }
     g.restore();
+  }
+
+  /** A bare wall, the paint tray and the roller. */
+  private wall(j: Roll) {
+    const x0 = Roll.WALL * W, w = W - x0 - 10, h = 190, y0 = 20, cw = w / Roll.COLS, ch = h / Roll.ROWS;
+    this.box('#8d887c', x0, y0, w, h);
+    for (let i = 0; i < j.coat.length; i++) if (j.coat[i]) this.box(this.tint, x0 + (i % Roll.COLS) * cw, y0 + Math.floor(i / Roll.COLS) * ch, cw + 0.5, ch + 0.5);
+    this.box('#3a3d44', 12, y0 + h - 46, x0 - 26, 46); this.box(this.tint, 16, y0 + h - 30, x0 - 34, 26);
+    const x = j.x * W, y = y0 + j.y * h, lift = j.held ? 0 : -6;
+    this.line([[x, y + lift], [x, y + 26 + lift], [x + 8, y + 52 + lift]], '#b8bcc0', 4); this.box(this.tint, x - 24, y - 9 + lift, 48, 18); this.box('rgba(0,0,0,.25)', x - 24, y + 4 + lift, 48, 5);
+    this.box('#0d0e11', 12, 12, x0 - 26, 8); this.box(this.tint, 12, 12, (x0 - 26) * j.load, 8);
+  }
+  /** Two courses of five, going down one at a time. */
+  private laying(j: Lay) {
+    const { g } = this, w = 84, h = 52, at = (i: number): [number, number] => [34 + (i % 5) * 92, i < 5 ? 84 : 142];
+    this.box('#4a4038', 14, 78, W - 28, 122);
+    for (let i = 0; i < Lay.PIECES; i++) { const [x, y] = at(i); g.strokeStyle = DIM; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); if (i < j.off.length) { this.box(this.tint, x + j.off[i] * 14, y, w, h); this.box('rgba(0,0,0,.2)', x + j.off[i] * 14, y + h - 6, w, 6); } }
+    const n = j.off.length; if (j.done || n >= Lay.PIECES) return;
+    // The piece in hand swings over the outline of where it belongs.
+    const [x] = at(n); this.box(this.tint, x + j.swing * 34, 30, w, 34); g.setLineDash([5, 4]); g.strokeStyle = TONES.cash; g.lineWidth = 2; g.strokeRect(x, 27, w, 40); g.setLineDash([]);
   }
 
   /** The planter from the front, cut open. */
