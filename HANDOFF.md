@@ -107,7 +107,7 @@ Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/ro
 
 ### 3. Countryside and airport
 
-**Built so far:** the county and the tunnel to it (README, "The county"). Still to do: gangs out there, a sheriff who notices strangers, stash barns and large grows, then the airport.
+**Built so far:** the county and the tunnel to it (README, "The county"), then its two gangs, the sheriff who notices strangers, lying low, quieter barns and the county airfield (README, "The county"). Left for later: the escape ending starts from `airport.spots.clerk` (a ticket under a fake name) or `spots.pilot` (the private hangar), and `spots.arrivals` is free for people who fly in. The stone and arms contacts are not built.
 
 - The Claude project's arms contact can stand in the county: any barn (`Lot.barn`) or the wood with the campfire has room.
 - The county counts as a district in elections and laws like any other.

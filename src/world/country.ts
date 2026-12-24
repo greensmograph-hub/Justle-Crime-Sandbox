@@ -1,4 +1,5 @@
 import { Rng, dist2 } from '../core/rng';
+import { layAirport, type Airport } from './airport';
 import { backDoorsOf, backStep, footing, frontStep, meets } from './backdoors';
 import { backGardens } from './yards';
 import { CURB, ROAD_HALF, SIDEWALK, clip, frontDoors, houseOf, lotFrame, lotPoint, makeShed, rectPoly, shoreRect, type BizKind, type Block, type City, type Corner, type DistrictKind, type Facing, type Lot, type Prop, type Pt, type Spot, type Strip } from './city';
@@ -15,6 +16,7 @@ export interface Country {
   /** Everything east of here is out of town. */ west: number;
   /** The way in from the city, and the way back. */ gates: [Gate, Gate];
   farms: Farm[]; lake: Pt[]; jetty: Strip;
+  /** Left out of games begun before there was one. */ airport?: Airport;
 }
 /** The mouth of the tunnel: which side of the road grid it is on, how far along, and the corner before it. */
 export interface Gate { side: Facing; t: number; corner: number }
@@ -74,7 +76,7 @@ function wayOut(city: City): Gate {
 }
 
 /** Adds the county to a city that has just been laid out. It draws from its own random numbers and only ever adds to the end of a list. */
-export function addCountry(city: City): City {
+export function addCountry(city: City, airport = false): City {
   const rng = new Rng(city.seed ^ 0x4c0f2b7d), axis = (n: number, from: number) => { const at = [from]; for (let i = 0; i < n; i++) at.push(at[i] + rng.range(96, 116)); return at; };
   const west = city.roadX[city.roadX.length - 1] + AWAY - 400, roadX = axis(WIDE, west + 400), roadZ = axis(DEEP, 0), half = roadZ[DEEP] / 2; roadZ.forEach((z, i) => { roadZ[i] = z - half; });
   const name = `${rng.pick(NAMES)} County`, main = rng.int(1, 2), streets: Country['streets'] = [rng.shuffle([...NS]).slice(0, WIDE + 1), rng.shuffle([...EW]).slice(0, DEEP + 1)]; streets[1][main] = `Route ${rng.int(2, 9)}`;
@@ -91,7 +93,9 @@ export function addCountry(city: City): City {
   const order = cells.map(c => ({ c, r: off(c) + rng.next() * 0.4 })).sort((a, b) => a.r - b.r).map(q => q.c), uses = new Map<string, Block['kind'] | 'shops' | 'houses'>();
   const wild = rng.shuffle<Block['kind']>(['lake', 'wood', 'wood', 'field', 'field', 'field', 'field', 'field']); order.forEach((c, n) => uses.set(`${c.i},${c.j}`, n === 0 ? 'shops' : n < 4 ? 'houses' : wild[n - 4]));
 
-  const props: Prop[] = [], parked: Spot[] = [], farms: Farm[] = []; let lake: Pt[] = [], jetty: Strip = { x0: 0, x1: 0, z0: 0, z1: 0 };
+  const props: Prop[] = [], parked: Spot[] = [], farms: Farm[] = []; let lake: Pt[] = [], jetty: Strip = { x0: 0, x1: 0, z0: 0, z1: 0 }, field: Airport | undefined;
+  // The airfield takes the last farm field, which is the furthest from the shops.
+  const site = airport ? [...order].reverse().find(c => uses.get(`${c.i},${c.j}`) === 'field') : undefined;
   const put = (kind: Prop['kind'], x: number, z: number, s = 1, face?: Facing, more: Partial<Prop> = {}) => { props.push({ kind, x, z, s, ...(face !== undefined && { face }), tint: rng.next(), ...more }); };
   const add = (b: Block, x0: number, z0: number, x1: number, z1: number, face: Facing, floors: number, extra: Partial<Lot> = {}): Lot => {
     const l: Lot = { id: city.lots.length, block: b.id, x0, z0, x1, z1, face, floors, style: rng.int(0, 2), tint: rng.next(), corner: 0, biz: null, name: '', ...extra }, p = lotPoint(l, 0); l.corner = nearest(p.x, p.z); city.lots.push(l); return l;
@@ -122,6 +126,8 @@ export function addCountry(city: City): City {
         if (rng.chance(0.7)) put('tree', ...P(rng.pick([1.8, f.w - 1.8]), -S * 0.6), rng.range(0.8, 1.2)); if (rng.chance(0.8)) put(rng.pick(['pool', 'shed', 'grill', 'washline', 'gazebo', 'picnic'] as const), ...P(f.w * 0.5, f.d + 3.4), 1, face); if (rng.chance(0.6)) put('tree', ...P(f.w * rng.next(), f.d + 9), rng.range(0.9, 1.4));
       }
       for (const [px, pz] of [[b.x0 + 0.8, b.z0 + 0.8], [b.x1 - 0.8, b.z1 - 0.8]]) put('lamp', px, pz);
+    } else if (use === 'field' && site?.i === i && site.j === j) {
+      field = layAirport(b);
     } else if (use === 'field') {
       // A farm: the house by the road, a track beside it, barns round a yard, and fields on every other side.
       const face = rng.int(0, 1) as 0 | 1, flip = rng.chance(0.5), X = (u: number) => (flip ? b.x1 - u : b.x0 + u), Z = (v: number) => (face ? b.z1 - v : b.z0 + v), box = (u0: number, v0: number, u1: number, v1: number): Strip => ({ x0: Math.min(X(u0), X(u1)), x1: Math.max(X(u0), X(u1)), z0: Math.min(Z(v0), Z(v1)), z1: Math.max(Z(v0), Z(v1)) }), W = b.x1 - b.x0, H = b.z1 - b.z0;
@@ -139,7 +145,7 @@ export function addCountry(city: City): City {
     } else { const c = mid(b); grove({ x0: b.x0 + 2, x1: b.x1 - 2, z0: b.z0 + 2, z1: b.z1 - 2 }, 95, (x, z) => dist2(x, z, c.x, c.z) > 60); put('tent', c.x + 2, c.z + 1, 1, 0); put('firebarrel', c.x - 2, c.z, 1, 0); }
   }
   // A few trees along the roads, on the grass and never on a pavement.
-  city.country = { name, district, roadX, roadZ, edges, streets, west, gates: [wayOut(city), { side: 2, t: roadZ[main], corner: cid(0, main) }], farms, lake, jetty };
+  city.country = { name, district, roadX, roadZ, edges, streets, west, gates: [wayOut(city), { side: 2, t: roadZ[main], corner: cid(0, main) }], farms, lake, jetty, ...(field && { airport: field }) };
   const mine = city.lots.slice(lot0); props.push(...backGardens(city.seed ^ 0x77, city.blocks, city.districts, mine, props, () => false));
   // Nothing in a yard stands in the way of a door, and nothing stands in a building.
   const steps = mine.filter(houseOf).flatMap(l => [...backDoorsOf({ lots: city.lots } as City, l.id).map(q => backStep(l, q.u, 1.2, 0.6)), ...frontDoors(l).map(q => frontStep(l, q.u, l.yard!))]);
