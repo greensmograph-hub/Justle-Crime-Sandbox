@@ -12,7 +12,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
-- Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- Cellar clubs have a long bar, a roped VIP platform, sofas and tables, and each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- A cellar club puts on one of four things: a DJ and dance floor, a live band, a cabaret with a grand piano and a singer, or a card room with gaming tables, slot machines and a cashier cage.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
 - Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
