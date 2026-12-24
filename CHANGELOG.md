@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.69.3
 
 - You can knock on the door of any home. Whoever is in comes to the door and talks, so you can reach people, hire them included, without breaking in. "Can I come in?" gets you asked inside once they know you a little. Walk in without being asked and they call the police.
 - Everybody on the street now has one home of their own, and is there when they are not out. A contact who names somebody gives you the address and the door, and that person waits in for a day and a half.
