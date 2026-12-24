@@ -70,7 +70,7 @@ export interface Avenue { a: number; b: number; block: number }
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
 export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | 'cityhall' | 'precinct' | Compound;
 /** `y` is the height the landmark stands on. */
-export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number }
+export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number; /** How far the obelisk's paving reaches, where something stands close by. */ paved?: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
 export interface Billboard { x: number; z: number; y: number; w: number; h: number; face: Facing; ad: number; block: number }
 /** The outline of a building in a sharp corner beside an avenue. `lot` is the building itself. */
