@@ -93,6 +93,8 @@ it('stands at racks in the street for the taking, and the empty place fills agai
   const go = (s: typeof q) => { put(g, s.x + Math.cos(s.yaw) * 1.2, 0.15, s.z - Math.sin(s.yaw) * 1.2); play(g, 1.2); return g.traffic.cars.find(c => c.bicycle?.rack === s.key)!; };
   const chained = go(locked); lookAt(g, chained); expect(g.target?.label).toMatch(/^Cut the chain/); g.use(); expect(g.driving).toBeNull();
   const c = go(q); lookAt(g, c); expect(g.target?.label).toMatch(/^Steal the/); g.use(); expect(g.driving).toBe(c); expect(bicycles(g.sim)[0].hot).toBe(true); expect(cycleOf(c).rack).toBeUndefined();
+  // Plate checks and tow trucks are for stolen cars.
+  expect(c.hot).toBeUndefined();
   expect(q.key in g.sim.state.x.bicycles.gone).toBe(true); g.sim.state.day += BICYCLE.refill; bicyclesDay(g.sim); expect(q.key in g.sim.state.x.bicycles.gone).toBe(false);
 });
 it('answers the horn key with a bell, and leaves it alone on foot', () => { const g = scene(); expect(bicyclesPlay.key!(g, 'KeyH')).toBe(false); });

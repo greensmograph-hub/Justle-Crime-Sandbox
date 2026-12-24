@@ -10,6 +10,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Bicycles stand at racks and other people ride them. You can steal one, with bolt cutters if it is chained, and yours can be stolen. A lock makes that rare, and so does wheeling it inside.
 - Run your own bicycle shop. Weld frames on a jig, build bicycles on an assembly stand, true the wheels and put them on a rack. Buyers come in by day and ride off on them. Work on your own bicycle there at half price, take one apart, or sell one to somebody in the street.
 - Test tour: "Riding a bicycle", "The bicycle store", "Taking one, and losing one" and "Your own bicycle shop". The Grow house game starts with an old bicycle outside.
+- Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
+- Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
+- Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
+- Test tour: "A stolen car that will not stay yours".
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
