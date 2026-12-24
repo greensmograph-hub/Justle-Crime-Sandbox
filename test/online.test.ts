@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { crewBars } from '../src/sim/rivals';
 import { BIZ, FURN, ONLINE, TRADE_PACE, type FurnKind } from '../src/sim/data';
 import { buryNews, buyCoins, cooling, hypeShop, sellClicks, sellCoins, takeGig } from '../src/sim/online';
 import { Sim, type Biz, type Furn } from '../src/sim/sim';
@@ -25,7 +26,7 @@ describe('newer businesses', () => {
     expect(s.freeLift(b)).toBeUndefined();
     s.advance(4.1); expect(lift.done).toBe(1);
     s.collect(lift, { x: 0, y: 0, z: 0 }); expect(s.carrying('carparts')).toBe(9);
-    const other = s.state.biz.find(x => s.kind(x) === 'garage' && x.faction === -1)!; s.state.people[other.owner].rel = 25;
+    const other = s.state.biz.find(x => s.kind(x) === 'garage' && x.faction === -1 && !crewBars(s, x))!; s.state.people[other.owner].rel = 25;
     const before = s.state.dirty; expect(s.chopCar(other).ok).toBe(true); expect(s.state.dirty).toBeGreaterThan(before); expect(s.chopCar(other).ok).toBe(false);
   });
   it('mines coin on paid power, slower when the room overheats', () => {

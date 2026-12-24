@@ -211,10 +211,14 @@ export const keepWhole = (l: Lot) => { whole.add(l); };
 const lowBay = new WeakSet<Lot>();
 export const keepLowBay = (l: Lot, on = true) => { if (on) lowBay.add(l); else lowBay.delete(l); };
 export const highBay = (l: Lot) => (l.biz === 'garage' || l.biz === 'chop') && !l.slant && !l.mark && !l.civic && !l.former && l.floors > 1 && !lowBay.has(l);
+/** Buildings that are a warehouse and nothing else: a body shop has the whole front, with nobody living over it. See sim/bodyshops.ts. */
+const works = new WeakSet<Lot>();
+export const keepWorks = (l: Lot) => { works.add(l); };
+export const isWorks = (l: Lot) => works.has(l);
 /** Height of the ceiling in one. */
 export const BAY_CEIL = GROUND_FLOOR + 2.9;
-/** Gives a building the big ground floor of a warehouse. */
-export const makeShed = (l: Lot) => { sheds.add(l); };
+/** Gives a building the big ground floor of a warehouse, or takes it away. */
+export const makeShed = (l: Lot, on = true) => { if (on) sheds.add(l); else sheds.delete(l); };
 export const isWhole = (l: Lot) => whole.has(l);
 /** Buildings a save holds on to as they were before houses and the tallest penthouses were re-planned, because something in it points at a room there. */
 const plain = new WeakSet<Lot>();
@@ -245,6 +249,7 @@ const LET = 4, NOOK = 1.8, BACK = 2;
 interface Layout { /** The shop floor, along the front. */ a: number; b: number; /** Where it starts, from the street, and how deep it is. */ from: number; deep: number; /** What is left beside it, and whether that is the shop's own storeroom or space for somebody else. */ rest: [number, number] | null; store: boolean }
 function layout(l: Lot): Layout {
   const end = lotFrame(l).w - WALL, up = shopLevel(l) > 0, start = up ? WALL : PASSAGE, front = up ? WALL : 0, full = skeleton(l).c0 - 0.12 - front, size = l.biz && !settled.has(l) ? sizeOf(l) : undefined;
+  if (works.has(l)) return { a: PASSAGE, b: end, from: 0, deep: full, rest: null, store: false };
   if (!size) return { a: PASSAGE, b: end, from: 0, deep: full > 9 ? SHOP_DEPTH : full, rest: null, store: false };
   const pick = ([p, q]: [number, number], n: number) => p + (q - p) * own(l, n), room = end - start;
   // The width first. What is left over is let to somebody else, or is the shop's own storeroom if it is too narrow for that.
