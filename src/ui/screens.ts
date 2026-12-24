@@ -1,6 +1,6 @@
 import { SPECS } from '../game/carPhysics';
 import { chew, takeoutRows } from './needs';
-import { buyFob, fobPrice } from '../sim/fobs';
+import { SCANNER, buyFob, buyScanner, fobPrice, hasScanner } from '../sim/fobs';
 import { customName } from '../sim/names';
 import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
 import { cutChain } from '../game/locks';
@@ -114,6 +114,7 @@ export class Screens {
       const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
       return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
     }));
+    if (SCANNER.at.includes(k) && !gang) rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'pager', label: hasScanner(sim) ? 'Fob scanner: owned' : 'Fob scanner', note: `${money(SCANNER.price)} · Copies the code of a key fob, for the cars that lock by one`, off: hasScanner(sim), run: () => buyScanner(sim) });
     if (k === 'garden') rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'cutters', label: hasWeapon(sim, 'cutters') ? 'Bolt cutters: owned' : 'Bolt cutters', note: `${money(WEAPONS.cutters.price)} · ${WEAPONS.cutters.note}`, off: hasWeapon(sim, 'cutters'), run: () => { const r = buyWeapon(sim, 'cutters'); if (r.ok) this.g.weapon = slotOf('cutters'); return r; } });
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
     if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) });
@@ -358,4 +359,4 @@ export class Screens {
   toggleSound: () => void = () => {};
 }
 const PARTS: FurnKind[] = ['computer', 'netrack', 'drives'];
-const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe'];
+const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe', 'fobdoor'];

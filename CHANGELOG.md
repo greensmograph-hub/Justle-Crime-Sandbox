@@ -24,6 +24,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
 - Sewing machines have their own steady stitching sound.
 - Abandoned cars are now the rusted car model.
+- Muscle cars, off-roaders, limousines and sport bikes now lock by key fob. No slim jim or hot-wiring: you need a fob scanner, $900 at a phone shop or chop shop, and copy the code off the dial. Dragging the driver out of one in traffic still works.
+- Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
+- Test tour: "Cars with key fobs" and "Fob locks on your places".
 
 ## 0.68.0
 
