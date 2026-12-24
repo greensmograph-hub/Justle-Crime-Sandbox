@@ -7,6 +7,7 @@ import { officeAt } from './council';
 import { away } from './crew';
 import { roomAt } from './hall';
 import { hangoutAt } from './hangouts';
+import { flatAt, flats } from './landlord';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
 import { onClock } from './schedule';
@@ -45,7 +46,7 @@ export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number }
   return { rats, bugs: 3 + Math.floor(luck(sim, place, 'bugs') * 6) };
 }
 /** The player's own places that need spraying. */
-export const infestedOwned = (sim: Sim) => sim.owned().map(b => b.lot).filter(place => pestsAt(sim, place));
+export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim)].filter(place => pestsAt(sim, place));
 export const callAt = (sim: Sim, place: number) => pestsOf(sim).calls.find(c => c.place === place);
 export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PESTS.rich * wealth(sim, place)) * sim.bend('job')) / 5) * 5;
 /** The shopkeeper who would pay for a spraying nobody asked for: theirs, and open. */
@@ -111,7 +112,7 @@ function callerIn(sim: Sim, lot: number, r: Rng): { place: number; who: string }
   const found: { place: number; who: string }[] = [], b = sim.bizAt(lot);
   if (b && b.faction !== 0 && b.owner >= 0 && b.status !== 'shut') found.push({ place: lot, who: sim.name(sim.state.people[b.owner]) });
   for (const u of planOf(sim.city, lot).units.values()) {
-    if (sim.bizAt(u.place) || (u.kind !== 'flat' && u.kind !== 'studio' && u.kind !== 'loft' && u.kind !== 'office')) continue;
+    if (sim.bizAt(u.place) || flatAt(sim, u.place) || (u.kind !== 'flat' && u.kind !== 'studio' && u.kind !== 'loft' && u.kind !== 'office')) continue;
     // Rooms that are somebody else's already: the hall, a council office, a den.
     if (roomAt(sim, u.place) || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
     if (u.kind === 'office' && !tenantOf(sim.city, u.place)) continue;

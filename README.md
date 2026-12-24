@@ -331,6 +331,10 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 - **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`. Cutting the chain takes bolt cutters in the hand (`cuttersOut`).
 - **A dark place** is also drawn with its lights off (`src/render/security.ts`).
 
+## The apartment building
+
+`src/sim/landlord.ts`, numbers in `LAND`. One run-down building of 3 to 8 flats, bought with bank money. A repair is a renovation job (`REPAIR` in `sim/reno.ts`), so materials, the ladder, the mini-games and delivery are shared; the superintendent is its crew. Tenants are people off the street who then live in the flat (`sim/visits.ts`), pay each morning under the grace and notice of `sim/lease.ts`, and can be seized from (`sim/seize.ts`). Bills and troubles have luck of their own, so the rest of the game rolls as before. Screens are in `ui/landlord.ts`.
+
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.

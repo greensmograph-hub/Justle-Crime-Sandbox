@@ -1,3 +1,4 @@
+import { flatAt } from './landlord';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
@@ -769,7 +770,7 @@ export class Sim {
   space(lot: number) { return Math.round(roomsOf(this.city, lot).reduce((n, r) => n + (r.u1 - r.u0) * (r.v1 - r.v0), 0)); }
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number, free = false): Result {
-    if (this.bizByLot.has(lot)) return no('Already yours.');
+    if (this.bizByLot.has(lot) || flatAt(this, lot)) return no('Already yours.');
     if (lot === fieldOffice(this) || isHideout(this, lot)) return no('That one is taken.');
     const firm = tenantOf(this.city, lot); if (firm) return no(`${firm.name} rents that one.`);
     const cost = free ? 0 : this.unitCost(lot);

@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { vermin } from '../game/pests';
 import { money } from '../core/money';
+import { flatAt } from '../sim/landlord';
 import { PESTS, infestedOwned, kindOfPlace, onPestDuty, pestWork, pestsOf, sendPestControl, setPestDuty, takeCall } from '../sim/pests';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -28,7 +29,7 @@ export const pestsScreen: Screen = {
     const rows: Row[] = [{ h: 'Pest control', tone: 'goal', ...(on && { n: 'on the job' }) }];
     rows.push({ label: on ? 'Take them off pest control' : 'Keep them on pest control', note: on ? 'They go back to their usual work only' : `Your places first, then calls. ${PESTS.hours} hours each, a can a time`, run: () => setPestDuty(sim, p, !on) });
     if (out) rows.push({ p: `Out spraying ${sim.lotName(out.place)}.` });
-    else for (const place of pestWork(sim).slice(0, 5)) rows.push({ label: `Send to ${sim.lotName(place)}`, note: sim.bizAt(place)?.faction === 0 ? 'yours' : 'a paying call', run: () => sendPestControl(sim, p, place) });
+    else for (const place of pestWork(sim).slice(0, 5)) rows.push({ label: `Send to ${sim.lotName(place)}`, note: sim.bizAt(place)?.faction === 0 || flatAt(sim, place) ? 'yours' : 'a paying call', run: () => sendPestControl(sim, p, place) });
     return rows;
   },
   hud(g) {

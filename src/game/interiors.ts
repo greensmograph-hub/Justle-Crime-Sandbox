@@ -22,7 +22,7 @@ interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
 export interface Host {
-  owned(place: number): boolean;
+  owned(place: number): boolean; /** Seen to, so not shown as run down. */ tidy?(place: number): boolean;
   /** The wall and floor theme on a place, if it has one. */
   worn?(place: number): Theme | undefined;
   /** How broken a thing is: 0 whole, 1 cracked, 2 wrecked. */
@@ -129,7 +129,7 @@ export class Interiors {
   private mine(level: Level) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join('') + level.rooms.map(r => (r.place < 0 ? '' : this.host.coatKey?.(r.place) ?? this.host.worn?.(r.place)?.id ?? '')).join(); }
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
-    const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side))), mesh = new THREE.Mesh(b.geometry, this.mat);
+    const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p)), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL));
     for (const o of doors) this.doors.add(l.id, o, level.y);

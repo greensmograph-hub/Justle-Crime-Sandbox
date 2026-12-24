@@ -1,3 +1,4 @@
+import { forSale } from '../sim/landlord';
 import { introduce, newList, onYard, spotsFor, yardOf, type Mark } from '../sim/exporter';
 import { addOrder } from '../sim/carwork';
 import { plantBait, plantBoss } from '../sim/cartrouble';
@@ -800,6 +801,8 @@ export const CHECKS: Check[] = [
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
       }; })() },
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
+    { id: 'landlord', title: 'Your own apartment building', todo: 'You have money in the bank. Open Empire (Tab), and under "Run-down buildings for sale" mark one, walk there and buy it. Plan the repairs on a flat, have the materials sent round, and do the walls at the ladder. Give the keys to somebody who is asking, then sleep.', expect: 'The flat is grimy until it is repaired and clean after. Applicants say something about themselves, and $40 tells you what they are really like. Rent comes into the bank each morning with a till sound. A late payer owes, and can be asked at the door or given notice.',
+      go: { sim: (s: Sim) => { s.state.bank = 12000; s.state.dirty = 1500; s.state.hour = 10; }, place: (g: Game) => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; } } },
   ]),
   ...group('New 19: corners', [
     { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, add a second product beside it, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. Up close you hear quiet money when one is served, and both nod. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
