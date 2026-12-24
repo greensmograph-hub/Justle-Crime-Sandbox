@@ -6,6 +6,7 @@ import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
 import { GROW_HOURS, SUPPLY } from './data';
 import { withYou } from './flash';
+import { WHOLESALE, soldTo, supplierOut } from './wholesale';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
@@ -426,7 +427,7 @@ export class Sim {
   // ---------- trade ----------
   price(b: Biz, item: Item, tier: Tier = this.tierOf(b)) {
     // Supplies go at list price, so that carrying them from one shop to the next makes nothing.
-    if (this.uses(b).includes(item)) return ITEMS[item].price;
+    if (this.uses(b).includes(item)) return Math.round(ITEMS[item].price * (supplierOut(this, item) ? WHOLESALE.scarce : 1));
     const turf = this.control(this.lot(b).corner) === 0 ? 1.1 : 1, m = this.state.market[this.district(b.lot)];
     return Math.round(ITEMS[item].price * TIERS[tier].mult * turf * (m[item] ?? 1) * this.bend('price', this.keeper(b), b.lot));
   }
@@ -475,6 +476,7 @@ export class Sim {
     // Trust comes from doing business today, not from slicing one sale into ten.
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
     b.dealDay = this.state.day; if (item === 'weed' || item === 'shake') this.bump('weedShop');
+    if (supply) soldTo(this, b, total);
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5, this.keeper(b));
     return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
@@ -1145,7 +1147,7 @@ export class Sim {
         if (!uses.includes(i)) { b.stock[i] = clamp(had - sold + Math.ceil(max * 0.35), 0, max); continue; }
         // Here `sold` is what the shop worked through. Its deliveries have their own luck.
         const full = this.shelfMax(b, i);
-        const van = new Rng(hashSeed(`delivery ${s.seed} ${s.day} ${b.lot} ${i}`)), brought = van.chance(SUPPLY.missed) ? 0 : Math.round((full - Math.max(0, had - sold)) * van.range(...SUPPLY.brings));
+        const van = new Rng(hashSeed(`delivery ${s.seed} ${s.day} ${b.lot} ${i}`)), brought = supplierOut(this, i) || van.chance(SUPPLY.missed) ? 0 : Math.round((full - Math.max(0, had - sold)) * van.range(...SUPPLY.brings));
         if (sold > had) lacked += (sold - had) / sold / uses.length;
         b.stock[i] = clamp(had - sold + brought, 0, full); b.demand[i] = Math.max(0, Math.floor(full * SUPPLY.wants) - b.stock[i]!);
       }

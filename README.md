@@ -580,6 +580,15 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 
 Shops with `uses` in `BIZ` (`src/sim/data.ts`) work with some of what they sell. Each night they use some and may get a delivery (`SUPPLY`, `economy` in `src/sim/sim.ts`). They sell only what is over a fifth of a full shelf (`sim.spare`), and a shelf of their own supplies holds three crates. Under half they buy it from the player at list price. A shop that ran out loses up to a quarter of a day's income. Other shops, and the player's own, work as before.
 
+### Wholesalers
+
+`src/sim/wholesale.ts`, state `sim.state.x.wholesale`: the two places those deliveries come from (`HOUSES`), each a warehouse or office with somebody in it. Between them they carry every `uses` item; a new one has to be added to one of them.
+
+- They sell crates at 75% of the list price, three of each good a day (`WHOLESALE`), to a player who has a shop or a shopkeeper's good word. The word is asked of an owner the player supplies or could, at deal-level trust.
+- That owner notices the player selling supplies to their shop, and hears of half the sales to their friends'. How they take it is their `stanceOf`: loyal ones lose a lot of trust and will not agree to it, greedy ones want 20% of each sale, easygoing ones hardly mind. Saying so first avoids the loss of trust, except with a loyal one, and anybody with a grudge gets the player shut out for 8 days.
+- Holding one up (bat or pistol) takes three crates, stops its deliveries for 3 days, raises what its shops pay by 30% and shuts the player out for 10.
+- Not built: robbing a delivery van on the road.
+
 ### Bicycles
 
 `oldbike`, `citybike` and `racebike` are car kinds with `pedal` set in their `CarSpec`: driven, parked and crashed by the car code, with no engine, fuel, lights, alarm, radio or trunk, and never the player's car. Anything that picks a car from the street should skip kinds with `pedal`.
