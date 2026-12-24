@@ -48,6 +48,7 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 import { customName } from './names';
 import { leave } from './porch';
+import { watching } from './pressure';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
@@ -96,7 +97,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'shake'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'shake', 'paint', 'tile'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -833,7 +834,7 @@ export class Sim {
   wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post) * (shiftOf(this, p) === 'all' ? 1 : SCHEDULE.pay)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
   /** Guards on their shift at a place. */
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p)); }
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */

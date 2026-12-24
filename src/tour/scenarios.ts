@@ -6,8 +6,10 @@ import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
 import { lotPoint } from '../world/city';
-import { atHome, type Check, type Jump } from './checks';
-import { face, home, owner, shops } from './stage';
+import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
+import { pushIn } from '../sim/pressure';
+import { atHome, byCorner, type Check, type Jump } from './checks';
+import { face, furnish, home, own, owner, shop, shops } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -24,7 +26,9 @@ const planters = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'planter' &
 const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (sim.has(p.lot, 'filter') || sim.has(p.lot, 'camera')));
 const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
 
+const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
+const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
@@ -67,6 +71,71 @@ export const SCENARIOS: Scenario[] = [
         ['Lost to mold, pests and dry soil', `${stat(s, 'weedSpoiled')} weed`], ['Plants cut by thieves', `${stat(s, 'plantsStolen')}`], ['Taken by police', `${stat(s, 'weedSeized')} weed`],
       ];
     },
+  },
+  {
+    id: 'reno', title: 'Fixer-upper',
+    brief: 'You have a shop of your own and your flat, and both look tired. Give each a new look, any way you like. The tasks walk the whole job: materials, the work by hand, the work by crew.',
+    kit: '$1,500 in your pocket, a shop that is yours, your flat, and one person ready to work for you. Rival gangs are calm.',
+    goal: { text: 'Finish two renovations', want: 2, have: s => stat(s, 'renovated'), show: n => `${n}`, par: 3 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 1500 },
+      sim: s => {
+        const b = own(s, shops(s, (_, k) => ['corner', 'laundry', 'video', 'diner'].includes(k))[0]);
+        b.closedUntil = 0;
+        const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
+        p.rel = s.trustFor('hire', p) + 30; p.met = true;
+        s.state.hour = 10;
+      },
+      place: g => {
+        atHome(g);
+        const garden = shops(g.sim, (_, k) => k === 'garden')[0];
+        if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: paint, tiles, lumber, bricks' };
+      },
+    },
+    tasks: [
+      reno('plan', 'Plan a new look', 'Open the phone (Tab), Empire, and under "Walls and floors" pick your shop or your flat, then a look.', 'The page lists what the job takes and where to get it. Nothing on the walls changes yet.', s => stat(s, 'renoPlanned') > 0),
+      reno('materials', 'Get the materials in', 'Buy crates at the garden supply and carry them to the ladder, have them sent round from the phone, or lift some off a building site.', 'The job counts them off and says when it has everything.', s => stat(s, 'renoStocked') > 0),
+      reno('hand', 'Do a wall yourself', 'Go to the ladder and press E. Paint it, or lay it piece by piece.', 'One wall changes, the coat takes a few hours to set, and the place is closed until the job is done.', s => stat(s, 'renoByHand') > 0),
+      reno('crew', 'Put somebody on it', 'Hire the person who knows you (Tab, People) and post them at a place with work planned. Sleep a while.', 'The walls go up one at a time without you, over about a day, and the floor last.', s => stat(s, 'renoByCrew') > 0),
+      reno('goal', 'Finish two renovations', 'Do up both places. Watch what it costs, and what the shop loses while it is closed.', 'Both wear their new looks, and the shop earns again the next morning.', s => stat(s, 'renovated') >= 2),
+    ],
+    numbers: s => [
+      ['Places done up', `${stat(s, 'renovated')}`], ['Walls and floors by hand', `${stat(s, 'renoByHand')}`], ['By crew', `${stat(s, 'renoByCrew')}`],
+      ['Supplies', money(stat(s, 'paidSupplies'))], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Deliveries sent round', `${stat(s, 'renoSent')}`], ['Lifted off sites', `${stat(s, 'renoLifted')}`],
+      ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ],
+    },
+    {
+    id: 'corner', title: 'Two corners',
+    brief: 'You hold two corners. One is running, but a gang sells right next to your seller and the money looks light. The other one is empty. Sort out the first, open the second, and take $3,000 in the street.',
+    kit: '$900 in your pocket, a corner store of yours with weed, vapes and Brick chips on the shelf, one runner already selling, and three people ready to work for you. Gangs are calm, apart from the one on your corner. Police behave as usual.',
+    goal: { text: `Take ${money(CORNER_GOAL)} on your corners`, want: CORNER_GOAL, have: s => stat(s, 'cornerCash'), show: money, par: 6 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 900 },
+      sim: s => {
+        const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), at = s.lot(b).corner, crew = s.state.people.filter(p => p.job === 'street' && !p.crew && p.lot < 1000).slice(0, 4), [seller, ...rest] = crew;
+        furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 70, vapes: 40, chip: 70 }); s.state.hour = 15; s.assign(seller, 'runner', b.lot); seller.met = true; seller.rel = 14;
+        for (const p of rest) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+        // The shop's own corner, and the one beside it, which its name reaches.
+        for (const c of [at, s.city.corners[at].adj[0]]) s.state.influence[c] = s.state.influence[c].map((_, f) => (f ? 0 : 9));
+        openCorner(s, at, seller, 'weed'); pushIn(s, at, 1); pitchAt(s, at)!.skim = { on: true, kept: 160, day: s.state.day - 3, told: true, caught: false };
+      },
+      place: g => byCorner(g, worked(g.sim)[0]),
+    },
+    tasks: [
+      corner('count', 'Check the count', 'Open your corner on the phone (Tab, Empire) and check the count. Then decide what to do about your seller.', 'You learn how much is missing. A warning brings half of it back and keeps them honest for a while. Letting them go frees the corner.', s => stat(s, 'counts') > 0),
+      corner('rivals', 'Get the gang off your corner', 'Knock their seller down, post a guard, or agree to the sit-down they want and make a deal.', 'Their seller is gone, a message says why, and your seller gets the whole trade back.', s => stat(s, 'seenOff') > 0),
+      corner('lookout', 'Post a lookout', 'Hire one of the people who know you (Tab, People), make them a guard, and post them on the corner.', 'They stand on the corner in their hours. When police sweep it you get a message, and hear a whistle if you are near.', s => Object.keys(s.state.x.corners.looks).length > 0),
+      corner('second', 'Open your second corner', 'Hire another runner, post them at your shop, and put them on the corner next door. Pick what suits the area.', 'Both corners show under Empire with what they took today, and both sellers stand in the street.', s => worked(s).length > 1),
+      corner('both', 'Sell two products on one corner', 'Pick something to sell beside the first product, and change it.', 'Customers for both turn up, and the card shows what is left of each. The corner buys no more in all, but each price falls more slowly.', s => worked(s).some(c => goodsOf(pitchAt(s, c)!).length > 1)),
+      corner('turn', 'Turn a corner', 'Keep selling for a few days until a corner turns relaxed, trendy or rough. Then walk round it.', 'A message says what it is becoming. New paper is on the walls, or windows are boarded up, more people stand about, and the shops there gain or lose.', s => worked(s).some(c => lookOf(s, c))),
+      corner('goal', `Take ${money(CORNER_GOAL)} on your corners`, 'Keep both corners supplied and staffed until the money adds up. Watch what police, rivals and your own people cost you.', 'The goal ticks over, and the Scenarios tab shows days taken, money in, and losses.', s => stat(s, 'cornerCash') >= CORNER_GOAL),
+    ],
+    numbers: s => [
+      ['Sold on corners', `${stat(s, 'cornerSales')} for ${money(stat(s, 'cornerCash'))}`], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ['Kept by sellers', money(stat(s, 'skimmed'))], ['Police sweeps', `${stat(s, 'sweeps')}, ${stat(s, 'dodged')} of them seen coming`], ['Taken in sweeps', `${stat(s, 'sweptGoods')} goods`], ['Gangs that pushed in', `${stat(s, 'pushed')}, ${stat(s, 'seenOff')} gone again`],
+    ],
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);
