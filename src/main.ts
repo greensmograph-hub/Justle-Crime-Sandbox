@@ -86,6 +86,7 @@ import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
+import { setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -260,8 +261,11 @@ function resize() { psx.resize(innerWidth, innerHeight, camera); }
 function begin(sim: Sim | null) {
   if (sim) {
     session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
+    setScenarioStreet(session.game);
     const kin = cousin(sim)!, bar = kin.lot;
-    session.screens.mark(bar); toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's marked on your map.`);
+    // A scenario has its own first thing to point the way to, so the bar is only named.
+    if (!sim.state.x.scenario.id) session.screens.mark(bar);
+    toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's ${sim.state.x.scenario.id ? 'on your map' : 'marked on your map'}.`);
   }
   enter();
 }
@@ -283,7 +287,9 @@ function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new 
 /** Twice a second, ticks off the tasks of a scenario. */
 let lookAt = 0;
 function watchRun(dt: number) {
-  if (!inRun || (lookAt -= dt) > 0) return; lookAt = 0.5;
+  if ((lookAt -= dt) > 0) return; lookAt = 0.5;
+  watchScenario(session.game.sim);
+  if (!inRun) return;
   const met = advanceRun(session.game.sim);
   tour.progress(met);
 }
@@ -377,7 +383,7 @@ const menu = new MainMenu($('menuBody'), {
   tour: () => tour.open(),
   saved: saved && { day: saved.day, cash: saved.dirty, bank: saved.bank, corners: session.game.sim.corners(0), total: turf(session.game.city) },
   resume: () => begin(null),
-  start: (seed, chosen, forTour) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; if (forTour) touring = true; begin(sim); tour.drawCard(); },
+  start: (seed, chosen, forTour, scenario) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario); if (forTour) touring = true; begin(sim); tour.drawCard(); },
   lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
 });
