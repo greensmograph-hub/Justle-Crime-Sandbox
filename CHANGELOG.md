@@ -9,7 +9,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
 - A good looking car adds to your style, and part of the work counts when you trade the car in.
 - Test tour: "Work on your own car".
-- Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
 - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
 - Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
 - Fixed: the back door of the police station now shows in the wall where it opens.
@@ -17,10 +16,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
 - The estimate on a corner now counts the custom that comes as the corner gets known.
 - Test tour: "Cheap muscle and good muscle".
-- Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
-- You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
-- Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.
-- The Grow house scenario starts with a hand truck in the room. Test tour: "Hand truck".
 - You can get behind a crew and help it grow. A corner crew becomes a known crew with a name, a color and more corners, and then a small gang with a seat when gangs sit down. It takes weeks of looking after them, and they decide for themselves.
 - What you give a crew shapes it. Guns make them feared, goods make them rich, advice makes them last. You get a cut you set yourself, and they can buy from one of your places every morning.
 - Gangs lean on crews you back. Send guards or money, or go there and tell the gang to leave.
@@ -42,6 +37,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+
+## 0.69.2
+
+- Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
+- You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
+- Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.
+- The Grow house scenario starts with a hand truck in the room. Test tour: "Hand truck".
+- Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
 
 ## 0.69.1
 
