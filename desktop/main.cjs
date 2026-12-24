@@ -2,6 +2,10 @@
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('node:path');
 
+// Electron names the save folder after the app. It stays "Justle", the game's old name, so saves are still found.
+// This has to run before the single-instance lock, which lives in that folder.
+app.setPath('userData', path.join(app.getPath('appData'), 'Justle'));
+
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   let win = null;
@@ -9,7 +13,7 @@ else {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null); // no browser shortcuts such as Ctrl+R or Ctrl+W
     win = new BrowserWindow({
-      fullscreen: true, backgroundColor: '#000000', show: false, title: 'Justle Crime Sandbox',
+      fullscreen: true, backgroundColor: '#000000', show: false, title: 'Justle World',
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     win.once('ready-to-show', () => win.show());

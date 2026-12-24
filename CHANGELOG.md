@@ -1,9 +1,11 @@
 # Changelog
 
-What has changed in Justle, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
 ## Unreleased
 
+- The game is now called Justle World, on the title screen, the window and the app. Your saves stay where they are.
+- A new title screen. "Justle" is painted in graffiti on brick, "World" shimmers in gold with a Cuban link chain swinging from it, and an original 90s rap beat plays until you start. The Sound option turns it off.
 - Motorcycles. Three of them, a street bike, a sport bike and a steam bike, stand at kerbs and ride in traffic. Steal one with no door to force, or drag the rider off.
 - You can see yourself riding. A bike leans into bends, and a hard crash throws you off it. Parked bikes rest on their stands.
 - Garages sell motorcycles too. Each comes in three paint colors, and chop shops pay less for one than for a car. A bike has no trunk, so your loaded car stays yours while you ride.
