@@ -331,6 +331,17 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
+## Hand trucks
+
+A hand truck moves up to four crates on foot, before there is a car with a trunk (a trunk holds eight). Rules and numbers are in `src/sim/dolly.ts` (`DOLLY`), pushing in `src/game/dolly.ts`, the model in `src/render/dolly.ts`, the shop row and the Bag page in `src/ui/dolly.ts`. Checked by `test/dolly.test.ts`.
+
+- **A crate on one is an ordinary crate** in `state.crates` with `on` set to the truck's id, so arrests, saves and drawing still find it. Skip those with `on` wherever loose crates are picked up, stacked or tidied. The trucks themselves are in `x.dolly.list`.
+- **While it is pushed** (`pushed`), its load counts as carried (`carrying`, `spend`), and anything the player is handed goes on it (`settleHand`, `withTop`). A purchase also goes on one parked within four meters.
+- **Never stuck:** it is held out in front of the player and slides along or draws in at walls, so it only ever stops them walking forward. A parked one is not solid. On stairs and curbs it is hauled at half pace.
+- **It lets go by itself** when the player gets in a car, falls, swims, flies the drone or is moved more than three meters. An elevator takes it along.
+- **Theft** is the porch's (`tempt` in `src/sim/porch.ts`): outside, out of sight and loaded, it loses the top crate at a time after a warning. The truck itself is never stolen.
+- **Crew** can't use one yet. `Dolly.by` takes a person's id for when they do.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.
@@ -487,11 +498,35 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - **City rankings** (`src/sim/ranks.ts`): the player against every gang they know of, by money, sales in the last seven days, corners and people. Gangs' sales are worked out once a day from their open shops, how rich the streets are and how many people they have (`RANKS` in `src/sim/data.ts`), and their figures are rounded to what the street would know.
 - **The people** (`src/sim/nemesis.ts`): everybody in a gang has a file with a job (`JOBS`), a strong point, a weak spot, a level and a grudge. Losing a job costs the gang something until `fill` moves a soldier up. Somebody put down in the street may live (`livesOn`) and come back with a scar, and whoever puts the player down goes up a level (`triumph`). The file also keeps what the player knows, added by `spot`, `learn` and `dig`, and read by `known`. `src/game/nemesis.ts` is the street side, `src/ui/board.ts` the corkboard's screen and `src/render/board.ts` the photos on it. Numbers are in `NEMESIS`. Checked by `test/nemesis.test.ts`.
 - **Deals** (`DEALS`) are made there: keep apart, no attacks, or war together. `terms` sets prices from anger, temper, the player's word and how a war is going. Anything that hurts a gang goes through `crossed`, and any shop that becomes the player's through the `claimed` hook, which is where deals get broken.
-- **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
+- **Corner crews** hold one corner, and only the ones the player backs grow (see "Crews that grow"). `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
 - **What corner crews do for money** (`src/sim/rough.ts`): `WORK` lists the jobs, each with a low base chance and what a gun, something to swing, a car or phones adds. `skill` differs between crews and grows with practice and trust, and `settle` adds a day's luck the player never sees. What was lent comes back only if the job works. A failed job can put a crew off the street (`laidUp`), and a gang may find out who paid. A held corner counts through the `turf` hook. The player learns of a crew by walking into it, from somebody who trusts them (`askCrew`), or when a friend brings it up. Checked by `test/rough.test.ts`.
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
 
+
+### Crews that grow
+
+The player can get behind a crew and help it from one corner to a small gang. `src/sim/rise.ts` has the growing and the help (numbers in `RISE`), `src/sim/turning.ts` what sours it and what can be done (numbers in `TURNING`), `src/ui/rise.ts` the phone, the talk and the table, and `src/game/rise.ts` the street. `test/rise.test.ts` checks them.
+
+- `x.rise.crews` has one `Rise` for each crew the player ever backed, by the crew's own corner, and nothing for the others, so games where nobody is backed play out as before. It stays after a crew is gone. **`crewRecords(sim)` is the short version for the endings:** stage, loyalty, standing, shape, trade, corners and clients.
+- **Stages:** corner crew, known crew (a name, a color, two or three corners), small gang (three to five corners and a seat at sit-downs, `seatOf`). `growthOf` says how fast and why not. It takes help lately (`care`, which fades), loyalty and days, and stops when nobody looks after them. `beaten` costs growth and the last corner. They pick their corners themselves (`nextCorner`).
+- **Help:** `tip`, `lend`, `advise`, `handGoods`, `supplyFrom` (they collect every morning, two empty mornings break the deal) and the jobs in `rough.ts` (`jobDone`). `shape` is what it makes of them: muscle, cash or sense.
+- **Trouble:** a gang next door may lean on them (`attacked`). The player has `RISE.wait` hours to send guards or cash, or to go there and knock down the two who came. `settleTrouble` ends it either way.
+- **Turning:** `driftOf` is loyalty on an ordinary day, `grudges` why they are unhappy. Below each of `TURNING.signs` a sign shows, at least two days apart: they pay late, stop answering, are seen with another gang. Then `turn` picks an end by what they were made into: they quit, attack, talk to police or join a gang. `askSit` and `putTo` are the table (the same one bosses use, in `src/game/sitdown.ts`), next to `setCut`, `matchOffer`, `newBoss`, `cutOff`, `goToWar` and `strike`.
+- **Hustle crews** have clients instead of corners. `kit` counts what they were given, and the most of it makes them hackers, forgers or hype sellers (`TRADES`). Stages are hustle crew, known outfit, syndicate.
+- **Friends:** `helper` is a grown, loyal street crew. It sends two people to a fight in the street, helps hold off raids (`standsBy`) and gets the player home when they go down.
+- **In the street** newer members are ordinary people in the crew's clothes (`DRESS`), and fighters once it is war. The leader and the first friend dress as before.
+- **Balance:** a crew must pay less than the same corners would, run directly (about $100 to $180 net each, see Corners). Over 60 days in 3 cities, looked after every day with a $50 tip, weed and some advice:
+
+| A day | Corner crew | Known crew | Small gang |
+| --- | --- | --- | --- |
+| Reached after | | 8 to 14 days | 10 to 18 more |
+| Cut at 10% | $12 | $24 | $68 |
+| Cut at 20% | $23 | $49 | $136 |
+| Cut at 30% | $38 | $97 | $199 |
+| Weed they buy, before its cost | $28 | $52 | $115 |
+
+With a tip every other day and no goods, they get a name after 20 to 34 days, and a small gang after about 50, if at all. A cut of 30% or 40% with little help makes them turn after 10 to 15 days. Hustle crews take as long, and pay $9, $28 and $98 at 20%.
 
 ### Hustle crews and hangouts
 
@@ -509,21 +544,22 @@ Selling in the street on a corner the player holds. `src/sim/corners.ts` has the
 - A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
 - **Two products** draw `CORNERS.both` of their usual crowd each and share the same daily limit, so they pay about what one does, but each price falls more slowly and the corner turns both ways. `CLASH` and `CORNERS.wary` are for Brick, whose crowd keeps the others away.
 - `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops, sweeps and arrests. It doesn't know about skimming.
-- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Risks only ever take from that. Over 30 days in 4 cities, with nobody on the lookout, no deals with gangs, and the count checked whenever the money looks light:
+- **Balance:** without police or rivals, eight corners across town net about $1,100 a day after wages and stock (chips counted at $16, weed at $2 and vapes at $7.30). Trouble takes a good part of that and guards win some of it back. Over 30 days in 16 cities, one product, with the count checked whenever the money looks light when guarded:
 
-| A day | Weed | Vapes | Brick chips |
+| Eight corners, a day | Weed | Vapes | Brick chips |
 | --- | --- | --- | --- |
-| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
-| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
-| 1 corner | $188, $101 | $315, $172 | $557, $182 |
-| 8 corners across town | $1,564, $840 | $1,720, $776 | $3,918, $959 |
-| The same without any of the risks | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+| No police, rivals or skimming | $1,058 | $1,094 | $1,200 |
+| Nobody on the lookout | $712 | $713 | $491 |
+| Cheap lookouts (level 1, unarmed) | $792 | $845 | $886 |
+| Middle (level 3, bat) | $794 | $856 | $917 |
+| Top (level 5, pistol) | $883 | $885 | $963 |
 
-Eight corners with two products each net $931 (weed and vapes), $1,014 (weed and Brick) and $1,034 (vapes and Brick). If the count is never checked, eight corners lose another $30 to $130 a day.
+Corners bunched in one district earn little or lose money, chips worst: police heat does that.
 
 - `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
-- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work their corner and the ones next to it lose nothing to a sweep but two hours, and are stopped less (`RISK.eyes`). One on every corner costs more in wages than it saves: they pay where corners lie side by side, or heat is high.
-- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A lookout, guards at the player's places on that corner, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work they cover their corner and the ones next to it. A sweep they spot costs two hours, and police stop the seller less (`RISK.eyes`). How often they spot it is their grade. One they miss costs goods and the money taken that day.
+- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A good lookout or guard at the player's places on that corner makes it less likely (`RISK.watched`), and they, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Guard grade** (`sim/grade.ts`): from 0 to 0.95, out of level, the careful skill and a bat or pistol. It sets the wage, the odds of spotting a sweep, how much a push is put off and how hard they fight in a raid. `GRADED` has one line, for guards. Another kind of worker gets a line there and reads `gradeOf` where its work is worked out.
 - **Skimming** (`skimOdds`) comes from low trust, character and a raise nobody answered. The seller keeps 15%, a message says the money looks light after two days, and `checkCount` finds out. Checking somebody honest costs a little trust.
 - **Gangs' own corners:** `wareOf` gives each gang one product from the seed, `gangOn` says which corners it sells on, and those turn like the player's, up to `RISK.theirs`. Known gangs show it on the Rivals page.
 - **What you see:** `CornerView` pastes bills and boards windows in one draw call, rebuilt only when a corner turns or the player has walked on. `wallsAt` finds the clear wall. Crowds grow with the mood, up to 7 round a seller.

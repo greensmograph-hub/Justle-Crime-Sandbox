@@ -1,3 +1,4 @@
+import { handsFull, settleHand } from './dolly';
 import { money } from '../core/money';
 import { noteSold, OWN } from './tally';
 import { dueIn } from './schedule';
@@ -177,8 +178,8 @@ export function putIn(sim: Sim, v: Van): Result {
   v.cargo[h.item] = (v.cargo[h.item] ?? 0) + a; h.n -= a; if (!h.n) sim.state.hand = null; return ok(`Loaded ${a}. ${load(v)} of ${FLEET[v.kind].room} on board.`);
 }
 export function takeOut(sim: Sim, v: Van, k: Item): Result {
-  if (sim.state.hand) return no('Your hands are full.'); const n = Math.min(v.cargo[k] ?? 0, ITEMS[k].crate); if (n < 1) return no('None left.');
-  v.cargo[k]! -= n; sim.state.hand = { item: k, furn: null, n }; return ok(`Took ${n} ${ITEMS[k].name.toLowerCase()}.`);
+  const full = handsFull(sim); if (full) return no(full); const n = Math.min(v.cargo[k] ?? 0, ITEMS[k].crate); if (n < 1) return no('None left.');
+  v.cargo[k]! -= n; sim.state.hand = { item: k, furn: null, n }; settleHand(sim); return ok(`Took ${n} ${ITEMS[k].name.toLowerCase()}.`);
 }
 
 // ---------- drivers and plans ----------

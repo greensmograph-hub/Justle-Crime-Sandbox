@@ -12,8 +12,18 @@ export const PORCH = { safe: 12, odds: 0.08, /** How far it can be shifted and s
 
 /** An ordered box lands outside a place. */
 export function leave(sim: Sim, c: Crate, lot: number) { c.drop = { x: c.x, z: c.z }; c.porch = { lot, since: sim.now() }; }
-const nearby = (sim: Sim, c: Crate) => { const p = sim.state.at; return !!p && dist2(p.x, p.z, c.x, c.z) < PORCH.watch ** 2; };
+const nearby = (sim: Sim, c: { x: number; z: number }) => { const p = sim.state.at; return !!p && dist2(p.x, p.z, c.x, c.z) < PORCH.watch ** 2; };
 const guarded = (sim: Sim, lot: number) => sim.state.people.some(p => p.crew === 'guard' && p.post === lot);
+
+/**
+ * Whether goods left outside at a place tempt anybody this hour: a warning first, once they have stood there long enough,
+ * and then a chance each hour that they are taken.
+ */
+export function tempt(sim: Sim, w: { since: number; warned?: boolean }, at: { x: number; z: number }, lot: number): 'warn' | 'take' | null {
+  if (sim.now() - w.since < PORCH.safe || nearby(sim, at) || guarded(sim, lot)) return null;
+  if (!w.warned) { w.warned = true; return 'warn'; }
+  return sim.rng.chance(PORCH.odds) ? 'take' : null;
+}
 
 export const porch = {
   fresh: (): Record<string, never> => ({}),
@@ -24,10 +34,10 @@ export const porch = {
       const door = lotPoint(sim.city.lots[lotOf(w.lot)], -1.6);
       // Moved away from the door, so it is the player's to look after again.
       if (dist2(c.x, c.z, door.x, door.z) > PORCH.reach ** 2) { delete c.porch; continue; }
-      const age = sim.now() - w.since, name = c.furn ? FURN[c.furn].name.toLowerCase() : 'box';
-      if (age < PORCH.safe || nearby(sim, c) || guarded(sim, w.lot)) continue;
-      if (!w.warned) { w.warned = true; sim.say(`Your ${name} is still sitting outside ${sim.lotName(w.lot)}. Carry it in before somebody takes it`, 'bad'); }
-      else if (sim.rng.chance(PORCH.odds)) { taken.add(c); sim.say(`Somebody stole your ${name} from outside ${sim.lotName(w.lot)}`, 'bad'); }
+      const name = c.furn ? FURN[c.furn].name.toLowerCase() : 'box';
+      const what = tempt(sim, w, c, w.lot);
+      if (what === 'warn') sim.say(`Your ${name} is still sitting outside ${sim.lotName(w.lot)}. Carry it in before somebody takes it`, 'bad');
+      else if (what === 'take') { taken.add(c); sim.say(`Somebody stole your ${name} from outside ${sim.lotName(w.lot)}`, 'bad'); }
     }
     if (taken.size) s.crates = s.crates.filter(c => !taken.has(c));
   },

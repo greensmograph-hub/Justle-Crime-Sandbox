@@ -1,3 +1,4 @@
+import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import { GROW_HOURS } from './data';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
@@ -49,6 +50,8 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
 import { customName } from './names';
 import { leave } from './porch';
 import { watching } from './pressure';
+import { called, helper, standsBy } from './rise';
+import { helpedRival } from './turning';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
@@ -60,7 +63,7 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean } }
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean } }
 export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
@@ -99,7 +102,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'shake', 'paint', 'tile'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -426,12 +429,12 @@ export class Sim {
     n = Math.min(n, ITEMS[item].crate, b.stock[item] ?? 0, Math.floor(this.state.dirty / each));
     if (n < 1) return no((b.stock[item] ?? 0) < 1 ? 'Sold out until the next delivery.' : 'Not enough cash.');
     this.state.dirty -= n * each; this.bump('paidSupplies', n * each); b.stock[item]! -= n; b.till += n * each * 0.4;
-    this.give({ item, furn: null, n }, at);
+    const onto = this.give({ item, furn: null, n }, at, true);
     if (b.owner >= 0 && b.faction !== 0) {
       if (b.goodwillDay !== this.state.day) { b.goodwillDay = this.state.day; b.goodwill = 0; }
       if (b.goodwill < 2) { b.goodwill++; this.feel(this.state.people[b.owner], 2, 'You spent money in the shop'); }
     }
-    return ok(`${n} ${ITEMS[item].name.toLowerCase()} for ${money(n * each)}.`);
+    return ok(`${n} ${ITEMS[item].name.toLowerCase()} for ${money(n * each)}${onto ? ', on the hand truck' : ''}.`);
   }
   canDeal(b: Biz) { return b.faction === 0 || (b.faction === -1 && !crewBars(this, b) && this.state.people[b.owner].rel >= this.trustFor('deal', this.state.people[b.owner]) && !isStraight(this, b)); }
   sell(b: Biz, item: Item): Result {
@@ -548,8 +551,8 @@ export class Sim {
   }
 
   // ---------- goods, crates and rooms ----------
-  /** What you can hand over right now: pockets plus the crate in your arms. */
-  carrying(k: Item) { const h = this.state.hand; return this.state.bag[k] + (h?.item === k ? h.n : 0); }
+  /** What you can hand over right now: pockets, the crate in your arms, and what is on the hand truck you push. */
+  carrying(k: Item) { return this.state.bag[k] + inTheOpen(this).reduce((n, c) => n + (c.item === k ? c.n : 0), 0); }
   /** How many more of these the pockets take. Jewelry never runs out of room. */
   pocketRoom(k: Item) { return isJewelry(k) ? Infinity : POCKET - this.pocketUsed(); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + (isJewelry(k) ? 0 : this.state.bag[k]), 0); }
@@ -558,26 +561,29 @@ export class Sim {
   spend(k: Item, n: number) {
     const h = this.state.hand;
     if (h?.item === k) { const a = Math.min(h.n, n); h.n -= a; n -= a; if (!h.n) this.state.hand = null; }
+    n = spendLoad(this, k, n);
     this.state.bag[k] -= n;
   }
-  give(c: Held, at: { x: number; y: number; z: number }) {
-    if (!this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }) };
+  /** Into your hands, or onto the floor when they are full. A hand truck you push takes it first, and so does one parked close by when you are shopping. True if one did. */
+  give(c: Held, at: { x: number; y: number; z: number }, shopping = false): boolean {
+    const t = handy(this, c, at, shopping); if (t) return board(this, t, c);
+    if (!pushed(this) && !this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }) };
     else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...at });
+    return false;
   }
   pickUp(id: number): Result {
     const s = this.state, i = s.crates.findIndex(c => c.id === id);
     if (i < 0) return no('Gone.');
-    if (s.hand) return no('Your hands are full.');
-    const c = s.crates[i];
+    const c = s.crates[i], full = handsFull(this, c); if (full) return no(full);
     s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }) };
-    return ok(this.heldName(s.hand));
+    const name = this.heldName(s.hand); settleHand(this, { x: c.x, y: c.y, z: c.z, yaw: s.at?.yaw ?? 0 }); return ok(name);
   }
   drop(at: { x: number; y: number; z: number }): Crate | null {
     const h = this.state.hand; if (!h) return null;
     const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...at };
     this.state.crates.push(c); this.state.hand = null;
     // Old litter goes to make room, but never money.
-    if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash')), 1);
+    if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash' && q.on === undefined)), 1);
     return c;
   }
   heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in cash` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
@@ -627,7 +633,7 @@ export class Sim {
   unplace(id: number): Result {
     const s = this.state, f = s.furn.find(x => x.id === id);
     if (!f) return no('Gone.');
-    if (s.hand) return no('Your hands are full.');
+    const full = handsFull(this, { furn: f.kind }); if (full) return no(full);
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
     if (lastTable(this, f)) return no('Take the money out of the bank first.');
     if (f.kind === 'safe' && (safeCash(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safe || safeGoods(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safeGoods)) return no('Empty the safe first.');
@@ -636,7 +642,7 @@ export class Sim {
     // A club bar's stock can't be taken off it like a rack's, so say where the button is.
     if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }) };
-    return ok(`${FURN[f.kind].name} boxed up.`);
+    settleHand(this); return ok(`${FURN[f.kind].name} boxed up.`);
   }
   /** Put what you are holding into a machine or onto a rack. */
   load(f: Furn): Result {
@@ -684,7 +690,7 @@ export class Sim {
   takeFromStore(b: Biz, k: Item, at: { x: number; y: number; z: number }): Result {
     const n = Math.min(b.store[k], ITEMS[k].crate);
     if (n < 1) return no('None left.');
-    if (this.state.hand) return no('Your hands are full.');
+    const full = handsFull(this); if (full) return no(full);
     b.store[k] -= n; this.give({ item: k, furn: null, n }, at);
     return ok(`Took ${n} ${ITEMS[k].name.toLowerCase()}.`);
   }
@@ -813,9 +819,10 @@ export class Sim {
     return ok('In the trunk.');
   }
   fromTrunk(i: number): Result {
-    if (this.state.hand) return no('Your hands are full.');
-    this.state.hand = this.state.trunk.splice(i, 1)[0] ?? null;
-    return this.state.hand ? ok(this.heldName(this.state.hand)) : no('Empty.');
+    const c = this.state.trunk[i]; if (!c) return no('Empty.');
+    const full = handsFull(this, c); if (full) return no(full);
+    this.state.trunk.splice(i, 1); this.state.hand = c; settleHand(this);
+    return ok(this.heldName(c));
   }
   finishJob(j: Job): Result {
     const g = this.state.people[j.giver];
@@ -868,6 +875,7 @@ export class Sim {
     for (const k of ITEM_KEYS) if (took(k)) { n += s.bag[k]; if (k === 'weed' || k === 'shake') this.bump('weedSeized', s.bag[k]); s.bag[k] = 0; }
     let bundles = 0;
     if (s.hand && (s.hand.item ? took(s.hand.item) : all)) { if (s.hand.item === 'cash') bundles = s.hand.n; else { n += s.hand.n; if (s.hand.item === 'weed' || s.hand.item === 'shake') this.bump('weedSeized', s.hand.n); } s.hand = null; }
+    for (const c of seizeLoad(this, q => (q.item ? took(q.item) : all))) { if (c.item === 'cash') bundles += c.n; else { n += c.n; if (c.item === 'weed' || c.item === 'shake') this.bump('weedSeized', c.n); } }
     if (all) s.weapons = { bat: false, pistol: false, ammo: 0 };
     if (took('parcel')) s.jobs = s.jobs.filter(j => { if (j.kind === 'deliver') this.feel(this.state.people[j.giver], -5, 'You lost their parcel'); return j.kind !== 'deliver'; });
     s.dirty -= fine; this.bump('paidFines', fine); this.advance(terms.hours);
@@ -906,7 +914,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; noteSold(this, OWN, k, n, total); this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
-    dealt(this, k, n);
+    dealt(this, k, n); helpedRival(this, g);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -1128,12 +1136,12 @@ export class Sim {
   /** Settle a raid. If you weren't there, your guards decide it. */
   resolveRaid(defended: boolean) {
     const r = this.state.raid; if (!r) return;
-    const b = this.bizAt(r.biz)!, guards = this.guards(b);
+    const b = this.bizAt(r.biz)!, guards = this.guards(b), h = helper(this), friend = h && called(this, h.c);
     this.state.raid = null;
-    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
+    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands + standsBy(this))) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
-      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
+      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : guards.length ? ' by your guards' : friend ? ` by ${friend}` : ''}`, 'good'); if (!defended && guards.length && friend) this.say(`${friend[0].toUpperCase()}${friend.slice(1)} turned up to help them`, 'good');
       if (defended) for (const p of guards) learn(this, p, CREW.learn.raid, 'fights'); else fought(this, guards, true, this.lotName(b.lot));
       return;
     }

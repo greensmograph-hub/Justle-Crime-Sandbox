@@ -16,8 +16,10 @@ import { streetScreen } from './street';
 import { personaScreen } from './persona';
 import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
+import { gradeScreen } from './grade';
 import { frontsScreen } from './fronts';
 import { rivalsScreen } from './rivals';
+import { riseScreen } from './rise';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
 import { hangoutsScreen } from './hangouts';
@@ -33,6 +35,7 @@ import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
 import { risksScreen } from './risks';
+import { dollyScreen } from './dolly';
 import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
 
@@ -60,9 +63,10 @@ export interface Screen {
 }
 export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
   missionsScreen,
-  wellbeingScreen, crewScreen,
+  wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
+  riseScreen,
   clubsScreen,
   cornersScreen,
   routesScreen,
@@ -72,5 +76,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, dollyScreen,
 ];

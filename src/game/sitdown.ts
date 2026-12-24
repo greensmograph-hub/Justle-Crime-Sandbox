@@ -1,5 +1,9 @@
 import { bossOf, moveTalk, outfitOf, type Talk } from '../sim/rivals';
 import { meetRoom, meetY, wayIn } from '../sim/sitdown';
+import { moveCrewTalk } from '../sim/turning';
+import type { Table as CrewTalk } from '../sim/rise';
+import type { WeaponId } from '../sim/arms';
+import type { Gang } from '../sim/data';
 import { mate, springTrap } from '../sim/outreach';
 import { CURB, lotFrame, lotOf } from '../world/city';
 import { clearance, planOf, type Lock, type Rect } from '../world/interior';
@@ -42,7 +46,14 @@ export const seats = (t: Pick<Table, 'outdoors'>) => (t.outdoors ? { boss: [-BEN
 export const beside = (t: Pick<Table, 'x' | 'z' | 'dx' | 'dz'>, along: number, out: number) => ({ x: t.x - t.dz * along + t.dx * out, z: t.z + t.dx * along + t.dz * out });
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
-const talkOn = (g: Game): Talk | null => { const t = g.sim.state.x.rivals.talk, now = g.sim.now(); return t && now >= t.at && now < t.until ? t : null; };
+/** Who is coming: a gang's boss, or the leader of a crew the player backs. There is never more than one of these at a time. */
+const talkOn = (g: Game): Talk | CrewTalk | null => { const { rivals, rise } = g.sim.state.x, t = rivals.talk ?? rise.talk, now = g.sim.now(); return t && now >= t.at && now < t.until ? t : null; };
+const crewIn = (g: Game, t: Talk | CrewTalk) => ('corner' in t ? g.sim.state.x.rivals.crews.find(c => c.corner === t.corner) : undefined);
+/** Who sits down, with what they carry, and whose people they are. */
+function leader(g: Game, t: Talk | CrewTalk): { who: number; gun: WeaponId | null; gang: Gang | 0 } | null {
+  if (!('corner' in t)) { const b = bossOf(outfitOf(g.sim, t.gang)); return b ? { who: b.who, gun: b.gun, gang: t.gang } : null; }
+  const c = crewIn(g, t); return c ? { who: c.boss, gun: c.taste === 'fists' ? 'bat' : 'blade', gang: 0 } : null;
+}
 /** The people waiting see to the lock. */
 export const expected = (g: Game, k: Lock) => { const t = talkOn(g), s = games.get(g), place = s?.blood ?? (t ? t.place : s?.shown ?? -1); return place >= 0 && k.place === place && (k.kind === 'unit' || k.kind === 'stock'); };
 
@@ -72,7 +83,7 @@ function floorOf(g: Game, r: Rect, y: number, at: (u: number, v: number) => [num
   };
 }
 /** Lays the table in the clearest part of the room, with the boss facing the way in. Null if there is no room for it, or no way to it. */
-function lay(g: Game, t: Talk): Table | null {
+function lay(g: Game, t: Talk | CrewTalk): Table | null {
   const base = { at: t.at, place: t.place };
   if (t.place < 0) {
     for (let r = 0; r < 5; r += 0.6) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, q = { x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, dx: Math.sin(a), dz: Math.cos(a) }; const post = fits(g, q, CURB); if (post >= 0) return { ...base, ...q, y: CURB, outdoors: true, nest: '', post }; }
@@ -95,9 +106,9 @@ function lay(g: Game, t: Talk): Table | null {
 }
 const sitters = (g: Game) => g.crowd.list.filter(a => a.kept === 'talk');
 /** The boss's car, at the kerb nearest the table. */
-function waiting(g: Game, t: Talk): Car {
+function waiting(g: Game, t: Talk | CrewTalk): Car {
   const from = g.city.corners.reduce((a, b) => (dist2(b.x, b.z, t.x, t.z) > dist2(a.x, a.z, t.x, t.z) ? b : a)), way = drivingLine(g.city, from, t), a = way[way.length - 2], b = way[way.length - 1];
-  const c = g.traffic.leave(b.x, b.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 'sedan'); return Object.assign(c, { color: t.gang - 1, stolen: false, open: false });
+  const c = g.traffic.leave(b.x, b.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 'sedan'); return Object.assign(c, { color: 'corner' in t ? t.corner : t.gang - 1, stolen: false, open: false });
 }
 const mine = (g: Game, c: Car) => c === g.driving || c === g.lastCar;
 const fit = (g: Game, c: Car) => g.traffic.cars.includes(c) && c.mode !== 'player' && !c.harm.fire && !c.harm.burnt && c.damage < 1;
@@ -150,15 +161,15 @@ function sweep(g: Game, s: Live, all = false) {
 }
 function clear(g: Game, s: Live) { g.walls.remove(s.boxes); s.boxes = []; s.table = null; g.crowd.list = g.crowd.list.filter(a => a.kept !== 'talk' || a.mode === 'down'); }
 
-function arrive(g: Game, s: Live, talk: Talk) {
-  const t = lay(g, talk), o = outfitOf(g.sim, talk.gang), boss = bossOf(o); if (!boss) return;
+function arrive(g: Game, s: Live, talk: Talk | CrewTalk) {
+  const t = lay(g, talk), boss = leader(g, talk), crew = crewIn(g, talk); if (!boss) return;
   // Machines or crates in the way: they send word and wait somewhere else.
-  if (!t) { g.waypoint = moveTalk(g.sim); return; }
+  if (!t) { g.waypoint = crew ? moveCrewTalk(g.sim, crew) : moveTalk(g.sim); return; }
   s.table = t; const solid = (a0: number, o0: number, a1: number, o1: number, h: number) => { const p = beside(t, a0, o0), q = beside(t, a1, o1); s.boxes.push(g.walls.add(p.x, p.z, q.x, q.z, t.y, t.y + h)); };
   if (t.outdoors) solid(-BENCH.w / 2, -BENCH.d / 2, BENCH.w / 2, BENCH.d / 2, BENCH.seat);
   else solid(-TABLE.w / 2, -TABLE.d / 2, TABLE.w / 2, TABLE.d / 2, TABLE.h);
   if (!t.outdoors) for (const a of [-1, 1]) for (const b of [-1, 1]) solid(a * TABLE.apart - 0.2, b * TABLE.chair - 0.2, a * TABLE.apart + 0.2, b * TABLE.chair + 0.2, 0.9);
-  const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, talk.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
+  const put = (along: number, out: number, seat: number) => { const q = beside(t, along, out), a = g.crowd.goon(q.x, q.z, boss.gang, talk.place); a.yaw = a.rest = yawTo(t.dx, t.dz); a.kept = 'talk'; a.seat = seat; if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; } return a; };
   const lead = g.crowd.name(put(...seats(t).boss, t.outdoors ? BENCH.seat : TABLE.seat), boss.who, boss.gun, true); lead.use = () => sit(g, lead);
   s.boss = lead; s.full = lead.hp; s.car = waiting(g, talk); s.cars.push(s.car); s.blood = null; s.bolt = -1; s.leaving = -1; s.shown = null;
   const friend = mate(g.sim), side = friend && (t.outdoors ? [[1.3, 0.4], [1.3, -0.4], [-1.3, 0.6]] : [[0.5, 1.1], [0.9, 0.85], [-1.1, 0.9], [0.2, 1.35]]).find(([a, o]) => !g.walls.resolve(beside(t, a, o), 0.28, t.y));
@@ -166,7 +177,7 @@ function arrive(g: Game, s: Live, talk: Talk) {
     g.crowd.list = g.crowd.list.filter(a => a.person?.id !== friend.id);
     const q = beside(t, side[0], side[1]), a = g.crowd.make('guard', q.x, q.z, friend); a.yaw = a.rest = yawTo(-t.dx, -t.dz); Object.assign(a, { kept: 'talk', arms: 'pistol', hp: 100 }); if (!t.outdoors) { a.y = a.floor = t.y; a.nest = t.nest; a.place = t.place; }
   }
-  const [along, out] = POSTS[t.post]; Object.assign(put(along, out, 0), { arms: 'pistol', title: `${boss ? g.sim.state.people[boss.who].first : 'the boss'}'s guard` });
+  const [along, out] = POSTS[t.post]; Object.assign(put(along, out, 0), { arms: crew ? 'bat' : 'pistol', title: `${g.sim.state.people[boss.who].first}'s ${crew ? 'friend' : 'guard'}` });
 }
 /** Takes the chair across from the boss, or the other end of the bench. Getting up again happens once the talking stops. */
 function sit(g: Game, boss: Actor) {

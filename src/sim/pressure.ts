@@ -3,6 +3,7 @@ import { CREW, arrest, fought, learn, memberOf, wound } from './crew';
 import { GANGS, ITEMS, type Gang, type Item } from './data';
 import { contraband } from './laws';
 import { RIVALS as MOOD } from './options';
+import { gradeOf } from './grade';
 import { is } from './persona';
 import { atPeace, borders, dealWith, low, outfitOf } from './rivals';
 import { habit, working } from './schedule';
@@ -17,9 +18,9 @@ import { GOODS, SELL, held, kindOf, pitchAt, worked, type Good, type Pitch } fro
  * All of it takes money away. Nothing here makes a corner earn more. The selling itself is in src/sim/corners.ts.
  */
 export const RISK = {
-  /** Odds of a sweep in an hour of selling, at the highest heat. Goods lost to one, odds of an arrest, and hours the seller stays away. */ sweep: 0.012, grab: 8, taken: 0.35, hide: 2,
-  /** How many of the ordinary stops still happen when somebody is on the lookout. */ eyes: 0.35,
-  /** Odds each day that one gang next door pushes in, when it neither likes nor hates the player, and how much less that is with somebody watching. */ push: 0.03, watched: 0.35,
+  /** Odds of a sweep in an hour of selling: on a quiet day, and what the highest heat adds. Goods lost to one, odds of an arrest, and hours the seller stays away. They take half the day's money too. */ quiet: 0.006, sweep: 0.012, grab: 8, taken: 0.15, hide: 2,
+  /** How many of the ordinary stops the best lookout prevents. A worse one prevents fewer, see grade.ts. */ eyes: 0.65,
+  /** Odds each day that one gang next door pushes in, when it neither likes nor hates the player, and how much of that the best guard puts off. */ push: 0.07, watched: 0.75,
   /** What is left of the trade with a rival on the corner, and the turf it gives them each day. */ left: 0.6, turf: 2.5,
   /** Odds each day that one guard chases them off, that they lose interest, and, after some days with nobody in their way, that they beat up the seller. */ drive: 0.4, bored: 0.05, patience: 3, beat: 0.35, hurt: [15, 35] as const,
   /** Hours a gang that pushed in waits for a sit-down. */ talk: 72,
@@ -41,7 +42,9 @@ export function lookoutAt(sim: Sim, corner: number): Person | undefined { const 
 /** The corner a guard keeps watch on, or -1. They don't guard the door while they do. */
 export function watching(sim: Sim, p: Person) { const l = of(sim)?.looks; if (l) for (const c in l) if (l[c].who === p.id && l[c].post === p.post) return +c; return -1; }
 /** The lookout who would see trouble coming: one here or a corner away, at work. */
-export const watchFor = (sim: Sim, corner: number) => [corner, ...sim.city.corners[corner].adj].map(c => lookoutAt(sim, c)).find(p => p && working(sim, p));
+export const watchFor = (sim: Sim, corner: number) => [corner, ...sim.city.corners[corner].adj].map(c => lookoutAt(sim, c)).filter((p): p is Person => !!p && working(sim, p)).sort((a, b) => gradeOf(sim, b) - gradeOf(sim, a))[0];
+/** How much of the trouble a lookout sees coming, from 0 with nobody there. */
+export const sharp = (sim: Sim, corner: number) => { const w = watchFor(sim, corner); return w ? gradeOf(sim, w) : 0; };
 export function postLookout(sim: Sim, corner: number, p: Person): Result {
   if (sim.control(corner) !== 0) return no('You don\'t hold that corner.'); if (p.crew !== 'guard') return no(`${p.first} is not a guard.`);
   const l = of(sim).looks, was = watching(sim, p); if (was >= 0) delete l[was]; l[corner] = { who: p.id, post: p.post };
@@ -53,16 +56,18 @@ export const muscle = (sim: Sim, corner: number): Person[] => { const w = lookou
 
 // ---------- police ----------
 /** How often police get to stop a seller, against one nobody watches out for. */
-export const seen = (sim: Sim, corner: number) => (watchFor(sim, corner) ? RISK.eyes : 1);
+export const seen = (sim: Sim, corner: number) => 1 - RISK.eyes * sharp(sim, corner);
 /** Odds that police sweep a corner in an hour of selling there. */
-export const sweepOdds = (heat: number) => (heat / 100) * RISK.sweep;
+export const sweepOdds = (heat: number) => RISK.quiet + (heat / 100) * RISK.sweep;
 /** Police go over the corner. With a lookout the seller is gone before they arrive. True if that ends the hour's trade. */
 export function sweep(sim: Sim, corner: number, q: Pitch, p: Person, from: Biz, stock: { item: Item; n: number }[]): boolean {
   const s = sim.state, hot = stock.filter(o => contraband(sim, o.item)); if (!hot.length || !sim.rng.chance(sweepOdds(s.heat[sim.city.corners[corner].district]))) return false;
-  const w = watchFor(sim, corner); of(sim).raid = { corner, at: sim.now(), warned: !!w }; q.hide = sim.now() + RISK.hide; sim.bump('sweeps');
+  const eyes = watchFor(sim, corner), w = eyes && sim.rng.chance(gradeOf(sim, eyes)) ? eyes : undefined; of(sim).raid = { corner, at: sim.now(), warned: !!w }; q.hide = sim.now() + RISK.hide; sim.bump('sweeps');
   if (w) { sim.bump('dodged'); learn(sim, w, CREW.learn.shift, 'shifts'); sim.say(`Police swept ${nameOf(sim, corner)}. ${w.first} whistled, and ${p.first} was gone in time`, 'good'); return true; }
   let left = RISK.grab, lost = 0; for (const o of hot) { const n = Math.min(left, o.n); from.store[o.item] -= n; left -= n; lost += n; }
-  sim.say(`Police swept ${nameOf(sim, corner)} and took ${lost} ${hot.length > 1 ? 'goods' : ITEMS[hot[0].item].name.toLowerCase()} off ${p.first}. A lookout would have seen them coming`, 'bad'); sim.bump('sweptGoods', lost);
+  // The money they have on them goes too: what they took today and have not lost already.
+  const cash = Math.min(s.dirty, Math.round((q.today.took - (q.today.gone ?? 0)) / 2)); s.dirty -= cash; q.today.gone = q.today.took;
+  sim.say(`Police swept ${nameOf(sim, corner)} and took ${lost} ${hot.length > 1 ? 'goods' : ITEMS[hot[0].item].name.toLowerCase()} and $${cash} off ${p.first}. ${eyes ? `${eyes.first} missed them coming` : 'A lookout would have seen them coming'}`, 'bad'); sim.bump('sweptGoods', lost); sim.bump('sweptCash', cash);
   if (sim.rng.chance(RISK.taken)) arrest(sim, p); return true;
 }
 
@@ -75,7 +80,7 @@ const barred = (sim: Sim, g: Gang) => !!outfitOf(sim, g).gone || atPeace(sim, g)
 /** Odds each day that a gang pushes in on a corner that is being worked. */
 export function pushOdds(sim: Sim, corner: number, g: Gang) {
   if (barred(sim, g) || !borders(sim, corner, g)) return 0;
-  return RISK.push * (0.5 + sim.state.hostility[g] / 50) * MOOD[sim.options.rivals].push * (muscle(sim, corner).length ? RISK.watched : 1);
+  return RISK.push * (0.5 + sim.state.hostility[g] / 50) * MOOD[sim.options.rivals].push * (1 - RISK.watched * Math.max(0, ...muscle(sim, corner).map(p => gradeOf(sim, p))));
 }
 /** A gang puts a seller of its own on the player's corner. Most of them would also talk about it. */
 export function pushIn(sim: Sim, corner: number, g: Gang) {
@@ -90,7 +95,7 @@ function dayOfPress(sim: Sim, corner: number) {
   if (!q) { for (const g of GANGS) { const n = pushOdds(sim, corner, g); if (n > 0 && sim.rng.chance(n)) { pushIn(sim, corner, g); return; } } return; }
   const guards = muscle(sim, corner).slice(0, 3);
   if (guards.length) {
-    const won = sim.rng.chance(1 - guards.reduce((n, p) => n * (1 - clamp(RISK.drive * sim.bend('fight', p), 0, 0.8)), 1)); if (won) { fought(sim, guards, true, nameOf(sim, corner)); pushOut(sim, corner, `${guards[0].first} saw them off`); }
+    const won = sim.rng.chance(1 - guards.reduce((n, p) => n * (1 - clamp(RISK.drive * sim.bend('fight', p) * (gradeOf(sim, p) / 0.7), 0, 0.8)), 1)); if (won) { fought(sim, guards, true, nameOf(sim, corner)); pushOut(sim, corner, `${guards[0].first} saw them off`); }
     else if (sim.rng.chance(0.3)) fought(sim, guards.slice(0, 1), false, nameOf(sim, corner)); return;
   }
   if (sim.rng.chance(RISK.bored)) { pushOut(sim, corner, 'They lost interest'); return; }
@@ -144,4 +149,4 @@ export function hourOfRisk(sim: Sim) {
 }
 export function dayOfRisk(sim: Sim) { for (const c of worked(sim)) { dayOfSkim(sim, c, pitchAt(sim, c)!); dayOfPress(sim, c); } }
 /** What police cost on an ordinary hour, for the estimate: goods lost, arrests and hours away. */
-export const sweepCost = (sim: Sim, corner: number, heat: number, out: number) => { const n = sweepOdds(heat) * out, w = !!watchFor(sim, corner); return { odds: n, lost: w ? 0 : n * RISK.grab, held: w ? 0 : n * RISK.taken }; };
+export const sweepCost = (sim: Sim, corner: number, heat: number, out: number) => { const n = sweepOdds(heat) * out, miss = 1 - sharp(sim, corner); return { odds: n, lost: n * miss * RISK.grab, held: n * miss * RISK.taken, caught: n * miss }; };
