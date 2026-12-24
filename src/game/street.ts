@@ -5,7 +5,6 @@ import { looksAway } from '../sim/precinct';
 import { crossed } from '../sim/rivals';
 import { MUGGED, CAUGHT, keep, mugged, nerveOf, rollPockets, rollWorn, standOff, touchOf, waryOf, type Mark, type Thing } from '../sim/street';
 import { lookFor } from '../render/peopleLooks';
-import { POLICING, policed } from '../world/precinct';
 import { say } from './chatter';
 import { PocketView } from '../ui/pockets';
 import type { Play } from './features';
@@ -140,7 +139,7 @@ export function sold(g: Game, risk: SaleRisk) {
   const s = live(g), p = g.player; g.sim.crime(g.corner().district, HANDSALE.heat);
   if (risk.level === 'seen') { g.setWanted(1); return; }
   if (s.tip || g.wanted || Math.random() >= risk.chance) return;
-  const a = risk.who[Math.floor(Math.random() * risk.who.length)], t = HANDSALE.wait * (policed(g.city, g.corner().district) ? POLICING.response : 1);
+  const a = risk.who[Math.floor(Math.random() * risk.who.length)], t = HANDSALE.wait;
   s.tip = { t, a, x: p.x, y: p.y, z: p.z };
   say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
   g.hooks.toast(`Somebody is calling the police. Get away from here in the next ${Math.round(t)} seconds`, 'bad');
