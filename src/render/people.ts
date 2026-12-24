@@ -34,6 +34,9 @@ interface Slot {
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
+/** Takes where the legs walk about. Standing, only the arms and head play them, over planted feet. */
+const ARMS_ONLY: ReadonlySet<Clip> = new Set<Clip>(['talk3', 'argue']);
+
 /** Every person on screen in four draw calls: one for each level of detail, and their shadows. */
 export class PeopleView {
   readonly group = new THREE.Group(); triangles = 0;
@@ -101,6 +104,7 @@ export class PeopleView {
     else if (s.act > 0) clip = 'punch';
     else if (s.stagger > 0 && !b.seat && s.speed <= 0.25) clip = 'stagger';
     else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = backing ? 'stepBack' : s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else if (Math.abs(s.yawRate) > 0.45 && !b.seat && !b.working && !b.pose?.clip && s.stand !== 'dance') clip = 'turnSpot'; else clip = b.pose?.clip ?? s.stand;
+    const gesture = ARMS_ONLY.has(clip) ? clip : undefined; if (gesture) clip = 'idle';
     const rides = b.astride !== undefined; if (rides) { clip = 'idle'; s.speed = 0; p.astride = 1; } else p.astride = 0; p.pedal = rides ? b.pedal : undefined;
     if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
     s.swing = b.swing; s.act = Math.max(0, s.act - dt);
@@ -140,6 +144,7 @@ export class PeopleView {
         if (cycle < 3.4) wantUpper = s.habit;
       }
     }
+    if (!upperBlocked) wantUpper ??= gesture;
     const once = wantUpper === 'wave' || wantUpper === 'shrug' || wantUpper === 'point' || wantUpper === 'drink' || wantUpper === 'handOver';
     if (wantUpper && wantUpper !== u.b.clip) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; u.b.clip = wantUpper; u.b.t = once ? 0 : s.idle * 0.9 + s.seed * 7; u.b.once = once; u.mix = u.weight < 0.05 ? 1 : 0; }
     else if (once && wantUpper !== s.asked) u.b.t = 0; // asked again

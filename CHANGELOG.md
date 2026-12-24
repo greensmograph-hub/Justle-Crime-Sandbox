@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.70.2
+
+- People standing about no longer walk on the spot while they talk or argue. Their arms and head still gesture; their feet stay put.
+
 ## 0.70.1
 
 - Shops are searched now, the way homes are. The loose things lying about them are gone. Behind the counter are the register, a drawer and a safe; jewelers, pawnshops and phone shops have a display case, and laundromats a coin box. Furniture in the shop can be gone through too. Goods on the shelves are still there to take.
