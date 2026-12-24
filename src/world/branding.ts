@@ -35,13 +35,13 @@ const FORMS: Record<DistrictKind, [Form, number][]> = {
 /** Some trades lean one way wherever they are. A missing one counts as 1. */
 const LEAN: Partial<Record<BizKind, Partial<Record<Form, number>>>> = {
   bar: { neon: 4, hand: 0 }, arcade: { neon: 5, painted: 0.4, hand: 0 }, tattoo: { neon: 3 }, liquor: { neon: 2.5, letters: 0.3 }, records: { neon: 1.6, hand: 1.5 }, diner: { neon: 1.6 }, gym: { hand: 0.4 }, jewelry: { letters: 4, hand: 0, painted: 0.5 }, bank: { letters: 9, neon: 0, hand: 0, lightbox: 0 },
-  garage: { hand: 1.6, neon: 0 }, chop: { hand: 3, neon: 0, letters: 0 }, barber: { painted: 2 }, checks: { lightbox: 5, letters: 0, neon: 2 }, miner: { neon: 0, hand: 0, lightbox: 0.5 }, clicks: { neon: 0, hand: 0 }, render: { neon: 0.5, hand: 0 }, phones: { lightbox: 3 }, gas: { lightbox: 9 },
+  cycles: { painted: 2, hand: 1.5 }, garage: { hand: 1.6, neon: 0 }, chop: { hand: 3, neon: 0, letters: 0 }, barber: { painted: 2 }, checks: { lightbox: 5, letters: 0, neon: 2 }, miner: { neon: 0, hand: 0, lightbox: 0.5 }, clicks: { neon: 0, hand: 0 }, render: { neon: 0.5, hand: 0 }, phones: { lightbox: 3 }, gas: { lightbox: 9 },
 };
 const WORN: Record<DistrictKind, [number, number]> = { downtown: [0, 0.3], suburb: [0, 0.35], rowhouse: [0.1, 0.65], oldtown: [0.2, 0.85], projects: [0.35, 1], industrial: [0.4, 1] };
 /** The word on a sign that sticks out over the pavement. */
 export const WORD: Partial<Record<BizKind, string>> = {
   corner: 'DELI', garden: 'SEEDS', print: 'COPIES', bar: 'BAR', diner: 'EAT', laundry: 'WASH', pawn: 'PAWN', garage: 'AUTO', barber: 'CUTS', phones: 'PHONES', video: 'VIDEO', streetwear: 'WEAR', jewelry: 'GOLD', chop: 'PARTS', bank: 'BANK', checks: 'CASH',
-  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', gallery: 'ART', render: 'FX', clicks: 'WEB', miner: 'DATA',
+  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', gallery: 'ART', cycles: 'BIKES', render: 'FX', clicks: 'WEB', miner: 'DATA',
 };
 const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glass: string[] }>> = {
   corner: { slogans: ['Open when they aren\'t', 'You forgot the milk', 'Everything but the change', 'We know your sandwich'], awning: ['COLD DRINKS · SNACKS · PHONE CARDS', 'SANDWICHES · COFFEE · MILK', 'GROCERIES · ICE · NEWSPAPERS'], glass: ['HOT COFFEE', 'COLD SODA', 'SANDWICHES', 'PHONE CARDS'] },
@@ -67,6 +67,7 @@ const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glas
   tattoo: { slogans: ['Think it over first', 'It only hurts today', 'Mom will get used to it', 'Spelling checked twice'], awning: ['CUSTOM WORK · COVER-UPS'], glass: ['WALK-INS', 'COVER-UPS', 'OVER 18 ONLY'] },
   records: { slogans: ['Louder in here', 'Flip through it', 'You had to be there', 'We heard them first'], awning: ['NEW · USED · RARE'], glass: ['WE BUY LPs', 'TAPES', 'IMPORTS'] },
   arcade: { slogans: ['One more game', 'Bring quarters', 'Beat the machine', 'Loud on purpose'], awning: ['GAMES · PRIZES · SODA'], glass: ['4 PLAYS 1.00', 'PINBALL', 'PRIZES'] },
+  cycles: { slogans: ['Two wheels, no gas', 'It is all downhill from here', 'Never sit in traffic again', 'We put air in anything'], awning: ['BICYCLES · PARTS · REPAIRS', 'NEW · USED · FIXED WHILE YOU WAIT'], glass: ['USED BIKES', 'FLATS FIXED', 'LOCKS'] },
   gallery: { slogans: ['Look closer', 'Somebody will love it', 'Art holds its value', 'No touching'], awning: ['PAINTINGS · PRINTS · OPENINGS'], glass: ['BY APPT.', 'NEW WORK', 'OPENINGS'] },
   bank: { slogans: ['Slow and steady', 'Your money sleeps here', 'Behind every door, a thicker door'], awning: [], glass: [] },
   checks: { slogans: ['Paid is paid', 'Money before Monday', 'We cash what they won\'t'], awning: ['CHECKS CASHED · BILLS PAID'], glass: ['CHECKS CASHED', 'BILLS PAID', 'MONEY ORDERS'] },

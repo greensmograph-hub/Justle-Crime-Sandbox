@@ -14,7 +14,7 @@ export const GRID = 7;
 export const ROAD_HALF = 5, SIDEWALK = 3, CURB = 0.15, GROUND_FLOOR = 3.6, FLOOR = 3.2, SHOP_DEPTH = 7;
 
 export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse' | 'suburb';
-export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'gallery' | 'home';
+export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'gallery' | 'cycles' | 'home';
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
@@ -290,7 +290,7 @@ export const SUFFIX: Record<BizKind, string[]> = {
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
   pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], checks: ['Check Cashing', 'Money Express', 'Cash Advance'],
   streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'],
-  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], gallery: ['Gallery'], home: ['Your place'],
+  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], gallery: ['Gallery'], cycles: ['Cycles', 'Bikes'], home: ['Your place'],
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */

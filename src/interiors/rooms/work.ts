@@ -379,6 +379,7 @@ const STOCK: Partial<Record<BizKind, Decorator>> = {
   liquor: k => { stack(k, 5, 0.42, 0.32, 5, k.paint('carton', 0xd8b080)); drums(k, 2, 0xa8744a); wares(k, 0xc8a070); },
   gym: k => { stack(k, 3, 0.5, 0.18, 5, k.paint('cloth', 0xf0f0f0)); drums(k, 1, 0x80c0e0); wares(k, 0xd0d8e0, 1.2); },
   tattoo: k => { wares(k, 0xd8c0d0, 1.4); stack(k, 2, 0.35, 0.2, 5, k.flat(0xe8ecf0)); },
+  cycles: k => { wares(k, 0xc0d0d8, 1.8); stack(k, 3, 0.6, 0.3, 4, k.paint('carton', 0xc8a070)); for (let i = 0; i < 2; i++) { const t = k.against(0.7, 0.7, 0.8, 0.3); if (t) { for (let n = 0; n < 6; n++) M.tyre(t.art, 0.33, n * 0.05, 0.35); t.solid(0.02, 0, 0.02, 0.68, 0.36, 0.68); } } },
   records: k => { wares(k, 0xffe0c0, 2); stack(k, 4, 0.4, 0.34, 4, k.paint('carton', 0xb08858)); },
   arcade: k => { for (let i = 0; i < 3; i++) { const s = k.against(0.78, 0.8, 1.9, room(k)); if (s) arcade(k, s); } bench(k, 1.6); stack(k, 2, 0.45, 0.3, 4, k.paint('carton', 0xc0a0d8)); },
   barber: k => { wares(k, 0xd8e8f0, 1.2); stack(k, 2, 0.45, 0.2, 4, k.paint('cloth', 0xf0f0f0)); },

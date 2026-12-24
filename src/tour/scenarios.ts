@@ -7,7 +7,8 @@ import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
-import { lotPoint } from '../world/city';
+import { lotPoint, outwardYaw } from '../world/city';
+import { add } from '../sim/bicycles';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
 import { pushIn } from '../sim/pressure';
 import { backed, bossOfCrew, stageName } from '../sim/rise';
@@ -17,7 +18,7 @@ import { GANGS } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
 import { nameWord } from '../sim/racing';
 import { atHome, byCorner, byCrew, byRaces, raceNight, type Check, type Jump } from './checks';
-import { face, furnish, home, own, owner, shop, shops } from './stage';
+import { face, front, furnish, home, own, owner, shop, shops } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -45,7 +46,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
     brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
-    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
     goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
@@ -60,12 +61,14 @@ export const SCENARIOS: Scenario[] = [
       place: g => {
         atHome(g); face(g, g.furnPoint(g.sim.state.furn.find(f => f.kind === 'planter' && f.lot === g.city.home)!));
         const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw); standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+        const kerb = front(home(g.sim), 2.6, 3); add(g.sim, { grade: 0, x: kerb.x, z: kerb.z, yaw: outwardYaw(home(g.sim)) + Math.PI / 2, fit: { frame: 5, basket: true } });
         const garden = shops(g.sim, (_, k) => k === 'garden')[0];
         if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: soil, seeds, water' };
       },
     },
     tasks: [
       weed('plant', 'Plant a crop', 'Empty your planter when it is ready, then load it with soil, seeds and water. Plant by hand if you like.', 'The planting game runs, the plant shows as growing with hours left, and the grow light comes on.', s => stat(s, 'sown') > 0),
+      weed('spray', 'Spray a plant', 'Buy fertilizer spray at the garden supply, then look at a growing plant: pump the bottle and mist the leaves.', 'The mist game runs and takes hours off the crop. The plant says "Sprayed today", and a second spray that day burns it.', s => stat(s, 'sprayed') > 0),
       weed('wheels', 'Fetch supplies on the hand truck', 'Push the hand truck by your door to the garden supply (it is marked) and buy two or more crates.', 'What you buy goes straight on it, and one trip brings home what took four.', s => s.state.x.dolly.list.some(t => loadOf(s, t).length > 1)),
       weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
       weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
@@ -79,7 +82,7 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => {
       const costs = [['Supplies', 'paidSupplies'], ['Equipment', 'paidGear'], ['Grow lights', 'paidLights'], ['Wages and hiring', 'paidWages'], ['Fines', 'paidFines']] as const, spent = costs.reduce((n, [, k]) => n + stat(s, k), 0);
       return [
-        ['Weed grown', `${stat(s, 'weedGrown')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
+        ['Weed grown', `${stat(s, 'weedGrown')}`], ['Fertilizer sprays', `${stat(s, 'sprayed')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
         ...costs.map(([label, k]): [string, string] => [label, money(stat(s, k))]),
         ['Sales less costs', money(stat(s, 'weedCash') - spent)], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
         ['Lost to mold, pests and dry soil', `${stat(s, 'weedSpoiled')} weed`], ['Plants cut by thieves', `${stat(s, 'plantsStolen')}`], ['Taken by police', `${stat(s, 'weedSeized')} weed`],

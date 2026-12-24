@@ -48,6 +48,7 @@ import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
 import { dolly } from './dolly';
+import { bicyclesPart } from './bicycles';
 import { trial } from './trial';
 import { grade } from './grade';
 import { corners } from './corners';
@@ -123,7 +124,7 @@ export const FEATURES = {
   layout, tally, lease, growth,
   // After everything that takes a room for itself.
   council,
-  hangouts, talent, art,
+  hangouts, talent, art, bicycles: bicyclesPart,
   pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits, hotcar,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, racing,

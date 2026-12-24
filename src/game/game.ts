@@ -61,7 +61,7 @@ export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
-  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void;
 }
 
 

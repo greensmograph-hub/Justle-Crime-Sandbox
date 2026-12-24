@@ -18,6 +18,7 @@ import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
 import { bayCamera, closeUp, leaveBay } from './game/tune';
 import { openWorkshop } from './ui/tune';
+import { openCycles } from './ui/bicycles';
 import { gearPlay } from './game/gear';
 import { grade } from './sim/tune';
 import { PLAYS } from './game/features';
@@ -43,6 +44,9 @@ import { RaceView } from './ui/race';
 import { racesPanel } from './ui/races';
 import { flungBody, flungCamera } from './game/thrown';
 import { riders } from './render/riders';
+import { BicycleView } from './render/bicycles';
+import { crankOf } from './game/bicycles';
+import { SPECS } from './game/carPhysics';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
 import { ArtView } from './render/art';
@@ -109,7 +113,7 @@ class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
-  private crates = new CrateView(material); private dollies = new DollyView(material); private corners = new CornerView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private dollies = new DollyView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -117,6 +121,7 @@ class Session {
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
+      cycles: (lot, id) => this.show(() => openCycles(this.game, this.panel, lot, id)),
       workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
@@ -139,7 +144,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.campaign.mesh, this.corners.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.reno.mesh, this.tracers.group, this.fumes.mesh, this.dust.points, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.reno.mesh, this.tracers.group, this.fumes.mesh, this.dust.points, camera);
   }
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
@@ -162,7 +167,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if ((this.growAt -= dt) <= 0) { this.growAt = 0.5; this.grow(); } if (held.has('Mouse0')) this.game.hold();
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], race: this.game.mini?.game instanceof RaceView ? this.game.mini.game.noise : undefined, ...this.listen(dt) });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen && !SPECS[this.game.driving.kind].pedal, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], race: this.game.mini?.game instanceof RaceView ? this.game.mini.game.noise : undefined, ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
@@ -171,7 +176,7 @@ class Session {
     const g = this.game, p = g.player, c = g.driving, d = g.drone, look = camera.getWorldDirection(this.look), flat = Math.hypot(look.x, look.z) > 0.01;
     const s = this.ambience.update(dt, d.on ? d : c ? { x: c.x, y: 1.2, z: c.z } : { x: p.x, y: p.y + g.body.eye, z: p.z }, flat ? look.x : -Math.sin(p.yaw), flat ? look.z : -Math.cos(p.yaw), uniforms.uNight.value);
     // A windscreen and a roof keep half of it out.
-    return c && !d.on ? { ...s, outside: { ...s.outside, gain: s.outside.gain * 0.5, hz: Math.min(1400, s.outside.hz) }, sources: s.sources.map(q => ({ ...q, heard: { ...q.heard, gain: q.heard.gain * 0.6, wet: q.heard.wet * 0.5, hz: Math.min(2600, q.heard.hz) } })) } : s;
+    return c && !d.on && !SPECS[c.kind].pedal ? { ...s, outside: { ...s.outside, gain: s.outside.gain * 0.5, hz: Math.min(1400, s.outside.hz) }, sources: s.sources.map(q => ({ ...q, heard: { ...q.heard, gain: q.heard.gain * 0.6, wet: q.heard.wet * 0.5, hz: Math.min(2600, q.heard.hz) } })) } : s;
   }
   private look = new THREE.Vector3();
   /** A beep from the pager when hackers get in, and a chirp when a render is paid. */
@@ -201,12 +206,12 @@ class Session {
       a.indoors = !!a.nest || a.floor !== null || (a.kind === 'clerk' && !a.kept) || (!!a.visit && !!this.interiors.at(a.x, a.z));
     }
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
-    riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies);
+    riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies, c => crankOf(g, c));
     if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
-    this.dollies.update(g, eye); this.crates.update(s.crates, this.people.carried, this.dollies.crates); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g);
+    this.dollies.update(g, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); this.ghostRoom.spin(dt); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
@@ -307,7 +312,7 @@ addEventListener('keydown', e => {
     case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
     case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': { const r = eatAny(g.sim); if (r.ok) g.sfx('chew'); g.say(r); break; }
     case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
-    case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } else gearPlay.key!(g, e.code); break;
+    case 'KeyT': if (g.driving && SPECS[g.driving.kind].pedal) break; if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } else gearPlay.key!(g, e.code); break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
     default: for (const f of PLAYS) if (f.key?.(g, e.code)) break;
   }

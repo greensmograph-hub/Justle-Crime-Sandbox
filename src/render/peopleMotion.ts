@@ -1,5 +1,6 @@
 import { HEAD } from './peopleData';
 import { BONES, GIRTH, LEGR, PARENT, POINTS, bone, i16, point } from './peopleBody';
+import { pedalLeg } from './pedaling';
 
 /** Captured human motion, played back on any body. Positions are metres, rotations quaternions, facing -z. */
 export type Clip = keyof typeof HEAD.clips;
@@ -21,7 +22,7 @@ export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
-  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number; /** How far round the pedals under the feet are. */ pedal?: number;
   /** What each planted foot is held by, kept between frames: offset, pin, planted and on the toe for each foot, then the seconds since the last frame. */ footLock?: Float32Array;
 }
 /** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
@@ -308,6 +309,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     if (rides) for (let b = 0; b < BONES; b++) { let q = b; while (q > CHEST) q = PARENT[q]; if (q !== CHEST) continue; mul(D, 0, turn(1, 0, 0, b === NECK || b === HEADB ? -0.12 : -0.32), 0, G, b * 4); G.set(D.subarray(0, 4), b * 4); }
     for (const [thigh, shin, foot, toe, arm, fore, hand, fing, s] of [[THIGHL, SHINL, FOOTL, TOEL, ARML, FOREL, HANDL, FINGL, -1], [THIGHR, SHINR, FOOTR, TOER, ARMR, FORER, HANDR, FINGR, 1]] as const) {
       point_(thigh, J, shin, s * (rides ? 0.34 : 0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, rides ? 0.12 : s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
+      if (p.pedal !== undefined) { const long = (a: number, b: number) => Math.hypot(J[b * 3] - J[a * 3], J[b * 3 + 1] - J[a * 3 + 1], J[b * 3 + 2] - J[a * 3 + 2]), [tf, tu, sf, su] = pedalLeg(p.pedal, s, tall, seatY, long(thigh, shin), long(shin, foot)); point_(thigh, J, shin, s * 0.03, tu, -tf, w); point_(shin, J, foot, 0, su, -sf, w); }
       for (const b of [foot, toe]) { D.fill(0); D[3] = 1; blend(b, w); }
       const a = s > 0 ? hands * (1 - p.phone) : hands; if (a < 0.01) continue;
       point_(arm, J, fore, s * 0.16, -1, rides ? -0.85 : p.busy === 1 ? -0.42 : -0.3, a); point_(fore, J, hand, s * (rides ? -0.02 : -0.28), rides ? -0.25 : reach, -1, a);

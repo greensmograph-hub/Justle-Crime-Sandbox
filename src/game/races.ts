@@ -31,11 +31,11 @@ export const atMeet = (g: Game): Meet | null => { const m = meetNow(g.sim); retu
 
 // ---------- setting it up ----------
 /** Whose cars belong to nobody in particular, and can make room. */
-const loose = (c: Car) => c.mode === 'parked' && !c.stolen && !c.bought && c.crew === undefined && !c.open;
+const loose = (c: Car) => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.bought && c.crew === undefined && !c.open;
 function setUp(g: Game, s: Live, m: Meet) {
   const spot = spotOf(g.sim, m); clearOut(g, s, true); s.spot = m.spot; s.from = m.from; s.run = 0; g.traffic.cars = g.traffic.cars.filter(c => !loose(c) || spot.slots.every(q => dist2(c.x, c.z, q.x, q.z) > 16));
   // One place stays free for the player.
-  const taken: Slot[] = [], open = spot.slots.filter(q => g.traffic.cars.every(c => c.mode === 'traffic' || dist2(c.x, c.z, q.x, q.z) > 8.5)), who = m.who.slice(0, Math.max(0, open.length - 1)), first = Math.floor((open.length - who.length) / 2); let music = 0;
+  const taken: Slot[] = [], open = spot.slots.filter(q => g.traffic.cars.every(c => c.mode === 'traffic' || SPECS[c.kind].pedal || dist2(c.x, c.z, q.x, q.z) > 8.5)), who = m.who.slice(0, Math.max(0, open.length - 1)), first = Math.floor((open.length - who.length) / 2); let music = 0;
   const stand = (q: { x: number; z: number }) => { const free = spot.stand.filter(k => !taken.includes(k)).sort((a, b) => dist2(a.x, a.z, q.x, q.z) - dist2(b.x, b.z, q.x, q.z))[0]; if (free) taken.push(free); return free; };
   m.who.forEach((id, i) => {
     const r = racerOf(g.sim, id), q = i < who.length ? open[first + i] : null, c = q && g.traffic.park(q.x, q.z, q.yaw, r.kind, r.color, 2.9); if (c) { c.tune = r.tune; s.cars.set(id, c); if (grade(r.tune, 'sound') > 1 && music < 2) c.loud = 1 + (id % 3) + music++; }
@@ -139,4 +139,4 @@ export const racesPlay: Play = {
 /** Puts the meet in the street at once, for the test tour. */
 export function meetOut(g: Game) { const m = meetNow(g.sim); if (m) setUp(g, live(g), m); }
 /** A place by the others for a car, with the meet already there. */
-export function roomAtMeet(g: Game): Slot | null { const m = meetNow(g.sim), cars = [...live(g).cars.values()]; return m ? spotOf(g.sim, m).slots.filter(q => g.traffic.cars.every(c => c.mode === 'traffic' || dist2(c.x, c.z, q.x, q.z) > 8.5)).sort((a, b) => Math.min(...cars.map(c => dist2(c.x, c.z, a.x, a.z))) - Math.min(...cars.map(c => dist2(c.x, c.z, b.x, b.z))))[0] ?? null : null; }
+export function roomAtMeet(g: Game): Slot | null { const m = meetNow(g.sim), cars = [...live(g).cars.values()]; return m ? spotOf(g.sim, m).slots.filter(q => g.traffic.cars.every(c => c.mode === 'traffic' || SPECS[c.kind].pedal || dist2(c.x, c.z, q.x, q.z) > 8.5)).sort((a, b) => Math.min(...cars.map(c => dist2(c.x, c.z, a.x, a.z))) - Math.min(...cars.map(c => dist2(c.x, c.z, b.x, b.z))))[0] ?? null : null; }

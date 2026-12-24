@@ -13,6 +13,7 @@ import { hangout } from './hangout';
 import { LOAD_W, flatPack, load } from './goods';
 import { MeshBuilder } from './mesh';
 import * as M from './models';
+import { RACK } from '../interiors/onShow';
 import { Shape, type Baked } from './shape';
 
 /** A steady stand-in for chance, so a machine looks the same every time its room is rebuilt. */
@@ -109,6 +110,18 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (let i = 0; i < 3; i++) a.block(0.04, y + i * 0.035, 0.12, 0.28, y + 0.033 + i * 0.035, 0.5, cloth, undefined, 0.01);
       for (let i = 0; i < done; i++) { const x = 0.98, top = y + i * (jeans ? 0.045 : 0.2); if (jeans) a.block(x, top, 0.3, w - 0.02, top + 0.042, d - 0.05, a.tex('fabric', 0x4a70b0, 0.4), undefined, 0.012); else { a.block(x, top, 0.36, w - 0.04, top + 0.14, 0.52, a.flat(0x9a5a34), undefined, 0.02); a.box(x + 0.07, top + 0.14, 0.43, w - 0.11, top + 0.19, 0.45, dark); } } break;
     }
+    case 'bikejig': { // a steel table with the frame being welded clamped upright on it
+      const y = 0.8, c = a.flat(0xd84a38); bench(y, a.tex('steel', 0x7a7e84, 1)); for (const x of [0.3, 0.95]) a.tube(x, y, 0.35, x, y + 0.32, 0.35, 0.02, dark, 0.02, 6);
+      const p = [[0.3, y + 0.12], [0.52, y + 0.42], [0.92, y + 0.38], [0.6, y + 0.1]], rod = (i: number, j: number) => a.tube(p[i][0], p[i][1], 0.35, p[j][0], p[j][1], 0.35, 0.016, on ? a.flat(0xff9a50, 1) : c, 0.016, 6); rod(0, 1); rod(1, 2); if (on || done) { rod(2, 3); rod(3, 0); rod(3, 1); }
+      a.block(1.12, y, 0.12, 1.42, y + 0.3, 0.42, a.flat(0x2c62a8), undefined, 0.02); panel(1.2, y + 0.18, 0.425, 0.14); a.tube(1.12, y + 0.1, 0.3, 0.66, y + 0.14, 0.42, 0.012, dark, 0.012, 5);
+      for (let i = 0; i < 4; i++) a.tube(0.12, 0.2 + i * 0.05, 0.2 + (i % 2) * 0.1, w - 0.12, 0.2 + i * 0.05, 0.2 + (i % 2) * 0.1, 0.02, steel, 0.02, 6, true); for (let i = 0; i < done; i++) a.tube(0.08 + i * 0.05, y + 0.02, 0.56, 0.4 + i * 0.05, y + 0.02, 0.56, 0.014, c, 0.014, 5); break;
+    }
+    case 'bikestand': { // a clamp on a post holding a bicycle off the floor, with a tool tray
+      a.lathe(w / 2, 0.24, [[0.24, 0], [0.24, 0.03], [0.05, 0.06], [0, 0.06]], dark, 10); a.tube(w / 2, 0.05, 0.24, w / 2, 1.35, 0.24, 0.03, a.flat(0x2c62a8), 0.03, 8); a.tube(w / 2, 1.3, 0.24, w / 2, 1.3, 0.46, 0.028, dark, 0.028, 8, true);
+      a.block(w / 2 - 0.2, 0.92, 0.1, w / 2 + 0.2, 0.96, 0.38, a.flat(0xb03a2c), undefined, 0.01); if (on || done) M.bicycle(a.at(0.05, 0.42, 0.32), on ? 0x9aa0a8 : 0xd84a38); for (let i = 0; i < done; i++) a.block(0.05 + i * 0.36, 0, d - 0.2, 0.37 + i * 0.36, 0.3, d - 0.04, a.tex('carton', 0xf0d8b0), undefined, 0.01); break;
+    }
+    case 'bikerack': RACK(a, w, d, true); break;
+    case 'wheelstand': a.lathe(c, c, [[0.2, 0], [0.2, 0.04], [0.04, 0.07], [0, 0.07]], dark, 10); a.tube(c, 0.05, c, c, 0.72, c, 0.022, chrome, 0.022, 8); for (const s of [-0.05, 0.05]) a.tube(c, 0.72, c, c + s, 1, c, 0.012, a.flat(0x2c62a8), 0.012, 6); { const W = a.at(c, 1, c, Math.PI / 2); M.disc(W, 0, 0, 0.012, 0.31, 0.27, 0.012, a.flat(0x24262a), 18); M.disc(W, 0, 0, -0.012, 0.31, 0.27, -0.012, a.flat(0x24262a), 18); for (let i = 0; i < 12; i++) { const k = i * 0.5236; W.tube(0, 0, 0, Math.cos(k) * 0.28, Math.sin(k) * 0.28, 0, 0.004, chrome, 0.004, 3); } } break;
     case 'stitchlamp': a.lathe(c, c, [[0.2, 0], [0.2, 0.04], [0.05, 0.07], [0, 0.07]], dark, 10); a.tube(c, 0.05, c, c, 1.15, c, 0.022, chrome, 0.022, 8); a.tube(c, 1.14, c, c + 0.08, h - 0.03, c + 0.18, 0.018, chrome, 0.018, 6, true); a.lathe(c + 0.08, c + 0.2, [[0.13, h - 0.09], [0.14, h - 0.06], [0.09, h - 0.02], [0, h]], a.flat(0x2f6a50), 12); a.lathe(c + 0.08, c + 0.2, [[0, h - 0.095], [0.12, h - 0.09]], a.flat(0xfff4c8, 1), 12); break;
     case 'crucible': {
       const b = a.tex('brick', 0xe0b8a0, 0.9); a.block(0, 0, 0, w, 0.55, d, b, a.tex('paving', 0xb0a8a0, 1), 0.012); a.face(0.14, 0.12, w - 0.14, 0.4, d + 0.004, dark); a.face(0.17, 0.14, w - 0.17, 0.38, d + 0.01, a.flat(on ? 0xff7020 : 0x1a1614, 1)); for (let i = 0; i < 4; i++) a.tube(0.24 + i * 0.105, 0.12, d + 0.014, 0.24 + i * 0.105, 0.4, d + 0.014, 0.01, dark, 0.01, 4);
