@@ -57,7 +57,7 @@ function lift(g: Game, block: number) {
   taken[block] = sim.state.day;
   const item = sim.rng.pick(SITE), n = Math.ceil(ITEMS[item].crate / 2);
   sim.give({ item, furn: null, n }, g.ahead(0.7)); g.hooks.reach(false); g.sfx('pickup');
-  const seen = g.commit(4);
+  sim.bump('renoLifted'); const seen = g.commit(4);
   g.hooks.toast(`${n} ${ITEMS[item].name.toLowerCase()} off the site.${seen ? ' Somebody saw you.' : ''}`, seen ? 'bad' : 'good');
 }
 

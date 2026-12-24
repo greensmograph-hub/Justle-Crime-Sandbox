@@ -27,6 +27,7 @@ export const RENO = {
 export interface Reno {
   /** The look on its way, or null to put back what the place came with. */ theme: string | null;
   needs: Goods; need: Goods;
+  /** Everything has been brought in at least once. */ stocked?: boolean;
   /** Steps done, with part steps by crew. */ done: number;
   /** When the player can do the next step by hand. */ again: number;
   /** How well each finished step was done, added up, and the best level of anybody who worked on it. */ quality: number; best: number;
@@ -81,6 +82,8 @@ function fromFloor(sim: Sim, place: number) {
   if (used.size) sim.state.crates = sim.state.crates.filter(c => !used.has(c));
   return n;
 }
+/** Counts a job the first time everything for it is in. */
+function stocked(sim: Sim, place: number) { const j = jobAt(sim, place); if (j && !j.stocked && !count(j.need)) { j.stocked = true; sim.bump('renoStocked'); } }
 /** Why a look can't be planned here, or null. */
 export function cantPlan(sim: Sim, place: number, id: string | null): string | null {
   if (!decorPlaces(sim).includes(place)) return 'You need to own or rent the place.';
@@ -92,7 +95,7 @@ export function planLook(sim: Sim, place: number, id: string | null): Result {
   const why = cantPlan(sim, place, id); if (why) return no(why);
   const needs = needsFor(sim, place, id);
   sim.state.x.reno.jobs[place] = { theme: id, needs, need: { ...needs }, done: 0, again: 0, quality: 0, best: 0 };
-  fromRacks(sim, place); fromFloor(sim, place);
+  sim.bump('renoPlanned'); fromRacks(sim, place); fromFloor(sim, place); stocked(sim, place);
   const { need } = jobAt(sim, place)!;
   return ok(count(need) ? `${lookName(id)} is planned. It takes ${listGoods(need)}.` : `${lookName(id)} is planned and everything is here. Do it yourself, or post crew here.`);
 }
@@ -102,6 +105,7 @@ export function deliver(sim: Sim, place: number): Result {
   let n = fromRacks(sim, place) + fromFloor(sim, place);
   for (const k of kinds(j.need)) n += take(j, k, sim.carrying(k), a => sim.spend(k, a));
   if (!n) return no(`It still needs ${listGoods(j.need)}.`);
+  stocked(sim, place);
   return ok(count(j.need) ? `Added ${n}. Still needs ${listGoods(j.need)}.` : 'That is everything. Work can start.');
 }
 /** The crates it would take to send round what is missing, and the price with delivery. Null if the shops can't fill it. */
@@ -124,7 +128,7 @@ export function order(sim: Sim, place: number): { lines: { item: Item; n: number
 export function sendRound(sim: Sim, place: number): Result {
   const o = order(sim, place); if (!o) return no('Nothing to send, or the shops are out of it.');
   if (sim.state.dirty < o.cost) return no(`You need ${money(o.cost)} in cash.`);
-  sim.state.dirty -= o.cost;
+  sim.state.dirty -= o.cost; sim.bump('renoSent'); sim.bump('paidSupplies', o.cost);
   const door = lotPoint(sim.city.lots[lotOf(place)], -1.6);
   o.lines.forEach((l, i) => {
     const b = sim.bizAt(l.from)!; b.till += l.n * sim.shelfPrice(b, l.item) * 0.4; b.stock[l.item]! -= l.n;
@@ -154,7 +158,7 @@ export function cantWork(sim: Sim, place: number): string | null {
 export function workStep(sim: Sim, place: number, score: number): Result {
   const why = cantWork(sim, place); if (why) return no(why);
   const j = jobAt(sim, place)!, was = stepOf(j);
-  j.done = was + 1; j.quality += score; j.again = sim.now() + RENO.set;
+  sim.bump('renoByHand'); j.done = was + 1; j.quality += score; j.again = sim.now() + RENO.set;
   if (stepOf(j) >= RENO.steps) { finish(sim, place); return ok('Done. It looks good in here.'); }
   return ok(`${stepOf(j) < 4 ? `Wall ${stepOf(j)} of 4 done` : 'Walls done. The floor is next'}. Let it set for ${RENO.set} hours, or post crew here.`);
 }
@@ -165,7 +169,7 @@ function finish(sim: Sim, place: number) {
   // A skilled hand wastes less.
   const b = sim.bizAt(place); if (b && j.best > 1) for (const k of kinds(j.needs)) b.store[k] += Math.floor(j.needs[k]! * RENO.spare * (j.best - 1));
   delete sim.state.x.reno.jobs[place];
-  sim.bump('built'); sim.say(`${lookName(j.theme)} finished at ${sim.lotName(place)}`, 'good');
+  sim.bump('built'); sim.bump('renovated'); sim.say(`${lookName(j.theme)} finished at ${sim.lotName(place)}`, 'good');
 }
 /** Somebody working among the goods may talk about them. */
 function gossip(sim: Sim, place: number, team: Person[]) {
@@ -184,7 +188,7 @@ export const reno = {
       const was = stepOf(j), add = Math.min(RENO.steps - j.done, (hours * pace(sim, team)) / stepHours(sim, place));
       j.done += add; j.best = Math.max(j.best, ...team.map(p => memberOf(sim, p).level));
       const made = stepOf(j) - was; if (!made) continue;
-      j.quality += made * Math.min(1, 0.55 + 0.15 * (j.best - 1));
+      sim.bump('renoByCrew', made); j.quality += made * Math.min(1, 0.55 + 0.15 * (j.best - 1));
       gossip(sim, place, team);
       if (stepOf(j) >= RENO.steps) finish(sim, place);
     }
@@ -195,7 +199,7 @@ export const reno = {
       const place = Number(key), j = jobs[place];
       // A place that is no longer the player's takes its job with it.
       if (!decorPlaces(sim).includes(place)) { delete jobs[place]; continue; }
-      if (count(j.need) && fromRacks(sim, place) + fromFloor(sim, place) && !count(j.need)) sim.say(`Everything for ${lookName(j.theme).toLowerCase()} is at ${sim.lotName(place)}`);
+      if (count(j.need) && fromRacks(sim, place) + fromFloor(sim, place) && !count(j.need)) stocked(sim, place), sim.say(`Everything for ${lookName(j.theme).toLowerCase()} is at ${sim.lotName(place)}`);
     }
   },
   bend(sim, what, _p, lot) {

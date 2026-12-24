@@ -56,18 +56,20 @@ const units = (f: Furn) => Object.values(FURN[f.kind].recipe?.out ?? {}).reduce(
 export const canWork = (f: Furn) => !!TASK[f.kind] && f.left > 0 && f.care === undefined;
 /** Records how well a job went, 0 to 1. The batch pays it back when it is done. */
 export function workByHand(f: Furn, score: number) { if (canWork(f)) f.care = score; }
-/** A batch has just finished: turn the care it got into goods, and take off what happened to a plant while it grew. */
+/** A batch has just finished: turn the care it got into goods, and take off what happened to a plant while it grew. Says how much of a crop was lost. */
 export function finishBatch(f: Furn) {
+  let spoiled = 0;
   const bonus = f.care === undefined ? 0 : Math.round(units(f) * (f.kind === 'planter' ? CRAFT.sow : CRAFT.work) * f.care);
   let change = bonus + (f.was ?? 0);
   if (f.kind === 'planter' && f.crop) {
     const lost = Math.round(units(f) * Math.min(GROW.ruined, (f.hurt ?? 0) + Math.min(GROW.most, (f.parched ?? 0) * GROW.wilt)));
-    change -= lost;
+    change -= lost; spoiled = lost;
     if ((f.parched ?? 0) > GROW.parched) f.shake = (f.shake ?? 0) + units(f) - lost + bonus;
     delete f.crop; delete f.mold; delete f.hurt; delete f.parched;
   }
   if (change) f.extra = (f.extra ?? 0) + change;
   delete f.was; f.care = undefined;
+  return spoiled;
 }
 /** Extra goods from trimming the plants that are ready, instead of pulling them up. */
 export const trimmed = (f: Furn, score: number) => Math.round(units(f) * f.done * CRAFT.trim * score);
