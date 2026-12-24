@@ -6,7 +6,9 @@ import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
+import { flash, level, standsOut } from '../sim/flash';
 import type { Screen } from './features';
+import { flashRows, flashShown } from './flash';
 import type { Action, Row } from './panel';
 
 const SLOT_NAME: Record<Slot, string> = { top: 'Top', shoes: 'Shoes', chain: 'Chain', watch: 'Watch' };
@@ -30,6 +32,7 @@ function you(g: Game): Row[] {
     { h: 'Style', tone: 'cash', n: `${style(sim)} · ${r.name}` },
     { chips: [{ text: `Clothes ${Math.round(s.clean * 100)}% clean`, tone: s.clean < 0.5 ? 'bad' : undefined }, s.cut > day ? { text: `Haircut +${HAIRCUT_STYLE}, ${s.cut - day}d`, tone: 'cash' } : { text: 'No haircut' }, s.car >= 1 ? { text: `Car +${Math.round(s.car)}`, tone: 'cash' } : { text: 'No car nearby' }] },
     { tip: r.gain === 1 ? 'People take you as they find you. A haircut, clean clothes and a good car nearby raise your style.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
+    ...flashRows(g),
     { h: 'Wearing', tone: 'goal' },
     ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]} · style ${piece(id).style}${slot === 'chain' || slot === 'watch' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
@@ -54,7 +57,8 @@ export function takeoutRows(g: Game): Row[] {
 /** Fatigue, style, and how hard arrests hit. */
 export const needsScreen: Screen = {
   tab: { name: 'You', tone: 'you', rows: you },
-  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim); return [...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
+  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim); const loud = flashShown(g) && level(g.sim).from > 0, over = loud && standsOut(g.sim, g.corner().district) > 0;
+    return [...(loud ? [{ text: `${level(g.sim).name} · ${flash(g.sim)}${over ? ' · stands out' : ''}`, tone: over ? 'bad' as const : 'cash' as const }] : []), ...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
   shop(g, b) {
     const { sim } = g, k = sim.kind(b), s = me(sim), cash = sim.state.dirty, rows: Row[] = [];
     if (k === 'diner' || k === 'corner') {

@@ -1047,6 +1047,13 @@ export const CHECKS: Check[] = [
     { id: 'mugger', title: 'Being mugged yourself', todo: 'You are dressed up and alone, and somebody is coming up behind you. When they ask, press E to pay, or fight, run or draw a pistol (3).', expect: 'Paying costs what you have on and half your cash. Run or hit them and they come at you with a bat; beat them and they drop cash and a ring. Pay, then chase them down and beat them, and you get your things back. In a real game this only happens to a sharp dresser, alone on foot, away from their own corners.',
       go: { sim: s => { Object.assign(me(s).worn, { top: 'suit', shoes: 'loafers', chain: 'diamond', watch: 'iced' }); s.state.weapons.pistol = true; s.state.weapons.ammo = 6; cash(s, 600); }, place: g => { pavement(g, home(g.sim)); g.weapon = 0; sendMugger(g); } } },
   ]),
+  ...group('New: Flash', [
+    { id: 'flash', title: 'Looking the part', todo: 'You are dressed Flashy on the pavement by your own shop. Open the You page (Tab) and read the Flash section. Press X on your guard to have them walk with you, go round the block, then dress down.', expect: 'The corner of the screen shows your Flash, in red where you stand out. The guard keeps up and can be sent back. Dressing down puts the jewelry in your pockets, and an officer who stops you takes any contraband you are carrying.',
+      go: (() => { let lot = -1; return {
+        sim: (s: Sim) => { lot = own(s, shop(s, 'video', 'pawn', 'corner')).lot; const who = hands(s, 1)[0]; who.rel = s.trustFor('hire', who) + 20; s.assign(who, 'guard', lot); Object.assign(me(s).worn, { top: 'leather', shoes: 'trainers', chain: 'gold', watch: 'steel' }); cash(s, 900); s.state.bag.weed = 8; s.state.hour = 14; },
+        place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, -2.9), y: CURB }); const q = lotPoint(l, -1.1), y = outwardYaw(l); face(g, { x: q.x + Math.cos(y) * 2.4, z: q.z - Math.sin(y) * 2.4 }); },
+      }; })() },
+  ]),
   ...group('App and menu', [
     { id: 'title-screen', title: 'Title screen', todo: 'Start Justle World and look and listen on the title screen for a minute. Then turn Sound off under Options, and on again.', expect: 'A tilted, deep-sided logo with graffiti on brick for "Justle", shimmering gold for "World" and a chain swinging under it, pulsing gently in time with a 90s rap beat that loops without a gap. Sound off silences it.', menu: 'options' },
     { id: 'fullscreen', title: 'Full screen and quit', todo: 'Press F11 twice. Then quit with Ctrl+Q, start Justle World again and press Test tour.', expect: 'The window leaves and returns to full screen, the app closes, and your marks here are still there.' },
