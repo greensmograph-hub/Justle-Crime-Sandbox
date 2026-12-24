@@ -150,6 +150,9 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #panel h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 9px; padding-left: 9px; border-left: 4px solid var(--tone); font-size: 30px; line-height: .75; text-transform: uppercase; }
 #panel h3 span { flex: none; font-size: 20px; line-height: 1.1; color: var(--ink-2); text-transform: none; }
 #panel p { margin: 0 0 7px; color: var(--ink-2); }
+#panel .rename { display: flex; gap: 6px; margin-bottom: 8px; }
+#panel .rename input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--fill); border: 1px solid var(--line); padding: 5px 8px; }
+#panel .rename button { border: 1px solid var(--line); background: var(--fill); padding: 5px 12px; }
 #panel p.total { font-size: 60px; line-height: 1; color: var(--tone); }
 #panel .act { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 6px 10px 7px; margin-bottom: 4px; border: 1px solid var(--line); background: var(--fill); }
 #panel .act > span { flex: 1; min-width: 0; }
@@ -247,20 +250,20 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #menu h1 { margin: 0; font: clamp(120px, 24vw, 320px)/.62 var(--font); text-transform: uppercase; }
 #menu h1 span { display: block; margin-top: .06em; font-size: .5em; line-height: .62; color: var(--goal); }
 /* The picture of the name, from ui/title.ts. It takes the room above the tagline, sized and placed as in the mockup:
-   59.5% of the window wide and a little right of center, or as much of that as the height allows. */
+   about 60% of the window wide and a little right of center, or as much of that as the height allows. */
 #menu h1.art { flex: 1; min-height: 0; align-self: stretch; margin: 0 calc(-1 * clamp(20px, 6vw, 90px)); container-type: size; font-size: 0; line-height: 0; --beat: calc(60s / 92); }
-.logo { position: relative; width: min(59.5vw, (100cqh - 7.9vh + 24px) * 995 / 656); aspect-ratio: 995 / 656; margin: 7.9vh auto 0; left: 1.45vw; container-type: inline-size; }
-.logo img, .logo .shine { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo { position: relative; width: min(60.7vw, (100cqh - 7.5vh + 24px) * 1015 / 680); aspect-ratio: 1015 / 680; margin: 7.5vh auto 0; left: 2.05vw; container-type: inline-size; }
+.logo canvas, .logo .shine { position: absolute; inset: 0; width: 100%; height: 100%; }
 .logo .shine { overflow: hidden; mask-size: 100% 100%; }
-.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 100%; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .85) 50%, transparent 60%); animation: shine calc(var(--beat) * 4) linear infinite; }
+.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 100%; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .95) 50%, transparent 62%); animation: shine 2.6s linear infinite; }
 /* The chain swings from its two end rings: the line between them stays put. */
-.logo .chain { transform-origin: 19.3% 82.5%; animation: swing calc(var(--beat) * 4) ease-in-out infinite; }
-.logo b { position: absolute; width: 3.4cqw; aspect-ratio: 1; margin: -1.7cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark calc(var(--beat) * 4) ease-in-out infinite; }
-/* A hop and a swell on every beat of the menu music. */
-.art.beat .logo { animation: bounce var(--beat) infinite; }
-@keyframes bounce { from { transform: none; } 10% { transform: translateY(-.9%) scale(1.028); animation-timing-function: ease-out; } 55% { transform: translateY(.15%) scale(.998); } to { transform: none; } }
-@keyframes shine { from { transform: translateX(-75%); } 70%, to { transform: translateX(75%); } }
-@keyframes swing { 0%, 50%, 100% { transform: rotate(-4.5deg) skewX(0) scaleY(1) rotate(4.5deg); } 25% { transform: rotate(-4.5deg) skewX(1.6deg) scaleY(1.035) rotate(4.5deg); } 75% { transform: rotate(-4.5deg) skewX(-1.6deg) scaleY(1.035) rotate(4.5deg); } }
+.logo .chain { transform-origin: 19.9% 80.7%; animation: swing 3.4s ease-in-out infinite alternate; }
+.logo b { position: absolute; width: 4cqw; aspect-ratio: 1; margin: -2cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark 2.6s ease-in-out infinite; }
+/* A soft swell on every beat of the menu music. */
+.art.beat .logo { animation: pulse var(--beat) ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: none; } 18% { transform: scale(1.014); } }
+@keyframes shine { from { transform: translateX(-70%); } 70%, to { transform: translateX(70%); } }
+@keyframes swing { from { transform: rotate(-5.4deg) skewX(-2.4deg) scaleY(.97) rotate(5.4deg); } to { transform: rotate(-5.4deg) skewX(2.4deg) scaleY(1.03) rotate(5.4deg); } }
 @keyframes spark { 0%, 55%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .shine i, .logo .chain, .logo b, .art.beat .logo { animation: none; } .logo b { opacity: 0; } }
 #menu p { margin: 30px 0 0; }

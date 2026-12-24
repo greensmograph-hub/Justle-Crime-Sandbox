@@ -192,7 +192,7 @@ export const lifePlay: Play = {
     for (const c of l.scenes) {
       const a = c.hands[0]?.a, k = c.spot.kind; if (!a || a.mode !== 'stand' || !near(c.spot.x, c.spot.z, 2.6)) continue; const at = { x: c.spot.x, z: c.spot.z };
       if (k === 'cart') into.push({ ...at, y: 1.15, label: `Buy something to eat · $${SNACK.cost}`, act: () => {
-        if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } s.dirty -= SNACK.cost; g.sfx('cash', 0.5); const fresh = g.sim.now() - l.ate >= SNACK.every; if (fresh) { l.ate = g.sim.now(); me(g.sim).energy = Math.min(100, me(g.sim).energy + SNACK.energy); s.health = Math.min(100, s.health + SNACK.health); }
+        if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } s.dirty -= SNACK.cost; g.sfx('cash', 0.5); g.sfx('chew'); const fresh = g.sim.now() - l.ate >= SNACK.every; if (fresh) { l.ate = g.sim.now(); me(g.sim).energy = Math.min(100, me(g.sim).energy + SNACK.energy); s.health = Math.min(100, s.health + SNACK.health); }
         g.hooks.toast(fresh ? 'Greasy, salty and exactly right.' : 'You are still full from the last one.', fresh ? 'good' : 'info');
       }, alt: { label: `Take one to go · $${SNACK.cost}`, act: () => {
         if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } if (g.sim.pocketRoom('snacks') < 1) { g.hooks.toast('Your pockets are full.', 'bad'); return; }
