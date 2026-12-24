@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeCorner, corners, customers, forecast, goodsOf, hiding, lookOf, moodOf, mostOf, onCorner, openCorner, pitchAt, shareOf, swing, wants, type Good } from '../src/sim/corners';
+import { closeCorner, corners, customers, forecast, goodsOf, hiding, lookOf, moodOf, onCorner, openCorner, pitchAt, shareOf, swing, wants, type Good } from '../src/sim/corners';
 import { callOff, checkCount, gangOn, lookoutAt, muscle, postLookout, pressAt, pushIn, pushOdds, RISK, skimOdds, theirCorners, warnSeller, wareOf, watchFor, watching } from '../src/sim/pressure';
 import { inJail, memberOf } from '../src/sim/crew';
 import { GANGS, type Gang } from '../src/sim/data';
@@ -25,14 +25,14 @@ const fix = (s: Sim, yes: (n: number) => boolean) => { s.rng.chance = yes; };
 const hours = (s: Sim, c: number, n: number, each?: () => void) => { for (let h = 0; h < n; h++) { keep(s, c); each?.(); s.advance(1); } };
 
 describe('two products on one corner', () => {
-  it('sells both for hardly more than one, and turns the corner both ways', () => {
+  it('sells both on what one corner buys, and turns the corner both ways', () => {
     const take = (second?: Good) => {
-      const { s, c, b } = set(4, 'weed', second), bump = s.bump.bind(s); let n = 0; s.bump = (k, v) => { if (k === 'cornerCash') n += v ?? 1; bump(k, v); };
-      hours(s, c, 24 * 7, () => { s.state.heat.fill(0); Object.assign(b.store, stock); }); return { n, s, c };
+      const { s, c, b, p } = set(4, 'weed', second), said = forecast(s, c, 'weed', p, second).took * 7, bump = s.bump.bind(s); let n = 0; s.bump = (k, v) => { if (k === 'cornerCash') n += v ?? 1; bump(k, v); };
+      hours(s, c, 24 * 7, () => { s.state.heat.fill(0); Object.assign(b.store, stock); }); return { n, s, c, said };
     };
     const one = take(), two = take('vapes'); expect(goodsOf(pitchAt(two.s, two.c)!)).toEqual(['weed', 'vapes']); expect(goodsOf(pitchAt(one.s, one.c)!)).toEqual(['weed']);
     expect(moodOf(two.s, two.c, 'relaxed')).toBeGreaterThan(5); expect(moodOf(two.s, two.c, 'trendy')).toBeGreaterThan(5); expect(moodOf(one.s, one.c, 'trendy')).toBe(0); expect(two.n).toBeGreaterThan(one.n * 0.9);
-    const { s, c } = set(), single = mostOf(s, c, 'weed'); pitchAt(s, c)!.second = 'vapes'; expect(mostOf(s, c, 'weed') / single).toBeCloseTo(1.1);
+    expect(two.n / two.said).toBeGreaterThan(0.7); expect(two.n / two.said).toBeLessThan(1.4); expect(two.s.state.x.corners.had[two.c] ?? 0).toBeLessThanOrEqual(1);
   });
   it('keeps the trendy crowd away from Brick, and the same thing twice is one thing', () => {
     expect(shareOf(['vapes', 'chip'], 'vapes')).toBeLessThan(shareOf(['vapes', 'weed'], 'vapes')); expect(shareOf(['weed'], 'weed')).toBe(1);
