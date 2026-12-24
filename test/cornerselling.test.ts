@@ -94,9 +94,9 @@ describe('selling on corners', () => {
         for (let i = 0; cs.length < 8; i++) for (let k = 0; k < s.city.districts.length && cs.length < 8; k++) { const c = s.city.corners.filter(q => q.district === k && q.adj.length)[i]?.id; if (c !== undefined && !cs.includes(c)) cs.push(c); }
         const bump = s.bump.bind(s); s.bump = (k, n) => { if (k === 'earned') net += n ?? 1; bump(k, n); };
         for (let h = 0; h < D * 24; h++) {
-          cs.forEach((c, i) => { keep(s, c); if (crew[i].crew !== 'runner') s.assign(crew[i], 'runner', b.lot); if (!pitchAt(s, c)) openCorner(s, c, crew[i], good); }); b.store[good] = 150; s.state.dirty = 5000; const day = s.state.day; s.advance(1);
+          cs.forEach((c, i) => { keep(s, c); if (crew[i].crew !== 'runner') s.assign(crew[i], 'runner', b.lot); if (!pitchAt(s, c)) openCorner(s, c, crew[i], good); }); b.store[good === 'weed' ? 'baggies' : good] = 150; s.state.dirty = 5000; const day = s.state.day; s.advance(1);
           // Anything bigger is a thief at the racks, not a sale.
-          const used = 150 - b.store[good]; if (used < 60) net -= used * cost[good]; if (s.state.day !== day) net -= s.payroll();
+          const used = 150 - b.store[good === 'weed' ? 'baggies' : good]; if (used < 60) net -= used * cost[good]; if (s.state.day !== day) net -= s.payroll();
         }
       }
       const each = net / D / seeds.length; expect(each, good).toBeGreaterThan(650); expect(each, good).toBeLessThan(1200);

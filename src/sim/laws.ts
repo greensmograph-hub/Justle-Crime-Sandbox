@@ -32,7 +32,7 @@ export const LAWS = {
   fairvote: { name: 'Clean Elections Act', cost: 10, note: 'Campaign donations go 25% further', does: { donation: 1.25 }, standing: true },
   streetads: { name: 'Street Advertising Act', cost: 8, note: 'Campaigns can buy newspaper ads', does: { print: true } },
   airtime: { name: 'Broadcast Advertising Act', cost: 20, note: 'Campaigns can buy radio ads', does: { radio: true } },
-  weed: { name: 'Cannabis Reform', cost: 30, note: 'Weed and jars are legal: no heat for selling them, and nobody takes them off you', does: { legal: ['weed', 'shake', 'jars'] }, group: 'legal' },
+  weed: { name: 'Cannabis Reform', cost: 30, note: 'Weed, bags and jars are legal: no heat for selling them, and nobody takes them off you', does: { legal: ['weed', 'shake', 'baggies', 'jars'] }, group: 'legal' },
   spirits: { name: 'Home Distilling Act', cost: 30, note: 'Moonshine is legal: no heat for selling it, and nobody takes it off you', does: { legal: ['hooch'] }, group: 'legal' },
   media: { name: 'Open Media Act', cost: 30, note: 'Bootleg discs are legal: no heat for selling them, and nobody takes them off you', does: { legal: ['bootlegs'] }, group: 'legal' },
   gaming: { name: 'Social Gaming Act', cost: 32, note: 'Police stop raiding gambling houses. Federal agents still care', does: { gaming: true } },

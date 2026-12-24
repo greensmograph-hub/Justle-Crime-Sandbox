@@ -1,4 +1,5 @@
 import { flatAt, inBuilding } from '../sim/landlord';
+import { isWeed, showOf, tagged } from '../sim/packaging';
 import { TUNE, grade } from '../sim/tune';
 import { bustText, hoursFor as bustHours } from '../sim/bust';
 import { hotStage } from '../sim/hotcar';
@@ -82,7 +83,7 @@ import { doing, jobLabel } from '../game/posts';
 function pocketRows(sim: Sim, b: Biz): Row[] {
   const mine = ITEM_KEYS.filter(k => sim.state.bag[k] > 0 && ITEMS[k].pocket && !['parcel', 'jammer', 'file'].includes(k));
   if (!mine.length) return [];
-  return [{ h: 'Put away from your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...mine.flatMap(k => [{ p: `${ITEMS[k].name}: ${sim.state.bag[k]} on you` }, { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Put all' : `Put ${n}`, run: () => sim.storeFromPocket(b, k, n) })) }])];
+  return [{ h: 'Put away from your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...mine.flatMap(k => [{ p: `${tagged(k, ITEMS[k].name)}: ${sim.state.bag[k]} on you` }, { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Put all' : `Put ${n}`, run: () => sim.storeFromPocket(b, k, n) })) }])];
 }
 
 export class Screens {
@@ -129,7 +130,7 @@ export class Screens {
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
     const sale = (i: Item, trusted: boolean): Row => {
       const have = sim.carrying(i), want = b.demand[i] ?? 0;
-      return { icon: i, label: `${ITEMS[i].name}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
+      return { icon: i, label: `${tagged(i, ITEMS[i].name)}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
     };
     // Supplies are only listed while they are short of them.
     const short = sim.uses(b).filter(i => (b.demand[i] ?? 0) > 0);
@@ -187,13 +188,14 @@ export class Screens {
   }
   private street(p: Person, a: Actor): View {
     const { sim } = this.g, d = this.g.corner().district;
-    const offer = (k: 'weed' | 'shake' | 'chip'): Action => {
+    const WARE = { weed: 'weed', shake: 'dry weed', baggies: 'bagged weed', jars: 'cured jars', edibles: 'edibles', chip: 'Brick chips' } as const;
+    const offer = (k: keyof typeof WARE): Action => {
       const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], bad = risk.level === 'high' || risk.level === 'seen';
-      return { icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : k === 'shake' ? 'dry weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
+      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' || k === 'shake' ? ', rarely bought' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
     };
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
-      ...(['weed', 'shake', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(offer),
+      ...(Object.keys(WARE) as (keyof typeof WARE)[]).filter(k => k === 'baggies' || sim.carrying(k)).map(offer),
       { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
       ...(p.job === 'street' ? [{ label: 'Come work for me', note: `${sim.trustFor('hire', p)} trust, $100 now, ${money(sim.wage(p))} a day. As a guard: ${gradeWord(gradeOf(sim, p, 'guard'))}, ${money(wageAs(sim, p, 'guard'))}`, run: () => sim.recruit(p) }] : []),
       ...SCREENS.flatMap(f => f.talk?.(this.g, p, a) ?? []), ...this.favorRows(p, d), ...this.known(p)] };
@@ -255,7 +257,7 @@ export class Screens {
   trunk() {
     const { sim } = this.g;
     this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` }, ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
-      { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
+      { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
   }
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }
@@ -283,10 +285,10 @@ export class Screens {
     const worn = (k: Item) => PIECE_KEYS.find(id => piece(id).item === k);
     const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [...bagCashRows(this.g), { h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
-      { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => chew(this.g, sim.eat()) : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
+      { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${tagged(k, ITEMS[k].name)}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => chew(this.g, sim.eat()) : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
       ...takeoutRows(this.g), ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
-      ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' }] : []),
-      ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 } as Row] : [])];
+      ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? (s.hand.item ? tagged(s.hand.item, sim.heldName(s.hand)) : sim.heldName(s.hand)) : 'Nothing. Crates and furniture are carried here.' }] : []),
+      ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: (c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)) + banned(sim, c.item) })), room: 8 } as Row] : [])];
   }
   /** A quick view of the online account. The same pages are on every computer's desktop. */
   private online(): Row[] {
