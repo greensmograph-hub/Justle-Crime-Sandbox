@@ -12,6 +12,7 @@ import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import { officeAt } from './council';
 import { roomAt } from './hall';
+import { wholesaleAt } from './wholesale';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
 import { chill } from './chain';
@@ -79,7 +80,7 @@ export function crewBars(sim: Sim, b: Biz, hold = false) { const c = crewAt(sim,
 export const lairAt = (sim: Sim, place: number) => of(sim).outfits.find(o => o.lair === place && !(o.gone && o.looted));
 export const stashAt = (sim: Sim, place: number) => of(sim).crews.find(c => c.stash === place && c.state !== 'gone');
 /** A gang's or a crew's hideout, one of the smugglers' rooms, or a council office: nobody else gets to use those, and they are not for sale. */
-export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || hangoutAt(sim, place) !== null || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null;
+export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || hangoutAt(sim, place) !== null || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null || wholesaleAt(sim, place) >= 0;
 export const dealWith = (sim: Sim, g: Gang, kind: Deal) => outfitOf(sim, g).treaties.find(t => t.kind === kind && t.until > sim.now());
 /** A treaty that says no violence. */
 export const atPeace = (sim: Sim, g: Gang) => !!(dealWith(sim, g, 'peace') ?? dealWith(sim, g, 'pact'));

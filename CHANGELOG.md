@@ -7,7 +7,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The war for the city. A crew you raised into a strong small gang can take on every other gang. Start it yourself from Rivals (Tab), or advise them to start it. The game asks you to confirm, because there is no calling it off.
 - Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
 - It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. A new scenario, The war for the city, starts just before it.
+- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
+- Two wholesalers supply those shops, and will sell to you by the crate for less than shop prices once you have a shop of your own or a shopkeeper puts in a word. Phone, Order page, shows the way.
+- A shopkeeper who put in a word minds if you sell shops the goods their wholesaler carries. Each takes it their own way: some want a share, some don't care, some will shut you out. What they say when you ask gives it away, and you can tell them up front or keep quiet.
+- Hold a wholesaler up and its shops run short and pay more for a few days.
 
 ## 0.71.0
 

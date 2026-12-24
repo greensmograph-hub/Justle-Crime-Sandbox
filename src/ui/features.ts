@@ -33,6 +33,7 @@ import { clubsScreen } from './clubs';
 import { routesScreen } from './routes';
 import { smugglingScreen } from './smuggling';
 import { hallScreen } from './hall';
+import { wholesaleScreen } from './wholesale';
 import { tiedScreen } from './tied';
 import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
@@ -82,7 +83,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   clubsScreen,
   cornersScreen, racesScreen,
   routesScreen,
-  smugglingScreen, hallScreen,
+  smugglingScreen, hallScreen, wholesaleScreen,
   schemesScreen,
   upgradesScreen,
   storyScreen,
