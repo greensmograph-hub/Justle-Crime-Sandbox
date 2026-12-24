@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.70.1
 
 - Shops are searched now, the way homes are. The loose things lying about them are gone. Behind the counter are the register, a drawer and a safe; jewelers, pawnshops and phone shops have a display case, and laundromats a coin box. Furniture in the shop can be gone through too. Goods on the shelves are still there to take.
 - The safe and the display case are locked: pick them first. Shops downtown hold more, and shops in the projects less.
