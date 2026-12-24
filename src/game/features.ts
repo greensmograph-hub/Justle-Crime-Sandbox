@@ -45,6 +45,7 @@ import { cornersPlay } from './corners';
 import { risePlay } from './rise';
 import { fobPlay } from './fob';
 import { dollyPlay } from './dolly';
+import { gearPlay } from './gear';
 import { renoPlay } from './reno';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
@@ -79,7 +80,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePl
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, gearPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

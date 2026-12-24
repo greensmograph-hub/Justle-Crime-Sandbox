@@ -8,6 +8,7 @@ import { KIND } from '../render/vehicles';
 import type { Game, Input, Near, Target } from './game';
 import { SlimJim, WireUp } from './theft';
 import type { Car } from './traffic';
+import { grade } from '../sim/tune';
 import { dexterity } from '../sim/needs';
 import { fobCar, hasScanner } from '../sim/fobs';
 import { scanFob } from './scan';
@@ -27,6 +28,7 @@ const keeps = (g: Game, c: Car) => SPECS[c.kind].bike && !!g.lastCar && g.lastCa
 function sitIn(g: Game, c: Car) {
   c.down = false;
   swing(c, () => true, false); swing(c, frontDoor(-1), true, 0.35, 0.8); // the door you came in by falls shut behind you
+  if (c.loud) { g.radio = c.loud; c.loud = undefined; }
   c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined && !keeps(g, c)) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
@@ -68,6 +70,7 @@ export function leaveCar(g: Game, asked = false) {
   // The driver's side, or the other one when that is against a wall.
   for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) { swing(c, frontDoor(Math.sign(s)), true, 0.7, 0.7); break; } }
   g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = g.ground(g.player.x, g.player.z);
+  if (asked && g.radio && grade(c.tune, 'sound')) c.loud = g.radio; // the speakers play on
   c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** One frame at the wheel. */

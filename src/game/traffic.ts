@@ -9,12 +9,12 @@ import { leaveCar } from './drive';
 import type { Game } from './game';
 import { fling } from './thrown';
 import type { Ride } from '../sim/needs';
-import type { Tune } from '../sim/tune';
+import { TUNE, grade, type Tune } from '../sim/tune';
 
 export interface Car extends Motion { harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune; /** The station its speakers play while nobody drives it, counted from 1. */ loud?: number;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number; /** Something other than smoke. Sparks and glass fall. */ kind?: 'flame' | 'spark' | 'glass' }
@@ -252,7 +252,7 @@ export class Traffic {
     const g = this.g, s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), x = clamp(-(nx * cs - nz * sn), -1, 1), z = clamp((-o - ((nx * sn + nz * cs) * s.wide) / 2) / (s.len / 2), -1, 1), near = dist2(c.x, c.z, g.player.x, g.player.z);
     c.dent = 0.35; c.damage = Math.min(1, c.damage + ((hit - 3.5) * 0.013) / Math.max(0.8, s.mass));
     // Drivers who keep to their lane, and the crew, always have four tires.
-    const broke = batter(c.harm, s, c.damage, hit, x, z, !s.bike && (c.mode === 'player' || c.mode === 'parked'));
+    const broke = batter(c.harm, s, c.damage, hit, x, z, !s.bike && !grade(c.tune, 'flats') && (c.mode === 'player' || c.mode === 'parked'));
     if (s.bike) c.harm.glass.fill(0);
     if (!s.bike && broke.glass.length && near < 900) {
       g.sfx('glass', 1, { x: c.x, z: c.z }); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
@@ -262,8 +262,8 @@ export class Traffic {
   }
   /** A bullet into a car. `lx` is metres right of its middle and `lz` metres behind it. */
   shoot(c: Car, bite: number, lx: number, lz: number, at: { pane?: number; low?: boolean }) {
-    const s = SPECS[c.kind], was = c.damage, x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
-    const hit = shot(c.harm, s, was, bite / Math.max(0.8, s.mass), x, z, at, c.kind !== 'wreck' && !s.bike && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
+    const s = SPECS[c.kind], was = c.damage, plate = grade(c.tune, 'armor'), x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
+    const hit = shot(c.harm, s, was, (bite * TUNE.armor[plate]) / Math.max(0.8, s.mass), x, z, plate > 1 ? { low: at.low } : at, c.kind !== 'wreck' && !s.bike && !grade(c.tune, 'flats') && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
     if (hit.glass >= 0) { this.g.sfx('glass', 0.7, { x: c.x, z: c.z }); const w = this.spot(c, lx, s.tall * 0.75, lz); for (let i = 0; i < 5; i++) this.bit('glass', w.x, w.y, w.z, 2, 0.8); }
     if (hit.tire >= 0) this.shed(c, hit.tire);
     if (!c.stolen && c.mode === 'parked' && c.alarm <= 0) c.alarm = 9;

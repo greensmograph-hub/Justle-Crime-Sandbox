@@ -29,7 +29,7 @@ export interface AudioState {
   /** 0 to 1, how hard the tyres are sliding. */
   skid?: number;
   /** 0 is off, otherwise a station counted from 1. Left out, station 1 plays. Only heard while driving. */
-  radio?: number;
+  radio?: number; /** How loud it plays, against a stock car's 1. */ volume?: number;
   /** Everything near enough to hear that keeps sounding, each with its place. */
   sources?: Source[];
   /** How loud each sound that is all round is, out in the open. */
@@ -942,7 +942,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const n = r ? r.variants : 4, bend = r ? r.bend : 0.06, b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, level, 1 + (Math.random() * 2 - 1) * bend, heard ? world : fx, heard ?? { pan: 0, wet: PLAIN.has(name) ? 0 : here.wet / Math.max(1, here.reach) });
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0 }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0 }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -962,7 +962,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;
       if (on !== station) { if (station >= 0) hold('radio' + station, 0, fx); station = on; }
-      if (on >= 0) hold('radio' + on, 0.3, fx, 1, 0.25);
+      if (on >= 0) hold('radio' + on, 0.3 * volume, fx, 1, 0.25);
       hold('static', on >= 0 && !waves.has('radio' + on) ? 0.05 : 0, fx, 1, 0.05);
 
       place(sources);
