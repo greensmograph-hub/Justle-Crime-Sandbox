@@ -9,7 +9,7 @@ import { generateCity, lotFrame, lotPoint } from '../src/world/city';
 import { ALARM, BOX_D, BOX_W, planOf, strongboxes, strongroom } from '../src/world/interior';
 import { put, street } from './street';
 
-const sim = (day = 0) => { const s = new Sim(11); s.state.day = day; s.state.dirty = 5000; return s; };
+const sim = (day = 0) => { const s = new Sim(10); s.state.day = day; s.state.dirty = 5000; return s; };
 describe('the bank', () => {
   it('has a strongroom with boxes and an alarm room in every city', () => {
     for (let seed = 1; seed <= 60; seed++) {

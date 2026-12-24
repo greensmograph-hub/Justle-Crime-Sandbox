@@ -1,3 +1,4 @@
+import { outOfTown } from '../world/country';
 import type { AudioState, Loop, Sfx, Source, Surface } from '../audio';
 import { CURB, ROAD_HALF, blockAt, lotFrame, shopCentre, shopDepth, streetShop, type BizKind, type DistrictKind, type Lot, type Strip } from '../world/city';
 import { openAt } from '../sim/burglary';
@@ -105,8 +106,8 @@ export class Ambience {
     const { ears, g } = this, { city } = g, b = blockAt(city, ears.x, ears.z), hour = g.sim.state.hour, kind = city.districts[g.corner().district].kind, high = Math.max(0, ears.y - 5);
     // Gusts wander between nothing and a good blow, and it always blows harder up on a roof.
     this.gust = 0.45 + 0.3 * Math.sin(this.clock / 7.3) + 0.2 * Math.sin(this.clock / 3.1 + 1) + 0.12 * Math.sin(this.clock / 1.3);
-    const green = b?.kind === 'park' ? 1 : kind === 'suburb' ? 0.9 : kind === 'rowhouse' ? 0.7 : kind === 'downtown' || kind === 'industrial' ? 0.15 : 0.35;
-    return { city: 0.1 * ROAR[kind] * bustle(hour) * (1 + Math.min(0.4, high * 0.02)), wind: (0.012 + Math.min(0.09, high * 0.004)) * (0.4 + this.gust), crickets: night > 0.35 ? 0.02 * green * Math.min(1, (night - 0.35) * 3) : 0 };
+    const green = b?.kind === 'park' ? 1 : outOfTown(city, ears.x) ? 1.5 : kind === 'suburb' ? 0.9 : kind === 'rowhouse' ? 0.7 : kind === 'downtown' || kind === 'industrial' ? 0.15 : 0.35;
+    return { city: 0.1 * (outOfTown(city, ears.x) ? 0.1 : ROAR[kind]) * bustle(hour) * (1 + Math.min(0.4, high * 0.02)), wind: (0.012 + Math.min(0.09, high * 0.004)) * (0.4 + this.gust), crickets: night > 0.35 ? 0.02 * green * Math.min(1, (night - 0.35) * 3) : 0 };
   }
 
   /** What stands in the street: lamps, neon, vents, trees, the water and the works. */
@@ -127,9 +128,11 @@ export class Ambience {
       const club = this.cellar(l); if (club && g.sim.bizAt(cellarClub(l.id))?.faction !== 0) this.tones(`c${l.id}`, ROOMS.club!, club, hour, l);
     }
     // The water's edge, wherever it is closest.
-    let edge: Point | null = null, far = 45; const see = (s: Strip) => { const q = nearest(s, ears), d = Math.hypot(q.x - ears.x, q.z - ears.z); if (d < far) { far = d; edge = q; } };
+    let edge: Point | null = null, far = 45; const out = outOfTown(city, ears.x); const see = (s: Strip) => { const q = nearest(s, ears), d = Math.hypot(q.x - ears.x, q.z - ears.z); if (d < far) { far = d; edge = q; } };
     city.water.forEach(see); const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
+    if (out) { const c = city.country!, x = c.lake.map(p => p[0]), z = c.lake.map(p => p[1]); see({ x0: Math.min(...x) + 6, x1: Math.max(...x) - 6, z0: Math.min(...z) + 6, z1: Math.max(...z) - 6 }); } else {
     if (city.dock.side === 0 || !city.ringed) see({ x0: X0, x1: X1, z0: Z0 - 200, z1: Z0 }); if (city.dock.side === 1 || !city.ringed) see({ x0: X0, x1: X1, z0: Z1, z1: Z1 + 200 }); if (city.dock.side === 2 || !city.ringed) see({ x0: X0 - 200, x1: X0, z0: Z0, z1: Z1 }); if (city.dock.side === 3 || !city.ringed) see({ x0: X1, x1: X1 + 200, z0: Z0, z1: Z1 });
+    }
     if (edge) still.push({ id: 'water', loop: 'water', ...(edge as Point), y: Math.min(0.5, ears.y), level: 0.1, ref: 5, reach: 45 });
     for (const m of city.landmarks) if (m.kind === 'powerplant' || m.kind === 'gasholder') still.push({ id: `m${m.block}`, loop: m.kind === 'gasholder' ? 'filter' : 'turbine', x: m.x, y: m.y + 5, z: m.z, level: m.kind === 'gasholder' ? 0.08 : 0.12, rate: m.kind === 'gasholder' ? 0.8 : 1, ref: 10, reach: 90 });
   }

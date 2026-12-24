@@ -95,8 +95,13 @@ export function daylight(h: number, fog: THREE.Color, ambient: THREE.Color): num
 }
 
 /** A picture of the city from above that holds the nearest street lamp for every spot, so any surface finds its light with one look. */
-export function lampMap(city: City) {
-  const lamps = city.props.filter(p => p.kind === 'lamp'), M = 40, N = 256, x0 = city.roadX[0] - M, z0 = city.roadZ[0] - M, w = city.roadX[city.roadX.length - 1] + M - x0, d = city.roadZ[city.roadZ.length - 1] + M - z0;
+export function lampMap(city: City) { for (const t of Object.values(maps)) t?.t.dispose(); maps = { town: lampsOf(city, city), away: city.country && lampsOf(city, city.country) }; useLamps(false); }
+/** The map of the lamps in town, and of those out in the county. The shader looks at one of them. */
+let maps: { town?: LampMap; away?: LampMap } = {};
+type LampMap = { t: THREE.DataTexture; area: [number, number, number, number] };
+export function useLamps(away: boolean) { const m = (away && maps.away) || maps.town; if (!m || lightUniforms.uLamps.value === m.t) return; lightUniforms.uLamps.value = m.t; lightUniforms.uLampArea.value.set(...m.area); }
+function lampsOf(city: City, grid: { roadX: number[]; roadZ: number[] }): LampMap {
+  const lamps = city.props.filter(p => p.kind === 'lamp'), M = 40, N = 256, x0 = grid.roadX[0] - M, z0 = grid.roadZ[0] - M, w = grid.roadX[grid.roadX.length - 1] + M - x0, d = grid.roadZ[grid.roadZ.length - 1] + M - z0;
   const data = new Float32Array(N * N * 2), CELL = 32, cells = new Map<number, typeof lamps>(), key = (i: number, j: number) => i * 1000 + j;
   for (const p of lamps) { const k = key(Math.floor((p.x - x0) / CELL), Math.floor((p.z - z0) / CELL)), c = cells.get(k); if (c) c.push(p); else cells.set(k, [p]); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -105,7 +110,7 @@ export function lampMap(city: City) {
     data[(j * N + i) * 2] = bx; data[(j * N + i) * 2 + 1] = bz;
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.needsUpdate = true;
-  lightUniforms.uLamps.value?.dispose(); lightUniforms.uLamps.value = t; lightUniforms.uLampArea.value.set(x0, z0, 1 / w, 1 / d);
+  return { t, area: [x0, z0, 1 / w, 1 / d] };
 }
 
 export interface CeilingLamp { x: number; y: number; z: number; size: number }

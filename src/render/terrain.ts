@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng';
 import { ROAD_HALF, SEA, shoreRect, type Block, type City, type Strip } from '../world/city';
+import { mouth, round } from './country';
 import type { CityBuilder } from './cityKit';
 import type { Colliders } from '../game/physics';
 import type { Paint } from './mesh';
@@ -17,7 +18,7 @@ function tiles(city: City) {
   const water = new Set(city.water.map(key)), high = new Set(city.high.map(key));
   return zs.map(([z0, z1]) => xs.map(([x0, x1]) => { const s = { x0, x1, z0, z1 }; return { ...s, kind: water.has(key(s)) ? 'water' : high.has(key(s)) ? 'hill' : 'land' }; }));
 }
-function sheet(m: CityBuilder, s: Strip, y: number, step: number, tile: number, paint: Paint) {
+export function sheet(m: CityBuilder, s: Strip, y: number, step: number, tile: number, paint: Paint) {
   for (let x = s.x0; x < s.x1 - 0.01; x += step) for (let z = s.z0; z < s.z1 - 0.01; z += step) {
     const w = Math.min(step, s.x1 - x), d = Math.min(step, s.z1 - z);
     m.quad([x, y, z + d], [w, 0, 0], [0, 0, -d], w / tile, d / tile, paint);
@@ -54,7 +55,7 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
     if (t.kind === 'water') continue;
     let [a, b] = side < 2 ? [t.x0, t.x1] : [t.z0, t.z1];
     if (side < 2) { if (k === 0) a -= 1; if (k === last) b += 1; }
-    for (const [t0, t1] of side === dock.side ? [[a, Math.min(b, dock.t0)], [Math.max(a, dock.t1), b]] : [[a, b]]) if (t1 - t0 > 0.1) {
+    for (const [t0, t1] of side === dock.side ? [[a, Math.min(b, dock.t0)], [Math.max(a, dock.t1), b]] : round(a, b, mouth(city, side))) if (t1 - t0 > 0.1) {
         const r = shoreRect(city, side, t0, 0, t1, 1);
         if (!city.ringed || side === dock.side) wall(r, 1);
         // Against the hills the wall holds them back, and nobody climbs over it.
@@ -80,7 +81,7 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
 }
 
 /** A flat-topped mound with sloping sides over a low rock face. */
-function mound(m: CityBuilder, s: Strip, h: number, inset: number) {
+export function mound(m: CityBuilder, s: Strip, h: number, inset: number) {
   const foot = Math.min(1.6, h * 0.5), x0 = s.x0 + inset, x1 = s.x1 - inset, z0 = s.z0 + inset, z1 = s.z1 - inset;
   const f = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false);
   m.box(s.x0, 0, s.z0, s.x1, foot, s.z1, ROCK, SLOPE);
@@ -103,7 +104,7 @@ export function hill(m: CityBuilder, city: City, b: Block) {
   }
   pines(m, b, h, inset, rng, 16);
 }
-function pines(m: CityBuilder, b: Strip, h: number, inset: number, rng: Rng, count: number) {
+export function pines(m: CityBuilder, b: Strip, h: number, inset: number, rng: Rng, count: number) {
   const f = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false), pine: Paint = { tex: 'leaves', scale: 2, color: 0x6a8a60 };
   for (let n = 0; n < count; n++) {
     // Up one of the four slopes, at the height the slope has there.
@@ -127,11 +128,12 @@ function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][])
     const gaps: [number, number][] = [];
     for (let k = 0; k <= last; k++) {
       const t = side < 2 ? grid[side ? last : 0][k] : grid[k][side === 2 ? 0 : last], [a, b] = onX ? [t.x0, t.x1] : [t.z0, t.z1];
-      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else sheet(m, at(a, 1, b, DEEP), 0, 40, 6, TOP);
+      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 1, q, DEEP), 0, 40, 6, TOP);
     }
     // The corner beyond the end of this side, shared with its neighbour unless that is the sea.
     if (onX) for (const [a, b, next] of [[X0 - DEEP, X0, 2], [X1, X1 + DEEP, 3]] as const) if (dock.side !== next) sheet(m, at(a, 0, b, DEEP), 0, 40, 6, TOP);
     if ((rail.axis === 'z') === onX) gaps.push([rail.at - 8, rail.at + 8]);
+    const way = mouth(city, side); if (way) gaps.push(way);
     for (const [near, far, tall] of [[2, 40, 14], [36, 92, 26]] as const) {
       for (let t = lo - (onX && dock.side !== 2 ? far : 0), end = hi + (onX && dock.side !== 3 ? far : 0); t < end - 12;) {
         let w = rng.range(34, 58);

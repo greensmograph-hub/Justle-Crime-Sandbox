@@ -155,13 +155,13 @@ export class Sim {
     const { city: type, from, past, ...options } = chosen, start: Start = { ...PLAIN, ...(type && { city: type }), ...(from && { from }), ...(past && { past }) };
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
-      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city); placePrecinct(this.city); placeStations(this.city);
+      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true;
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country); nameShops(this.city); placePrecinct(this.city); placeStations(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0 }; this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
-      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced); if (this.options.branded) nameShops(this.city); settleOld(this.city, seedOrState); regrow(this.city, seedOrState);
+      const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced, !!this.options.country); if (this.options.branded) nameShops(this.city); settleOld(this.city, seedOrState); regrow(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }
@@ -231,10 +231,11 @@ export class Sim {
       people.push(p);
       return p;
     };
-    const homes = city.lots.filter(l => !l.biz && !l.slant && !l.mark);
+    // People live on the side of the tunnel that they work on.
+    const all = city.lots.filter(l => !l.biz && !l.slant && !l.mark && !l.barn), rural = (l: { corner: number }) => !!city.corners[l.corner].roads, inTown = all.filter(l => !rural(l)), outside = all.filter(rural);
     for (const l of city.lots) {
       if (!l.biz || l.slant) continue;
-      const spec = BIZ[l.biz], owner = l.biz === 'home' ? -1 : person('owner', l.id).id;
+      const spec = BIZ[l.biz], owner = l.biz === 'home' ? -1 : person('owner', l.id).id, homes = rural(l) ? outside : inTown;
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       const demand: Biz['demand'] = {};
@@ -285,7 +286,7 @@ export class Sim {
     cousin.memory.push({ day: 0, text: 'Family. You grew up on the same block', delta: 20 });
 
     // Two gangs open in corners of the map away from home. The other two arrive in rivals.ts.
-    const free = biz.filter(b => !['home', 'bank'].includes(city.lots[lotOf(b.lot)].biz!)).sort((a, b) => d(b) - d(a));
+    const free = biz.filter(b => !['home', 'bank'].includes(city.lots[lotOf(b.lot)].biz!) && !rural(city.lots[lotOf(b.lot)])).sort((a, b) => d(b) - d(a));
     const seat1 = free[0], q1 = lotPoint(city.lots[lotOf(seat1.lot)], 0);
     const from = (b: Biz, x: number, z: number) => { const p = lotPoint(city.lots[lotOf(b.lot)], 0); return dist2(p.x, p.z, x, z); };
     const seat2 = free.slice(0, 30).sort((a, b) => from(b, q1.x, q1.z) - from(a, q1.x, q1.z))[0];
@@ -525,7 +526,8 @@ export class Sim {
     const { city, state } = this, target = city.corners.map(() => [0, 0, 0, 0, 0]);
     for (const b of state.biz) {
       if (b.faction < 0 || b.status === 'shut' || this.offline(b)) continue;
-      const c = city.corners[this.lot(b).corner], w = this.kind(b) === 'home' ? 3 : b.status === 'owned' ? 9 : 7;
+      const c = city.corners[this.lot(b).corner]; if (c.roads) continue; // out in the county there is no turf to hold
+      const w = this.kind(b) === 'home' ? 3 : b.status === 'owned' ? 9 : 7;
       target[c.id][b.faction] += w;
       for (const n of c.adj) target[n][b.faction] += w * 0.55;
     }

@@ -1,3 +1,4 @@
+import { outOfTown, roadsAt } from '../world/country';
 import type { PerspectiveCamera } from 'three';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { pushed } from '../sim/dolly';
@@ -77,7 +78,7 @@ function hold(g: Game, c: Car) { const l = live(g); c.cab!.held = true; l.cab = 
 /** The one that was called sets off from a few streets away, where nobody sees it appear. */
 function dispatch(g: Game) {
   const t = taxis(g.sim), at = t.call!, l = live(g), p = g.player; t.call = null;
-  const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : a.adj.map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
+  const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : roadsAt(a).map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
   const best = ways.sort((a, b) => Number(a.seen) - Number(b.seen) || Math.abs(a.long - 90) - Math.abs(b.long - 90))[0], c = g.traffic.addCab(best.c.x, best.c.z, best.c.yaw, at.driver);
   hold(g, c); l.t = 0; c.speed = 6; headFor(g, c, stop);
 }
@@ -101,6 +102,7 @@ function seat(g: Game, c: Car) { const l = live(g), p = g.player; g.riding = c; 
 /** Agrees on the fare and sets off. */
 export function setOff(g: Game, to: Spot & { label: string }): boolean {
   const c = g.riding, l = live(g); if (!c?.cab || taxis(g.sim).trip) return false;
+  if (outOfTown(g.city, to.x) !== outOfTown(g.city, c.x)) { says(g, 'Out through the tunnel? Not in this car.', 'bad', c.cab.driver); return false; }
   const { fare } = quote(g, to), r = agree(g.sim, c.cab.driver, to, to.label, fare); if (!r.ok) return g.say(r);
   const t = taxis(g.sim).trip!; t.yaw = c.yaw; t.dolly = c.cab.dolly; headFor(g, c, pullUp(g, c, laneAt(g.city, to))); l.total = Math.max(1, lengthOf(c, c.path!)); l.shown = meter(t); g.sfx('shut'); return true;
 }

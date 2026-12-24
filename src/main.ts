@@ -73,7 +73,8 @@ import { neglected } from './world/rundown';
 import { nameGangs } from './render/wardrobe';
 import { CabView } from './render/cabin';
 import { BoatView } from './render/smuggling';
-import { SunShadows, lightRooms } from './render/light';
+import { SunShadows, lightRooms, useLamps } from './render/light';
+import { outOfTown } from './world/country';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
 import { inSlot } from './sim/arms';
 import { builtSoFar } from './sim/upgrades';
@@ -207,7 +208,7 @@ class Session {
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    cullCity(this.city, eye, far); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); useLamps(outOfTown(g.city, eye.x)); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);

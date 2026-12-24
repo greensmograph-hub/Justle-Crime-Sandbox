@@ -61,7 +61,7 @@ export function outNow(sim: Sim, city: City) {
 /** The driver as somebody the player knows. They join the city's people on the first ride, at the end of the list, so everybody else keeps their number. */
 export function driverOf(sim: Sim, i: number): Person | null {
   const d = taxis(sim).drivers[i]; if (!d) return null; if (d.who >= 0) return sim.state.people[d.who];
-  const rng = new Rng((sim.state.seed ^ Math.imul(i + 1, 0x3c6ef35f)) >>> 0), names = makeNamer(rng), id = sim.state.people.length, homes = sim.city.lots.filter(l => !l.grown && !l.biz && !l.mark && !l.civic);
+  const rng = new Rng((sim.state.seed ^ Math.imul(i + 1, 0x3c6ef35f)) >>> 0), names = makeNamer(rng), id = sim.state.people.length, homes = sim.city.lots.filter(l => !sim.city.corners[l.corner].roads && !l.grown && !l.biz && !l.mark && !l.civic);
   const p: Person = { id, first: names.first(), last: names.surname(), family: 20000 + id, job: 'owner', lot: rng.pick(homes.length ? homes : sim.city.lots).id, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: true, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
   sim.state.people.push(p); d.who = id; return p;
 }

@@ -106,7 +106,7 @@ export class BigMap {
     const b = this.base(p); return this.map.pick(b.x, b.y);
   }
   private near<T extends Spot>(list: T[], p: { x: number; y: number }) { for (let i = list.length - 1; i >= 0; i--) { const [x, y] = this.screen(list[i].x, list[i].z); if (Math.hypot(p.x - x, p.y - y) < 14) return i; } return -1; }
-  private world(p: { x: number; y: number }): Spot { const b = this.base(p); return { x: b.x / this.map.k + this.map.x0, z: b.y / this.map.k + this.map.z0 }; }
+  private world(p: { x: number; y: number }): Spot { const b = this.base(p); return this.map.world(b.x, b.y); }
   private plan(p: { x: number; y: number }, r: Round) {
     const i = this.near(this.stops, p); if (i >= 0) { r.open(i); return; }
     const s = this.near(this.spots, p); if (s >= 0) { this.spots[s].add(); return; }
@@ -264,7 +264,7 @@ export class BigMap {
   /** A card by the pointer that says what is under it. */
   private hover() {
     const p = this.mouse; if (!p || this.drag?.moved) { this.tip.hidden = true; this.cv.style.cursor = this.drag ? 'grabbing' : ''; return; }
-    const b = this.base(p), x = b.x / this.map.k + this.map.x0, z = b.y / this.map.k + this.map.z0, l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
+    const b = this.base(p), { x, z } = this.map.world(b.x, b.y), l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
     const under = l ?? this.g.city.lots.find(q => onLot(q, x, z)), r = this.round, i = r ? this.near(this.stops, p) : -1, spot = r && i < 0 ? this.near(this.spots, p) : -1;
     const card: Card | null = i >= 0 ? { title: this.stops[i].name, type: `Stop ${i + 1}${this.stops[i].off ? ', skipped' : ''}`, flags: [], facts: [], hint: r!.hint ? '' : 'Click for its orders' }
       : spot >= 0 ? { title: this.spots[spot].name, type: '', flags: [], facts: [], hint: 'Click to add a stop' } : this.about(p, under, { x, z });
@@ -315,7 +315,7 @@ export class BigMap {
     if (l) for (const t of directory(city, l)) facts.push([t.suite, t.name]);
     // The district nearest, for what the old panel listed under the map. It is about the area, not the business, so it sits apart.
     const d = city.corners.reduce((a, c) => (Math.hypot(c.x - at.x, c.z - at.z) < Math.hypot(a.x - at.x, a.z - at.z) ? c : a)).district;
-    const inTown = at.x > city.roadX[0] && at.x < city.roadX[city.roadX.length - 1] && at.z > city.roadZ[0] && at.z < city.roadZ[city.roadZ.length - 1];
+    const far = city.country, inTown = (!!far && at.x > far.roadX[0] && at.x < far.roadX[far.roadX.length - 1] && at.z > far.roadZ[0] && at.z < far.roadZ[far.roadZ.length - 1]) || at.x > city.roadX[0] && at.x < city.roadX[city.roadX.length - 1] && at.z > city.roadZ[0] && at.z < city.roadZ[city.roadZ.length - 1];
     if (!l && !flags.length && !inTown) return null;
     return { icon, title, type, flags, facts, district: d };
   }

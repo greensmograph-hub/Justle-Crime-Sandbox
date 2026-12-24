@@ -1,3 +1,4 @@
+import { outOfTown } from '../world/country';
 import type { Game } from '../game/game';
 import { cabFor, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
 import { lengthOf } from '../game/lanes';
@@ -18,7 +19,8 @@ const SHORT = 35;
 const maps = new WeakMap<Game, BigMap>();
 
 /** Places worth offering without looking for them on the map: the marker, jobs, the player's own places and their pins. */
-export function places(g: Game): Place[] {
+export function places(g: Game): Place[] { return everyPlace(g).filter(p => !outOfTown(g.city, p.x)); }
+function everyPlace(g: Game): Place[] {
   const { sim } = g, out: Place[] = [], at = (lot: number) => doorOf(g.city.lots[lotOf(lot)]), add = (p: Place) => { if (!out.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 4)) out.push(p); };
   if (g.waypoint) add({ x: g.waypoint.x, z: g.waypoint.z, label: g.waypoint.label, kind: 'mark' });
   if (sim.state.raid) add({ ...at(sim.state.raid.biz), label: sim.lotName(sim.state.raid.biz), kind: 'job' });
@@ -39,7 +41,7 @@ function openWhere(g: Game, panel: Panel) {
     const q = pick && quote(g, pick), rows: Row[] = [];
     m.round = {
       stops: () => (pick ? [{ x: pick.x, z: pick.z, name: pick.label, off: false, picked: true }] : []), line: () => (pick ? route(g.city, car, pick).map(p => [p.x, p.z] as [number, number]) : []), spots: () => [], can: () => true, hint: 'Click to go here', open: () => {},
-      add: l => panel.act(() => { if (!l) return 'Click a building.'; const p = choose(l); if (near(p)) return 'That is right here.'; pick = p; return; }),
+      add: l => panel.act(() => { if (!l) return 'Click a building.'; const p = choose(l); if (near(p)) return 'That is right here.'; if (outOfTown(g.city, p.x)) return 'Taxis stay in town.'; pick = p; return; }),
     };
     m.refresh(); rows.push({ banner: m.el }, { h: 'Where to?', tone: 'goal' });
     if (pick && q) rows.push({ total: money(q.fare) }, { pairs: [['To', pick.label], ['By street', `${Math.round(q.metres / 10) * 10} m`], ['There by', clockText(sim.state.hour + q.hours)]] }, { label: 'Go', main: true, note: sim.state.dirty < q.fare ? `You have ${money(sim.state.dirty)}` : 'You pay when you get there', off: sim.state.dirty < q.fare, run: go });
@@ -71,7 +73,7 @@ export const taxiScreen: Screen = {
   page: {
     Order: g => {
       const { sim } = g, t = taxis(sim), cab = cabFor(g), head: Row = { h: 'Taxi', tone: 'goal' };
-      if (g.riding) return []; if (cab) return [head, { p: cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.' }];
+      if (g.riding) return []; if (outOfTown(g.city, g.player.x)) return [head, { p: 'No taxi comes out to the county.' }]; if (cab) return [head, { p: cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.' }];
       if (t.call) return [head, { p: 'Your taxi is on its way.' }, { label: 'Call it off', run: () => cancelCall(sim) }];
       return [head, { label: 'Call a taxi', note: `${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''} · Comes to the street nearest you. You can also wave one down when its roof sign is lit`, off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }];
     },

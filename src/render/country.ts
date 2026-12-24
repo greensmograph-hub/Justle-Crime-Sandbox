@@ -1,0 +1,116 @@
+import { Rng } from '../core/rng';
+import { CURB, ROAD_HALF, SEA, lotFrame, shoreRect, type Block, type City, type Lot, type Strip } from '../world/city';
+import { BORE, TUNNEL, bore, inward, shoreOf, type Country, type Crop } from '../world/country';
+import { lotHeight } from '../world/city';
+import type { Colliders } from '../game/physics';
+import { CityBuilder, flatPaint } from './cityKit';
+import type { MeshBuilder, Paint } from './mesh';
+import { Shape } from './shape';
+import { letters } from './sights';
+import { mound, pines, sheet } from './terrain';
+
+/** The county outside town: its roads, fields, woods, lake and barns, the hills round it, and the tunnel at both ends. */
+const GRASS: Paint = { tex: 'grass', scale: 5, color: 0xd8d8b0 }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
+const CROPS: Record<Crop, { ground: Paint; row: Paint; tall: number; wide: number; gap: number }> = {
+  corn: { ground: { tex: 'plaster', scale: 4, color: 0x77603e }, row: { tex: 'leaves', scale: 1.6, color: 0xb8c060 }, tall: 1.9, wide: 0.5, gap: 1.7 },
+  greens: { ground: { tex: 'plaster', scale: 4, color: 0x6c5236 }, row: { tex: 'leaves', scale: 1, color: 0x78b050 }, tall: 0.35, wide: 0.7, gap: 1.7 },
+  hay: { ground: { tex: 'grass', scale: 4, color: 0xe8d078 }, row: { tex: 'grass', scale: 2, color: 0xe8d078 }, tall: 0, wide: 0, gap: 0 },
+  soil: { ground: { tex: 'plaster', scale: 4, color: 0x6c5236 }, row: { tex: 'plaster', scale: 2, color: 0x5c4630 }, tall: 0.18, wide: 0.8, gap: 1.7 },
+};
+/** Tells the shader that this is ground, which it opens over the basement the player is in. The same number as in cityMesh.ts. */
+const CUT = 2;
+/** How far the hills reach past the last road. */
+const DEEP = 110;
+/** Half the width of the mouth's frame, and how high the road's ceiling and the whole front are. */
+export const FRAME = BORE + 2.2; const CEILING = 4.9, FRONT = 7.4;
+/** The stretch along a gate's side of town that the tunnel needs clear. */
+export const mouth = (city: City, side: number): [number, number] | null => { const g = city.country?.gates[0]; return g && g.side === side ? [g.t - FRAME, g.t + FRAME] : null; };
+/** A stretch from a to b with the mouth of the tunnel cut out. */
+export const round = (a: number, b: number, gap: [number, number] | null): [number, number][] => (gap && gap[1] > a && gap[0] < b ? ([[a, gap[0]], [gap[1], b]] as [number, number][]).filter(([p, q]) => q - p > 0.1) : [[a, b]]);
+/** All the ground the county covers, hills and all. */
+export const countyArea = (c: Country): Strip => ({ x0: c.roadX[0] - DEEP, x1: c.roadX[c.roadX.length - 1] + DEEP, z0: c.roadZ[0] - DEEP, z1: c.roadZ[c.roadZ.length - 1] + DEEP });
+
+/** One end of the tunnel: a concrete front, two lit walls and a road that goes off into the dark. */
+export function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) {
+  const g = city.country!.gates[i], grid = i ? city.country! : city, at = (t0: number, q0: number, t1: number, q1: number) => shoreRect(grid, g.side, g.t + t0, q0, g.t + t1, q1);
+  const block = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, p: Paint, solid = true) => { const s = at(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); if (solid) walls.add(s.x0, s.z0, s.x1, s.z1, y0 < 0 ? 0 : y0, Math.max(y1, 60)); };
+  const stone: Paint = { tex: 'panel', scale: 3, color: 0xb8b2a6 }, tile: Paint = { tex: 'tiles', scale: 1.6, color: 0xd8d4c0 }, lamp = flatPaint(0xffc070, 1), s = bore(city, i); sheet(m, s, 0, 24, 5, road);
+  for (const e of [-1, 1]) {
+    const [a, b] = e < 0 ? [-FRAME, -BORE] : [BORE, FRAME], [p, q] = e < 0 ? [-BORE, -BORE + 0.05] : [BORE - 0.05, BORE];
+    block(a, 0, b, TUNNEL + 0.6, SEA, FRONT, stone); block(p, 0.5, q, TUNNEL, 0, 3, tile, false); for (let d = 1.2; d < TUNNEL - 2; d += 2.8) block(e < 0 ? p : p - 0.06, d, e < 0 ? q + 0.06 : q, d + 1.3, 3.3, 3.5, lamp, false);
+  }
+  block(-BORE, 0, BORE, TUNNEL + 0.6, CEILING, FRONT, stone, false); block(-BORE, TUNNEL, BORE, TUNNEL + 0.6, SEA, CEILING, flatPaint(0x050506)); block(-FRAME - 0.3, -0.35, FRAME + 0.3, 0, FRONT - 0.5, FRONT + 0.3, stone, false);
+  // The name over the mouth, and stripes on both posts.
+  const [ix, iz] = inward(g), c = at(0, -0.05, 0, -0.05), f = new Shape(m, c.x0, 0, c.z0, iz * -1, ix, -ix, -iz, 0, false, false);
+  f.box(-3.6, 5.3, 0, 3.6, 6.5, 0.12, flatPaint(0x1c5c3c, 0.25)); f.face(-3.5, 5.4, 3.5, 5.46, 0.13, flatPaint(0xffffff, 0.4)); f.face(-3.5, 6.34, 3.5, 6.4, 0.13, flatPaint(0xffffff, 0.4));
+  const sign = (i ? 'City center' : city.country!.name).toUpperCase(); letters(f, sign, 0, 5.62, 0.15, 0.6, flatPaint(0xffffff, 0.7));
+  for (const e of [-1, 1]) f.box(e * (BORE + 0.35) - 0.3, 0, 0, e * (BORE + 0.35) + 0.3, 2.4, 0.1, { tex: 'hazard', scale: 0.6 });
+}
+
+/** The roads out there, the grass past the last of them and the hills all round. */
+export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Paint, walls: Colliders) {
+  const c = city.country!, rng = new Rng(city.seed ^ 0x2be411), H = ROAD_HALF, X = c.roadX, Z = c.roadZ, line = (x0: number, z0: number, x1: number, z1: number) => marks.quad([x0, 0.02, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 1, 1, { tex: 'line', color: 0xf0d060 });
+  for (const z of Z) { sheet(m, { x0: X[0] - H, x1: X[X.length - 1] + H, z0: z - H, z1: z + H }, 0, 24, 5, road); for (let i = 1; i < X.length; i++) for (let x = X[i - 1] + 8; x < X[i] - 8; x += 7) line(x, z - 0.08, x + 3.4, z + 0.08); }
+  for (const x of X) for (let j = 1; j < Z.length; j++) { sheet(m, { x0: x - H, x1: x + H, z0: Z[j - 1] + H, z1: Z[j] - H }, 0, 24, 5, road); for (let z = Z[j - 1] + 8; z < Z[j] - 8; z += 7) line(x - 0.08, z, x + 0.08, z + 3.4); }
+  // Dark earth just under all of it, or the sky shows through the seams. Not under the lake, which lies lower.
+  const wet = city.blocks.find(b => b.kind === 'lake'); for (const s of around({ x0: X[0] - H, x1: X[X.length - 1] + H, z0: Z[0] - H, z1: Z[Z.length - 1] + H }, wet ? [wet] : [])) sheet(m, s, -0.08, 40, 8, { tex: 'asphalt', color: 0x74746c, tint: CUT });
+  const gate = c.gates[1];
+  for (const side of [0, 1, 2, 3] as const) {
+    const onX = side < 2, lo = (onX ? X[0] : Z[0]) - H, hi = (onX ? X[X.length - 1] : Z[Z.length - 1]) + H, gap: [number, number] | null = side === gate.side ? [gate.t - FRAME, gate.t + FRAME] : null, far = onX ? DEEP : 0;
+    // Under the tunnel's front there is no grass, or it would lie on the road.
+    for (const [a, b] of round(lo - far, hi + far, gap)) sheet(m, shoreRect(c, side, a, 0, b, DEEP), 0, 40, 6, GRASS); if (gap) sheet(m, shoreRect(c, side, gap[0], TUNNEL + 0.6, gap[1], DEEP), 0, 40, 6, GRASS);
+    for (const [a, b] of round(lo - 5, hi + 5, gap)) {
+      const s = shoreRect(c, side, a, 4, b, 5); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 60);
+      for (let t = a; t < b - 1; t += 3) { const p = shoreRect(c, side, t, 4, t + 0.16, 4.16), r = shoreRect(c, side, t, 4.05, Math.min(b, t + 3), 4.12); m.box(p.x0, 0, p.z0, p.x1, 1.15, p.z1, PLANK); for (const y of [0.45, 0.9]) m.box(r.x0, y, r.z0, r.x1, y + 0.13, r.z1, PLANK); }
+    }
+    for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
+      let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
+    }
+    if (gap) { const s = shoreRect(c, side, gap[0], TUNNEL + 1, gap[1], 60); mound(m, s, 12, 3); } // the hill the tunnel runs into
+  }
+}
+
+/** Cuts pieces out of a rectangle and gives back what is left of it, as rectangles that never overlap. */
+function around(s: Strip, holes: Strip[]): Strip[] {
+  let out = [s]; for (const h of holes) out = out.flatMap(q => {
+    const x0 = Math.max(q.x0, h.x0), x1 = Math.min(q.x1, h.x1), z0 = Math.max(q.z0, h.z0), z1 = Math.min(q.z1, h.z1); if (x1 <= x0 || z1 <= z0) return [q];
+    return [{ ...q, z1: z0 }, { ...q, z0: z1 }, { x0: q.x0, x1: x0, z0, z1 }, { x0: x1, x1: q.x1, z0, z1 }].filter(r => r.x1 - r.x0 > 0.01 && r.z1 - r.z0 > 0.01);
+  });
+  return out;
+}
+/** A block with no pavement: a farm, a wood or the lake. */
+export function wild(m: CityBuilder, city: City, b: Block, walls: Colliders) {
+  const c = city.country!, rng = new Rng(city.seed + b.id * 733), flat = (s: Strip, p: Paint, y = CURB) => sheet(m, s, y, 40, p.scale ?? 4, { ...p, tint: CUT }), edge: Paint = { tex: 'plaster', scale: 3, color: 0x7a6444 };
+  for (const [p, e] of [[[b.x1, 0, b.z0], [b.x0 - b.x1, 0, 0]], [[b.x0, 0, b.z1], [b.x1 - b.x0, 0, 0]], [[b.x0, 0, b.z0], [0, 0, b.z1 - b.z0]], [[b.x1, 0, b.z1], [0, 0, b.z0 - b.z1]]] as [number[], number[]][]) m.quad(p as [number, number, number], e as [number, number, number], [0, CURB, 0], 20, 0.1, edge, 0.8);
+  if (b.kind === 'lake') {
+    for (const p of shoreOf(b, c.lake)) m.flat(p, CURB, GRASS); m.flat(c.lake, SEA, { tex: 'water', scale: 8 });
+    const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2; c.lake.forEach((p, i) => { const q = c.lake[(i + 1) % c.lake.length], long = Math.hypot(q[0] - p[0], q[1] - p[1]), out = (q[1] - p[1]) * (mx - p[0]) - (q[0] - p[0]) * (mz - p[1]) > 0, [s, e] = out ? [q, p] : [p, q]; m.quad([s[0], SEA, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, CURB - SEA, 0], long / 3, 0.6, DIRT, 0.75); });
+    const j = c.jetty; m.box(j.x0, CURB - 0.15, j.z0, j.x1, CURB + 0.02, j.z1, PLANK); for (let z = j.z0 + 3; z < j.z1; z += 4) for (const x of [j.x0 + 0.1, j.x1 - 0.1]) m.box(x - 0.09, SEA, z - 0.09, x + 0.09, 0.7, z + 0.09, PLANK);
+    return;
+  }
+  const farm = c.farms.find(f => f.block === b.id); if (!farm) { flat(b, { ...GRASS, color: 0x98a070 }); return; }
+  for (const s of around(b, [...farm.dirt, ...farm.fields])) flat(s, GRASS); for (const s of farm.dirt) flat(s, DIRT);
+  for (const s of farm.fields) {
+    const k = CROPS[s.crop]; flat(s, k.ground); if (s.crop === 'hay') { // round bales, left where they fell
+      const f = new Shape(m, 0, CURB, 0, 1, 0, 0, 1, 0, false, false); for (let n = Math.round(((s.x1 - s.x0) * (s.z1 - s.z0)) / 260); n > 0; n--) { const x = rng.range(s.x0 + 2, s.x1 - 2), z = rng.range(s.z0 + 2, s.z1 - 2); f.tube(x - 0.75, 0.8, z, x + 0.75, 0.8, z, 0.8, { tex: 'cloth', scale: 1, color: 0xd8b860 }, 0.8, 10, true); walls.add(x - 0.75, z - 0.7, x + 0.75, z + 0.7, 0, CURB + 1.5); }
+      continue;
+    }
+    // Rows from end to end. Corn is two leaning sheets, so that it reads from the side and from above.
+    for (let x = s.x0 + k.gap / 2; x < s.x1; x += k.gap) { const z0 = s.z0 + 0.4, d = s.z1 - s.z0 - 0.8; if (k.tall < 1) { m.box(x - k.wide / 2, CURB, z0, x + k.wide / 2, CURB + k.tall, z0 + d, k.row); continue; }
+      for (const e of [-1, 1]) for (const back of [false, true]) { const p: [number, number, number] = [x + (e * k.wide) / 2, CURB, back ? z0 + d : z0]; m.quad(p, [0, 0, back ? -d : d], [-e * 0.15, k.tall, 0], d / 1.6, 1, k.row, back ? 0.82 : 0.95); } }
+  }
+  if (farm.silo) { const { x, z } = farm.silo, f = new Shape(m, 0, CURB, 0, 1, 0, 0, 1, 0, false, false), tin: Paint = { tex: 'metal', scale: 2, color: 0xc8ccd0 }; f.lathe(x, z, [[2.1, 0], [2.1, 9], [1.7, 10], [0.9, 10.7], [0, 11]], tin, 14); walls.add(x - 1.8, z - 1.8, x + 1.8, z + 1.8, 0, 11); }
+}
+
+/** The high roof of a barn: the walls go on up past the flat roof below, which is the floor of the hayloft, to a gable from front to back. */
+export function barnTop(m: MeshBuilder, l: Lot, walls: Colliders | null, color: number, lite: boolean) {
+  const f = lotFrame(l), [ox, oz] = f.at(0, 0), a = new Shape(m, ox, lotHeight(l), oz, f.rx, f.rz, -f.nx, -f.nz, 0, lite, false), { w, d } = f, up = 2.6, top = up + w * 0.26, board: Paint = { tex: 'siding', scale: 3, color }, tin: Paint = { tex: 'metal', scale: 2.4, color: 0x7c8488 }, trim = flatPaint(0xe8e4d8), c = w / 2, T = 0.12;
+  // The Shape's front is the front of the lot, and the building runs back from it along -z.
+  for (const [x0, x1] of [[0, T], [w - T, w]]) a.box(x0, -0.02, -d, x1, up, 0, board); for (const z of [0, -d + T]) {
+    a.box(0, -0.02, z - T, w, up, z, board); a.quad([0, up, z], [w, up, z], [c, top, z], [c, top, z], board); a.quad([w, up, z - T], [0, up, z - T], [c, top, z - T], [c, top, z - T], board);
+  }
+  for (const s of [-1, 1]) { const e = c + s * (c + 0.5), y = up - 0.5 * 0.52, z0 = 0.45, z1 = -d - 0.45, P = (x: number, h: number, z: number): [number, number, number] => [x, h, z]; const [n, r] = s > 0 ? [z0, z1] : [z1, z0];
+    a.quad(P(e, y + 0.1, n), P(e, y + 0.1, r), P(c, top + 0.12, r), P(c, top + 0.12, n), tin); a.quad(P(e, y, r), P(e, y, n), P(c, top, n), P(c, top, r), { ...PLANK, color: 0x806c54 }); }
+  a.box(c - 1.1, 0.3, 0, c + 1.1, 2.4, 0.06, trim); a.box(c - 0.95, 0.45, 0.02, c + 0.95, 2.25, 0.09, { tex: 'wood', scale: 2, color: 0x8a5a44 }); a.tube(c, top - 0.35, 0, c, top - 0.35, 1.5, 0.09, PLANK, 0.09, 4);
+  if (!walls) return; const H = lotHeight(l), solid = (u0: number, v0: number, u1: number, v1: number) => { const [x0, z0] = f.at(u0, v0), [x1, z1] = f.at(u1, v1); walls.add(x0, z0, x1, z1, H, H + up); }; solid(0, 0, T, d); solid(w - T, 0, w, d); solid(0, 0, w, T); solid(0, d - T, w, d);
+}

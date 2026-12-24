@@ -577,6 +577,18 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 - An unlocked bicycle is safe for three hours outside, then has a 4.5% chance an hour of being stolen, 0.4% with a lock, and more at night. Nothing is taken within 30 m of the player, from indoors, or with a guard at the door.
 - The player's own shop: a frame jig (pipes and paint into frames), an assembly stand (frames and parts into bicycles), a truing stand and a rack. Any place of theirs with a rack and a street door sells, a bicycle store best, 9 AM to 7 PM, to the bank. People in the street can be offered one too.
 
+## The county
+
+New games have a county outside town (`options.country`; older saves leave it out and keep their city, suburbs and all). It is step one of the countryside and airport in HANDOFF.md.
+
+- **One city, two places.** The county is part of the same `City`, added by `addCountry` in `src/world/country.ts` to the end of every list, more than 700 m east of town. A house, shop or barn there works like any other. `outOfTown(city, x)` says which side something is on, and `cornersBy` gives the corners on that side. The fog is much shorter than the gap, so only one of the two is ever drawn, and each has its own ground mesh and lamp map.
+- **Roads.** County corners have `roads` and an empty `adj`, so they are nobody's turf. Use `roadsAt(corner)` for anything that drives and `waysAt(city, corner)` for anything that plans a way, which counts the tunnel as a road.
+- **Layout.** Four blocks by three: one of shops by the main road, three of houses, five farms, two woods and a lake with a jetty. Barns are one-floor sheds with a hayloft on the roof (`Lot.barn`).
+- **The suburbs** are left out of town and `FILLS` says what goes in their place: rowhouses, then old town. Somebody whose home neighborhood is the suburbs keeps them in town.
+- **The tunnel** is `src/game/tunnel.ts`, with its times in `TUNNEL_RIDE`. Going through moves the clock, clears the street and brings new traffic. It is shut while the player is wanted.
+- **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
+- **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
+
 ## Sound
 
 No sound files: everything is worked out from formulas while the game runs.

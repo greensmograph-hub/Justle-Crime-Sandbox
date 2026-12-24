@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- There is a county outside town, in new games. A tunnel at the edge of the city leads to it: drive, ride or walk in, and you come out among farms, barns, woods, a lake, a gas station, a roadhouse and a few shops. It takes 20 minutes by car, 45 by bicycle and an hour and a half on foot. The police shut the tunnel while they are after you.
+- The suburbs are out there now, and more of the city stands where they were. If you start as somebody from the suburbs, you still have them in town. Games you have already started keep their city.
+- The county is on the map beside the city, with directions through the tunnel. It has its own police heat and a sheriff, few people and cars, no taxis, and no gangs so far.
 - Shops are searched now, the way homes are. The loose things lying about them are gone. Behind the counter are the register, a drawer and a safe; jewelers, pawnshops and phone shops have a display case, and laundromats a coin box. Furniture in the shop can be gone through too. Goods on the shelves are still there to take.
 - The safe and the display case are locked: pick them first. Shops downtown hold more, and shops in the projects less.
 - A search in a business takes a couple of seconds, and walking off drops it. Debts paid in goods are waiting in the register and the drawer.

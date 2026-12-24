@@ -1,3 +1,4 @@
+import { waysAt } from '../world/country';
 import { handsFull, settleHand } from './dolly';
 import { winBack } from './hotcar';
 import { money } from '../core/money';
@@ -257,7 +258,7 @@ export function way(city: City, a: { x: number; z: number }, b: { x: number; z: 
   const cost = C.map(() => Infinity), from = C.map(() => -1), open = new Set([near]); cost[near] = 0;
   while (open.size) {
     let c = -1; for (const o of open) if (c < 0 || cost[o] < cost[c]) c = o; if (c === last) break; open.delete(c);
-    for (const n of C[c].adj) { const d = cost[c] + Math.hypot(C[n].x - C[c].x, C[n].z - C[c].z); if (d < cost[n]) { cost[n] = d; from[n] = c; open.add(n); } }
+    for (const n of waysAt(city, C[c])) { const d = cost[c] + Math.hypot(C[n].x - C[c].x, C[n].z - C[c].z); if (d < cost[n]) { cost[n] = d; from[n] = c; open.add(n); } }
   }
   const out: [number, number][] = [end]; for (let c = last; c >= 0; c = from[c]) out.unshift([C[c].x, C[c].z]);
   return out;
