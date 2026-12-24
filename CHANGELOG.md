@@ -1,11 +1,6 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
-- Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
-- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick pays the most and brings the most police.
-- Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
-- Your seller stands on the corner during their hours, with customers coming and going.
-- Test tour: "Selling on a corner".
 
 ## Unreleased
 
@@ -33,6 +28,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
 - Sewing machines have their own steady stitching sound.
 - Abandoned cars are now the rusted car model.
+- Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
+- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick pays the most and brings the most police.
+- Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
+- Your seller stands on the corner during their hours, with customers coming and going.
+- Test tour: "Selling on a corner".
 
 ## 0.68.0
 
