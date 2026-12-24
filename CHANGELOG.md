@@ -15,7 +15,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Taxis go out to the county and back. The tunnel is $20 on top of the fare and takes 20 minutes. To get home, call one from the phone; it takes a while to come out.
 - Crew vans on a route go out to the county and back through the tunnel.
 - The county is only drawn up the first time you go there, so the city loads faster.
-- Body shops and chop shops are in warehouse spaces now, with a ceiling two floors high and lamps hung low. Where you already had something on the floor above one, that building stays as it was.
+- Body shops and chop shops have warehouses of their own now, two floors high, with nobody living over them. Shops that were under flats have moved to the industrial part of town and the docks, taking their owners and stock with them. In a game you already have, a shop you own or have things in stays where it was.
 - The blocky cars indoors are gone. Cars on the hoists, the stripped shells in chop shops and the car on your own lift are the same models that drive around town. On your lift it loses its wheels, then its doors, as the stripping goes.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
