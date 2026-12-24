@@ -2,6 +2,7 @@ import type { BizKind } from '../world/city';
 import type { RoomKind } from '../world/interior';
 import { away } from './crew';
 import { BANK_HOURS } from './data';
+import { watching } from './pressure';
 import type { Feature } from './features';
 import type { Person, Result, Role, Sim } from './sim';
 
@@ -83,7 +84,7 @@ export function breakOf(sim: Sim, p: Person): { hours: Hours; meal: boolean } {
 }
 export const onBreak = (sim: Sim, p: Person) => working(sim, p) && within(sim.state.hour, breakOf(sim, p).hours);
 /** Whether there is anybody at a place to see somebody off, by night: `[guards, others]`. Burglars come after dark. */
-export const nightWatch = (sim: Sim, lot: number) => { let guards = 0, others = 0; for (const p of sim.state.people) if (p.crew && p.crew !== 'idle' && p.post === lot && !away(sim, p) && within(1, hoursOf(sim, p))) p.crew === 'guard' ? guards++ : others++; return { guards, others }; };
+export const nightWatch = (sim: Sim, lot: number) => { let guards = 0, others = 0; for (const p of sim.state.people) if (p.crew && p.crew !== 'idle' && p.post === lot && !away(sim, p) && within(1, hoursOf(sim, p)) && watching(sim, p) < 0) p.crew === 'guard' ? guards++ : others++; return { guards, others }; };
 /** Hands at a place right now, apart from the guards. */
 export const handsAt = (sim: Sim, lot: number) => sim.state.people.reduce((n, p) => n + Number(!!p.crew && p.crew !== 'idle' && p.crew !== 'guard' && p.post === lot && working(sim, p)), 0);
 

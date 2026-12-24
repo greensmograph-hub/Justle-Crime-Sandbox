@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { closeCorner, corners, customers, forecast, goodsOf, hiding, lookOf, moodOf, mostOf, onCorner, openCorner, pitchAt, shareOf, swing, wants, type Good } from '../src/sim/corners';
+import { callOff, checkCount, gangOn, lookoutAt, muscle, postLookout, pressAt, pushIn, pushOdds, RISK, skimOdds, theirCorners, warnSeller, wareOf, watchFor, watching } from '../src/sim/pressure';
+import { inJail, memberOf } from '../src/sim/crew';
+import { GANGS, type Gang } from '../src/sim/data';
+import { outfitOf } from '../src/sim/rivals';
+import { Sim, type State } from '../src/sim/sim';
+import { furnish, own, shop } from '../src/tour/stage';
+
+const keep = (s: Sim, c: number, f = 0) => { s.state.influence[c] = s.state.influence[c].map((_, i) => (i === f ? 80 : 0)); };
+const stock = { weed: 900, vapes: 900, chip: 900 };
+function set(seed = 4, good: Good = 'weed', second?: Good) {
+  const s = new Sim(seed), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), c = s.lot(b).corner, [p, w] = s.state.people.filter(q => q.job === 'street').slice(-2);
+  furnish(s, b.lot, 'shelf'); Object.assign(b.store, stock); s.assign(p, 'runner', b.lot); s.assign(w, 'guard', b.lot); keep(s, c); s.state.dirty = 5000; s.state.hour = 12;
+  expect(openCorner(s, c, p, good, second).ok).toBe(true); return { s, b, c, p, w };
+}
+/** Makes every roll of the dice with odds like these come up, and no other. */
+const fix = (s: Sim, yes: (n: number) => boolean) => { s.rng.chance = yes; };
+const hours = (s: Sim, c: number, n: number, each?: () => void) => { for (let h = 0; h < n; h++) { keep(s, c); each?.(); s.advance(1); } };
+
+describe('two products on one corner', () => {
+  it('sells both for hardly more than one, and turns the corner both ways', () => {
+    const take = (second?: Good) => {
+      const { s, c, b } = set(4, 'weed', second), bump = s.bump.bind(s); let n = 0; s.bump = (k, v) => { if (k === 'cornerCash') n += v ?? 1; bump(k, v); };
+      hours(s, c, 24 * 7, () => { s.state.heat.fill(0); Object.assign(b.store, stock); }); return { n, s, c };
+    };
+    const one = take(), two = take('vapes'); expect(goodsOf(pitchAt(two.s, two.c)!)).toEqual(['weed', 'vapes']); expect(goodsOf(pitchAt(one.s, one.c)!)).toEqual(['weed']);
+    expect(moodOf(two.s, two.c, 'relaxed')).toBeGreaterThan(5); expect(moodOf(two.s, two.c, 'trendy')).toBeGreaterThan(5); expect(moodOf(one.s, one.c, 'trendy')).toBe(0); expect(two.n).toBeGreaterThan(one.n * 0.9);
+    const { s, c } = set(), single = mostOf(s, c, 'weed'); pitchAt(s, c)!.second = 'vapes'; expect(mostOf(s, c, 'weed') / single).toBeCloseTo(1.1);
+  });
+  it('keeps the trendy crowd away from Brick, and the same thing twice is one thing', () => {
+    expect(shareOf(['vapes', 'chip'], 'vapes')).toBeLessThan(shareOf(['vapes', 'weed'], 'vapes')); expect(shareOf(['weed'], 'weed')).toBe(1);
+    const { s, c, p } = set(); openCorner(s, c, p, 'weed', 'weed'); expect(pitchAt(s, c)!.second).toBeUndefined();
+    openCorner(s, c, p, 'weed', 'chip'); s.advance(3); const had = pitchAt(s, c)!.today.n; openCorner(s, c, p, 'weed', 'chip'); expect(pitchAt(s, c)!.today.n).toBe(had);
+  });
+});
+
+describe('police sweeps', () => {
+  const swept = (lookout: boolean) => {
+    const o = set(4, 'chip'), { s, c, w } = o; if (lookout) expect(postLookout(s, c, w).ok).toBe(true);
+    s.state.heat.fill(100); fix(s, n => (n > RISK.sweep * 0.9 && n <= RISK.sweep) || n === RISK.taken); return o;
+  };
+  it('cost goods and maybe the seller without a lookout', () => {
+    const { s, b, c, p } = swept(false), was = b.store.chip; s.advance(1); expect(s.state.x.corners.raid).toMatchObject({ corner: c, warned: false });
+    expect(b.store.chip).toBe(was - RISK.grab); expect(inJail(s, p)).toBe(true); expect(s.state.stats.sweptGoods).toBe(RISK.grab);
+  });
+  it('cost a couple of hours with one, who also covers the corners next to it', () => {
+    const { s, b, c, p, w } = swept(true), was = b.store.chip; expect(watchFor(s, s.city.corners[c].adj[0])).toBe(w); s.advance(1);
+    expect(b.store.chip).toBe(was); expect(inJail(s, p)).toBe(false); expect(hiding(s, pitchAt(s, c)!)).toBe(true); expect(onCorner(s, p)).toBe(false);
+    fix(s, () => false); hours(s, c, 3); expect(hiding(s, pitchAt(s, c)!)).toBe(false); expect(onCorner(s, p)).toBe(true);
+  });
+  it('take a guard off the door, until they are called off or posted elsewhere', () => {
+    const { s, b, c, w, p } = set(); expect(s.guards(b)).toContain(w); expect(postLookout(s, c, p).ok).toBe(false); postLookout(s, c, w); expect(watching(s, w)).toBe(c); expect(s.guards(b)).toHaveLength(0); expect(muscle(s, c)).toEqual([w]);
+    const back = new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State); expect(lookoutAt(back, c)?.id).toBe(w.id); callOff(s, c); expect(s.guards(b)).toContain(w);
+    postLookout(s, c, w); s.assign(w, 'runner', b.lot); expect(lookoutAt(s, c)).toBeUndefined(); s.advance(1.01); expect(s.state.x.corners.looks[c]).toBeUndefined();
+  });
+  it('are part of the estimate', () => {
+    const { s, c, p, w } = set(4, 'chip'); s.state.heat.fill(90); const bare = forecast(s, c, 'chip', p); postLookout(s, c, w); const safe = forecast(s, c, 'chip', p);
+    expect(safe.took).toBeGreaterThan(bare.took);
+  });
+});
+
+describe('gangs pushing in', () => {
+  const g = 1 as Gang, deal = (s: Sim) => { outfitOf(s, g).treaties = [{ kind: 'turf', until: s.now() + 99, against: 0 }]; };
+  it('comes from a gang next door, less with a guard about, and never through a deal', () => {
+    const { s, c, w } = set(), far = s.city.corners.find(k => k.id !== c && !s.city.corners[c].adj.includes(k.id))!.id, theirs = s.state.biz.filter(q => q.faction === g);
+    for (const b of theirs) s.lot(b).corner = far; expect(pushOdds(s, c, g)).toBe(0); s.lot(theirs[0]).corner = s.city.corners[c].adj[0];
+    const guarded = pushOdds(s, c, g); w.crew = 'idle'; expect(pushOdds(s, c, g)).toBeGreaterThan(guarded); expect(guarded).toBeGreaterThan(0); deal(s); expect(pushOdds(s, c, g)).toBe(0);
+  });
+  it('takes trade, asks for a sit-down, and ends with a deal', () => {
+    const { s, c } = set(), was = customers(s, c, 'weed'), all = wants(s, c, 'weed'); outfitOf(s, g).temper = 'greedy'; pushIn(s, c, g);
+    expect(customers(s, c, 'weed')).toBeCloseTo(was * RISK.left); expect(wants(s, c, 'weed')).toBeLessThan(all); expect(outfitOf(s, g).wants?.kind).toBe('turf');
+    const turf = s.state.influence.map(() => [0, 0, 0, 0, 0]); corners.turf(s, turf); expect(turf[c][g]).toBe(RISK.turf);
+    deal(s); keep(s, c); s.advance(1.01); expect(pressAt(s, c)).toBeUndefined();
+  });
+  it('ends when a guard sees them off', () => { const { s, c } = set(); pushIn(s, c, g); fix(s, n => n > 0.36 && n < 0.9); hours(s, c, 24, () => s.state.heat.fill(0)); expect(pressAt(s, c)).toBeUndefined(); });
+  it('gets the seller hurt when nobody stands up to them', () => {
+    const { s, c, p, w } = set(); w.crew = 'idle'; pushIn(s, c, g); fix(s, n => n === RISK.beat); hours(s, c, 24 * 5, () => { s.state.heat.fill(0); s.state.hostility.fill(0); });
+    expect(memberOf(s, p).health).toBeLessThan(100); closeCorner(s, c); s.advance(1.01); expect(pressAt(s, c)).toBeUndefined();
+  });
+});
+
+describe('sellers who skim', () => {
+  it('is down to trust and character', () => { const { s, p } = set(); p.rel = 0; const low = skimOdds(s, p); p.rel = 30; expect(skimOdds(s, p)).toBeLessThan(low); p.rel = RISK.loyal; expect(skimOdds(s, p)).toBe(0); });
+  it('costs a share of the money until the count is checked', () => {
+    const { s, c, p } = set(), said: string[] = [], say = s.say.bind(s); s.say = (t, ...r) => { said.push(t); say(t, ...r); };
+    s.state.heat.fill(0); expect(checkCount(s, c).text).toMatch(/adds up/); expect(checkCount(s, c).ok).toBe(false);
+    pitchAt(s, c)!.skim = { on: true, kept: 0, day: s.state.day, told: false, caught: false }; p.rel = 90; hours(s, c, 72, () => s.state.heat.fill(0));
+    const { kept } = pitchAt(s, c)!.skim!; expect(kept).toBeGreaterThan(5); expect(said.some(t => t.includes('a little light'))).toBe(true); expect(warnSeller(s, c).ok).toBe(false);
+    expect(checkCount(s, c).text).toContain(`$${kept}`); const cash = s.state.dirty; expect(warnSeller(s, c).ok).toBe(true); expect(s.state.dirty).toBe(cash + Math.round(kept * RISK.back)); expect(pitchAt(s, c)!.skim!.on).toBe(false);
+  });
+});
+
+describe('corners the gangs sell on', () => {
+  it('gives each gang a product that stays, and turns its corners only so far', () => {
+    const { s } = set(), wares = GANGS.map(g => wareOf(s, g)), mood = { weed: 'relaxed', vapes: 'trendy', chip: 'rough' } as const; expect(new Set(wares).size).toBe(3);
+    const all = GANGS.flatMap(g => theirCorners(s, g).map(c => [c, g] as const)); expect(all.length).toBeGreaterThan(2); const [c, g] = all[0], ware = wareOf(s, g);
+    for (let h = 0; h < 24 * 14; h++) { keep(s, c, g); s.advance(1); } expect(lookOf(s, c)).toBe(mood[ware]); expect(moodOf(s, c, mood[ware])).toBeLessThanOrEqual(RISK.theirs); if (ware === 'chip') expect(swing(s, c, 'diner')).toBeLessThan(0);
+    keep(s, c, 0); expect(gangOn(s, c)).toBe(0);
+  });
+});
