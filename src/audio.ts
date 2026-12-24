@@ -52,6 +52,8 @@ export interface AudioOut {
   play(name: Sfx, volume?: number, surface?: Surface, heard?: Heard): void;
   /** Called every frame. */
   ambience(state: AudioState): void;
+  /** The beat behind the title screen, from `renderMenuBeat`, or null to stop it. It plays once `unlock` has been called. */
+  menu(beat: Float32Array<ArrayBuffer> | null): void;
   muted: boolean;
   /** For performance checks: megabytes held in buffers, and how many loops and rooms are sounding. */
   readonly load: { mb: number; loops: number; rings: number };
@@ -626,6 +628,48 @@ const STATIONS: Station[] = [
     if (b >= 8 && !odd) for (const [s, , n] of c.lead) { t.pluck(t.at(b, s), n, 0.14); t.pluck(t.at(b, s + 3), n, 0.05); }
   } },
 ];
+// ---- The title screen. A 90s boom bap loop of the game's own, in C minor, with nothing sampled. ----
+
+const BOOM: { root: number; chord: number[] }[] = [
+  { root: 36, chord: [55, 58, 62, 63] },
+  { root: 32, chord: [55, 56, 60, 63] },
+  { root: 29, chord: [56, 60, 63, 67] },
+  { root: 31, chord: [53, 56, 59, 62] },
+];
+const HOOK: Line = [[0, 2, 79], [3, 2, 75], [6, 4, 72], [11, 2, 74], [14, 2, 75]];
+const boom = () => { const p = sweep(130, 43, 0.035); return make(0.55, t => Math.tanh(2.2 * p(t) * decay(t, 0.17)) + rnd() * 0.3 * decay(t, 0.003)); };
+const crack = () => { const f = band(1900, 0.8), h = low(900); return make(0.3, t => { const n = rnd(); return (n - h(n)) * 0.7 * decay(t, 0.07) + f(n) * decay(t, 0.05) + 0.7 * Math.sin(TAU * 196 * t) * decay(t, 0.04); }); };
+/** A record pushed back and forth under the needle. */
+const scratch = () => { const f = low(3200); let p = 0; return make(0.34, t => { const speed = Math.sin(TAU * 6 * t); p += (90 + 520 * Math.abs(speed)) / SR; return f((p % 1) * 2 - 1 + rnd() * 0.5) * Math.abs(speed) * (speed > 0 ? 1 : 0.7); }); };
+
+/** Sixteen bars. The snare drops out for the last beat of each half, and the hook comes in for the second four of each. */
+const MENU_BEAT: Station = { name: 'Justle World', bpm: 92, swing: 0.36, bars: 16, bar(t, b) {
+  const c = BOOM[b % 4], fill = b % 8 === 7, hook = b % 8 >= 4;
+  t.hit(b, fill ? [0, 3, 10] : b % 2 ? [0, 7, 9, 10] : [0, 3, 10], boom, 0.8);
+  t.hit(b, fill ? [4, 12, 15] : [4, 12], crack, 0.62);
+  t.hit(b, [0, 2, 4, 6, 8, 10, 12, 14], HAT.shut, 0.2);
+  t.hit(b, b % 2 ? [15] : [7], HAT.open, 0.11);
+  for (const n of c.chord) { t.keys(t.at(b, 0), 1.5, n, 0.075); t.keys(t.at(b, 11), 0.5, n, 0.05); }
+  for (const [s, l, n] of [[0, 3, 0], [3, 2, 0], [7, 3, 12], [10, 4, 0], [14, 2, b % 2 ? 10 : 7]]) t.bass(t.at(b, s), l * t.beat / 4, c.root + n, 0.4);
+  if (hook) for (const [s, , n] of HOOK) t.pluck(t.at(b, s), b % 4 === 3 ? n - 1 : n, 0.1);
+  if (b % 4 === 3) t.hit(b, fill ? [8, 10, 13] : [13, 15], scratch, 0.22);
+  t.add(t.at(b, 0), 4 * t.beat, () => (rnd() > 0.9994 ? rnd() * 0.22 : rnd() * 0.004)); // Worn vinyl.
+} };
+
+/** The whole loop at once, about a second's work. main.ts has a worker do it, so loading never waits. */
+export function renderMenuBeat(): Float32Array<ArrayBuffer> {
+  const t = cut(MENU_BEAT);
+  for (const job of t.jobs) job();
+  for (let i = 0; i < t.data.length; i++) t.data[i] = Math.tanh(0.8 * t.data[i]) * 0.95;
+  return t.data;
+}
+/** A station's bars, as a list of small jobs and the buffer they fill. */
+function cut(s: Station) {
+  const t = new Track(60 / s.bpm, s.bars, s.swing);
+  for (let b = 0; b < s.bars; b++) s.bar(t, b);
+  return t;
+}
+
 /** For a display. Station n in AudioState.radio is entry n - 1. */
 export const RADIO_STATIONS: readonly string[] = STATIONS.map(s => s.name);
 
@@ -645,7 +689,7 @@ export const ringFor = (s: Space) => RINGS.reduce((a, b) => (Math.abs(Math.log(b
 
 /** `open` makes the context, so that a test can bring its own. */
 export function createAudio(open = () => new AudioContext()): AudioOut {
-  let ctx: AudioContext | null = null, fx: GainNode, world: GainNode, body: GainNode, verb: GainNode, street: BiquadFilterNode, streetPan: StereoPannerNode, muted = false;
+  let ctx: AudioContext | null = null, master: AudioNode | null = null, fx: GainNode, world: GainNode, body: GainNode, verb: GainNode, street: BiquadFilterNode, streetPan: StereoPannerNode, muted = false;
   const waves = new Map<string, AudioBuffer>(), makers = new Map<string, () => Wave>(), queue: (() => void)[][] = [], later: (() => void)[] = [];
   let working = false, voices = 0, gear = 0, lastUpdate = -1, nextFar = 0, lastNight = 0, dawn = 0, station = -1, swept = 0;
   const lastPlayed = new Map<string, number>();
@@ -676,8 +720,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   };
   /** Records a radio station. */
   const record = (i: number) => {
-    const s = STATIONS[i], t = new Track(60 / s.bpm, s.bars, s.swing);
-    for (let b = 0; b < s.bars; b++) s.bar(t, b);
+    const t = cut(STATIONS[i]);
     const jobs = t.jobs.splice(0);
     // Small car speakers: no deep bass, and pushed a little too hard.
     const h = low(70), n = t.data.length;
@@ -806,6 +849,17 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       if (w && Math.abs(w.lag - q.lag) > 0.004) { q.gain.gain.setTargetAtTime(0, now, 0.02); q.delay.delayTime.setValueAtTime(w.lag, now + 0.1); q.gain.gain.setTargetAtTime(w.gain, now + 0.11, 0.03); aimed.delete(q.gain.gain); q.lag = w.lag; q.until = now + 0.2; } else aim(q.gain.gain, w ? w.gain : 0, 0.08);
     });
   };
+  // ---- The title screen ----
+  let beat: Float32Array<ArrayBuffer> | null = null, title: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  const startTitle = () => {
+    if (!beat || title) return;
+    const b = ctx!.createBuffer(1, beat.length, SR), src = ctx!.createBufferSource(), g = gain(0, master!);
+    b.copyToChannel(beat, 0); src.buffer = b; src.loop = true; src.connect(g); src.start();
+    g.gain.setTargetAtTime(0.6, ctx!.currentTime, 0.15); title = { src, gain: g };
+  };
+  /** Effects are made when first played if need be, so they give way to whatever loops the place asks for. They wait for the title screen to be left, so as not to slow the loading there. */
+  let effects = false;
+  const makeEffects = () => { if (effects) return; effects = true; later.push(...[...makers.keys()].map(k => () => { wave(k); })); enqueue([]); };
   const awake = () => { if (ctx) void (muted || document.hidden ? ctx.suspend() : ctx.resume()); };
 
   return {
@@ -820,6 +874,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
         const out = ctx.createDynamicsCompressor();
         out.threshold.value = -10; out.ratio.value = 6; out.attack.value = 0.002; out.release.value = 0.15; out.connect(ctx.destination);
         fx = gain(1, out); world = gain(1, out);
+        master = out;
         // Everything that should ring goes in here once, in mono, whichever way it came.
         verb = gain(1); verb.channelCount = 1; verb.channelCountMode = 'explicit';
         slaps = [-0.8, 0.8].map(side => { const delay = ctx!.createDelay(0.5), g = gain(0), p = ctx!.createStereoPanner(); p.pan.value = side; verb.connect(delay); delay.connect(lowpass(2600)).connect(g).connect(p).connect(world); return { delay, gain: g, lag: 0, until: 0 }; });
@@ -828,9 +883,15 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
         streetPan = ctx.createStereoPanner(); streetPan.connect(world); street = lowpass(9000); street.connect(streetPan);
         document.addEventListener('visibilitychange', awake);
         awake();
-        // Effects are made when first played if need be, so they give way to whatever loops the place asks for.
-        later.push(...[...makers.keys()].map(k => () => { wave(k); })); enqueue([]);
+        if (beat) startTitle(); else makeEffects();
       } catch { ctx = null; }
+    },
+    menu(samples) {
+      beat = samples;
+      if (!ctx) return;
+      if (beat) return startTitle();
+      if (title) { const { src, gain: g } = title; g.gain.setTargetAtTime(0, ctx.currentTime, 0.2); src.onended = () => { src.disconnect(); g.disconnect(); }; src.stop(ctx.currentTime + 1.2); title = null; }
+      makeEffects();
     },
     play(name, volume = 1, surface = 'concrete', heard) {
       if (!ctx || ctx.state !== 'running' || voices >= MAX_VOICES || volume <= 0) return;

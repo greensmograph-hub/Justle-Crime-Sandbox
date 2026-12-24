@@ -13,5 +13,5 @@ export function report(checks: Check[], m: Marks, version: string): string {
     return `- [${c.id}] ${c.group}: ${c.title}${was}${note ? `\n    ${note.replace(/\n/g, '\n    ')}` : ''}`;
   };
   const part = (title: string, list: Check[]) => (list.length ? [`\n${title} (${list.length})`, ...list.map(line)] : []);
-  return [`Justle ${version} test tour: ${t.works} work, ${t.broken} broken, ${t.retest} to retest, ${t.left} not marked`, ...part('BROKEN', of('broken')), ...part('WORKS', of('works')), ...part('NEEDS RETEST', of('retest')), ...part('NOT MARKED', of(undefined))].join('\n') + '\n';
+  return [`Justle World ${version} test tour: ${t.works} work, ${t.broken} broken, ${t.retest} to retest, ${t.left} not marked`, ...part('BROKEN', of('broken')), ...part('WORKS', of('works')), ...part('NEEDS RETEST', of('retest')), ...part('NOT MARKED', of(undefined))].join('\n') + '\n';
 }

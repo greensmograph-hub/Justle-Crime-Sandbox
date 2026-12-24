@@ -1,4 +1,4 @@
-# Justle Crime Sandbox
+# Justle World
 
 A first-person crime sandbox for the browser: a PSX-style city generated from a seed, with a living economy, turf, rivals and production chains you run by hand. Set in a fictional late 1990s with smartphones, drones and AI gear. Solo, keyboard and mouse.
 
