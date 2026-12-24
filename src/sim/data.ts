@@ -17,7 +17,8 @@ export type Item =
   | 'loot' | 'drill' | 'jammer' | 'file' | 'bars' // bank jobs: bundles of $100, the tools, and a federal case file
   | 'chip' // Brick broken small enough to pocket: see CHIPS
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
-  | 'bugspray';
+  | 'bugspray'
+  | 'shake'; // weed from a plant that was let go dry
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -54,11 +55,12 @@ export const ITEMS: Record<Item, ItemSpec> = {
   denim: it('Knockoff denim', 46, true, 12, false, 0x4a70b0), bags: it('Knockoff bags', 115, true, 6, false, 0x9a5a34),
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
+  shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
-export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30 };
+export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, shake: 10 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
@@ -105,6 +107,8 @@ export const BIZ: Record<BizKind, BizSpec> = {
   checks: { label: 'Check casher', sells: [], buys: { sheets: 5, ids: 7 }, value: 5600, income: 140, launder: 1500 },
   home: { label: 'Safehouse', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
 };
+// Whoever takes weed takes it dry too, though not as much of it.
+for (const spec of Object.values(BIZ)) if (spec.buys.weed) spec.buys.shake = Math.ceil(spec.buys.weed / 2);
 
 export type Tier = 'high' | 'standard' | 'discount';
 export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> = {
@@ -132,16 +136,18 @@ export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 's
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
-export type GuardKind = 'filter' | 'stitchlamp' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
+export type GuardKind = 'fan' | 'filter' | 'stitchlamp' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
 /** Kept for show. Earned, never sold: see story.ts. */
 export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
+/** Hours a weed plant takes. */
+export const GROW_HOURS = 72;
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number } }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
-  planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 20 weed out in 16 hours. Water it again, or it grows slowly', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: 16, out: { weed: 20 }, cash: 0, verb: 'Growing' } },
+  planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 26 weed out in 3 days. Water it every day. Its grow light costs $8 a day', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: GROW_HOURS, out: { weed: 26 }, cash: 0, verb: 'Growing' } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
-  oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 10 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 10 }, cash: 0, verb: 'Baking' } },
+  oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 6 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 6 }, cash: 0, verb: 'Baking' } },
   vaper: { name: 'Vape bench', cost: 650, w: 1.2, d: 0.7, h: 1, note: '5 weed and 8 shells in, 8 vapes out', recipe: { needs: { weed: 5, shells: 8 }, hours: 3, out: { vapes: 8 }, cash: 0, verb: 'Filling' } },
   still: { name: 'Still', cost: 300, w: 0.9, d: 0.9, h: 1.5, note: '4 sugar in, 8 moonshine out', recipe: { needs: { sugar: 4 }, hours: 4, out: { hooch: 8 }, cash: 0, verb: 'Running' } },
   bottler: { name: 'Bottling table', cost: 400, w: 1.3, d: 0.8, h: 1, note: '8 moonshine and 1 paper in, 8 fake top shelf out', recipe: { needs: { hooch: 8, paper: 1 }, hours: 2, out: { topshelf: 8 }, cash: 0, verb: 'Bottling' } },
@@ -179,7 +185,8 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },
   safe: { name: 'Safe', cost: 900, w: 0.8, d: 0.7, h: 1.1, note: 'Locks away $20,000 and 30 goods. Thieves and raiders almost never get in' },
-  filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Stops smell complaints about weed and Brick cutting in this room' },
+  fan: { name: 'Circulation fan', cost: 140, w: 0.6, d: 0.5, h: 1.5, note: 'Keeps the air moving round 6 planters, so mold can’t take hold' },
+  filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Takes the smell of about 4 plants or machines out of this room, weed or Brick cutting' },
   stitchlamp: { name: 'Stitching lamp', cost: 240, w: 0.6, d: 0.6, h: 1.5, note: 'A bright lamp and lens on a stand: far fewer crooked seams from the sewing machines in this room' },
   vent: { name: 'Vent hood', cost: 200, w: 0.8, d: 0.5, h: 1.7, note: 'Stills and bottling in this room rarely catch fire' },
   extinguisher: { name: 'Fire extinguisher', cost: 90, w: 0.35, d: 0.35, h: 0.9, note: 'Usually puts a fire in this room out before it costs you a batch' },
@@ -220,7 +227,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },
 };
 /** The bigger machines, and what they take in kilowatts. */
-for (const [k, kw] of Object.entries({ dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, arcade: 1, gamedesk: 1, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, jeanssew: 2, bagsew: 2, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
+for (const [k, kw] of Object.entries({ planter: 2, fan: 1, dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, arcade: 1, gamedesk: 1, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, jeanssew: 2, bagsew: 2, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
 /** A machine's name inside a sentence: lower case, keeping initials such as DTG, SIM and UV. */
 export const spoken = (k: FurnKind) => FURN[k].name.split(' ').map(w => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
@@ -361,8 +368,10 @@ export const CHOP_PAY: [number, number] = [230, 390];
 export const CAR_TRUST = 22;
 /** How much of the price a totaled car loses, and what is left of it when people saw it being taken. */
 export const CAR_DAMAGE_CUT = 0.7, SEEN_CUT = 0.6;
-export interface CarSale { damage?: number; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }
-export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1);
+export interface CarSale { damage?: number; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }
+export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1) * (car.bike ? BIKE_CUT : 1);
+/** A motorcycle is worth less in parts than a car. */
+export const BIKE_CUT = 0.6;
 export const TRUCE = 800;
 /** Chop shops pay better than garages. */
 export const CHOP_SHOP_BONUS = 1.25;
@@ -372,7 +381,7 @@ export const HARDWARE = { burner: { computer: 4 }, rig: { computer: 4 }, phonewa
 export const SLOTS_PER_COMPUTER = 12;
 /** What can go wrong, as chances. See risks.ts. */
 export const RISK = {
-  /** A day, for a room with weed going and no filter. */ smell: 0.08,
+  /** A day, for each plant or smelly machine past what the filters cover, up to a limit; and how many one filter covers. */ smell: 0.03, reek: 0.5, filtered: 4,
   /** A batch at a still or bottling table, how much a vent leaves of it, and the chance an extinguisher saves the batch. */ fire: 0.04, vented: 0.2, put_out: 0.9,
   /** A batch of bills or IDs. */ trace: 0.04,
   /** Each disc, phone or piece; and each phone or piece once checked. */ burn: 0.12, brick: 0.15, defect: 0.15, checked: 0.03,
@@ -439,7 +448,7 @@ export const FEDS = {
   /** Watching, informants and tighter banks, search warrants, a warrant for you. */ stages: [25, 50, 72, 100],
   /** What a day adds: each running illegal machine, each shop owned, average heat, and cash lying about. */ machine: 0.08, shop: 0.2, heat: 0.012, cash: 1 / 25000, /** What a day takes off: always, and more after a day without a serious crime. */ cool: 0.9, quiet: 1.8, serious: 6, perCrime: 0.006,
   /** Goods agents care about most: what each one sold adds, and what each running machine that makes them adds a day. */ dealt: { slab: 0.05, brick: 0.25, chip: 0.05, shimmer: 0.025, sparkle: 0.13 } as Partial<Record<Item, number>>, hot: 0.2,
-  watched: 1.6, idle: 1.4, photo: 3, talks: 1.5, robbery: 26, parcel: 1.5, marked: 1.6, officer: 5, agent: 10, bribe: 8, found: 7, clean: 18, notice: 6, caught: 6, wrong: 0, /** A day, for each person more than a place can hide. */ crowd: 3,
+  watched: 1.6, idle: 1.4, photo: 3, talks: 1.5, robbery: 26, parcel: 1.5, marked: 1.6, officer: 5, agent: 10, bribe: 8, found: 7, clean: 18, notice: 6, caught: 6, wrong: 0, /** A day, for each person more than a place can hide. */ crowd: 3, /** A day, for each grow light past what passes for ordinary. */ power: 0.8,
   lawyer: { cost: 1500, off: 10, days: 3, trialCost: 4000, trialOff: 30 }, file: { off: 24, days: 10 }, /** After doing time for it. */ after: 40, bankShare: 0.3, hours: 20,
 };
 

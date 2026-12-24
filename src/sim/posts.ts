@@ -16,8 +16,25 @@ export const isMachine = (f: Furn) => !!FURN[f.kind].recipe;
 export const isRack = (f: Furn) => f.kind === 'shelf' || f.kind === 'safe';
 
 export const jobOf = (sim: Sim, p: Person): Job | null => { const j = sim.state.x.posts.jobs[p.id]; return j && j.post === p.post ? j : null; };
-/** Whether this machine is one the worker looks after. */
+/** How many machines one worker can look after. */
+export const HANDFUL = 5;
+/** Whether this machine is one the worker looks after: one of theirs to do, and among the few they can get round to. */
 export function looksAfter(sim: Sim, p: Person, f: Furn) {
+  if (!assigned(sim, p, f)) return false;
+  if (p.crew !== 'operator' || !isMachine(f)) return true;
+  // Workers on at the same time share a room out between them, in the order they were taken on.
+  const at = shiftOf(sim, p), mates = sim.state.people.filter(q => q.crew === 'operator' && q.post === p.post && (q === p || at === 'all' || [at, 'all'].includes(shiftOf(sim, q))));
+  const taken = new Set<number>();
+  for (const q of mates) {
+    let n = 0;
+    for (const o of sim.state.furn) if (n < HANDFUL && !taken.has(o.id) && isMachine(o) && assigned(sim, q, o)) { if (q === p && o === f) return true; taken.add(o.id); n++; }
+    // Room for one more: a piece not yet standing in the room would be theirs.
+    if (q === p) return n < HANDFUL && !sim.state.furn.includes(f);
+  }
+  return false;
+}
+/** Whether the job they were given covers this machine. */
+export function assigned(sim: Sim, p: Person, f: Furn) {
   if (f.lot !== p.post) return false;
   const j = jobOf(sim, p); if (!j) return true;
   if (j.chain) return ASSIGN.chains.find(c => c.id === j.chain)?.makes.includes(f.kind) ?? true;
@@ -36,7 +53,7 @@ export function giveChain(sim: Sim, p: Person, chain: string | null) {
 export function toggleStation(sim: Sim, p: Person, id: number) {
   const here = sim.state.furn.filter(f => f.lot === p.post), j = jobOf(sim, p);
   // Starting from a chain keeps its machines, so the click changes one thing only.
-  const was = new Set(j?.chain ? here.filter(f => isMachine(f) && looksAfter(sim, p, f)).map(f => f.id) : j?.at ?? []);
+  const was = new Set(j?.chain ? here.filter(f => isMachine(f) && assigned(sim, p, f)).map(f => f.id) : j?.at ?? []);
   if (was.has(id)) was.delete(id); else was.add(id);
   const at = [...was].filter(i => here.some(f => f.id === i));
   if (at.length) sim.state.x.posts.jobs[p.id] = { post: p.post, at }; else delete sim.state.x.posts.jobs[p.id];

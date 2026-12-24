@@ -34,16 +34,16 @@ const cousinBar = (s: Sim) => s.state.biz.find(b => b.owner >= 0 && s.state.peop
 describe('rooms and crates', () => {
   it('runs a grow by hand: pick up, load, water, collect, sell', () => {
     const s = new Sim(21), at = { x: 0, y: 0, z: 0 }, planter = s.state.furn.find(f => f.kind === 'planter')!;
+    expect(planter.left).toBe(36); planter.left = 0; delete planter.crop; // a new game's plant is half grown
     expect(s.pickUp(s.state.crates[0].id).ok).toBe(true);
     expect(s.pickUp(999).ok).toBe(false);
     expect(s.load(planter).ok).toBe(true);
     expect(s.state.hand).toBeNull();
-    s.advance(8); planter.wet = 1; // watered once along the way
-    s.advance(8.1);
+    for (let day = 0; day < 3; day++) { s.advance(24); planter.wet = 1; } // watered every day
     expect(planter.done).toBe(1);
     const had = s.carrying('weed');
     s.collect(planter, at);
-    expect(s.carrying('weed')).toBe(had + 20);
+    expect(s.carrying('weed')).toBe(had + 26);
   });
   it('only places furniture where it fits, in rooms you own', () => {
     const s = new Sim(22), home = s.city.home, bed = s.state.furn.find(f => f.kind === 'bed')!;

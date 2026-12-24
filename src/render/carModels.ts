@@ -1,38 +1,50 @@
 import * as THREE from 'three';
 import { SPECS, type CarKind } from '../game/carPhysics';
+import { BIKE_DATA, BIKE_META } from './bikeData';
 import { DATA, META } from './carData';
+import { isBike, KIND } from './vehicles';
 
 type Mesh = readonly number[]; // where it starts in the data, corners, indices
 /** Every car shape and skin in the game, unpacked from src/render/carData.ts. */
 export interface CarModels { kinds: Record<CarKind, Shape>; crate: THREE.BufferGeometry; skins: Uint8Array; layers: number }
 export interface Shape {
   /** Shut up tight, without its wheels. */ whole: THREE.BufferGeometry; /** With holes where the doors and trunk were, and what shows through them. */ open: THREE.BufferGeometry; inside: THREE.BufferGeometry | null; parts: THREE.BufferGeometry[]; wheel: THREE.BufferGeometry | null;
-  /** The shut car with its wheels on, for a distance. */ far: THREE.BufferGeometry;
+  /** The shut car with its wheels on, for a distance. */ far: THREE.BufferGeometry; /** A motorcycle's side stand. */ stand?: THREE.BufferGeometry | null;
 }
 export const SKIN = 128, UNIT = 1 / 2000;
 
+const unpack = (data: string) => new Response(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 export async function loadCars(): Promise<CarModels> {
-  const packed = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)), raw = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
-  const read = ([at, n, count]: Mesh): THREE.BufferGeometry => {
+  const [raw, bikes] = await Promise.all([unpack(DATA), unpack(BIKE_DATA)]);
+  const read = ([at, n, count]: Mesh, raw: ArrayBuffer): THREE.BufferGeometry => {
     const src = new Int16Array(raw, at, n * 5), light = new Uint8Array(raw, at + n * 10, n), pos = new Int16Array(n * 4), uv = new Uint16Array(n * 2), steps = new Int16Array(raw, at + n * 11 + (n % 2), count), idx = new Uint16Array(count);
     for (let c = 0; c < 5; c++) { let v = 0; for (let i = 0; i < n; i++) { v += src[c * n + i]; if (c < 3) pos[i * 4 + c] = v; else uv[i * 2 + c - 3] = v; } }
     for (let i = 0, v = 0; i < count; i++) idx[i] = v += steps[i];
     return geometry(pos, uv, idx, light.slice());
   };
-  const wheels = new Map(Object.entries(META.wheels).map(([k, m]) => [+k, read(m)])), kinds = {} as Record<CarKind, Shape>;
+  const wheels = new Map(Object.entries(META.wheels).map(([k, m]) => [+k, read(m, raw)])), kinds = {} as Record<CarKind, Shape>;
   for (const [name, k] of Object.entries(META.kinds)) {
-    const s = SPECS[name as CarKind], open = read(k.body), parts = k.parts.map(p => read(p.mesh)), wheel = wheels.get(k.wheel) ?? null;
+    const s = SPECS[name as CarKind], open = read(k.body, raw), parts = k.parts.map(p => read(p.mesh, raw)), wheel = wheels.get(k.wheel) ?? null;
     const whole = join([{ g: open }, ...parts.map((g, i) => ({ g, m: new THREE.Matrix4().makeTranslation(new THREE.Vector3(...k.parts[i].at).divideScalar(UNIT)) }))]);
     const on = wheel ? wheelSpots(name as CarKind).map(w => ({ g: wheel, m: new THREE.Matrix4().makeRotationY(w.x > 0 ? Math.PI : 0).scale(new THREE.Vector3(s.wheel, s.wheel, s.wheel)).setPosition(w.x / UNIT, s.wheel / UNIT, w.z / UNIT) })) : [];
-    kinds[name as CarKind] = { open, parts, wheel, whole, inside: k.inside && read(k.inside), far: join([{ g: whole }, ...on]) };
+    kinds[name as CarKind] = { open, parts, wheel, whole, inside: k.inside && read(k.inside, raw), far: join([{ g: whole }, ...on]) };
+  }
+  for (const name of Object.keys(BIKE_META.kinds) as CarKind[]) {
+    const s = SPECS[name], k = KIND[name], body = read(k.body, bikes), wheel = read(BIKE_META.kinds[name as keyof typeof BIKE_META.kinds].wheel as Mesh, bikes);
+    const on = wheelSpots(name).map(w => ({ g: wheel, m: new THREE.Matrix4().makeScale(s.wheel, s.wheel, s.wheel).setPosition(0, s.wheel / UNIT, w.z / UNIT) }));
+    kinds[name] = { open: body, whole: body, inside: null, parts: [], wheel, far: join([{ g: body }, ...on]), stand: k.stand ? read(k.stand, bikes) : null };
   }
   const layerOf = new Map(Object.entries(META.kinds).flatMap(([k, v]) => v.skins.map(l => [l, k] as const)));
-  const { layers, pictures, palettes } = META, size = SKIN * SKIN, skins = new Uint8Array(layers.length * size * 4), bytes = new Uint8Array(raw);
+  const { layers, pictures, palettes } = META, size = SKIN * SKIN, skins = new Uint8Array((layers.length + BIKE_META.layers.length) * size * 4), bytes = new Uint8Array(raw);
   layers.forEach(([pic, pal], l) => {
     for (let i = 0, o = l * size * 4; i < size; i++, o += 4) { const c = palettes + pal + bytes[pictures + pic * size + i] * 3; skins[o] = bytes[c]; skins[o + 1] = bytes[c + 1]; skins[o + 2] = bytes[c + 2]; skins[o + 3] = 255; }
     const base = BASE[layerOf.get(l) ?? '']; if (base) glaze(skins.subarray(l * size * 4, (l + 1) * size * 4), GLASS[base]);
   });
-  return { kinds, crate: read(META.crate), skins, layers: layers.length };
+  const bytes2 = new Uint8Array(bikes);
+  BIKE_META.layers.forEach(([pic, pal], l) => {
+    for (let i = 0, o = (layers.length + l) * size * 4; i < size; i++, o += 4) { const c = BIKE_META.palettes + pal + bytes2[BIKE_META.pictures + pic * size + i] * 3; skins[o] = bytes2[c]; skins[o + 1] = bytes2[c + 1]; skins[o + 2] = bytes2[c + 2]; skins[o + 3] = 255; }
+  });
+  return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length };
 }
 /** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
 const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8 };
@@ -63,4 +75,4 @@ function join(list: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[]) {
   }
   return geometry(pos, uv, idx, light);
 }
-export function wheelSpots(kind: CarKind) { const s = SPECS[kind], [f, r] = META.kinds[kind].track; return [{ x: -f, z: -s.front, front: true }, { x: f, z: -s.front, front: true }, { x: -r, z: s.back, front: false }, { x: r, z: s.back, front: false }]; }
+export function wheelSpots(kind: CarKind) { const s = SPECS[kind], [f, r] = KIND[kind].track; if (isBike(kind)) return [{ x: 0, z: -s.front, front: true }, { x: 0, z: s.back, front: false }]; return [{ x: -f, z: -s.front, front: true }, { x: f, z: -s.front, front: true }, { x: -r, z: s.back, front: false }, { x: r, z: s.back, front: false }]; }

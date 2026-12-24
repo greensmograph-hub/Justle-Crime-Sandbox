@@ -1,6 +1,8 @@
-import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, type Task } from '../sim/craft';
+import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, yieldOf, type Task } from '../sim/craft';
 import { FURN, ITEMS, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
+import { stageOf } from '../sim/grow';
+import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
@@ -41,17 +43,21 @@ export const craftPlay: Play = {
   furn(g, f) {
     const recipe = FURN[f.kind].recipe, task = TASK[f.kind]; if (!recipe || !task) return null;
     const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
-    const room = keys.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < recipe.needs[k]! * 3), left = `${recipe.verb}, ${Math.ceil(f.left)}h left`;
+    const room = keys.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < recipe.needs[k]! * 3);
+    const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}` : '';
+    const left = `${plant ? stageOf(1 - f.left / recipe.hours) : recipe.verb}, ${Math.ceil(f.left)}h left${ails}`;
     // Loading a planter goes straight on to planting it.
     const load = { label: `Load ${name}`, act: () => { const idle = f.left <= 0; if (g.say(sim.load(f)) && plant && idle && canWork(f)) work(g, f); } }, alt = room ? load : undefined;
     if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
-    if (f.done && plant) return { label: `Trim and harvest · ${f.done * recipe.out.weed!} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
+    if (f.done && plant) return { label: `Trim and harvest · ${Object.values(yieldOf(f)).reduce((n, a) => n + a, 0)} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
     // Loading from your pockets plants by hand too.
     if (plant && room && !f.done && f.left <= 0) return { ...load, label: `Load ${name} · ${keys.filter(k => (f.load[k] ?? 0) < recipe.needs[k]!).map(k => ITEMS[k].name.toLowerCase()).join(', ')} needed` };
     if (f.done || f.left <= 0) return null;
     // Dry soil comes before anything else. A pump or a crew sees to it while the racks have water.
     if (plant && !(watered(sim, f) && rackWater(sim, f.lot)) && wetness(f) < CRAFT.thirsty) return { label: `Water the plants · ${sim.carrying('water') || rackWater(sim, f.lot) ? left : 'You need water'}`, act: () => water(g, f), alt };
     if (canWork(f)) return { label: `${VERB[f.kind]} · ${left}`, act: () => work(g, f), alt };
+    // A growing plant always says how it is doing.
+    if (plant) return { label: left, act: () => { g.hooks.toast(left); }, alt };
     return null;
   },
 };

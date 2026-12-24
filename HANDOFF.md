@@ -7,57 +7,123 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 - The default branch (`claude/project-thread-5ig79p`): the owner's approved version, currently 0.10.1. Only the owner approves moving it.
 - `justle-next`: where all tested updates are collected (0.11.0 onward, not yet approved). Base new work on it.
 - `justle-merged` and `justle-local-0.9.0`: how 0.10.1 and the earlier 0.9.0 work were put together. Reference only.
-- Pull `justle-next` before you start and again before you merge. Work on your own branch and merge back after each small, tested change. Gemini is the exception: see below. Never push over another agent's branch, and never force push a shared one.
+- Pull `justle-next` before you start and again before you merge. Work on your own branch, in small tested changes. Never push over another agent's branch, and never force push a shared one.
+- The Claude project merges its own threads' work. The gang agent and Gemini do not merge on their own: the gang agent merges a branch only when the owner says so, and Gemini's are reviewed (see below).
+
+## Known failing
+
+Since weed was slowed to 3 days, most checks in `test/balance.test.ts` fail: every route reaches day 30 with about half the money it had. The owner has not yet chosen whether to keep that pace, so the targets are unchanged.
 
 ## Who has what
 
+The owner split the new design (production chains, street selling, cars, new areas) between two Claude agents.
+
 | Who | What |
 | --- | --- |
-| The Claude agent that built the gangs | **Next: the jobs below.** Also crew growth, crew posts and schedules (`src/sim/posts.ts`, `src/game/posts.ts`), schedules and needs for everybody, gangs, clubs, smuggling, politics, Brick and Sparkle, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
-| The Claude project (several threads) | A dice or numbers game, gambling house levels, cars that stop bullets, the Tab menu, the map, addresses and offices, banks and safes, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
-| Gemini (Antigravity, on the owner's PC) | First flickering geometry and textures, then rendering performance, mostly in `src/render/`. It pushes `gemini/` branches and does not merge: the Claude project reviews and merges them |
+| The Claude agent that built the gangs ("the gang agent") | **Next: the three jobs below.** Corners and crews that grow; cars, racing and the Exporter; the countryside and the airport. Also still its own: crew posts and schedules (`src/sim/posts.ts`, `src/game/posts.ts`), schedules and needs for everybody, gangs, clubs, smuggling, politics, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
+| The Claude project (several threads) | **The economy:** slower, riskier production starting with weed (done: `src/sim/grow.ts`), then the other production chains including Brick and Sparkle, their supply contacts and cartels, the Flash system, legal businesses, federal prison and the endings. Also gambling, the Tab menu, the map screen, addresses and offices, banks, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
+| Gemini (Antigravity, on the owner's PC) | Flickering geometry and textures, then rendering performance, mostly in `src/render/`. It pushes `gemini/` branches and does not merge: the Claude project reviews and merges them |
 
 Only the Claude project installs builds on the owner's PC.
 
+## The owner's standing rules
+
+- **No elements of youth in the game.** Every customer, worker, seller and storyline involves adults only. No schools, students, parents-and-children stories or places meant for children. Existing flavor lines that mention grown people's families or a college hoodie may stay.
+- **Use the roles the game already has** (operators, runners, drivers) before inventing a new one.
+- **Tab pages and panels stay hidden until they matter** to the player (crew vehicles once one is owned, rival gangs once discovered, and so on).
+- **Small steps** that can each be tested on their own. One step, then the owner tries it.
+- **Your branches merge only when the owner says so.**
+- Keep the game true to its late-1990s setting.
+
 ## Next for the gang agent
 
-Schedules (0.37.0), needs (0.38.0), sit-downs as a trade (0.39.0), the way up to a boss (0.40.0), corner crews (0.42.0), the longshoremen's hall (0.43.0) and exclusive deals (0.44.0) are done. Nothing is left on this list.
+Your earlier list (schedules, needs, sit-downs, the way up to a boss, corner crews, the longshoremen's hall, exclusive deals) is done. These three jobs replace it, **in this order**. In each, "Decided" is what the owner asked for or agreed to. **(Suggested)** is the Claude project's idea, not the owner's: follow it unless the code gives a good reason not to, and say so if you don't.
 
-A thread in the Claude project has taken three things the owner found broken in 0.34.1, so leave them: whether paying a sergeant for a jailed captain overlaps with bail, a hurt boss getting away (by car) where they now vanish, and the hospital text showing as one hard-to-read line.
+### 1. Corners, and crews that grow
 
- Keep edits to building interiors, gunplay and the Tab menu small, because others are changing them. Since 0.34.0 the Empire cards show what each place makes and sells (`src/sim/tally.ts`), and each sale is noted where it happens. Keep that noting when you move crew work onto shifts.
+**Decided**
 
-Delivery drivers are fixed in 0.35.1: while `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave them out, and `src/game/drivers.ts` walks them between the van and each stop. Keep that when you add shifts, and do not draw somebody on a round at their post.
+- Selling on corners the player holds is called **Corners** (say "corner", not "block"). Weed, vapes and Brick share the one system, and each product has its own results and changes the area in its own way.
+- Crowds: weed, laid-back working class people. Vapes, hipsters and techies. Brick, rough outcasts and the poor. Sparkle belongs to the hip nightlife crowd.
+- Gangs change their corners too.
+- The player can empower a corner crew until it grows into a gang holding a small territory. It is a way to play without managing a crew of enforcers.
+- Hustle crews grow the same way.
+- Crews can turn on the player.
+- A strong hustle crew can attempt big feats (a bank, a zero day), and a gang the player raised can fight a war for the city. The player can trigger either one directly or through a crew they advise. These endgames belong to the Claude project (see "Where the two halves meet").
 
-Lines marked **(suggested)** are the Claude project's ideas, not the owner's words. Follow them unless the code gives a good reason not to, and say so if you don't.
+**(Suggested)**
 
-### 1. One schedule system for everybody (done in 0.37.0)
+| | Weed | Vapes | Brick |
+| --- | --- | --- | --- |
+| The corner becomes | Relaxed | Trendy | Rough |
+| Money | Steady regulars, lower prices | Rises and falls with the brand | The most and the fastest |
+| Shops | Corner stores and diners earn more | Electronics, record and streetwear shops earn more | All earn less, and buildings empty |
+| Trouble | Complaints about smell and crowds | Rents climb, neighbors resent it, the news notices | Break-ins, fights, police sweeps |
+| Long game | Easy to keep for years | A hot corner lifts its neighbors, but trends fade | Rents drop, so property gets cheap |
 
-See "Schedules" in the README. Every table of hours is in `src/sim/schedule.ts`. Constraints that still apply to the jobs below: store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.
+- Sparkle is sold in clubs, not on corners.
+- Two products on one corner earn more but their effects clash (Brick drives off the vape crowd). A corner heals slowly with a softer product or money put into its shops. A corner treated well warns the player about police; a ruined one doesn't. It should be visible: more people out, new posters or boarded windows.
+- Brick corners: a seller and a lookout on each. Risks: rival gangs push onto good corners, police sweeps (lookouts, rotating corners), sellers who skim or talk (loyalty, a paid lawyer).
+- Street crew growth: **corner crew** (a few people, one corner; the player tips them, lends gear, sends small jobs), **known crew** (two or three corners, a hangout, name and colors), **small gang** (a boss, a few blocks, a shop or two, a seat at sit-downs). Guns make them feared, product makes them rich, advice makes them last. The player gets a cut, a steady buyer and muscle on call, with no payroll and less heat. Influence, not control.
+- Hustle crew growth is in reach, not territory: **hustle crew**, **known outfit** (workspace, name, specialty), **syndicate** (a front business, clients across the city). Computers make hackers, printers and ID gear make forgers, phones and clicks make hype sellers.
+- Turning. Causes: too big a cut, broken promises, no help when it mattered, arming a rival, a better offer. Signs: late payments, a boss who stops answering, numbers that don't add up, a rival who knows too much. Outcomes: they stop paying, join another gang, attack, or give the player to the law. Answers: lower the cut, sit down, back a new boss, cut off supply, go to war. Crews treated well may show up when the player is losing.
 
-### 2. Needs for everybody (done in 0.38.0)
+Start from `x.rivals.crews` (hustle crews are the ones with `hustle` set), `src/sim/rough.ts` and `src/sim/hangouts.ts`. Today a corner crew holds one corner and never grows, and the README says so.
 
-See "Needs for everybody" in the README. There is no hunger meter, because the player has none. The constraints under job 1 were kept.
+### 2. Cars
 
-### 3. A sit-down is a trade (done in 0.39.0)
+**Decided**
 
-See "What is traded at one" under rival gangs in the README, and `src/sim/barter.ts`.
+- Fuller car customization, plus simplified customization and repair **mini-games** ("the kitchen sink").
+- **Motorcycles** are customized and tuned like cars.
+- A **drag racing** mini-game. It need not happen on the live city map: it can use the game's car models in its own window.
+- Gangs race with their own cars, and may ask an independent player (one not rivaling the crews) to drive for them.
+- Fancy cars draw a criminal element, as flashy clothes and jewelry do.
+- **The Exporter** is the contact for cars.
 
-### 4. Gangs are hard to get close to (done in 0.40.0)
+**(Suggested)**
 
-See "Getting to a boss" in the README, and `src/sim/chain.ts`. Bosses are off the street, so nothing should point the player at one outside a shop.
+- Customizing. Look: paint, rims, tint, body kits, neon, plates. Sound: a system heard before the car is seen. Performance: engine, tires, brakes, suspension. Working parts: hidden compartments, armor, run-flat tires, police scanner. Stripped parts can go on the player's own cars, and custom work for customers is legal money.
+- Mini-games, each short, which a skilled worker can do instead: spray paint (even sweeps, no drips), hammer out dents (rhythm), change a wheel (nuts in a star pattern), tune the engine (stop the dial at the smooth spot), find the tracker (against a timer), strip the car (right order).
+- Racing. About 15 seconds: hold the revs, launch on the light, time the shifts, one boost. Parts matter but bad shifting still loses. Side-on along a dark strip with a rev gauge. The meet moves around and happens in the city, with side bets; stakes are cash, the loser's car or respect. The player can run the book. Risks: police raid, sore losers, sabotage, fixed races. Motorcycles race in their own class.
+- Driving for a gang: they supply the car, carry the bet and pay a share. Winning builds trust, losing or wrecking leaves a debt, driving for one gang too often marks the player as theirs, and a rival may pay for a thrown race.
+- Wanted cars and the Exporter. Every few days a list (model, color, condition). Bring one in without a chase or a dent, then strip it, give it a new identity (about 2 days) or ship it out. The Exporter is calm and exact, keeps a spotless lot and cuts the price for one scratch. Stripping two cars a day nets about $400; a perfect listed car $1,500 or more. Risks: trackers, hot cars noticed the longer they are driven, police bait cars, a gang boss's car, carjackers.
 
-### 5. Corner crews are a loose, early option (done in 0.42.0)
+Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/routes.ts` (the crew's vans and today's only respray). Car kinds are saved by their place in `KINDS`, so add new ones at the end. Motorcycles merged recently and are not in a numbered version yet. Their source models are not in the repository and must stay out of it.
 
-See "What corner crews do for money" in the README, and `src/sim/rough.ts`.
+### 3. Countryside and airport
 
-### 6. A longshoremen's hall (done in 0.43.0)
+**Decided**
 
-See "Smuggling" in the README, `src/sim/hall.ts` and `src/game/hall.ts`. The smuggling contacts are indoors now: `landingOf(...).contact` is only where drivers stop.
+- The city map does not grow. Two separate **procedural spaces** connect to it.
+- **Suburbs and countryside:** the suburbs move there. Countryside to move operations to, avoid the city's heat and lay low, with its own gangs.
+- **The airport:** certain business happens there, and it is where the player escapes the country if not by ship.
 
-### 7. Exclusive shop deals (done in 0.44.0)
+**(Suggested)**
 
-See "Exclusive deals" in the README and `src/sim/tied.ts`.
+- Countryside: rich homes, farms, barns, woods, a lake, a gas station, a roadhouse. Good for large grows and stills, stash barns, burglary and hiding. The catch is long supply runs, few buyers and a sheriff who notices strangers. Gangs: a biker club and an old moonshine family.
+- Airport: couriers for stones, air freight for cars, arriving cartel people, a crooked baggage handler. No guns past security, cameras everywhere, federal agents on site. Leave on a ticket under a fake identity, or from a private hangar that costs more and asks less.
+- Only one space loaded at a time.
+- Not settled: whether the city fills the space the suburbs leave or gets a little smaller. Ask the owner.
+
+Moving the suburbs changes city generation, so it applies to **new games only**, behind its own option, as `options.variety` does. Old saves keep their city.
+
+## Where the two halves meet
+
+Please don't edit the other side's numbers or code. If you need a change there, say so in this file or tell the owner.
+
+- **Product supply and prices (Corners).** The Claude project owns what things cost, how long they take, yields, risks to machines and where supply comes from: `ITEMS` and the production numbers in `src/sim/data.ts`, and `src/sim/risks.ts`. Weed is changing now. Homemade Brick (clay, kneader, kiln) is going to be removed, and Brick will be bought from a cartel. You own how goods sell on a corner and what that does to it. Take supply and price as given, keep corner effects in their own module and numbers block, and pull `justle-next` often.
+- **Flash (cars).** Flash is one level for how showy the player is, from clothes, jewelry and cars, growing out of the style score (`styleOf` in `src/sim/needs.ts`, which already takes the car). The Claude project builds it. Give it one function that says how showy a car is with its customization, and let it read that. Don't build a second attention system for fancy cars.
+- **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
+- **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
+
+## Still true from the earlier jobs
+
+- Every table of hours is in `src/sim/schedule.ts`. Store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.
+- While `onRoad(sim, person)`, `posts.ts` and `crew.ts` leave a driver out and `src/game/drivers.ts` walks them; don't draw somebody on a round at their post.
+- Each sale is noted where it happens (`src/sim/tally.ts`). Keep that noting when you move selling around.
+- Bosses are off the street, so nothing should point the player at one outside a shop.
+- Keep edits to building interiors, gunplay and the Tab menu small, because others change them.
 
 ## Changed lately
 
@@ -117,7 +183,7 @@ Sound, the machines' included, belongs to the gang agent since 0.20.0. A new fea
 ## Test tour, changelog and versions
 
 - Every new feature gets a check in `src/tour/checks.ts`. The owner's marks and notes are stored by check `id`, so never rename or reuse an id. Checks that came with the merge have ids starting `gh-`.
-- Every change adds a line to `CHANGELOG.md` under `## Unreleased`, written for the player. Make one small version per change: when you merge, turn `Unreleased` into the next free number on `justle-next` and raise `version` in `package.json` and `desktop/package.json` (middle number for features, last for fixes). Choose the number at merge time, because others merge too.
+- Every change adds a line to `CHANGELOG.md` under `## Unreleased`, written for the player. Leave it under `Unreleased` and don't raise the version: the Claude project numbers it at the next install.
 
 ## Checks before handing over
 

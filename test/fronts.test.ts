@@ -1,4 +1,5 @@
 import { isStraight } from '../src/sim/straight';
+import { GROW } from '../src/sim/grow';
 import { describe, expect, it } from 'vitest';
 import { FRONTS, FRONT_COST } from '../src/sim/data';
 import { around, canPush, closeFront, dailyTake, dropFor, frontAt, grit, grow, payersOf, pullBack, push, refusalOf, sendCrew, settle, tillOf, waiting } from '../src/sim/fronts';
@@ -61,7 +62,7 @@ describe('protection', () => {
   it('goes into an envelope at the nearest place, less a cut', () => {
     const { s, b: front } = start(11), b = hold(s, shop(s, [], ['upright'])), p = owner(s, b); p.rel = 40; b.till = 900; expect(s.askProtection(b).ok).toBe(true); expect(p.rel).toBe(40);
     const lot = dropFor(s, b); expect(payersOf(s, lot)).toContain(b); const due = s.protection(b), before = tillOf(s, lot), cash = s.state.dirty; s.advance(24 - s.state.hour + 0.1);
-    expect(tillOf(s, lot) - before - (lot === front.lot ? s.protection(front) : 0)).toBe(Math.round(due * (1 - FRONTS.cut))); expect(s.state.dirty).toBe(cash);
+    expect(tillOf(s, lot) - before - (lot === front.lot ? s.protection(front) : 0)).toBe(Math.round(due * (1 - FRONTS.cut))); expect(s.state.dirty).toBe(cash - GROW.light); // only the light over the plant at home
   });
   it('is thin when business is bad, and stops when the corner is lost', () => {
     const { s } = start(11), b = hold(s, shop(s, [], ['upright'])); owner(s, b).rel = 40; s.askProtection(b); b.till = 10; const lot = dropFor(s, b), had = tillOf(s, lot); s.advance(24 - s.state.hour + 0.1); expect(tillOf(s, lot) - had).toBeLessThan(50); expect(b.protect).toBe(true);

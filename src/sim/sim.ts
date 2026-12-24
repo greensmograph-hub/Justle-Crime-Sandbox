@@ -1,3 +1,5 @@
+import { GROW_HOURS } from './data';
+import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
@@ -60,7 +62,9 @@ export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
   /** Anti-virus on a computer, see hacking.ts: a licence bought outright, and daily levels on top. */ av?: boolean; subs?: number;
   /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number; /** Chance each garment of this batch is misprinted, set by the ink when it started. */ flaw?: number;
-  /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number }
+  /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number;
+  /** A plant in the ground, see grow.ts: hours it went dry, the share of it lost, and whether it has mold. */ crop?: boolean; parched?: number; hurt?: number; mold?: boolean;
+  /** Units waiting that came out as dry weed. */ shake?: number; /** What a batch begun under older rules makes over or under today's. */ was?: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
@@ -87,7 +91,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'shake'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -106,7 +110,7 @@ export const cornersToWin = (corners: number, share: number) => Math.round(corne
 export function goalsFor(corners: number, o: Options): Goal[] {
   const win = cornersToWin(corners, o.win), early = Math.round((win * 10) / 32);
   return [
-    { text: 'Plant your planter', hint: 'Pick up the potting soil at your place and use it on the planter. The seeds and water are in your pockets.', done: s => (s.state.stats.started ?? 0) > 0 },
+    { text: 'Plant your planter', hint: 'A plant at your place is half grown: water it when the soil looks dry. Carry the potting soil to the planter so the next one is ready to go in.', done: s => (s.state.stats.started ?? 0) > 0 },
     { text: 'Sell weed to someone who trusts you', hint: 'Your cousin will buy once the bar opens at 5 PM, and people on the street will any time. Shops need trust first.', done: s => (s.state.stats.sales ?? 0) > 0 },
     { text: 'Spend a favor on an introduction', hint: 'Ask someone who owes you to vouch for you.', done: s => (s.state.stats.intros ?? 0) > 0 },
     { text: 'Turn a friendly shop into a front', hint: `Needs ${TRUST_TO_FRONT} trust, a favor and ${money(FRONT_COST)}.`, done: s => s.state.biz.some(b => b.status === 'front' && b.faction === 0) },
@@ -252,7 +256,7 @@ export class Sim {
     s.bag.weed = 4; s.bag.seeds = 2; s.bag.water = 4;
     const homeLot = city.lots[city.home], hf = lotFrame(homeLot), hd = shopDepth(homeLot);
     const put = (kind: FurnKind, u: number, v: number, rot = 0) => s.furn.push({ id: s.nextId++, kind, lot: homeLot.id, u, v, rot, load: {}, left: 0, done: 0 });
-    put('planter', 3.5, hd - 0.8); put('shelf', 5.2, hd - 0.5); put('bed', hf.w - 1.3, 2.4); put('tv', 3.2, 2.2, 1);
+    put('planter', 3.5, hd - 0.8); Object.assign(s.furn[0], { crop: true, wet: 1, left: GROW_HOURS / 2 }); put('shelf', 5.2, hd - 0.5); put('bed', hf.w - 1.3, 2.4); put('tv', 3.2, 2.2, 1);
     const [kx, kz] = hf.at(hf.w / 2 + 0.6, hd * 0.55);
     s.crates.push({ id: s.nextId++, item: 'soil', furn: null, n: 2, x: kx, y: 0.15, z: kz });
 
@@ -663,7 +667,7 @@ export class Sim {
       while (n > 0) { const c = Math.min(n, ITEMS[k].crate); this.give({ item: k, furn: null, n: c }, at); n -= c; }
     }
     if (cash) { this.state.dirty += cash; got.push(money(cash)); }
-    f.done = 0; f.extra = 0; this.work(f, 0);
+    f.done = 0; f.extra = 0; delete f.shake; this.work(f, 0);
     return ok(`Collected ${got.join(' and ')}.`);
   }
   takeFromStore(b: Biz, k: Item, at: { x: number; y: number; z: number }): Result {
@@ -708,7 +712,7 @@ export class Sim {
       else if (f.left <= 1e-6) {
         const had = yieldOf(f), cash = cashOf(f);
         f.left = 0; f.done++; finishBatch(f); batchDone(this, f);
-        const got = yieldOf(f); for (const k of Object.keys(got) as Item[]) got[k]! -= had[k]!;
+        const got = yieldOf(f); for (const k of Object.keys(got) as Item[]) got[k]! -= had[k] ?? 0;
         noteMade(this, f.lot, got, cashOf(f) - cash);
         const wrong = finishRisk(this, f); delete f.flaw;
         if (wrong) this.say(wrong, 'bad'); else this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good');
@@ -721,7 +725,7 @@ export class Sim {
       batchStarted(this, f);
       const b = this.bizAt(f.lot);
       f.left = r.hours / (b && BIZ[this.kind(b)].works === f.kind ? TRADE_PACE : 1);
-      if (f.kind === 'planter') f.wet = 1;
+      if (f.kind === 'planter') sow(f);
     }
   }
   orderPrice(furn: FurnKind) { return FURN[furn].cost; }
@@ -995,7 +999,7 @@ export class Sim {
       const r = FURN[f.kind].recipe; if (!r || !looksAfter(this, p, f)) continue;
       if (f.done) {
         const out = yieldOf(f), main = (Object.keys(out) as Item[])[0], more = main ? extraFrom(this, p, out[main]!) : 0; if (main) out[main]! += more; const n = Object.values(out).reduce((a, c) => a + c, 0);
-        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; if (main) noteMade(this, b.lot, { [main]: more }); s.dirty += cashOf(f); for (let i = 0; i < f.done; i++) learn(this, p, CREW.learn.batch, 'batches'); f.done = 0; f.extra = 0; }
+        if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; if (main) noteMade(this, b.lot, { [main]: more }); s.dirty += cashOf(f); for (let i = 0; i < f.done; i++) learn(this, p, CREW.learn.batch, 'batches'); f.done = 0; f.extra = 0; delete f.shake; }
       }
       // Keep water on the racks for the plants already growing.
       if (f.kind === 'planter' && b.store.water < 1) { const n = 2 - b.store.water, cost = Math.ceil(n * ITEMS.water.price * 1.15); if (s.dirty > cost + 100) { s.dirty -= cost; b.store.water += n; } }
@@ -1111,7 +1115,7 @@ export class Sim {
     }
     fought(this, guards, false, this.lotName(b.lot));
     b.store = { ...emptyBag(), ...hiddenGoods(this, b) }; b.wash = 0; loseBank(this, b.lot); loseCash(this, b.lot);
-    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; }
+    for (const f of this.furnIn(b.lot)) { f.done = 0; f.left = 0; f.load = {}; f.care = undefined; f.extra = 0; delete f.shake; delete f.was; }
     b.closedUntil = this.now() + 48;
     if (b.status === 'front' && this.rng.chance(0.4)) { b.status = 'gang'; b.faction = r.gang; this.say(`You lost ${this.lotName(b.lot)} to the ${this.factionName(r.gang)}`, 'bad'); }
     else this.say(`${this.lotName(b.lot)} was smashed up. Closed for two days.`, 'bad');

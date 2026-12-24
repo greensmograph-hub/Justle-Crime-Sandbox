@@ -55,11 +55,11 @@ describe('batches', () => {
     }
   });
   it('add up sowing and trimming on plants', () => {
-    const { s, f } = machine('planter', SOW), had = s.carrying('weed'); workByHand(f, 1); s.advance(8); f.wet = 1; s.advance(8.1); expect(f.done).toBe(1);
-    s.collect(f, at, 1); expect(s.carrying('weed') - had).toBe(26);
+    const { s, f } = machine('planter', SOW), had = s.carrying('weed'); workByHand(f, 1); for (let day = 0; day < 3; day++) { f.wet = 1; s.advance(24); } expect(f.done).toBe(1);
+    s.collect(f, at, 1); expect(s.carrying('weed') + s.carrying('shake') - had).toBe(34);
   });
   it('slow down in dry soil, unless something waters them', () => {
-    const left = (then: (s: Sim) => void) => { const { s, f } = machine('planter', SOW); then(s); f.wet = 0; s.advance(4); return { left: f.left, water: s.bizAt(s.city.home)!.store.water }; };
+    const left = (then: (s: Sim) => void) => { const { s, f } = machine('planter', SOW); then(s); f.wet = 0; f.left = 16; s.advance(4); return { left: f.left, water: s.bizAt(s.city.home)!.store.water }; };
     const pump = (s: Sim) => { s.state.furn.push({ id: 901, kind: 'pump', lot: s.city.home, u: 4, v: 2, rot: 0, load: {}, left: 0, done: 0 }); };
     const stocked = (s: Sim) => { s.bizAt(s.city.home)!.store.water = 3; };
     expect(left(() => {}).left).toBeCloseTo(16 - 4 * CRAFT.dry);
@@ -68,9 +68,9 @@ describe('batches', () => {
     const crew = left(s => { stocked(s); const p = s.state.people.find(q => q.job === 'street')!; s.assign(p, 'operator'); }); expect(crew.left).toBeCloseTo(12); expect(crew.water).toBeLessThan(3);
   });
   it('needs soil, seeds and water, and uses them up', () => {
-    const s = new Sim(21), f = s.state.furn.find(q => q.kind === 'planter')!;
+    const s = new Sim(21), f = s.state.furn.find(q => q.kind === 'planter')!; f.left = 0; delete f.crop;
     s.state.bag.seeds = 1; s.state.bag.water = 1; s.state.hand = null; expect(s.load(f).text).toContain('potting soil'); expect(f.left).toBe(0);
-    s.state.hand = { item: 'soil', furn: null, n: 2 }; expect(s.load(f).ok).toBe(true); expect(f.left).toBe(16);
+    s.state.hand = { item: 'soil', furn: null, n: 2 }; expect(s.load(f).ok).toBe(true); expect(f.left).toBe(72);
     expect([s.state.bag.seeds, s.state.bag.water, f.load.soil, s.state.hand]).toEqual([0, 0, 1, null]);
   });
   it('turns glass stones left in an old save\'s press into blank inhalers', () => {

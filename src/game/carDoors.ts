@@ -1,10 +1,11 @@
-import { META, type Part } from '../render/carData';
+import type { Part } from '../render/carData';
+import { KIND } from '../render/vehicles';
 import type { CarKind } from './carPhysics';
 
 /** One door, lid or tailgate of one car. */
 export interface Hinge { /** 0 shut to 1 wide open. */ at: number; want: number; /** Seconds until it is let go and falls shut. */ hold: number }
 export interface Doored { kind: CarKind; /** Null while everything is shut. */ hinges: Hinge[] | null }
-export const partsOf = (k: CarKind): Part[] => META.kinds[k].parts;
+export const partsOf = (k: CarKind): Part[] => KIND[k].parts;
 export const isDoor = (p: Part) => p.kind === 'door' || p.kind === 'slide';
 export const hasTrunk = (k: CarKind) => partsOf(k).some(p => !isDoor(p));
 

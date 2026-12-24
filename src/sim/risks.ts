@@ -13,6 +13,8 @@ import { stealEnvelopes, tillOf } from './fronts';
 import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
 import { evidence } from './feds';
 import type { Feature } from './features';
+import { aired, GROW, lampsAt } from './grow';
+import { pestsAt } from './pests';
 import { wiring } from './hardware';
 import { drawAt } from './power';
 import type { Biz, Furn, Sim, State } from './sim';
@@ -24,6 +26,7 @@ export interface Risks {
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
   { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper', 'cutting'] },
+  { risk: 'mold', guard: ['fan'], machines: ['planter'] },
   { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
   { risk: 'crooked seams', guard: ['stitchlamp'], machines: ['jeanssew', 'bagsew'] },
@@ -126,14 +129,20 @@ export function breakInHome(sim: Sim, b: Biz) {
 }
 
 /** Every kind of trouble a place is open to with what stands in it, and whether something there covers it. */
+/** Plants and machines giving off a smell right now. */
+const smelly = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && f.left > 0 && HAZARDS[0].machines.includes(f.kind)).length;
 export interface Threat { risk: string; covered: boolean; /** What would cover it. */ fix: string }
 export function threats(sim: Sim, b: Biz): Threat[] {
   const here = sim.state.furn.filter(f => f.lot === b.lot), out: Threat[] = [];
   for (const h of HAZARDS) {
     if (h.guard[0] === 'books' ? !(here.some(f => f.kind === 'server') || b.wash >= RISK.auditFloor) : !here.some(f => h.machines.includes(f.kind))) continue;
-    const covered = h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k));
-    out.push({ risk: h.risk, covered, fix: `no ${h.guard.map(spoken).join(' or ')}` });
+    const enough = h.guard[0] === 'filter' ? count(sim, b.lot, 'filter') * RISK.filtered >= smelly(sim, b.lot) : h.guard[0] === 'fan' ? aired(sim, b.lot) : null;
+    const covered = enough !== null ? enough : h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k));
+    out.push({ risk: h.risk, covered, fix: enough === false && here.some(f => f.kind === h.guard[0]) ? `not enough ${h.guard.map(spoken).join(' or ')}s` : `no ${h.guard.map(spoken).join(' or ')}` });
   }
+  if (here.some(f => f.kind === 'planter') && pestsAt(sim, b.lot)) out.push({ risk: 'pests eating the plants', covered: false, fix: 'spray the place' });
+  if (here.filter(f => f.kind === 'planter').length >= GROW.farm) out.push({ risk: 'thieves after the crop', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
+  if (lampsAt(sim, b.lot) > GROW.lamps) out.push({ risk: 'police noticing the power', covered: false, fix: `over ${GROW.lamps} grow lights in one place` });
   if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });
   if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
   return out;
@@ -146,10 +155,13 @@ export const risks = {
   day(sim) {
     audits(sim);
     for (const b of sim.state.biz) {
-      // A smell only gets out while something is growing or cooking.
-      if (b.faction === 0 && sim.state.furn.some(f => f.lot === b.lot && f.left > 0 && HAZARDS[0].machines.includes(f.kind)) && !has(sim, b.lot, 'filter') && dice(sim, 'smell').chance(RISK.smell)) {
-        sim.crime(sim.district(b.lot), 15);
-        sim.say(`A neighbor complained about the smell at ${sim.lotName(b.lot)}. A carbon filter stops that.`, 'bad');
+      // A smell only gets out while something is growing or cooking, and grows with how much of it there is.
+      if (b.faction === 0) {
+        const over = smelly(sim, b.lot) - count(sim, b.lot, 'filter') * RISK.filtered;
+        if (over > 0 && dice(sim, 'smell').chance(Math.min(RISK.reek, over * RISK.smell))) {
+          sim.crime(sim.district(b.lot), 15);
+          sim.say(`A neighbor complained about the smell at ${sim.lotName(b.lot)}. More carbon filters would stop that.`, 'bad');
+        }
       }
       if (isBackroom(sim, b) && loot(sim, b) > 0 && dice(sim, 'burgle').chance(burglaryChance(sim, b.lot))) breakInHome(sim, b);
     }

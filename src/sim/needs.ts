@@ -88,10 +88,10 @@ export const piece = (id: PieceId): Piece => PIECES[id];
 export const SLOTS: Slot[] = ['top', 'shoes', 'chain', 'watch'];
 
 /** What a car says about whoever steps out of it. A stolen one says a little less, and dents say something else. */
-export const CAR_STYLE: Record<string, number> = { limo: 25, coupe: 18, vintage: 15, offroad: 12, cruiser: 10, pickup: 7, sedan: 6, wagon: 4, hatch: 3, van: 1, taxi: 1 };
+export const CAR_STYLE: Record<string, number> = { limo: 25, coupe: 18, vintage: 15, offroad: 12, cruiser: 10, pickup: 7, sedan: 6, wagon: 4, hatch: 3, van: 1, taxi: 1, roadster: 8, sportbike: 16, steambike: 14 };
 export const carStyle = (kind: string, damage: number, bought: boolean) => (CAR_STYLE[kind] ?? 0) * (1 - Math.min(1, damage)) * (bought ? 1 : 0.6);
 /** Cars that can be bought with clean money at a garage. */
-export const SHOWROOM: { kind: string; cost: number }[] = [{ kind: 'cruiser', cost: 2200 }, { kind: 'offroad', cost: 2900 }, { kind: 'vintage', cost: 3400 }, { kind: 'coupe', cost: 4600 }, { kind: 'limo', cost: 8800 }];
+export const SHOWROOM: { kind: string; cost: number }[] = [{ kind: 'roadster', cost: 900 }, { kind: 'cruiser', cost: 2200 }, { kind: 'steambike', cost: 2600 }, { kind: 'offroad', cost: 2900 }, { kind: 'vintage', cost: 3400 }, { kind: 'sportbike', cost: 3800 }, { kind: 'coupe', cost: 4600 }, { kind: 'limo', cost: 8800 }];
 export const TRADE_IN = 0.5;
 
 /** How people take to somebody by their looks. `gain` and `loss` scale changes of trust, and `hello` is what a first meeting is worth. */
