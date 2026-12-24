@@ -7,6 +7,7 @@ until the next app update gives them a number.
 
 ## Unreleased
 
+- Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
 - People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
 - Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
 - Test tour: "People animation".

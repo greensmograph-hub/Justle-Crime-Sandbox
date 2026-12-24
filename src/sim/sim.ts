@@ -74,6 +74,8 @@ export interface Biz {
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
   protect: boolean; store: Bag; stock: Partial<Record<Item, number>>; till: number; wash: number; closedUntil: number;
 }
+/** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
+export const JOB = { hours: 26, missed: 6 };
 export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
@@ -773,21 +775,29 @@ export class Sim {
 
   // ---------- jobs ----------
   jobFrom(p: Person) { return this.state.jobs.find(j => j.giver === p.id && !j.done); }
-  askForWork(p: Person): Result {
-    if (p.rel < -8) return no(`${p.first} has nothing for you.`);
-    if (this.jobFrom(p)) return no('You already have a job from them.');
-    if (this.state.jobs.length >= 5) return no('Finish what you started first.');
+  /** The job somebody has for the player, or why they have none. Nothing is taken yet, and asking again gets the same one. */
+  workFrom(p: Person): Job | string {
+    if (p.rel < -8) return `${p.first} has nothing for you.`;
+    if (this.jobFrom(p)) return 'You already have a job from them.';
+    if (this.state.jobs.length >= 5) return 'Finish what you started first.';
     const others = this.state.biz.filter(b => b.faction === -1 && b.owner !== p.id && b.status !== 'shut' && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
     const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
     const near = others.sort((a, b) => {
       const q = lotPoint(this.lot(a), 0), r = lotPoint(this.lot(b), 0);
       return dist2(q.x, q.z, here.x, here.z) - dist2(r.x, r.z, here.x, here.z);
     }).slice(2, 16);
-    const kind = this.rng.weighted<Job['kind']>([['deliver', 5], ['collect', 3], ['fetch', 3]]), target = this.rng.pick(near);
-    const item = this.rng.pick(['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]), n = item === 'soil' || item === 'paper' ? 2 : 8;
-    const j: Job = { id: this.state.nextJob++, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + 26, done: false };
+    // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
+    const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
+    const kind = rng.weighted<Job['kind']>([['deliver', 5], ['collect', 3], ['fetch', 3]]), target = rng.pick(near);
+    const item = rng.pick(['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]), n = item === 'soil' || item === 'paper' ? 2 : 8;
+    const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
     j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p));
-    if (kind === 'deliver') this.state.bag.parcel++;
+    return j;
+  }
+  /** Say yes to it. */
+  askForWork(p: Person): Result {
+    const j = this.workFrom(p); if (typeof j === 'string') return no(j);
+    this.state.nextJob++; if (j.kind === 'deliver') this.state.bag.parcel++;
     this.state.jobs.push(j);
     return ok(this.jobText(j));
   }
@@ -975,7 +985,7 @@ export class Sim {
     }
     for (const j of s.jobs) if (this.now() > j.due) {
       j.done = true; if (j.kind === 'deliver') s.bag.parcel = Math.max(0, s.bag.parcel - 1);
-      this.feel(s.people[j.giver], -6, 'You let a job slide'); this.say(`Job expired: ${this.jobText(j)}`, 'bad');
+      this.feel(s.people[j.giver], -JOB.missed, 'You let a job slide'); this.say(`Job expired: ${this.jobText(j)}`, 'bad');
     }
     s.jobs = s.jobs.filter(j => !j.done);
   }
