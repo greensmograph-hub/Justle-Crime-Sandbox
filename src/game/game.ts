@@ -38,6 +38,7 @@ import { crackBox } from './rivals';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
+import { hitBag } from './talent';
 import { abandonRaid, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
@@ -209,6 +210,7 @@ export class Game {
       if (k < bd && off < 0.75 && h > -0.2 && h < 1.95) { best = a; bd = k; }
     }
     if (best) this.crowd.hurt(best, (w?.damage ?? 14) * hitPower(this.sim), true);
+    else hitBag(this, bd);
   }
   /** Sends the rounds on their way. From the hip they stray further, more so on the move; down the sights they hold tighter. */
   private fire(id: WeaponId, ey: number) {

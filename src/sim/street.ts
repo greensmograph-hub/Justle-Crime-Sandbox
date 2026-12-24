@@ -1,3 +1,4 @@
+import { eatTakeout, takeout } from './needs';
 import { clamp } from '../core/rng';
 import { planOf, unitOf } from '../world/interior';
 import { lotOf } from '../world/city';
@@ -130,6 +131,14 @@ export function sellJewelry(sim: Sim, b: Biz, item: Item): Result {
 export function consume(sim: Sim, kind: Find): Result {
   const s = sim.state, { loot } = mine(sim), i = loot.findIndex(l => l.kind === kind), heal = FINDS[kind].heal; if (i < 0 || !heal) return no('Nothing happens.');
   loot.splice(i, 1); s.health = Math.min(100, s.health + heal); return ok('That helps.');
+}
+/** Whatever food is carried, the plainest first, so that a meal to go and its boost are kept for last. */
+export function eatAny(sim: Sim): Result {
+  if (sim.carrying('snacks') >= 1) return sim.eat();
+  const sweet = (['candy', 'gum'] as Find[]).find(k => mine(sim).loot.some(l => l.kind === k)); if (sweet) return consume(sim, sweet);
+  let last = no('Nothing to eat.');
+  for (let i = 0; i < takeout(sim).length; i++) { last = eatTakeout(sim, i); if (last.ok) break; }
+  return last;
 }
 /** Stolen things of somebody's that could be handed back to them. */
 export const owedTo = (sim: Sim, p: Person) => mine(sim).loot.filter(l => l.from === p.id && ['wallet', 'purse', 'phone', 'keys'].includes(l.kind));

@@ -129,6 +129,7 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 
 Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip up new work.
 
+- **Crews at the player's pool hall.** A corner crew spends most evenings there (`guestsOn` in `src/sim/talent.ts`); `seat` in `src/game/hangouts.ts` leaves that crew out of the city's pool hall for the evening.
 - **Brands, signs and adverts.** Every sign, logo and advert comes from `brandingOf` in `src/world/branding.ts` and `displaysOf` in `src/world/ads.ts`; see "Brands, signs and adverts" in the README. A new trade needs a logo in `logos.ts`, lines and a word in `branding.ts` and names in `shopnames.ts`. Anything new on a side wall should keep clear of `displaysOf(city)`. New shop names are behind `options.branded`. Startup time in software rendering is unchanged; not yet timed on a real graphics card.
 - **City variety (0.58.0).** New games get suburbs, skyscrapers, landmarks by city type and map, gas stations, parking garages, six more trades, chains, and people and animals with things to do. See City variety in the README. Everything is behind `options.variety`, so older saves keep their city. If the newer landmarks leave no open block for City Hall, `generateCity` lays the city out again with one held back.
 - **Addresses (0.22.0).** Every building has one. Text that sends the player somewhere uses `sim.directions(place)`.
