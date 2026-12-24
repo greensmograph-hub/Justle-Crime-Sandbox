@@ -26,14 +26,14 @@ export function askEvents(sim: Sim, p: Person): Found {
 /** Shops close enough for this person to know, open for business and not in a gang. */
 const around = (sim: Sim, p: Person) => sim.state.biz.filter(b => b.owner >= 0 && b.owner !== p.id && b.faction === -1 && b.status === 'free' && !sim.isClosed(b) && sim.kind(b) !== 'bank' && (apart(sim, b.lot, p.lot) < REACH || p.links.some(l => l.good && l.id === b.owner)));
 export const buyersFor = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => (b.demand[k] ?? 0) >= 2 && !(ITEMS[k].illegal && isStraight(sim, b))).sort((a, b) => b.demand[k]! * sim.price(b, k) - a.demand[k]! * sim.price(a, k));
-export const sellersOf = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => (b.stock[k] ?? 0) >= 2).sort((a, b) => sim.shelfPrice(a, k) - sim.shelfPrice(b, k));
+export const sellersOf = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => sim.spare(b, k) >= 2).sort((a, b) => sim.shelfPrice(a, k) - sim.shelfPrice(b, k));
 /** Goods worth asking about: the player's own first for buyers, supplies for sellers. */
 export const askable = (sim: Sim, p: Person, side: 'buy' | 'sell') => ITEM_KEYS.filter(k => (side === 'buy' ? buyersFor : sellersOf)(sim, p, k).length);
 /** "Who's buying?" and "Who sells?" Whoever it is hears about the player too. */
 export function askTrade(sim: Sim, p: Person, k: Item, side: 'buy' | 'sell'): Found {
   const poor = owes(p); if (poor) return poor; const b = (side === 'buy' ? buyersFor : sellersOf)(sim, p, k)[0]; if (!b) return no(`"Nobody I know ${side === 'buy' ? 'wants' : 'has'} ${low(k)}."`);
   const q = sim.state.people[b.owner]; p.favors--; sim.feel(q, 8, `${p.first} mentioned you`, false);
-  return ok(side === 'buy' ? `"${sim.lotName(b.lot)} will take ${b.demand[k]} ${low(k)}. Tell ${q.first} I sent you."` : `"${sim.lotName(b.lot)} has ${b.stock[k]} ${low(k)}, and ${q.first} is fair."`, b.lot);
+  return ok(side === 'buy' ? `"${sim.lotName(b.lot)} will take ${b.demand[k]} ${low(k)}. Tell ${q.first} I sent you."` : `"${sim.lotName(b.lot)} has ${sim.spare(b, k)} ${low(k)}, and ${q.first} is fair."`, b.lot);
 }
 /** Friends and family who already know the player, for better or worse. */
 export const mutual = (sim: Sim, p: Person) => { const fresh = new Set(sim.introductions(p)); return p.links.filter(l => l.good).map(l => sim.state.people[l.id]).filter(q => q.met && !q.crew && q.rel < 40 && !fresh.has(q)); };

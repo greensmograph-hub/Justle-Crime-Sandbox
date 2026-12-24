@@ -10,6 +10,7 @@ import type { Furn, Person, Role } from '../sim/sim';
 import { CURB, SIDEWALK, entryU, lotFrame, lotOf, outwardYaw } from '../world/city';
 import { placeLevel } from '../world/interior';
 import { onRoad } from '../sim/routes';
+import { withYou } from '../sim/flash';
 import { cornerOf } from '../sim/corners';
 import { sellingNow } from './corners';
 import type { Actor } from './actors';
@@ -211,7 +212,7 @@ export const postsPlay: Play = {
     const r = rosterOf(g), { sim } = g;
     for (const [id, t] of r.away) if (t <= dt) r.away.delete(id); else r.away.set(id, t - dt);
     for (const p of sim.state.people) {
-      if (!p.crew || !due(g, p) || away(sim, p) || onRoad(sim, p) || !floorUp(g, p.post)) continue;
+      if (!p.crew || !due(g, p) || away(sim, p) || onRoad(sim, p) || withYou(sim, p) || !floorUp(g, p.post)) continue;
       if (!r.hands.has(p.id) && !r.away.has(p.id)) arrive(g, r, p, !r.loaded.has(nestOf(g, p.post)));
     }
     // Floors that are up now, whether or not anybody works on them, so a new arrival there is seen to walk in.

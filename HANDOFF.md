@@ -103,7 +103,7 @@ Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/ro
 
 ### 3. Countryside and airport
 
-**Built so far:** the county and the tunnel to it (README, "The county"). Still to do: gangs out there, a sheriff who notices strangers, stash barns and large grows, then the airport.
+**Built so far:** the county and the tunnel to it (README, "The county"), then its two gangs, the sheriff who notices strangers, lying low, quieter barns and the county airfield (README, "The county"). Left for later: the escape ending starts from `airport.spots.clerk` (a ticket under a fake name) or `spots.pilot` (the private hangar), and `spots.arrivals` is free for people who fly in. The stone and arms contacts are not built.
 
 - The Claude project's arms contact can stand in the county: any barn (`Lot.barn`) or the wood with the campfire has room.
 - The county counts as a district in elections and laws like any other.
@@ -128,6 +128,7 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 
 - **Product supply and prices (Corners).** The Claude project owns what things cost, how long they take, yields, risks to machines and where supply comes from: `ITEMS` and the production numbers in `src/sim/data.ts`, and `src/sim/risks.ts`. Weed is changing now. Homemade Brick (clay, kneader, kiln) is going to be removed, and Brick will be bought from a cartel. You own how goods sell on a corner and what that does to it. Take supply and price as given, keep corner effects in their own module and numbers block, and pull `justle-next` often.
 - **Flash (cars).** Flash is one level for how showy the player is, from clothes, jewelry and cars, growing out of the style score (`styleOf` in `src/sim/needs.ts`, which already takes the car). The Claude project builds it. Give it one function that says how showy a car is with its customization, and let it read that. Don't build a second attention system for fancy cars.
+- **Flash is in** (README "Flash"). It reads `carShow` and adds no second car system. Police stops, muggers and carjackers go by `standsOut` in `src/sim/flash.ts`.
 - **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
 - **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
 

@@ -42,7 +42,7 @@ const hereIn = (g: Game, places: number[]) => { const p = g.player, r = g.roomAt
 /** The nearest open shop that has some of this. */
 function seller(g: Game, k: Item): Biz | undefined {
   const { sim } = g, far = (b: Biz) => { const q = lotPoint(g.city.lots[lotOf(b.lot)], 0); return Math.hypot(q.x - g.player.x, q.z - g.player.z); };
-  return sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.isClosed(b) && BIZ[sim.kind(b)].sells.includes(k) && (b.stock[k] ?? 0) > 0).sort((a, b) => far(a) - far(b))[0];
+  return sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.isClosed(b) && BIZ[sim.kind(b)].sells.includes(k) && sim.spare(b, k) > 0).sort((a, b) => far(a) - far(b))[0];
 }
 /** The job planned or under way in a place. */
 export function jobRows(g: Game, place: number): Row[] {

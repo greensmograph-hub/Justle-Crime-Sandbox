@@ -1,21 +1,21 @@
 /** Somebody who fancies what the player is wearing. When one turns up, and what they walk off with. */
 import { ITEMS, type Item } from './data';
-import { me, piece, style } from './needs';
+import { nerve, standsOut } from './flash';
+import { me, piece } from './needs';
 import { SCHEDULE, within } from './schedule';
 import type { Sim } from './sim';
 
 export const MUGGER = {
-  /** Style where somebody starts to look worth robbing. */ style: 35,
-  /** Chance each time the street is looked at, at that style, and what each point over it adds. */ base: 0.006, per: 0.0004,
+  /** Chance each time the street is looked at, once the player stands out (see flash.ts), and what each point over it adds. */ base: 0.006, per: 0.0004,
   /** How much each corner the player holds puts people off. */ corner: 0.35,
   /** Game hours before anybody tries it again. */ rest: 36,
   /** Share of pocket cash taken. */ cut: 0.5, /** Seconds to hand it over before it turns ugly. */ patience: 5,
 };
 /** Chance that somebody makes a move right now. The street checks that the player is alone and on foot. */
 export function muggerOdds(sim: Sim, corner: number): number {
-  const look = style(sim), last = me(sim).jumped;
-  if (look < MUGGER.style || sim.control(corner) === 0 || (last !== undefined && sim.now() < last + MUGGER.rest)) return 0;
-  return (within(sim.state.hour, SCHEDULE.night) ? 1.5 : 0.75) * (MUGGER.base + (look - MUGGER.style) * MUGGER.per) / (1 + sim.corners(0) * MUGGER.corner);
+  const over = standsOut(sim, sim.city.corners[corner].district), last = me(sim).jumped;
+  if (over <= 0 || sim.control(corner) === 0 || (last !== undefined && sim.now() < last + MUGGER.rest)) return 0;
+  return (within(sim.state.hour, SCHEDULE.night) ? 1.5 : 0.75) * (MUGGER.base + over * MUGGER.per) * nerve(sim) / (1 + sim.corners(0) * MUGGER.corner);
 }
 export interface Loot { cash: number; items: Item[] }
 /** They take the chain and the watch off the player, and half the cash. Returns what to tell the player, and fills in `loot`. */

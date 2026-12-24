@@ -10,7 +10,7 @@ import type { Sim, State } from './sim';
 /** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
 /** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
 /** `low`: body shops that keep the low ceiling, and the floor over it. */
-export interface Layout { low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
+export interface Layout { /** Body shops given a warehouse, see bodyshops.ts. */ moved?: [number, number][]; low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
 export const layout = { fresh: (): Layout => ({ low: [], keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */

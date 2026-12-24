@@ -237,6 +237,13 @@ Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/n
 - **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
 - A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
 
+## Flash
+
+- `src/sim/flash.ts`: one number, 0 to 100, for how showy the player is, from clothes, jewelry and `carShow`. A haircut and clean clothes raise style but not Flash. Numbers are in `FLASH` and `LEVELS`: what each level opens, what passes in each kind of district, and police stops.
+- Trouble goes by `standsOut(sim, district)`: muggers (`src/sim/mugger.ts`), the police stop, and place and company for carjackers (`jackOdds`). Anything new that goes after showy people should read these, not keep its own score.
+- A guard walking with the player (`src/game/flash.ts`) is off their post. `withYou` says so, and `nerve` is what their grade leaves of a robber's odds.
+- Not done yet: trouble from the street over selling fakes, and a club door that turns plain people away.
+
 ## Online hardware, meals, muggers and straight shopkeepers
 
 - `src/sim/hardware.ts`: each computer has 12 slots of its own for rigs, phone walls and render nodes (`HARDWARE` and `SLOTS_PER_COMPUTER` in `data.ts`). Nodes also need a server rack and hard drives, shared by the room. `builtIn` counts the machines a save had before this, which need nothing.
@@ -569,6 +576,10 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 
   The best of these is about $540 a day. Eight corners net $900 to $1,000 a day.
 
+### Shop supplies
+
+Shops with `uses` in `BIZ` (`src/sim/data.ts`) work with some of what they sell. Each night they use some and may get a delivery (`SUPPLY`, `economy` in `src/sim/sim.ts`). They sell only what is over a fifth of a full shelf (`sim.spare`), and a shelf of their own supplies holds three crates. Under half they buy it from the player at list price. A shop that ran out loses up to a quarter of a day's income. Other shops, and the player's own, work as before.
+
 ### Bicycles
 
 `oldbike`, `citybike` and `racebike` are car kinds with `pedal` set in their `CarSpec`: driven, parked and crashed by the car code, with no engine, fuel, lights, alarm, radio or trunk, and never the player's car. Anything that picks a car from the street should skip kinds with `pedal`.
@@ -594,6 +605,10 @@ New games have a county outside town (`options.country`; older saves leave it ou
 - **Meshes** of the county are built on the first visit (`visitCounty` in `src/render/cityMesh.ts`). At load its builders run dry (`MeshBuilder.dry`), so its walls and window panes are there from the start.
 - **Crew vans** go through too: `way` in `src/sim/routes.ts` marks the hop from one mouth to the other, and the van spends 20 minutes in between.
 - **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
+- **Gangs** (`src/sim/county.ts`, `src/game/county.ts`). A motorcycle club waits outside the roadhouse and a liquor family by the house on the furthest farm. Neither holds corners. A week's dues ($150 and $120) keeps them off the player's places out here, and lets the player sell to them, up to 40 units a day each: the club takes anything illegal at 75% of the street price, the family moonshine and fake top shelf at 90%. Unpaid, the family raids a place with a still and the club one with plants or goods, less often with a camera, a fob lock or guards. Hurting one of them ends the deal for a week.
+- **The sheriff and strangers.** The player is a stranger until the sheriff trusts them (12), is paid off, or they hold a place out here. A stranger's crimes raise the county's heat by 60% more, and one who comes through with a stolen car or five illegal items is sometimes wanted on arrival.
+- **Lying low.** While the player is out of town, the city's heat falls three times as fast. The roadhouse has a room upstairs for $40. Places out here draw 60% of the attention from agents and gambling raids, and a barn hides three times the lamps before the power bill shows.
+- **The airfield** (`src/world/airport.ts`, `src/sim/airport.ts`, `src/game/airport.ts`). New games (`options.airport`) have one where the furthest farm field would be, built with the rest of the county on the first visit. Security keeps guns at the gate and hands them back on the way out, and finds illegal goods six times in ten unless the baggage handler has had $80 that day. Getting airside any other way, or breaking the law anywhere on the field, is filmed: two stars and the federal file. The handler also flies goods out at 115% of the street price, 20 a day. The freight agent sends one car abroad a day for twice a chop shop's pay, less $120 for papers, and refuses a hot one. The ticket window (`spots.clerk`) and the private hangar (`spots.pilot`) are where leaving the country will start, and `spots.arrivals` is left empty for whoever flies in.
 - **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
 
 - **Money.** The players in `test/balance.test.ts` stay in town. Over 16 cities each they earn about what they did before: day 30 medians with and without the county are trader $15,490 and $15,097, racketeer $35,531 and $32,056, weed $12,158 and $10,551, jars $13,015 and $15,990, counterfeit $19,188 and $21,813. `new Sim(seed, { country: false })` builds a city without the county.

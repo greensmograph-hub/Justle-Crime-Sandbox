@@ -84,39 +84,47 @@ export const MATERIALS: Item[] = ['lumber', 'bricks', 'pipes', 'sheet'];
 /** Everything with a street price that moves with local supply and demand. */
 export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.includes(k));
 
-export interface BizSpec { label: string; sells: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
+export interface BizSpec { label: string; sells: Item[]; /** Of what it sells, the supplies it works with itself. It sells only what it can spare, see `economy` in sim.ts. */ uses?: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
   corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler', 'bugspray'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8, chip: 10 }, value: 2600, income: 90, launder: 500 },
   garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'fert', 'sugar', 'clay', 'neon', 'lumber', 'bricks', 'paint', 'tile', 'bugspray'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
-  print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
+  print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink'], uses: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   gallery: { label: 'Art gallery', sells: [], buys: { whisky: 12, topshelf: 12, cigars: 9 }, value: 9000, income: 90, launder: 500 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 7, whisky: 10 }, value: 4800, income: 160, launder: 900 },
-  diner: { label: 'Diner', sells: ['snacks', 'sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
+  diner: { label: 'Diner', sells: ['snacks', 'sugar'], uses: ['sugar'], buys: { edibles: 12, topshelf: 6, weed: 5, whisky: 6 }, value: 3800, income: 140, launder: 700 },
   laundry: { label: 'Laundromat', sells: [], buys: { weed: 6, sheets: 5, bootlegs: 6, knockoffs: 10, denim: 6, brick: 6, chip: 15 }, value: 5200, income: 80, launder: 2400 },
   pawn: { label: 'Pawn shop', sells: [], buys: { hot: 6, burners: 8, bags: 4, sheets: 4, gold: 5, chains: 5, watches: 5, guns: 3 }, value: 4200, income: 120, launder: 800 },
-  garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8, chip: 15 }, value: 4600, income: 130, launder: 700 },
+  garage: { label: 'Garage', sells: ['clay', 'pipes', 'sheet'], uses: ['pipes', 'sheet'], buys: { hot: 3, parts: 10, hooch: 6, carparts: 12, brick: 6, slab: 8, chip: 15 }, value: 4600, income: 130, launder: 700 },
   barber: { label: 'Barber', sells: [], buys: { weed: 9, jars: 10, bootlegs: 12, ids: 5, knockoffs: 14, denim: 6, bags: 3, cigars: 8, chip: 10 }, value: 2400, income: 80, launder: 500 },
   phones: { label: 'Electronics', sells: ['shells', 'discs', 'sims'], buys: { burners: 10, parts: 12, vapes: 8 }, value: 4000, income: 130, launder: 800 },
   video: { label: 'Video store', sells: ['discs', 'snacks'], buys: { bootlegs: 24, edibles: 6, ids: 6, shimmer: 12 }, value: 2800, income: 90, launder: 600 },
-  streetwear: { label: 'Streetwear shop', sells: ['tees', 'dtgink', 'paper', 'rawdenim', 'thread', 'leather', 'fittings'], buys: { knockoffs: 26, denim: 14, bags: 6, chains: 5, bootlegs: 6, weed: 6, sparkle: 10 }, value: 3600, income: 130, launder: 800, works: 'press' },
-  jewelry: { label: 'Jewelry store', sells: ['stones'], buys: { gold: 8, chains: 12, bags: 3, hot: 4, sheets: 3, watches: 7 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
+  streetwear: { label: 'Streetwear shop', sells: ['tees', 'dtgink', 'paper', 'rawdenim', 'thread', 'leather', 'fittings'], uses: ['tees', 'dtgink', 'rawdenim', 'thread', 'leather', 'fittings'], buys: { knockoffs: 26, denim: 14, bags: 6, chains: 5, bootlegs: 6, weed: 6, sparkle: 10 }, value: 3600, income: 130, launder: 800, works: 'press' },
+  jewelry: { label: 'Jewelry store', sells: ['stones'], uses: ['stones'], buys: { gold: 8, chains: 12, bags: 3, hot: 4, sheets: 3, watches: 7 }, value: 6800, income: 200, launder: 1800, works: 'setter' },
   chop: { label: 'Chop shop', sells: ['sheet', 'pipes'], buys: { carparts: 16, hot: 4, parts: 6, hooch: 4, guns: 2 }, value: 5000, income: 140, launder: 900, works: 'lift' },
   miner: { label: 'Crypto mine', sells: ['shells'], buys: { parts: 10, hot: 3, vapes: 6 }, value: 4400, income: 120, launder: 1000, works: 'rig' },
-  clicks: { label: 'Click farm', sells: ['sims', 'cards'], buys: { burners: 12, ids: 6, vapes: 5 }, value: 3800, income: 120, launder: 700, works: 'phonewall' },
+  clicks: { label: 'Click farm', sells: ['sims', 'cards'], uses: ['sims'], buys: { burners: 12, ids: 6, vapes: 5 }, value: 3800, income: 120, launder: 700, works: 'phonewall' },
   render: { label: 'Render farm', sells: ['discs'], buys: { edibles: 8, vapes: 8, bootlegs: 8 }, value: 5200, income: 150, launder: 900, works: 'node' },
   gas: { label: 'Gas station', sells: ['snacks', 'water', 'pipes'], buys: { vapes: 8, cigars: 8, weed: 5, carparts: 5 }, value: 5200, income: 160, launder: 1100 },
   liquor: { label: 'Liquor store', sells: ['snacks', 'sugar'], buys: { topshelf: 14, whisky: 9, hooch: 7, cigars: 6 }, value: 3600, income: 130, launder: 900 },
   gym: { label: 'Gym', sells: ['water'], buys: { jars: 7, knockoffs: 8, denim: 4, vapes: 6 }, value: 4400, income: 130, launder: 1400 },
-  tattoo: { label: 'Tattoo parlor', sells: ['ink'], buys: { weed: 9, jars: 8, chains: 4, sparkle: 5 }, value: 2600, income: 90, launder: 600 },
+  tattoo: { label: 'Tattoo parlor', sells: ['ink'], uses: ['ink'], buys: { weed: 9, jars: 8, chains: 4, sparkle: 5 }, value: 2600, income: 90, launder: 600 },
   records: { label: 'Record store', sells: ['discs'], buys: { bootlegs: 18, edibles: 6, shimmer: 6 }, value: 2700, income: 90, launder: 600 },
   arcade: { label: 'Arcade', sells: ['snacks', 'neon'], buys: { edibles: 8, burners: 6, shimmer: 8, bootlegs: 8 }, value: 4200, income: 140, launder: 1600 },
-  cycles: { label: 'Bicycle store', sells: ['bikeparts', 'pipes', 'paint'], buys: { bicycles: 6, hot: 3, weed: 7, edibles: 5 }, value: 3400, income: 100, launder: 600, works: 'bikestand' },
+  cycles: { label: 'Bicycle store', sells: ['bikeparts', 'pipes', 'paint'], uses: ['bikeparts', 'pipes', 'paint'], buys: { bicycles: 6, hot: 3, weed: 7, edibles: 5 }, value: 3400, income: 100, launder: 600, works: 'bikestand' },
   bank: { label: 'Bank', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
   checks: { label: 'Check casher', sells: [], buys: { sheets: 5, ids: 7 }, value: 5600, income: 140, launder: 1500 },
   home: { label: 'Safehouse', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
 };
 // Whoever takes weed takes it dry too, though not as much of it.
 for (const spec of Object.values(BIZ)) if (spec.buys.weed) spec.buys.shake = Math.ceil(spec.buys.weed / 2);
+
+/**
+ * Shops that make things work through their supplies overnight and get deliveries, out of sight. A shelf of their own supplies
+ * holds `crates`. `keep` is the part of a
+ * full shelf they hold back, and `wants` the level under which they buy more. A delivery misses some nights (`missed`),
+ * or brings between these parts of what the shelf is short. A shop that ran out loses up to `short` of a day's income.
+ */
+export const SUPPLY = { crates: 3, keep: 0.2, wants: 0.5, missed: 0.25, brings: [0.2, 1] as [number, number], short: 0.25 };
 
 export type Tier = 'high' | 'standard' | 'discount';
 export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> = {

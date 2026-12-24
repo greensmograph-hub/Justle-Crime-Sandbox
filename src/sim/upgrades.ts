@@ -1,4 +1,5 @@
 import { money } from '../core/money';
+import { COUNTY, inCounty } from './county';
 import { Rng } from '../core/rng';
 import { mainRoom } from '../world/interior';
 import { working } from './schedule';
@@ -36,7 +37,7 @@ export const workPace = (sim: Sim, lot: number) => (hasUpgrade(sim, lot, 'wiring
 /** How much a machine turns out, 1 being ordinary. */
 export const betterBy = (sim: Sim, f: Furn) => 1 + (f.better ? BUILD.better : 0) + (hasUpgrade(sim, f.lot, 'line') ? BUILD.more : 0);
 /** How much notice police and agents take of a place. */
-export const quiet = (sim: Sim, lot: number) => (hasUpgrade(sim, lot, 'walls') ? BUILD.quiet : 1);
+export const quiet = (sim: Sim, lot: number) => (hasUpgrade(sim, lot, 'walls') ? BUILD.quiet : 1) * (inCounty(sim, lot) ? COUNTY.hidden : 1);
 /** How fast the books there clear cash. */
 export const bookPace = (sim: Sim, lot: number) => (hasUpgrade(sim, lot, 'office') ? BUILD.office : 1);
 /** Added to the chance that a raid fails while the player is away. */

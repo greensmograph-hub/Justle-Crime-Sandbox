@@ -169,7 +169,10 @@ export function stepOut(g: Game) {
   // The last step up from the road.
   for (let i = 0; i < 8 && !groundHeight(g.city, q.x, q.z); i++) { q.x += Math.cos(c.yaw) * 0.2; q.z -= Math.sin(c.yaw) * 0.2; }
   g.riding = null; g.traffic.inside = null; g.carYaw = null; taxis(g.sim).trip = null; if (c.mode === 'route') Object.assign(c, { mode: 'parked', path: undefined, speed: 0, vx: 0, vz: 0 });
-  g.walls.resolve(q, 0.35, 0); Object.assign(p, { x: q.x, z: q.z, y: g.ground(q.x, q.z), vy: 0, lag: 0, pitch: 0, yaw: c.yaw - Math.PI / 2 }); g.interiors.update(p); openDoor(c, 3); g.sfx('door');
+  g.walls.resolve(q, 0.35, 0);
+  // Something at the curb can push them back off it. They step up past it.
+  for (let i = 0; i < 4 && !groundHeight(g.city, q.x, q.z); i++) { q.x += Math.cos(c.yaw) * 0.4; q.z -= Math.sin(c.yaw) * 0.4; g.walls.resolve(q, 0.35, 0); }
+  Object.assign(p, { x: q.x, z: q.z, y: g.ground(q.x, q.z), vy: 0, lag: 0, pitch: 0, yaw: c.yaw - Math.PI / 2 }); g.interiors.update(p); openDoor(c, 3); g.sfx('door');
   const d = g.sim.state.x.dolly.list.find(o => o.id === id); if (d) Object.assign(d, { x: p.x - Math.sin(p.yaw) * 1.1, z: p.z - Math.cos(p.yaw) * 1.1, y: p.y, yaw: p.yaw }); if (c.cab) c.cab.dolly = undefined;
   sendOff(g, c, 2.6);
 }
