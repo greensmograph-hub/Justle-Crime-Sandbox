@@ -5,7 +5,7 @@ import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from
 import { lookFor, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
-import { length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
+import { UPPER_W, length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
 
 const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0, hurt: 0, seed: 0, sit: 0, seat: 0, busy: 0, yield: 0, tend: 0, carry: 0, time: 0 });
@@ -148,6 +148,37 @@ describe('people', () => {
     const hand = (n: string) => { const i = bone(n), p = inner.slots[0].points, m = inner.pose.image.data as Float32Array; return m[i * 12 + 4] * p[i * 3] + m[i * 12 + 5] * p[i * 3 + 1] + m[i * 12 + 6] * p[i * 3 + 2] + m[i * 12 + 7]; };
     for (let f = 0; f < 90; f++) { b.z -= 1.25 / 60; view.update([b], cam, 1 / 60); if (f < 45) continue; const [box] = view.carried; for (const n of ['handL', 'handR']) { expect(box.y - hand(n), n).toBeGreaterThan(-0.02); expect(box.y - hand(n), n).toBeLessThan(0.06); } }
     expect(view.carried[0].item).toBe('carton');
+  });
+  it('layers upper-body clips across the spine without disturbing legs, and keeps overlays working', () => {
+    const v = new Float32Array(VERTS * 4), { points, tall } = dress(lookFor({ seed: 7, kind: 'civ' }), v);
+    const mBase = new Float32Array(BONES * 12), mSplit = new Float32Array(BONES * 12);
+    const lowerBones = ['thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
+    const posOf = (m: Float32Array, name: string) => { const b = bone(name); return [0, 1, 2].map(r => m[b * 12 + r * 4] * points[b * 3] + m[b * 12 + r * 4 + 1] * points[b * 3 + 1] + m[b * 12 + r * 4 + 2] * points[b * 3 + 2] + m[b * 12 + r * 4 + 3]); };
+    const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+    // Check smooth mask weights across spine
+    expect(UPPER_W[bone('hips')]).toBe(0);
+    expect(UPPER_W[bone('spine')]).toBeGreaterThan(0);
+    expect(UPPER_W[bone('spine')]).toBeLessThan(UPPER_W[bone('chest')]);
+    expect(UPPER_W[bone('chest')]).toBeLessThan(UPPER_W[bone('armR')]);
+    expect(UPPER_W[bone('armR')]).toBe(1);
+
+    // Works standing, walking, and seated: lower legs stay identical, arms move to the upper clip
+    for (const [baseClip, extra] of [['idle', {}], ['walk', {}], ['idle', { sit: 1, seat: 0.45, busy: 0 }]] as [Clip, Partial<Pose>][]) {
+      const base: Pose = { ...pose(baseClip, 0.35), ...extra };
+      const split: Pose = { ...base, upper: { a: { clip: 'argue', t: 0.5 }, b: { clip: 'argue', t: 0.5 }, mix: 1, weight: 1 } };
+      solve(base, points, tall, 0, 0, 0, 0, mBase, 0);
+      solve(split, points, tall, 0, 0, 0, 0, mSplit, 0);
+      for (const n of lowerBones) expect(dist(posOf(mBase, n), posOf(mSplit, n)), `${baseClip} ${n}`).toBeLessThan(1e-4);
+      expect(Math.max(dist(posOf(mBase, 'handL'), posOf(mSplit, 'handL')), dist(posOf(mBase, 'handR'), posOf(mSplit, 'handR'))), `${baseClip} hands`).toBeGreaterThan(0.05);
+    }
+
+    // Overlays (phone, aim, carry, tend, sit, astride) remain finite and functional on top
+    for (const ov of [{ phone: 1 }, { aim: 1 }, { carry: 1 }, { tend: 1, time: 0.5 }, { sit: 1, seat: 0.45 }, { sit: 1, seat: 0.55, astride: 1 }] as Partial<Pose>[]) {
+      const p: Pose = { ...pose('walk', 0.3), ...ov, upper: { a: { clip: 'talk', t: 0.4 }, b: { clip: 'talk', t: 0.4 }, mix: 1, weight: 0.5 } };
+      solve(p, points, tall, 0, 0, 0, 0, mSplit, 0);
+      expect(mSplit.every(Number.isFinite)).toBe(true);
+    }
   });
   it('animate a full crowd quickly', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 0); cam.updateMatrixWorld();

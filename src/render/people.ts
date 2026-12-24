@@ -11,7 +11,7 @@ import type { Item } from '../sim/data';
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
   kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Riding a motorcycle, leaning this far with it. */ astride?: number; /** Pitched forward about the hips this far: thrown off one. */ tumble?: number; /** Seconds left of being spoken to. */ greet?: number; /** Seconds left of nodding at a deal. */ nod?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms, or a plain cardboard box. */ carries?: Load;
-  /** What a feature has them do with their body: how they stand, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; aim?: boolean; raise?: number; phone?: boolean };
+  /** What a feature has them do with their body: how they stand, optional layered upper-body clip, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; upper?: Clip; upperWeight?: number; aim?: boolean; raise?: number; phone?: boolean };
 }
 export type Load = Item | 'carton';
 /** A crate in somebody's arms, where their hands are this frame. */
@@ -61,7 +61,7 @@ export class PeopleView {
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look); s.footLock.fill(0);
     Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, yaw: b.yaw, yawRate: 0, speed: 0, legs: 1, fresh: true, load: undefined, swing: 0, act: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h });
-    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0, footLock: s.footLock };
+    s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, upper: { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 1, weight: 0 }, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0, footLock: s.footLock };
     return s;
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
@@ -114,6 +114,19 @@ export class PeopleView {
     s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
     if (rides) p.phone = 0;
     if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = rides || b.role === 'worker' ? 1 : (b.pose?.clip ?? s.stand) === 'talk' ? 0.35 : 0;
+    // Layered upper-body clip: plays smoothly across the spine while standing, walking, or seated, unless hands are busy with an overlay.
+    const u = p.upper!;
+    const upperBlocked = !alive || rides || b.mode === 'fight' || b.mode === 'held' || b.mode === 'flee' || s.act > 0 || p.aim > 0.05 || p.carry > 0.05 || p.tend > 0.05 || p.yield > 0.05 || p.phone > 0.05;
+    const wantUpper = upperBlocked ? undefined : b.pose?.upper;
+    if (wantUpper) {
+      if (wantUpper !== u.b.clip) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; u.b.clip = wantUpper; u.b.t = s.idle * 0.9 + s.seed * 7; u.b.once = false; u.mix = u.weight < 0.05 ? 1 : 0; }
+      u.mix = Math.min(1, u.mix + dt / 0.24); u.a.t += dt; u.b.t += dt;
+      if (u.mix >= 1) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; }
+      u.weight = damp(u.weight, b.pose?.upperWeight ?? 1, k * 0.7);
+    } else {
+      u.a.t += dt; u.b.t += dt;
+      u.weight = damp(u.weight, 0, k * 0.8);
+    }
     if (b.hp !== undefined && b.hp < s.hp && alive) p.hurt = 1; if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2);
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
   }

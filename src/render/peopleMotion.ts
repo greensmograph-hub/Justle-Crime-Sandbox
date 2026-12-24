@@ -15,26 +15,36 @@ const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [p
 
 /** Something a person is doing with their whole body, and how far into it they are. */
 export interface Doing { clip: Clip; t: number; once?: boolean }
+/** Upper-body layer blended per bone across the spine over the base/lower pose. */
+export interface UpperPose { a: Doing; b: Doing; mix: number; weight: number }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
+  /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number;
   /** Optional persistent stance-foot lock state (12 floats: 6 per foot [w, lockX, lockZ, state, marker, prevH]). */ footLock?: Float32Array;
 }
-const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4), T = new Float32Array(4), Q2 = new Float32Array(4);
+/** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
+export const UPPER_W = new Float32Array(BONES);
+UPPER_W[bone('spine')] = 0.35;
+UPPER_W[bone('chest')] = 0.75;
+for (const n of ['neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'fingL', 'tipL', 'clavR', 'armR', 'foreR', 'handR', 'fingR', 'tipR']) {
+  UPPER_W[bone(n)] = 1;
+}
+const L = new Float32Array(BONES * 4), U = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4), T = new Float32Array(4), Q2 = new Float32Array(4);
 
-/** Adds one clip at one moment into the local pose, with a weight. */
-function sample(c: Track, t: number, once: boolean, w: number, first: boolean) {
+/** Adds one clip at one moment into `dst` local pose buffer, with a weight. */
+function sample(c: Track, t: number, once: boolean, w: number, first: boolean, dst: Float32Array, writeHip: boolean) {
   let f = t * c.fps, i: number, j: number;
   if (once) { f = Math.min(f, c.n - 1.001); i = Math.floor(f); j = i + 1; } else { f = ((f % c.n) + c.n) % c.n; i = Math.floor(f) % c.n; j = (i + 1) % c.n; }
   const k = f - Math.floor(f), m = DRIVEN.length * 4, q = c.q, ia = i * m, ja = j * m;
   for (let d = 0; d < DRIVEN.length; d++) {
     const b = DRIVEN[d] * 4, p = ia + d * 4, r = ja + d * 4, s = q[p] * q[r] + q[p + 1] * q[r + 1] + q[p + 2] * q[r + 2] + q[p + 3] * q[r + 3] < 0 ? -k : k, u = 1 - k;
     let x = q[p] * u + q[r] * s, y = q[p + 1] * u + q[r + 1] * s, z = q[p + 2] * u + q[r + 2] * s, o = q[p + 3] * u + q[r + 3] * s;
-    let l = w / 32767; if (!first && x * L[b] + y * L[b + 1] + z * L[b + 2] + o * L[b + 3] < 0) l = -l;
-    if (first) { L[b] = x * l; L[b + 1] = y * l; L[b + 2] = z * l; L[b + 3] = o * l; } else { L[b] += x * l; L[b + 1] += y * l; L[b + 2] += z * l; L[b + 3] += o * l; }
+    let l = w / 32767; if (!first && x * dst[b] + y * dst[b + 1] + z * dst[b + 2] + o * dst[b + 3] < 0) l = -l;
+    if (first) { dst[b] = x * l; dst[b + 1] = y * l; dst[b + 2] = z * l; dst[b + 3] = o * l; } else { dst[b] += x * l; dst[b + 1] += y * l; dst[b + 2] += z * l; dst[b + 3] += o * l; }
   }
-  for (let d = 0; d < 3; d++) { const v = ((c.h[i * 3 + d] * (1 - k) + c.h[j * 3 + d] * k) / 15000) * w; if (first) hip[d] = v; else hip[d] += v; }
+  if (writeHip) for (let d = 0; d < 3; d++) { const v = ((c.h[i * 3 + d] * (1 - k) + c.h[j * 3 + d] * k) / 15000) * w; if (first) hip[d] = v; else hip[d] += v; }
 }
 function mul(out: Float32Array, o: number, a: Float32Array, i: number, b: Float32Array, j: number) {
   const ax = a[i], ay = a[i + 1], az = a[i + 2], aw = a[i + 3], bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3];
@@ -302,7 +312,17 @@ function applyFootLock(fl: Float32Array, J: Float32Array, tall: number, x: numbe
  */
 export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: number, z: number, yaw: number, out: Float32Array, at: number, simple = false) {
   const two = p.mix > 0.001;
-  sample(CLIPS[p.a.clip], p.a.t, !!p.a.once, two ? 1 - p.mix : 1, true); if (two) sample(CLIPS[p.b.clip], p.b.t, !!p.b.once, p.mix, false);
+  sample(CLIPS[p.a.clip], p.a.t, !!p.a.once, two ? 1 - p.mix : 1, true, L, true); if (two) sample(CLIPS[p.b.clip], p.b.t, !!p.b.once, p.mix, false, L, true);
+  if (p.upper && p.upper.weight > 0.001) {
+    const up = p.upper, uTwo = up.mix > 0.001, uW = up.weight;
+    sample(CLIPS[up.a.clip], up.a.t, !!up.a.once, uTwo ? 1 - up.mix : 1, true, U, false); if (uTwo) sample(CLIPS[up.b.clip], up.b.t, !!up.b.once, up.mix, false, U, false);
+    for (let d = 0; d < DRIVEN.length; d++) {
+      const b = DRIVEN[d], w = uW * UPPER_W[b]; if (w <= 0.001) continue;
+      const i = b * 4, dot = L[i] * U[i] + L[i + 1] * U[i + 1] + L[i + 2] * U[i + 2] + L[i + 3] * U[i + 3], s = dot < 0 ? -w : w, inv = 1 - w;
+      L[i] = L[i] * inv + U[i] * s; L[i + 1] = L[i + 1] * inv + U[i + 1] * s; L[i + 2] = L[i + 2] * inv + U[i + 2] * s; L[i + 3] = L[i + 3] * inv + U[i + 3] * s;
+      norm(L, i);
+    }
+  }
   if (p.phone > 0.01) { // only the arm and head hold the call; the legs carry on
     const f = Math.floor(p.a.t * 6) % PHONE.n, m = DRIVEN.length * 4;
     for (const b of ARM_R) { const s = f * m + SLOT[b] * 4, w = p.phone * (b === NECK || b === HEADB ? 0.6 : 1), i = b * 4, q = PHONE.q; const g = (q[s] * L[i] + q[s + 1] * L[i + 1] + q[s + 2] * L[i + 2] + q[s + 3] * L[i + 3] < 0 ? -w : w) / 32767; for (let k = 0; k < 4; k++) L[i + k] = L[i + k] * (1 - w) + q[s + k] * g; }
@@ -342,8 +362,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   }
   const legs = J[HIPS * 3 + 1] / 0.884, seatY = p.seat / tall + 0.105;
   if (p.sit > 0.01) {
-    const w = p.sit, knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = p.busy > 0 && p.busy < 1 ? w * p.busy : w, loose = Math.min(0.2, Math.max(0, J[LEGR + 1] - 0.07) * 2.6), reach = p.busy === 1 ? 0.02 : -0.42 + loose; // hands lie on top of the cloth
-    const rides = !!p.astride;
+    const w = p.sit, rides = !!p.astride, upperFree = rides || p.busy === 1 ? 1 : 1 - (p.upper?.weight ?? 0), knee = J[SHINL * 3 + 1], drop = Math.max(-0.45, Math.min(0.12, (knee - seatY) / 0.42)), hands = (p.busy > 0 && p.busy < 1 ? w * p.busy : w) * upperFree, loose = Math.min(0.2, Math.max(0, J[LEGR + 1] - 0.07) * 2.6), reach = p.busy === 1 ? 0.02 : -0.42 + loose; // hands lie on top of the cloth
     if (rides) for (let b = 0; b < BONES; b++) { let q = b; while (q > CHEST) q = PARENT[q]; if (q !== CHEST) continue; mul(D, 0, turn(1, 0, 0, b === NECK || b === HEADB ? -0.12 : -0.32), 0, G, b * 4); G.set(D.subarray(0, 4), b * 4); }
     for (const [thigh, shin, foot, toe, arm, fore, hand, fing, s] of [[THIGHL, SHINL, FOOTL, TOEL, ARML, FOREL, HANDL, FINGL, -1], [THIGHR, SHINR, FOOTR, TOER, ARMR, FORER, HANDR, FINGR, 1]] as const) {
       point_(thigh, J, shin, s * (rides ? 0.34 : 0.12 + 0.1 * p.seed), drop, -1, w); point_(shin, J, foot, s * 0.05, -1, rides ? 0.12 : s * (p.seed - 0.5) * 0.35 + (drop < -0.2 ? 0.3 : -0.05), w);
