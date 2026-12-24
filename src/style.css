@@ -249,19 +249,23 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 clamp(20px, 6vw, 90px) clamp(24px, 7vh, 70px); background: linear-gradient(to top, rgb(8 8 8 / .92), rgb(8 8 8 / .35) 60%, rgb(8 8 8 / .1)); backdrop-filter: grayscale(.35); }
 #menu h1 { margin: 0; font: clamp(120px, 24vw, 320px)/.62 var(--font); text-transform: uppercase; }
 #menu h1 span { display: block; margin-top: .06em; font-size: .5em; line-height: .62; color: var(--goal); }
-/* The painted name from ui/title.ts. Its width follows the window, both ways, so it never pushes the buttons off. */
-#menu h1.art { width: min(58vw, 82vh, 780px); font-size: 0; line-height: 0; }
-#menu h1.art .brick { display: block; width: 100%; margin-left: -2.5%; }
-#menu h1.art .goldbox { position: relative; container-type: inline-size; margin-top: -3%; margin-left: -2.5%; padding-bottom: 12%; }
-.goldbox canvas { display: block; width: 100%; }
-.goldbox .shine { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: var(--ratio); overflow: hidden; mask-size: 100% 100%; }
-.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 100%; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .95) 50%, transparent 62%); animation: shine 2.6s linear infinite; }
-.goldbox .chain { position: absolute; left: 0; transform-origin: 50% 0; animation: swing 3.4s ease-in-out infinite alternate; }
-.goldbox b { position: absolute; width: 5cqw; aspect-ratio: 1; margin: -2.5cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark 2.6s ease-in-out infinite; }
-@keyframes shine { from { transform: translateX(-70%); } 70%, to { transform: translateX(70%); } }
-@keyframes swing { from { transform: skewX(-2.4deg) scaleY(.97); } to { transform: skewX(2.4deg) scaleY(1.03); } }
+/* The picture of the name, from ui/title.ts. It takes the room above the tagline, sized and placed as in the mockup:
+   59.5% of the window wide and a little right of center, or as much of that as the height allows. */
+#menu h1.art { flex: 1; min-height: 0; align-self: stretch; margin: 0 calc(-1 * clamp(20px, 6vw, 90px)); container-type: size; font-size: 0; line-height: 0; --beat: calc(60s / 92); }
+.logo { position: relative; width: min(59.5vw, (100cqh - 7.9vh + 24px) * 995 / 656); aspect-ratio: 995 / 656; margin: 7.9vh auto 0; left: 1.45vw; container-type: inline-size; }
+.logo img, .logo .shine { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo .shine { overflow: hidden; mask-size: 100% 100%; }
+.shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 100%; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .85) 50%, transparent 60%); animation: shine calc(var(--beat) * 4) linear infinite; }
+/* The chain swings from its two end rings: the line between them stays put. */
+.logo .chain { transform-origin: 19.3% 82.5%; animation: swing calc(var(--beat) * 4) ease-in-out infinite; }
+.logo b { position: absolute; width: 3.4cqw; aspect-ratio: 1; margin: -1.7cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark calc(var(--beat) * 4) ease-in-out infinite; }
+/* A hop and a swell on every beat of the menu music. */
+.art.beat .logo { animation: bounce var(--beat) infinite; }
+@keyframes bounce { from { transform: none; } 10% { transform: translateY(-.9%) scale(1.028); animation-timing-function: ease-out; } 55% { transform: translateY(.15%) scale(.998); } to { transform: none; } }
+@keyframes shine { from { transform: translateX(-75%); } 70%, to { transform: translateX(75%); } }
+@keyframes swing { 0%, 50%, 100% { transform: rotate(-4.5deg) skewX(0) scaleY(1) rotate(4.5deg); } 25% { transform: rotate(-4.5deg) skewX(1.6deg) scaleY(1.035) rotate(4.5deg); } 75% { transform: rotate(-4.5deg) skewX(-1.6deg) scaleY(1.035) rotate(4.5deg); } }
 @keyframes spark { 0%, 55%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
-@media (prefers-reduced-motion: reduce) { .shine i, .goldbox .chain, .goldbox b { animation: none; } .goldbox b { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shine i, .logo .chain, .logo b, .art.beat .logo { animation: none; } .logo b { opacity: 0; } }
 #menu p { margin: 30px 0 0; }
 #menu #small { margin-top: 16px; color: var(--ink-2); }
 #menuBody { max-width: 100%; }

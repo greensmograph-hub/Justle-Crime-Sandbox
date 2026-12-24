@@ -162,19 +162,27 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     const pts = clip(corners(r), -cut!.a, -cut!.b, -(cut!.c - WALL + 0.02)); if (pts.length < 3) return; if (!up) pts.reverse();
     m.pen(p); const n = pts.map(([u, v]) => { const [x, y, z] = P(u, h, v); return m.vert(x, y, z, u / scale, v / scale, shade); }); for (let i = 2; i < n.length; i++) m.tri(n[0], n[i - 1], n[i]);
   }
-  /** Two flights that turn back on themselves: up on the left, down on the right. */
+  /** Two flights that turn back on themselves: up on the left, down on the right. Down to a cellar dug deep, that twice over. */
   function stairs(r: Room) {
-    const H = levelY(level.n + 1) - y, rise = H / STEPS, mid = r.v0 + 0.45 + 7 * TREAD, post = r.u0 + 1.15, tread: Paint = { tex: 'panel', color: 0xb8b0a4, glow: 0.7 }, edge: Paint = { tex: 'white', color: 0x8a8478, glow: 0.7 };
-    for (let i = 0; i < 7; i++) {
-      const a = k.s1 + i * TREAD, h = y + (i + 1) * rise; box(r.u0, h - 0.24, a, post, h, a + TREAD, edge, tread);
-      const b = mid - (i + 1) * TREAD, g = y + (9 + i) * rise; box(post + 0.1, g - 0.24, b, r.u1, g, b + TREAD, edge, tread);
+    const all = levelY(level.n + 1) - y, turns = all > 4 ? 2 : 1, H = all / turns, half = STEPS / 2, rise = H / STEPS, thick = Math.max(0.24, rise + 0.02), mid = r.v0 + 0.45 + 7 * TREAD, post = r.u0 + 1.15, tread: Paint = { tex: 'panel', color: 0xb8b0a4, glow: 0.7 }, edge: Paint = { tex: 'white', color: 0x8a8478, glow: 0.7 };
+    for (let t = 0; t < turns; t++) {
+      const y0 = y + t * H;
+      // Where one pair of flights ends and the next begins, the landing is at the corridor end.
+      if (t) box(r.u0, y0 - 0.24, r.v0, r.u1, y0, k.s1, edge, tread);
+      for (let i = 0; i < half - 1; i++) {
+        const a = k.s1 + i * TREAD, h = y0 + (i + 1) * rise; box(r.u0, h - thick, a, post, h, a + TREAD, edge, tread);
+        const b = mid - (i + 1) * TREAD, g = y0 + (half + 1 + i) * rise; box(post + 0.1, g - thick, b, r.u1, g, b + TREAD, edge, tread);
+      }
+      box(r.u0, y0 + half * rise - 0.24, mid, r.u1, y0 + half * rise, r.v1, edge, tread);
+      // The wall between the flights starts at the underside of the stairs beside it. Any lower and it hangs in the face of somebody turning on the landing a floor below.
+      // At the turn half way up a deep shaft it starts a step later, to leave room to get round.
+      for (let i = t ? 1 : 0; i < half - 1; i++) box(post, y0 + (i + 1) * rise - 0.24, k.s1 + i * TREAD, post + 0.1, y0 + H - 0.3, k.s1 + (i + 1) * TREAD, { tex: 'plaster', glow: 0.7, scale: 3 });
     }
-    box(r.u0, y + 8 * rise - 0.24, mid, r.u1, y + 8 * rise, r.v1, edge, tread);
-    // The wall between the flights starts at the underside of the stairs beside it. Any lower and it hangs in the face of somebody turning on the landing a floor below.
-    for (let i = 0; i < 7; i++) box(post, y + (i + 1) * rise - 0.24, k.s1 + i * TREAD, post + 0.1, y + H - 0.3, k.s1 + (i + 1) * TREAD, { tex: 'plaster', glow: 0.7, scale: 3 });
+    // A shaft that deep is closed all the way up, above where the cellar's own walls stop.
+    if (turns > 1) for (const [a0, b0, a1, b1] of [[r.u0, r.v0 - 0.12, r.u1, r.v0], [r.u0 - HALF, r.v0, r.u0, r.v1], [r.u1, r.v0, r.u1 + HALF, r.v1], [r.u0, r.v1, r.u1, r.v1 + HALF]]) solid(a0, y + level.ceil, b0, a1, y + all, b1);
     m.quad(P(post - 0.3, y + level.ceil + 0.2, r.v1 - 0.02), [f.rx * 0.7, 0, f.rz * 0.7], [0, 0.12, 0], 1, 1, { tex: 'white', color: 0xe8f0ff, glow: 1 });
     // The walls of the shaft carry on through the thickness of the floor above.
-    const wall: Paint = { tex: 'plaster', glow: 0.6 }, g = H - level.ceil; if (g > 0.01) {
+    const wall: Paint = { tex: 'plaster', glow: 0.6 }, g = all - level.ceil; if (g > 0.01) {
       m.quad(P(r.u0, flatTop, r.v0), [f.nx * (r.v1 - r.v0), 0, f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u1, flatTop, r.v1), [-f.nx * (r.v1 - r.v0), 0, -f.nz * (r.v1 - r.v0)], [0, g, 0], 1, 0.1, wall, 0.8); m.quad(P(r.u0, flatTop, r.v1), [f.rx * (r.u1 - r.u0), 0, f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
       m.quad(P(r.u1, flatTop, r.v0 - HALF), [-f.rx * (r.u1 - r.u0), 0, -f.rz * (r.u1 - r.u0)], [0, g, 0], 1, 0.1, wall, 0.9);
     }

@@ -61,7 +61,7 @@ import { saveSlot, TOUR_SAVE } from './tour/store';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
-import { dressTitle } from './ui/title';
+import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
@@ -219,7 +219,7 @@ function begin(sim: Sim | null) {
   }
   enter();
 }
-function enter() { playing = true; audio.menu(null); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
+function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
   touring = true;
@@ -285,10 +285,11 @@ let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
 const prefs = loadPrefs();
 psx.lines = prefs.lines; audio.muted = !prefs.sound;
-await dressTitle($('menu').querySelector('h1')!);
+const title = $('menu').querySelector('h1')!; dressTitle(title);
+let stopTime = () => {};
 // The desktop app may play at once. A browser holds sound back until the first click or key.
 const beat = new BeatWorker();
-beat.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => { if (!playing) audio.menu(e.data); beat.terminate(); };
+beat.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => { if (!playing) { audio.menu(e.data); stopTime = keepTime(title, () => audio.menuTime()); } beat.terminate(); };
 audio.unlock();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (!playing) audio.unlock(); });
 /** Moves the loading bar on, and gives the page a chance to show it before the next piece of work holds everything up. */

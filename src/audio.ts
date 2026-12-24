@@ -54,6 +54,8 @@ export interface AudioOut {
   ambience(state: AudioState): void;
   /** The beat behind the title screen, from `renderMenuBeat`, or null to stop it. It plays once `unlock` has been called. */
   menu(beat: Float32Array<ArrayBuffer> | null): void;
+  /** Seconds since the title beat began, or null while it isn't sounding. The title screen moves in time with it. */
+  menuTime(): number | null;
   muted: boolean;
   /** For performance checks: megabytes held in buffers, and how many loops and rooms are sounding. */
   readonly load: { mb: number; loops: number; rings: number };
@@ -850,12 +852,12 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
     });
   };
   // ---- The title screen ----
-  let beat: Float32Array<ArrayBuffer> | null = null, title: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  let beat: Float32Array<ArrayBuffer> | null = null, title: { src: AudioBufferSourceNode; gain: GainNode; at: number } | null = null;
   const startTitle = () => {
     if (!beat || title) return;
     const b = ctx!.createBuffer(1, beat.length, SR), src = ctx!.createBufferSource(), g = gain(0, master!);
     b.copyToChannel(beat, 0); src.buffer = b; src.loop = true; src.connect(g); src.start();
-    g.gain.setTargetAtTime(0.6, ctx!.currentTime, 0.15); title = { src, gain: g };
+    g.gain.setTargetAtTime(0.6, ctx!.currentTime, 0.15); title = { src, gain: g, at: ctx!.currentTime };
   };
   /** Effects are made when first played if need be, so they give way to whatever loops the place asks for. They wait for the title screen to be left, so as not to slow the loading there. */
   let effects = false;
@@ -893,6 +895,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       if (title) { const { src, gain: g } = title; g.gain.setTargetAtTime(0, ctx.currentTime, 0.2); src.onended = () => { src.disconnect(); g.disconnect(); }; src.stop(ctx.currentTime + 1.2); title = null; }
       makeEffects();
     },
+    menuTime() { return title && ctx!.state === 'running' ? ctx!.currentTime - title.at : null; },
     play(name, volume = 1, surface = 'concrete', heard) {
       if (!ctx || ctx.state !== 'running' || voices >= MAX_VOICES || volume <= 0) return;
       const now = ctx.currentTime, r = name === 'step' ? null : FX[name], level = (r ? r.level : STEPS[surface].level) * volume, key = heard ? name + '@' : name;
