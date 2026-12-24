@@ -4,6 +4,8 @@ import { apartments, damageOf, type Area, type FaultKind, type Wrong } from '../
 import { lotOf, onLot } from '../world/city';
 import { levelAt, unitOf } from '../world/interior';
 import { ITEMS, ITEM_KEYS, type Item } from './data';
+import { DIRT, cleanFloor, cleanRate, dirtAt, setDirt, sharedPlaces } from './dirt';
+import { pestsAt, sendPestControl } from './pests';
 import { memberOf } from './crew';
 import { flatName, flats, landOf, needsRepair, superOf } from './landlord';
 import { REPAIR, advance, jobAt, needsFor, planRepair, stepHours, supply } from './reno';
@@ -43,6 +45,7 @@ export const FIX = {
   /** How well hired labor works. */ hired: 0.65, /** What materials cost when there are none on the racks, against their list price. */ markup: 1.5,
   /** A tool belt, and what it adds to a worker's speed and care. */ tools: 150, quick: 0.3, care: 0.15,
   /** A leak that reaches a top floor flat, each morning. */ drip: 0.04,
+  /** Part of the rent still paid with the halls or basement filthy, and with rats or roaches in them. */ filthy: 0.9, crawling: 0.9,
 };
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -82,6 +85,9 @@ export function rentShare(sim: Sim, place: number): number {
   if (down(sim, 'boiler')) n *= FIX.rent.boiler;
   if (down(sim, 'fuses')) n *= FIX.rent.fuses;
   if (down(sim, 'leak') && topFloor(sim, place)) n *= FIX.rent.leak;
+  const shared = sharedPlaces(sim);
+  if (shared.some(p => dirtAt(sim, p) >= DIRT.filthy)) n *= FIX.filthy;
+  if (shared.some(p => pestsAt(sim, p))) n *= FIX.crawling;
   for (const f of broken(sim)) {
     if (f.area === place) n *= FIX.rent.flat;
     else if (typeof f.area !== 'number' && f.kind !== 'boiler' && f.kind !== 'fuses' && f.kind !== 'leak') n *= FIX.rent.common;
@@ -221,6 +227,7 @@ export const hireCost = (sim: Sim) => queue(sim).reduce((n, w) => n + (w.key.sta
 
 /** Work goes on as time passes, whether or not the player is there to see it. */
 export function labor(sim: Sim, hours: number) {
+  clean(sim, hours);
   const L = landOf(sim); if (!L || L.building < 0) return;
   if (L.hired && (hands(sim).length || !queue(sim).length)) L.hired = false;
   if (!L.hired && !hands(sim).length) return;
@@ -244,10 +251,42 @@ export function labor(sim: Sim, hours: number) {
     if (f.done >= 1 - 1e-9) { sim.bump(p ? 'mendedByCrew' : 'mendedByHire'); fix(sim, f, p ? qualityOf(sim, p) : FIX.hired); delete L.on![+who]; }
   }
 }
+/** The dirtiest shared part that this worker can still do something for, or undefined. */
+const grubby = (sim: Sim, p: Person) => sharedPlaces(sim).filter(q => dirtAt(sim, q) > Math.max(cleanFloor(sim, p), DIRT.dustFrom)).sort((a, b) => dirtAt(sim, b) - dirtAt(sim, a))[0];
+function scrub(sim: Sim, p: Person, hours: number) {
+  const place = grubby(sim, p); if (place === undefined) return;
+  setDirt(sim, place, Math.max(cleanFloor(sim, p), dirtAt(sim, place) - cleanRate(sim, p) * hours));
+}
+/** Whoever has no repair to do cleans the halls and the basement, and sees to anything crawling there. */
+function clean(sim: Sim, hours: number) {
+  if (!sharedPlaces(sim).length) return;
+  const on = assignments(sim);
+  for (const p of hands(sim)) {
+    if (on[p.id] || !working(sim, p)) continue;
+    const pest = sharedPlaces(sim).find(q => pestsAt(sim, q));
+    if (pest !== undefined && sendPestControl(sim, p, pest).ok) continue;
+    scrub(sim, p, hours);
+  }
+}
+/** The superintendent does a round first thing, repairs or not. */
+export function round(sim: Sim) {
+  const boss = superOf(sim); if (boss && sharedPlaces(sim).length) scrub(sim, boss, DIRT.round);
+}
+/** A dirty building gets complaints from whoever lives there. */
+function complain(sim: Sim, r: Rng) {
+  const shared = sharedPlaces(sim), vermin = shared.some(q => pestsAt(sim, q));
+  if (!vermin && !shared.some(q => dirtAt(sim, q) >= DIRT.filthy)) return;
+  const tenants = flats(sim).filter(p => landOf(sim).flats[p].tenant);
+  if (!tenants.length || !r.chance(0.5)) return;
+  const place = r.pick(tenants), p = sim.state.people[landOf(sim).flats[place].tenant!.who];
+  sim.bump('complaints'); sim.feel(p, -1, 'The state of the halls');
+  sim.say(`${p.first} in ${flatName(sim, place)} complains about ${vermin ? 'the rats and roaches' : 'the filth in the halls'}`, 'bad');
+}
 /** Each morning: water gets about, and old repairs may give out. */
 export function wear(sim: Sim) {
   const L = landOf(sim); if (L.building < 0 || !L.faults) return;
   const r = new Rng(hashSeed(`${sim.city.seed}:wear:${sim.state.day}`));
+  round(sim); complain(sim, new Rng(hashSeed(`${sim.city.seed}:complain:${sim.state.day}`)));
   for (const f of L.faults) {
     if (!f.fixed || sim.state.day - f.fixed.day < FIX.holds + FIX.lasts * f.fixed.quality || !r.chance(FIX.again)) continue;
     delete f.fixed; f.done = 0; sim.say(`${areaName(sim, f.area)}: the old repair gave out. ${faultName(f)}`, 'bad');

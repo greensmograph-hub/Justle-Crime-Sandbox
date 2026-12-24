@@ -58,6 +58,10 @@ export const DIRT = {
   worker: 0.08,
   visitor: 0.06,
   visitorCap: 0.8,
+  /** The shared parts of an apartment building: what each let flat adds to the halls and the basement per hour, and floodwater. */
+  tenant: 0.04, trash: 0.015, sodden: 0.15,
+  /** How filthy a run-down building comes, and what the morning round of the superintendent is worth, in hours. */
+  rundown: { [-101]: 85, [-102]: 92 } as Record<number, number>, round: 2,
   /** Waste per hour: uncollected finished batches, moldy/damaged plants, and loose crates on the floor. */
   uncollected: 0.08,
   mold: 0.25,
@@ -86,8 +90,24 @@ export const DIRT = {
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const dirtOf = (sim: Sim): Dirt => sim.state.x.dirt;
 
+/**
+ * The shared parts of the player's apartment building keep dirt of their own: the halls, and the basement. Only a building
+ * bought with damage in it has them.
+ */
+export const HALLS = -101, CELLAR = -102;
+const building = (sim: Sim) => { const L = sim.state.x?.landlord; return L && L.building >= 0 && L.wrecked ? L : null; };
+export const sharedPlaces = (sim: Sim): number[] => (building(sim) ? [HALLS, CELLAR] : []);
+/** The dirt place a room on this floor belongs to: its own, or one of the shared ones. */
+export function placeAt(sim: Sim, lot: number, floor: number, roomPlace: number): number {
+  if (roomPlace >= 0 || building(sim)?.building !== lot || floor >= sim.city.lots[lot].floors) return roomPlace;
+  return floor < 0 ? CELLAR : HALLS;
+}
+/** Everything that gathers dirt. */
+const tracked = (sim: Sim): number[] => [...dirtPlaces(sim).map(b => b.lot), ...sharedPlaces(sim)];
+
 /** Whether this place is owned or rented by the player and tracks its own dirt level. */
 export const isDirtPlace = (sim: Sim, place: number): boolean => {
+  if (place < 0) return sharedPlaces(sim).includes(place);
   const b = sim.bizAt(place);
   return !!b && b.faction === 0 && b.status === 'owned';
 };
@@ -181,6 +201,13 @@ export interface DirtRates { idle: number; machines: number; traffic: number; wa
 
 /** Hourly dirt buildup breakdown for a place, based on running machines, foot traffic and waste. */
 export function dirtRates(sim: Sim, place: number): DirtRates {
+  if (place < 0) {
+    const L = building(sim); if (!L || !isDirtPlace(sim, place)) return { idle: 0, machines: 0, traffic: 0, waste: 0, total: 0 };
+    // Tenants track it through the halls and leave their trash in the basement. Standing water makes it worse.
+    const let_ = Object.values(L.flats).filter(f => f.tenant).length, idle = DIRT.idle;
+    const traffic = let_ * (place === HALLS ? DIRT.tenant : DIRT.trash), waste = place === CELLAR && L.faults?.some(f => f.kind === 'flood' && !f.fixed) ? DIRT.sodden : 0;
+    return { idle, machines: 0, traffic, waste, total: idle + traffic + waste };
+  }
   const b = sim.bizAt(place);
   if (!b || b.faction !== 0 || b.status !== 'owned') return { idle: 0, machines: 0, traffic: 0, waste: 0, total: 0 };
   const s = sim.state, closed = sim.offline(b);
@@ -356,8 +383,9 @@ export interface DirtSpot {
  * total decals (including wall grime and webs drawn in src/render/dirt.ts) stay under MAX_DECALS_PER_ROOM.
  */
 export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room, roomIndex: number, includeScrubbed = false): DirtSpot[] {
-  if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') return [];
-  const dirt = dirtAt(sim, room.place);
+  const place = placeAt(sim, lotId, level.n, room.place);
+  if (!isDirtPlace(sim, place) || room.kind === 'stairs' || room.kind === 'hut') return [];
+  const dirt = dirtAt(sim, place);
   if (dirt < 8) return [];
   const W = room.u1 - room.u0, D = room.v1 - room.v0;
   if (W < 1 || D < 1) return [];
@@ -367,7 +395,9 @@ export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room,
   const scale = 0.58 + 0.42 * intensity;
   // Reserve room for wall grime and corner webs inside MAX_DECALS_PER_ROOM.
   const floorCap = Math.min(11, Math.max(1, Math.round(1 + intensity * 10)));
-  const r = new Rng(hashSeed(`${sim.city.seed}:dirt:${room.place}:${roomIndex}`));
+  const r = new Rng(hashSeed(`${sim.city.seed}:dirt:${place}:${place < 0 ? `${level.n}:` : ''}${roomIndex}`));
+  // The halls run over several floors, so their spots are told apart by floor too.
+  const floorKey = place < 0 ? `${level.n}.` : '';
   const midU = (room.u0 + room.u1) / 2, midV = (room.v0 + room.v1) / 2;
   const clampU = (u: number, hw: number) => clamp(u, room.u0 + hw + 0.08, room.u1 - hw - 0.08);
   const clampV = (v: number, hd: number) => clamp(v, room.v0 + hd + 0.08, room.v1 - hd - 0.08);
@@ -380,7 +410,7 @@ export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room,
     const cu = clampU(u, w / 2), cv = clampV(v, d / 2);
     if (!within(l, cu, cv, WALL)) return;
     const [x, z] = f.at(cu, cv);
-    out.push({ id, kind, roomIndex, u: cu, v: cv, w, d, x, y, z, strength: clamp(intensity + boost, 0.2, 1) });
+    out.push({ id: floorKey + id, kind, roomIndex, u: cu, v: cv, w, d, x, y, z, strength: clamp(intensity + boost, 0.2, 1) });
   };
 
   // 1. Stains near doors (foot traffic tracked in).
@@ -408,7 +438,7 @@ export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room,
   // 2. Stains near busy machines.
   if (dirt >= 12) {
     const machines = sim.state.furn
-      .filter(q => q.lot === room.place && (FURN[q.kind].recipe || FURN[q.kind].runs) && q.u >= room.u0 && q.u <= room.u1 && q.v >= room.v0 && q.v <= room.v1)
+      .filter(q => q.lot === place && (FURN[q.kind].recipe || FURN[q.kind].runs) && q.u >= room.u0 && q.u <= room.u1 && q.v >= room.v0 && q.v <= room.v1)
       .sort((a, b) => Number(b.left > 0 || b.done > 0 || !!b.mold) - Number(a.left > 0 || a.done > 0 || !!a.mold) || a.id - b.id);
     for (const q of machines.slice(0, 5)) {
       const du = midU - q.u, dv = midV - q.v, len = Math.hypot(du, dv) || 1;
@@ -429,7 +459,7 @@ export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room,
   }
 
   if (includeScrubbed) return out;
-  const cleared = new Set(scrubbedSpots(sim, room.place));
+  const cleared = new Set(scrubbedSpots(sim, place));
   if (!cleared.size) return out;
   const left = out.filter(s => !cleared.has(s.id));
   // If every generated spot was already scrubbed while dirt is still high, show them again so the player is never stuck.
@@ -439,6 +469,11 @@ export function roomDirtSpots(sim: Sim, lotId: number, level: Level, room: Room,
 /** All currently active dirty floor spots in an owned/rented place, across all its rooms. */
 export function dirtSpots(sim: Sim, place: number): DirtSpot[] {
   if (!isDirtPlace(sim, place) || dirtAt(sim, place) < 8) return [];
+  if (place < 0) {
+    const id = building(sim)!.building, all: DirtSpot[] = [];
+    for (const level of planOf(sim.city, id).levels) level.rooms.forEach((room, i) => { if (room.place < 0 && placeAt(sim, id, level.n, room.place) === place) all.push(...roomDirtSpots(sim, id, level, room, i)); });
+    return all;
+  }
   const lotId = lotOf(place), plan = planOf(sim.city, lotId), lv = placeLevel(sim.city, place);
   const level = plan.levels.find(k => k.n === lv);
   if (!level) return [];
@@ -457,20 +492,20 @@ export const dirt = {
   hour(sim) {
     const D = dirtOf(sim);
     // 1. Dirt accumulates in every owned or rented place.
-    for (const b of dirtPlaces(sim)) {
-      const rate = dirtRates(sim, b.lot).total;
-      const was = D.level[b.lot] ?? 0, next = rate > 0 ? clamp(was + rate, 0, 100) : was;
+    for (const place of tracked(sim)) {
+      const rate = dirtRates(sim, place).total;
+      const was = D.level[place] ?? 0, next = rate > 0 ? clamp(was + rate, 0, 100) : was;
       if (rate > 0) {
-        D.level[b.lot] = next;
+        D.level[place] = next;
         if (next >= 25) D.seen = true;
         // As fresh dirt accumulates, old scrubbed spots gradually dirty over again.
-        const list = D.scrubbed[b.lot];
+        const list = D.scrubbed[place];
         if (list?.length && Math.floor(next / 12) > Math.floor(was / 12)) {
           list.shift();
-          if (!list.length) delete D.scrubbed[b.lot];
+          if (!list.length) delete D.scrubbed[place];
         }
       }
-      latchPests(sim, b.lot, next);
+      latchPests(sim, place, next);
     }
     // 2. Crew posted at a place and told to keep it clean scrub it on their shift, getting better with experience.
     for (const key of Object.keys(D.cleaners)) {
@@ -492,7 +527,7 @@ export const dirt = {
   },
   day(sim) {
     const D = dirtOf(sim);
-    for (const b of dirtPlaces(sim)) latchPests(sim, b.lot);
+    for (const place of tracked(sim)) latchPests(sim, place);
     for (const k of Object.keys(D.level)) if (!isDirtPlace(sim, Number(k))) { delete D.level[Number(k)]; delete D.scrubbed[Number(k)]; }
     if (D.infested) for (const k of Object.keys(D.infested)) if (!isDirtPlace(sim, Number(k))) delete D.infested[Number(k)];
     for (const id of Object.keys(D.cleaners)) {

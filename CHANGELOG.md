@@ -10,6 +10,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
 - A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
 - Buildings you already own keep as they were.
+- A run-down building you buy now comes with filthy halls and a filthy basement, and the rats and roaches that go with them. Mop and spray them yourself, or your people on the building will when they have no repair to do, and a superintendent does a round each morning. Left dirty, tenants complain and pay less.
 
 ## 0.72.0
 

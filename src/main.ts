@@ -73,7 +73,8 @@ import { PeopleView, type Body } from './render/people';
 import { CreatureView } from './render/creatures';
 import { DustView } from './render/dust';
 import { DirtView } from './render/dirt';
-import { dirtDust } from './sim/dirt';
+import { dirtDust, placeAt } from './sim/dirt';
+import { levelAt } from './world/interior';
 import { neglected } from './world/rundown';
 import { nameGangs } from './render/wardrobe';
 import { CabView } from './render/cabin';
@@ -237,7 +238,7 @@ class Session {
     this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     const here = lit?.inside && !d.on && menu === null ? this.interiors.room(lit.lot.id, p.x, p.y, p.z) : null;
-    const dustLevel = !here ? 0 : Math.max(neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned' || tidy(g.sim, q)) ? 1 : 0, dirtDust(g.sim, here.room.place));
+    const dustLevel = !here ? 0 : Math.max(neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned' || tidy(g.sim, q)) ? 1 : 0, dirtDust(g.sim, placeAt(g.sim, lit!.lot.id, levelAt(g.player.y), here.room.place)));
     psx.dust = this.dust.update(eye, dustLevel, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     this.chatter.update(g, camera, canvas.getBoundingClientRect(), options.chatter && menu === null && !d.on && !scoped && !g.fallen && !!$('panel').hidden && !!$('minigame').hidden);
