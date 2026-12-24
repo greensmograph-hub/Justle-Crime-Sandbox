@@ -19,6 +19,7 @@ import { crewScreen } from './crew';
 import { gradeScreen } from './grade';
 import { frontsScreen } from './fronts';
 import { rivalsScreen } from './rivals';
+import { riseScreen } from './rise';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
 import { hangoutsScreen } from './hangouts';
@@ -64,6 +65,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
+  riseScreen,
   clubsScreen,
   cornersScreen,
   routesScreen,
