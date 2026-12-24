@@ -11,6 +11,7 @@ import type { Biz, Sim } from './sim';
 const p = (kind: Fixture, name: string, cost: number): Piece => ({ kind, name, cost });
 const OWN: Partial<Record<BizKind, [Piece, Piece]>> = {
   corner: [p('cooler', 'drinks cooler', 380), p('case', 'glass display', 240)],
+  cycles: [p('machine', 'repair stand', 340), p('case', 'parts case', 280)],
   garden: [p('machine', 'seed dryer', 360), p('case', 'seedling case', 220)],
   print: [p('machine', 'copier', 520), p('screen', 'design computer', 340)],
   gallery: [p('case', 'sculpture case', 600), p('screen', 'video piece', 450)],
