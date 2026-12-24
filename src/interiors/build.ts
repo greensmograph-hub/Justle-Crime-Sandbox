@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { holding, type Holds } from '../render/models';
-import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
+import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom, shopSpan, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Side, type Skin } from './kit';
@@ -15,7 +15,8 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
-import { shopFixtures, shopLook } from './rooms/shopfront';
+import { shopFixtures, shopLook, shopSpot } from './rooms/shopfront';
+import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
 import type { Fixture, SiteKind } from '../sim/breaking';
 import { equipmentOf, hasEquipment } from '../sim/shopfit';
@@ -32,7 +33,7 @@ const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.
 /** A solid box in lot coordinates. */
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
 /** A piece of furniture or a rack that can be searched. `id` is its own among all those of its building. */
-export interface Cache { kind: Holds; x: number; y: number; z: number; place: number; room: RoomKind; id: number }
+export interface Cache { kind: Furnishing; x: number; y: number; z: number; place: number; room: RoomKind; id: number; /** Only from the far side of this line, the staff side of a counter: how far a point is past it is (x - px) * nx + (z - pz) * nz. */ behind?: { px: number; pz: number; nx: number; nz: number } }
 /** A thing that can be smashed, see src/sim/breaking.ts. It is drawn on its own, so that breaking it does not rebuild the floor. */
 export interface Breakable {
   site: SiteKind; /** Which one of that kind, such as the lot of a shop, and which of its pieces. */ id: number; i: number; kind: Fixture;
@@ -40,8 +41,8 @@ export interface Breakable {
   /** The space it takes, in the world. */ x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
 }
 export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
-/** Rooms whose fittings are a shop's own, a bank's or nobody's to go through. */
-const NOT_SEARCHED: RoomKind[] = ['shop', 'vault', 'stairs', 'hut'];
+/** Rooms whose fittings are a bank's or nobody's to go through. */
+const NOT_SEARCHED: RoomKind[] = ['vault', 'stairs', 'hut'];
 /** Rooms where what stands on shelves is goods rather than somebody's belongings. */
 const GOODS_ROOMS: RoomKind[] = ['stock', 'warehouse', 'lockup', 'boiler', 'electrical', 'laundry', 'passage', 'staff', 'loft'];
 /** Fronts nearer than this are one piece of furniture. */
@@ -145,7 +146,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
       // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
-      const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); } lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
+      const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r); } lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
@@ -176,9 +177,22 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   function keepCaches(r: Room, found: ReturnType<typeof holding>) {
     for (const h of found) {
       const kind: Holds = h.kind === 'rack' && !GOODS_ROOMS.includes(r.kind) ? 'cupboard' : h.kind, [ox, oz] = f.at(0, 0), u = (h.x - ox) * f.rx + (h.z - oz) * f.rz, v = (h.x - ox) * f.nx + (h.z - oz) * f.nz;
+      // A shop's shelves already have their goods out to be taken, so only the furniture in it is searched.
+      if (r.kind === 'shop' && (kind === 'rack' || h.kind === 'rack' || l.biz === 'bank' || l.biz === 'home')) continue;
       if (!within(l, u, v, WALL) || caches.some(c => c.kind === kind && Math.hypot(c.x - h.x, c.z - h.z) < SAME)) continue;
-      caches.push({ kind, x: h.x, y: h.y, z: h.z, place: r.place, room: r.kind, id: (level.n + 1) * 1000 + caches.length });
+      // Furniture in the shop itself has numbers of its own, so that the rest of the building keeps theirs.
+      const n = r.kind === 'shop' ? 500 + caches.filter(c => c.room === 'shop').length : caches.filter(c => c.room !== 'shop').length;
+      caches.push({ kind, x: h.x, y: h.y, z: h.z, place: r.place, room: r.kind, id: (level.n + 1) * 1000 + n });
     }
+  }
+
+  /** The register, the drawer, the safe and the rest, round the counter. */
+  function shopCaches(r: Room) {
+    const u0 = streetShop(l) ? shopSpan(l)[0] : r.u0, v0 = streetShop(l) ? shopFrom(l) : r.v0;
+    spotsFor(l.biz!).forEach((kind, i) => {
+      const q = shopSpot(l, kind), [x, z] = f.at(u0 + q.u, v0 + q.v), [px, pz] = f.at(u0 + q.u, v0 + q.v - 0.05);
+      caches.push({ kind, x, y: y + q.y, z, place: r.place, room: 'shop', id: (level.n + 1) * 1000 + 900 + i, ...(q.behind ? { behind: { px, pz, nx: f.nx, nz: f.nz } } : {}) });
+    });
   }
 
   /** The counter and shelves of a business that is up a floor. Those on the street are drawn with the street. */

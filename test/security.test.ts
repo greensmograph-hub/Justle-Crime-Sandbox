@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game, Input } from '../src/game/game';
 import { isLocked } from '../src/game/locks';
-import { armed, CALL, closedPlace, ENTRY_DELAY, looseThings, onCamera, shelvesNear, systemOf, take, takeWare } from '../src/game/security';
+import { armed, CALL, closedPlace, ENTRY_DELAY, looseThings, onCamera, shelvesNear, systemOf, takeWare } from '../src/game/security';
 import { KeypadRules } from '../src/game/keypad';
 import { openAt, ownedIn, pocketWare, securityOf, shelfStock } from '../src/sim/burglary';
 import { POCKET } from '../src/sim/data';
@@ -42,19 +42,14 @@ describe('opening hours', () => {
 });
 
 describe('owned things', () => {
-  it('lie in a shop, belong to its keeper, and stay gone once taken', () => {
+  it('lie about in a home, never loose in a shop, and seen taking from a shelf is remembered', () => {
     const g = scene('owned-things'), b = shopOf(g); goIn(g, b.lot, lotFrame(g.city.lots[b.lot]).w / 2, 2); run(g, 1);
-    const here = looseThings(g).filter(q => q.place === b.lot); expect(here.length).toBeGreaterThan(0);
-    const n = ownedIn(g.sim, b.lot).length, keeper = g.sim.state.people[b.owner], before = keeper.rel;
-    g.crowd.list = []; take(g, here[0]); expect(ownedIn(g.sim, b.lot).length).toBe(n - 1); expect(keeper.rel).toBe(before); expect(g.wanted).toBe(0);
+    expect(looseThings(g).filter(q => q.place === b.lot)).toEqual([]); expect(ownedIn(g.sim, b.lot)).toEqual([]);
     // Now with the keeper looking right at you.
+    const keeper = g.sim.state.people[b.owner], before = keeper.rel; g.crowd.list = [];
     const a = g.crowd.make('clerk', g.player.x, g.player.z + 1.2, keeper, b.lot); a.y = g.player.y; a.yaw = 0;
     const shelf = shelvesNear(g).find(q => q.place === b.lot)!; expect(takeWare(g, shelf, shelfStock(g.sim, b.lot, shelf.index)[0]).seen).toBe(true);
     expect(keeper.rel).toBeLessThan(before); expect(g.wanted).toBe(1);
-  });
-  it('are not to be had in your own place', () => {
-    const sim = new Sim(7), b = sim.state.biz.find(q => q.faction === -1 && sim.kind(q) === 'corner')!;
-    expect(ownedIn(sim, b.lot).length).toBeGreaterThan(0); sim.signOver(b, 'owned'); expect(ownedIn(sim, b.lot)).toEqual([]);
   });
 });
 

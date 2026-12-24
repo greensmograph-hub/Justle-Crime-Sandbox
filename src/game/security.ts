@@ -5,7 +5,7 @@ import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
-import { hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
+import { type Ware, hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, SEARCH_TIME, hasOwed, isLocked, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
 import { collecting, seize } from '../sim/seize';
 import { FINDS, keep, type Find } from '../sim/street';
 import { inRoom } from '../sim/schedule';
@@ -17,6 +17,9 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { KeypadRules } from './keypad';
+import { LockPick } from '../ui/lockpick';
+import { GRADES, shaky, type Grade } from './lockpick';
+import { paid, puff } from './juice';
 import { comeIn, commuting, goHome } from './schedule';
 
 export const ENTRY_DELAY = 60, SWEEP = 0.85, CONE = 0.4, SEE = 9, PERIOD = 7, SPOT = 2.5;
@@ -49,13 +52,16 @@ export function systemOf(g: Game, b: Biz): System | null {
 export const armed = (g: Game, b: Biz) => b.status !== 'shut' && b.faction !== 0 && g.sim.afterHours(b) && !isQuiet(g.sim, b.lot);
 export const cameraYaw = (c: Camera, t: number, lot: number) => c.yaw + Math.sin(((t + lot) / PERIOD) * Math.PI * 2) * SWEEP;
 
+type Searchable = Cache & { stash: Stash };
+export interface Rummage { q: Searchable; t: number; need: number; x: number; z: number; health: number; beat: number }
 interface Live {
   t: number; /** The business the player is in. */ lot: number; /** Seconds before the keypad gives up waiting, or null. */ delay: number | null;
   seen: number; grace: number; wasOpen: boolean; beep: number; /** Police on their way. */ call: number | null; /** Where they are headed. */ at: { x: number; z: number }; ring: number; lamp: number; loose: Loose[]; shelves: Shelf[];
+  /** The search under way, which takes a moment and is dropped by walking off. */ rummaging: Rummage | null; /** Locks picked, by building and number, and the game hour until which they stay open. */ picked: Map<string, number>;
   /** People sent home from a closed business, who come back when it opens. */ home: { a: Actor; floor: object }[];
 }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { t: 0, lot: -1, delay: null, seen: 0, grace: 0, wasOpen: false, beep: 0, call: null, at: { x: 0, z: 0 }, ring: 0, lamp: 0, loose: [], shelves: [], home: [] }); return s; };
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { t: 0, lot: -1, delay: null, seen: 0, grace: 0, wasOpen: false, beep: 0, call: null, at: { x: 0, z: 0 }, ring: 0, lamp: 0, loose: [], shelves: [], rummaging: null, picked: new Map(), home: [] }); return s; };
 export const clockOf = (g: Game) => live(g).t;
 export const delayOf = (g: Game) => live(g).delay;
 
@@ -240,7 +246,7 @@ export const shelvesNear = (g: Game) => live(g).shelves;
 export function takeWare(g: Game, shelf: Shelf, unit: Unit): { ok: boolean; text: string; seen: boolean } {
   const owner = ownerOf(g.sim, shelf.place), seen = witness(g, shelf.place), r = pocketWare(g.sim, shelf.rack?.key ?? shelf.place, unit);
   if (!r.ok) return { ...r, seen: false };
-  g.sfx('tick'); lookAround(g);
+  g.sfx('tick'); g.sfx('pickup', 0.6); g.hooks.found([unit.ware]); lookAround(g);
   if (seen && owner) g.sim.feel(owner, -12, shelf.rack ? 'You took goods off their racks' : 'You took goods off their shelves');
   return { ...r, seen: report(g, seen) };
 }
@@ -257,7 +263,7 @@ export function searchables(g: Game, nearby: (c: Cache) => boolean = () => true)
       const stash: Stash = { key: stashKey(c.place, a.plan.lot.id), id: c.id, kind: c.kind };
       // Furniture stays to be searched until it has been: only then is it known to be bare.
       const gone = sim.state.x.burglary.taken[stash.key], done = !!gone && sim.state.day - gone.day < RESTOCK && gone.ids.some(id => isOf(id, c.id));
-      if (c.kind === 'rack' ? stashStock(sim, stash).length : !done) out.push({ ...c, stash });
+      if (c.kind === 'rack' ? stashStock(sim, stash).length : !done || hasOwed(sim, stash)) out.push({ ...c, stash });
     }
   }
   return out;
@@ -267,13 +273,61 @@ function reachable(g: Game, c: Cache) {
   const p = g.player, d = Math.hypot(c.x - p.x, c.z - p.z), k = d > 0.3 ? (d - 0.3) / d : 0;
   return g.walls.clear(p.x, p.z, p.x + (c.x - p.x) * k, p.z + (c.z - p.z) * k, p.y);
 }
+/** The lock on a shop's safe or display case: harder where there is more security. */
+const lockOn = (g: Game, q: Searchable): Grade => (q.kind === 'case' ? GRADES.plain : [GRADES.plain, GRADES.good, GRADES.heavy, GRADES.high][securityOf(g.city, q.place)]);
+const lockKey = (q: Searchable) => `${q.stash.key}:${q.id}`;
+export const isPicked = (g: Game, q: Searchable) => (live(g).picked.get(lockKey(q)) ?? 0) > g.sim.now();
+export const rummagingOf = (g: Game) => live(g).rummaging;
+/** Starts on something. A home is gone through at once; in a business it takes a few seconds, and a lock has to be picked first. */
+export function startSearch(g: Game, q: Searchable) {
+  const b = q.place >= 0 ? g.sim.bizAt(q.place) : undefined;
+  if (!b || g.sim.kind(b) === 'home') { rummage(g, q); return; }
+  if (isLocked(q.kind) && !isPicked(g, q)) {
+    const grade = { ...lockOn(g, q), name: q.kind === 'safe' ? 'Safe lock' : 'Case lock' };
+    g.startMini(new LockPick(shaky(grade, dexterity(g.sim)), q.kind === 'safe' ? 'The safe' : 'The display case', n => g.sfx(n)), o => {
+      if (o === 'quit') return;
+      if (o === 'lost') { g.hooks.toast('The pick snapped', 'bad'); report(g, witness(g, q.place)); return; }
+      live(g).picked.set(lockKey(q), g.sim.now() + 12); spark(g, q); begin(g, q);
+    });
+    return;
+  }
+  begin(g, q);
+}
+function begin(g: Game, q: Searchable) {
+  const s = live(g), p = g.player;
+  s.rummaging = { q, t: 0, need: SEARCH_TIME[q.kind], x: p.x, z: p.z, health: g.sim.state.health, beat: 0 };
+  g.hooks.reach(false); g.sfx('latch', 0.8, { x: q.x, y: q.y, z: q.z });
+}
+const spark = (g: Game, q: Searchable) => puff(g, { x: q.x, y: q.y, z: q.z }, 'spark');
+/** The rustle of a search, and its end. Walking off, or being hurt or cuffed, drops it. */
+function rummageStep(g: Game, dt: number) {
+  const s = live(g), r = s.rummaging; if (!r) return;
+  const p = g.player;
+  if (Math.hypot(p.x - r.x, p.z - r.z) > 0.45 || g.sim.state.health < r.health - 1 || g.cuffing > 0 || g.fallen || g.mini) { s.rummaging = null; g.hooks.search(null); return; }
+  r.t += dt;
+  if ((r.beat -= dt) <= 0 && r.t < r.need) {
+    r.beat = 0.32; g.sfx(r.q.kind === 'register' || r.q.kind === 'coinbox' ? 'tick' : 'drop', 0.35, { x: r.q.x, y: r.q.y, z: r.q.z });
+    puff(g, { x: r.q.x, y: r.q.y, z: r.q.z }, 'paper'); g.player.lag += 0.012;
+  }
+  if (r.t < r.need) { g.hooks.search({ label: `Searching ${FURNISHING[r.q.kind]}`, k: r.t / r.need }); return; }
+  s.rummaging = null; g.hooks.search(null); rummage(g, r.q);
+}
 /** Goes through a piece of furniture, in view of whoever is looking. */
 export function rummage(g: Game, q: Cache & { stash: Stash }) {
   const owner = q.place >= 0 ? ownerOf(g.sim, q.place) : null, seen = witness(g, q.place), r = search(g.sim, q.stash);
   if (r.ok) markSearched(g.sim, q.stash);
-  g.say(r); if (r.cash) g.sfx('cash', 0.5);
+  g.say(r); if (r.took.length) turnedUp(g, q, r.took, r.cash, r.worth); else g.sfx('shut', 0.5, { x: q.x, y: q.y, z: q.z });
   if (seen && owner) g.sim.feel(owner, -12, 'You went through their things');
   report(g, seen);
+}
+
+/** What a find gives back: money flies up, the till rings louder for more, and what was taken pops up on screen. */
+function turnedUp(g: Game, q: Searchable, took: Ware[], cash: number, worth: number) {
+  const at = { x: q.x, y: q.y + 0.1, z: q.z };
+  if (cash) { g.bursts.push({ ...at, n: Math.round(Math.min(22, 4 + cash / 12)), wait: 0.05 }); if (g.bursts.length > 6) g.bursts.shift(); paid(g, cash, at); }
+  else g.sfx('pickup', 0.9, at);
+  if (worth >= 100) { spark(g, q); g.sfx('chime', 0.6); }
+  g.player.lag -= 0.035; g.hooks.found(took);
 }
 
 // ---------- closed for the night ----------
@@ -305,7 +359,7 @@ function hours(g: Game) {
 
 export const securityPlay: Play = {
   step(g, dt) {
-    const s = live(g); s.t += dt; watch(g, dt); hours(g);
+    const s = live(g); s.t += dt; watch(g, dt); hours(g); rummageStep(g, dt);
     if ((s.lamp -= dt) <= 0) { s.lamp = 0.4; lookAround(g); }
   },
   targets(g, near, out) {
@@ -320,8 +374,10 @@ export const securityPlay: Play = {
     }
     // Not through a wall, from the room next door.
     for (const q of searchables(g, c => Math.abs(c.y - p.y - 0.8) <= 1.3 && near(c.x, c.z, 1.7) && reachable(g, c))) {
+      if (q.behind && (p.x - q.behind.px) * q.behind.nx + (p.z - q.behind.pz) * q.behind.nz < 0) continue;
+      if (s.rummaging?.q.id === q.id && s.rummaging.q.stash.key === q.stash.key) continue;
       const name = FURNISHING[q.kind], belongs = q.place >= 0 ? whose(g.sim, q.place) : "the building's";
-      out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : rummage(g, q)) });
+      out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : isLocked(q.kind) && !isPicked(g, q) ? `Pick the lock on ${name} (${belongs})` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : startSearch(g, q)) });
     }
     const b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
     if (sys?.keypad && near(sys.keypad.x, sys.keypad.z, 2)) out.push({ ...sys.keypad, label: 'Disarm the alarm', act: () => disarm(g, sys) });

@@ -96,6 +96,14 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 #dirty.gain { animation: gain .3s steps(4); }
 @keyframes gain { 30% { transform: scale(1.18); color: #fff; } }
 #bank { color: var(--bank); }
+/* A search under way, and what it turns up. */
+#rummage { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); padding: 4px 10px 8px; white-space: nowrap; text-align: center; background: rgb(10 10 10 / .72); border: 1px solid var(--line); }
+#rummage b { display: block; width: 180px; height: 8px; margin: 4px auto 0; background: rgb(255 255 255 / .18); }
+#rummage i { display: block; height: 100%; background: var(--cash); transform-origin: left; }
+#found { position: absolute; left: 50%; top: calc(50% - 74px); transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
+#found img { width: 40px; height: 40px; image-rendering: pixelated; opacity: 0; animation: found 1.1s ease-out forwards; }
+@keyframes found { 0% { opacity: 0; transform: translateY(24px) scale(.4); } 20% { opacity: 1; transform: translateY(-8px) scale(1.3); } 35% { opacity: 1; transform: translateY(0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+body:has(#rummage) #prompt, body:has(#panel:not([hidden])) :is(#rummage, #found) { visibility: hidden; }
 #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: var(--ink); box-shadow: 0 0 0 1px #000; }
 #prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 7px 12px 7px 8px; white-space: nowrap; }
 #prompt:empty { display: none; }
