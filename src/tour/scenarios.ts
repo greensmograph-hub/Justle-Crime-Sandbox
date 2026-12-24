@@ -3,6 +3,8 @@
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
  */
 import { forSale } from '../sim/landlord';
+import { cleanersAt, dirtAt, dirtWord, hasTool, setDirt } from '../sim/dirt';
+import { pestsAt } from '../sim/pests';
 import { standOne } from '../game/dolly';
 import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
@@ -46,6 +48,8 @@ const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, exp
 const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
 const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
 const order = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('order', id, title, todo, expect, done);
+const clean = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('clean', id, title, todo, expect, done);
+const dirtyShopOf = (s: Sim) => s.state.biz.find(b => b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home && b.lot < 1000);
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
 export const SCENARIOS: Scenario[] = [
@@ -286,6 +290,50 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => [
       ['Sold while Flashy', money(stat(s, 'flashCash'))], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`], ['Stopped by police', `${stat(s, 'frisked')}`], ['Flash now', `${flash(s)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ],
+  },
+  {
+    id: 'clean', title: 'Clean house',
+    brief: 'Your shop has been running machines and taking customers without a single sweep. Dirt has built up by the door and machines, pests have moved in, and custom is slipping. Buy a broom or mop, clear the pests, scrub the shop clean, and put somebody on keeping it that way.',
+    kit: '$400 in your pocket, an owned shop that has gone filthy with pests, two cans of pest spray, and one person ready to work for you. A corner store or garden supply nearby sells brooms and mops. Rival gangs are calm.',
+    goal: { text: 'Clean the shop and keep pests away', want: 1, have: s => { const b = dirtyShopOf(s); return Number(!!b && stat(s, 'cleanedSpots') > 0 && dirtAt(s, b.lot) < 20 && !pestsAt(s, b.lot) && s.state.day >= 2); }, show: n => (n ? 'Clean and pest-free' : 'Still dirty or infested'), par: 2 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 400 },
+      sim: s => {
+        const b = own(s, shop(s, 'diner', 'laundry', 'video', 'barber'));
+        const p1 = furnish(s, b.lot, 'planter'); if (p1) Object.assign(p1, { left: 30, crop: true, wet: 1 });
+        const o1 = furnish(s, b.lot, 'oven'); if (o1) o1.left = 2;
+        setDirt(s, b.lot, 100);
+        s.state.bag.bugspray = 2;
+        s.state.hour = 11;
+        const at = lotPoint(s.lot(b), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        const helper = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
+        if (helper) { helper.rel = s.trustFor('hire', helper) + 4; helper.met = true; }
+      },
+      place: g => {
+        const b = dirtyShopOf(g.sim)!;
+        const l = g.sim.lot(b);
+        stand(g, front(l, 1.6)); face(g, front(l, -3));
+        const supply = shops(g.sim, (q, k) => q.lot !== b.lot && (k === 'corner' || k === 'garden'))[0];
+        if (supply) g.waypoint = { ...lotPoint(g.sim.lot(supply), 0), label: `${g.sim.lotName(supply.lot)}: broom or mop` };
+      },
+    },
+    tasks: [
+      clean('tool', 'Buy a broom or mop', 'Go to the marked corner store or garden supply and buy a broom ($10) or mop ($18).', 'It appears under Cleaning gear on your Bag page, and looking at dirty spots now offers to sweep or mop.', s => hasTool(s)),
+      clean('spray', 'Spray the pests', 'Step inside your shop, look at a rat or roach, and press E to spray.', 'The vermin clear right away. If you leave the shop filthy, they come back within a day or two.', s => { const b = dirtyShopOf(s); return !!b && (s.state.x.pests.clear[b.lot] ?? 0) > 0; }),
+      clean('scrub', 'Scrub the shop clean', 'Look at the stains near the door and machines and press E for a couple of seconds until the shop is clean.', 'Each stain clears visibly with dust puffs and a clean shine, and the brown haze in the air fades away.', s => { const b = dirtyShopOf(s); return !!b && stat(s, 'cleanedSpots') > 0 && dirtAt(s, b.lot) < 15; }),
+      clean('crew', 'Tell a worker to keep it clean', 'Hire the person who knows you (Tab, People), post them at your shop, and on their card tell them to keep it clean.', 'They scrub the shop during their shift and get faster and more thorough with experience.', s => { const b = dirtyShopOf(s); return !!b && cleanersAt(s, b.lot).length > 0; }),
+      clean('goal', 'Clean the shop and keep pests away', 'Sleep into the next day with the shop clean and cared for.', 'The shop stays clean and pest-free, and regains full shop custom.', s => { const b = dirtyShopOf(s); return !!b && stat(s, 'cleanedSpots') > 0 && dirtAt(s, b.lot) < 20 && !pestsAt(s, b.lot) && s.state.day >= 2; }),
+    ],
+    numbers: s => {
+      const b = dirtyShopOf(s), d = b ? Math.round(dirtAt(s, b.lot)) : 0;
+      return [
+        ['Shop dirt now', `${d}% (${dirtWord(d)})`],
+        ['Pests now', b && pestsAt(s, b.lot) ? 'Yes' : 'None'],
+        ['Spots scrubbed', `${stat(s, 'cleanedSpots')}`],
+        ['Crew cleaning hours', `${stat(s, 'crewCleaned')}`],
+        ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ];
+    },
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);
