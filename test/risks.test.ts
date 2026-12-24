@@ -72,7 +72,7 @@ describe('power', () => {
   });
   it('leaves a save that already drew more with what it had', () => {
     const s = new Sim(3), lot = s.home().lot; put(s, lot, 'lift', 8); const old = JSON.parse(JSON.stringify(s.snapshot())) as State; delete (old.x as unknown as Record<string, unknown>).risks;
-    const back = new Sim(old); expect(powerCap(back, lot)).toBe(40); expect(back.state.furn.filter(f => f.kind === 'lift')).toHaveLength(8);
+    const back = new Sim(old); expect(powerCap(back, lot)).toBe(42); // eight lifts and the planter at home expect(back.state.furn.filter(f => f.kind === 'lift')).toHaveLength(8);
   });
 });
 

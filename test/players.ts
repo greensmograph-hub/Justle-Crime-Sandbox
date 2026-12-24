@@ -1,4 +1,6 @@
 import { HAZARDS } from '../src/sim/risks';
+import { GROW } from '../src/sim/grow';
+import { RISK } from '../src/sim/data';
 import { powerShort } from '../src/sim/power';
 import { WASH, me } from '../src/sim/needs';
 import { Rng, dist2 } from '../src/core/rng';
@@ -10,6 +12,8 @@ import { boxCount, buyDrill, countOut, cutAlarm, emptyBox, endHeist, isFull, ope
 import { CAUGHT as CAUGHT_LIFTING, LOOT_ROOM, isEmptied, keep, mugged, pawn, pawnQuote, rollPockets, rollWorn, sellJewelry } from '../src/sim/street';
 import { canWork, watered, wetness, workByHand, drawWater, rackWater } from '../src/sim/craft';
 import { JEWELRY } from '../src/sim/data';
+import { looksAfter } from '../src/sim/posts';
+import { pestsAt, spray } from '../src/sim/pests';
 import { jewelryPrice } from '../src/sim/needs';
 import { isStraight } from '../src/sim/straight';
 import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
@@ -246,6 +250,8 @@ export class Player {
   private rooms() { return this.s.state.biz.filter(b => b.status === 'owned'); }
   private machines() { return this.s.state.furn.filter(f => FURN[f.kind].recipe); }
   private manned(lot: number) { return this.s.crew().some(p => p.crew === 'operator' && p.post === lot && working(this.s, p)); }
+  /** Whether somebody gets round to this machine, so the player can leave it alone. */
+  private tended(f: Furn) { return this.s.crew().some(p => p.crew === 'operator' && p.post === f.lot && working(this.s, p) && looksAfter(this.s, p, f)); }
   private onMe(k: Item) { return this.s.carrying(k) + this.s.state.trunk.reduce((n, c) => n + (c.item === k ? c.n : 0), 0); }
   /** Stock to hold back so the next machine in the chain is never idle. */
   private keep(k: Item) { return (k === 'weed' && this.firstTrade ? SMUGGLING.swaps[0].n : 0) + this.machines().reduce((n, f) => n + 2 * (needsOf(f.kind)[k] ?? 0), 0); }
@@ -263,6 +269,7 @@ export class Player {
   private wares(): Item[] {
     const r = this.route, out = new Set<Item>();
     for (const f of this.machines()) for (const k of keys<Item>(FURN[f.kind].recipe!.out)) out.add(k);
+    if (out.has('weed')) out.add('shake');
     if (r.burgle) for (const k of ['hot', 'weed', 'burners'] as Item[]) out.add(k);
     const open = this.s.state.x.smuggling.open; if (r.smuggle && (open.sea || open.rail)) for (const k of ['whisky', 'cigars', 'watches', ...SMUGGLING.imports.rail, ...SMUGGLING.swaps.map(w => w.get)] as Item[]) out.add(k);
     return this.hiding() ? [...out].filter(k => !FEDS.dealt[k]) : [...out];
@@ -315,13 +322,12 @@ export class Player {
     // Work the machines, and unpack anything delivered.
     for (const b of this.rooms()) {
       let v = 0, t = ACT;
-      const manned = this.manned(b.lot);
       for (const f of s.furnIn(b.lot)) {
         const r = FURN[f.kind].recipe; if (!r) continue;
-        if (f.done && !manned) { v += f.done * (r.cash + keys<Item>(r.out).reduce((n, k) => n + r.out[k]! * this.worthOf(k), 0)); t += ACT * 2; }
+        if (f.done && !this.tended(f)) { v += f.done * (r.cash + keys<Item>(r.out).reduce((n, k) => n + r.out[k]! * this.worthOf(k), 0)); t += ACT * 2; }
         const lots = Math.min(3, ...keys<Item>(r.needs).map(k => Math.floor((this.near(k, b) + (f.load[k] ?? 0)) / r.needs[k]!)));
         const has = Math.min(...keys<Item>(r.needs).map(k => Math.floor((f.load[k] ?? 0) / r.needs[k]!)));
-        if (lots > has && (!manned || keys<Item>(r.needs).some(k => ITEMS[k].illegal && this.onMe(k) > 0))) { v += (lots - has) * this.margin(f.kind); t += ACT * 2; }
+        if (lots > has && (!this.tended(f) || keys<Item>(r.needs).some(k => ITEMS[k].illegal && this.onMe(k) > 0))) { v += (lots - has) * this.margin(f.kind); t += ACT * 2; }
       }
       const front = this.point(b.lot);
       const boxes = st.crates.filter(c => c.furn && dist2(c.x, c.z, front.x, front.z) < 100);
@@ -421,7 +427,7 @@ export class Player {
   private supplies() {
     const out: Partial<Record<Item, { n: number; value: number }>> = {};
     for (const f of this.machines()) {
-      if (this.manned(f.lot)) continue;
+      if (this.tended(f)) continue;
       const r = FURN[f.kind].recipe!;
       for (const k of keys<Item>(r.needs)) if (!ITEMS[k].illegal) {
         const w = (out[k] ??= { n: 0, value: 0 }), lack = 3 * r.needs[k]! - (f.load[k] ?? 0);
@@ -466,6 +472,8 @@ export class Player {
   }
   private workAt(b: Biz, wares: Item[]) {
     const { s } = this, st = s.state, p = this.point(b.lot), manned = this.manned(b.lot), before = this.sign(b), lying = this.hiding();
+    // Pests would eat the plants: buy a can off the shelf if there is none in the pockets, and spray.
+    if (this.s.furnIn(b.lot).some(f => f.kind === 'planter') && pestsAt(this.s, b.lot) && this.s.state.dirty > 100) { if (!this.s.state.bag.bugspray) { this.s.state.dirty -= ITEMS.bugspray.price; this.s.state.bag.bugspray++; this.pass(ACT); } spray(this.s, b.lot); }
     this.freeHands();
     // Leave junk, boxed furniture and, when the trunk is crowded, supplies.
     for (let i = st.trunk.length - 1; i >= 0; i--) {
@@ -478,8 +486,8 @@ export class Player {
       if (this.did(s.pickUp(c.id)) && !this.did(s.place(b.lot, ...spot))) s.drop(this.spot);
     }
     const mine = s.furnIn(b.lot).filter(f => FURN[f.kind].recipe), rack = s.furnIn(b.lot).find(f => f.kind === 'shelf');
-    if (!manned) for (const f of mine) if (f.done) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
-    for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if ((!manned || ITEMS[k].illegal) && !(lying && drawsAgents(f.kind))) this.feed(b, f, k);
+    for (const f of mine) if (f.done && !this.tended(f)) { const trim = this.route.hands && f.kind === 'planter'; if (trim) this.pass(HANDS); this.did(s.collect(f, this.spot, trim ? SKILL : 0)); this.freeHands(); }
+    for (const f of mine) for (const k of keys<Item>(needsOf(f.kind))) if ((!this.tended(f) || ITEMS[k].illegal) && !(lying && drawsAgents(f.kind))) this.feed(b, f, k);
     if (this.route.hands) for (const f of mine) if (canWork(f)) { this.pass(HANDS); workByHand(f, SKILL); }
     for (const f of mine) if (f.kind === 'planter' && f.left && wetness(f) < 0.4 && !(watered(s, f) && rackWater(s, b.lot)) && drawWater(s, b.lot, true)) { this.pass(HANDS / 2); f.wet = 0.9; }
     // Load up to sell, and rack the rest where a crew can use it.
@@ -749,10 +757,14 @@ export class Player {
       const here = s.furnIn(b.lot);
       for (const h of HAZARDS) {
         const k = h.guard[0];
-        if (!here.some(f => h.machines.includes(f.kind)) || h.guard.some(g => here.some(f => f.kind === g))) continue;
+        // Fans and filters each cover only so many plants, so a full room wants several.
+        const need = k === 'fan' ? Math.ceil(here.filter(f => f.kind === 'planter').length / GROW.fan) : k === 'filter' ? Math.ceil(here.filter(f => h.machines.includes(f.kind)).length / RISK.filtered) : 1;
+        if (!here.some(f => h.machines.includes(f.kind)) || here.filter(f => h.guard.includes(f.kind)).length >= need) continue;
         if (st.dirty > FURN[k].cost * 3 && !st.orders.some(q => q.furn === k) && !st.crates.some(q => q.furn === k) && this.space(b.lot, k)) add('machines', at, 1050, ACT, () => { this.did(s.order(k, b.lot)); });
       }
     }
+    // A farm wants a camera over it before the crop is ripe.
+    for (const b of this.rooms()) if (s.furnIn(b.lot).filter(f => f.kind === 'planter').length >= GROW.farm && !s.has(b.lot, 'camera') && st.dirty > FURN.camera.cost * 3 && !st.orders.some(q => q.furn === 'camera') && !st.crates.some(q => q.furn === 'camera') && this.space(b.lot, 'camera')) add('machines', at, 1050, ACT, () => { this.did(s.order('camera', b.lot)); });
     // Online machines sit idle until their computer, rack or drives are in the room.
     for (const b of this.rooms()) {
       const short = wiring(s).short, lack = s.furnIn(b.lot).flatMap(f => short.get(f.id) ?? [])[0];

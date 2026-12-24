@@ -4,6 +4,14 @@ What has changed in Justle, newest first. New changes go under `## Unreleased` u
 
 ## Unreleased
 
+- Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.
+- Water plants every day. Let one go dry and it grows slowly and gives less, and past most of a day dry it comes out as dry weed, which sells for less and can't be used in machines.
+- Each planter has a grow light that draws power and costs $8 a day while something is growing.
+- One worker looks after 5 machines. An oven makes 6 edibles a batch instead of 10.
+- Mold spreads between crowded plants without circulation fans (a new item, one for every 6 plants). Pests eat the crop until the place is sprayed. A carbon filter now covers about 4 plants or machines.
+- More than 8 lights in one place gets noticed by police and then federal agents. Thieves go for farms of 3 or more planters close to harvest; a camera and guards put them off.
+- Old saves: whatever was already growing or baking finishes under the old rules.
+- Test tour: "Growing takes three days".
 - Motorcycles. Three of them, a street bike, a sport bike and a steam bike, stand at kerbs and ride in traffic. Steal one with no door to force, or drag the rider off.
 - You can see yourself riding. A bike leans into bends, and a hard crash throws you off it. Parked bikes rest on their stands.
 - Garages sell motorcycles too. Each comes in three paint colors, and chop shops pay less for one than for a car. A bike has no trunk, so your loaded car stays yours while you ride.

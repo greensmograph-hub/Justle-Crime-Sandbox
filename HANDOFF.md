@@ -9,6 +9,10 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 - `justle-merged` and `justle-local-0.9.0`: how 0.10.1 and the earlier 0.9.0 work were put together. Reference only.
 - Pull `justle-next` before you start and again before you merge. Work on your own branch and merge back after each small, tested change. Gemini is the exception: see below. Never push over another agent's branch, and never force push a shared one.
 
+## Known failing
+
+Since weed was slowed to 3 days, most checks in `test/balance.test.ts` fail: every route reaches day 30 with about half the money it had. The owner has not yet chosen whether to keep that pace, so the targets are unchanged.
+
 ## Who has what
 
 | Who | What |
