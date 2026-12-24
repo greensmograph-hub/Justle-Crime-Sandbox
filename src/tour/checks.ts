@@ -38,10 +38,12 @@ import { HANGOUTS, denOf, hallOf } from '../sim/hangouts';
 import type { Trade } from '../sim/talent';
 import { handover, shortOf } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
-import { seeGang } from '../sim/unlocks';
+import { seeCrew, seeGang } from '../sim/unlocks';
 import { knowsOf } from '../sim/rough';
+import { attacked, back, bossOfCrew, nextCorner, riseOf, stageUp, type Rise } from '../sim/rise';
+import { crewsOut } from '../game/rise';
 import { dig, filesOf, learn as findOut, isBoss } from '../sim/nemesis';
-import { die, memberBy, shopsOf } from '../sim/rivals';
+import { borders, die, memberBy, outfitOf, shopsOf, type CornerCrew } from '../sim/rivals';
 import { hotelsOf } from '../world/hotels';
 import { powerFree } from '../sim/power';
 import { banksOf, hasGuard, openStrongroom, theBank } from '../sim/heist';
@@ -213,7 +215,7 @@ const theirShop = (more: (s: Sim) => void): Jump => { let lot = -1; return { sim
 const sitdown = (ok: (m: Meet) => boolean): Jump => ({
   sim: s => { const p = lotPoint(home(s), 0), m = venues(s).filter(ok).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; cash(s, 8000); s.state.hour = 15; s.state.x.rivals.talk = { gang: 1, ...m, at: s.now(), until: s.now() + 7, theirs: null, told: true, met: false }; seeGang(s, 2, false); called(s, 2); },
   place: g => {
-    const m = g.sim.state.x.rivals.talk!;
+    const m = (g.sim.state.x.rivals.talk ?? g.sim.state.x.rise.talk)!;
     if (m.place < 0) { const q = { x: m.x + 7, y: CURB, z: m.z }; g.walls.resolve(q, 0.4, CURB); stand(g, q); face(g, m); return; }
     const l = g.city.lots[lotOf(m.place)], f = lotFrame(l), r = meetRoom(g.sim, m.place), hall = planOf(g.city, l.id).levels.find(k => k.n === 0)!, door = hall.openings.find(o => o.along === 'u' && Math.abs(o.v - r.v1) < 0.2 && o.u > r.u0 && o.u < r.u1)!, [x, z] = f.at(door.u, door.v + 1), [dx, dz] = f.at(door.u, door.v);
     stand(g, { x, y: CURB, z }); face(g, { x: dx, z: dz });
@@ -385,6 +387,13 @@ function cornerSet(s: Sim, good: Good, second?: Good) {
   s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), seller = hands(s, 1)[0], at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 });
   s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(seller, 'runner', b.lot); openCorner(s, at, seller, good, second); cash(s, 1000); return { at, seller };
 }
+/** A crew the player backs, as far along as `stage`, with the rest set by `more`. */
+function crewSet(s: Sim, stage: 0 | 1 | 2, more: (c: CornerCrew, r: Rise) => void = () => {}, hustle = false) {
+  const all = s.state.x.rivals.crews.filter(q => !!q.hustle === hustle && q.state === 'here'), c = all.find(q => hustle || GANGS.some(f => borders(s, q.corner, f))) ?? all[0], p = bossOfCrew(s, c); cash(s, 4000); s.state.hour = 15; seeCrew(s, c.corner); p.met = true; p.rel = 20; back(s, c);
+  const r = riseOf(s, c)!; r.care = 6; for (let i = 0; i < stage; i++) stageUp(s, c, r); r.up = s.state.day - 9; more(c, r); return c;
+}
+/** A few steps from a crew, in front of the shop they hang around at. */
+export function byCrew(g: Game, c: CornerCrew) { const l = g.city.lots[c.lot]; stand(g, front(l, 3.4, -8)); crewsOut(g); gather(g); face(g, front(l, 1.7, -3.2)); }
 /** On the pavement a few steps along from whoever sells there, on whichever side is clear. */
 export function byCorner(g: Game, at: number, far = 4.2) {
   const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * far, z: q.z + sz * k * far })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
@@ -753,6 +762,14 @@ export const CHECKS: Check[] = [
       }; })() },
   ]),
   ...group('Getting around', [
+    { id: 'crew-grown', title: 'A crew on its way up', todo: 'You back this crew, and they are one night from being a small gang. Look at them, talk to the leader and try everything under "Help them along". Open Rivals (Tab) and look at their card and what they buy. Then sleep one night and come back to this corner.', expect: 'Whoever joined them later dresses alike, and each other corner has a seller and customers. The card shows loyalty, how far they have come, and what they pay. After the night a message says they are a small gang, there are more of them, and the first time you walk up they whistle and wave you over.',
+      go: (() => { let c: CornerCrew; return { sim: (s: Sim) => { c = crewSet(s, 1, (q, r) => { r.grown = 99; r.care = 8; r.loyalty = 82; r.shape.cash = 45; r.more.push(nextCorner(s, q)); }); s.state.bag.weed = 12; s.state.weapons = { bat: true, pistol: true, ammo: 24 }; const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')); furnish(s, b.lot, 'shelf'); b.store.weed = 60; }, place: (g: Game) => byCrew(g, c) }; })() },
+    { id: 'crew-trouble', title: 'A gang leaning on your crew', todo: 'Two people from a gang are leaning on a crew you back. Walk up and tell them to leave, and knock them down. Restart this one and send guards or money from Rivals (Tab) instead. Then restart it and just sleep.', expect: 'A line on screen says how long they have. Once both are down the crew thanks you and thinks more of you. Help from the phone shows its chance first. Sleep through it and they lose growth or a corner more often than not, and hold it against you.',
+      go: (() => { let c: CornerCrew; return { sim: (s: Sim) => { const g = GANGS.find(f => !outfitOf(s, f).gone)!; c = crewSet(s, 1, (q, r) => { r.loyalty = 60; attacked(s, q, g); }); seeGang(s, g, false); s.state.weapons = { bat: true, pistol: true, ammo: 48 }; for (const p of hands(s, 2)) s.assign(p, 'guard', s.city.home); }, place: (g: Game) => { byCrew(g, c); g.weapon = 1; } }; })() },
+    { id: 'crew-table', title: 'A crew that has had enough', todo: 'You took 40% of what they make and were not there when it mattered. Their leader waits at the table inside. Go in, sit down, and see what it takes. Try too little first. Restart it and look at the other answers under Rivals (Tab): back somebody else, cut them off, go to war.', expect: 'The table names why they are unhappy, and shows when your offer is enough. Two poor offers and they walk out to their car. A deal makes them loyal again, and breaking what you promised costs more than before. At war, they go for you on sight, come looking for you, and hit your places until they are beaten or you sit down.',
+      go: (() => { const at = sitdown(m => m.place >= 0); return { sim: (s: Sim) => { at.sim!(s); const m = s.state.x.rivals.talk!; s.state.x.rivals.talk = null; const c = crewSet(s, 1, (_, r) => { r.loyalty = 24; r.sign = 2; r.signed = s.state.day; r.cut = 0.4; r.grudges = { cut: s.state.day, help: s.state.day - 1 }; }); s.state.x.rise.talk = { corner: c.corner, venue: m.venue, place: m.place, x: m.x, z: m.z, at: s.now(), until: s.now() + 8, told: true, met: false, patience: 2 }; }, place: at.place }; })() },
+    { id: 'crew-hustle', title: 'What a hustle crew becomes', todo: 'A hustle crew you back is at the gaming den. Talk to the leader and give them phone parts, blank cards or SIM cards under "What they become". Give one kind twice. Then look at their card under Rivals (Tab).', expect: 'Computers and parts make hackers, printers and cards make forgers, phones and SIMs make hype sellers, and the last word goes to whatever they had most of. They have clients instead of corners. Jobs that suit their trade get better odds.',
+      go: { sim: s => { const h = hangout('den', 16); h.sim!(s); crewSet(s, 0, (_, r) => { r.care = 6; }, true); s.state.hour = 16; Object.assign(s.state.bag, { parts: 12, cards: 32, sims: 24 }); }, place: hangout('den', 16).place } },
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },
     { id: 'stairs', title: 'Stairs and lifts', todo: 'Call the lift (E) and ride to the top floor. Go out on the roof if you can, then take the stairs all the way down to the basement.', expect: 'The lift lists every floor and puts you on the one you pick. Stairs are smooth, the roof door is clear from the inside, floors appear before you reach them and there are no holes.',
       go: { place: g => { const l = buildings(g.sim, l => !l.biz && !l.mark && !l.slant && l.floors > 3 && !!planOf(g.city, l.id).lift)[0]; giveFob(g.sim, l.id); const [x, z] = lotFrame(l).at(entryU(l), 1); stand(g, { x, y: CURB, z }); const q = g.interiors.landing(l.id, 0); if (!standBy(g, { x: q.button.x, y: CURB, z: q.button.z }, t => t.label === 'Call the lift', CURB)) stand(g, q); } } },

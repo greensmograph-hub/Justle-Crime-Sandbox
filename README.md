@@ -495,11 +495,35 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - **City rankings** (`src/sim/ranks.ts`): the player against every gang they know of, by money, sales in the last seven days, corners and people. Gangs' sales are worked out once a day from their open shops, how rich the streets are and how many people they have (`RANKS` in `src/sim/data.ts`), and their figures are rounded to what the street would know.
 - **The people** (`src/sim/nemesis.ts`): everybody in a gang has a file with a job (`JOBS`), a strong point, a weak spot, a level and a grudge. Losing a job costs the gang something until `fill` moves a soldier up. Somebody put down in the street may live (`livesOn`) and come back with a scar, and whoever puts the player down goes up a level (`triumph`). The file also keeps what the player knows, added by `spot`, `learn` and `dig`, and read by `known`. `src/game/nemesis.ts` is the street side, `src/ui/board.ts` the corkboard's screen and `src/render/board.ts` the photos on it. Numbers are in `NEMESIS`. Checked by `test/nemesis.test.ts`.
 - **Deals** (`DEALS`) are made there: keep apart, no attacks, or war together. `terms` sets prices from anger, temper, the player's word and how a war is going. Anything that hurts a gang goes through `crossed`, and any shop that becomes the player's through the `claimed` hook, which is where deals get broken.
-- **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
+- **Corner crews** hold one corner, and only the ones the player backs grow (see "Crews that grow"). `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
 - **What corner crews do for money** (`src/sim/rough.ts`): `WORK` lists the jobs, each with a low base chance and what a gun, something to swing, a car or phones adds. `skill` differs between crews and grows with practice and trust, and `settle` adds a day's luck the player never sees. What was lent comes back only if the job works. A failed job can put a crew off the street (`laidUp`), and a gang may find out who paid. A held corner counts through the `turf` hook. The player learns of a crew by walking into it, from somebody who trusts them (`askCrew`), or when a friend brings it up. Checked by `test/rough.test.ts`.
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
 
+
+### Crews that grow
+
+The player can get behind a crew and help it from one corner to a small gang. `src/sim/rise.ts` has the growing and the help (numbers in `RISE`), `src/sim/turning.ts` what sours it and what can be done (numbers in `TURNING`), `src/ui/rise.ts` the phone, the talk and the table, and `src/game/rise.ts` the street. `test/rise.test.ts` checks them.
+
+- `x.rise.crews` has one `Rise` for each crew the player ever backed, by the crew's own corner, and nothing for the others, so games where nobody is backed play out as before. It stays after a crew is gone. **`crewRecords(sim)` is the short version for the endings:** stage, loyalty, standing, shape, trade, corners and clients.
+- **Stages:** corner crew, known crew (a name, a color, two or three corners), small gang (three to five corners and a seat at sit-downs, `seatOf`). `growthOf` says how fast and why not. It takes help lately (`care`, which fades), loyalty and days, and stops when nobody looks after them. `beaten` costs growth and the last corner. They pick their corners themselves (`nextCorner`).
+- **Help:** `tip`, `lend`, `advise`, `handGoods`, `supplyFrom` (they collect every morning, two empty mornings break the deal) and the jobs in `rough.ts` (`jobDone`). `shape` is what it makes of them: muscle, cash or sense.
+- **Trouble:** a gang next door may lean on them (`attacked`). The player has `RISE.wait` hours to send guards or cash, or to go there and knock down the two who came. `settleTrouble` ends it either way.
+- **Turning:** `driftOf` is loyalty on an ordinary day, `grudges` why they are unhappy. Below each of `TURNING.signs` a sign shows, at least two days apart: they pay late, stop answering, are seen with another gang. Then `turn` picks an end by what they were made into: they quit, attack, talk to police or join a gang. `askSit` and `putTo` are the table (the same one bosses use, in `src/game/sitdown.ts`), next to `setCut`, `matchOffer`, `newBoss`, `cutOff`, `goToWar` and `strike`.
+- **Hustle crews** have clients instead of corners. `kit` counts what they were given, and the most of it makes them hackers, forgers or hype sellers (`TRADES`). Stages are hustle crew, known outfit, syndicate.
+- **Friends:** `helper` is a grown, loyal street crew. It sends two people to a fight in the street, helps hold off raids (`standsBy`) and gets the player home when they go down.
+- **In the street** newer members are ordinary people in the crew's clothes (`DRESS`), and fighters once it is war. The leader and the first friend dress as before.
+- **Balance:** a crew must pay less than the same corners would, run directly (about $100 to $180 net each, see Corners). Over 60 days in 3 cities, looked after every day with a $50 tip, weed and some advice:
+
+| A day | Corner crew | Known crew | Small gang |
+| --- | --- | --- | --- |
+| Reached after | | 8 to 14 days | 10 to 18 more |
+| Cut at 10% | $12 | $24 | $68 |
+| Cut at 20% | $23 | $49 | $136 |
+| Cut at 30% | $38 | $97 | $199 |
+| Weed they buy, before its cost | $28 | $52 | $115 |
+
+With a tip every other day and no goods, they get a name after 20 to 34 days, and a small gang after about 50, if at all. A cut of 30% or 40% with little help makes them turn after 10 to 15 days. Hustle crews take as long, and pay $9, $28 and $98 at 20%.
 
 ### Hustle crews and hangouts
 

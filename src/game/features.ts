@@ -42,6 +42,7 @@ import { talentPlay } from './talent';
 import { deliveriesPlay } from './deliveries';
 import { pestsPlay } from './pests';
 import { cornersPlay } from './corners';
+import { risePlay } from './rise';
 import { fobPlay } from './fob';
 import { renoPlay } from './reno';
 
@@ -77,7 +78,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePl
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

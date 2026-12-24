@@ -1,3 +1,5 @@
+import { seatOf } from './rise';
+import { helpedRival } from './turning';
 import { money } from '../core/money';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
@@ -86,7 +88,7 @@ export const theirTips = (sim: Sim, g: Gang) => GANGS.filter(q => { const o = ou
 /** How much of a thing's worth they want for it: 1 is even. */
 export function lean(sim: Sim, g: Gang): number {
   const o = outfitOf(sim, g), h = sim.state.hostility[g], [least, most] = BARTER.lean;
-  return clamp((1 + (h - 30) / 150 - (sim.state.x.rivals.word - RIVALS.word) / 300) * (atPeace(sim, g) ? 0.9 : 1) - (o.war ? o.score / 200 : 0), least, most);
+  return clamp((1 + (h - 30) / 150 - (sim.state.x.rivals.word - RIVALS.word) / 300) * (atPeace(sim, g) ? 0.9 : 1) - (o.war ? o.score / 200 : 0), least, most) * seatOf(sim);
 }
 export const goodWorth = (sim: Sim, g: Gang, k: Item) => ITEMS[k].price * (shortOf(sim, g).includes(k) ? BARTER.wanted : BARTER.goods);
 export const cutWorth = (n: number) => n * BARTER.days * BARTER.trust;
@@ -224,7 +226,7 @@ export const canDeliver = (sim: Sim, g: Gang) => { const d = owedTo(sim, g); ret
 /** Hands over as much of what is owed as the player has on them. */
 export function deliver(sim: Sim, g: Gang): Result {
   const d = owedTo(sim, g); if (!d) return no('You owe them nothing.'); if (!canDeliver(sim, g)) return no(`They are waiting for ${goodsText(d.goods)}.`);
-  const brought: Partial<Record<Item, number>> = {};
+  helpedRival(sim, g); const brought: Partial<Record<Item, number>> = {};
   for (const k of Object.keys(d.goods) as Item[]) { const n = Math.min(d.goods[k]!, sim.carrying(k)); if (n > 0) { handOver(sim, k, n); brought[k] = n; d.goods[k]! -= n; } if (!d.goods[k]) delete d.goods[k]; }
   if (goodsText(d.goods)) return ok(`You hand over ${goodsText(brought)}. Still to come: ${goodsText(d.goods)}.`);
   const s = sim.state, late = sim.now() > d.due; of(sim).owed = of(sim).owed.filter(x => x !== d);
