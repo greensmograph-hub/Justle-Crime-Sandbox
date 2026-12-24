@@ -287,7 +287,7 @@ let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
 const prefs = loadPrefs();
 psx.lines = prefs.lines; audio.muted = !prefs.sound;
-const title = $('menu').querySelector('h1')!; dressTitle(title);
+const title = $('menu').querySelector('h1')!; await dressTitle(title);
 let stopTime = () => {};
 // The desktop app may play at once. A browser holds sound back until the first click or key.
 const beat = new BeatWorker();
