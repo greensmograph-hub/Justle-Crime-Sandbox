@@ -128,6 +128,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   }
 
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
+  const shops: Shops = new Map(); group.userData.shops = shops;
   const { marks, heaps } = litter(city), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   /** Props no block has drawn yet. */
@@ -159,7 +160,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
     let soil: THREE.Mesh | undefined;
     if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = new CityBuilder(); }
-    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u));
+    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
     for (const l of city.landmarks) if (l.block === b.id && l !== site) landmark(m, l, city, walls);
     if (site) { const own = new CityBuilder(), kept = recording(walls); landmark(own, site, city, kept.walls); const q = mesh(own); show(q, b); q.userData.shade = true; growing.sites.set(b.id, { meshes: [q], boxes: kept.boxes, soil: soil! }); }
     else if (soil) growing.sites.set(b.id, { meshes: [], boxes: [], soil });
@@ -168,6 +169,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls, (x, z) => terrain.floor(city, x, z)); }
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
     const main = mesh(m); show(main, b); main.userData.shade = true;
+    for (const l of city.lots) if (l.block === b.id && !l.grown) { const q = shops.get(l.id); if (q) q.mesh = main; }
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id && !l.grown), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
@@ -223,8 +225,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   /** A building that has gone up, with meshes and walls of its own. */
   function raise(l: Lot) {
     const b = city.blocks[l.block], kind = city.districts[b.district].kind, kept = recording(walls), m = new CityBuilder();
-    building(m, l, facadeOf(city, l), tintsOf(city, kind), kept.walls, glass, [true, true], brandingOf(city, l).board);
+    building(m, l, facadeOf(city, l), tintsOf(city, kind), kept.walls, glass, [true, true], brandingOf(city, l).board, [], shops);
     const meshes = [mesh(m)]; show(meshes[0], b); meshes[0].userData.shade = true;
+    const shop = shops.get(l.id); if (shop) shop.mesh = meshes[0];
     const lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = new MeshBuilder(), [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77);
@@ -363,7 +366,30 @@ function slantedEnd(m: CityBuilder, l: Lot, base: Paint, upper: Paint, H: number
   if (l.floors > 2) { const b = grown(0.08); rim(tri, G - 0.12, b, G - 0.08, stone, 0.5); rim(b, G - 0.08, b, G + 0.14, stone); rim(b, G + 0.14, tri, G + 0.18, stone, 1); }
 }
 const tone = (l: Lot, tints: number[]) => tints[Math.floor(l.tint * tints.length)];
-function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number, rearDoors: number[] = []) {
+/** One face of a shop's inside, as it was drawn, so that it can be drawn again in another surface. `len` and `tall` are in metres. */
+interface Face { at: number; floor: boolean; p: V3; e1: V3; e2: V3; len: number; tall: number; shade: number }
+type V3 = readonly [number, number, number];
+/** A shop's inside walls and floor in its block's mesh, what they came with, and which theme they wear now. */
+interface ShopSkin { mesh: THREE.Mesh | null; faces: Face[]; look: ReturnType<typeof shopLook>; height: number; on: string }
+type Shops = Map<number, ShopSkin>;
+/** Puts each shop's theme on its walls and floor, or takes it off again. Cheap when nothing has changed. */
+export function paintShops(group: THREE.Group, worn: (lot: number) => { id: string; wall: Omit<Paint, 'glow'>; floor: Omit<Paint, 'glow'> } | undefined) {
+  for (const [lot, s] of group.userData.shops as Shops) {
+    const theme = worn(lot), id = theme?.id ?? ''; if (id === s.on || !s.mesh) continue;
+    s.on = id;
+    const geo = s.mesh.geometry, names = ['uv', 'color', 'aData'] as const;
+    for (const q of s.faces) {
+      const paint: Paint = theme ? { ...(q.floor ? theme.floor : theme.wall), glow: s.look.glow * (q.floor ? 0.9 : 1) } : q.floor ? { ...s.look.floor, glow: s.look.glow * 0.9 } : { ...s.look.wall, glow: s.look.glow };
+      const k = paint.scale || 3, m = new MeshBuilder();
+      m.quad(q.p, q.e1, q.e2, q.len / k, q.floor || (!theme && paint.scale) ? q.tall / k : q.tall / s.height, paint, q.shade);
+      const one = m.build();
+      for (const n of names) { const to = geo.attributes[n] as THREE.BufferAttribute, from = one.attributes[n].array; (to.array as Float32Array).set(from, q.at * to.itemSize); to.needsUpdate = true; }
+      one.dispose();
+    }
+  }
+}
+
+function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: number[], walls: Colliders, glass: Glass, open: [boolean, boolean], cloth: number, rearDoors: number[] = [], shops: Shops = new Map()) {
   const f = lotFrame(l), color = tone(l, tints), G = GROUND_FLOOR, H = G + (l.floors - 1) * FLOOR, y = CURB;
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const R: [number, number, number] = [f.rx, 0, f.rz], N: [number, number, number] = [f.nx, 0, f.nz], up = (h: number): [number, number, number] => [0, h, 0];
@@ -415,13 +441,16 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   if (!streetShop(l)) return;
 
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
+  const faces: Face[] = [], face = (floor: boolean, p: V3, e1: V3, e2: V3, shade: number) => faces.push({ at: m.verts, floor, p, e1, e2, len: Math.hypot(...e1), tall: Math.hypot(...e2), shade });
+  shops.set(l.id, { mesh: null, faces, look, height: top - y, on: '' });
   const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
   const lined = (p: readonly [number, number, number], e: [number, number, number], len: number, y0: number, y1: number, m: Paint, k: number) => m.scale ? { p, e, u: len / m.scale, v: (y1 - y0) / m.scale, y0, y1, m, k } : { p, e, u: len / 3, v: (y1 - y0) / (top - y), y0, y1, m, k };
   for (const q of [
     lined(P(a, y, 0), S(N, D), D, y, top, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, top, inside, 0.9),
     // The back wall has a staff door in it.
     lined(P(a, y, D), S(R, e0 - a), e0 - a, y, top, back, 0.95), lined(P(e1, y, D), S(R, b - e1), b - e1, y, top, inside, 0.95), lined(P(e0, y + DOOR_H, D), S(R, e1 - e0), e1 - e0, y + DOOR_H, top, inside, 0.95),
-  ]) m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k);
+  ]) { face(false, q.p, q.e, up(q.y1 - q.y0), q.k); m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k); }
+  face(true, P(a, y + 0.02, 0), S(R, b - a), S(N, D), 1);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
   m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
   if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: cloth }, 0.95);
@@ -429,7 +458,7 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   storefront(l, {
     slab: (u0, y0, u1, y1, v0, v1, out, inn, edges) => {
       const w = u1 - u0, h = y1 - y0, d = v1 - v0, r = (n: number, p: Paint) => (p.scale ? n / p.scale : 1);
-      m.quad(P(a + u0, y + y0, v0), S(R, w), up(h), r(w, out), r(h, out), out, shade); m.quad(P(a + u1, y + y0, v1), S(R, -w), up(h), r(w, inn), r(h, inn), inn, 0.92);
+      m.quad(P(a + u0, y + y0, v0), S(R, w), up(h), r(w, out), r(h, out), out, shade); if (inn.tex === look.wall.tex && inn.color === look.wall.color) face(false, P(a + u1, y + y0, v1), S(R, -w), up(h), 0.92); m.quad(P(a + u1, y + y0, v1), S(R, -w), up(h), r(w, inn), r(h, inn), inn, 0.92);
       if (edges.includes('l')) m.quad(P(a + u0, y + y0, v1), S(N, -d), up(h), r(d, out), r(h, out), out, 0.74); if (edges.includes('r')) m.quad(P(a + u1, y + y0, v0), S(N, d), up(h), r(d, out), r(h, out), out, 0.84);
       if (edges.includes('t')) m.quad(P(a + u0, y + y1, v0), S(R, w), S(N, d), r(w, out), r(d, out), out, 1); if (edges.includes('b')) m.quad(P(a + u0, y + y0, v1), S(R, w), S(N, -d), r(w, out), r(d, out), out, 0.5);
     },

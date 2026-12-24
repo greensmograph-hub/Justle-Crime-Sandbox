@@ -5,16 +5,23 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
+- Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
 - A place with its power cut, or one you are locked out of, is dark inside.
 - An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
+- Redecorate the places you own or rent. On the phone, under Empire, "Walls and floors" gives each one a choice of nine wall and floor pairs, the three club looks among them. Each costs cash once for each place (more for a bigger one), and going back is free.
+- Test tour: "New walls and floors".
 - The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
 - Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
+- Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
+- Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
+- You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
+- Test tour: "Fobs for tall buildings".
 - Eating has a sound, a quick crunchy chew.
 - Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
 - You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
