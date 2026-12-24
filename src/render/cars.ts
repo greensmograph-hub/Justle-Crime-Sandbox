@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RIM, SPECS, type CarKind } from '../game/carPhysics';
+import { CURB, type Prop } from '../world/city';
 import { lostTires, type Harm } from '../sim/damage';
 import type { Car, Traffic } from '../game/traffic';
 import { type Part } from './carData';
@@ -16,9 +17,14 @@ const HARMED = 64, COLS = 18, DOORS = 10;
 const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22 };
 type Ids = { whole: number; open: number; inside: number; far: number; wheel: number; parts: number[]; stand: number };
 
+export interface Husk { x: number; y: number; z: number; yaw: number }
+/** The abandoned cars among a city's props. A car is long on its own z axis, the plot it was given on x. */
+export const husksOf = (props: readonly Prop[]): Husk[] => props.filter(p => p.kind === 'wreck').map(p => ({ x: p.x, y: CURB, z: p.z, yaw: ((p.face ?? 0) < 2 ? Math.PI / 2 : 0) + ((p.face ?? 0) % 2) * Math.PI }));
 /** Every car on screen. One call draws all bodies, wheels, doors, seats and cargo of every kind, and one their lamps, shadows, smoke and tyre marks. */
 export class CarView {
   readonly group = new THREE.Group();
+  /** Burnt out husks that never move, lying where the city left them: their walls are part of the city's. */
+  husks: Husk[] = [];
   private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
   private table = new Float32Array(HARMED * COLS * 4); private harmTex = new THREE.DataTexture(this.table, COLS, HARMED, THREE.RGBAFormat, THREE.FloatType);
   constructor(models: CarModels) {
@@ -73,6 +79,11 @@ export class CarView {
       }
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(s.wide * 1.32, s.len * 1.14, 1)), 0x000000, 0.62, 2);
       this.lamps(c, B, night, t.clock, true, alert);
+    }
+    for (const q of this.husks) {
+      const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > far * far || dx * look.x + dz * look.z < -7) continue;
+      G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z); this.put(this.ids.wreck.far, G, KIND.wreck.skins[0]);
+      sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(SPECS.wreck.wide * 1.32, SPECS.wreck.len * 1.14, 1)), 0x000000, 0.62, 2);
     }
     for (const q of t.tires) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR) continue; const r = SPECS[q.kind].wheel, k = KIND[q.kind];

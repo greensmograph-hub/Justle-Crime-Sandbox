@@ -322,7 +322,12 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 - **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
 - **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
-- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`. Cutting the chain takes bolt cutters in the hand (`cuttersOut`).
+- **A dark place** is also drawn with its lights off (`src/render/security.ts`).
+
+## Place names and porch theft
+
+`src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
 ## Police help
 
@@ -491,7 +496,7 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 `src/sim/hangouts.ts`, with the rooms in `src/interiors/rooms/hangouts.ts` and the people in `src/game/hangouts.ts`. The pool hall and the gaming den are ground floor warehouses that nobody else claims, saved by place id and fitted out through `hangoutRooms`, so city generation is untouched. A hustle crew is a `CornerCrew` with `hustle` set: it holds no corner (`crewAt` skips it), its `corner` only names a district and is its key, and it does the works marked `hustle` in `rough.ts`. It is found on the local board (needs a computer) or in the den, never by gossip.
 
 ### Your own pool hall and gaming den
-`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good.
+`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good. Most evenings a corner crew is at a hall from 6 PM (`guestsOn`, worked out from the day, so nothing is saved). Punching a bag of the player's (`hitBag`) five times warms them up (`BAG` in `src/sim/needs.ts`).
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
