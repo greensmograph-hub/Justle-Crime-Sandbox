@@ -20,7 +20,8 @@ export type Item =
   | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray' | 'fert'
   | 'shake' // weed from a plant that was let go dry
-  | 'paint' | 'tile' | 'marble'; // for renovation jobs: see reno.ts
+  | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
+  | 'bikeparts' | 'bikeframes' | 'bicycles'; // see bicycles.ts
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -61,6 +62,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
+  bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
@@ -108,6 +110,7 @@ export const BIZ: Record<BizKind, BizSpec> = {
   tattoo: { label: 'Tattoo parlor', sells: ['ink'], buys: { weed: 9, jars: 8, chains: 4, sparkle: 5 }, value: 2600, income: 90, launder: 600 },
   records: { label: 'Record store', sells: ['discs'], buys: { bootlegs: 18, edibles: 6, shimmer: 6 }, value: 2700, income: 90, launder: 600 },
   arcade: { label: 'Arcade', sells: ['snacks', 'neon'], buys: { edibles: 8, burners: 6, shimmer: 8, bootlegs: 8 }, value: 4200, income: 140, launder: 1600 },
+  cycles: { label: 'Bicycle store', sells: ['bikeparts', 'pipes', 'paint'], buys: { bicycles: 6, hot: 3, weed: 7, edibles: 5 }, value: 3400, income: 100, launder: 600, works: 'bikestand' },
   bank: { label: 'Bank', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
   checks: { label: 'Check casher', sells: [], buys: { sheets: 5, ids: 7 }, value: 5600, income: 140, launder: 1500 },
   home: { label: 'Safehouse', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
@@ -137,11 +140,11 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
-export type GuardKind = 'fan' | 'filter' | 'stitchlamp' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books';
+export type GuardKind = 'fan' | 'filter' | 'stitchlamp' | 'vent' | 'extinguisher' | 'uvcheck' | 'duplicator' | 'simcheck' | 'scope' | 'scanner' | 'books' | 'wheelstand';
 /** Kept for show. Earned, never sold: see story.ts. */
 export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 /** Hours a weed plant takes. */
@@ -165,6 +168,8 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   press: { name: 'DTG printer', cost: 500, w: 1.1, d: 0.8, h: 1.2, note: '10 blank garments and 1 garment ink in, 10 bootleg t-shirts out. Holds 4 ink: the lower it gets, the more come out misprinted', recipe: { needs: { tees: 10, dtgink: 1 }, hours: 3, out: { knockoffs: 10 }, cash: 0, verb: 'Printing' } },
   jeanssew: { name: 'Denim sewing machine', cost: 650, w: 1.3, d: 0.75, h: 1.25, note: '8 denim cloth and 1 heavy thread in, 8 knockoff denim out. Some seams come out crooked without a stitching lamp', recipe: { needs: { rawdenim: 8, thread: 1 }, hours: 4, out: { denim: 8 }, cash: 0, verb: 'Sewing' } },
   bagsew: { name: 'Bag sewing machine', cost: 900, w: 1.3, d: 0.75, h: 1.25, note: '4 faux leather and 4 bag hardware in, 4 knockoff bags out. Some seams come out crooked without a stitching lamp', recipe: { needs: { leather: 4, fittings: 4 }, hours: 5, out: { bags: 4 }, cash: 0, verb: 'Stitching' } },
+  bikejig: { name: 'Frame jig', cost: 420, w: 1.5, d: 0.7, h: 1.25, note: '4 pipes and 1 paint in, 3 bicycle frames out', recipe: { needs: { pipes: 4, paint: 1 }, hours: 3, out: { bikeframes: 3 }, cash: 0, verb: 'Welding' } },
+  bikestand: { name: 'Bicycle assembly stand', cost: 380, w: 1.7, d: 0.8, h: 1.55, note: '3 bicycle frames and 3 bicycle parts in, 3 bicycles out. Some leave with wobbly wheels without a truing stand. You can also work on your own bicycle here for the price of the parts', recipe: { needs: { bikeframes: 3, bikeparts: 3 }, hours: 5, out: { bicycles: 3 }, cash: 0, verb: 'Building' } },
   crucible: { name: 'Gold crucible', cost: 450, w: 0.8, d: 0.8, h: 1.1, note: '3 hot goods in, 2 melted gold out', recipe: { needs: { hot: 3 }, hours: 2, out: { gold: 2 }, cash: 0, verb: 'Melting' } },
   setter: { name: "Jeweler's bench", cost: 700, w: 1.3, d: 0.7, h: 1.2, note: '1 melted gold and 4 glass stones in, 4 fake chains out', recipe: { needs: { gold: 1, stones: 4 }, hours: 4, out: { chains: 4 }, cash: 0, verb: 'Setting' } },
   lift: { name: 'Car lift', cost: 900, w: 2, d: 2.6, h: 1.9, note: '1 stolen car in, 9 car parts out. Only takes cars in a garage or chop shop you own', recipe: { needs: { ride: 1 }, hours: 5, out: { carparts: 9 }, cash: 0, verb: 'Stripping' } },
@@ -182,6 +187,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   cooler: { name: 'Air conditioner', cost: 350, w: 0.9, d: 0.5, h: 1.9, note: 'Cools 6 more rigs or nodes. A room copes with 4 by itself' },
   pump: { name: 'Drip pump', cost: 180, w: 0.6, d: 0.6, h: 1, note: 'Waters every planter in the room, using water from your racks' },
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew', stores: 60 },
+  bikerack: { name: 'Bicycle showroom rack', cost: 180, w: 2.1, d: 0.8, h: 2, note: 'Holds 12 units and puts 2 bicycles on show. In a shop of yours on the street, people come in and buy what is on it', stores: 12 },
   bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep and get your energy back' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },
   sofa: { name: 'Sofa', cost: 140, w: 1.8, d: 0.8, h: 0.7, note: 'Rest to heal' },
@@ -194,6 +200,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   fan: { name: 'Circulation fan', cost: 140, w: 0.6, d: 0.5, h: 1.5, note: 'Keeps the air moving round 6 planters, so mold can’t take hold' },
   filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Takes the smell of about 4 plants or machines out of this room, weed or Brick cutting' },
   stitchlamp: { name: 'Stitching lamp', cost: 240, w: 0.6, d: 0.6, h: 1.5, note: 'A bright lamp and lens on a stand: far fewer crooked seams from the sewing machines in this room' },
+  wheelstand: { name: 'Truing stand', cost: 160, w: 0.6, d: 0.55, h: 1.35, note: 'Spins a wheel until it runs true: far fewer bicycles from this room come out wobbly' },
   vent: { name: 'Vent hood', cost: 200, w: 0.8, d: 0.5, h: 1.7, note: 'Stills and bottling in this room rarely catch fire' },
   extinguisher: { name: 'Fire extinguisher', cost: 90, w: 0.35, d: 0.35, h: 0.9, note: 'Usually puts a fire in this room out before it costs you a batch' },
   uvcheck: { name: 'UV checker', cost: 300, w: 0.7, d: 0.6, h: 1.05, note: 'Catches bad bills and IDs in this room before they are traced' },
@@ -233,7 +240,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   stage: { name: 'Stage', cost: 950, w: 3, d: 2.4, h: 0.35, note: 'Live music, and room for 5 guests in front', club: { holds: 5, music: 0.2 } },
 };
 /** The bigger machines, and what they take in kilowatts. */
-for (const [k, kw] of Object.entries({ planter: 2, fan: 1, dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, arcade: 1, gamedesk: 1, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, jeanssew: 2, bagsew: 2, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
+for (const [k, kw] of Object.entries({ planter: 2, fan: 1, dryer: 2, oven: 4, vaper: 1, still: 3, printer: 3, arcade: 1, gamedesk: 1, cutter: 2, laminator: 1, burner: 1, lab: 2, press: 4, jeanssew: 2, bagsew: 2, bikejig: 3, crucible: 4, setter: 1, lift: 5, phonewall: 1, rig: 2, node: 3, netrack: 2, drives: 1, cooler: 3, server: 3, kneader: 2, kiln: 5, trap: 1, dome: 3 })) FURN[k as FurnKind].draw = kw;
 export const FURN_KEYS = Object.keys(FURN) as FurnKind[];
 /** A machine's name inside a sentence: lower case, keeping initials such as DTG, SIM and UV. */
 export const spoken = (k: FurnKind) => FURN[k].name.split(' ').map(w => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
@@ -376,8 +383,10 @@ export const CHOP_PAY: [number, number] = [230, 390];
 export const CAR_TRUST = 22;
 /** How much of the price a totaled car loses, and what is left of it when people saw it being taken. */
 export const CAR_DAMAGE_CUT = 0.7, SEEN_CUT = 0.6;
-export interface CarSale { damage?: number; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** Stars on the player right now. */ wanted?: number }
-export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1) * (car.bike ? BIKE_CUT : 1);
+export interface CarSale { damage?: number; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** How hot a stolen car is, see sim/hotcar.ts. */ heat?: number; /** Stars on the player right now. */ wanted?: number }
+export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1) * (car.bike ? BIKE_CUT : 1) * HOT_CUT[car.heat ?? 0];
+/** What is left of the price at each stage of heat, so a stolen car is worth most straight away. */
+export const HOT_CUT = [1, 0.85, 0.6, 0.35];
 /** A motorcycle is worth less in parts than a car. */
 export const BIKE_CUT = 0.6;
 export const TRUCE = 800;
@@ -537,6 +546,7 @@ export const SIDE: Partial<Record<BizKind, SideLine[]>> = {
   render: [side(3, { discs: 34 })],
   gas: [side(3, { snacks: 20 }), side(3, { pipes: 5 })], liquor: [side(3, { sugar: 14 }), side(4, { snacks: 24 })], gym: [side(3, { water: 24 })],
   tattoo: [side(4, { ink: 2 })], records: [side(3, { discs: 34 })], arcade: [side(4, { neon: 9 }), side(3, { snacks: 18 })],
+  cycles: [side(3, { bikeparts: 5 }), side(4, { paint: 8 })],
 };
 
 /** The player's own pool hall and gaming den, see talent.ts. */

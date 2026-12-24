@@ -1,5 +1,7 @@
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
+import { BICYCLE } from '../../render/bicycleData';
+import { RACK, show, type Shown } from '../onShow';
 import type { Decorator, Kit, Side, Spot } from '../kit';
 
 const SIDES: Side[] = ['right', 'left'];
@@ -20,6 +22,19 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
     for (let i = many(k, 1); i > 0; i--) { const p = k.middle(0.7, 0.7, 0.8); if (!p) break; p.box(0.12, 0, 0.12, 0.58, 1, 0.58, white); M.plant(p.art, 0.35, 0.35, 0.45, 0xd8d0c0, k.rnd, 0.16); p.solid(0.12, 0, 0.12, 0.58, 1.5, 0.58); if (i === 1) p.person(1.1, 0.35, 'guest', true); }
     const t = k.middle(1.3, 0.45, 0.8); if (t) { M.bench(t.art, 1.3, k.paint('wood', 0xa87c50)); t.solid(0, 0, 0, 1.3, 0.45, 0.45); }
     for (let v = 1.4; v < k.d - 2.4; v += 2.6) k.lamp(k.w / 2, v, 1.2, 0.14, 0xfff4e0);
+  },
+  cycles: k => {
+    // Bicycles for sale along the walls and across the middle, two high where there is room. render/bicycles.ts draws them, with the same model that is ridden.
+    const L = BICYCLE.len + 0.1, list: Shown[] = [];
+    const stand = (s: Spot, two: boolean) => {
+      RACK(s.art, s.w, s.d, two); s.solid(0, 0, 0, s.w, two ? 2 : 1.1, s.d);
+      for (const y of two ? [0.06, 1.06] : [0.06]) { const i = list.length, [x0, h, z0] = s.art.world(s.w / 2, y, s.d / 2), [x1, , z1] = s.art.world(s.w / 2 + 1, y, s.d / 2), grade = ([1, 2, 0] as const)[i % 3]; list.push({ x: x0, y: h, z: z0, yaw: Math.atan2(-(x1 - x0), -(z1 - z0)), grade, seed: k.plan.lot.id * 7 + i }); }
+    };
+    for (let i = Math.min(3, many(k, 2)); i > 0; i--) { const s = k.against(L, 0.6, 2, 0.8, SIDES); if (s) stand(s, true); }
+    for (let i = Math.min(2, many(k, 1)); i > 0; i--) { const s = k.middle(L, 0.6, 0.7); if (s) { stand(s, false); if (i === 1) s.person(s.w / 2, 1.05, 'guest', true); } }
+    const w = k.against(1.5, 0.55, 1.5, 0.5, SIDES); if (w) { M.drawers(w.art, 1.5, 0.85, 0.55, k.paint('steel', 0x3a6a8a), 3, 3, 0xc4c8cc); w.solid(0, 0, 0, 1.5, 0.85, 0.55); w.face(0, 1, 1.5, 1.75, 0.005, k.flat(0x3a3c40)); M.tools(w.art, 0, 1.2, 1.5, k.rnd); }
+    const t = k.against(0.7, 0.7, 0.9, 0, SIDES); if (t) { for (let n = 0; n < 5; n++) M.tyre(t.art, 0.33, n * 0.05, 0.35); t.solid(0.02, 0, 0.02, 0.68, 0.3, 0.68); }
+    k.hang(0.8, 1.2, 2, k.paint('poster', 0x70c0c8), SIDES); show(k.plan.lot, list);
   },
   streetwear: k => {
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES) ?? k.against(1.1, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }

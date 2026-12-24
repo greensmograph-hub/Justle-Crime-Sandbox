@@ -7,7 +7,8 @@ import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
-import { lotPoint } from '../world/city';
+import { lotPoint, outwardYaw } from '../world/city';
+import { add } from '../sim/bicycles';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
 import { pushIn } from '../sim/pressure';
 import { backed, bossOfCrew, stageName } from '../sim/rise';
@@ -16,7 +17,7 @@ import { giveWeapon } from '../sim/arms';
 import { GANGS } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
 import { atHome, byCorner, byCrew, type Check, type Jump } from './checks';
-import { face, furnish, home, own, owner, shop, shops } from './stage';
+import { face, front, furnish, home, own, owner, shop, shops } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -43,7 +44,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
     brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
-    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
     goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
@@ -58,6 +59,7 @@ export const SCENARIOS: Scenario[] = [
       place: g => {
         atHome(g); face(g, g.furnPoint(g.sim.state.furn.find(f => f.kind === 'planter' && f.lot === g.city.home)!));
         const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw); standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+        const kerb = front(home(g.sim), 2.6, 3); add(g.sim, { grade: 0, x: kerb.x, z: kerb.z, yaw: outwardYaw(home(g.sim)) + Math.PI / 2, fit: { frame: 5, basket: true } });
         const garden = shops(g.sim, (_, k) => k === 'garden')[0];
         if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: soil, seeds, water' };
       },

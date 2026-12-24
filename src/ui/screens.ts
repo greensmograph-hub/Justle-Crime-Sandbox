@@ -1,3 +1,5 @@
+import { TUNE, grade } from '../sim/tune';
+import { hotStage } from '../sim/hotcar';
 import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { dollyRows } from './dolly';
 import { SPECS } from '../game/carPhysics';
@@ -133,10 +135,10 @@ export class Screens {
     }
     if (k === 'garage' || k === 'chop') {
       const lift = sim.freeLift(b), c = this.g.lastCar, q = lotPoint(this.g.city.lots[lotOf(b.lot)], 0), near = !!c && !c.bought && !this.g.driving && Math.hypot(c.x - q.x, c.z - q.z) < 18, wanted = this.g.wanted;
-      const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted, bike: !!c && SPECS[c.kind].bike }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
+      const car = { damage: c?.damage ?? 0, harm: c?.harm, seen: !!c?.seen, wanted, heat: c?.hot ? hotStage(sim, c.hot, !!c.seen) : 0, bike: !!c && SPECS[c.kind].bike }, worth = carWorth(car), pay = CHOP_PAY.map(n => Math.round(n * worth * (k === 'chop' ? CHOP_SHOP_BONUS : 1)));
       const mid = ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * (k === 'chop' ? CHOP_SHOP_BONUS : 1), burning = !!c?.harm.fire;
       if (!mine && isStraight(sim, b)) rows.push({ p: 'They only fix cars with papers.' });
-      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : !lift && !sim.takesCars(b) ? `A stolen car takes ${CAR_TRUST} trust here` : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !(lift || sim.takesCars(b)), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
+      else rows.push(...(near && !lift ? checkOver(car, mid) : []), { label: lift ? 'Put the car outside on the lift' : 'Sell them the car outside', note: wanted ? 'Not while the police are after you' : !lift && !mine && k === 'garage' && car.heat >= 2 ? 'Too hot for a garage' : !lift && !sim.takesCars(b) ? `A stolen car takes ${CAR_TRUST} trust here` : near && burning ? 'It is on fire' : near ? lift ? 'Strip it for parts' : `${money(pay[0])} to ${money(pay[1])}` : 'Park one out front', off: !near || burning || !!wanted || !(lift || sim.takesCars(b)) || (!lift && !mine && k === 'garage' && car.heat >= 2), run: () => { const r = sim.chopCar(b, car); if (r.ok && c) { this.g.traffic.cars.splice(this.g.traffic.cars.indexOf(c), 1); this.g.lastCar = null; s.trunk = []; } return r; } });
     }
     if (!gang) rows.push(...this.favorRows(p, d));
     rows.push({ h: 'Business', tone: 'bank' });
@@ -244,7 +246,7 @@ export class Screens {
   }
   trunk() {
     const { sim } = this.g;
-    this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` },
+    this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` }, ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
       { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
   }
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }

@@ -27,7 +27,7 @@ export function tryOn(g: Game, look: Look) { const r = me(g.sim).ride; if (g.bay
 const EYE = 0.06;
 export function closeUp(camera: PerspectiveCamera) { if (camera.near !== EYE) { camera.near = EYE; camera.updateProjectionMatrix(); } }
 /** The car goes back to wearing only what has been paid for. */
-export function leaveBay(g: Game) { if (!g.bay) return; g.bay.car.tune = me(g.sim).ride?.tune; g.bay = null; g.traffic.shown = null; }
+export function leaveBay(g: Game) { if (!g.bay) return; if (g.bay.car.bought) g.bay.car.tune = me(g.sim).ride?.tune; g.bay = null; g.traffic.shown = null; }
 
 /** Swings slowly from one end of the car to the other, on the side away from the shop. The panel covers the left, so the car stands right of the middle. */
 export function bayCamera(g: Game, camera: PerspectiveCamera, dt: number, panel: boolean) {

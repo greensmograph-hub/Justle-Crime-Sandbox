@@ -10,8 +10,9 @@ import { SPECS } from './carPhysics';
 import type { Game } from './game';
 import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
-import { surfaceAt } from './move';
+import { surfaceAt } from './ground';
 import { steamSounds } from './steam';
+import { grade } from '../sim/tune';
 
 /**
  * What there is to hear in the city at any moment. Everything that sounds is a point with a loudness. The loudest few
@@ -19,6 +20,8 @@ import { steamSounds } from './steam';
  */
 /** Most things that sound at once, and how many ways through the city are worked out each time, twenty times a second. */
 const LOUDEST = 14, TRACES = 5;
+/** What each grade of a car's sound system puts out into the street. */
+const SPEAKERS = [{ level: 0.16, ref: 4, reach: 40 }, { level: 0.3, ref: 7, reach: 90 }, { level: 0.42, ref: 11, reach: 150 }];
 /** Fainter than this and nobody would miss it. */
 const FAINT = 0.0009;
 
@@ -32,7 +35,7 @@ const SHOPS: Partial<Record<BizKind, Tone[]>> = {
   streetwear: [{ loop: 'club', level: 0.07, when: 'open' }], miner: [{ loop: 'fans', level: 0.17, rate: 1.1, reach: 24 }], render: [{ loop: 'fans', level: 0.12, reach: 20 }], clicks: [{ loop: 'fans', level: 0.07, rate: 1.05 }],
   garden: [{ loop: 'filter', level: 0.09, rate: 1.1 }], bank: [{ loop: 'murmur', level: 0.025, when: 'open' }], jewelry: [{ loop: 'clock', level: 0.02 }], pawn: [{ loop: 'clock', level: 0.03 }], checks: [{ loop: 'tube', level: 0.018 }], home: [{ loop: 'fridge', level: 0.03 }],
   gas: [{ loop: 'fridge', level: 0.07 }, { loop: 'tube', level: 0.014 }], liquor: [{ loop: 'fridge', level: 0.06 }, { loop: 'radio0', level: 0.03, when: 'open' }], gym: [{ loop: 'club', level: 0.05, when: 'open' }, { loop: 'fans', level: 0.03 }],
-  tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
+  cycles: [{ loop: 'radio0', level: 0.07, when: 'open' }], tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
 };
 /** And the other rooms of a building. */
 const ROOMS: Partial<Record<RoomKind, Tone[]>> = {
@@ -159,6 +162,9 @@ export class Ambience {
   private traffic(list: Emitter[]) {
     const { ears, g } = this, mine = g.driving;
     for (const c of g.traffic.cars) {
+      if (SPECS[c.kind].pedal) continue;
+      // Speakers left on in a parked car carry further the bigger they are.
+      const up = c.loud && c !== mine && !c.harm.burnt ? grade(c.tune, 'sound') : 0; if (up) list.push({ id: 'speakers', loop: `radio${c.loud! - 1}` as Emitter['loop'], x: c.x, y: 1, z: c.z, ...SPEAKERS[up - 1] });
       if (c === mine || c.mode === 'parked' || c.harm.burnt) continue;
       const dx = c.x - ears.x, dz = c.z - ears.z, d = Math.hypot(dx, dz); if (d > 60) continue;
       const v = Math.hypot(c.vx, c.vz), away = ((c.vx - (mine?.vx ?? 0)) * dx + (c.vz - (mine?.vz ?? 0)) * dz) / (d || 1);

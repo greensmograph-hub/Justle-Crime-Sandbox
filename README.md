@@ -465,17 +465,36 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Stolen cars
+
+A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
+
 ### Working on your own car
 
 - `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
 - `carShow(kind, damage, bought, tune)` is the one number for how showy a car is. Style reads it, and Flash should too.
 - `specWith(kind, tune)` in `carPhysics.ts` gives the car as it drives with its parts. Only the player's own car has any.
 - `findPaint` in `carModels.ts` works out which pixels of a skin are paint by comparing the colors a car is sold in, and marks them in the skin's fourth byte. The shader in `cars.ts` puts new paint, stripes, tint and rims on from the same small table as the dents, so none of it costs a mesh, a texture or a draw call. Neon is two of the soft squares that lamps use.
+- Extras are more entries in `PARTS`, listed in `GEAR_KEYS`: sound system, hidden compartment, armor, run-flat tires and scanner. `src/game/gear.ts` is what they do in the street: the scanner tags officers (`listening` also shortens a chase), a loud car draws heat in quiet streets at night, and `Car.loud` is the station a parked car plays, which `ambience.ts` turns into a sound with a place. Armor and run-flats are read where bullets and knocks land (`traffic.ts`, `ballistics.ts`).
+- `searchCar` runs with every arrest in or beside the player's car. It takes from the trunk by the same rule as the arrest difficulty takes from the player, less `TUNE.hidden` crates.
+- Repairs by hand are `Dents` and `Wheel` in `gear.ts`, drawn by `src/ui/mend.ts`, for any car the player has. What they do to the damage is in `damage.ts` (`beatOut`, `newWheel`), so the faults still add up. The spare is used once (`Harm.spent`) until the car is repaired.
 - `src/game/tune.ts` has the view round the car (`g.bay`) and the rules of the two jobs by hand, `Spray` and `Timing`. `src/ui/tune.ts` has the workshop screen and draws the jobs. A look being tried on is only on `Car.tune`, and `leaveBay` puts back what was paid for.
 
 ### Motorcycles
 
 `roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+
+### Bicycles
+
+`oldbike`, `citybike` and `racebike` are car kinds with `pedal` set in their `CarSpec`: driven, parked and crashed by the car code, with no engine, fuel, lights, alarm, radio or trunk, and never the player's car. Anything that picks a car from the street should skip kinds with `pedal`.
+
+- The model is `tools/models/PSX_Bike.zip`, "PSX Bicycle" by Sulphur Matrix (https://sulphur-matrix.itch.io/psx-bicylcle). The project's owner checked its license and reports it as CC0. The zip holds no license text, and none was seen on the page on 2026-12-24. Its readme credits textures to "Tiny Texture Pack 1" by Screaming Brain Studios. `python3 tools/build-bicycle.py` turns it into `src/render/bicycleData.ts`, which is all the game loads.
+- `src/sim/bicycles.ts` has who owns which, prices (`GRADES`, `DRESS`, `EXTRAS`), theft (`BICYCLE`), the basket, bringing one indoors, and the player's own shop (`TRADE`). State is `sim.state.x.bicycles`. Up to four are kept.
+- `src/game/bicycles.ts` has riding (`pedalStep`), the hop, the bell, people stepping aside (`bump`), the ones at racks, stealing and cutting chains. Legs push, so sprinting spends energy, and grass slows any without knobby tires. Riding on the pavement raises no heat; stealing one does.
+- `src/render/bicycles.ts` draws every bicycle from shared instanced parts in the world's own material, with a plainer one past 26 m. `src/render/pedaling.ts` puts the feet on the pedals.
+- The store (`BIZ.cycles`) takes over one or two ordinary shops the first time a game or save is loaded (`choose`), so city generation, lot ids and old saves stay as they were. The shop it was is kept in `lot.was`.
+- An unlocked bicycle is safe for three hours outside, then has a 4.5% chance an hour of being stolen, 0.4% with a lock, and more at night. Nothing is taken within 30 m of the player, from indoors, or with a guard at the door.
+- The player's own shop: a frame jig (pipes and paint into frames), an assembly stand (frames and parts into bicycles), a truing stand and a rack. Any place of theirs with a rack and a street door sells, a bicycle store best, 9 AM to 7 PM, to the bank. People in the street can be offered one too.
 
 ## Sound
 

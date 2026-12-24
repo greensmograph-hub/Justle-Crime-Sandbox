@@ -13,7 +13,9 @@ export interface Look {
   /** Index into PAINTS, and into FINISHES. */ paint?: number; finish?: number; /** How evenly it went on, 0 to 1. */ coat?: number;
   /** Indexes into STRIPES, RIMS, TINTS and NEONS. */ stripe?: number; rims?: number; tint?: number; neon?: number;
 }
-export type Part = 'engine' | 'tires' | 'brakes' | 'springs';
+export type Part = 'engine' | 'tires' | 'brakes' | 'springs' | Gear;
+/** Working parts: they do a job, and change little or nothing about how the car drives. */
+export type Gear = 'sound' | 'stash' | 'armor' | 'flats' | 'scanner';
 export interface Tune extends Look { /** How far each part has been taken, 1 and up. */ parts?: Partial<Record<Part, number>>; /** How well the engine is set up, 0 to 1. */ tuned?: number }
 
 export interface Color { name: string; hex: number }
@@ -42,6 +44,10 @@ export const TUNE = {
   /** What a part exchange gives back of the work, on top of the car. */ back: 0.25,
   /** How near the shop the car has to stand, in meters. */ near: 18,
   /** Style from a full set, at most. */ style: 16,
+  /** Crates each hidden compartment holds. */ hidden: [0, 2, 4], /** How much of a bullet each grade of armor lets through. */ armor: [1, 0.6, 0.35],
+  /** Meters around the car in which the scanner picks up officers, and how much sooner they give up on a driver who hears them coming. */ scan: 90, shake: 0.7,
+  /** Heat an hour from a loud system in a residential street at night, the grade it starts at, and the hours. */ noise: 1.5, loud: 2, quiet: [22, 6],
+  /** Filler for dents, and a wheel with its tire. */ filler: 15, wheel: 30,
 };
 export interface PartSpec { name: string; /** What each step is called, what it costs, and what the player is told it does. */ steps: { name: string; cost: number; does: string }[] }
 export const PARTS: Record<Part, PartSpec> = {
@@ -49,16 +55,25 @@ export const PARTS: Record<Part, PartSpec> = {
   tires: { name: 'Tires', steps: [{ name: 'Wide street tires', cost: 180, does: '4% more grip' }, { name: 'Soft track tires', cost: 420, does: '9% more grip' }] },
   brakes: { name: 'Brakes', steps: [{ name: 'Vented discs', cost: 190, does: 'stops 12% harder' }, { name: 'Race calipers', cost: 440, does: 'stops 25% harder' }] },
   springs: { name: 'Suspension', steps: [{ name: 'Lowering springs', cost: 220, does: 'sits lower, leans 20% less' }, { name: 'Coilovers', cost: 520, does: 'sits lower still, leans 40% less' }] },
+  sound: { name: 'Sound system', steps: [{ name: 'New speakers', cost: 160, does: 'plays on when you step out' }, { name: 'Amp and subwoofer', cost: 420, does: 'heard half a block away' }, { name: 'Wall of speakers', cost: 950, does: 'heard before the car is seen' }] },
+  stash: { name: 'Hidden compartment', steps: [{ name: 'False trunk floor', cost: 450, does: 'hides 2 crates from a search' }, { name: 'Hollow back seat', cost: 900, does: 'hides 4 crates from a search' }] },
+  armor: { name: 'Armor', steps: [{ name: 'Steel door plates', cost: 700, does: 'stops 40% of a bullet, pulls 4% less' }, { name: 'Full armor and thick glass', cost: 1800, does: 'stops 65% of a bullet, pulls 10% less' }] },
+  flats: { name: 'Run-flat tires', steps: [{ name: 'Run-flat tires', cost: 380, does: 'never come off, shot or crashed' }] },
+  scanner: { name: 'Police scanner', steps: [{ name: 'Police scanner', cost: 320, does: 'marks officers on your map while you drive' }] },
 };
-export const PART_KEYS = Object.keys(PARTS) as Part[];
-/** The last engine step is not street legal, and neither is neon. Only chop shops fit them. */
-export const chopOnly = (what: 'neon' | Part, step = 1) => what === 'neon' || (what === 'engine' && step === 3);
+/** Parts that change how it drives, and those that do another job. */
+export const PART_KEYS: Part[] = ['engine', 'tires', 'brakes', 'springs'], GEAR_KEYS: Gear[] = ['sound', 'stash', 'armor', 'flats', 'scanner'];
+/** What isn't street legal, only chop shops fit: neon, the last engine step, hiding places, full armor and the scanner. */
+export const chopOnly = (what: 'neon' | Part, step = 1) => what === 'neon' || what === 'stash' || what === 'scanner' || (what === 'engine' && step === 3) || (what === 'armor' && step === 2);
+/** A motorcycle has nowhere to put most of it. */
+export const fits = (part: Part, bike: boolean) => !bike || part === 'scanner' || PART_KEYS.includes(part);
+export const grade = (t: Tune | undefined, part: Part) => t?.parts?.[part] ?? 0;
 
 /** What the work does to how a car drives: each number scales what the car has. */
 export interface Boost { power: number; top: number; grip: number; stop: number; soft: number; /** Meters the body sits lower. */ low: number }
 export function boostOf(t: Tune | undefined): Boost {
-  const e = t?.parts?.engine ?? 0, s = t?.parts?.springs ?? 0;
-  return { power: [1, 1.08, 1.18, 1.3][e] * (1 + 0.06 * (t?.tuned ?? 0)), top: [1, 1.03, 1.07, 1.12][e] * (1 + 0.02 * (t?.tuned ?? 0)), grip: [1, 1.04, 1.09][t?.parts?.tires ?? 0], stop: [1, 1.12, 1.25][t?.parts?.brakes ?? 0], soft: [1, 0.8, 0.6][s], low: [0, 0.035, 0.065][s] };
+  const e = t?.parts?.engine ?? 0, s = t?.parts?.springs ?? 0, heavy = [1, 0.96, 0.9][grade(t, 'armor')];
+  return { power: heavy * [1, 1.08, 1.18, 1.3][e] * (1 + 0.06 * (t?.tuned ?? 0)), top: [1, 1.03, 1.07, 1.12][e] * (1 + 0.02 * (t?.tuned ?? 0)), grip: [1, 1.04, 1.09][t?.parts?.tires ?? 0], stop: [1, 1.12, 1.25][t?.parts?.brakes ?? 0], soft: [1, 0.8, 0.6][s], low: [0, 0.035, 0.065][s] };
 }
 
 // ---------- how it looks to others ----------
@@ -66,7 +81,7 @@ export function boostOf(t: Tune | undefined): Boost {
 export function tuneStyle(t: Tune | undefined): number {
   if (!t) return 0; let n = 0;
   if (t.paint !== undefined) n += ((t.coat ?? 1) - 0.4) * 5 + (t.finish === 2 ? 2 : 0);
-  if (t.stripe !== undefined) n += 1; if (t.rims !== undefined) n += [1, 2, 3.5, 4][RIMS[t.rims].cut]; if (t.tint !== undefined) n += 1.5; if (t.neon !== undefined) n += 3;
+  if (t.stripe !== undefined) n += 1; if (t.rims !== undefined) n += [1, 2, 3.5, 4][RIMS[t.rims].cut]; if (t.tint !== undefined) n += 1.5; if (t.neon !== undefined) n += 3; n += [0, 1, 2, 3.5][grade(t, 'sound')];
   return Math.min(TUNE.style, n);
 }
 /**
@@ -111,6 +126,7 @@ export function restyle(sim: Sim, b: Biz, bike: boolean, want: Look, coat?: numb
 /** The next step of one part. Fitting an engine part upsets how the engine was set up. */
 export function fitPart(sim: Sim, b: Biz, bike: boolean, part: Part): Result {
   const ride = me(sim).ride; if (!ride) return no("You don't own a car."); if (!works(sim, b)) return no("They don't do that here.");
+  if (!fits(part, bike)) return no("That doesn't fit a motorcycle.");
   const step = (ride.tune?.parts?.[part] ?? 0) + 1, to = PARTS[part].steps[step - 1]; if (!to) return no('It has the best there is.');
   if (chopOnly(part, step) && sim.kind(b) !== 'chop') return no('That is not street legal. Ask at a chop shop.');
   const cost = partPrice(sim, b, bike, part, step); if (!pay(sim, b, cost)) return no(`You need ${money(cost)}.`);
@@ -129,6 +145,6 @@ export function tuneUp(sim: Sim, b: Biz, bike: boolean, score?: number): Result 
 export function workWorth(ride: Ride): number {
   const t = ride.tune; if (!t) return 0; let n = 0;
   if (t.paint !== undefined) n += (TUNE.paint + FINISHES[t.finish ?? 0].cost) * (t.coat ?? 1); if (t.stripe !== undefined) n += TUNE.stripe; if (t.rims !== undefined) n += RIMS[t.rims].cost; if (t.tint !== undefined) n += TUNE.tint; if (t.neon !== undefined) n += TUNE.neon;
-  for (const p of PART_KEYS) for (let i = 0; i < (t.parts?.[p] ?? 0); i++) n += PARTS[p].steps[i].cost;
+  for (const p of [...PART_KEYS, ...GEAR_KEYS]) for (let i = 0; i < (t.parts?.[p] ?? 0); i++) n += PARTS[p].steps[i].cost;
   return Math.round(n * TUNE.back * (1 - Math.min(1, ride.damage)));
 }
