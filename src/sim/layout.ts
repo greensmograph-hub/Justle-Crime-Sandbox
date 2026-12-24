@@ -1,4 +1,4 @@
-import { houseOf, keepDockHall, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { highBay, houseOf, keepDockHall, keepLowBay, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
 import { FURN } from './data';
 import type { Feature } from './features';
@@ -9,8 +9,9 @@ import type { Sim, State } from './sim';
 /** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
 /** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
 /** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
-export interface Layout { keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
-export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
+/** `low`: body shops that keep the low ceiling, and the floor over it. */
+export interface Layout { low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
+export const layout = { fresh: (): Layout => ({ low: [], keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -84,6 +85,16 @@ export function settleOld(city: City, s: State) {
     }).map(l => l.id);
   }
   for (const id of x.clubs) { keepClub(city.lots[id], !x.unwashed!.includes(id)); replan(city, id); }
+  // Body shops moved into warehouse spaces, which take the floor over them: not where the player has anything up there.
+  x.low ??= (() => {
+    const used = numbers(s), mine = city.lots.filter(l => {
+      if (!highBay(l)) return false;
+      const now = planOf(city, l.id).units; keepLowBay(l); replan(city, l.id); const before = planOf(city, l.id).units; keepLowBay(l, false); replan(city, l.id);
+      return [...before.keys()].some(id => !now.has(id) && used.has(id)) || s.crates.some(c => c.y > 3 && onLot(l, c.x, c.z)) || (!!s.at && s.at.y > 3 && onLot(l, s.at.x, s.at.z));
+    });
+    return mine.map(l => l.id);
+  })();
+  for (const id of x.low) { keepLowBay(city.lots[id]); replan(city, id); }
   // The longshoremen's hall, once it has moved into its building.
   const dock = s.x.hall?.lot; if (dock !== undefined && dock >= 0) { keepDockHall(city.lots[dock]); replan(city, dock); }
 }
