@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.71.1
+
+- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
+
 ## 0.71.0
 
 - Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
