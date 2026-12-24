@@ -39,6 +39,7 @@ export class Traffic {
     g.city.parked.forEach((s, i) => {
       let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
       if ((i * 7 + g.city.seed) % 13 === 4) kind = bikeFor(i + g.city.seed);
+      if (s.kind) kind = s.kind;
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
     for (let i = this.drivers(); i > 0; i--) this.join(i);

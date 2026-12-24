@@ -55,7 +55,7 @@ function clearing(sim: Sim, b: Block): { x: number; z: number } | null {
   return null;
 }
 function outdoors(sim: Sim): Meet[] {
-  return sim.city.blocks.flatMap(b => { const at = b.kind === 'park' ? clearing(sim, b) : null; return at ? [{ venue: sim.city.landmarks.some(m => m.block === b.id) ? 'plaza' as const : 'park' as const, place: -1, ...at }] : []; });
+  return sim.city.blocks.flatMap(b => { const at = b.kind === 'park' && !sim.city.landmarks.some(m => m.block === b.id && m.kind === 'precinct') ? clearing(sim, b) : null; return at ? [{ venue: sim.city.landmarks.some(m => m.block === b.id) ? 'plaza' as const : 'park' as const, place: -1, ...at }] : []; });
 }
 /** Every place in town two gangs could meet. */
 export const venues = (sim: Sim): Meet[] => [...indoors(sim), ...outdoors(sim)];

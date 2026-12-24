@@ -1,6 +1,6 @@
 import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
-import { BACK_W, backDoorsOf, staffRoom } from './backdoors';
+import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
 
@@ -14,7 +14,8 @@ export type RoomKind =
   | 'living' | 'studio' | 'kitchen' | 'bath' | 'bedroom' | 'study' | 'loft' | 'penthouse'
   | 'office' | 'manager' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse' | 'foyer' | 'auditorium' | 'capitolhall' | 'gallery' | 'millhall' | 'markethall' | 'dome'
-  | 'rotunda' | 'chamber' | 'ward';
+  | 'rotunda' | 'chamber' | 'ward'
+  | 'frontdesk' | 'squadroom' | 'captain' | 'interrogation' | 'armory';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
 /** Place ids of offices that came with dividing the floors. */
 export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10000 + i * 1000 + l.id;
@@ -34,7 +35,7 @@ export const DOOR_H = 2.15, OPEN = 9;
 /** Offices under this are let. The rest stand empty, and can be bought. */
 export const rented = (l: Lot, place: number) => own(l, place) < 0.75;
 /** The floors one firm would fill, were this a building of offices. Level 1 is the second floor. */
-export const firmFloors = (l: Lot) => (l.floors < 4 || l.mark || l.civic || l.slant || isWhole(l) || own(l, 7) >= 0.6 ? null : { from: 1, to: Math.min(l.floors - 1, 2 + Math.floor(own(l, 10) * 6)) });
+export const firmFloors = (l: Lot) => (l.floors < 4 || l.mark || l.civic || l.former || l.slant || isWhole(l) || own(l, 7) >= 0.6 ? null : { from: 1, to: Math.min(l.floors - 1, 2 + Math.floor(own(l, 10) * 6)) });
 /** A firm's double doors, and how deep a row of private rooms is along the windows. */
 export const FIRM_DOOR = 1.8, ROW = 3;
 /** The places in each city where a council member has their office. Filled in once a game is made or loaded, and furnished to match. */
@@ -226,7 +227,7 @@ function plan(city: City, l: Lot): Plan {
     const W = R - WALL, was = Math.max(1, Math.floor((W + 0.12) / 9)), n = divide && !top && !ghost ? Math.max(was, Math.min(3, Math.floor((W + 0.12) / 4.4))) : was, each = (W - (n - 1) * 0.12) / n;
     const run = use === 'offices' ? firmFloors(l) : null, firm = !!run && level.n >= run.from && level.n <= run.to;
     const all = Array.from({ length: n }, (_, i) => {
-      const a = WALL + i * (each + 0.12), id = unit('office', numbered && i < was ? 0 : suiteId(l, level.n, i)), taken = !ghost && divide && !l.civic && (firm || rented(l, id));
+      const a = WALL + i * (each + 0.12), id = unit('office', numbered && i < was ? 0 : suiteId(l, level.n, i)), taken = !ghost && divide && !l.civic && !l.former && (firm || rented(l, id));
       return { a, b: a + each, id, taken, row: taken && !top && front - WALL >= ROW + 3.4 && (firm || own(l, id + 20) >= 0.3), lead: 0 };
     });
     // Which suites are open to the one before.
@@ -299,10 +300,11 @@ function name(p: Plan) {
 
 /** The landmarks you can go inside. Each is one big room, except for the clock tower, which has a stair up past its keepers' rooms to the back of the clock. */
 function marked(l: Lot): Plan {
+  if (l.mark === 'precinct') return stationHouse(l);
   const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  open(0, { clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, theater: 9.4, museum: 7.2, capitol: 11.6, mill: 7.4, market: 7, observatory: 6.6, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  open(0, { precinct: 3.1, clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, theater: 9.4, museum: 7.2, capitol: 11.6, mill: 7.4, market: 7, observatory: 6.6, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
   if (l.mark === 'church') room('nave', WALL, WALL, R, B);
   else if (l.mark === 'lighthouse') room('lighthouse', WALL, WALL, R, B);
   else if (l.mark === 'theater') { const v = 4.6; room('foyer', WALL, WALL, R, v); room('auditorium', WALL, v + 0.12, R, B); for (const u of [2.6, w - 2.6]) door('inner', u, v + 0.06, 'u', 1.3); }
@@ -321,6 +323,32 @@ function marked(l: Lot): Plan {
     }
     open(l.floors, 6.6); room('hut', WALL, k.s0, 2.75, k.back); room('clockroom', WALL, WALL, R, k.c1); room('clockroom', SIDE, k.s0, R, B); door(null, 1.55, k.s0 - 0.06, 'u', 1.4); door(null, (SIDE + R) / 2, k.s0 - 0.06, 'u', R - SIDE);
   }
+  return p;
+}
+
+/**
+ * Central Booking. The front desk and holding cell are inside the street door, the squad room and the captain's office
+ * behind them, and the interrogation and locker rooms past the hall, with a door out to the cars. The armory is downstairs.
+ */
+function stationHouse(l: Lot): Plan {
+  const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, front = k.c0 - 0.12, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: true, lift: false, low: -1, gone: new Map() }; let level!: Level;
+  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95, h = type ? DOOR_H : OPEN) => { level.openings.push({ u, v, along, w: wide, h, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
+  const open = (n: number, ceil: number) => {
+    level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level);
+    room('stairs', WALL, k.s0, 2.75, k.back); room('corridor', WALL, k.c0, R, k.c1); door(null, 1.55, k.s0 - 0.06, 'u', 2.4);
+  };
+  open(-1, 2.9);
+  room('armory', WALL, WALL, R, front); door('inner', w / 2, k.c0 - 0.06, 'u', 1.2);
+  room('electrical', 2.87, k.s0, R, k.back); door('staff', 6, k.s0 - 0.06, 'u');
+  open(0, 3.1);
+  const desk = 4.6, office = w - 5.2;
+  room('frontdesk', WALL, WALL, R, desk); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  room('squadroom', WALL, desk + 0.12, office - 0.12, front); door(null, w / 2, desk + 0.06, 'u', 1.8, 2.4); door('inner', 6, k.c0 - 0.06, 'u');
+  room('captain', office, desk + 0.12, R, front); door('inner', office - 0.06, front - 1.2, 'v');
+  room('interrogation', 2.87, k.s0, 8.6, k.back); door('inner', 4.2, k.s0 - 0.06, 'u');
+  room('staff', 8.72, k.s0, R, k.back); door('staff', 10.2, k.s0 - 0.06, 'u');
+  level.openings.push({ u: stationBackDoor(w), v: d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) });
   return p;
 }
 

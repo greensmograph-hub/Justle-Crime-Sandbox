@@ -165,7 +165,8 @@ export class Game {
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
     if (!l) { Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 }); return 'You make your way home.'; }
-    const f = lotFrame(l), [x, z] = f.at(f.w / 2, skeleton(l).c0 - 1.3);
+    // The station house has its front desk just inside the door; a lobby has its desk toward the back.
+    const f = lotFrame(l), [x, z] = f.at(f.w / 2, l.mark === 'precinct' ? 4 : skeleton(l).c0 - 1.3);
     Object.assign(this.player, { x, y: CURB, z, yaw: outwardYaw(l), vy: 0, pitch: 0, lag: 0 });
     for (let i = 0; i < 12; i++) this.interiors.update(this.player); this.syncRooms(true);
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
@@ -372,7 +373,7 @@ export class Game {
   arrive(nest: string, lot: number, spots: PersonSpot[]) {
     const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id)), folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id));
     spots.forEach((s, i) => {
-      const [x, z] = f.at(s.u, s.v), who = folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = this.crowd.make('resident', x, z, who, lot);
+      const [x, z] = f.at(s.u, s.v), who = s.role !== 'officer' && folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = s.role === 'officer' ? this.crowd.make('cop', x, z, null) : this.crowd.make('resident', x, z, who, lot);
       a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
       const room = this.interiors.room(lot, x, s.y, z)?.room; a.place = room?.place ?? -1; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
     });

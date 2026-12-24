@@ -7,7 +7,7 @@ import { clearance, hits, type Level, type Opening, type Plan, type Rect, type R
 
 export type Side = 'front' | 'back' | 'left' | 'right';
 export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number; /** Height of the seat under them, when they are sitting. */ seat?: number }
-export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer';
+export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer' | /** A police officer on duty indoors. */ 'officer';
 export type BoxSink = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => void;
 
 /** A clear piece of floor against a wall. x runs along the wall from 0 to w, z out into the room from 0 to d. */
