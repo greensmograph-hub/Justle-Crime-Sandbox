@@ -2,6 +2,8 @@
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
  */
+import { standOne } from '../game/dolly';
+import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
@@ -33,7 +35,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
     brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
-    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
     goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
@@ -47,12 +49,14 @@ export const SCENARIOS: Scenario[] = [
       },
       place: g => {
         atHome(g); face(g, g.furnPoint(g.sim.state.furn.find(f => f.kind === 'planter' && f.lot === g.city.home)!));
+        const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw); standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
         const garden = shops(g.sim, (_, k) => k === 'garden')[0];
         if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: soil, seeds, water' };
       },
     },
     tasks: [
       weed('plant', 'Plant a crop', 'Empty your planter when it is ready, then load it with soil, seeds and water. Plant by hand if you like.', 'The planting game runs, the plant shows as growing with hours left, and the grow light comes on.', s => stat(s, 'sown') > 0),
+      weed('wheels', 'Fetch supplies on the hand truck', 'Push the hand truck by your door to the garden supply (it is marked) and buy two or more crates.', 'What you buy goes straight on it, and one trip brings home what took four.', s => s.state.x.dolly.list.some(t => loadOf(s, t).length > 1)),
       weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
       weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
       weed('street', 'Sell on the street', 'Talk to somebody out on the pavement and sell them a little.', 'They take one to three, once a day each, at street price, and it draws some heat.', s => stat(s, 'weedStreet') > 0),

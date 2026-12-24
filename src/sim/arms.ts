@@ -1,3 +1,4 @@
+import { pushed } from './dolly';
 import type { Feature } from './features';
 import { arrestTerms } from './needs';
 import type { Result, Sim } from './sim';
@@ -44,7 +45,7 @@ export const slotOf = (id: WeaponId): 1 | 2 => (WEAPONS[id].slot === 'melee' ? 1
 export function choose(sim: Sim, id: WeaponId) { if (hasWeapon(sim, id)) sim.state.x.arms[WEAPONS[id].slot] = id; }
 /** The next weapon in a slot, for pressing its key again. */
 /** Bolt cutters are the thing in the player's hands: drawn, and not behind a crate. */
-export const cuttersOut = (sim: Sim, slot: number) => slot === 1 && !sim.state.hand && inSlot(sim, 1) === 'cutters';
+export const cuttersOut = (sim: Sim, slot: number) => slot === 1 && !sim.state.hand && !pushed(sim) && inSlot(sim, 1) === 'cutters';
 export function cycle(sim: Sim, slot: 1 | 2) { const all = weaponsOwned(sim, slot === 1 ? 'melee' : 'gun'), now = inSlot(sim, slot); if (now && all.length > 1) choose(sim, all[(all.indexOf(now) + 1) % all.length]); }
 /** Hands the player a weapon, with rounds if it needs them. Somebody who has one already keeps the rounds. */
 export function giveWeapon(sim: Sim, id: WeaponId, rounds = 0): Result {

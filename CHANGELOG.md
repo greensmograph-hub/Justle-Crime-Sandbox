@@ -7,6 +7,10 @@ until the next app update gives them a number.
 
 ## Unreleased
 
+- Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
+- You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
+- Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.
+- The Grow house scenario starts with a hand truck in the room. Test tour: "Hand truck".
 - People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
 - Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
 - Test tour: "People animation".
