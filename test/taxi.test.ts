@@ -1,3 +1,4 @@
+import { outOfTown } from '../src/world/country';
 import { describe, expect, it } from 'vitest';
 import type { Game, Input } from '../src/game/game';
 import { enterCar } from '../src/game/drive';
@@ -17,7 +18,7 @@ const reload = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())));
 function outside(seed = 3) { const g = street(seed), q = lotPoint(g.city.lots[g.city.home], -1.4); put(g, q.x, 0.15, q.z); return g; }
 /** In the back of a taxi that was called to the player's door. */
 function seated(seed = 3) { const g = outside(seed); callTaxi(g.sim, g.player); run(g, 90, () => !!cabFor(g)?.here); getIn(g, cabFor(g)!.car); return g; }
-const shops = (g: Game) => { const p = { x: g.player.x, z: g.player.z }, far = (l: { x0: number; z0: number }) => Math.hypot(l.x0 - p.x, l.z0 - p.z); return g.city.lots.filter(l => l.biz && !l.slant).sort((a, b) => far(a) - far(b)); };
+const shops = (g: Game) => { const p = { x: g.player.x, z: g.player.z }, far = (l: { x0: number; z0: number }) => Math.hypot(l.x0 - p.x, l.z0 - p.z); return g.city.lots.filter(l => l.biz && !l.slant && !outOfTown(g.city, l.x0)).sort((a, b) => far(a) - far(b)); };
 const to = (g: Game, l: ReturnType<typeof shops>[number]) => ({ ...doorOf(l), label: g.sim.lotName(l.id) });
 
 describe('fares and drivers', () => {

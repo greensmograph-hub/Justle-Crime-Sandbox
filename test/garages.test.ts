@@ -6,7 +6,7 @@ import { liftCars } from '../src/render/indoorCars';
 
 const copy = (s: Sim) => JSON.parse(JSON.stringify(s.snapshot())) as State;
 
-const shops = (s: Sim) => s.city.lots.filter(l => (l.biz === 'garage' || l.biz === 'chop') && !l.slant);
+const shops = (s: Sim) => s.city.lots.filter(l => (l.biz === 'garage' || l.biz === 'chop') && !l.slant && !s.city.corners[l.corner].roads);
 /** A save from before body shops had warehouses of their own. */
 const before = (s: Sim) => { const old = copy(s); delete old.x.layout.moved; delete old.x.layout.low; return old; };
 

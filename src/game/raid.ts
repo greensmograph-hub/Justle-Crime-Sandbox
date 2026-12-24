@@ -2,6 +2,7 @@
  * A rival gang raid as it happens in the street. They drive over, get out, go for the shop, and whoever is left gets
  * back in and drives off. Whether it was beaten back is settled by the simulation.
  */
+import { cornersBy } from '../world/country';
 import type { Gang } from '../sim/data';
 import { dist2 } from '../core/rng';
 import { ROAD_HALF, lotOf, lotPoint, type City } from '../world/city';
@@ -40,7 +41,7 @@ const length = (p: Spot[]) => p.reduce((n, q, i) => (i ? n + Math.hypot(q.x - p[
 
 /** A street corner a fair drive from there, and out of the player's sight if one can be had. */
 function startFrom(g: Game, to: Spot) {
-  const all = g.city.corners.map(c => ({ c, d: length(route(g.city, c, to)) })), far = (c: Spot) => dist2(c.x, c.z, g.player.x, g.player.z) > 40 * 40;
+  const all = cornersBy(g.city, to.x).map(c => ({ c, d: length(route(g.city, c, to)) })), far = (c: Spot) => dist2(c.x, c.z, g.player.x, g.player.z) > 40 * 40;
   const good = all.filter(q => q.d >= RAID.from[0] && q.d <= RAID.from[1]), hidden = good.filter(q => far(q.c)), pool = hidden.length ? hidden : good.length ? good : [...all].sort((a, b) => Math.abs(a.d - RAID.from[0]) - Math.abs(b.d - RAID.from[0])).slice(0, 1);
   return pool[Math.floor(Math.random() * pool.length)].c;
 }
@@ -110,7 +111,7 @@ export function raidStep(g: Game, dt: number) {
     if (waiting) return;
     if (!ours || !aboard) { g.convoy = null; return; }
     // Away to the far side of town.
-    const far = g.city.corners.reduce((a, b) => (dist2(b.x, b.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? b : a));
+    const far = cornersBy(g.city, c.x).reduce((a, b) => (dist2(b.x, b.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? b : a));
     g.traffic.send(c, drivingLine(g.city, c, far)); v.phase = 'gone'; v.t = 0;
   } else if (!ours) g.convoy = null;
   else if (dist2(c.x, c.z, g.player.x, g.player.z) > 90 * 90 || v.t > 40) { g.traffic.cars = g.traffic.cars.filter(o => o !== c); g.convoy = null; }

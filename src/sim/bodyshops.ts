@@ -17,11 +17,14 @@ const WIDE = 11, DEEP = 11;
 
 const inIndustry = (city: City, l: Lot) => { const b = city.blocks[l.block]; return b.kind === 'dock' || city.districts[b.district].kind === 'industrial'; };
 const roomy = (l: Lot) => (l.face < 2 ? l.x1 - l.x0 : l.z1 - l.z0) >= WIDE && (l.face < 2 ? l.z1 - l.z0 : l.x1 - l.x0) >= DEEP;
+/** The county's shops stand on their own by the road, and its barns are for farms. Neither is part of this. */
+const inTown = (city: City, l: Lot) => !city.corners[l.corner].roads;
 const plain = (city: City, l: Lot) => !!l.id && l.id !== city.home && !l.slant && !l.mark && !l.civic && !l.former && !l.yard && !l.grown && !l.crown;
 
 /** Buildings a save holds the player to: theirs, or with something of theirs in or about them. */
 function tied(city: City, s: State): Set<number> {
-  const x = (s.x ?? {}) as Partial<State['x']>, l = x.layout, out = new Set<number>();
+  // The league tables are takings, not places.
+  const { ranks: _, ...x } = (s.x ?? {}) as Partial<State['x']> & { ranks?: unknown }, l = x.layout, out = new Set<number>();
   for (const b of s.biz) if (b.faction === 0) out.add(lotOf(b.lot));
   for (const q of [...s.furn, ...s.orders]) out.add(lotOf(q.lot));
   for (const p of s.people) if (p.crew && p.post >= 0) out.add(lotOf(p.post));
@@ -38,9 +41,9 @@ function tied(city: City, s: State): Set<number> {
 
 /** Which shops go where. `s` is a save from before this, or nothing for a new city. */
 export function pickMoves(city: City, s?: State): Move[] {
-  const mine = s ? tied(city, s) : new Set<number>(), shops = city.lots.filter(l => (l.biz === 'garage' || l.biz === 'chop') && !l.slant && !l.mark && !l.civic && !l.former && !mine.has(l.id));
+  const mine = s ? tied(city, s) : new Set<number>(), shops = city.lots.filter(l => (l.biz === 'garage' || l.biz === 'chop') && inTown(city, l) && !l.slant && !l.mark && !l.civic && !l.former && !mine.has(l.id));
   const stays = (l: Lot) => inIndustry(city, l) && roomy(l), moves: Move[] = shops.filter(stays).map(l => [l.id, l.id]);
-  const free = city.lots.filter(l => !l.biz && plain(city, l) && inIndustry(city, l) && roomy(l) && !mine.has(l.id));
+  const free = city.lots.filter(l => !l.biz && inTown(city, l) && plain(city, l) && inIndustry(city, l) && roomy(l) && !mine.has(l.id));
   for (const l of shops.filter(q => !stays(q))) {
     const from = lotPoint(l, 0), far = (q: Lot) => { const p = lotPoint(q, 0); return Math.hypot(p.x - from.x, p.z - from.z) - (q.corner === l.corner ? 1000 : 0); };
     const best = free.reduce<Lot | undefined>((a, b) => (!a || far(b) < far(a) ? b : a), undefined);

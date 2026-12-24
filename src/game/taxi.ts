@@ -1,3 +1,4 @@
+import { outOfTown, roadsAt } from '../world/country';
 import type { PerspectiveCamera } from 'three';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { pushed } from '../sim/dolly';
@@ -11,6 +12,7 @@ import type { Game } from './game';
 import { drive, KERB, LANE, laneAt, laneOf, lengthOf, pointOn, stopRange, yawOf, type Lane, type Spot } from './lanes';
 import { beside, openDoor } from './raid';
 import { route } from './route';
+import { arriveOver, comingOut } from './tunnel';
 import { callIn } from './street';
 import type { Car } from './traffic';
 
@@ -48,10 +50,46 @@ function setDown(g: Game, c: Car) {
   const end = c.path?.at(-1); if (end) { const before = c.path!.at(-2) ?? c, l = laneOf(g.city, { ...end, yaw: Math.atan2(-(end.x - before.x), -(end.z - before.z)) }); Object.assign(c, { x: end.x, z: end.z, y: g.ground(end.x, end.z), yaw: yawOf(l) }); }
   Object.assign(c, { mode: 'parked', path: undefined, speed: 0, vx: 0, vz: 0, spin: 0, steer: 0, pitch: 0, roll: 0, braking: false, knocked: false });
 }
+// ---------- the tunnel ----------
+/** Whether the way from here to there goes through the tunnel. */
+const across = (g: Game, from: Spot, to: Spot) => outOfTown(g.city, from.x) !== outOfTown(g.city, to.x);
+const endBy = (g: Game, at: Spot): 0 | 1 => (outOfTown(g.city, at.x) ? 1 : 0);
+/** The way to drive from here into the mouth of the tunnel on this side: up to the corner before it, then straight in on the right. */
+function intoTunnel(g: Game, c: Spot & { yaw: number }): Spot[] {
+  const end = endBy(g, c), gate = g.city.country!.gates[end], at = g.city.corners[gate.corner], out = comingOut(g, end).yaw, yaw = out + Math.PI;
+  const l = laneOf(g.city, { x: at.x - Math.sin(out) * 20, z: at.z - Math.cos(out) * 20, yaw });
+  return [...drive(g.city, c, { ...l, along: Math.max(0, l.len - 9) }, LANE), comingOut(g, end, 0, -LANE), comingOut(g, end, 7, -LANE)];
+}
+/** Where the taxi comes out on the other side from here, and the way on from there. */
+function beyondTunnel(g: Game, from: Spot, to: Spot, out = KERB) {
+  const at = comingOut(g, endBy(g, from) ? 0 : 1, 2.5, LANE);
+  return { at, path: drive(g.city, at, laneAt(g.city, to), out) };
+}
+/** Sets the taxi off for a place, or for the tunnel when the place is on the other side of it. Returns the metres of driving in all. */
+function makeFor(g: Game, c: Car, to: Spot): number {
+  if (!across(g, c, to)) { headFor(g, c, pullUp(g, c, laneAt(g.city, to))); return lengthOf(c, c.path!); }
+  g.traffic.send(c, intoTunnel(g, c)); const b = beyondTunnel(g, c, to); return lengthOf(c, c.path!) + lengthOf(b.at, b.path);
+}
+/** Metres of driving left before the taxi is there, on both sides of the tunnel. */
+function left(g: Game, c: Car, to: Spot) {
+  const n = lengthOf(c, c.path ?? []); if (!across(g, c, to)) return n; const b = beyondTunnel(g, c, to); return n + lengthOf(b.at, b.path);
+}
+/** Through the tunnel in the back seat, and on to the far place. */
+function cross(g: Game, c: Car, to: Spot) {
+  const { at } = beyondTunnel(g, c, to); g.sim.advance(TAXI.tunnelHours);
+  Object.assign(c, at, { y: 0, speed: 0, vx: 0, vz: 0, spin: 0 }); Object.assign(g.player, { x: at.x, z: at.z, y: 0 }); g.player.yaw = g.carYaw = at.yaw;
+  headFor(g, c, pullUp(g, c, laneAt(g.city, to))); arriveOver(g);
+}
+
 /** What a trip there costs, how far the taxi drives, and the hours it takes on the clock. */
 export function quote(g: Game, to: Spot) {
-  const from = g.riding ?? g.player, path = route(g.city, from, to), metres = lengthOf(path[0], path), c = g.riding ?? { x: from.x, z: from.z, yaw: g.player.yaw }, long = lengthOf(c, drive(g.city, c, laneAt(g.city, to)));
-  return { metres, long, fare: fareFor(metres, isLate(g.sim)), hours: hoursFor(g.sim, long) };
+  const from = g.riding ?? g.player, c = g.riding ?? { x: from.x, z: from.z, yaw: g.player.yaw };
+  const streets = (a: Spot, b: Spot) => { const path = route(g.city, a, b); return lengthOf(path[0], path); };
+  if (!across(g, from, to)) { const metres = streets(from, to), long = lengthOf(c, drive(g.city, c, laneAt(g.city, to))); return { metres, long, fare: fareFor(metres, isLate(g.sim)), hours: hoursFor(g.sim, long) }; }
+  // The tunnel itself is a flat charge and a set time, however far off the county really lies.
+  const end = endBy(g, from), mouth = g.city.corners[g.city.country!.gates[end].corner], b = beyondTunnel(g, from, to), first = intoTunnel(g, c);
+  const metres = streets(from, mouth) + streets(b.at, to), long = lengthOf(c, first) + lengthOf(b.at, b.path);
+  return { metres, long, fare: fareFor(metres, isLate(g.sim), true), hours: hoursFor(g.sim, long) + TAXI.tunnelHours };
 }
 
 // ---------- getting one ----------
@@ -77,7 +115,7 @@ function hold(g: Game, c: Car) { const l = live(g); c.cab!.held = true; l.cab = 
 /** The one that was called sets off from a few streets away, where nobody sees it appear. */
 function dispatch(g: Game) {
   const t = taxis(g.sim), at = t.call!, l = live(g), p = g.player; t.call = null;
-  const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : a.adj.map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
+  const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : roadsAt(a).map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
   const best = ways.sort((a, b) => Number(a.seen) - Number(b.seen) || Math.abs(a.long - 90) - Math.abs(b.long - 90))[0], c = g.traffic.addCab(best.c.x, best.c.z, best.c.yaw, at.driver);
   hold(g, c); l.t = 0; c.speed = 6; headFor(g, c, stop);
 }
@@ -102,7 +140,7 @@ function seat(g: Game, c: Car) { const l = live(g), p = g.player; g.riding = c; 
 export function setOff(g: Game, to: Spot & { label: string }): boolean {
   const c = g.riding, l = live(g); if (!c?.cab || taxis(g.sim).trip) return false;
   const { fare } = quote(g, to), r = agree(g.sim, c.cab.driver, to, to.label, fare); if (!r.ok) return g.say(r);
-  const t = taxis(g.sim).trip!; t.yaw = c.yaw; t.dolly = c.cab.dolly; headFor(g, c, pullUp(g, c, laneAt(g.city, to))); l.total = Math.max(1, lengthOf(c, c.path!)); l.shown = meter(t); g.sfx('shut'); return true;
+  const t = taxis(g.sim).trip!; t.yaw = c.yaw; t.dolly = c.cab.dolly; l.total = Math.max(1, makeFor(g, c, to)); l.shown = meter(t); g.sfx('shut'); return true;
 }
 /** "Stop here": the meter stops, and the taxi pulls in at the next free place along the street. */
 export function stopHere(g: Game) {
@@ -115,7 +153,8 @@ export function stopHere(g: Game) {
 /** Sits back until they are there. The clock moves on by the time the way left would take, with everything that was due in it. */
 export function skip(g: Game) {
   const c = g.riding, t = taxis(g.sim).trip; if (!c?.path || !t || t.there) return;
-  look(g); g.sim.advance(hoursFor(g.sim, lengthOf(c, c.path))); setDown(g, c); Object.assign(g.player, { x: c.x, z: c.z, y: c.y }); g.interiors.update(g.player);
+  look(g); if (across(g, c, t.to) && !t.cut) { g.sim.advance(hoursFor(g.sim, lengthOf(c, c.path))); cross(g, c, t.to); }
+  g.sim.advance(hoursFor(g.sim, lengthOf(c, c.path!))); setDown(g, c); Object.assign(g.player, { x: c.x, z: c.z, y: c.y }); g.interiors.update(g.player);
   g.hooks.fade(`${t.label}\n${clockText(g.sim.state.hour)}`); arrive(g);
 }
 export const clockText = (h: number) => { const [n, half] = clock(Math.floor(h) % 24).split(' '); return `${n}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')} ${half}`; };
@@ -130,7 +169,10 @@ export function stepOut(g: Game) {
   // The last step up from the road.
   for (let i = 0; i < 8 && !groundHeight(g.city, q.x, q.z); i++) { q.x += Math.cos(c.yaw) * 0.2; q.z -= Math.sin(c.yaw) * 0.2; }
   g.riding = null; g.traffic.inside = null; g.carYaw = null; taxis(g.sim).trip = null; if (c.mode === 'route') Object.assign(c, { mode: 'parked', path: undefined, speed: 0, vx: 0, vz: 0 });
-  g.walls.resolve(q, 0.35, 0); Object.assign(p, { x: q.x, z: q.z, y: g.ground(q.x, q.z), vy: 0, lag: 0, pitch: 0, yaw: c.yaw - Math.PI / 2 }); g.interiors.update(p); openDoor(c, 3); g.sfx('door');
+  g.walls.resolve(q, 0.35, 0);
+  // Something at the curb can push them back off it. They step up past it.
+  for (let i = 0; i < 4 && !groundHeight(g.city, q.x, q.z); i++) { q.x += Math.cos(c.yaw) * 0.4; q.z -= Math.sin(c.yaw) * 0.4; g.walls.resolve(q, 0.35, 0); }
+  Object.assign(p, { x: q.x, z: q.z, y: g.ground(q.x, q.z), vy: 0, lag: 0, pitch: 0, yaw: c.yaw - Math.PI / 2 }); g.interiors.update(p); openDoor(c, 3); g.sfx('door');
   const d = g.sim.state.x.dolly.list.find(o => o.id === id); if (d) Object.assign(d, { x: p.x - Math.sin(p.yaw) * 1.1, z: p.z - Math.cos(p.yaw) * 1.1, y: p.y, yaw: p.yaw }); if (c.cab) c.cab.dolly = undefined;
   sendOff(g, c, 2.6);
 }
@@ -171,16 +213,16 @@ export function rideCamera(g: Game, camera: PerspectiveCamera, dt: number) {
 function resume(g: Game) {
   const t = taxis(g.sim).trip!, p = g.player, l = live(g), c = g.traffic.addCab(p.x, p.z, t.yaw ?? p.yaw, t.driver); hold(g, c); l.here = true; c.cab!.dolly = t.dolly; seat(g, c); l.shown = meter(t);
   if (t.cut) t.there = true; if (t.there) { c.mode = 'parked'; return; }
-  headFor(g, c, pullUp(g, c, laneAt(g.city, t.to))); l.total = lengthOf(c, c.path!) / Math.max(0.05, 1 - t.done);
+  l.total = makeFor(g, c, t.to) / Math.max(0.05, 1 - t.done);
 }
 function rideOn(g: Game, dt: number) {
   const c = g.riding!, p = g.player, l = live(g), t = taxis(g.sim).trip; Object.assign(p, { x: c.x, z: c.z, y: c.y, vy: 0, lag: 0 });
   if (!g.traffic.cars.includes(c)) { stepOut(g); return; }
   if (!t) { if (g.wanted) { says(g, 'Police? Not in my taxi. Out.', 'bad'); stepOut(g); } return; }
   t.yaw = c.yaw; if (t.there) { if (g.wanted) { says(g, 'I don\'t want any trouble. Out.', 'bad'); payUp(g, 'exact'); } return; }
-  if (c.mode === 'parked') { arrive(g); return; }
+  if (c.mode === 'parked') { if (!t.cut && across(g, c, t.to)) cross(g, c, t.to); else arrive(g); return; }
   if (!t.cut) {
-    t.done = clamp(1 - lengthOf(c, c.path ?? []) / l.total, t.done, 1); const n = meter(t); if (n !== l.shown) { l.shown = n; g.sfx('tick', 0.45); }
+    t.done = clamp(1 - left(g, c, t.to) / l.total, t.done, 1); const n = meter(t); if (n !== l.shown) { l.shown = n; g.sfx('tick', 0.45); }
     if (t.done > 0.4) look(g); if (g.wanted) { says(g, 'Is that for you? I\'m pulling over.', 'bad'); stopHere(g); }
   }
   if ((l.talk -= dt) <= 0) { l.talk = 11 + Math.random() * 8; l.said = chatter(g.sim, t, g.corner().district, l.said); says(g, l.said); }

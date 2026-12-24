@@ -24,11 +24,11 @@ describe('new game options', () => {
     expect(s.goals.at(-1)!.hint).toBe('Hold 27 corners.');
     s.tick(300); expect(s.now()).toBeCloseTo(24 + 9 + 24, 0);
     const again = new Sim(JSON.parse(JSON.stringify(s.snapshot())));
-    expect(again.city.corners.length).toBe(36);
+    expect(again.city.corners.filter(c => !c.roads).length).toBe(36);
     expect(again.options).toEqual(s.options);
   });
   it('loads a save made before there were choices', () => {
-    const state = JSON.parse(JSON.stringify(new Sim(9).snapshot()));
+    const state = JSON.parse(JSON.stringify(new Sim(9, { country: false }).snapshot()));
     delete state.options;
     const s = new Sim(state);
     expect(s.options).toEqual(DEFAULTS);
@@ -44,7 +44,7 @@ describe('new game options', () => {
       const s = new Sim(seed, { size });
       for (const b of s.state.biz) if (s.kind(b) !== 'bank' && s.kind(b) !== 'home') { b.status = 'owned'; b.faction = 0; }
       for (let k = 0; k < 8; k++) (s as unknown as { spreadInfluence(): void }).spreadInfluence();
-      expect(s.corners(0), `${seed}: ${s.corners(0)} held with every shop`).toBeGreaterThanOrEqual(cornersToWin(s.city.corners.length, 0.75));
+      expect(s.corners(0), `${seed}: ${s.corners(0)} held with every shop`).toBeGreaterThanOrEqual(cornersToWin(s.city.corners.filter(c => !c.roads).length, 0.75));
     }
   });
 });
