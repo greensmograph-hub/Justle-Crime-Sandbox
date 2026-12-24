@@ -304,9 +304,9 @@ export const SUFFIX: Record<BizKind, string[]> = {
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */
-export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false, country = false): City {
+export function generateCity(seed: number, size = GRID, map: MapKind = 'classic', ring = true, banks = false, type: CityType = 'metro', homeKind: DistrictKind | null = null, variety = false, fenced = false, country = false, airport = false): City {
   // Whoever comes from the suburbs still has them in town. Everybody else finds them out in the county.
-  const moved = country && homeKind !== 'suburb', made = townOf(seed, size, map, ring, banks, type, homeKind, variety, fenced, moved); return country ? addCountry(made) : made;
+  const moved = country && homeKind !== 'suburb', made = townOf(seed, size, map, ring, banks, type, homeKind, variety, fenced, moved); return country ? addCountry(made, airport) : made;
 }
 function townOf(seed: number, size: number, map: MapKind, ring: boolean, banks: boolean, type: CityType, homeKind: DistrictKind | null, variety: boolean, fenced: boolean, moved: boolean): City {
   const city = layCity(seed, size, map, ring, banks, type, homeKind, variety, false, fenced, moved);

@@ -29,6 +29,7 @@ import { smuggling } from './smuggling';
 import { hall } from './hall';
 import { rare } from './rare';
 import { county } from './county';
+import { airport } from './airport';
 import { tied } from './tied';
 import { schemes } from './schemes';
 import { upgrades } from './upgrades';
@@ -136,7 +137,7 @@ export const FEATURES = {
   pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, racing,
-  county,
+  county, airport,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

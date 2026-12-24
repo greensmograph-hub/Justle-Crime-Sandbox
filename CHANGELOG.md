@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A small airfield in the county, in new games: security that keeps your guns and searches your bag, a baggage handler who gets goods past it and flies them out, and a freight agent who sends stolen cars abroad. Nobody sells a way out of the country yet.
+
 - Life out in the county: a motorcycle club and a liquor family to pay, sell to or be robbed by, a sheriff who notices strangers, a room to lie low in at the roadhouse, and city heat that fades three times as fast while you are out of town. Barns hide bigger grows.
 
 - There is a county outside town, in new games. A tunnel at the edge of the city leads to it: drive, ride or walk in, and you come out among farms, barns, woods, a lake, a gas station, a roadhouse and a few shops. It takes 20 minutes by car, 45 by bicycle and an hour and a half on foot. The police shut the tunnel while they are after you.
