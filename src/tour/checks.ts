@@ -155,7 +155,7 @@ function rented(out: boolean, owned = false): Jump {
 }
 /** A few steps back from a building's street door, far enough to read the number over it. */
 const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
-const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
+export const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
 const cash = (sim: Sim, n: number, bank = 0) => { sim.state.dirty = n; sim.state.bank = bank; };
 const roof = (map: MapKind): Jump => ({ options: { map }, sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) });
 const trusting = (sim: Sim, rel: number, favors: number, ...kinds: Parameters<typeof shop>[1][]) => {

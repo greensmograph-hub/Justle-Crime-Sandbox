@@ -19,9 +19,12 @@ const plus = (to: Partial<Record<Item, number>>, k: Item, n: number) => { if (n 
 export function noteMade(sim: Sim, lot: number, out: Partial<Record<Item, number>>, cash = 0, clicks = 0) {
   const l = today(sim, lot); for (const k of Object.keys(out) as Item[]) plus(l.made, k, out[k]!);
   l.cash += cash; l.clicks += clicks;
+  const green = (out.weed ?? 0) + (out.shake ?? 0); if (green > 0) sim.bump('weedGrown', green);
 }
 export function noteSold(sim: Sim, lot: number, k: Item | null, n: number, money: number) {
   const l = today(sim, lot); if (k) plus(l.sold, k, n); l.money += money;
+  // Running totals for the test tour's scenarios.
+  if (k === 'weed' || k === 'shake') { sim.bump('weedSold', n); sim.bump('weedCash', money); }
 }
 
 /** Days with a full day's figures, the oldest of which may be dropped from the average. */

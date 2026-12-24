@@ -46,7 +46,7 @@ function lights(sim: Sim) {
   for (const lot of new Set(s.furn.filter(lit).map(f => f.lot))) {
     if (dark(sim, lot)) continue;
     const due = lampsAt(sim, lot) * GROW.light;
-    if (s.dirty >= due) s.dirty -= due; else if (s.bank >= due) s.bank -= due;
+    if (s.dirty >= due) { s.dirty -= due; sim.bump('paidLights', due); } else if (s.bank >= due) { s.bank -= due; sim.bump('paidLights', due); }
     else { G.unlit.push(lot); sim.say(`No money for the grow lights at ${sim.lotName(lot)} (${money(due)}). The plants there hardly grow`, 'bad'); }
   }
 }
@@ -80,7 +80,7 @@ function thieves(sim: Sim, lot: number) {
   if (planters.length < GROW.farm) return;
   const ready = planters.filter(f => f.crop && (f.done > 0 || (f.left > 0 && f.left <= GROW.ripe)));
   if (ready.length < GROW.farm || !dice(sim, `ripe ${lot}`).chance(burglaryChance(sim, lot) * GROW.keen)) return;
-  const took = ready.slice(0, GROW.armful);
+  const took = ready.slice(0, GROW.armful); sim.bump('plantsStolen', took.length);
   for (const f of took) { if (f.done) { f.done = 0; f.extra = 0; delete f.shake; } else { f.left = 0; delete f.mold; } }
   sim.say(`Thieves got into ${sim.lotName(lot)} and cut down ${took.length} ripe plants. A camera or a guard would put them off`, 'bad');
 }

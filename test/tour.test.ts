@@ -92,6 +92,6 @@ describe('tour saves', () => {
     expect(tally(CHECKS, again, '1.0.0')).toEqual({ works: 1, broken: 1, retest: 0, left: CHECKS.length - 2 });
     const text = report(CHECKS, again, '1.0.0'); expect(text.indexOf('BROKEN')).toBeLessThan(text.indexOf('WORKS')); expect(text).toContain('the sea flickers');
     const later = report(CHECKS, again, '1.1.0'); expect(later).toContain('NEEDS RETEST (2)'); expect(later).toContain('(marked broken on 1.0.0)'); expect(later).toContain('the sea flickers'); expect(later).not.toContain('\nBROKEN');
-    box.setItem(TOUR_MARKS, 'junk'); expect(loadMarks(box)).toEqual({ notes: {}, current: '' });
+    box.setItem(TOUR_MARKS, 'junk'); expect(loadMarks(box)).toEqual({ notes: {}, current: '', runs: {} });
   });
 });

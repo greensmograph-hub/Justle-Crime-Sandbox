@@ -1,3 +1,4 @@
+import { runOf } from '../tour/scenarios';
 import { SPECS } from '../game/carPhysics';
 import { powerShort } from '../sim/power';
 import { clamp } from '../core/rng';
@@ -26,7 +27,8 @@ export class Hud {
     this.set('clock', `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, ${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`);
     const here = buildingAt(g.city, g.player.x, g.player.z); this.set('place', `${here ? addressOf(g.city, here.id).text : c.name}, ${g.city.districts[c.district].name}`); this.set('turf', f === 0 ? 'Your corner' : f < 0 ? 'Open turf' : `${g.sim.factionName(f)} turf`); this.tone('turf', sideTone(f));
     this.set('dirty', money(s.dirty)); this.set('bank', `${money(s.bank)} in the bank`);
-    const goal = g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
+    // A test tour scenario puts its own goal where the game's usually stands.
+    const run = runOf(g.sim), goal = run ? { text: run.goal.text, hint: `${run.goal.show(run.goal.have(g.sim))} so far` } : g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${g.fallen ? 0 : clamp(s.health, 0, 100)}%`; this.tone('health', s.health > 60 ? 'cash' : s.health > 30 ? 'bank' : 'bad');
     const self = me(g.sim), worn = fatigue(g.sim), look = rank(g.sim); ($('energy').firstElementChild as HTMLElement).style.width = `${self.energy}%`; this.tone('energy', ['you', 'goal', 'bad'][worn]);
     this.set('tired', ['Energy', 'Tired', 'Worn out'][worn]); this.set('style', `${style(g.sim)} · ${look.name}`); this.tone('style', look.gain > 1 ? 'cash' : look.gain < 1 ? 'bad' : 'plain');
