@@ -22,7 +22,7 @@ const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>
 const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it', mist: 'pump, then hold' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
-  private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
+  private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = []; /** When each bag was sealed, and when a bud last landed. */ private sealed: number[] = []; private landed = -9;
   constructor(readonly job: Job, private task: Task, private kind: FurnKind, private title: string, private play: (n: Sfx, v?: number) => void, /** The color going on the wall. */ private tint = '#e8e4f0') {}
   mount(el: HTMLElement) {
     el.innerHTML = '<div class="craft"><div class="ui-title"></div><div class="ui-hint"></div><canvas role="img"></canvas><div class="ui-hint keys"></div></div>';
@@ -68,6 +68,12 @@ export class CraftView implements MiniGame {
   /** Each sound a job makes has something to see with it. A slip also jolts the picture. */
   private react(s: Sfx) {
     const [x, y] = this.spot();
+    if (this.kind === 'bagger') {
+      // Crumbs jump as buds land, and the heat sealer claps shut on a bag that's done.
+      if (s === 'tick') { this.landed = this.t; this.spray(3, ['#8fbc5a', '#587f3a', '#f0a850'], x, Math.min(y, 190)); return; }
+      const j = this.job as Fill;
+      if (j.marks.length > this.sealed.length) { const i = this.sealed.push(this.t) - 1; this.play('shut', 0.5); this.spray(j.marks[i] > 0.5 ? 6 : 3, j.marks[i] > 0.5 ? ['#c8ffb0', '#50d070'] : ['#8fbc5a', '#587f3a'], 60 + i * 100, 86); this.shake = Math.max(this.shake, 0.1); }
+    }
     if (s === 'snip') this.spray(7, ['#5fa843', '#3f7a30', '#a6d86a'], x, y);
     else if (s === 'drop') { this.spray(8, this.task === 'sow' ? ['#7a5638', '#4c3322'] : ['#c8c4b8', '#8a8578'], x, y); this.shake = Math.max(this.shake, 0.08); }
     else if (s === 'pin' || s === 'hit' || s === 'snap') this.spray(9, ['#fff2b0', '#ffffff', TONES.cash], x, y);
@@ -90,7 +96,7 @@ export class CraftView implements MiniGame {
   private draw() {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 34, (Math.random() - 0.5) * this.shake * 34);
-    if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
+    if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) { if (this.kind === 'bagger') this.bags(j); else this.jars(j); }
     else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j); else if (j instanceof Roll) this.wall(j); else if (j instanceof Lay) this.laying(j); else if (j instanceof Mist) this.misting(j);
     for (const b of this.bits) this.box(b.c, b.x - 2, b.y - 2, 4, 4);
     g.restore(); g.textBaseline = 'alphabetic'; if (j.done) this.stamp(j.score);
@@ -227,6 +233,30 @@ export class CraftView implements MiniGame {
       // The spout, or the hand dropping buds in.
       if (j.lumpy) { this.box('#e0a878', cx - 15, 6, 30, 18); for (let k = 0; k < 3; k++) this.box('#c98f60', cx - 13 + k * 10, 22, 7, 9); if (j.held) { g.fillStyle = '#8fbc5a'; g.beginPath(); g.arc(cx, 34 + ((this.t * 4) % 1) * Math.max(10, top - 40), 5 + j.lump * 40, 0, 7); g.fill(); } }
       else { this.box('#9aa0a8', cx - 9, 0, 18, 32); this.box('#c8ccd0', cx - 5, 32, 10, 12); if (j.held || j.tail > 0.002) this.box(tint, cx - (j.held ? 3 : 1), 44, j.held ? 6 : 2, Math.max(0, top - 44)); }
+    }
+  }
+  /** Five zip bags on the table. Each swells as buds drop in, and the sealer claps it shut. */
+  private bags(j: Fill) {
+    const { g } = this, base = 206, tall = 120, wide = 62;
+    this.box('#4a4e56', 0, base, W, 6); this.box('#33363c', 0, base + 6, W, 18);
+    for (let i = 0; i < j.level.length; i++) {
+      const cx = 60 + i * 100, lvl = j.level[i], on = i === j.at && !j.done, m = j.marks[i], when = this.sealed[i] ?? -9, age = this.t - when, mark = base - j.line[i] * tall;
+      // It wobbles as each bud lands, and hops when it is sealed.
+      const jolt = on ? Math.max(0, 1 - (this.t - this.landed) * 7) : 0, hop = age < 0.3 ? Math.sin((age / 0.3) * Math.PI) : 0, w = wide + lvl * 8 + jolt * 7, top = base - tall - hop * 10, x = cx - w / 2;
+      g.save(); g.translate(0, -hop * 6);
+      g.fillStyle = 'rgba(200,230,240,.13)'; g.beginPath(); g.moveTo(cx - wide / 2, top); g.quadraticCurveTo(x - 6, base - 30, x + 4, base); g.lineTo(x + w - 4, base); g.quadraticCurveTo(x + w + 6, base - 30, cx + wide / 2, top); g.closePath(); g.fill(); g.strokeStyle = on ? INK : DIM; g.lineWidth = on ? 3 : 2; g.stroke();
+      for (let k = 0; k < Math.floor(lvl * 34); k++) { const a = (k * 0.618 + 0.2) % 1; g.fillStyle = ['#6f9a48', '#8fbc5a', '#587f3a'][k % 3]; g.beginPath(); g.arc(x + 9 + a * (w - 18), base - 6 - (k / 34) * (tall - 4) - jolt * (k % 3), 7, 0, 7); g.fill(); }
+      this.line([[x + 9, top + 14], [x + 7, base - 12]], 'rgba(255,255,255,.3)', 4);
+      // The zip strip, open until the bag is sealed.
+      this.box('#50d070', cx - wide / 2 - 2, top - (m === undefined ? 5 : 1), wide + 4, 4); if (m !== undefined) this.box('#2f9a50', cx - wide / 2 - 2, top + 3, wide + 4, 3);
+      g.restore();
+      const c = m === undefined ? TONES.goal : m > 0.5 ? TONES.cash : TONES.bad; g.setLineDash(m === undefined ? [6, 5] : []); this.line([[x - 8, mark], [x + w + 8, mark]], c, 3); g.setLineDash([]);
+      if (m !== undefined) {
+        // The sealer's bar comes down hot, then lifts away.
+        if (age < 0.28) { const down = Math.min(1, age / 0.08); this.box('#c04838', x - 8, top - 26 + down * 20, w + 16, 12); g.globalAlpha = 1 - age / 0.28; this.box('#ffd070', x - 10, top - 6, w + 20, 7); g.globalAlpha = 1; }
+        else { const pop = Math.max(0, 1 - (age - 0.28) * 6); g.font = `${20 + Math.round(pop * 12)}px "Jersey 10", sans-serif`; g.textAlign = 'center'; g.fillStyle = c; g.fillText(m > 0.85 ? 'TIGHT' : m > 0.5 ? 'OK' : lvl > j.line[i] ? 'Over' : 'Short', cx, base - tall - 16); }
+      }
+      if (on) { this.box('#e0a878', cx - 15, 6, 30, 18); for (let k = 0; k < 3; k++) this.box('#c98f60', cx - 13 + k * 10, 22, 7, 9); if (j.held) { g.fillStyle = '#8fbc5a'; g.beginPath(); g.arc(cx, 34 + ((this.t * 4) % 1) * Math.max(10, base - lvl * tall - 40), 5 + j.lump * 40, 0, 7); g.fill(); } }
     }
   }
   /** A lump of ember clay on the slab, with rings closing in on it. */

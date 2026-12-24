@@ -132,6 +132,10 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 - **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
 - **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
 
+## Weed packaging (gang agent, for the Claude project)
+
+The owner handed this piece of the weed chain to the gang agent (README "Packaging weed"). It adds the item `baggies` and the `bagger` table, gives shops that take weed the same demand for bags, changes the edibles icon color, and changes how corners and the street sell weed. Shop prices of loose weed, jars and edibles are unchanged. One corner number is changed: `SELL.weed.price` went from 1.3 to 1.05, so that a corner selling bags stays near what a weed corner made before (about $1,080 a day in the eight-corner test, against $970 with loose weed on the old code).
+
 ## Still true from the earlier jobs
 
 - Every table of hours is in `src/sim/schedule.ts`. Store as little as possible, keep people out of sight cheap, let nobody appear or vanish in view (`comeIn` and `goHome` in `src/game/schedule.ts`), stay right when time jumps (`Sim.advance`), and keep `test/balance.test.ts` passing.

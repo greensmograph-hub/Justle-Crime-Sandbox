@@ -23,6 +23,7 @@ function answer(g: Game, f: Furn, task: Task) {
   if (task === 'sow') puffAt(g, f, 'soil', 0.4, 'drop', 0.8);
   else if (f.kind === 'oven') puffAt(g, f, 'steam', 1.05);
   else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1);
+  else if (f.kind === 'bagger') puffAt(g, f, 'leaf', 1.05);
   else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1);
 }
 const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); answer(g, f, task); g.hooks.toast(`${word(score)}. ${score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > 0.3 ? 'good' : 'info'); }); };
@@ -83,7 +84,7 @@ function job(g: Game, f: Furn) {
   // Loading a planter goes straight on to planting it.
   const load = { label: `Load ${name}`, act: () => {
     const idle = f.left <= 0; if (!g.say(sim.load(f))) return;
-    if (plant) puffAt(g, f, 'soil', 0.4, 'drop', 0.6); else if (f.kind === 'oven') puffAt(g, f, 'spark', 0.9, 'shut', 0.6); else if (f.kind === 'dryer' || f.kind === 'vaper') puffAt(g, f, 'leaf', 1.1, 'drop', 0.5);
+    if (plant) puffAt(g, f, 'soil', 0.4, 'drop', 0.6); else if (f.kind === 'oven') puffAt(g, f, 'spark', 0.9, 'shut', 0.6); else if (f.kind === 'bagger' || f.kind === 'dryer' || f.kind === 'vaper') puffAt(g, f, 'leaf', 1.1, 'drop', 0.5);
     if (plant && idle && canWork(f)) work(g, f);
   } }, alt = room ? load : undefined;
   if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };

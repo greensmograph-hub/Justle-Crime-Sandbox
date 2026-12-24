@@ -10,10 +10,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
 - A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
 - Buildings you already own keep as they were.
+- Weed packaging. A new bagging table turns 8 weed into 8 bags in an hour, by you or your operators. Bags pay more than loose bud and people on the street buy them; loose bud is mostly turned down.
+- Every weed product now says how showy it is: loose and dry weed are Low key, bags and cured jars Noticed, edibles Flashy. You see it where you carry and sell them. Edibles draw more buyers and more police, and come in loud foil pouches.
+- A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.
+- Cured jars and edibles can be sold by hand in the street. Corners sell bags first, then jars and edibles, and loose weed only when there is nothing else.
+- Bagging by hand: buds bounce in, each bag wobbles, and a heat sealer claps it shut.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 - Two wholesalers supply those shops, and will sell to you by the crate for less than shop prices once you have a shop of your own or a shopkeeper puts in a word. Phone, Order page, shows the way.
 - A shopkeeper who put in a word minds if you sell shops the goods their wholesaler carries. Each takes it their own way: some want a share, some don't care, some will shut you out. What they say when you ask gives it away, and you can tell them up front or keep quiet.
 - Hold a wholesaler up and its shops run short and pay more for a few days.
+
+## 0.71.1
+
+- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
 
 ## 0.71.0
 

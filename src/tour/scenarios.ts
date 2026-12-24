@@ -52,13 +52,14 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
     brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
-    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you, and taxis you can wave down or call from the Order page. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    kit: '$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you, and taxis you can wave down or call from the Order page. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
     goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
       sim: s => {
         // The place starts clean. Pests can still turn up after a few days, as anywhere.
         s.state.x.pests.clear[s.city.home] = s.state.day + 4;
+        furnish(s, s.city.home, 'bagger');
         // Two more shops near home that take weed, on top of the cousin's bar.
         for (const b of shops(s, (b, k) => ['corner', 'laundry', 'barber', 'diner'].includes(k) && b.status === 'free' && !isStraight(s, b) && owner(s, b).rel < 8).slice(0, 2)) { const p = owner(s, b); p.rel = s.trustFor('deal', p) + 2; p.met = true; }
         const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
@@ -78,12 +79,13 @@ export const SCENARIOS: Scenario[] = [
       weed('wheels', 'Fetch supplies on the hand truck', 'Push the hand truck by your door to the garden supply (it is marked) and buy two or more crates.', 'What you buy goes straight on it, and one trip brings home what took four.', s => s.state.x.dolly.list.some(t => loadOf(s, t).length > 1)),
       weed('taxi', 'Take a taxi', 'Wave down one with a lit roof sign, or call one on the phone (Tab, Order). Pick a place on the map and ride or skip there.', 'You see the fare before you agree. A loaded hand truck or a crate in your arms won\'t go in, but what is in your pockets will. Tip well if the driver notices it.', s => stat(s, 'taxiRides') > 0),
       weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
+      weed('bag', 'Bag it up', 'Put 8 weed in the bagging table. Bag it by hand if you like, then collect.', 'An hour later you have 8 bags of bagged weed, marked Noticed. Bags pay more than loose bud, and people on the street buy them.', s => stat(s, 'weedBagged') > 0),
       weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
-      weed('street', 'Sell on the street', 'Talk to somebody out on the pavement and sell them a little.', 'The offer says how risky it is. They take one to three, once a day each, at street price. If somebody watching calls the police you get a warning and time to walk away. An officer who sees it wants you at once.', s => stat(s, 'weedStreet') > 0),
+      weed('street', 'Sell on the street', 'Talk to somebody out on the pavement and sell them a bag or two. Try loose bud on somebody too.', 'The offer says how showy the product is and how risky the sale. Loose bud is mostly turned down. They take one to three bags, once a day each, at street price. If somebody watching calls the police you get a warning and time to walk away. An officer who sees it wants you at once.', s => stat(s, 'weedStreet') > 0),
       weed('expand', 'Grow to four planters', 'Order more planters on the phone (Tab, Order) and get all four going. Rent a backroom if you want room.', 'Deliveries arrive by drone, place where there is room, and each new planter adds its own light bill.', s => planters(s).length >= 4),
       weed('protect', 'Protect the grow', 'Look under Empire (Tab) at what the place is open to. Put a fan in, plus a carbon filter or a camera.', 'The page names smell, mold, thieves and the power bill, and each drops off the list once it is covered.', covered),
       weed('operator', 'Put an operator on it', 'Hire one of the people who know you (Tab, People) and make them the operator where the planters are.', 'They water, harvest onto the racks and replant from stock, for a daily wage.', s => s.crew().some(p => p.crew === 'operator')),
-      weed('runner', 'Let a runner sell', 'Put weed on the racks and hire a runner to that place.', 'They carry weed to shops that trust you, bring back the cash less their cut, and can be stopped or robbed.', s => stat(s, 'weedRun') > 0),
+      weed('runner', 'Let a runner sell', 'Put bagged weed on the racks and hire a runner to that place.', 'They carry weed to shops that trust you, bring back the cash less their cut, and can be stopped or robbed.', s => stat(s, 'weedRun') > 0),
       weed('goal', `Sell ${money(WEED_GOAL)} of weed`, 'Keep the grow running until the sales add up. Watch what it costs and what you lose.', 'The goal ticks over, and the Scenarios tab shows days taken, money in and out, and losses.', s => stat(s, 'weedCash') >= WEED_GOAL),
     ],
     numbers: s => {
@@ -171,7 +173,7 @@ export const SCENARIOS: Scenario[] = [
       locked: true, options: { rivals: 0, cash: 900 },
       sim: s => {
         const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), at = s.lot(b).corner, crew = s.state.people.filter(p => p.job === 'street' && !p.crew && p.lot < 1000).slice(0, 4), [seller, ...rest] = crew;
-        furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 70, vapes: 40, chip: 70 }); s.state.hour = 15; s.assign(seller, 'runner', b.lot); seller.met = true; seller.rel = 14;
+        furnish(s, b.lot, 'shelf'); Object.assign(b.store, { baggies: 70, vapes: 40, chip: 70 }); s.state.hour = 15; s.assign(seller, 'runner', b.lot); seller.met = true; seller.rel = 14;
         for (const p of rest) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
         // The shop's own corner, and the one beside it, which its name reaches.
         for (const c of [at, s.city.corners[at].adj[0]]) s.state.influence[c] = s.state.influence[c].map((_, f) => (f ? 0 : 9));
