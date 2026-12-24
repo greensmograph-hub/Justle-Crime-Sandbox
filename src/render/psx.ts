@@ -95,16 +95,19 @@ export class PsxRenderer {
     this.gl.info.autoReset = false;
     this.target = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, depthTest: false, uniforms: { uMap: { value: this.target.texture }, uSize: { value: new THREE.Vector2() } },
+      glslVersion: THREE.GLSL3, depthTest: false, uniforms: { uMap: { value: this.target.texture }, uSize: { value: new THREE.Vector2() }, uDust: { value: 0 } },
       vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec2 uSize; in vec2 vUv; out vec4 frag;
+      fragmentShader: /* glsl */ `uniform sampler2D uMap; uniform vec2 uSize; uniform float uDust; in vec2 vUv; out vec4 frag;
         const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
         void main(){ ivec2 p = ivec2(vUv * uSize); vec3 c = texelFetch(uMap, p, 0).rgb;
+          c = mix(c, c * vec3(0.94, 0.82, 0.64) + vec3(0.09, 0.065, 0.035), uDust * 0.75); // a film of brown dust
           c += (B[(p.x & 3) + (p.y & 3) * 4] / 16.0 - 0.47) / 31.0;
           frag = vec4(floor(clamp(c, 0.0, 1.0) * 31.0 + 0.5) / 31.0, 1.0); }`,
     }));
     this.quad.frustumCulled = false; this.post.add(this.quad);
   }
+  /** How brown with dust the air is, 0 to 1. */
+  set dust(v: number) { (this.quad.material as THREE.ShaderMaterial).uniforms.uDust.value = v; }
   resize(w: number, h: number, camera: THREE.PerspectiveCamera) {
     this.gl.setPixelRatio(1);
     // The canvas stays small; the browser scales it up with hard pixels.

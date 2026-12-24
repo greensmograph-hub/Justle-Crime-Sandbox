@@ -1,4 +1,4 @@
-import { houseOf, keepPlain, keepWhole, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { houseOf, keepPlain, keepSnug, keepWhole, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { planOf, replan } from '../world/interior';
 import type { Feature } from './features';
 import type { Sim, State } from './sim';
@@ -6,8 +6,9 @@ import type { Sim, State } from './sim';
 /** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
 /** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
 /** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
-export interface Layout { keep: number[]; whole?: number[]; plain?: number[] }
-export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [] }) } satisfies Feature<Layout>;
+/** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
+export interface Layout { keep: number[]; whole?: number[]; plain?: number[]; snug?: number[] }
+export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [], snug: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -56,4 +57,7 @@ export function settleOld(city: City, s: State) {
     }).map(l => l.id);
   }
   for (const id of x.plain) { keepPlain(city.lots[id]); replan(city, id); }
+  // Tall penthouses only gained bedrooms, so every number stays good: just the ones with the player's things in them keep their walls.
+  x.snug ??= city.lots.filter(l => tallOf(l) && (s.biz.some(b => b.faction === 0 && lotOf(b.lot) === l.id) || s.furn.some(f => lotOf(f.lot) === l.id) || s.crates.some(c => onLot(l, c.x, c.z)))).map(l => l.id);
+  for (const id of x.snug) { keepSnug(city.lots[id]); replan(city, id); }
 }
