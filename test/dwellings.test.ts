@@ -4,7 +4,7 @@ import { STEP } from '../src/game/physics';
 import { Sim, type State } from '../src/sim/sim';
 import { GRADES } from '../src/sim/data';
 import { backDoorsOf, backStep, footing, meets } from '../src/world/backdoors';
-import { WALL, frontDoors, generateCity, houseOf, keepPlain, lotFrame, tallOf, type Lot } from '../src/world/city';
+import { WALL, frontDoors, generateCity, houseOf, keepPlain, keepSnug, lotFrame, tallOf, type Lot } from '../src/world/city';
 import { lockOn, planOf, replan, type Level } from '../src/world/interior';
 
 const city = () => generateCity(1, 9, 'classic', true, false, 'metro', null, true);
@@ -72,6 +72,20 @@ describe('penthouses with loft ceilings', () => {
       }
     }
     expect(GRADES.open.cost).toBeGreaterThan(GRADES.loft.cost);
+  });
+  it('have two to four bedrooms, every one walked to from the front door, unless a save holds them', () => {
+    const seen = new Set<number>(), bad: string[] = [];
+    for (const l of [...of('loft'), ...of('open')]) {
+      const p = planOf(c, l.id), u = [...p.units.values()].find(q => q.grade)!, level = p.levels.find(v => v.n === u.level)!, mine = level.rooms.filter(r => r.place === u.place), beds = mine.filter(r => r.kind === 'bedroom');
+      seen.add(beds.length); expect(beds.length).toBeGreaterThanOrEqual(2); expect(beds.length).toBeLessThanOrEqual(u.grade === 'open' ? 4 : 3);
+      const solids = buildLevel(c, p, level, () => false).solids, { w, d } = lotFrame(l), front = level.openings.find(o => o.type === 'unit' && o.place === u.place)!;
+      const doors = level.openings.filter(o => o.type === 'inner' && o.along === 'v' && beds.some(r => Math.abs(o.u - r.u0) < 0.2 || Math.abs(o.u - r.u1) < 0.2) && beds.some(r => o.v > r.v0 && o.v < r.v1));
+      expect(doors.length).toBe(beds.length);
+      walk(level, solids, w, d, [[front.u, front.v - 0.5], ...doors.flatMap((o): [number, number][] => [[o.u - 0.5, o.v], [o.u + 0.5, o.v]])]).forEach((ok, k) => { if (!ok) bad.push(`${l.id}: ${k} of ${beds.length}`); });
+    }
+    expect(bad.slice(0, 10)).toEqual([]); expect([...seen].sort()).toEqual([2, 3, 4]);
+    const l = of('open')[0], count = () => planOf(c, l.id).levels.flatMap(v => v.rooms).filter(r => r.kind === 'bedroom').length, now = count();
+    keepSnug(l); replan(c, l.id); expect(count()).toBeLessThan(now);
   });
 });
 

@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { BACK_W, backDoorsOf, staffRoom } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
@@ -122,6 +122,7 @@ function plan(city: City, l: Lot): Plan {
     const id = unit(kind, place), W = u1 - u0, s = front - 2.3, b = u1 - 2;
     const kit = room('kitchen', u0, s, b - 0.12, front, id), bath = room('bath', b, s + 0.12, u1, front, id);
     door('unit', (kit.u0 + kit.u1) / 2, k.c0 - 0.06, 'u', 1.05, DOOR_H, id); door('inner', b - 0.06, (bath.v0 + bath.v1) / 2, 'v', 0.8);
+    if (tall && !isSnug(l)) return suite(id, tall, u0, u1, s, merge, kit);
     const main: RoomKind = kind === 'loft' ? 'loft' : kind === 'penthouse' ? 'penthouse' : W < 6.6 ? 'studio' : 'living';
     const beds = main === 'loft' || main === 'studio' ? 0 : W > 11 && tall !== 'open' ? 2 : 1, um = beds === 2 ? u0 + W * 0.46 : beds ? u0 + W * (tall === 'open' ? 0.68 : 0.56) : u1;
     // Loft ceilings go up through the floor above, over everything along the windows.
@@ -131,6 +132,26 @@ function plan(city: City, l: Lot): Plan {
     if (beds) {
       const mid = beds === 2 ? (um + u1) / 2 : u1, bed = room('bedroom', um + 0.12, WALL, mid, s, id); bed.high = high; door('inner', um + 0.06, s - 0.85, 'v', 0.85);
       if (beds === 2) { room(kind === 'penthouse' ? 'study' : 'bedroom', mid + 0.12, WALL, u1, s, id).high = high; door('inner', mid + 0.06, WALL + 0.95, 'v', 0.85); }
+    }
+  };
+  /**
+   * The living side of a penthouse with loft ceilings: two to four bedrooms in a column on one or both sides of a great
+   * room, each with its own door into it. A column has one at the windows and one behind it where there is depth.
+   */
+  const suite = (id: number, tall: Tall, u0: number, u1: number, s: number, join: typeof merge, kit: Room) => {
+    if (!ghost) p.units.get(id)!.grade = tall;
+    const W = u1 - u0, deep = s - WALL >= 4.8, grand = W >= 13.4, want = tall === 'open' ? (grand ? 4 : 3) : grand ? 3 : 2;
+    // Both sides need the width, and two on a side need the depth.
+    const sides = W >= 11 && (want > 2 || !deep) ? 2 : 1, beds = Math.min(want, sides * (deep ? 2 : 1)), cw = Math.min(3.8, Math.max(3, (W - 5.2) / sides));
+    const a = u0 + (sides > 1 ? cw + 0.12 : 0), b = u1 - cw - 0.12, high = level.ceil + FLOOR;
+    const live = room('penthouse', a, WALL, b, s, id); live.high = high; join(live, kit, level.ceil);
+    for (let i = 0, left = beds; i < sides; i++) {
+      const right = i === 0, n = Math.min(left - (sides - 1 - i), deep ? 2 : 1), from = right ? u1 - cw : u0, door_u = right ? b + 0.06 : a - 0.06, half = (WALL + s) / 2; left -= n;
+      for (let k = 0; k < n; k++) {
+        const v0 = n > 1 && k ? half + 0.06 : WALL, v1 = n > 1 && !k ? half - 0.06 : s;
+        room('bedroom', from, v0, from + cw, v1, id).high = high;
+        door('inner', door_u, n > 1 ? (v0 + v1) / 2 : s - 0.85, 'v', 0.85);
+      }
     }
   };
   const split = (u0: number, u1: number, min: number, put: (a: number, b: number, i: number) => void) => { const n = Math.max(1, Math.floor((u1 - u0 + 0.12) / min)), W = (u1 - u0 - (n - 1) * 0.12) / n; for (let i = 0; i < n; i++) put(u0 + i * (W + 0.12), u0 + i * (W + 0.12) + W, i); };

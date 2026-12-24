@@ -1,4 +1,4 @@
-import { houseOf, keepPlain, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { houseOf, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
 import { FURN } from './data';
 import type { Feature } from './features';
@@ -7,9 +7,10 @@ import type { Sim, State } from './sim';
 /** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
 /** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
 /** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
+/** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
 /** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
-export interface Layout { keep: number[]; whole?: number[]; plain?: number[]; clubs?: number[]; unwashed?: number[] }
-export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
+export interface Layout { keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
+export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -58,6 +59,9 @@ export function settleOld(city: City, s: State) {
     }).map(l => l.id);
   }
   for (const id of x.plain) { keepPlain(city.lots[id]); replan(city, id); }
+  // Tall penthouses only gained bedrooms, so every number stays good: just the ones with the player's things in them keep their walls.
+  x.snug ??= city.lots.filter(l => tallOf(l) && (s.biz.some(b => b.faction === 0 && lotOf(b.lot) === l.id) || s.furn.some(f => lotOf(f.lot) === l.id) || s.crates.some(c => onLot(l, c.x, c.z)))).map(l => l.id);
+  for (const id of x.snug) { keepSnug(city.lots[id]); replan(city, id); }
   // And for cellar clubs, which gained washrooms and balconies: one of the player's, or with anything of theirs about, stays at its depth.
   if (!x.clubs) {
     const lots = new Set<number>(), used = numbers(s);
