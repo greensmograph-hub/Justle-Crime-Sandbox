@@ -6,7 +6,7 @@ import { HOTEL, deskOf, hotelPrice, orderSize, quitHotel, signHotel, tastesOf } 
 import { BIG, bigFrom, bigPlace, bigSpot, bigText, bigWhy, claimBig, dropFor, dropOff, giveBig, handCar, hoursLeft, offerFrom, rewardText, rewardsOf, takeBig, tipped, type Big } from '../sim/missions';
 import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, partyName, partyOn, partyWhen, thankHost } from '../sim/parties';
 import { SKILL_KEYS, knows, skill } from '../sim/skills';
-import { money, type Person } from '../sim/sim';
+import { JOB, money, type Job, type Person } from '../sim/sim';
 import { doorstep, workplace } from '../sim/smuggling';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -46,13 +46,22 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
-  else rows.push({ label: 'Ask for work', run: () => { const r = sim.askForWork(p), j = sim.jobFrom(p); if (j && j.kind !== 'fetch') mark(g, j.target); return r; } });
+  else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
   const offer = offerFrom(sim, p); if (typeof offer === 'string') { if (p.rel >= 0) rows.push({ label: 'Ask about something bigger', note: offer, off: true, run: () => {} }); return rows; }
   rows.push({ label: 'Ask about something bigger', tone: 'goal', note: `${bigText(sim, offer)}`, run: () => page(panel, back => ({
-    title: `${p.first} needs a hand`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${bigText(sim, offer)}. ${bigWhy[offer.kind]}` }, { p: term(offer) }, { h: 'Your pick of the thanks', tone: 'cash' }, ...offer.rewards.map(r => { const [a, b] = rewardText(sim, r, offer); return { p: `${a}. ${b}.` }; }),
-      { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) markJob(g, j); } return r; } }],
+    title: `${p.first} needs a hand`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${bigText(sim, offer)}. ${bigWhy[offer.kind]}` }, { p: `${term(offer)} If you let them down: trust -${BIG.missed}, and nothing new from them for ${BIG.rest} days. Saying no costs nothing.` }, { h: 'Your pick of the thanks', tone: 'cash' }, ...offer.rewards.map(r => { const [a, b] = rewardText(sim, r, offer); return { p: `${a}. ${b}.` }; }),
+      { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) markJob(g, j); } return r; } },
+      { label: 'No thanks', run: () => { back(); return 'No harm done.'; } }],
   })) }); return rows;
+}
+/** A small job put to the player, to take or leave. */
+function workView(g: Game, p: Person, j: Job, back: () => void): View {
+  const { sim } = g, item = ITEMS[j.item].name.toLowerCase();
+  return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${j.kind === 'fetch' ? `You have ${sim.carrying(j.item)} ${item} on you.` : j.kind === 'deliver' ? 'They hand you the parcel now.' : 'Whoever pays up will think less of you, and police may notice.'}` },
+    { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(j.pay)}. You have ${JOB.hours} hours.` }, { p: `If you miss it: ${p.first} trusts you less (-${JOB.missed}). No money lost.` },
+    { label: "Yes, I'll do it", main: true, run: () => { const r = sim.askForWork(p), mine = sim.jobFrom(p); if (r.ok) { back(); if (mine && mine.kind !== 'fetch') mark(g, mine.target); } return r; } },
+    { label: 'No thanks', note: 'Costs you nothing', run: () => { back(); return 'No harm done.'; } }] };
 }
 const term = (j: Big) => (j.kind === 'run' ? `You have ${BIG.run} hours.` : j.kind === 'fetch' ? `You have ${BIG.fetch} hours.` : j.kind === 'guard' ? 'They come at 8 pm, and stay four hours at most.' : `You have ${BIG.days[j.kind]} days.`);
 function bigRows(g: Game, p: Person, j: Big): Row[] {

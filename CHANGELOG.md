@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Shopkeeper jobs are no longer taken just by asking. You see the job, the pay, the time you have and what missing it costs, then say yes or no. Saying no costs nothing.
 - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
 - Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
 - Fixed: the back door of the police station now shows in the wall where it opens.
