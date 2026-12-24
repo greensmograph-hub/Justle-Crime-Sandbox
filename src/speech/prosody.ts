@@ -3,9 +3,10 @@ import { PHONEMES, isVowel } from './phonemes';
 import type { Voice } from './voice';
 
 /**
- * Delivery layer: stress timing, phrase-final lengthening, punctuation pauses,
- * intonation contours (statement fall, yes/no question rise, wh-question fall),
- * and emotional/physical moods supported by the game.
+ * Delivery layer: connected speech (no staccato inter-word gaps), American English
+ * alveolar flapping (DX), polysyllabic shortening, cluster compression, unreleased
+ * coda stops, word-final Z devoicing tail, consonantal microprosody, late-vowel
+ * pitch-accent alignment, punctuation pauses, and moods.
  */
 
 export type Mood = 'calm' | 'angry' | 'scared' | 'drunk' | 'tired';
@@ -50,30 +51,86 @@ export interface TimedPhone {
   /** Is this phone preceded/followed by a vowel? */
   afterVowel: boolean;
   beforeVowel: boolean;
+  /** True when a stop precedes another stop/affricate and should release softly. */
+  unreleased?: boolean;
+  /** True for word-final / phrase-final Z (adds natural crisp devoiced tail). */
+  finalDevoice?: boolean;
+  /** Consonantal microprosody onset multiplier (+0.08 after voiceless obstruent, -0.04 after voiced stop). */
+  onsetF0?: number;
+  /** True on the final syllable of a statement (gentle breathy softening & taper). */
+  phraseEndFade?: boolean;
+  /** True right after a pause or utterance start (soft glottal attack). */
+  afterPause?: boolean;
 }
 
+const isMajorPause = (sym: string) => sym === 'PAU_C' || sym === 'PAU_P' || sym === 'PAU_E';
 const isVoicedObstruent = (sym: string) => {
   const t = PHONEMES[sym];
   return !!t && t.voiced && (t.cls === 'stop' || t.cls === 'fricative' || t.cls === 'affricate');
 };
+const isVoicelessObstruent = (sym: string) => {
+  const t = PHONEMES[sym];
+  return !!t && !t.voiced && (t.cls === 'stop' || t.cls === 'fricative' || t.cls === 'affricate');
+};
+const isStopLike = (sym: string) => {
+  const t = PHONEMES[sym];
+  return !!t && (t.cls === 'stop' || t.cls === 'affricate');
+};
+const isConsonant = (sym: string) => !isVowel(sym) && !sym.startsWith('PAU_') && sym !== 'GLOT';
 
-/** Build timed phoneme schedule with stress, rhythm, pauses, and F0 contour. */
+/** Build timed phoneme schedule with connected speech, flapping, stress, rhythm, and F0 contour. */
 export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): TimedPhone[] {
   const mp = MOODS[mood];
   const rate = Math.max(0.55, Math.min(1.6, voice.speed * mp.speed));
   const baseF0 = Math.max(78, Math.min(275, voice.pitch * mp.pitch));
   const span = voice.expressive * mp.range;
-  const toks = ut.tokens;
-  if (!toks.length) return [];
+  const rawToks = ut.tokens;
+  if (!rawToks.length) return [];
+
+  // 1. Build connected stream: strip PAU_S between words inside a clause!
+  //    Only insert a tiny GLOT dip when two vowels meet across a word boundary (e.g. "too early").
+  const toks: PhonemeToken[] = [];
+  for (let i = 0; i < rawToks.length; i++) {
+    const t = rawToks[i];
+    if (t.sym === 'PAU_S') {
+      const prev = toks[toks.length - 1];
+      const next = rawToks[i + 1];
+      if (prev && next && isVowel(prev.sym) && isVowel(next.sym) && next.stress === 1) {
+        toks.push({ sym: 'GLOT', stress: -1, word: t.word, func: false });
+      }
+      continue;
+    }
+    toks.push({ ...t });
+  }
+
+  // 2. American English alveolar flapping (T / D -> DX) between vowels (or R + vowel)
+  //    when the following vowel is unstressed (e.g. "forty", "city", "somebody", "get over", "out of", "what are").
+  for (let i = 1; i < toks.length - 1; i++) {
+    const t = toks[i];
+    if (t.sym !== 'T' && t.sym !== 'D') continue;
+    const prev = toks[i - 1], next = toks[i + 1];
+    const prevOk = isVowel(prev.sym) || prev.sym === 'R';
+    const nextOk = isVowel(next.sym) && next.stress === 0;
+    if (prevOk && nextOk && !(t.word === next.word && i > 0 && toks[i - 1].word !== t.word)) {
+      t.sym = 'DX';
+    }
+  }
+
+  // Count vowels per word for polysyllabic shortening
+  const wordVowels = new Map<number, number>();
+  for (const t of toks) {
+    if (isVowel(t.sym)) wordVowels.set(t.word, (wordVowels.get(t.word) ?? 0) + 1);
+  }
 
   // Split tokens into intonation phrases separated by major pauses (PAU_C / PAU_P / PAU_E)
   const phraseEnds: number[] = [];
   for (let i = 0; i < toks.length; i++) {
-    const s = toks[i].sym;
-    if (s === 'PAU_C' || s === 'PAU_P' || s === 'PAU_E') phraseEnds.push(i);
+    if (isMajorPause(toks[i].sym)) phraseEnds.push(i);
   }
   const lastSpokenIdx = (() => {
-    for (let i = toks.length - 1; i >= 0; i--) if (!toks[i].sym.startsWith('PAU_')) return i;
+    for (let i = toks.length - 1; i >= 0; i--) {
+      if (!toks[i].sym.startsWith('PAU_') && toks[i].sym !== 'GLOT') return i;
+    }
     return -1;
   })();
   if (lastSpokenIdx < 0) return [];
@@ -96,9 +153,7 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
   for (const pe of phraseEnds) { markNuclear(clauseStart, pe - 1); clauseStart = pe + 1; }
   if (clauseStart <= lastSpokenIdx) markNuclear(clauseStart, lastSpokenIdx);
 
-  // Determine total spoken count for declination
   const spokenTotal = Math.max(1, lastSpokenIdx + 1);
-
   const out: TimedPhone[] = [];
   let phraseKind: PunctKind = ut.kind;
 
@@ -107,28 +162,35 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
     for (let j = i + 1; j < toks.length && j <= i + 3; j++) {
       const p = PHONEMES[toks[j].sym];
       if (isVowel(toks[j].sym) && p) return [p.f2, p.f3];
-      if (toks[j].sym.startsWith('PAU_') && toks[j].sym !== 'PAU_S') break;
+      if (isMajorPause(toks[j].sym)) break;
     }
     for (let j = i - 1; j >= 0 && j >= i - 3; j--) {
       const p = PHONEMES[toks[j].sym];
       if (isVowel(toks[j].sym) && p) return [p.f2, p.f3];
-      if (toks[j].sym.startsWith('PAU_') && toks[j].sym !== 'PAU_S') break;
+      if (isMajorPause(toks[j].sym)) break;
     }
     return [1650, 2450];
   };
 
-  let runningF0 = baseF0 * (1 + 0.06 * span);
+  let runningF0 = baseF0 * (1 + 0.05 * span);
+  let sincePause = true;
 
   for (let i = 0; i < toks.length; i++) {
     const t: PhonemeToken = toks[i];
     const target = PHONEMES[t.sym];
     if (!target) continue;
 
-    // Duration calculation
     let dur = target.dur;
     const isPause = target.cls === 'pause';
     if (isPause) {
-      // Scale pauses inversely with speaking rate, slightly less aggressively
+      if (t.sym === 'GLOT') {
+        out.push({
+          sym: 'GLOT', stress: -1, durMs: Math.max(10, dur / Math.sqrt(rate)),
+          f0Start: runningF0 * 0.94, f0Mid: runningF0 * 0.92, f0End: runningF0 * 0.96,
+          amp: 0.35 * mp.gain, nextF2: 1450, nextF3: 2450, afterVowel: true, beforeVowel: true,
+        });
+        continue;
+      }
       dur = dur / Math.sqrt(rate);
       if (mood === 'scared') dur *= 0.72;
       else if (mood === 'drunk') dur *= 1.35;
@@ -138,38 +200,48 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
         f0Start: runningF0, f0Mid: runningF0, f0End: runningF0,
         amp: 0, nextF2: 1400, nextF3: 2450, afterVowel: false, beforeVowel: false,
       });
+      sincePause = true;
       continue;
     }
 
     const vowel = isVowel(t.sym);
     const nextTok = toks[i + 1];
     const prevTok = toks[i - 1];
-    const nextIsPause = !nextTok || nextTok.sym === 'PAU_C' || nextTok.sym === 'PAU_P' || nextTok.sym === 'PAU_E';
-    const nextNextIsPause = !nextTok || nextIsPause || (nextTok.sym !== 'PAU_S' && (!toks[i + 2] || toks[i + 2].sym.startsWith('PAU_') && toks[i + 2].sym !== 'PAU_S'));
+    const nextIsPause = !nextTok || isMajorPause(nextTok.sym);
+    const nextNextIsPause = !nextTok || nextIsPause || (!toks[i + 2] || isMajorPause(toks[i + 2].sym));
     const phraseFinal = nextIsPause || nextNextIsPause;
+    const wordFinal = nextIsPause || (!!nextTok && nextTok.word !== t.word);
+    const syllables = wordVowels.get(t.word) ?? 1;
 
-    if (t.func && !phraseFinal) dur *= 0.76;
+    if (t.func && !phraseFinal) dur *= 0.74;
     if (vowel) {
-      if (t.stress === 1) dur *= 1.22;
-      else if (t.stress === 2) dur *= 1.08;
-      else if (t.sym === 'AH' && t.stress === 0) dur *= 0.68; // reduced schwa
-      else dur *= 0.80;
+      if (t.stress === 1) dur *= 1.20;
+      else if (t.stress === 2) dur *= 1.05;
+      else if (t.sym === 'AH' && t.stress === 0) dur *= 0.64; // natural reduced schwa
+      else dur *= 0.76;
+      // Polysyllabic shortening
+      if (syllables >= 3) dur *= 0.84;
+      else if (syllables === 2) dur *= 0.91;
       if (nextTok && isVoicedObstruent(nextTok.sym)) dur *= 1.12;
-      if (phraseFinal) dur *= 1.36;
-    } else if (phraseFinal && (target.cls === 'fricative' || target.cls === 'nasal' || target.cls === 'liquid')) {
-      dur *= 1.22;
+      if (phraseFinal) dur *= 1.34;
+    } else {
+      // Consonant cluster compression so dense clusters flow smoothly
+      const inCluster = (!!prevTok && isConsonant(prevTok.sym)) || (!!nextTok && isConsonant(nextTok.sym));
+      if (inCluster && t.sym !== 'DX') dur *= 0.85;
+      if (phraseFinal && (target.cls === 'fricative' || target.cls === 'nasal' || target.cls === 'liquid')) {
+        dur *= 1.24;
+      }
     }
 
-    dur = Math.max(24, dur / rate);
+    dur = Math.max(t.sym === 'DX' ? 20 : 24, dur / rate);
 
     // Pitch contour calculation
-    const u = i / spokenTotal; // 0..1 position across utterance
-    const decl = 1.05 - 0.16 * u; // gentle declination from start to end
+    const u = i / spokenTotal;
+    const decl = 1.05 - 0.16 * u;
     const isNuclear = lastStressedByPos.has(i);
     const nuclearEnd = lastStressedByPos.get(i) ?? i;
-    const isFinalTail = i === lastSpokenIdx || (i > 0 && toks.slice(i + 1, lastSpokenIdx + 1).every(q => q.sym.startsWith('PAU_') || !isVowel(q.sym)));
+    const isFinalTail = i === lastSpokenIdx || (i > 0 && toks.slice(i + 1, lastSpokenIdx + 1).every(q => isMajorPause(q.sym) || !isVowel(q.sym)));
 
-    // Find which phrase punctuation governs this token
     let endPunct = '';
     for (let j = i; j < toks.length; j++) {
       if (toks[j].punct) { endPunct = toks[j].punct!; break; }
@@ -184,42 +256,46 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
     let f0End = baseF0 * decl;
 
     if (vowel) {
-      const accent = t.stress === 1 && !t.func ? 0.14 * span : t.stress === 2 ? 0.06 * span : 0;
+      const accent = t.stress === 1 && !t.func ? 0.15 * span : t.stress === 2 ? 0.06 * span : 0;
       const exclLift = isExcl ? 0.08 : 0;
       const whLift = phraseKind === 'wh_question' && t.word === 0 ? 0.14 * span : 0;
       const peak = baseF0 * (decl + accent + exclLift + whLift);
 
       if (isNuclear && isQ && phraseKind === 'question') {
-        // Yes/No question: clear final rise
-        f0Start = baseF0 * (decl - 0.04);
-        f0Mid = baseF0 * (decl + 0.08 * span);
+        // Yes/No question: smooth scoop then clear final rise
+        f0Start = baseF0 * (decl - 0.05);
+        f0Mid = baseF0 * (decl + 0.06 * span);
         f0End = baseF0 * (decl + 0.30 * span);
       } else if (isNuclear && isQ && phraseKind === 'wh_question') {
-        // Wh-question: gentle dip then slight fall-rise or fall
         f0Start = peak;
-        f0Mid = baseF0 * (decl - 0.05 * span);
+        f0Mid = baseF0 * (decl - 0.04 * span);
         f0End = baseF0 * (decl - 0.12 * span);
       } else if (isNuclear && isComma) {
         // Continuation rise at comma
-        f0Start = peak;
+        f0Start = runningF0 * 0.5 + peak * 0.5;
         f0Mid = baseF0 * (decl + 0.04 * span);
-        f0End = baseF0 * (decl + 0.14 * span);
+        f0End = baseF0 * (decl + 0.15 * span);
       } else if (isNuclear || (isFinalTail && nuclearEnd === i)) {
         // Statement / exclamation falling nuclear tone
-        f0Start = peak;
-        f0Mid = baseF0 * (decl - 0.04 * span);
-        f0End = baseF0 * Math.max(0.70, decl - 0.18 * Math.max(0.7, span));
+        f0Start = runningF0 * 0.4 + peak * 0.6;
+        f0Mid = baseF0 * (decl - 0.03 * span);
+        f0End = baseF0 * Math.max(0.68, decl - 0.20 * Math.max(0.7, span));
       } else if (isFinalTail && isQ && phraseKind === 'question') {
         f0Start = runningF0;
-        f0Mid = Math.min(baseF0 * 1.42, runningF0 * 1.08);
-        f0End = Math.min(baseF0 * 1.48, runningF0 * 1.16);
+        f0Mid = Math.min(baseF0 * 1.42, runningF0 * 1.09);
+        f0End = Math.min(baseF0 * 1.48, runningF0 * 1.18);
+      } else if (t.stress === 1 && !t.func) {
+        // Natural late-vowel pitch accent alignment: rise into stressed vowel, carry into next syllable
+        f0Start = runningF0 * 0.72 + peak * 0.28;
+        f0Mid = peak * 0.96;
+        f0End = peak;
       } else {
-        f0Start = runningF0 * 0.65 + peak * 0.35;
-        f0Mid = peak;
-        f0End = baseF0 * (decl + accent * 0.25);
+        // Unstressed syllable smoothly descends from previous pitch accent toward baseline
+        f0Start = runningF0 * 0.80 + baseF0 * decl * 0.20;
+        f0Mid = runningF0 * 0.45 + baseF0 * decl * 0.55;
+        f0End = baseF0 * (decl - 0.02);
       }
 
-      // Clamp safely into adult perceptual range
       f0Start = Math.max(72, Math.min(310, f0Start));
       f0Mid = Math.max(72, Math.min(310, f0Mid));
       f0End = Math.max(72, Math.min(310, f0End));
@@ -228,14 +304,26 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
       f0Start = f0Mid = f0End = runningF0;
     }
 
-    // Loudness scaling
+    // Consonantal microprosody on vowel onset
+    let onsetF0 = 0;
+    if (vowel && prevTok) {
+      if (isVoicelessObstruent(prevTok.sym)) onsetF0 = 0.085;
+      else if (PHONEMES[prevTok.sym]?.cls === 'stop' && PHONEMES[prevTok.sym]?.voiced && prevTok.sym !== 'DX') onsetF0 = -0.04;
+    }
+
+    // Loudness scaling (clearer contrast between stressed and unstressed syllables)
     let amp = mp.gain;
     if (isExcl) amp *= 1.12;
-    if (t.func && !phraseFinal) amp *= 0.80;
-    else if (vowel && t.stress === 1) amp *= 1.10;
-    else if (vowel && t.stress === 0) amp *= 0.82;
-    // Slight final fade on statement tail
-    if (i === lastSpokenIdx && !isQ && !isExcl) amp *= 0.88;
+    if (t.func && !phraseFinal) amp *= 0.76;
+    else if (vowel && t.stress === 1) amp *= 1.12;
+    else if (vowel && t.stress === 0) amp *= 0.76;
+    const phraseEndFade = phraseFinal && !isQ && !isExcl && !isComma;
+    if (phraseEndFade) amp *= 0.88;
+
+    // Unreleased / softer stop before another stop/affricate (e.g. "last night", "can't come")
+    const unreleased = target.cls === 'stop' && !target.flap && !!nextTok && isStopLike(nextTok.sym);
+    // Word-final / phrase-final Z gets natural slight devoicing tail for crisp plurals ("dollars", "hours")
+    const finalDevoice = t.sym === 'Z' && (wordFinal || phraseFinal);
 
     const [nextF2, nextF3] = neighborVowel(i);
     const afterVowel = !!prevTok && isVowel(prevTok.sym);
@@ -245,7 +333,9 @@ export function planProsody(ut: UtteranceTokens, voice: Voice, mood: Mood): Time
       sym: t.sym, stress: t.stress, durMs: dur,
       f0Start, f0Mid, f0End, amp,
       nextF2, nextF3, afterVowel, beforeVowel,
+      unreleased, finalDevoice, onsetF0, phraseEndFade, afterPause: sincePause,
     });
+    sincePause = false;
   }
 
   return out;

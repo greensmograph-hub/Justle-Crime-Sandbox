@@ -39,6 +39,8 @@ interface Frame {
   p3f: number; p3b: number; p3a: number;
   amp: number;
   tilt: number;
+  /** Extra open-quotient offset (e.g. phrase-final breathy softening). */
+  oqAdd: number;
   isStopClosure: boolean;
 }
 
@@ -155,39 +157,43 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
       [baseF2, baseF3] = velarLocus(tp.nextF2, tp.nextF3);
     }
 
-    // Reduced schwa shifts toward neutral central tract
+    // Reduced schwa shifts toward neutral central tract; unstressed non-schwa vowels centralize ~18%
     let baseF1 = t.f1;
     if (tp.sym === 'AH' && tp.stress === 0) {
       baseF1 = 500; baseF2 = 1480; baseF3 = 2480;
+    } else if (isVowel(tp.sym) && tp.stress === 0) {
+      baseF1 = baseF1 * 0.82 + 500 * 0.18;
+      baseF2 = baseF2 * 0.82 + 1480 * 0.18;
+      baseF3 = baseF3 * 0.86 + 2480 * 0.14;
     }
 
     const f4 = scaleF(t.f4 ?? 3350);
     const f5 = scaleF(t.f5 ?? 4400);
-    const b4 = scaleB(t.b4 ?? 260);
-    const b5 = scaleB(t.b5 ?? 360);
+    const b4 = scaleB(t.b4 ?? 290);
+    const b5 = scaleB(t.b5 ?? 380);
 
     // Stop / affricate sub-phase framing: closure -> burst -> VOT aspiration
     if (t.cls === 'stop' || t.cls === 'affricate') {
       const cF = Math.max(2, Math.round(((t.closureMs ?? 45) / (t.dur || 95)) * totalFrames));
-      const bF = Math.max(1, Math.round(((t.burstMs ?? 12) / (t.dur || 95)) * totalFrames));
-      const vF = Math.max(0, totalFrames - cF - bF);
+      const bF = tp.unreleased ? 1 : Math.max(1, Math.round(((t.burstMs ?? 12) / (t.dur || 95)) * totalFrames));
+      const vF = tp.unreleased ? 0 : Math.max(0, totalFrames - cF - bF);
       const isAff = t.cls === 'affricate';
       const [lf2, lf3] = t.velar ? velarLocus(tp.nextF2, tp.nextF3) : [t.locusF2 ?? baseF2, t.locusF3 ?? baseF3];
 
-      // Voiceless stops at the end of a word soften slightly
-      const finalWeak = !tp.beforeVowel ? 0.78 : 1.0;
+      // Voiceless stops before another stop (unreleased) or word-finally soften naturally
+      const finalWeak = tp.unreleased ? 0.36 : !tp.beforeVowel ? 0.72 : 1.0;
 
       for (let k = 0; k < totalFrames; k++) {
         const u = totalFrames > 1 ? k / (totalFrames - 1) : 0;
         const f0 = u < 0.5 ? tp.f0Start + (tp.f0Mid - tp.f0Start) * (u * 2) : tp.f0Mid + (tp.f0End - tp.f0Mid) * ((u - 0.5) * 2);
 
         if (k < cF) {
-          // Closure: silence for voiceless, low murmur for voiced
+          // Closure: silence for voiceless, soft murmur for voiced, quick voicing dip for flap DX
           frames.push({
-            f1: scaleF(190), f2: scaleF(lf2), f3: scaleF(lf3), f4, f5,
-            b1: 110, b2: 150, b3: 210, b4, b5,
+            f1: scaleF(t.flap ? 240 : 190), f2: scaleF(lf2), f3: scaleF(lf3), f4, f5,
+            b1: 120, b2: 160, b3: 210, b4, b5,
             f0,
-            av: t.voiced ? 0.34 : 0,
+            av: t.flap ? 0.55 : t.voiced ? 0.34 : 0,
             ah: 0, af: 0, ab: 0,
             nasal: 0, fnp: 280, fnz: 900,
             p1f: scaleF(p1[0]), p1b: p1[1], p1a: 0,
@@ -195,7 +201,8 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
             p3f: scaleF(p3[0]), p3b: p3[1], p3a: 0,
             amp: tp.amp,
             tilt: 0.4,
-            isStopClosure: true,
+            oqAdd: 0,
+            isStopClosure: !t.flap,
           });
         } else if (k < cF + bF) {
           // Burst / affricate frication release
@@ -206,8 +213,8 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
             f1: scaleF(t.f1), f2: scaleF(lf2), f3: scaleF(lf3), f4, f5,
             b1: scaleB(t.b1), b2: scaleB(t.b2), b3: scaleB(t.b3), b4, b5,
             f0,
-            av: t.voiced ? (isAff ? 0.36 : 0.25) : 0,
-            ah: t.voiced ? 0 : (isAff ? 0.14 : 0.24) * envB,
+            av: t.flap ? 0.72 : t.voiced ? (isAff ? 0.36 : 0.28) : 0,
+            ah: t.voiced ? 0 : (isAff ? 0.14 : 0.24) * envB * finalWeak,
             af: fGain,
             ab: t.ab * envB * burstScale * finalWeak,
             nasal: 0, fnp: 280, fnz: 900,
@@ -216,6 +223,7 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
             p3f: scaleF(p3[0]), p3b: p3[1], p3a: p3[2] * fGain,
             amp: tp.amp,
             tilt: 0.2,
+            oqAdd: 0,
             isStopClosure: false,
           });
         } else {
@@ -238,6 +246,7 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
             p3f: scaleF(p3[0]), p3b: p3[1], p3a: p3[2] * 0.1 * (1 - vk),
             amp: tp.amp,
             tilt: 0.25,
+            oqAdd: 0,
             isStopClosure: false,
           });
         }
@@ -246,26 +255,58 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
     }
 
     // Standard vowel, diphthong, glide, liquid, nasal, fricative, or pause
+    const vowel = isVowel(tp.sym);
     for (let k = 0; k < totalFrames; k++) {
       const u = totalFrames > 1 ? k / (totalFrames - 1) : 0;
       let f1 = baseF1, f2 = baseF2, f3 = baseF3;
 
       if (t.cls === 'diphthong' && t.f1End !== undefined && t.f2End !== undefined && t.f3End !== undefined) {
-        // Hold start briefly, glide smoothly across the middle 65%, settle near end
-        const g = Math.max(0, Math.min(1, (u - 0.16) / 0.66));
+        const g = Math.max(0, Math.min(1, (u - 0.15) / 0.68));
         const s = 0.5 - 0.5 * Math.cos(Math.PI * g);
         f1 = baseF1 + (t.f1End - baseF1) * s;
         f2 = baseF2 + (t.f2End - baseF2) * s;
         f3 = baseF3 + (t.f3End - baseF3) * s;
       }
 
-      const f0 = u < 0.5 ? tp.f0Start + (tp.f0Mid - tp.f0Start) * (u * 2) : tp.f0Mid + (tp.f0End - tp.f0Mid) * ((u - 0.5) * 2);
+      let f0 = u < 0.5 ? tp.f0Start + (tp.f0Mid - tp.f0Start) * (u * 2) : tp.f0Mid + (tp.f0End - tp.f0Mid) * ((u - 0.5) * 2);
+      // Consonantal microprosody: smooth decay over first ~35 ms (7 frames) of vowel
+      if (vowel && tp.onsetF0) {
+        f0 *= 1 + tp.onsetF0 * Math.exp(-k / 4.2);
+      }
 
-      // Gentle onset/offset envelope for fricatives so they don't click
+      // Gentle onset/offset envelope for fricatives; word-final Z devoices slightly at tail for crisp plurals
       let fGain = t.af;
+      let av = t.av;
       if (t.cls === 'fricative') {
         const edge = Math.min(1, (k + 0.5) / 2.2, (totalFrames - k - 0.5) / 2.2);
         fGain *= 0.45 + 0.55 * edge;
+        if (tp.finalDevoice) {
+          av *= 1 - 0.72 * u;
+          fGain *= 1 + 0.38 * u;
+        }
+      }
+
+      // Natural syllable amplitude arching & soft glottal attack after pauses
+      let amp = tp.amp;
+      let tilt = t.tilt ?? (vowel ? 0.16 : 0.35);
+      let oqAdd = 0;
+      let b1Add = 0;
+      if (vowel) {
+        // Gentle rise into syllable nucleus, natural taper toward coda
+        amp *= 0.84 + 0.22 * Math.sin(Math.PI * (0.12 + 0.76 * u));
+        // Soft 15 ms glottal onset after pauses
+        if (tp.afterPause && k < 3) {
+          av *= (k + 1) / 3.5;
+          oqAdd += 0.06 * (1 - k / 3);
+        }
+        // Phrase-final statement softening (natural breathy drop-off on last ~120 ms)
+        if (tp.phraseEndFade && u > 0.35) {
+          const tail = (u - 0.35) / 0.65;
+          amp *= 1 - 0.32 * tail * tail;
+          oqAdd += 0.09 * tail;
+          tilt += 0.35 * tail;
+          b1Add += 35 * tail;
+        }
       }
 
       // HH adopts the following vowel's formants so aspiration sounds natural
@@ -276,10 +317,10 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
 
       frames.push({
         f1: scaleF(f1), f2: scaleF(f2), f3: scaleF(f3), f4, f5,
-        b1: scaleB(t.b1), b2: scaleB(t.b2), b3: scaleB(t.b3), b4, b5,
+        b1: scaleB(t.b1 + b1Add), b2: scaleB(t.b2), b3: scaleB(t.b3), b4, b5,
         f0,
-        av: t.av,
-        ah: t.ah,
+        av,
+        ah: t.ah + (tp.phraseEndFade && vowel && u > 0.55 ? 0.05 * ((u - 0.55) / 0.45) : 0),
         af: fGain,
         ab: t.ab * (t.cls === 'fricative' ? (0.5 + 0.5 * Math.min(1, (k + 0.5) / 2)) : 1),
         nasal: t.nasal ?? 0,
@@ -288,29 +329,28 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
         p1f: scaleF(p1[0]), p1b: p1[1], p1a: p1[2] * fGain,
         p2f: scaleF(p2[0]), p2b: p2[1], p2a: p2[2] * fGain,
         p3f: scaleF(p3[0]), p3b: p3[1], p3a: p3[2] * fGain,
-        amp: tp.amp,
-        tilt: (t.tilt ?? (isVowel(tp.sym) ? 0.16 : 0.35)),
+        amp,
+        tilt,
+        oqAdd,
         isStopClosure: false,
       });
     }
   }
 
   // Smooth coarticulation gliding across neighboring frames (zero-phase forward/backward filter)
-  // This is what makes formant synthesis intelligible!
-  const smoothCoeff = Math.min(0.68, 0.34 + mp.slur * 0.28);
-  const smoothKeys: ('f1' | 'f2' | 'f3' | 'av' | 'nasal')[] = ['f1', 'f2', 'f3', 'av', 'nasal'];
+  // Do NOT smear across stop closures so stop loci stay sharp and glide asymmetrically into vowels!
+  const smoothCoeff = Math.min(0.68, 0.38 + mp.slur * 0.26);
+  const smoothKeys: ('f1' | 'f2' | 'f3' | 'f0' | 'av' | 'nasal')[] = ['f1', 'f2', 'f3', 'f0', 'av', 'nasal'];
   for (const key of smoothKeys) {
-    const a = key === 'av' ? 0.28 : key === 'nasal' ? 0.35 : smoothCoeff;
+    const a = key === 'f0' ? 0.52 : key === 'av' ? 0.26 : key === 'nasal' ? 0.35 : smoothCoeff;
     const inv = 1 - a;
-    // Forward pass (skip hard jumps across stop closures for av so closures stay crisp!)
     for (let i = 1; i < frames.length; i++) {
-      if (key === 'av' && (frames[i].isStopClosure || frames[i - 1].isStopClosure)) continue;
+      if (key !== 'f0' && (frames[i].isStopClosure || frames[i - 1].isStopClosure)) continue;
       if (frames[i].amp === 0 || frames[i - 1].amp === 0) continue;
       frames[i][key] = frames[i - 1][key] * a + frames[i][key] * inv;
     }
-    // Backward pass
     for (let i = frames.length - 2; i >= 0; i--) {
-      if (key === 'av' && (frames[i].isStopClosure || frames[i + 1].isStopClosure)) continue;
+      if (key !== 'f0' && (frames[i].isStopClosure || frames[i + 1].isStopClosure)) continue;
       if (frames[i].amp === 0 || frames[i + 1].amp === 0) continue;
       frames[i][key] = frames[i + 1][key] * a + frames[i][key] * inv;
     }
@@ -384,17 +424,19 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
   const fricK = 1 - Math.exp((-TWO_PI * 6800) / SPEECH_SR);
   const bypK = 1 - Math.exp((-TWO_PI * 3600) / SPEECH_SR);
   const outK = 1 - Math.exp((-TWO_PI * 7200) / SPEECH_SR);
+  const chestK = 1 - Math.exp((-TWO_PI * 220) / SPEECH_SR);
   const invFrame = 1 / FRAME_SAMPLES;
 
-  // State for glottal oscillator, 2-pole spectral tilt, noise shapers, DC blocker, and output lowpass
+  // State for glottal oscillator, 2-pole spectral tilt, noise shapers, DC blocker, chest warmth, and output lowpass
   let phase = 0;
   let cycleJitter = 1;
   let cycleShimmer = 1;
   let periodCount = 0;
   let tiltY1 = 0, tiltY2 = 0;
-  let aspY = 0, fricY = 0, bypY = 0, outY = 0;
+  let aspY = 0, fricY = 0, bypY = 0, chestY = 0, outY = 0;
   let dcX = 0, dcY = 0;
   let curAv = frames[0].av, curAh = frames[0].ah, curAf = frames[0].af, curAb = frames[0].ab, curAmp = frames[0].amp;
+  let curF0 = frames[0].f0;
   let envAcc = 0, envCount = 0, envIdx = 0;
   const envStep = Math.round(SPEECH_SR / ENV_HZ);
   let maxPeak = 1e-5;
@@ -417,18 +459,22 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
     pr3.set(f.p3f, f.p3b);
 
     // 2-pole cascaded spectral tilt lowpass (~-12 dB/oct rolloff for natural vocal warmth)
-    const tiltHz = Math.max(650, Math.min(3200, 1750 + mp.bright * 850 - breath * 550 - f.tilt * 380));
+    const tiltHz = Math.max(620, Math.min(3200, 1720 + mp.bright * 850 - breath * 550 - f.tilt * 420));
     const tiltK = 1 - Math.exp((-TWO_PI * tiltHz) / SPEECH_SR);
+    const frameOq = Math.max(0.46, Math.min(0.74, oqBase + f.oqAdd));
+    const frameRq = Math.max(0.06, Math.min(0.22, rqBase + f.oqAdd * 0.55));
 
-    // Per-sample linear ramp increments to eliminate 200 Hz frame-boundary zipper crackle
+    // Per-sample linear ramp increments (eliminates 200 Hz frame-boundary zipper crackle and F0 steps)
     const dAv = (f.av - curAv) * invFrame;
     const dAh = (f.ah - curAh) * invFrame;
     const dAf = (f.af - curAf) * invFrame;
     const dAb = (f.ab - curAb) * invFrame;
     const dAmp = (f.amp - curAmp) * invFrame;
+    const dF0 = (f.f0 - curF0) * invFrame;
 
-    // Wobble for drunk / scared
+    // Subtle organic slow pitch drift (prevents mechanical oscillator stiffness) + mood wobble
     const frameTime = (fi * FRAME_MS) / 1000;
+    const drift = 1 + 0.0055 * Math.sin(TWO_PI * 2.7 * frameTime + 0.4) + 0.0035 * Math.sin(TWO_PI * 4.3 * frameTime + 1.9);
     const wobble = mp.wobble > 0 ? 1 + mp.wobble * Math.sin(TWO_PI * 1.8 * frameTime + Math.sin(frameTime * 5.3) * 0.4) : 1;
 
     for (let s = 0; s < FRAME_SAMPLES; s++) {
@@ -439,21 +485,21 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
       curAf += dAf;
       curAb += dAb;
       curAmp += dAmp;
+      curF0 += dF0;
 
-      // Glottal pitch phase step with gentle per-period jitter
-      const f0Now = Math.max(68, f.f0 * wobble * cycleJitter);
+      // Glottal pitch phase step with smooth organic drift and gentle per-period jitter
+      const f0Now = Math.max(66, curF0 * drift * wobble * cycleJitter);
       phase += f0Now / SPEECH_SR;
       if (phase >= 1) {
         phase -= 1;
         periodCount++;
         cycleJitter = 1 + n * jitterAmt;
-        // Mild diplophonia / subharmonic roughness only for very gritty adult voices
         const sub = roughness > 0.35 && (periodCount & 1) ? 1 - (roughness - 0.35) * 0.10 : 1;
         cycleShimmer = (1 + rnd() * shimmerAmt) * sub;
       }
 
       // Smooth C1 LF/Rosenberg-C glottal excitation + 2-pole -12 dB/oct spectral tilt
-      let voiced = glottalDerivative(phase, oqBase, rqBase) * cycleShimmer;
+      let voiced = glottalDerivative(phase, frameOq, frameRq) * cycleShimmer;
       tiltY1 += (voiced - tiltY1) * tiltK;
       tiltY2 += (tiltY1 - tiltY2) * tiltK;
       voiced = tiltY2 * 1.45 * curAv;
@@ -461,7 +507,7 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
       // Band-limited breath aspiration (no harsh white-noise static under vowels)
       aspY += (n - aspY) * aspK;
       const aspAmt = curAh + (curAv > 0.15 ? breath * 0.09 * curAv : 0);
-      const asp = aspY * aspAmt * (0.60 + 0.40 * Math.sin(Math.PI * Math.min(1, phase / oqBase)));
+      const asp = aspY * aspAmt * (0.60 + 0.40 * Math.sin(Math.PI * Math.min(1, phase / frameOq)));
 
       // Cascade vocal tract
       let cas = voiced + asp;
@@ -471,7 +517,7 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
       }
       cas = r5.step(r4.step(r3.step(r2.step(r1.step(cas)))));
 
-      // Filtered parallel frication & stop burst branch (rebalanced to eliminate static hiss)
+      // Filtered parallel frication & stop burst branch
       let par = 0;
       if (curAf > 0.004 || curAb > 0.004) {
         fricY += (n - fricY) * fricK;
@@ -479,11 +525,13 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
         par = pr1.step(fricY) * f.p1a + pr2.step(fricY) * f.p2a + pr3.step(fricY) * f.p3a + bypY * curAb * 0.08;
       }
 
-      // Mix, gentle DC block (~55 Hz), soft anti-aliasing output lowpass (~7200 Hz), and clean soft-limit
+      // Mix, DC block (~55 Hz), subtle low-mid chest warmth (~220 Hz), soft output lowpass (~7200 Hz)
       const raw = (cas * 0.72 + par * 0.58) * curAmp;
       dcY = raw - dcX + 0.985 * dcY;
       dcX = raw;
-      outY += (dcY - outY) * outK;
+      chestY += (dcY - chestY) * chestK;
+      const warm = dcY + chestY * 0.12;
+      outY += (warm - outY) * outK;
 
       const sample = Math.tanh(outY * 0.55);
       pcm[idx] = sample;
