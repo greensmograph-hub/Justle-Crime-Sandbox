@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.70.3
+
+- Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.
+- Shopkeepers who keep it clean no longer ask for anything crooked. No weed orders, parcels, debt collecting, bust up jobs or stolen cars from them. They still ask for legal goods, a loan, or help guarding the shop.
+- Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.
+
 ## 0.70.2
 
 - People standing about no longer walk on the spot while they talk or argue. Their arms and head still gesture; their feet stay put.

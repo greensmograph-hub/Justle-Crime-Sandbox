@@ -6,6 +6,7 @@ import { BIG, apart, tipped, unitsNear } from './missions';
 import { partyName, partyWhen, planParty } from './parties';
 import { QUIRKS, notice, quirksOf } from './persona';
 import type { Person, Result, Sim } from './sim';
+import { isStraight } from './straight';
 import { expectAt, homeLotOf, whereLives } from './visits';
 
 /** Everything a favor can buy beside an introduction and a word with the precinct, which are in sim.ts. After City of Gangsters. Those that find a place or a person return it, so it can be marked on the map. */
@@ -24,7 +25,7 @@ export function askEvents(sim: Sim, p: Person): Found {
 }
 /** Shops close enough for this person to know, open for business and not in a gang. */
 const around = (sim: Sim, p: Person) => sim.state.biz.filter(b => b.owner >= 0 && b.owner !== p.id && b.faction === -1 && b.status === 'free' && !sim.isClosed(b) && sim.kind(b) !== 'bank' && (apart(sim, b.lot, p.lot) < REACH || p.links.some(l => l.good && l.id === b.owner)));
-export const buyersFor = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => (b.demand[k] ?? 0) >= 2).sort((a, b) => b.demand[k]! * sim.price(b, k) - a.demand[k]! * sim.price(a, k));
+export const buyersFor = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => (b.demand[k] ?? 0) >= 2 && !(ITEMS[k].illegal && isStraight(sim, b))).sort((a, b) => b.demand[k]! * sim.price(b, k) - a.demand[k]! * sim.price(a, k));
 export const sellersOf = (sim: Sim, p: Person, k: Item) => around(sim, p).filter(b => (b.stock[k] ?? 0) >= 2).sort((a, b) => sim.shelfPrice(a, k) - sim.shelfPrice(b, k));
 /** Goods worth asking about: the player's own first for buyers, supplies for sellers. */
 export const askable = (sim: Sim, p: Person, side: 'buy' | 'sell') => ITEM_KEYS.filter(k => (side === 'buy' ? buyersFor : sellersOf)(sim, p, k).length);

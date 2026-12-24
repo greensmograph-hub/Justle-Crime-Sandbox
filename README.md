@@ -414,7 +414,7 @@ To do damage from somewhere else, call `damage` in the simulation, or `strike` i
 
 **Shops** (`src/sim/shopfit.ts`): two pieces each, none in a home, the bank or a shop of the player's. Each destroyed piece takes a quarter of its custom (through `footfall`) and both shut it for 12 hours. New ones come out of `Biz.till`, so protection envelopes run short too, and a poor shop can go under.
 
-**Bust up jobs** (`src/sim/bust.ts`) only watch for a shop to be wrecked. Corner crews take them, and collections, through `errands` in `src/sim/rough.ts`.
+**Bust up jobs** (`src/sim/bust.ts`) come only from somebody the player has collected three debts for and who trusts them (20). They only watch for a shop to be wrecked. Corner crews take them, and collections, through `errands` in `src/sim/rough.ts`.
 
 ## Clubs
 
