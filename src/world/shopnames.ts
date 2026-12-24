@@ -31,12 +31,13 @@ const OWN: Partial<Record<BizKind, string[]>> = {
   tattoo: ['Ink & Regret Tattoo', 'Steady Hand Tattoo', 'Permanent Record Tattoo', 'Black Thumb Ink'],
   records: ['Scratch & Dent Records', 'Side B Records', 'Lost Groove Vinyl', 'Needle Drop Records'],
   arcade: ['Token Gesture Arcade', 'Extra Life Arcade', 'High Score Fun Palace', 'Insert Coin Arcade'],
+  cycles: ['Spoke Easy', 'The Loose Chain', 'Second Wind Cycles', 'Flat Broke Bikes', 'Coast to Curb'],
 };
 const END: Partial<Record<BizKind, string[]>> = {
   corner: ['Deli', 'Mini Mart', 'Grocery', 'Food Mart'], garden: ['Garden Supply', 'Hydro & Seed'], print: ['Print & Copy', 'Paper Co'], bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen', 'Luncheonette'],
   laundry: ['Laundromat', 'Wash & Fold'], pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop', 'Tire & Brake'], barber: ['Barbers', 'Cuts'], phones: ['Phones & Pagers', 'Electronics'], video: ['Video Rental', 'Video & Games'],
   streetwear: ['Threads', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'],
-  liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Boxing Club'], tattoo: ['Tattoo'], records: ['Records', 'Vinyl'], arcade: ['Arcade'],
+  liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Boxing Club'], tattoo: ['Tattoo'], records: ['Records', 'Vinyl'], arcade: ['Arcade'], cycles: ['Cycles', 'Bikes'],
 };
 /** Longest name that still reads on the smallest sign. */
 export const LONGEST = 24;

@@ -32,7 +32,7 @@ const SHOPS: Partial<Record<BizKind, Tone[]>> = {
   streetwear: [{ loop: 'club', level: 0.07, when: 'open' }], miner: [{ loop: 'fans', level: 0.17, rate: 1.1, reach: 24 }], render: [{ loop: 'fans', level: 0.12, reach: 20 }], clicks: [{ loop: 'fans', level: 0.07, rate: 1.05 }],
   garden: [{ loop: 'filter', level: 0.09, rate: 1.1 }], bank: [{ loop: 'murmur', level: 0.025, when: 'open' }], jewelry: [{ loop: 'clock', level: 0.02 }], pawn: [{ loop: 'clock', level: 0.03 }], checks: [{ loop: 'tube', level: 0.018 }], home: [{ loop: 'fridge', level: 0.03 }],
   gas: [{ loop: 'fridge', level: 0.07 }, { loop: 'tube', level: 0.014 }], liquor: [{ loop: 'fridge', level: 0.06 }, { loop: 'radio0', level: 0.03, when: 'open' }], gym: [{ loop: 'club', level: 0.05, when: 'open' }, { loop: 'fans', level: 0.03 }],
-  tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
+  cycles: [{ loop: 'radio0', level: 0.07, when: 'open' }], tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
 };
 /** And the other rooms of a building. */
 const ROOMS: Partial<Record<RoomKind, Tone[]>> = {

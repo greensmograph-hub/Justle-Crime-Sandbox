@@ -3,19 +3,20 @@ import { groundHeight } from '../world/city';
 import { bustle } from '../sim/schedule';
 import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
 import { PEDALED } from '../render/vehicles';
-import { KINDS, RIM, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
+import { KINDS, RIM, SPECS, specWith, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
 import { leaveCar } from './drive';
 import type { Game } from './game';
 import { fling } from './thrown';
-import { bump, ridersOut } from './bicycles';
+import { bump, cycleSpec, ridersOut, type Cycle } from './bicycles';
 import type { Ride } from '../sim/needs';
+import type { Tune } from '../sim/tune';
 
 export interface Car extends Motion { harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune; /** What a bicycle is and looks like. */ bicycle?: Cycle;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number; /** Something other than smoke. Sparks and glass fall. */ kind?: 'flame' | 'spark' | 'glass' }
@@ -39,6 +40,7 @@ const LONG = 5.1;
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
   cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; tires: LooseTire[] = []; clock = 0;
+  /** The car the view is on while it is worked on. Others that stop in front of the view are left out of the picture. */ shown: Car | null = null;
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
     g.city.parked.forEach((s, i) => {
@@ -80,7 +82,7 @@ export class Traffic {
   }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
-  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage }); this.cars.push(c); return this.look(c, r.harm); }
+  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); this.cars.push(c); return this.look(c, r.harm); }
   /** The nearest parked car whose place at the kerb the player's own could take. */
   kerb(kind: string): Car | undefined {
     const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
@@ -96,6 +98,13 @@ export class Traffic {
   }
   /** Puts a car at the kerb, or null when another one is in the way. */
   park(x: number, z: number, yaw: number, kind: CarKind, color = 0): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && !SPECS[o.kind].pedal && dist2(o.x, o.z, x, z) < 23)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
+  /** Stands a bicycle somewhere. */
+  cycle(x: number, z: number, yaw: number, kind: CarKind, bicycle: Cycle, damage = 0): Car { const c = Object.assign(this.make(x, z, yaw, 0, kind), { bicycle, damage, turnF: 0, turnR: 0 }); this.cars.push(c); return c; }
+  /** Somebody rides away on one from here, into the traffic. */
+  rideOff(x: number, z: number, kind: CarKind, bicycle: Cycle) {
+    const { corners } = this.g.city, from = corners.reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a)), to = from.adj.map(n => corners[n]).reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a));
+    const c = Object.assign(this.make(x, z, Math.atan2(-(to.x - from.x), -(to.z - from.z)), 0, kind), { bicycle, mode: 'traffic' as const, from: from.id, to: to.id, leg: 1 as const }); this.choose(c); this.cars.push(c);
+  }
   private lane(a: number, b: number, c: Car): [number, number] {
     const LANE = SPECS[c.kind].pedal ? EDGE : MIDDLE;
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
@@ -212,7 +221,7 @@ export class Traffic {
   }
   /** One frame of the player's car. */
   drive(c: Car, pedals: Pedals, dt: number) {
-    const g = this.g, s = SPECS[c.kind], n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
+    const g = this.g, s = c.bicycle ? cycleSpec(c) : specWith(c.kind, c.tune), n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
     let hit = 0, at = { o: 0, nx: 0, nz: 0 }; const others = new Map<Car, { hit: number; o: number; nx: number; nz: number }>();
     this.wheels(c);
     const going = { vx: c.vx, vz: c.vz };
@@ -246,7 +255,7 @@ export class Traffic {
       else if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.second) * dt) this.ignite(c);
-    if (s.pedal) { bump(g, c); return; }
+    if (s.pedal) { bump(g, c, dt); return; }
     this.trail(c, dt); this.runOver(c);
   }
   /** A motorcycle goes over. Whoever was riding it in traffic picks themself up and runs. */

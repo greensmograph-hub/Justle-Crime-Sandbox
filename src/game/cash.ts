@@ -1,4 +1,5 @@
 import { inTheOpen } from '../sim/dolly';
+import { ridden } from '../sim/bicycles';
 import { dist2 } from '../core/rng';
 import { CASH } from '../sim/data';
 import { evidence, stageOf } from '../sim/feds';
@@ -14,6 +15,7 @@ const inArms = (g: Game) => inTheOpen(g.sim).reduce((n, c) => n + (c.item === 'c
 /** How much cash is moving in plain sight: in your arms on the street, or in the trunk you are driving about. A trunk hides most of it. */
 export function exposed(g: Game) {
   const s = g.sim.state, p = g.player;
+  const basket = g.driving && ridden(g.sim); if (basket) return basket.crate?.item === 'cash' ? basket.crate.n : 0;
   if (g.driving) return s.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) / 3;
   const n = inArms(g); return n && !g.roomAt(p.x, p.z, p.y) ? n : 0;
 }
@@ -30,4 +32,4 @@ export const cashPlay: Play = {
     g.hooks.toast(`Somebody noted the ${money(s(g))} you are hauling about`, 'bad');
   },
 };
-const s = (g: Game) => (g.driving ? g.sim.state.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) : inArms(g));
+const s = (g: Game) => (g.driving && ridden(g.sim) ? exposed(g) : g.driving ? g.sim.state.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) : inArms(g));
