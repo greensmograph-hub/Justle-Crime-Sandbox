@@ -319,7 +319,7 @@ addEventListener('keydown', e => {
   if (g.mini) { if (e.code === 'Escape') g.endMini('quit'); else g.mini.game.key(e.code, true); return; }
   held.add(e.code);
   switch (e.code) {
-    case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
+    case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyZ': g.useExtra(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
     case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': { const r = eatAny(g.sim); if (r.ok) g.sfx('chew'); g.say(r); break; }
     case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
     case 'KeyT': if (g.driving && SPECS[g.driving.kind].pedal) break; if (g.driving || g.riding) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } else gearPlay.key!(g, e.code); break;
