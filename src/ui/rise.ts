@@ -7,7 +7,7 @@ import { laidUp, spareGear } from '../sim/rough';
 import { PLANS, RISE, SHAPES, TRADES, TRADE_KEYS, advise, answers, back, backed, bossOfCrew, buysOf, called, cutPay, dailyNeed, depots, giveKit, growthOf, handGoods, helpCost, holdOdds, lend, riseOf, sendCash, setCut, shapeOf, stageName, supplyFrom, takeBack, tip, tradeOf, turfOf, type Plan, type Rise, type Shape } from '../sim/rise';
 import { money, type Result, type Sim } from '../sim/sim';
 import { venueName, wayIn } from '../sim/sitdown';
-import { CAUSES, SIGNS, askSit, bossCost, bossOdds, canSit, cutOff, goToWar, matchCost, matchOffer, needed, newBoss, putTo, puts, reasons, sendGuards, strike, strikeOdds, theirBoss, type Put } from '../sim/turning';
+import { CAUSES, SIGNS, askSit, backing, bossCost, bossOdds, canSit, cutOff, goToWar, matchCost, matchOffer, needed, newBoss, putTo, puts, reasons, sendGuards, strike, strikeOdds, theirBoss, type Put } from '../sim/turning';
 import { lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Action, Chip, Row, View } from './panel';
@@ -46,7 +46,7 @@ function supplyRows(g: Game, c: CornerCrew, r: Rise): Row[] {
 function wrong(g: Game, c: CornerCrew, r: Rise): Row[] {
   const { sim } = g, out: Row[] = [], now = sim.now(), left = (n: number) => `${Math.max(1, Math.ceil(n - now))}h left`, t = sim.state.x.rise.talk, first = bossOfCrew(sim, c).first;
   if (r.trouble) out.push({ h: 'They need you', tone: 'bad', n: left(r.trouble.until) }, { p: `${cap(low(sim, r.trouble.gang))} are leaning on them. On their own they hold about ${near5(holdOdds(r, 'none'))} of the time.` },
-    { label: 'Send guards', main: true, note: `Up to two who are free · about ${near5(holdOdds(r, 'guards', 2))} with two`, run: () => sendGuards(sim, c) },
+    { label: 'Send guards', main: true, note: `Up to two who are free · about ${near5(holdOdds(r, 'guards', backing(sim) || 2))} with ${backing(sim) ? 'them' : 'two'}`, run: () => sendGuards(sim, c) },
     { label: `Send ${money(helpCost(r))}`, note: `About ${near5(holdOdds(r, 'cash'))}`, off: sim.state.dirty < helpCost(r), run: () => rings(g, helpCost(r), sendCash(sim, c)) },
     ...(c.hustle ? [] : [{ label: 'Go there yourself', note: 'Put the ones leaning on them on the ground', run: () => { g.waypoint = { ...lotPoint(g.city.lots[c.lot], 0), label: `Help ${called(sim, c)}` }; return 'Marked on your map.'; } }]));
   if (r.offer) out.push({ h: 'A better offer', tone: 'bad', n: left(r.offer.until) }, { p: `${theirBoss(sim, r.offer.gang)} wants them on side.` }, { label: `Match it with ${money(matchCost(r))}`, main: true, off: sim.state.dirty < matchCost(r), run: () => rings(g, matchCost(r), matchOffer(sim, c)) });

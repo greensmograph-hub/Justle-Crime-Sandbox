@@ -30,9 +30,9 @@ export interface GoodSpec {
   /** What a corner that has turned all the way does to the takings of the shops that gain, or of every shop. */ shops: BizKind[] | 'all'; lift: number;
 }
 export const SELL: Record<Good, GoodSpec> = {
-  weed: { name: 'Weed', mood: 'relaxed', crowd: 'Laid-back working people. Steady, at a low price', rate: 1.6, most: 12, price: 1.15, peak: [15, 23], fits: { rowhouse: 1.3, industrial: 1.2, projects: 1.1, oldtown: 1, downtown: 0.8, suburb: 0.7 }, heat: 0.9, shops: ['corner', 'diner', 'gas', 'liquor'], lift: 0.2 },
-  vapes: { name: 'Vapes', mood: 'trendy', crowd: 'Hipsters and techies. They pay what the trend says', rate: 0.9, most: 7, price: 1.05, peak: [11, 21], fits: { oldtown: 1.35, downtown: 1.3, rowhouse: 0.8, suburb: 0.8, projects: 0.7, industrial: 0.5 }, heat: 0.7, shops: ['phones', 'records', 'streetwear', 'arcade', 'video'], lift: 0.25 },
-  chip: { name: 'Brick', mood: 'rough', crowd: 'Rough outcasts and the poor. They come at night, and so do the police', rate: 2, most: 18, price: 1.6, peak: [20, 5], fits: { projects: 1.35, industrial: 1.3, rowhouse: 0.9, oldtown: 0.7, downtown: 0.6, suburb: 0.4 }, heat: 1.4, shops: 'all', lift: -0.4 },
+  weed: { name: 'Weed', mood: 'relaxed', crowd: 'Laid-back working people. Steady, at a low price', rate: 1.6, most: 12, price: 1.3, peak: [15, 23], fits: { rowhouse: 1.3, industrial: 1.2, projects: 1.1, oldtown: 1, downtown: 0.8, suburb: 0.7 }, heat: 0.9, shops: ['corner', 'diner', 'gas', 'liquor'], lift: 0.2 },
+  vapes: { name: 'Vapes', mood: 'trendy', crowd: 'Hipsters and techies. They pay what the trend says', rate: 0.9, most: 7, price: 1.2, peak: [11, 21], fits: { oldtown: 1.35, downtown: 1.3, rowhouse: 0.8, suburb: 0.8, projects: 0.7, industrial: 0.5 }, heat: 0.7, shops: ['phones', 'records', 'streetwear', 'arcade', 'video'], lift: 0.25 },
+  chip: { name: 'Brick', mood: 'rough', crowd: 'Rough outcasts and the poor. They come at night, and so do the police', rate: 2, most: 18, price: 1.72, peak: [20, 5], fits: { projects: 1.35, industrial: 1.3, rowhouse: 0.9, oldtown: 0.7, downtown: 0.6, suburb: 0.4 }, heat: 1.4, shops: 'all', lift: -0.4 },
 };
 export const CORNERS = {
   /** Customers in the hours its crowd is out, and in the others. */ busy: 1.3, slow: 0.7, /** More of them once the corner is known for it. */ known: 0.4,
@@ -49,7 +49,7 @@ export const CORNERS = {
 /** How many of one crowd still come when the other is there too. Nobody trendy wants to wait next to the Brick crowd. */
 const CLASH: Partial<Record<Good, Partial<Record<Good, number>>>> = { vapes: { chip: 0.55 }, weed: { chip: 0.8 } };
 export const MOODS: Mood[] = ['relaxed', 'trendy', 'rough'];
-export interface Sales { n: number; took: number }
+export interface Sales { n: number; took: number; /** Money police have taken off the seller. */ gone?: number }
 export interface Pitch {
   good: Good; who: number; today: Sales; last: Sales; /** The day the player was told there is nothing left to sell. */ told: number;
   /** Something else they sell beside it, and how many of today's sales were that. */ second?: Good; also?: number;
@@ -108,22 +108,25 @@ export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = g
 export function forecast(sim: Sim, corner: number, good: Good, p: Person, second?: Good): { sold: number; took: number; /** What police take, in goods. */ lost: number } {
   const goods: Good[] = second && second !== good ? [good, second] : [good], s = sim.state, d = sim.city.corners[corner].district, law = POLICE[sim.options.police], work = sim.bend('work', p, p.post), wary = sim.bend('heat', p), eyes = seen(sim, corner), usual = 0.75 + 0.3 * s.wealth[d];
   const line = goods.map(k => ({ k, S: SELL[k], hot: contraband(sim, k), each: cornerPrice(sim, corner, k) / (s.market[d][k] ?? 1), most: mostOf(sim, corner, k, goods), share: shareOf(goods, k), market: s.market[d][k] ?? 1 }));
-  let heat = s.heat[d], sold = 0, took = 0, lost = 0, held = 0;
+  let heat = s.heat[d], sold = 0, took = 0, lost = 0, held = 0, caught = 0;
+  // Trade makes the corner known for the product, which brings more custom as the week goes on.
+  const start = moodOf(sim, corner, SELL[good].mood); let known = start;
   for (let day = 0; day < CORNERS.ahead; day++) {
-    let left = 1;
+    let left = 1; const lift = (1 + (CORNERS.known * known) / 100) / (1 + (CORNERS.known * start) / 100), had = sold;
     for (let h = 0; h < 24; h++) {
       heat = Math.max(0, heat - 0.9 * law.cool); if (!onClock(sim, p, h)) continue;
-      const crowd = line.map(o => Math.min(left * o.most, customers(sim, corner, o.k, h, heat) * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary * eyes) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0 };
-      lost += risk * CORNERS.lose + raid.lost; held += risk * CREW.arrest + raid.held;
+      const crowd = line.map(o => Math.min(left * o.most * lift, customers(sim, corner, o.k, h, heat) * lift * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary * eyes) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0, caught: 0 };
+      lost += risk * CORNERS.lose + raid.lost; held += risk * CREW.arrest + raid.held; caught += raid.caught;
       line.forEach((o, i) => {
-        const sale = Math.min(left * o.most, crowd[i]) * (1 - risk) * (1 - Math.min(1, raid.odds * RISK.hide)); left -= sale / o.most; sold += sale; took += sale * o.each * o.market;
+        const sale = Math.min(left * o.most * lift, crowd[i]) * (1 - risk) * (1 - Math.min(1, raid.odds * RISK.hide)); left -= sale / (o.most * lift); sold += sale; took += sale * o.each * o.market;
         o.market = Math.max(0.5, o.market - sale * ITEMS[o.k].price * GLUT * CORNERS.push); if (o.hot) heat = Math.min(100, heat + Math.min(1, crowd[i]) * o.S.heat * wary * law.heat);
       });
     }
     for (const o of line) o.market += (usual - o.market) * 0.18;
+    known = Math.min(100, known + CORNERS.turn * Math.min(1, (sold - had) / (SELL[good].most * CORNERS.trade)));
   }
   // An arrest keeps them inside for more than a day.
-  const free = 1 - Math.min(0.9, ((held / CORNERS.ahead) * CREW.term) / 24), a = CORNERS.ahead; return { sold: (sold * free) / a, took: (took * free * cutOf(sim, p)) / a, lost: (lost * free) / a };
+  const free = 1 - Math.min(0.9, ((held / CORNERS.ahead) * CREW.term) / 24), a = CORNERS.ahead; return { sold: (sold * free) / a, took: (took * free * cutOf(sim, p) * (1 - Math.min(0.9, caught / a / 4))) / a, lost: (lost * free) / a };
 }
 /** What is on the racks for a seller, best first: dry weed goes to the weed crowd once there is nothing better. */
 export function supply(sim: Sim, p: Person, good: Good): { item: Item; n: number } {

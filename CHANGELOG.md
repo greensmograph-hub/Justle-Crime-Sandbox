@@ -1,12 +1,16 @@
 # Changelog
 
-What has changed in Justle World, newest first. New changes go under `## Unreleased` - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
-- Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
-- Fixed: the back door of the police station now shows in the wall where it opens.
-until the next app update gives them a number.
+What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
 ## Unreleased
 
+- There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
+- Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
+- Fixed: the back door of the police station now shows in the wall where it opens.
+- Guards are only as good as their experience and what they carry, and are paid to match. A new, unarmed one costs far less than before and stops part of the trouble. Hand one your bat or pistol, or buy them one, from their card. The card and the hiring line show how good they are first.
+- As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
+- The estimate on a corner now counts the custom that comes as the corner gets known.
+- Test tour: "Cheap muscle and good muscle".
 - Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
 - You push it at less than walking pace, slower the more is on it and slowest on stairs and curbs. It goes through doors and into elevators. You can't fight with your hands on it, but one click or G lets go.
 - Park it anywhere and it keeps its load. Leave it loaded in the street for more than half a day and crates start to go missing. With nothing on it, it folds into a car trunk.

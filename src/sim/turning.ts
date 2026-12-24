@@ -32,7 +32,10 @@ export const TURNING = {
 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), days = (sim: Sim, n: number) => sim.state.day - n;
-const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0);
+// Best first, so the ones sent are the best there are.
+const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0).sort((a, b) => sim.bend('fight', b) - sim.bend('fight', a));
+/** What the two who would go are worth: a new, unarmed guard counts one, a seasoned or armed one more. */
+export const backing = (sim: Sim) => guardsFree(sim).slice(0, 2).reduce((n, p) => n + sim.bend('fight', p), 0);
 
 // ---------- what wears them down ----------
 /** Loyalty won or lost on an ordinary day, and the reasons that last. */
@@ -117,7 +120,7 @@ export function matchOffer(sim: Sim, c: CornerCrew): Result {
 }
 /** Guards help hold off the gang that is after a crew. */
 export function sendGuards(sim: Sim, c: CornerCrew): Result {
-  const r = riseOf(sim, c), l = guardsFree(sim).slice(0, 2); if (!r?.trouble) return no('Nobody is after them.'); if (!l.length) return no('You have no guard free and on their feet.'); const won = sim.rng.chance(holdOdds(r, 'guards', l.length)); fought(sim, l, won, called(sim, c)); settleTrouble(sim, c, r, won, true);
+  const r = riseOf(sim, c), l = guardsFree(sim).slice(0, 2); if (!r?.trouble) return no('Nobody is after them.'); if (!l.length) return no('You have no guard free and on their feet.'); const won = sim.rng.chance(holdOdds(r, 'guards', backing(sim))); fought(sim, l, won, called(sim, c)); settleTrouble(sim, c, r, won, true);
   return ok(won ? `${l[0].first} stood with them, and it was enough.` : `${l[0].first} stood with them. It wasn't enough.`);
 }
 export const canSit = (r: Rise) => r.sign > 0 || (r.standing !== 'with' && r.standing !== 'joined' && r.standing !== 'over');
