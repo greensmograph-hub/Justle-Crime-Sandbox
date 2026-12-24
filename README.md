@@ -515,5 +515,9 @@ After City of Gangsters. Rules are in `src/sim/upgrades.ts`, the workbench and h
 - **Extra goods** come in whole units. What is left over waits in `part` on the machine, and what filters save waits in `saved`, so nothing is lost to rounding.
 - **Side goods:** a shop the player owns outright makes a line of its own every few days (`SIDE`, picked by `sideOf` from the seed). They go on a rack there while it holds less than two rounds, and otherwise wait for pick up. After two rounds the shop stops until somebody comes.
 
+## Walls and floors
+
+Places the player owns or rents can be redecorated (`src/sim/decor.ts`, menu in `src/ui/decor.ts`). `THEMES` is the list of wall and floor pairs; a new look is one more line there. Rooms above the street take the theme as they are built (`src/interiors/build.ts`). A street shop's inside is part of its block's mesh, so `paintShops` in `src/render/cityMesh.ts` redraws just those faces in place.
+
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

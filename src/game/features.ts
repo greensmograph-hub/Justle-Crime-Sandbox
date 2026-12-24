@@ -40,6 +40,7 @@ import { leasePlay } from './lease';
 import { talentPlay } from './talent';
 import { deliveriesPlay } from './deliveries';
 import { pestsPlay } from './pests';
+import { fobPlay } from './fob';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -73,7 +74,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

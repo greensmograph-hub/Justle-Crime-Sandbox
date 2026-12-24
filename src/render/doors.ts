@@ -7,7 +7,7 @@ import { DOOR_H, lockOn, type Lock, type Opening } from '../world/interior';
 import type { Glass } from './glass';
 import { MeshBuilder, type Paint } from './mesh';
 
-const COLORS: Record<string, number[]> = { back: [0x8a9490, 0x7a5a50, 0x5f7486, 0x86806c], street: [0x9cc0b0, 0xd89080, 0x90a0c0, 0xc8b088], unit: [0xc8a080, 0xb0a890, 0xa88878], inner: [0xf0e8d8], staff: [0x9aa8a8], roof: [0x8a9490] };
+const COLORS: Record<string, number[]> = { back: [0x8a9490, 0x7a5a50, 0x5f7486, 0x86806c], street: [0x9cc0b0, 0xd89080, 0x90a0c0, 0xc8b088], unit: [0xc8a080, 0xb0a890, 0xa88878], inner: [0xf0e8d8], staff: [0x9aa8a8], roof: [0x8a9490], stair: [0x6c747c] };
 const SHOP_COLORS: Record<string, number[]> = { glass: [0x34383e, 0xa8aeb4, 0x7a5038, 0x3a6054, 0xe0dcd0], stone: [0xb89850], pub: [0x9a5a48, 0x5a7a64, 0x80506a], roller: [0x9aa4ac], blank: [0x8a949c], house: [0xb06050] };
 /** Warehouse doors. */
 const STEEL = [0x9aaab4, 0x8a9a7c, 0xb0705c, 0xa8a498];
@@ -103,7 +103,7 @@ export class Doors {
     const shop = o.type === 'shop' ? shopDoor(l) : null, big = o.h === BAY_H, c = big ? STEEL : shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
     for (const end of shop?.pair || big || o.w > 1.5 ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
     if (!leaves.length) return;
-    const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop, hold: 0 };
+    const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop || o.type === 'stair', hold: 0 };
     d.box.gate = !d.lock; if (shop?.glazed) d.box.clear = true;
     this.all.set(d.key, d); this.pose(d);
   }
@@ -114,6 +114,8 @@ export class Doors {
   set(d: Door, open: boolean, by?: { x: number; z: number }, now = false) {
     if (d.open === open && !now) return;
     if (open && by && d.t < 0.05) { const f = lotFrame(this.city.lots[d.lot]), along = d.o.along === 'u'; d.dir = (d.x - by.x) * (along ? f.nx : f.rx) + (d.z - by.z) * (along ? f.nz : f.rz) >= 0 ? 1 : -1; }
+    // The doors to the stairs swing out into the corridor, clear of the steps.
+    if (d.o.type === 'stair') d.dir = -1;
     d.open = open; d.hold = 1.4;
     if (now) d.t = open ? 1 : 0; else this.moving.add(d);
     // A door is out of the way as soon as it starts to open. It blocks again once it is shut.
@@ -139,7 +141,7 @@ export class Doors {
     for (const d of this.moving) {
       if (d.open) d.t = Math.min(1, d.t + dt / 0.38);
       else { if (this.busy(d, folk, 0.45)) continue; d.t = Math.max(0, d.t - dt / (d.closer ? 0.8 : 0.45)); }
-      if (d.t === (d.open ? 1 : 0)) { this.moving.delete(d); if (!d.open) { d.box.y1 = d.y + d.o.h; sound('shut', d); if (d.o.type !== 'shop') d.closer = false; } }
+      if (d.t === (d.open ? 1 : 0)) { this.moving.delete(d); if (!d.open) { d.box.y1 = d.y + d.o.h; sound('shut', d); if (d.o.type !== 'shop' && d.o.type !== 'stair') d.closer = false; } }
       this.pose(d);
     }
   }

@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
@@ -23,7 +24,7 @@ export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
-export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
+export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof' | /** From the stairs onto a floor that needs a fob. */ 'stair';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
@@ -50,7 +51,7 @@ export const levelAt = (y: number) => (y < -0.6 ? -1 : y < 2.9 ? 0 : Math.floor(
 const cache = new WeakMap<City, Map<number, Plan>>();
 export function planOf(city: City, lotId: number): Plan {
   let m = cache.get(city); if (!m) cache.set(city, (m = new Map()));
-  let p = m.get(lotId); if (!p) m.set(lotId, (p = city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId])));
+  let p = m.get(lotId); if (!p) { m.set(lotId, (p = city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId]))); fitReaders(p); }
   return p;
 }
 /** Works a building out again, after `settle`. */
@@ -444,9 +445,11 @@ function slanted(city: City, l: Lot): Plan {
 
 // ---------- locks and ways through ----------
 /** What a locked door keeps you out of. `id` is unique to the place, and `lotOf(id)` still gives the building. */
-export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop'; place: number }
+export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop' | 'fob'; place: number }
 /** The lock on a door, or null if it never has one. Shop doors have one, though it is only used when the business is gone. */
 export function lockOn(city: City, lot: number, o: Opening): Lock | null {
+  // Opened by the building's fob and nothing else, see src/game/fob.ts.
+  if (o.type === 'stair') return { id: 600000 + Math.floor(o.key / 100) % 100 * 1000 + lot, kind: 'fob', place: -1 };
   // The doors of a house go straight into a home, and lock like the door of any other.
   if (o.type === 'unit' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
