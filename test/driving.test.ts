@@ -13,7 +13,8 @@ function run(c: Motion, seconds: number, p: Partial<Pedals>, each?: () => void) 
 const slide = (c: Motion) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), u = -c.vx * s - c.vz * k, w = c.vx * k - c.vz * s; return Math.hypot(u, w) < 3 ? 0 : (Math.abs(Math.atan2(w, u)) * 180) / Math.PI; };
 const turned = (c: Motion) => (Math.abs(c.yaw) * 180) / Math.PI;
 
-it.each(KINDS)('%s swings round on the handbrake, slides under power, and can be caught', kind => {
+// Motorcycles stay planted: motorcycles.test.ts has how they turn.
+it.each(KINDS.filter(k => !SPECS[k].bike))('%s swings round on the handbrake, slides under power, and can be caught', kind => {
   const quarter = car(kind, 12); run(quarter, 0.9, { steer: 1, handbrake: true }); run(quarter, 0.6, { gas: 1 });
   expect(turned(quarter)).toBeGreaterThan(kind === 'limo' ? 55 : 70);
   const drift = car(kind, 19); let most = 0; run(drift, 2.5, { gas: 1, steer: 1 }, () => { most = Math.max(most, slide(drift)); });
