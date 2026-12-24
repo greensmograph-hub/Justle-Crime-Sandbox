@@ -36,7 +36,7 @@ export interface Missions {
   party: Party | null; /** The day the next invitation may come by itself. */ nextParty: number; hotels: HotelDesk[];
 }
 export const BIG = {
-  trust: 12, most: 3, /** Days before the same person has something new, and how long an offer stands. */ rest: 4, stands: 5,
+  /** Trust lost by letting one down. */ missed: 8, trust: 12, most: 3, /** Days before the same person has something new, and how long an offer stands. */ rest: 4, stands: 5,
   /** What a job is worth: at first, more for each one done for them (up to three), and for each point of trust past the minimum. */ worth: 230, grows: 70, perTrust: 4,
   /** Days to finish each kind. A run is in hours. */ days: { stock: 6, money: 6, turf: 8, car: 4 }, run: 14, fetch: 24,
   /** Hours the trouble lasts at a guarded shop, how close the player has to be to meet it, and how far guards are any use. */ siege: 4, near: 40, help: 130,
@@ -150,7 +150,7 @@ export const hoursLeft = (sim: Sim, j: Big) => Math.max(0, Math.round(j.due - si
 // ---------- doing it ----------
 function finish(sim: Sim, j: Big) { j.ready = true; sim.feel(sim.state.people[j.giver], 8, 'You came through on something big'); sim.say(`Done: ${sim.state.people[j.giver].first} at ${at(sim, j)} wants to thank you.`, 'good'); }
 function fail(sim: Sim, j: Big, text: string) {
-  const m = sim.state.x.missions, g = sim.state.people[j.giver]; m.jobs = m.jobs.filter(x => x !== j); m.rest[g.id] = sim.state.day + BIG.rest; sim.state.bag.parcel = Math.max(0, sim.state.bag.parcel - held(j)); sim.feel(g, -8, text);
+  const m = sim.state.x.missions, g = sim.state.people[j.giver]; m.jobs = m.jobs.filter(x => x !== j); m.rest[g.id] = sim.state.day + BIG.rest; sim.state.bag.parcel = Math.max(0, sim.state.bag.parcel - held(j)); sim.feel(g, -BIG.missed, text);
 }
 /** Hand over goods or money, as much as there is. */
 export function giveBig(sim: Sim, j: Big): Result {

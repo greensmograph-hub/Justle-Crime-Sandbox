@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { closeCorner, corners, customers, forecast, goodsOf, hiding, lookOf, moodOf, onCorner, openCorner, pitchAt, shareOf, swing, wants, type Good } from '../src/sim/corners';
 import { callOff, checkCount, gangOn, lookoutAt, muscle, postLookout, pressAt, pushIn, pushOdds, RISK, skimOdds, theirCorners, warnSeller, wareOf, watchFor, watching } from '../src/sim/pressure';
+import { gradeOf } from '../src/sim/grade';
 import { inJail, memberOf } from '../src/sim/crew';
 import { GANGS, type Gang } from '../src/sim/data';
 import { outfitOf } from '../src/sim/rivals';
@@ -44,7 +45,8 @@ describe('two products on one corner', () => {
 describe('police sweeps', () => {
   const swept = (lookout: boolean) => {
     const o = set(4, 'chip'), { s, c, w } = o; if (lookout) expect(postLookout(s, c, w).ok).toBe(true);
-    s.state.heat.fill(100); fix(s, n => (n > RISK.sweep * 0.9 && n <= RISK.sweep) || n === RISK.taken); return o;
+    const odds = RISK.quiet + RISK.sweep, spot = gradeOf(s, w, 'guard');
+    s.state.heat.fill(100); fix(s, n => (n > odds * 0.9 && n <= odds) || n === RISK.taken || n === spot); return o;
   };
   it('cost goods and maybe the seller without a lookout', () => {
     const { s, b, c, p } = swept(false), was = b.store.chip; s.advance(1); expect(s.state.x.corners.raid).toMatchObject({ corner: c, warned: false });
@@ -79,7 +81,7 @@ describe('gangs pushing in', () => {
     const turf = s.state.influence.map(() => [0, 0, 0, 0, 0]); corners.turf(s, turf); expect(turf[c][g]).toBe(RISK.turf);
     deal(s); keep(s, c); s.advance(1.01); expect(pressAt(s, c)).toBeUndefined();
   });
-  it('ends when a guard sees them off', () => { const { s, c } = set(); pushIn(s, c, g); fix(s, n => n > 0.36 && n < 0.9); hours(s, c, 24, () => s.state.heat.fill(0)); expect(pressAt(s, c)).toBeUndefined(); });
+  it('ends when a guard sees them off', () => { const { s, c } = set(); pushIn(s, c, g); fix(s, n => n > 0.15 && n < 0.9); hours(s, c, 24, () => s.state.heat.fill(0)); expect(pressAt(s, c)).toBeUndefined(); });
   it('gets the seller hurt when nobody stands up to them', () => {
     const { s, c, p, w } = set(); w.crew = 'idle'; pushIn(s, c, g); fix(s, n => n === RISK.beat); hours(s, c, 24 * 5, () => { s.state.heat.fill(0); s.state.hostility.fill(0); });
     expect(memberOf(s, p).health).toBeLessThan(100); closeCorner(s, c); s.advance(1.01); expect(pressAt(s, c)).toBeUndefined();

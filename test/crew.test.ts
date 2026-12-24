@@ -1,3 +1,4 @@
+import { GRADED } from '../src/sim/grade';
 import { describe, expect, it } from 'vitest';
 import { crewPlay, seatCrew } from '../src/game/crew';
 import { CREW, POSTS, arrest, away, bail, bailCost, callDoctor, captainFor, fought, kinOf, learn, memberOf, missing, nextLevel, plight, promote, supportFamily, teach, wound } from '../src/sim/crew';
@@ -70,7 +71,9 @@ describe('captains', () => {
     const s = start(), [a, b] = plain(s); hire(s, 'guard', a); hire(s, 'guard', b); expect(promote(s, a, 'enforcer').ok).toBe(false); raise(s, a, CREW.captain); expect(missing(s, a, 'enforcer')).toContain('0 so far'); expect(promote(s, a, 'enforcer').ok).toBe(false);
     learn(s, a, 1, 'fights'); learn(s, a, 1, 'fights'); const cap = s.crewCap(), fight = s.bend('fight', b); expect(promote(s, a, 'enforcer').ok).toBe(true); expect(s.bend('fight', b)).toBeCloseTo(fight * POSTS.enforcer.all.fight!); expect(s.crewCap()).toBe(cap + 1);
     raise(s, b, CREW.captain); learn(s, b, 1, 'fights'); learn(s, b, 1, 'fights'); expect(promote(s, b, 'enforcer').ok).toBe(false); expect(promote(s, a, 'veteran').ok).toBe(false);
-    arrest(s, a); expect(captainFor(s, 'enforcer')).toBeUndefined(); expect(s.bend('fight', b)).toBeCloseTo(fight); bail(s, a); expect(captainFor(s, 'enforcer')).toBe(a); s.dismiss(a); expect(s.bend('fight', b)).toBeCloseTo(fight);
+    // Their levels make a guard hit harder too.
+    const own = fight * (1 + GRADED.guard!.hit * (CREW.captain - 1));
+    arrest(s, a); expect(captainFor(s, 'enforcer')).toBeUndefined(); expect(s.bend('fight', b)).toBeCloseTo(own); bail(s, a); expect(captainFor(s, 'enforcer')).toBe(a); s.dismiss(a); expect(s.bend('fight', b)).toBeCloseTo(own);
   });
 });
 describe('in the street', () => {
