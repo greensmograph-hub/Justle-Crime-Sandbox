@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -308,8 +308,8 @@ function plan(city: City, l: Lot): Plan {
   const smart = l.floors > 2 && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5))), tall = smart ? tallOf(l) : null;
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
-    // The longshoremen's hall reaches up through the next floor, so only the landing is left there.
-    if (n === 1 && isDockHall(l)) {
+    // The longshoremen's hall and a body shop's warehouse reach up through the next floor, so only the landing is left there.
+    if (n === 1 && (isDockHall(l) || isWorks(l))) {
       level.rooms = level.rooms.filter(r => r.kind === 'stairs'); level.openings = level.openings.filter(o => o.u < 2.75);
       room('corridor', WALL, k.c0, 2.75, k.c1); door(null, 1.55, k.s0 - 0.06, 'u', 2.4);
       skip(() => { if (use === 'offices') suites(false); else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b)); split(bx, R, 4, () => { unit('studio'); }); });

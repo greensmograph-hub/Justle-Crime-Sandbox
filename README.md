@@ -237,6 +237,13 @@ Rules and every number are in `src/sim/needs.ts`, the street side in `src/game/n
 - **Arrests** follow `ARRESTS`, picked when a game starts. Anything that arrests the player calls `sim.busted()`.
 - A feature must not import running code from `sim.ts`, only types, because `sim.ts` loads the features. `money` is in `src/core/money.ts` for that reason.
 
+## Flash
+
+- `src/sim/flash.ts`: one number, 0 to 100, for how showy the player is, from clothes, jewelry and `carShow`. A haircut and clean clothes raise style but not Flash. Numbers are in `FLASH` and `LEVELS`: what each level opens, what passes in each kind of district, and police stops.
+- Trouble goes by `standsOut(sim, district)`: muggers (`src/sim/mugger.ts`), the police stop, and place and company for carjackers (`jackOdds`). Anything new that goes after showy people should read these, not keep its own score.
+- A guard walking with the player (`src/game/flash.ts`) is off their post. `withYou` says so, and `nerve` is what their grade leaves of a robber's odds.
+- Not done yet: trouble from the street over selling fakes, and a club door that turns plain people away.
+
 ## Online hardware, meals, muggers and straight shopkeepers
 
 - `src/sim/hardware.ts`: each computer has 12 slots of its own for rigs, phone walls and render nodes (`HARDWARE` and `SLOTS_PER_COMPUTER` in `data.ts`). Nodes also need a server rack and hard drives, shared by the room. `builtIn` counts the machines a save had before this, which need nothing.

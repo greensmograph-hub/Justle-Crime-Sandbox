@@ -6,6 +6,7 @@ import { forSale } from '../sim/landlord';
 import { standOne } from '../game/dolly';
 import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
+import { LEVELS, flash } from '../sim/flash';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
 import { EXPORT, introduce, keeper, yardOf } from '../sim/exporter';
@@ -16,7 +17,7 @@ import { pushIn } from '../sim/pressure';
 import { backed, bossOfCrew, stageName } from '../sim/rise';
 import { borders } from '../sim/rivals';
 import { giveWeapon } from '../sim/arms';
-import { GANGS } from '../sim/data';
+import { GANGS, JEWELRY } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
 import { nameWord } from '../sim/racing';
 import { atHome, byCorner, byCrew, byRaces, raceNight, type Check, type Jump } from './checks';
@@ -37,6 +38,7 @@ const planters = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'planter' &
 const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (sim.has(p.lot, 'filter') || sim.has(p.lot, 'camera')));
 const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
 
+const FLASH_GOAL = 500, show = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('flash', id, title, todo, expect, done);
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const RENT_GOAL = 1000, land = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('land', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
@@ -250,6 +252,37 @@ export const SCENARIOS: Scenario[] = [
     ],
     numbers: s => [
       ['Paid by the Exporter', `${money(stat(s, 'exportPay'))} for ${stat(s, 'exported')}`], ['Clean deliveries', `${stat(s, 'exportClean')}`], ['Listed cars taken', `${stat(s, 'wantTaken')}`], ['Trackers found', `${stat(s, 'trackers')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+    ],
+  },
+  {
+    id: 'flash', title: 'Dressed to be seen',
+    brief: 'You have money and nothing to show for it. Dress up, sell $500 of weed while you look Flashy, and get home with it. The better you look, the more people want what you have.',
+    kit: '$2,600 in your pocket, 20 weed on you and 30 more stored at your shop, two shops near home that will buy, a shop of your own with a guard on the door, and clothes and jewelry stores on your map. Rival gangs are calm. Muggers, carjackers and police behave as usual.',
+    goal: { text: `Sell ${money(FLASH_GOAL)} of weed while Flashy`, want: FLASH_GOAL, have: s => stat(s, 'flashCash'), show: money, par: 3 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 2600 },
+      sim: s => {
+        const mine = own(s, shops(s, (b, k) => ['video', 'pawn', 'corner'].includes(k) && b.status === 'free')[0]);
+        const who = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000)[0]; who.rel = s.trustFor('hire', who) + 20; who.met = true; s.assign(who, 'guard', mine.lot);
+        for (const b of shops(s, (b, k) => ['corner', 'laundry', 'barber', 'diner', 'bar'].includes(k) && b.status === 'free' && !isStraight(s, b)).slice(0, 2)) { const p = owner(s, b); p.rel = s.trustFor('deal', p) + 2; p.met = true; }
+        s.state.bag.weed = 20; mine.store.weed = 30; s.state.hour = 14;
+      },
+      place: g => {
+        atHome(g);
+        const wear = shops(g.sim, (_, k) => k === 'streetwear')[0];
+        if (wear) g.waypoint = { ...lotPoint(g.sim.lot(wear), 0), label: 'Clothes store' };
+      },
+    },
+    tasks: [
+      show('dress', 'Dress up', 'Buy clothes and jewelry until the You page (Tab) says Flashy. A car of your own beside you counts too.', 'Heads turn as you go up a level. The Flash section shows how much passes where you stand.', s => flash(s) >= LEVELS[2].from),
+      show('guard', 'Bring muscle', 'Look at the guard on the door of your shop and press X: "Walk with me". Go for a walk, through a door and in a car.', 'They keep up with you, ride along, and step out behind you. Robbers think twice. The shop is unguarded while they are away.', s => stat(s, 'tookAlong') > 0),
+      show('sell', 'Sell while you shine', 'Sell weed to a shop or on the street while Flashy.', 'Buyers pay a little more, and the goal counts the sale.', s => stat(s, 'flashCash') > 0),
+      show('down', 'Dress down', 'On the You page choose "Dress down", then walk a rough block. "Change back" puts it all on again.', 'The jewelry goes in your pockets, the Flash number drops and you fit in again.', s => stat(s, 'dressedDown') > 0),
+      show('lock', 'Lock it up', 'Put a piece of jewelry in a safe or on a rack at a place of yours.', 'What is locked away cannot be taken off you.', s => s.state.furn.some(f => f.kind === 'safe' && Object.entries(f.load).some(([k, n]) => k.startsWith('j_') && n > 0)) || s.state.biz.some(b => b.faction === 0 && JEWELRY.some(k => b.store[k] > 0))),
+      show('goal', `Sell ${money(FLASH_GOAL)} of weed while Flashy`, 'Watch your back on the way: somebody on foot, somebody after your car, or an officer who wants a word.', 'The goal ticks over. The Scenarios tab shows what you made and what you lost.', s => stat(s, 'flashCash') >= FLASH_GOAL),
+    ],
+    numbers: s => [
+      ['Sold while Flashy', money(stat(s, 'flashCash'))], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`], ['Stopped by police', `${stat(s, 'frisked')}`], ['Flash now', `${flash(s)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ],
   },
 ];

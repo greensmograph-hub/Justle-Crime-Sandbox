@@ -128,6 +128,7 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 
 - **Product supply and prices (Corners).** The Claude project owns what things cost, how long they take, yields, risks to machines and where supply comes from: `ITEMS` and the production numbers in `src/sim/data.ts`, and `src/sim/risks.ts`. Weed is changing now. Homemade Brick (clay, kneader, kiln) is going to be removed, and Brick will be bought from a cartel. You own how goods sell on a corner and what that does to it. Take supply and price as given, keep corner effects in their own module and numbers block, and pull `justle-next` often.
 - **Flash (cars).** Flash is one level for how showy the player is, from clothes, jewelry and cars, growing out of the style score (`styleOf` in `src/sim/needs.ts`, which already takes the car). The Claude project builds it. Give it one function that says how showy a car is with its customization, and let it read that. Don't build a second attention system for fancy cars.
+- **Flash is in** (README "Flash"). It reads `carShow` and adds no second car system. Police stops, muggers and carjackers go by `standsOut` in `src/sim/flash.ts`.
 - **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
 - **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
 

@@ -1,5 +1,5 @@
-import { crewBars } from '../src/sim/rivals';
 /** What a new player can do about money, meals, jewelry, cars and keeping it legal. */
+import { crewBars } from '../src/sim/rivals';
 import { describe, expect, it } from 'vitest';
 import { CHOP_PAY, FURN, ITEMS, carWorth, type FurnKind } from '../src/sim/data';
 import { idleRooms, wiring } from '../src/sim/hardware';
@@ -15,7 +15,7 @@ import type { Game } from '../src/game/game';
 const put2 = (g: Game, x: number, z: number) => put2raw(g, x, 0.15, z);
 
 const put = (s: Sim, lot: number, kind: FurnKind, n = 1): Furn[] => Array.from({ length: n }, () => { const f: Furn = { id: s.state.nextId++, kind, lot, u: 0, v: 0, rot: 0, load: {}, left: 0, done: 0 }; s.state.furn.push(f); return f; });
-const shop = (s: Sim, ...kinds: string[]): Biz => { const b = s.state.biz.find(x => kinds.includes(s.kind(x)) && x.faction === -1)!; b.dealDay = 0; return b; };
+const shop = (s: Sim, ...kinds: string[]): Biz => { const b = s.state.biz.find(x => kinds.includes(s.kind(x)) && x.faction === -1 && !crewBars(s, x))!; b.dealDay = 0; return b; };
 const reload = (s: State) => new Sim(JSON.parse(JSON.stringify(s)) as State);
 
 describe('online hardware', () => {
