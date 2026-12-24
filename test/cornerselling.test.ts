@@ -66,7 +66,7 @@ describe('selling on corners', () => {
   it('ends when the corner is lost, and saves carry it', () => {
     const { s, c, p } = set(new Sim(4)); s.state.x.corners.moods[c] = { relaxed: 40, trendy: 0, rough: 0 };
     const back = new Sim(copy(s)); expect(pitchAt(back, c)?.who).toBe(p.id); expect(lookOf(back, c)).toBe('relaxed');
-    const old = copy(s); delete (old.x as unknown as Record<string, unknown>).corners; expect(new Sim(old).state.x.corners).toEqual({ pitches: {}, moods: {}, had: {} });
+    const old = copy(s); delete (old.x as unknown as Record<string, unknown>).corners; expect(new Sim(old).state.x.corners).toEqual({ pitches: {}, moods: {}, had: {}, looks: {}, press: {}, raid: null });
     keep(s, c, false); s.advance(1.01); expect(s.state.x.corners.pitches[c]).toBeUndefined(); expect(cornerOf(s, p)).toBe(-1);
   });
   it('brings the price down as it sells, and stops once the corner has had enough for the day', () => {

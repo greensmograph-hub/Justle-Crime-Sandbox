@@ -18,6 +18,8 @@ import { sideTone } from './tone';
 import { workRows } from './rough';
 import { hangoutRows } from './hangouts';
 import { jobOf, laidUp } from '../sim/rough';
+import { SELL } from '../sim/corners';
+import { theirCorners, wareOf } from '../sim/pressure';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; };
@@ -43,7 +45,7 @@ export function tradeRows(g: Game, gang: Gang): Row[] {
     ...(cold && held.length ? [{ p: 'They don\'t buy from strangers.' }] : []), ...(cold ? [] : held).map(k => ({ icon: k, label: `Sell ${sim.carrying(k)} ${ITEMS[k].name.toLowerCase()} in bulk`, note: `${money(ITEMS[k].price * 0.65)} each`, run: () => { const r = sim.wholesale(gang, k); if (r.ok) warm(sim, gang, CHAIN.sold); return r; } }))];
 }
 /** Says yes to a boss who wants to meet. */
-const answer = (g: Game, gang: Gang): Action => {
+export const answer = (g: Game, gang: Gang): Action => {
   const o = outfitOf(g.sim, gang), boss = bossOf(o), t = tieOf(g.sim, gang), left = Math.ceil((o.wants?.until ?? t.at) - g.sim.now());
   return { label: `Agree to meet ${boss ? g.sim.name(person(g.sim, boss)) : 'the boss'}`, main: true, note: `${o.wants ? against(g.sim, o.wants) : 'Somewhere neutral'} · they wait ${left} more ${left === 1 ? 'hour' : 'hours'} for an answer`, off: !!g.sim.state.x.rivals.talk, run: () => { const r = accept(g.sim, gang); if (r.ok) markTalk(g); return r; } };
 };
@@ -165,6 +167,7 @@ function page(g: Game): Row[] {
     rows.push({ chips: [{ text: `Boss: ${sim.name(p!)}` }, ...(temper ? [{ text: temper.label, tone }] : []), { text: `${sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length} of them known` }, { text: `${shops} shops` }, { text: `${sim.corners(f)} corners` }, ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : [])] },
       { meters: [{ label: 'Anger', n: sim.state.hostility[f], of: 100, value: `${Math.round(sim.state.hostility[f])}`, tone: sim.state.hostility[f] > 60 ? 'bad' : sim.state.hostility[f] > 35 ? 'goal' : 'cash' }] });
     if (temper) rows.push({ tip: `${temper.label}: ${temper.note[0].toLowerCase()}${temper.note.slice(1)}.` });
+    const pitches = theirCorners(sim, f).length; if (pitches) rows.push({ p: `Sells ${SELL[wareOf(sim, f)].name.toLowerCase()} on ${pitches} ${pitches === 1 ? 'corner' : 'corners'}, which ${pitches === 1 ? 'turns' : 'turn'} ${SELL[wareOf(sim, f)].mood}.` });
     const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ p: `Fighting ${foes.map(q => (knownGang(sim, q) ? low(sim, q) : 'a gang you have not met')).join(' and ')}.` });
     rows.push(...dealRows(sim, o), ...feelerRows(g, f));
     if (owedTo(sim, f)) rows.push({ label: 'Goods you owe them', main: true, note: owedText(sim, f), run: () => { markYard(g, owedTo(sim, f)!.lot); return 'Marked on your map.'; } });

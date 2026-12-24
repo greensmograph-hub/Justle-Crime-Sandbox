@@ -7,6 +7,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
 - Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
 - Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
+- A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
+- You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
+- Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
+- Gangs push in on corners near their own places, set up a seller beside yours and take part of the trade. Post a guard, knock their seller down, or sit down with them and make a deal.
+- Sellers who don't trust you may keep some of the money. When it looks light, check the count on the corner's card, then warn them or let them go.
+- Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
+- Stand near a deal and you catch the nods, the bills and the quiet cash.
+- Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
 
 ## 0.69.0
 
