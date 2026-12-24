@@ -320,20 +320,27 @@ function buildFrames(timed: TimedPhone[], voice: Voice, mood: Mood): Frame[] {
 }
 
 /**
- * Rosenberg asymmetric glottal pulse (smooth open phase, sharp closing slope).
- * Returns derivative-like excitation so harmonics roll off naturally like a real voice.
+ * Smooth LF/Rosenberg-C inspired glottal flow derivative pulse with a finite return phase.
+ * C1-continuous across the closing edge, avoiding the harsh sawtooth/step buzz of raw finite differences.
  */
-function glottalPulse(phase: number, oq: number): number {
-  const cp = oq * 0.72; // peak opening point
+function glottalDerivative(phase: number, oq: number, rq: number): number {
+  const cp = oq * 0.68; // transition from gentle positive flow rise to closing dip
   if (phase < cp) {
-    const x = phase / cp;
-    return 0.5 * (1 - Math.cos(Math.PI * x)) - 0.12;
+    // Smooth positive opening flow slope
+    return 0.48 * Math.sin((Math.PI * phase) / cp);
   }
   if (phase < oq) {
+    // Smooth closing impulse (negative peak just before closure)
     const x = (phase - cp) / Math.max(0.05, oq - cp);
-    return Math.cos(Math.PI * 0.5 * x) - 0.12;
+    return -0.95 * Math.sin(Math.PI * 0.5 * x) * Math.sin(Math.PI * 0.5 * x);
   }
-  return -0.12;
+  const retEnd = oq + rq;
+  if (phase < retEnd) {
+    // Finite return phase: cosine decay back to 0 so closure is warm, not a hard step
+    const x = (phase - oq) / Math.max(0.02, rq);
+    return -0.95 * 0.5 * (1 + Math.cos(Math.PI * x));
+  }
+  return 0;
 }
 
 /** Synthesize a line of text into a 22050 Hz mono PCM buffer and a 20 Hz amplitude envelope. */
@@ -354,9 +361,12 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
   const mp = MOODS[mood];
   const roughness = Math.min(1, voice.roughness + mp.rough);
   const breath = Math.min(1, voice.breath + mp.breath);
-  const jitterAmt = 0.004 + roughness * 0.022 + mp.jitter * 0.028;
-  const shimmerAmt = 0.02 + roughness * 0.08;
-  const oqBase = Math.max(0.46, Math.min(0.72, 0.55 + breath * 0.14 - mp.bright * 0.08));
+  // Keep jitter gentle so clean voices stay smooth instead of buzzing/rasping
+  const jitterAmt = 0.002 + roughness * 0.011 + mp.jitter * 0.018;
+  const shimmerAmt = 0.01 + roughness * 0.045;
+  const oqBase = Math.max(0.46, Math.min(0.68, 0.54 + breath * 0.10 - mp.bright * 0.06));
+  // Smooth finite return phase removes the hard closing-edge aliasing buzz
+  const rqBase = Math.max(0.06, Math.min(0.18, 0.09 + breath * 0.07));
 
   // Deterministic seed per text+voice so identical lines sound consistent
   let seed = 0x51a7b3;
@@ -369,14 +379,22 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
   // Parallel frication/burst resonators
   const pr1 = new BandResonator(), pr2 = new BandResonator(), pr3 = new BandResonator();
 
-  // State for glottal oscillator, spectral tilt, DC blocker, and subtle shimmer/jitter
+  // Filter constants for band-limiting noise and output warmth (eliminates static hiss/grit)
+  const aspK = 1 - Math.exp((-TWO_PI * 2200) / SPEECH_SR);
+  const fricK = 1 - Math.exp((-TWO_PI * 6800) / SPEECH_SR);
+  const bypK = 1 - Math.exp((-TWO_PI * 3600) / SPEECH_SR);
+  const outK = 1 - Math.exp((-TWO_PI * 7200) / SPEECH_SR);
+  const invFrame = 1 / FRAME_SAMPLES;
+
+  // State for glottal oscillator, 2-pole spectral tilt, noise shapers, DC blocker, and output lowpass
   let phase = 0;
-  let prevGlot = 0;
   let cycleJitter = 1;
   let cycleShimmer = 1;
   let periodCount = 0;
-  let tiltY = 0;
+  let tiltY1 = 0, tiltY2 = 0;
+  let aspY = 0, fricY = 0, bypY = 0, outY = 0;
   let dcX = 0, dcY = 0;
+  let curAv = frames[0].av, curAh = frames[0].ah, curAf = frames[0].af, curAb = frames[0].ab, curAmp = frames[0].amp;
   let envAcc = 0, envCount = 0, envIdx = 0;
   const envStep = Math.round(SPEECH_SR / ENV_HZ);
   let maxPeak = 1e-5;
@@ -398,9 +416,16 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
     pr2.set(f.p2f, f.p2b);
     pr3.set(f.p3f, f.p3b);
 
-    // 1-pole spectral tilt lowpass (higher cutoff = brighter voice)
-    const tiltHz = Math.max(900, Math.min(7200, 3400 + mp.bright * 2200 - breath * 1400 - f.tilt * 600));
+    // 2-pole cascaded spectral tilt lowpass (~-12 dB/oct rolloff for natural vocal warmth)
+    const tiltHz = Math.max(650, Math.min(3200, 1750 + mp.bright * 850 - breath * 550 - f.tilt * 380));
     const tiltK = 1 - Math.exp((-TWO_PI * tiltHz) / SPEECH_SR);
+
+    // Per-sample linear ramp increments to eliminate 200 Hz frame-boundary zipper crackle
+    const dAv = (f.av - curAv) * invFrame;
+    const dAh = (f.ah - curAh) * invFrame;
+    const dAf = (f.af - curAf) * invFrame;
+    const dAb = (f.ab - curAb) * invFrame;
+    const dAmp = (f.amp - curAmp) * invFrame;
 
     // Wobble for drunk / scared
     const frameTime = (fi * FRAME_MS) / 1000;
@@ -409,31 +434,34 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
     for (let s = 0; s < FRAME_SAMPLES; s++) {
       const idx = start + s;
       const n = rnd();
+      curAv += dAv;
+      curAh += dAh;
+      curAf += dAf;
+      curAb += dAb;
+      curAmp += dAmp;
 
-      // Glottal pitch phase step with per-period jitter
+      // Glottal pitch phase step with gentle per-period jitter
       const f0Now = Math.max(68, f.f0 * wobble * cycleJitter);
       phase += f0Now / SPEECH_SR;
       if (phase >= 1) {
         phase -= 1;
         periodCount++;
         cycleJitter = 1 + n * jitterAmt;
-        // Mild diplophonia / subharmonic roughness for gritty adult voices
-        const sub = roughness > 0.25 && (periodCount & 1) ? 1 - (roughness - 0.25) * 0.16 : 1;
+        // Mild diplophonia / subharmonic roughness only for very gritty adult voices
+        const sub = roughness > 0.35 && (periodCount & 1) ? 1 - (roughness - 0.35) * 0.10 : 1;
         cycleShimmer = (1 + rnd() * shimmerAmt) * sub;
       }
 
-      // Differentiated Rosenberg glottal excitation
-      const rawGlot = glottalPulse(phase, oqBase);
-      const dGlot = (rawGlot - prevGlot) * 2.8;
-      prevGlot = rawGlot;
-      // Blend warm low-frequency glottal body + smooth differentiated closing impulse
-      let voiced = (dGlot * 0.72 + rawGlot * 0.30) * cycleShimmer;
-      tiltY += (voiced - tiltY) * tiltK;
-      voiced = tiltY * f.av;
+      // Smooth C1 LF/Rosenberg-C glottal excitation + 2-pole -12 dB/oct spectral tilt
+      let voiced = glottalDerivative(phase, oqBase, rqBase) * cycleShimmer;
+      tiltY1 += (voiced - tiltY1) * tiltK;
+      tiltY2 += (tiltY1 - tiltY2) * tiltK;
+      voiced = tiltY2 * 1.45 * curAv;
 
-      // Breath aspiration (fused subtly with glottal open phase)
-      const aspAmt = f.ah + (f.av > 0.15 ? breath * 0.24 * f.av : 0);
-      const asp = n * aspAmt * (0.65 + 0.35 * Math.sin(Math.PI * Math.min(1, phase / oqBase)));
+      // Band-limited breath aspiration (no harsh white-noise static under vowels)
+      aspY += (n - aspY) * aspK;
+      const aspAmt = curAh + (curAv > 0.15 ? breath * 0.09 * curAv : 0);
+      const asp = aspY * aspAmt * (0.60 + 0.40 * Math.sin(Math.PI * Math.min(1, phase / oqBase)));
 
       // Cascade vocal tract
       let cas = voiced + asp;
@@ -443,18 +471,21 @@ export function synthesize(text: string, voice: Voice, mood: Mood = 'calm'): Syn
       }
       cas = r5.step(r4.step(r3.step(r2.step(r1.step(cas)))));
 
-      // Parallel frication & stop burst branch
+      // Filtered parallel frication & stop burst branch (rebalanced to eliminate static hiss)
       let par = 0;
-      if (f.af > 0.004 || f.ab > 0.004) {
-        par = (pr1.step(n) * f.p1a + pr2.step(n) * f.p2a + pr3.step(n) * f.p3a + n * f.ab * 0.18) * 1.15;
+      if (curAf > 0.004 || curAb > 0.004) {
+        fricY += (n - fricY) * fricK;
+        bypY += (n - bypY) * bypK;
+        par = pr1.step(fricY) * f.p1a + pr2.step(fricY) * f.p2a + pr3.step(fricY) * f.p3a + bypY * curAb * 0.08;
       }
 
-      // Mix & DC block (~55 Hz 1-pole highpass)
-      const raw = (cas * 0.58 + par * 0.96) * f.amp;
+      // Mix, gentle DC block (~55 Hz), soft anti-aliasing output lowpass (~7200 Hz), and clean soft-limit
+      const raw = (cas * 0.72 + par * 0.58) * curAmp;
       dcY = raw - dcX + 0.985 * dcY;
       dcX = raw;
+      outY += (dcY - outY) * outK;
 
-      const sample = Math.tanh(dcY * 0.95);
+      const sample = Math.tanh(outY * 0.55);
       pcm[idx] = sample;
       const absS = sample < 0 ? -sample : sample;
       if (absS > maxPeak) maxPeak = absS;
