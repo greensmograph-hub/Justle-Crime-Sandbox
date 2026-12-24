@@ -9,6 +9,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
+- Eating has a sound, a quick crunchy chew.
+- Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
+- You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
+- A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
+- Sewing machines have their own steady stitching sound.
+- Abandoned cars are now the rusted car model.
 
 ## 0.68.0
 
