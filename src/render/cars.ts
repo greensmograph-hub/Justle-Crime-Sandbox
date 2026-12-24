@@ -77,6 +77,7 @@ export class CarView {
       G.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
       if (s.bike) { this.bike(c, d > NEAR && c.mode !== 'player', skin, night, t.clock, alert); continue; }
       if (d > NEAR && c.mode !== 'player') { this.put(id.far, G, skin, this.harm(c)); this.lamps(c, G, night, t.clock, false, alert); continue; }
+      if (c === t.inside) { B.copy(G); if (night > 0.15) this.beam(c, night); continue; } // cabin.ts draws it from inside
       const row = this.harm(c), h = c.harm, lost = lostTires(h), up = (lost * (1 - RIM.size) * s.wheel) / 4;
       // The body leans about a point near the road while the wheels stay down.
       B.makeRotationFromEuler(E.set(c.pitch, c.yaw, c.roll)).setPosition(c.x, c.y - boostOf(c.tune).low, c.z);
@@ -146,15 +147,20 @@ export class CarView {
     if (l.bar && alert && c.mode !== 'parked') { // red on one side, blue on the other, turn about
       const red = clock % 0.5 < 0.25, [x, y, z] = l.bar, color = red ? 0xff2418 : 0x2850ff; sprites.add(M.copy(B).multiply(T.makeTranslation(red ? -x : x, y, z)).multiply(T.makeScale(0.5, 0.22, 1)), color, 1, 0); sprites.add(M.multiply(T.makeScale(4, 7, 1)), color, 0.5, 1);
     }
+    // A taxi's roof sign: lit when it is free.
+    if (c.cab) for (const end of [-1, 1]) { M.copy(B).multiply(T.makeTranslation(SIGN.x, SIGN.y, SIGN.z + end * SIGN.deep)); if (end < 0) M.multiply(T.makeRotationY(Math.PI)); sprites.add(this.Q.copy(M).multiply(T.makeScale(SIGN.w, SIGN.h, 1)), c.cab.taken ? 0x3a3222 : 0xffe27a, 1, 0); if (!c.cab.taken && near) sprites.add(M.multiply(T.makeScale(SIGN.w * 2.6, SIGN.h * 5, 1)), 0xffc840, 0.3 + 0.35 * night, 1); }
     if (!on && !stop && !c.reversing) return;
     const put = ([x, y, z, w, h]: number[], end: number, color: number, grow = 1, out = 0.03) => { for (const k of x ? [-1, 1] : [1]) { if (broken(c.harm, k * x, z, c.kind)) continue; M.copy(B).multiply(T.makeTranslation(k * x, y, z + end * out)); if (end < 0) M.multiply(T.makeRotationY(Math.PI)); sprites.add(M.multiply(T.makeScale(w * grow, h * grow, 1)), color, grow > 1 ? 0.45 : 1, grow > 1 ? 1 : 0); } };
     const tail = !c.hinges; // a raised lid takes its lamps with it
     if (on) { put(l.head, -1, 0xfff3cf); if (near) put(l.head, -1, 0xffe9b0, 3.2, 0.06); }
     if ((on || stop) && tail) { put(l.tail, 1, stop ? 0xff2a1c : 0xb01810); if (near && stop) put(l.tail, 1, 0xff2010, 3, 0.06); }
     if (c.reversing && tail) { const t = l.tail; put([t[0] - t[3] * 0.32, t[1], t[2], 0.08, t[4]], 1, 0xffffff, 1, 0.04); }
-    if (on && near && !flash) sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1);
+    if (on && near && !flash) this.beam(c, night);
   }
+  private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
 }
+/** The box on the roof of a taxi, in metres from the middle of the car on the road. */
+const SIGN = { x: 0, y: 1.55, z: 0.2, w: 0.5, h: 0.12, deep: 0.1 };
 /** Which way a dent pushes the metal: straight in from the side or end it is on, and at a slant from a corner. */
 function inwards(d: { x: number; z: number }): [number, number] { const x = -Math.sign(d.x) * d.x ** 4, z = -Math.sign(d.z) * d.z ** 4 || 1e-6, l = Math.hypot(x, z); return [x / l, z / l]; }
 /** A lamp goes out when the metal round it has been pushed in. */
