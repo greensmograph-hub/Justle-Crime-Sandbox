@@ -589,6 +589,8 @@ New games have a county outside town (`options.country`; older saves leave it ou
 - **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
 - **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
 
+- **Money.** The players in `test/balance.test.ts` stay in town. Over 16 cities each they earn about what they did before: day 30 medians with and without the county are trader $15,490 and $15,097, racketeer $35,531 and $32,056, weed $12,158 and $10,551, jars $13,015 and $15,990, counterfeit $19,188 and $21,813. `new Sim(seed, { country: false })` builds a city without the county.
+
 ## Sound
 
 No sound files: everything is worked out from formulas while the game runs.

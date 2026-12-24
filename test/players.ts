@@ -295,7 +295,8 @@ export class Player {
   private moves(): (Move & { label: string })[] {
     const { s, route } = this, st = s.state, out: (Move & { label: string })[] = [];
     const add = (label: string, lot: number, value: number, hours: number, run: () => void) => { if (value > 0) out.push({ label, lot, value, hours, run }); };
-    const wares = this.wares(), here = st.biz.filter(b => b.status !== 'shut' && (!s.isClosed(b) || (s.afterHours(b) && b.closedUntil <= s.now()))); // the bank has a cash machine
+    // They keep to town: an errand through the tunnel takes hours, and these players would make one for a single sale.
+    const wares = this.wares(), here = st.biz.filter(b => !s.city.corners[s.lot(b).corner].roads && b.status !== 'shut' && (!s.isClosed(b) || (s.afterHours(b) && b.closedUntil <= s.now()))); // the bank has a cash machine
 
     // Sell.
     for (const b of here) {
