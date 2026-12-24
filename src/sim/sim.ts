@@ -1,5 +1,6 @@
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import { covered, owedOf } from './seize';
+import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
@@ -73,6 +74,7 @@ export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: n
   /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number; /** Chance each garment of this batch is misprinted, set by the ink when it started. */ flaw?: number;
   /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number;
   /** A plant in the ground, see grow.ts: hours it went dry, the share of it lost, and whether it has mold. */ crop?: boolean; parched?: number; hurt?: number; mold?: boolean;
+  /** The day this crop was last sprayed with fertilizer, and the share of it a burn will leave dry. */ fed?: number; burnt?: number;
   /** Units waiting that came out as dry weed. */ shake?: number; /** What a batch begun under older rules makes over or under today's. */ was?: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
@@ -89,7 +91,7 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
   station?: { after: number; small?: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
@@ -104,7 +106,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -949,6 +951,7 @@ export class Sim {
       lift.load.ride = (lift.load.ride ?? 0) + 1; this.work(lift, 0); this.crime(this.district(b.lot), 5); this.bump('cars'); this.bump('started');
       return ok(`On the lift. ${lift.load.ride ? `${lift.load.ride} waiting behind it.` : `Parts in ${Math.ceil(lift.left)} hours.`}`);
     }
+    if ((car.heat ?? 0) >= 2 && b.faction !== 0 && this.kind(b) === 'garage') return no('Too hot for a garage. A chop shop might still take it.');
     if (b.chopDay === this.state.day) return no('The bay is full. Try again tomorrow.');
     if (!this.canDeal(b)) return no(isStraight(this, b) ? "They only fix cars with papers." : "They don't know you well enough for that.");
     if (!this.takesCars(b)) return no(`${this.state.people[b.owner].first} won't touch a stolen car until they trust you much more.`);

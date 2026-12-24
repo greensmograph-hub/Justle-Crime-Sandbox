@@ -49,6 +49,7 @@ const PLAIN = [0xe8dcc0, 0xc8d8cc, 0xd8c0b8, 0xc4ccd8], LOOKS: Partial<Record<Bi
   gym: [{ wall: { tex: 'brick', color: 0xd8ccc4, scale: 3 }, floor: { tex: 'cloth', color: 0x34363c, scale: 1.6 }, glow: 0.92 }, { wall: { tex: 'plaster', color: 0x5a6a80 }, floor: { tex: 'cloth', color: 0x2a2c34, scale: 1.6 }, glow: 0.86 }],
   tattoo: [{ wall: { tex: 'plaster', color: 0x6a3038 }, floor: { tex: 'tiles', color: 0x504c50, scale: 2 }, ceil: 0x2a2428, glow: 0.84 }, { wall: { tex: 'brick', color: 0xb8a8a0, scale: 3 }, floor: { tex: 'wood', color: 0x8a6a54 }, ceil: 0x343034, glow: 0.86 }],
   records: [{ wall: { tex: 'wood', color: 0xc89868, scale: 2.4 }, floor: { tex: 'rug', color: 0xd89868, scale: 3 }, glow: 0.88 }, { wall: { tex: 'plaster', color: 0x486a78 }, floor: { tex: 'wood', color: 0xa88868 }, glow: 0.86 }],
+  cycles: [{ wall: { tex: 'brick', color: 0xe0d8d0, scale: 3 }, floor: { tex: 'wood', color: 0xb89a78, scale: 2.4 }, glow: 0.98 }, { wall: { tex: 'plaster', color: 0x8ab0a0 }, floor: { tex: 'sidewalk', color: 0xc8c4bc }, glow: 0.98 }],
   gallery: [{ wall: { tex: 'plaster', color: 0xf4f0e8 }, floor: { tex: 'wood', color: 0xc8a070, scale: 2.4 }, glow: 0.98 }],
   arcade: [{ wall: { tex: 'plaster', color: 0x34285a }, floor: { tex: 'rug', color: 0x7050b0, scale: 2.4 }, ceil: 0x181428, glow: 0.62 }],
   bank: [{ wall: { tex: 'panel', color: 0xf0e4c8, scale: 2.8 }, floor: { tex: 'tiles', color: 0xf0e8dc, scale: 4 }, glow: 0.98 }],
@@ -174,6 +175,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     case 'liquor': { counter(P('wood', 0x7a4a30, 1.2), F(0x2a2420)); back(0.2, 0.2, E, 2.15, P('bottles', 0xffffff, 1.3, 0.95)); sign(0x8a1c24, 0xffd880); till(); const n = Math.min(14, Math.floor((W - 1.2) / 0.4)); for (let i = 0; i <= n; i++) { const u = 1.22 + (i * (W - 1.3)) / n; if (Math.abs(u - W / 2) > 0.5) o.face(u, c0 + 0.3, u + 0.03, c0 + 0.3, 1.05, 2.3, F(0x3a3a3c)); } break; }
     case 'gym': counter(P('metal', 0x3a3e44, 1.4), F(0xd8302a)); back(0.3, 1, Math.min(E, 3), 2.1, F(0xb8d0d8, 1)); back(Math.min(E, 3.2), 0.4, E, 2.1, P('cloth', 0xe8e4dc, 0.8)); sign(0xc82820, 0xffffff); till(); break;
     case 'tattoo': counter(P('panel', 0x2a2428, 1.4), F(0x8a2430)); front(1.3, 0.25, W - 0.1, 0.95, P('jewels', 0xe0d8ff, 0.7, 1)); back(0.3, 0.8, E, 2.1, P('covers', 0xf0e8e0, 0.8)); sign(0x1c1a20, 0xff4060); till(); break;
+    case 'cycles': counter(P('wood', 0xa87a50, 1.2), P('metal', 0x9aa0a4)); back(0.2, 0.9, E * 0.55, 2.2, P('tools', 0xffffff, 1.4)); back(E * 0.6, 0.4, E, 2.1, P('shelf', 0xd8e0e8, 1.4)); sign(accent); till(); break;
     case 'records': counter(P('wood', 0xa87848, 1.2), F(0x3a2a24)); front(1.3, 0.2, W - 0.1, 0.95, P('covers', 0xffffff, 0.6)); back(0.2, 0.4, E, 2.1, P('covers', 0xf0e0d0, 0.6)); sign(accent); till(); break;
     case 'arcade': counter(F(0x2a2040), F(0x60d0ff, 1)); front(1.3, 0.3, W - 0.1, 0.95, P('covers', 0xffffff, 0.7, 1)); back(0.2, 0.4, E, 2.1, P('shelf', 0xf0a0ff, 1.2, 1)); sign(0x6020c0, 0x60ffe0); till(); break;
     default: counter(P('wood', 0xffffff, 1.5), F(0x6a5648));

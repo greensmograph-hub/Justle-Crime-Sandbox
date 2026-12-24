@@ -1,5 +1,6 @@
 import { beat } from '../game/posts';
 import type { Game } from '../game/game';
+import { crewMaySpray, letCrewSpray } from '../sim/grow';
 import { chainText, giveChain, isMachine, assigned, HANDFUL, isRack, jobOf, looksAfter, onDuty, racksOf, roomForCrew, toggleStation } from '../sim/posts';
 import { ASSIGN, FURN } from '../sim/data';
 import type { Biz, Person, Sim } from '../sim/sim';
@@ -26,6 +27,10 @@ export function workRows(g: Game, p: Person): Row[] {
     const j = jobOf(sim, p), chains = ASSIGN.chains.filter(c => c.id === j?.chain || c.makes.every(k => here.some(f => f.kind === k)));
     rows.push({ h: 'Works on', n: beat(g, p).work.length }, { tip: `One worker can get round to ${HANDFUL} machines.` }, { label: 'Every machine here', on: !j, run: () => { giveChain(sim, p, null); return `${p.first} looks after everything.`; } },
       ...chains.map(c => ({ label: c.name, note: chainText(c.makes), on: j?.chain === c.id, run: () => { giveChain(sim, p, c.id); return `${p.first} runs the line.`; } })));
+    if (here.some(f => f.kind === 'planter')) {
+      const on = crewMaySpray(sim, p.post), stock = sim.bizAt(p.post)?.store.fert ?? 0;
+      rows.push({ label: 'Spray the plants from the racks', note: `one can a plant each day · ${stock} on the racks`, on, run: () => { letCrewSpray(sim, p.post, !on); return on ? 'No more spraying here.' : 'Operators here will spray from the racks.'; } });
+    }
   }
   if (stations.length) {
     const racks = racksOf(sim, p), j = jobOf(sim, p), picked = (id: number) => !!j?.at?.includes(id);

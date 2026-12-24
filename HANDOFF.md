@@ -91,6 +91,8 @@ Your earlier list (schedules, needs, sit-downs, the way up to a boss, corner cre
 
 **Already in: working on your own car** (README "Working on your own car"). Paint, finish, stripes, rims, tint, neon, engine, tires, brakes, suspension, sound system, hidden compartment, armor, run-flat tires, police scanner, and the spray, tuning, dents and wheel mini-games, for cars and motorcycles the player bought. An arrest beside the car now searches its trunk (`searchCar` in `src/game/gear.ts`). Flash can read `carShow` in `src/sim/tune.ts`. Still to do from this list: body kits and plates, stripped parts on the player's own car, custom work for customers, a skilled worker doing the jobs, and the tracker and strip-down mini-games (they fit with the Exporter).
 
+**Already in: heat on stolen cars** (README "Stolen cars"), added by the Claude project at the owner's request. `hotStage(sim, car.hot, car.seen)` in `src/sim/hotcar.ts` says how hot one is. Trackers, police bait cars and wanted cars for the Exporter are still yours: build them on that record rather than a second clock.
+
 **Already in: key fobs.** Some kinds lock by fob (`fobCar` and `FOB_CARS` in `src/sim/fobs.ts`) and are broken into with the scanner (`fobIn` in `src/game/drive.ts`, `scanFob` in `src/game/scan.ts`) instead of the jimmy and wires. Build on that: give new expensive cars the fob there, and reuse `scanFob` for trackers or alarms that work by code.
 
 Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/routes.ts` (the crew's vans and today's only respray). Car kinds are saved by their place in `KINDS`, so add new ones at the end. Motorcycles merged recently and are not in a numbered version yet. Their source models are not in the repository and must stay out of it.
@@ -147,6 +149,13 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **People in gangs (0.29.0).** `x.nemesis.files` has a file on everybody in `Outfit.members`: job, strong and weak points, and what the player knows (`src/sim/nemesis.ts`). Show a name, a job or a place of theirs only through `known`, `boardName` and `haunt`. `fell` with `street` set may leave somebody alive.
 - **Crew hangouts and hustle crews (0.54.0).** `x.rivals.crews` now holds hustle crews too (`hustle` set). Skip them wherever a crew means a corner. The pool hall and gaming den are warehouses reserved by `isHideout`; see README "Hustle crews and hangouts" before adding a building type that could claim them.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
+
+### Bicycles
+
+- Car kinds with `pedal` set are bicycles (README "Bicycles"). They are never `lastCar` or `state.car`, so code that loops over cars should skip them where it means engines, trunks or theft for parts.
+- New economy numbers, for the Claude project to judge: `GRADES`, `DRESS`, `EXTRAS` and `TRADE` in `src/sim/bicycles.ts`, and `bikeparts`, `bikeframes`, `bicycles`, `bikejig`, `bikestand`, `bikerack` and `wheelstand` in `src/sim/data.ts`. A shop with one rack sells about three a day at about $100 each.
+- People on bicycles pedal through a small hook in `src/render/people.ts` and `peopleMotion.ts`.
+- Not done: the city is flat, so uphill and downhill hardly show. There are no bicycle lanes and no delivery work by bicycle.
 
 ## What the merge kept
 

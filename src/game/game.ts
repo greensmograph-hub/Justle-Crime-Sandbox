@@ -13,6 +13,7 @@ import { ROOMS, roomAt } from '../sim/hall';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
+import { impound } from './hotcar';
 import { searchCar } from './gear';
 import type { Bay } from './tune';
 import { specOf, INK_TANK, spoken } from '../sim/data';
@@ -60,7 +61,7 @@ export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
-  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void;
 }
 
 
@@ -176,7 +177,7 @@ export class Game {
     this.crowd.update(dt); this.traffic.update(dt); doorStep(this, dt);
     if (f.t >= FALL.length) { this.fallen = null; this.respawn(f.text, 'clinic'); }
   }
-  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) { const car = searchCar(this); this.respawn(`${this.sim.busted()}${car && ` ${car}`}`, 'police'); } }
+  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) { const car = searchCar(this), took = impound(this); this.respawn([this.sim.busted(), car, took].filter(Boolean).join(' '), 'police'); } }
   /** Somewhere to come round: the lobby of Central Booking or of the clinic, facing the way out. Home if the city has neither. */
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
@@ -459,7 +460,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null } : null;
     return this.sim.snapshot();
   }
 }

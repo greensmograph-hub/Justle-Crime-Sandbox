@@ -1,6 +1,7 @@
 import type { Sfx } from '../audio';
 import { FURN, type FurnKind } from '../sim/data';
 import type { Task } from '../sim/craft';
+import { GROW } from '../sim/grow';
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 /** The rules of one job by hand, without any drawing. `score` is how well it went, 0 to 1, and counts once `done` is set. */
@@ -332,13 +333,52 @@ export class Lay extends Job {
   protected run(dt: number) { this.time += dt; this.rest -= dt; this.phase += dt * (2.4 + this.off.length * 0.22); if (this.time >= Lay.LIMIT) this.finish(this.total / Lay.PIECES); }
 }
 
+/** A patch of the canopy: where it is, and how much spray has landed on it. */
+export interface Leaf { x: number; y: number; dose: number }
+/** Pumps the bottle, then mists the leaves. An even pass over all of them is what counts; lingering burns them. */
+export class Mist extends Job {
+  static readonly PUMPS = 3; static readonly TANK = 6; static readonly LIMIT = 20;
+  /** Enough on a patch to count, and so much that it burns. */ static readonly WET = 0.6; static readonly SOAKED = 3; static readonly BURN = 4;
+  readonly leaves: Leaf[] = []; pumps = 0; tank = 1; time = 0; readonly reach: number;
+  constructor(hand = 1, random: () => number = Math.random) {
+    super(hand, random); this.x = 0.06; this.reach = 42 * (0.7 + 0.3 * hand);
+    for (const p of PLANTS) for (let row = 0; row < 6; row++) for (let i = -2; i <= 2; i++) {
+      const y = 0.2 + row * 0.125, x = p + i * 0.045;
+      // Narrow at the top, wide in the middle, like the plant.
+      if (Math.abs(i) <= (row === 0 ? 1 : 2)) this.leaves.push({ x: x + (random() - 0.5) * 0.008, y: y + (random() - 0.5) * 0.02, dose: 0 });
+    }
+  }
+  get cover() { return this.leaves.filter(l => l.dose >= Mist.WET).length / this.leaves.length; }
+  get soaked() { return this.leaves.filter(l => l.dose >= Mist.SOAKED).length; }
+  get scorched() { return this.soaked >= Mist.BURN; }
+  /** Whether any spray has left the bottle. */
+  get used() { return this.tank < 1; }
+  protected tap(down: boolean) {
+    if (!down || this.pumps >= Mist.PUMPS) return;
+    this.pumps++; this.sounds.push('latch');
+    // The stroke that fills it does not also spray: that takes a fresh press.
+    if (this.pumps >= Mist.PUMPS) { this.held = false; this.sounds.push('pin'); }
+  }
+  protected run(dt: number) {
+    if (this.pumps < Mist.PUMPS) return;
+    this.time += dt;
+    if (this.held && this.tank > 0) {
+      this.tank = Math.max(0, this.tank - dt / Mist.TANK); this.sounds.push('pour');
+      for (const l of this.leaves) { const d = Math.hypot((l.x - this.x) * 520, (l.y - this.y) * 230) / this.reach; if (d < 1.6) l.dose += dt * 4 * Math.exp(-d * d * 1.6); }
+    }
+    if (this.tank <= 0 || this.cover >= 0.97 || (this.used && this.time >= Mist.LIMIT)) this.end();
+  }
+  private end() { this.finish(Math.min(1, this.cover / GROW.spray.full) * (this.scorched ? 0.35 : 1)); if (this.scorched) this.sounds.push('slip'); }
+}
+
 const JOBS: Record<Task, (hand: number) => Job> = {
+  mist: h => new Mist(h),
   sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
   knead: h => new Knead(h), cut: h => new Cut(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
   roll: h => new Roll(h), lay: h => new Lay(h),
 };
 export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers', roll: 'Painting', lay: 'Laying' };
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
 /** What the player is asked to do, by machine. */
 export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', cutting: 'Cut it yourself', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${TITLE[task].toLowerCase()}`);

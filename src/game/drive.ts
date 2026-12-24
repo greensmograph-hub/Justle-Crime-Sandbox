@@ -12,17 +12,20 @@ import { grade } from '../sim/tune';
 import { dexterity } from '../sim/needs';
 import { fobCar, hasScanner } from '../sim/fobs';
 import { scanFob } from './scan';
+import { pedalStep } from './bicycles';
+import { alarmOdds } from '../sim/hotcar';
+import { took } from './hotcar';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
 export function enterCar(g: Game, c: Car) {
   if (c.mode === 'traffic') {
     const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
-    c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); if (g.commit(7) || law) c.seen = true;
+    c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); g.commit(7); c.seen = true; // the driver saw it, so it is reported at once
   }
   sitIn(g, c);
 }
 /** It is the player's car now, with nothing in the trunk. */
-function takeCar(g: Game, c: Car) { c.stolen = true; c.alarm = 0; if (keeps(g, c)) return; if (c !== g.lastCar) g.sim.state.trunk = []; g.lastCar = c; }
+function takeCar(g: Game, c: Car) { c.stolen = true; c.alarm = 0; took(g, c); if (keeps(g, c)) return; if (c !== g.lastCar) g.sim.state.trunk = []; g.lastCar = c; }
 /** A motorcycle has no trunk, so getting on one leaves a loaded car, and its load, as the player's. */
 const keeps = (g: Game, c: Car) => SPECS[c.kind].bike && !!g.lastCar && g.lastCar !== c && g.sim.state.trunk.length > 0;
 function sitIn(g: Game, c: Car) {
@@ -38,7 +41,7 @@ export function breakIn(g: Game, c: Car) {
   if (SPECS[c.kind].bike && !c.open) { c.open = true; if (g.commit(7)) c.seen = true; }
   if (c.open) { sitIn(g, c); hotWire(g, c); return; }
   g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
-    if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
+    if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); tripped(g, c); } else if (o === 'lost') alarm(g, c);
   });
 }
 /** A car that locks by fob. The scanner's copy opens it and starts it, so there are no wires. */
@@ -49,7 +52,7 @@ function fobIn(g: Game, c: Car) {
   scanFob(g, SPECS[c.kind].lock, o => {
     if (o === 'lost') alarm(g, c);
     if (o !== 'won') return;
-    c.open = true; if (g.commit(7)) c.seen = true; run(); g.hooks.toast(`The ${SPECS[c.kind].name} takes your copy of its fob`, 'good');
+    c.open = true; if (g.commit(7)) c.seen = true; run(); g.hooks.toast(`The ${SPECS[c.kind].name} takes your copy of its fob`, 'good'); tripped(g, c);
   });
 }
 function hotWire(g: Game, c: Car) {
@@ -59,6 +62,8 @@ function hotWire(g: Game, c: Car) {
     if (g.driving === c) leaveCar(g);
   });
 }
+/** Where a few cars have gone lately, the next one may well have an alarm. */
+function tripped(g: Game, c: Car) { if (Math.random() < alarmOdds(g.sim, g.corner().district)) alarm(g, c); }
 function alarm(g: Game, c: Car) { c.alarm = 12; g.sfx('horn'); g.hooks.toast('You set the alarm off', 'bad'); g.commit(4); c.seen = true; }
 
 /** Too fast to step out. */
@@ -75,7 +80,7 @@ export function leaveCar(g: Game, asked = false) {
 }
 /** One frame at the wheel. */
 export function driveStep(g: Game, i: Input, dt: number) {
-  const p = g.player, c = g.driving!;
+  const p = g.player, c = g.driving!; if (SPECS[c.kind].pedal) { behind = false; pedalStep(g, i, dt); return; }
   g.traffic.drive(c, { gas: c.stolen ? -i.z : 0, steer: i.x, handbrake: i.brake, burnout: i.run && c.stolen && !c.harm.burnt }, dt);
   if (c.hinges && Math.hypot(c.vx, c.vz) > 2.5) swing(c, isDoor, false); // doors blow shut
   if (g.driving !== c) return; // the crash put the player in hospital
@@ -87,7 +92,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
   /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
   const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     if (spec.bike && both) continue; // no trunk, and both hands are needed to ride

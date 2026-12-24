@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/sim/data';
-import { GROW, lampsAt } from '../src/sim/grow';
+import { Mist, PLANTS } from '../src/game/craftRules';
+import { GROW, crewMaySpray, feed, letCrewSpray, lampsAt, sprayedToday } from '../src/sim/grow';
 import { setShift, shiftOf } from '../src/sim/schedule';
 import { looksAfter } from '../src/sim/posts';
 import { threats } from '../src/sim/risks';
@@ -62,5 +63,46 @@ describe('growing weed', () => {
     expect(yieldOf(b)).toEqual({ weed: 20 }); expect(yieldOf(c)).toEqual({ edibles: 10 });
     back.advance(10); expect(a.done).toBe(1); expect(yieldOf(a)).toEqual({ weed: 20 });
     expect(yieldOf(new Sim(JSON.parse(JSON.stringify(back.snapshot()))).state.furn[1])).toEqual({ weed: 20 });
+  });
+});
+
+describe('fertilizer spray', () => {
+  it('takes hours off once a day, and less for a patchy mist', () => {
+    const { s, plants: [a, b] } = farm(2);
+    expect(feed(s, a, 1)).toEqual({ hours: 8, burned: false }); expect(a.left).toBeCloseTo(64); expect(sprayedToday(s, a)).toBe(true);
+    expect(feed(s, b, 0.5).hours).toBeLessThan(8); expect(s.state.stats.sprayed).toBe(2);
+    s.advance(24); expect(sprayedToday(s, a)).toBe(false);
+  });
+  it('burns a plant sprayed twice in a day, and part of what it gives comes out dry', () => {
+    const { s, plants: [f] } = farm(1); s.state.furn = s.state.furn.filter(q => q.kind !== 'filter');
+    feed(s, f, 1); const left = f.left; expect(feed(s, f, 1)).toEqual({ hours: 0, burned: true }); expect(f.left).toBe(left);
+    f.left = 0.5; delete f.mold; const lost = f.hurt!; s.advance(1); const out = yieldOf(f);
+    expect(lost).toBeCloseTo(GROW.spray.burn); expect(out.shake).toBeGreaterThan(0); expect((out.weed ?? 0) + out.shake!).toBeLessThan(26);
+  });
+  it('finishes a crop it takes past the end', () => {
+    const { s, plants: [f] } = farm(1); f.left = 3; feed(s, f, 1); s.advance(0.1); expect(f.done).toBe(1); expect(f.fed).toBeUndefined();
+  });
+  it('lets an operator use the racks only when allowed, once a plant a day', () => {
+    const { s, plants } = farm(2), [p] = s.state.people.filter(q => q.job === 'street'); s.state.dirty = 100000;
+    s.assign(p, 'operator'); setShift(s, p, 'all' as never); s.home().store.fert = 6;
+    s.advance(3); expect(s.home().store.fert).toBe(6);
+    letCrewSpray(s, s.city.home, true); expect(crewMaySpray(s, s.city.home)).toBe(true);
+    s.advance(3); expect(s.home().store.fert).toBe(4); expect(plants.every(f => f.fed !== undefined)).toBe(true);
+  });
+  /** Sweeps back and forth across the plants at a steady hand, dropping a row each pass. */
+  const sweep = (job: Mist, speed: number) => {
+    for (let i = 0; i < Mist.PUMPS; i++) { job.press(true); job.press(false); }
+    job.x = 0.08; job.y = 0.32; job.press(true); let way = 1;
+    for (let i = 0; i < 1200 && !job.done; i++) { job.x += (way * speed) / 60; if (job.x > 0.92 || job.x < 0.08) { way = -way; job.y = job.y < 0.5 ? 0.68 : 0.32; } job.step(1 / 60); }
+    return job;
+  };
+  it('pays an even sweep in full, and burns a hand that stays put', () => {
+    for (const speed of [0.4, 0.6]) { const j = sweep(new Mist(1, () => 0.5), speed); expect([j.scorched, j.score > 0.85]).toEqual([false, true]); }
+    const still = new Mist(1, () => 0.5); for (let i = 0; i < 3; i++) { still.press(true); still.press(false); }
+    still.x = PLANTS[1]; still.y = 0.5; still.press(true); for (let i = 0; i < 90; i++) still.step(1 / 60);
+    expect(still.scorched).toBe(true);
+  });
+  it('does not spray with the stroke that fills the bottle', () => {
+    const j = new Mist(1, () => 0.5); j.press(true); j.press(false); j.press(true); j.press(false); j.press(true); j.step(0.5); expect(j.used).toBe(false);
   });
 });

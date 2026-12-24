@@ -1,8 +1,9 @@
 import type { Sfx } from '../audio';
-import { Cut, Fill, Harvest, Heat, Knead, Lay, Load, PLANTS, Pack, Pour, Roll, Trim, type Job } from '../game/craftRules';
+import { Cut, Fill, Harvest, Heat, Knead, Lay, Load, Mist, PLANTS, Pack, Pour, Roll, Trim, type Job } from '../game/craftRules';
 import type { MiniGame, Outcome } from '../game/minigame';
 import type { Task } from '../sim/craft';
 import type { FurnKind } from '../sim/data';
+import { sprayHours } from '../sim/grow';
 import type { Screen } from './features';
 import { TONES } from './tone';
 
@@ -14,10 +15,11 @@ const HINT: Record<Task, string> = {
   sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
   knead: 'Fold as each ring closes on the clay', cut: 'Start at the top of the dashed line and hold to draw the blade down it', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
+  mist: 'Hold and sweep a light mist over every leaf. Keep it moving, or they burn',
   roll: 'Hold and roll it over the wall. Dip at the tray when it runs dry', lay: 'Set each piece as it passes over its place',
 };
-const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '', roll: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', lay: '' };
-const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it' };
+const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '', mist: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', roll: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', lay: '' };
+const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it', mist: 'pump, then hold' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
   private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
@@ -56,6 +58,7 @@ export class CraftView implements MiniGame {
     if (j instanceof Cut) return [40 + j.x * 440, 24 + Math.max(0, Math.min(1, j.reach)) * 180];
     if (j instanceof Heat) return [112, 110];
     if (j instanceof Roll) return [j.x * W, 20 + j.y * 190];
+    if (j instanceof Mist) return [j.x * W, j.y * H];
     if (j instanceof Lay) return [76 + (j.off.length % 5) * 92, j.off.length < 5 ? 110 : 168];
     return [W / 2, j instanceof Load ? 60 : 170];
   }
@@ -88,10 +91,10 @@ export class CraftView implements MiniGame {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 34, (Math.random() - 0.5) * this.shake * 34);
     if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
-    else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j); else if (j instanceof Roll) this.wall(j); else if (j instanceof Lay) this.laying(j);
+    else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j); else if (j instanceof Roll) this.wall(j); else if (j instanceof Lay) this.laying(j); else if (j instanceof Mist) this.misting(j);
     for (const b of this.bits) this.box(b.c, b.x - 2, b.y - 2, 4, 4);
     g.restore(); g.textBaseline = 'alphabetic'; if (j.done) this.stamp(j.score);
-    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : j instanceof Roll ? `${HINT.roll}. ${Math.round(j.share * 100)}% covered` : j instanceof Lay ? `${HINT.lay}. ${Lay.PIECES - j.off.length} to go` : HINT[this.task];
+    const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : j instanceof Roll ? `${HINT.roll}. ${Math.round(j.share * 100)}% covered` : j instanceof Lay ? `${HINT.lay}. ${Lay.PIECES - j.off.length} to go` : j instanceof Mist ? (j.pumps < Mist.PUMPS ? `Pump the bottle: ${Mist.PUMPS - j.pumps} more` : j.scorched ? 'Too much in one spot. Those leaves are burning' : `${HINT.mist}. ${Math.round(j.cover * 100)}% misted`) : HINT[this.task];
     if (text !== this.said) { this.said = text; this.note.textContent = text; this.note.className = `ui-hint${j.done ? ` says ${j.score > 0.3 ? 'cash' : 'bad'}` : ''}`; }
   }
   private box(c: string, x: number, y: number, w: number, h: number) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
@@ -105,6 +108,28 @@ export class CraftView implements MiniGame {
   private fan(x: number, y: number, size: number, turn: number, c: string) {
     const { g } = this; g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = c;
     for (let i = -2; i <= 2; i++) { g.save(); g.rotate(i * 0.55); const l = size * (1 - Math.abs(i) * 0.17); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.18, -l * 0.5, 0, -l); g.quadraticCurveTo(-l * 0.18, -l * 0.5, 0, 0); g.fill(); g.restore(); }
+    g.restore();
+  }
+
+  /** Three plants, the spray bottle, and what has landed on the leaves. */
+  private misting(j: Mist) {
+    const { g } = this;
+    this.box('#4a3322', 0, 212, W, 18); for (const p of PLANTS) this.line([[p * W, 214], [p * W, 36]], '#6f8f45', 6);
+    for (const l of j.leaves) {
+      const x = l.x * W, y = l.y * H, wet = l.dose >= Mist.WET, soaked = l.dose >= Mist.SOAKED;
+      // Dry leaves are dull, misted ones brighten and bead, soaked ones brown.
+      this.fan(x, y + 8, 17, ((x * 7) % 11) / 11 - 0.5, soaked ? '#9a6a2c' : wet ? '#72c850' : '#3d6b30');
+      if (soaked) this.box('#4a2a10', x - 3, y - 2, 5, 4); else if (wet) { this.box('#d8f8ff', x - 4, y - 4, 3, 3); if ((Math.floor(this.t * 6) + Math.floor(x)) % 9 === 0) this.box('#ffffff', x + 3, y - 8, 2, 6); }
+    }
+    this.box('rgba(255,255,255,.18)', W - 84, 12, 72, 8); this.box(j.tank > 0.25 ? '#3fb8a0' : TONES.bad, W - 84, 12, 72 * j.tank * (j.pumps / Mist.PUMPS), 8);
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'left'; g.fillStyle = TONES.cash; g.fillText(`${sprayHours(j.cover)}h saved`, 14, 22);
+    if (j.done) return;
+    const pumping = j.pumps < Mist.PUMPS, x = pumping ? W / 2 : j.x * W, y = pumping ? 120 : j.y * H;
+    if (j.held && !pumping && j.tank > 0) for (let i = 0; i < 18; i++) { const a = i * 2.4 + this.t * 9, r = j.reach * ((i * 0.37 + this.t * 2) % 1); this.box(i % 3 ? '#bfeee4' : '#ffffff', x + Math.cos(a) * r, y + Math.sin(a) * r, 3, 3); }
+    // The bottle hangs below and to the side of its nozzle; the trigger or the pump moves with the button.
+    g.save(); g.translate(x + (x > W / 2 ? 26 : -26), y + 22);
+    this.box('#dfe4ea', -16, 0, 32, 46); this.box('#3fb8a0', -16, 14, 32, 22); this.box('#2a2d33', -9, -12, 18, 12);
+    this.box('#9aa0a8', -4, pumping && !j.held ? -30 : -20, 8, pumping && !j.held ? 18 : 8); this.box(TONES.goal, -12, pumping && !j.held ? -34 : -24, 24, 6);
     g.restore();
   }
 

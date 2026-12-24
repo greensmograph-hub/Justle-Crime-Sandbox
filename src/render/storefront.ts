@@ -16,7 +16,7 @@ export interface FrontSink {
   /** Something solid. People can see and shoot through `clear` ones, but not walk through them. */
   solid(u0: number, y0: number, u1: number, y1: number, v0: number, v1: number, clear: boolean): void;
 }
-const AWNED = new Set(['corner', 'garden', 'diner', 'barber', 'laundry', 'video', 'print', 'streetwear', 'pawn', 'liquor', 'records']);
+const AWNED = new Set(['corner', 'garden', 'diner', 'barber', 'laundry', 'video', 'print', 'streetwear', 'pawn', 'liquor', 'records', 'cycles']);
 export const hasAwning = (l: Lot) => !!l.biz && AWNED.has(l.biz);
 /** The front's depth, and the top of the opening it fills. */
 export const FRONT_V0 = -0.03, FRONT_V1 = 0.15, FRONT_TOP = 2.75;
@@ -46,7 +46,7 @@ export function storefront(l: Lot, o: FrontSink, glow: number, wall: Paint) {
   };
   switch (kind) {
     case 'glass': {
-      const sill = { jewelry: 0.85, pawn: 0.7, diner: 0.75, streetwear: 0.18, laundry: 0.35, gas: 0.3, gym: 0.12, tattoo: 0.8, arcade: 0.6 }[l.biz as string] ?? 0.45, below = own ? P('tiles', own.wall, 1) : l.biz === 'diner' || l.biz === 'laundry' ? P('tiles', [0xd8e4e4, 0xe0b0a0, 0xb0c8b8][l.id % 3], 1) : rng.chance(0.5) ? P('panel', frame, 1.4) : P('brick', 0xb08870, 3);
+      const sill = { jewelry: 0.85, pawn: 0.7, diner: 0.75, streetwear: 0.18, laundry: 0.35, gas: 0.3, gym: 0.12, tattoo: 0.8, arcade: 0.6, cycles: 0.2 }[l.biz as string] ?? 0.45, below = own ? P('tiles', own.wall, 1) : l.biz === 'diner' || l.biz === 'laundry' ? P('tiles', [0xd8e4e4, 0xe0b0a0, 0xb0c8b8][l.id % 3], 1) : rng.chance(0.5) ? P('panel', frame, 1.4) : P('brick', 0xb08870, 3);
       for (const [a, b] of sides) {
         const { n, w } = windows(a, b, sill, 2.3, 1.7, below, trim), side = a === 0 ? 0 : 1;
         // Goods in the window, on a low stage that is solid.
