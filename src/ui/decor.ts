@@ -21,7 +21,7 @@ function swatch(g: CanvasRenderingContext2D, s: Theme['wall'], x: number, y: num
 }
 /** Every pair side by side with its name: wall above, floor below. */
 function samples(): HTMLCanvasElement {
-  const W = 860, H = 260, cols = 3, cw = W / cols, ch = H / Math.ceil(THEMES.length / cols), cv = document.createElement('canvas'); cv.width = W; cv.height = Math.ceil(THEMES.length / cols) * ch;
+  const W = 860, cols = 3, cw = W / cols, ch = 120, cv = document.createElement('canvas'); cv.width = W; cv.height = Math.ceil(THEMES.length / cols) * ch;
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Samples of each wall and floor'); cv.style.width = '100%';
   const g = cv.getContext('2d')!;
   THEMES.forEach((t, i) => {
