@@ -1,3 +1,4 @@
+import { rideKeys } from '../game/taxi';
 import { runOf } from '../tour/scenarios';
 import { SPECS } from '../game/carPhysics';
 import { powerShort } from '../sim/power';
@@ -47,9 +48,9 @@ export class Hud {
     const w = s.raid ? { ...g.city.corners[g.city.lots[lotOf(s.raid.biz)].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
     this.set('way', w ? `${w.label}, ${Math.round(Math.hypot(w.x - g.player.x, w.z - g.player.z))} m` : ''); this.tone('way', s.raid ? 'bad' : 'goal');
     this.map.mini($<HTMLCanvasElement>('mini'), g);
-    document.body.classList.toggle('at-wheel', !!g.driving && !g.drone.on);
+    document.body.classList.toggle('at-wheel', (!!g.driving || !!g.riding) && !g.drone.on);
     const key = (k: string, t: string) => `<kbd>${k}</kbd>${t.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}`;
-    const t = g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', SPECS[g.driving.kind].bike ? 'Get off' : 'Get out') : '')
+    const t = g.riding ? rideKeys(g) : g.target, html = g.mini ? '' : g.drone.on ? `${key('F', 'Recall')} Battery ${Math.round(g.drone.power * 100)}%` : g.driving ? (Math.abs(g.driving.speed) < 2 ? key('E', SPECS[g.driving.kind].bike ? 'Get off' : 'Get out') : '')
       : g.ghost ? key('Click', g.ghostOk ? 'Place it here' : powerShort(g.sim, g.ghost.lot, g.ghost.kind) ? 'Not enough power here' : 'No room here') + `<small>${key('R', 'Turn it')}</small>` : t ? key('E', t.label) + (t.alt ? `<small>${key('X', t.alt.label)}</small>` : '') : s.hand ? key('G', 'Put down') + `<small>${key('Click', s.hand.furn ? 'Take it inside a place you own' : 'Throw')}</small>` : '';
     if ($('prompt').innerHTML !== html) $('prompt').innerHTML = html;
   }

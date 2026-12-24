@@ -22,7 +22,7 @@ import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
 import { standAt } from '../game/politics';
-import { FURN, GANGS, type FurnKind, type Gang } from '../sim/data';
+import { FURN, GANGS, ITEM_KEYS, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
@@ -76,6 +76,7 @@ import { liveAds } from '../sim/adverts';
 import { SELL, openCorner, pitchAt, type Good } from '../sim/corners';
 import { postLookout, pushIn, theirCorners, wareOf } from '../sim/pressure';
 import { gather, standOf } from '../game/corners';
+import { bringCab, getIn, setOff } from '../game/taxi';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
@@ -167,6 +168,8 @@ function rented(out: boolean, owned = false): Jump {
 /** A few steps back from a building's street door, far enough to read the number over it. */
 const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
 export const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
+/** Nothing in the player's pockets. */
+const bare = (s: Sim) => { for (const k of ITEM_KEYS) s.state.bag[k] = 0; };
 const cash = (sim: Sim, n: number, bank = 0) => { sim.state.dirty = n; sim.state.bank = bank; };
 const roof = (map: MapKind): Jump => ({ options: { map }, sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) });
 const trusting = (sim: Sim, rel: number, favors: number, ...kinds: Parameters<typeof shop>[1][]) => {
@@ -797,6 +800,16 @@ export const CHECKS: Check[] = [
     { id: 'bicycle-shop', title: 'Your own bicycle shop', todo: 'This store is yours. The jig has pipes and paint, and the assembly stand has frames and parts. Start both, carry finished bicycles to the rack, press E at the rack to see the books, then wait an hour or two inside. Work on your own bicycle here too.', expect: 'Frames come out of the jig, bicycles off the stand, and they show on the rack. Buyers come in the daytime, each sale goes to the bank and the buyer rides off. The shop screen shows what sells, for how much and how fast. Work on your own costs half here.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'cycles')); lot = b.lot; s.state.x.pests.clear[lot] = s.state.day + 4; for (const k of ['bikerack', 'bikestand', 'bikejig', 'shelf'] as const) furnish(s, lot, k); Object.assign(b.store, { bicycles: 3, bikeframes: 3, bikeparts: 6, pipes: 8, paint: 3 }); for (const f of s.furnIn(lot)) { if (f.kind === 'bikejig') f.load = { pipes: 4, paint: 1 }; if (f.kind === 'bikestand') f.load = { bikeframes: 3, bikeparts: 3 }; } s.state.hour = 11; cash(s, 3000, 500); },
         place: (g: Game) => { add(g.sim, { grade: 1, ...beside(g, lot), fit: { frame: 2 } }); const l = g.city.lots[lot]; stand(g, front(l, -2.2)); const r = g.sim.furnIn(lot).find(f => f.kind === 'bikerack'); if (r) face(g, g.furnPoint(r)); } }; })() },
+  ]),
+  ...group('New 21: taxis', [
+    { id: 'taxi-wave', title: 'Waving down a taxi', todo: 'A free taxi is coming down your street, with its roof sign lit. Look at it and press E. When it stops, press E to get in the back, click a building on the map, look at the fare and press Go. Look around, and press E to stop early.', expect: 'It pulls in at the curb near you. The fare shows before you agree. The meter ticks, the driver talks, and it keeps to its side of the road, waits behind other cars and never gets stuck. Stopping early costs only what the meter shows. Taxis that are taken have a dark sign and drive past.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 200); bare(s); }, place: g => { pavement(g, home(g.sim)); face(g, bringCab(g, false)); } } },
+    { id: 'taxi-call', title: 'Calling a taxi at night', todo: 'It is 1 AM and few taxis are about. Open the phone (Tab), Order, and call one. Wait by the curb. Then ask for the marked place.', expect: 'One always comes, within about a minute, even when none was near. The fare is half as much again after 10 PM. Your marker, jobs and own places are listed under the map with their fares.',
+      go: { sim: s => { s.state.hour = 1; cash(s, 200); bare(s); }, place: g => { pavement(g, home(g.sim)); const b = shops(g.sim, (_, k) => k === 'garden')[0]; if (b) mark(g, g.sim.lot(b), g.sim.lotName(b.lot)); } } },
+    { id: 'taxi-skip', title: 'Skipping the ride', todo: 'You are in the back, on the way to a shop across town. Note the time, then press X to skip ahead. Pay the fare.', expect: 'The screen goes dark for a moment and you are at the curb by the shop\'s door. The clock has moved on by about what the trip takes, and jobs and deliveries due in that time have happened. You get out on the pavement side.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 200); bare(s); }, place: g => { const h = home(g.sim), from = lotPoint(h, 0); pavement(g, h); getIn(g, bringCab(g, true)); const far = shops(g.sim, () => true).map(b => ({ b, q: lotPoint(g.sim.lot(b), 0) })).sort((a, b) => Math.hypot(b.q.x - from.x, b.q.z - from.z) - Math.hypot(a.q.x - from.x, a.q.z - from.z))[0]; setOff(g, { ...far.q, label: g.sim.lotName(far.b.lot) }); } } },
+    { id: 'taxi-catch', title: 'What a driver notices', todo: 'You carry a lot of weed and a taxi is waiting. Ride somewhere near. If the driver says something about it, pay without a tip, and on another ride with a good one. Then try running off, taking their money, and dragging one out from the street.', expect: 'Without a good tip, a driver who saw it trusts you less, the area heats up a little and they may call the police. A good tip settles it. Running off is a small crime, and a driver you cheated or robbed won\'t take you again. A robbed one stays home for two days. With the police after you nobody stops.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 400); s.state.bag.weed = 25; }, place: g => { pavement(g, home(g.sim)); face(g, bringCab(g, true)); } } },
   ]),
   ...group('Getting around', [
     { id: 'crew-grown', title: 'A crew on its way up', todo: 'You back this crew, and they are one night from being a small gang. Look at them, talk to the leader and try everything under "Help them along". Open Rivals (Tab) and look at their card and what they buy. Then sleep one night and come back to this corner.', expect: 'Whoever joined them later dresses alike, and each other corner has a seller and customers. The card shows loyalty, how far they have come, and what they pay. After the night a message says they are a small gang, there are more of them, and the first time you walk up they whistle and wave you over.',
