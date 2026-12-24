@@ -23,7 +23,8 @@ import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
 import { husksOf } from './render/cars';
-import { buildCity, cullCity, growCity } from './render/cityMesh';
+import { buildCity, cullCity, growCity, paintShops } from './render/cityMesh';
+import { wornAt } from './sim/decor';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
 import { CURB } from './world/city';
@@ -112,7 +113,7 @@ class Session {
     const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
-    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
+    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', worn: p => wornAt(this.game.sim, p), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
     this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); } });
@@ -170,7 +171,7 @@ class Session {
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    cullCity(this.city, eye, far); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); paintShops(this.city, l => wornAt(g.sim, l)); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);
