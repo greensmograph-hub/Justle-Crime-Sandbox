@@ -1,4 +1,5 @@
 import type { Game } from '../game/game';
+import { BUST, bustFrom, bustText, bustWhy, claimBust, hoursFor as bustHours, offerBust, takeBust } from '../sim/bust';
 import { carOutside, takeCar } from '../game/missions';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
@@ -8,6 +9,7 @@ import { BIG, bigFrom, bigPlace, bigSpot, bigText, bigWhy, claimBig, dropFor, dr
 import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, partyName, partyOn, partyWhen, thankHost } from '../sim/parties';
 import { SKILL_KEYS, knows, skill } from '../sim/skills';
 import { JOB, money, type Job, type Person } from '../sim/sim';
+import { owedOf } from '../sim/seize';
 import { doorstep, workplace } from '../sim/smuggling';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -44,10 +46,11 @@ export function favorRows(g: Game, panel: Panel, p: Person, district: number): R
 // ---------- jobs ----------
 export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   const { sim } = g, rows: Row[] = [], mine = sim.jobFrom(p), drop = dropFor(sim, lot);
-  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
+  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot && !(j.kind === 'collect' && sim.bizAt(lot)?.status === 'shut')) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
-  if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
+  if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h${mine.got ? ` · ${money(mine.got)} of ${money(owedOf(mine))} taken` : ''}`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
   else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
+  rows.push(...bustRows(g, panel, p));
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
   const offer = offerFrom(sim, p); if (typeof offer === 'string') { if (p.rel >= 0) rows.push({ label: 'Ask about something bigger', note: offer, off: true, run: () => {} }); return rows; }
   rows.push({ label: 'Ask about something bigger', tone: 'goal', note: `${bigText(sim, offer)}`, run: () => page(panel, back => ({
@@ -56,10 +59,24 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
       { label: 'No thanks', run: () => { back(); return 'No harm done.'; } }],
   })) }); return rows;
 }
+/** Paying to have a business smashed up, see src/sim/bust.ts. */
+function bustRows(g: Game, panel: Panel, p: Person): Row[] {
+  const { sim } = g, mine = bustFrom(sim, p);
+  if (mine) return [{ label: bustText(sim, mine), note: mine.done ? `Get paid · ${money(mine.pay)}` : `${money(mine.pay)} · ${bustHours(sim, mine)}h left`, tone: 'goal', off: !mine.done, run: () => { const r = claimBust(sim, mine); if (r.ok) g.sfx('cash'); return r; } }];
+  // People nobody trusts yet are not asked, so the row stays out of the way until it matters.
+  const offer = offerBust(sim, p); if (typeof offer === 'string') return [];
+  return [{ label: 'Want anybody\'s place busted up?', tone: 'bad', note: bustText(sim, offer), run: () => page(panel, back => ({
+    title: `${p.first} wants a place busted up`, tone: 'bad', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'bad' }, { p: `"${bustWhy(offer)}" ${bustText(sim, offer)}.` },
+      { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(offer.pay)}. You have ${BUST.hours} hours. Do it yourself, or send a corner crew.` },
+      { p: `The risk: police if anybody sees, and the owner will not forgive you. Hurt somebody in there and you get half. If you miss it: ${p.first} trusts you less (-${BUST.missed}). Saying no costs nothing.` },
+      { label: "Yes, I'll do it", main: true, run: () => { const r = takeBust(sim, p), j = bustFrom(sim, p); if (r.ok) { back(); if (j) mark(g, j.lot); } return r; } },
+      { label: 'No thanks', note: 'Costs you nothing', run: () => { back(); return 'No harm done.'; } }],
+  })) }];
+}
 /** A small job put to the player, to take or leave. */
 function workView(g: Game, p: Person, j: Job, back: () => void): View {
   const { sim } = g, item = ITEMS[j.item].name.toLowerCase();
-  return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${j.kind === 'fetch' ? `You have ${sim.carrying(j.item)} ${item} on you.` : j.kind === 'deliver' ? 'They hand you the parcel now.' : 'Whoever pays up will think less of you, and police may notice.'}` },
+  return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${j.kind === 'fetch' ? `You have ${sim.carrying(j.item)} ${item} on you.` : j.kind === 'deliver' ? 'They hand you the parcel now.' : `Get the ${money(owedOf(j))} from whoever runs the place. If you can't, take that much in valuables from inside and the job is done. Either way they think less of you.`}` },
     { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(j.pay)}. You have ${JOB.hours} hours.` }, { p: `If you miss it: ${p.first} trusts you less (-${JOB.missed}). No money lost.` },
     { label: "Yes, I'll do it", main: true, run: () => { const r = sim.askForWork(p), mine = sim.jobFrom(p); if (r.ok) { back(); if (mine && mine.kind !== 'fetch') mark(g, mine.target); } return r; } },
     { label: 'No thanks', note: 'Costs you nothing', run: () => { back(); return 'No harm done.'; } }] };

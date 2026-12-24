@@ -8,6 +8,7 @@ import type { Game } from './game';
 import { SPECS } from './carPhysics';
 import type { Car } from './traffic';
 import { TUNE, grade } from '../sim/tune';
+import { inTheWay, strike } from './breaking';
 
 export const GRAVITY = 9.8;
 /** Metres a second, the distance the sights are set to, the field of view down them, and how far the top of the sights stands above the grip. */
@@ -123,6 +124,9 @@ export function flyRounds(g: Game, dt: number) {
       const d = g.police;
       if (d.on) { const t = Math.max(0, Math.min(1, ((d.x - r.x) * sx + (d.y - r.y) * sy + (d.z - r.z) * sz) / (len * len))); if (t < stop && Math.hypot(r.x + sx * t - d.x, r.y + sy * t - d.y, r.z + sz * t - d.z) < 0.6) { stop = t; who = null; flyer = true; } }
     }
+    // Something that can be smashed stops the player's round, and takes it.
+    const thing = r.atPlayer ? null : inTheWay(g, r.x, r.y, r.z, sx, sy, sz, stop);
+    if (thing) { stop = thing.t; who = null; flyer = false; wall = true; }
     // A car in front of all that takes the round instead.
     const car = carInWay(g, r.x, r.y, r.z, sx, sy, sz, stop);
     if (car) { stop = car.t; who = null; you = flyer = false; wall = true; }
@@ -133,6 +137,7 @@ export function flyRounds(g: Game, dt: number) {
     const pane = g.walls.ray(r.x, r.y, r.z, sx / len, sy / len, sz / len, len * stop);
     if (pane > 0.001 && pane < len * stop - 0.001) { const k = pane / len; queue(g.impacts, { x: r.x + sx * k, y: r.y + sy * k, z: r.z + sz * k, dx: sx / len, dy: sy / len, dz: sz / len, on: 'glass' }); }
     if (car) g.traffic.shoot(car.c, r.bite, car.lx, car.lz, car);
+    else if (thing) strike(g, thing.q, r.damage * force);
     // The car the player is in takes it too.
     const ride = you && g.driving; if (ride) { const q = throughCar(ride, r.x, r.y, r.z, sx, sy, sz); g.traffic.shoot(ride, r.bite, q?.lx ?? 0, q?.lz ?? 0, q ?? {}); }
     if (who) hits.set(who, (hits.get(who) ?? 0) + (Math.abs(y - who.y - HEAD.at) < HEAD.size ? r.head : r.damage) * force);

@@ -396,6 +396,22 @@ After City of Gangsters. State in `state.x.missions`, screens in `src/ui/mission
 - **City Hall** is a `mark` lot of its own (`cityHallSite` in `city.ts`), on a park or parking block nearest the middle of town. It is added after everything else and draws no random numbers, so saves keep their addresses. A small city with no free block keeps its council in the clock tower or a lobby.
 - **Council offices** (`src/sim/council.ts`): each ward has one room indoors, kept in the save, where its seat holder is from 9 AM to 9 PM. `officeAt` keeps anybody else from using it (through `isHideout`), its door is never locked, and `wardOffices` in `world/interior.ts` tells the builder to furnish it as an office. Challengers still campaign in the street, and a seat holder you back comes out for their rally.
 
+## Breaking things
+
+Breaking is one system, in `src/sim/breaking.ts`. Something breakable belongs to a **site** (`shop:12`), which says what it has, who pays to replace it and what a blow leads to. Anything may do the damage: `damage(sim, site, id, piece, amount, cause)` or `breakAll(sim, site, id, cause)`, where cause is the player, a crew, a gang, police, fire or a crash. Cracks are patched overnight for nothing; a destroyed piece is replaced when the owner can pay, one a morning.
+
+To make something else breakable:
+
+1. Write a `Site` (see `src/sim/shopfit.ts`): `pieces` (null when there is nothing to break), `pay`, and optionally `struck` and `mended`. Add it to `SITES`.
+2. Give it a box in the world. In a room, push a `Breakable` from `src/interiors/build.ts` and it is drawn, solid and hittable. Out of doors, draw it yourself and return its box from `breakables` on your `Play`.
+3. A new look goes in `src/render/breakables.ts` with its size.
+
+To do damage from somewhere else, call `damage` in the simulation, or `strike` in `src/game/breaking.ts` when the player is behind it (that one adds witnesses, sound and messages). Cause `player` is what a site holds against the player. Gang raids, police searches, fires and crashes do no damage yet.
+
+**Shops** (`src/sim/shopfit.ts`): two pieces each, none in a home, the bank or a shop of the player's. Each destroyed piece takes a quarter of its custom (through `footfall`) and both shut it for 12 hours. New ones come out of `Biz.till`, so protection envelopes run short too, and a poor shop can go under.
+
+**Bust up jobs** (`src/sim/bust.ts`) only watch for a shop to be wrecked. Corner crews take them, and collections, through `errands` in `src/sim/rough.ts`.
+
 ## Clubs
 
 After City of Gangsters' speakeasies: a room of the player's own that sells their goods for about twice the street price, for as long as it is stocked. Rules in `src/sim/clubs.ts`, numbers in `data.ts` (`CLUB`, `CLUB_SIZES`, `VENUES`, `DOOR_PRICES`), the room in `src/game/clubs.ts`, screens in `src/ui/clubs.ts`, models in `src/render/club.ts`. Checked by `test/clubs.test.ts`.

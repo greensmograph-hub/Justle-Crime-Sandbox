@@ -1,0 +1,81 @@
+import type { Feature } from './features';
+import { shopSite } from './shopfit';
+import type { Sim } from './sim';
+
+/**
+ * Breaking things, for anything in the game. Whatever can be broken belongs to a *site*, such as a shop. A site says what
+ * it has and who pays to replace it; anybody or anything may then damage a piece with `damage`. This file keeps what is
+ * broken, and each morning has the owners put right what they can pay for.
+ *
+ * To make something else breakable, see "Breaking things" in README.md.
+ */
+export type Fixture = 'cooler' | 'case' | 'screen' | 'jukebox' | 'machine' | 'chair' | 'mirror';
+export interface Piece { kind: Fixture; name: string; /** What it takes to replace. */ cost: number }
+/** Who or what did it. Only `player` is held against the player by the owner, unless a site says otherwise. */
+export type Cause = 'player' | 'crew' | 'gang' | 'police' | 'fire' | 'crash';
+export interface Blow {
+  i: number; piece: Piece; /** The first blow at this site today. */ first: boolean; /** This one finished the piece off. */ destroyed: boolean; /** Nothing left standing. */ all: boolean;
+}
+export interface Site {
+  /** What is there to break, or null when there is nothing: gone, shut down, or out of bounds. Damage is forgotten then. */
+  pieces(sim: Sim, id: number): readonly Piece[] | null;
+  /** The owner buys a new one out of their own money. False if they can't yet. */
+  pay(sim: Sim, id: number, cost: number): boolean;
+  /** After a blow: trust, police, closing, whatever follows. */
+  struck?(sim: Sim, id: number, blow: Blow, by: Cause): void;
+  /** After a destroyed piece has been replaced, or everything when `all` is set. */
+  mended?(sim: Sim, id: number, piece: Piece, all: boolean): void;
+}
+/** Every kind of thing with something to break. A new one is one more line here. */
+// A getter, because a site may use this file too, and whichever of the two loads first must not find the other empty.
+export const SITES = { get shop(): Site { return shopSite; } } satisfies Record<string, Site>;
+export type SiteKind = keyof typeof SITES;
+
+export const BREAKING = {
+  /** Damage that finishes a piece off. A bare fist does about 14 a swing. */ tough: 100,
+  /** How serious witnesses and police take the player's first blow somewhere, and each piece finished off. */ crime: 14, more: 8,
+};
+export interface Damaged { /** 0 whole to 1 destroyed, for each piece. */ hurt: number[]; /** Day of the last blow. */ day: number; /** The owner has already been charged for it, so it is replaced after a day's wait and costs no more. */ paid?: boolean }
+export interface Breaking { /** By "site:id". */ sites: Record<string, Damaged> }
+
+const of = (sim: Sim): Breaking | undefined => sim.state.x.breaking;
+const keyOf = (site: SiteKind, id: number) => `${site}:${id}`;
+export const damageOf = (sim: Sim, site: SiteKind, id: number, i: number) => of(sim)?.sites[keyOf(site, id)]?.hurt[i] ?? 0;
+/** 0 whole, 1 cracked, 2 wrecked. */
+export const stageOf = (sim: Sim, site: SiteKind, id: number, i: number) => { const d = damageOf(sim, site, id, i); return d >= 1 ? 2 : d >= 0.2 ? 1 : 0; };
+export const brokenAt = (sim: Sim, site: SiteKind, id: number) => of(sim)?.sites[keyOf(site, id)]?.hurt.filter(d => d >= 1).length ?? 0;
+/** Whether anything there has so much as a mark on it. */
+export const marked = (sim: Sim, site: SiteKind, id: number) => !!of(sim)?.sites[keyOf(site, id)];
+
+/** A blow to a piece, `amount` out of BREAKING.tough. Null when there was nothing there to hit. */
+export function damage(sim: Sim, site: SiteKind, id: number, i: number, amount: number, by: Cause): Blow | null {
+  const pieces = SITES[site].pieces(sim, id), piece = pieces?.[i]; if (!pieces || !piece || damageOf(sim, site, id, i) >= 1) return null;
+  const x = of(sim)!, key = keyOf(site, id), day = sim.state.day, was = x.sites[key], first = !was || was.day < day, rec = (x.sites[key] ??= { hurt: pieces.map(() => 0), day });
+  const d = rec.hurt[i] + amount / BREAKING.tough; rec.hurt[i] = d > 0.999 ? 1 : d; rec.day = day; rec.paid = false;
+  const blow: Blow = { i, piece, first, destroyed: rec.hurt[i] >= 1, all: rec.hurt.every(q => q >= 1) };
+  SITES[site].struck?.(sim, id, blow, by); return blow;
+}
+/** Everything at a site at once: a raid, a fire. `paid` when the owner has been charged some other way already. */
+export function breakAll(sim: Sim, site: SiteKind, id: number, by: Cause, paid = false) {
+  const n = SITES[site].pieces(sim, id)?.length ?? 0; for (let i = 0; i < n; i++) damage(sim, site, id, i, BREAKING.tough, by);
+  const rec = of(sim)?.sites[keyOf(site, id)]; if (rec && paid) rec.paid = true;
+}
+
+/** Each morning: cracks are patched for nothing, and each owner replaces one destroyed piece if they can pay for it. */
+function daily(sim: Sim) {
+  const x = of(sim)!;
+  for (const [key, rec] of Object.entries(x.sites)) {
+    const [name, n] = key.split(':'), site = SITES[name as SiteKind] as Site | undefined, id = Number(n), pieces = site?.pieces(sim, id);
+    if (!site || !pieces) { delete x.sites[key]; continue; }
+    // Nothing is fitted the same night.
+    if (sim.state.day - rec.day < (rec.paid ? 2 : 1)) continue;
+    rec.hurt = rec.hurt.map(d => (d < 1 ? 0 : d));
+    const i = rec.hurt.findIndex(d => d >= 1);
+    if (i >= 0) {
+      if (rec.paid) { rec.hurt = rec.hurt.map(() => 0); site.mended?.(sim, id, pieces[i], true); }
+      else if (site.pay(sim, id, pieces[i].cost)) { rec.hurt[i] = 0; site.mended?.(sim, id, pieces[i], false); }
+    }
+    if (rec.hurt.every(d => !d)) delete x.sites[key];
+  }
+}
+export const breaking = { fresh: (): Breaking => ({ sites: {} }), day: daily } satisfies Feature<Breaking>;
