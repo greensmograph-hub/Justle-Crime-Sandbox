@@ -29,21 +29,21 @@ All selected takes use adults only. Youth, child, animal, and novelty takes are 
 
 | Clip | Take | What happens | Scope | Type | Window (15 fps) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `talk2` | `18_08` | Explaining with hand gestures (Subject A) | upper | loop | 20–160 | Clean (`max` 34.5°/f), calm torso |
-| `talk3` | `18_09` | Gesturing while walking (Subject A) | upper | loop | 0–28 | Short, low-jitter (`max` 26.7°/f); pairs with walks |
-| `point` | `14_24` | Directing traffic, pointing out ahead | upper | once | 100–220 (peak) | Cleaner than `13_27`/`13_28` (`max` 52.3°/f vs 78°/100°) |
-| `shrug` | `113_16` | Clear shoulder shrug | upper | once | 15–55 | Very smooth (`p95` 5.3°, `max` 19.8°), flat feet |
-| `wave` | `113_27` | Friendly one-hand wave | upper | once | 8–42 | Clean (`max` 62.5°); avoids `141_16` spike |
-| `crossArms` | `137_23` | Composed waiting hold, hands brought close | upper | loop | 60–320 | Very smooth (`p95` 6.8°, `max` 28.5°), steady feet |
+| `talk2` | `18_08` | Explaining with hand gestures (Subject A) | upper | loop | 176–221 | Lively two-hand gesturing, clean (`mismatch` 1.06) |
+| `talk3` | `18_09` | Gesturing while walking (Subject A) | upper | loop | 1–18 | Short, animated (`max` 26.7°/f); pairs with walks |
+| `point` | `14_24` | Pointing out ahead and directing | upper | once | 162–202 | Right-arm point peak; cleaner than `13_27`/`13_28` |
+| `shrug` | `141_21` | Expressive shoulder & hands-out shrug | upper | once | 0–34 | Bigger flare than `113_16`, clean adult motion |
+| `wave` | `143_25` | High friendly one-hand wave | upper | once | 8–52 | Clear wave above head height |
+| `crossArms` | `137_23` | Composed waiting hold, hand across chest | upper | loop | 293–333 | Very smooth (`p95` 6.8°, `max` 28.5°), steady feet |
 | `drink` | `79_38` | Raising cup/glass to mouth and sipping | upper | once | 10–56 | Hand reaches head (`rhHdMin` 5.4 dm), smooth (`max` 30.3°) |
-| `handOver` | `22_13` | Passing an item forward to someone | upper | once | 12–62 | Subject A passes soda; smooth (`p95` 7.6°, `max` 33.8°) |
-| `walkBrisk` | `91_22` | Casual quick walk | lower | loop | 20–240 | Cleaner than `07_12`/`82_12`; brisk adult pace |
-| `walkCasual` | `82_08` | Easy, relaxed casual walk | lower | loop | 30–200 | Very smooth (`p95` 11.0°, `max` 30.4°), flat feet |
-| `turnSpot` | `69_39` | Turning in place | lower | loop | 80–260 | Far cleaner than `102_29`/`78_31` (`p95` 12.5° vs 31.7°) |
-| `stepBack` | `113_01` | Stepping backwards steadily | lower | loop | 15–95 | Clean backward velocity (`-0.53 m/s`), `max` 29.9° |
-| `crouchTend` | `69_70` | Squatting/crouching low to work with hands | full | loop | 35–105 | Deep hip drop, clean curve (`max` 24.6°) |
-| `leanTable` | `22_18` | Leaning forward with hands on high stool/counter | full | loop | 8–64 | Very smooth (`max` 21.9°); auto-grounded by `solve()` |
-| `leanWall` | `40_10` | Casual leaning / waiting posture | full | loop | 100–350 | Smooth idle lean (`p95` 9.9°, `max` 41.0°), flat feet |
+| `handOver` | `22_13` | Passing an item forward to someone | upper | once | 12–60 | Subject A passes soda; smooth (`p95` 7.6°, `max` 33.8°) |
+| `walkBrisk` | `91_22` | Casual quick walk | lower | loop | 183–197 | Cleaner than `07_12`/`82_12`; brisk adult pace |
+| `walkCasual` | `82_08` | Easy, relaxed casual walk | lower | loop | 164–183 | Very smooth (`p95` 11.0°, `max` 30.4°), flat feet |
+| `turnSpot` | `69_39` | Turning in place | lower | loop | 60–86 | Upright head, minimal drift; cleaner than `102_29`/`78_31` |
+| `stepBack` | `113_01` | Stepping backwards steadily | lower | loop | 50–71 | Clean backward velocity (`-0.53 m/s`), `max` 29.9° |
+| `crouchTend` | `69_70` | Squatting/crouching low to work with hands | full | loop | 41–65 | Held deep crouch for tending low items |
+| `leanTable` | `22_18` | Leaning forward with hands on high stool/counter | full | loop | 25–56 | Very smooth (`max` 21.9°); auto-grounded by `solve()` |
+| `leanWall` | `40_10` | Casual leaning / waiting posture | full | loop | 54–90 | Steady wait lean, minimal foot drift |
 | `stagger` | `22_12` | Stumbling / knocked off balance | full | once | 0–34 | Crisp stumble recoil (`max` 37.8°); hit visual only |
 
 ## Backup good takes (not packed yet)
