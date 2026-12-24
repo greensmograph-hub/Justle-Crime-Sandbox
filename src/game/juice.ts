@@ -27,6 +27,8 @@ export function puffAt(g: Game, f: Furn, kind: PuffKind, up: number, sound?: Sfx
 export function collected(g: Game, f: Furn) {
   if (f.kind === 'oven') puffAt(g, f, 'steam', 1.05, 'shut', 0.7);
   else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1, 'latch', 0.8);
+  // A few crumbs, and the heat sealer snapping shut.
+  else if (f.kind === 'bagger') puffAt(g, f, 'leaf', 1.05, 'shut', 0.5);
   else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1, 'latch', 0.8);
   else g.sfx('cash');
 }

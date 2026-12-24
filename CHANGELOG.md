@@ -8,11 +8,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Clean places stay pest-free; neglected places draw rats and roaches once dirt gets high, and they stay until sprayed (returning after spray wears off if the place is still dirty). A filthy shop loses a few customers.
 - Corner stores and garden supplies sell a cheap broom ($10) and mop ($18). Look at a dirty spot and press E for a couple of seconds to clear it with dust puffs and a clean shine, or tell a crew member on their card to keep the place they are posted at clean (they improve with experience).
 - Test tour: "Dirt, stains and cleaning" check, and a short "Clean house" scenario where a filthy shop draws pests and cleaning fixes it.
-- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
+- Weed packaging. A new bagging table turns 8 weed into 8 bags in an hour, by you or your operators. Bags pay more than loose bud and people on the street buy them; loose bud is mostly turned down.
+- Every weed product now says how showy it is: loose and dry weed are Low key, bags and cured jars Noticed, edibles Flashy. You see it where you carry and sell them. Edibles draw more buyers and more police, and come in loud foil pouches.
+- A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.
+- Cured jars and edibles can be sold by hand in the street. Corners sell bags first, then jars and edibles, and loose weed only when there is nothing else.
+- Bagging by hand: buds bounce in, each bag wobbles, and a heat sealer claps it shut.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 - Two wholesalers supply those shops, and will sell to you by the crate for less than shop prices once you have a shop of your own or a shopkeeper puts in a word. Phone, Order page, shows the way.
 - A shopkeeper who put in a word minds if you sell shops the goods their wholesaler carries. Each takes it their own way: some want a share, some don't care, some will shut you out. What they say when you ask gives it away, and you can tell them up front or keep quiet.
 - Hold a wholesaler up and its shops run short and pay more for a few days.
+
+## 0.71.1
+
+- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
 
 ## 0.71.0
 

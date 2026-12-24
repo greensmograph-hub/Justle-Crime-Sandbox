@@ -172,6 +172,12 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (const y of [h - 0.04, 1.14]) { a.tube(0.04, y, d / 2, w - 0.04, y, d / 2, 0.012, chrome, 0.012, 5); if (on) for (let i = 0; i < 6; i++) { const x = 0.16 + i * 0.176, s = 0.05 - growing * 0.012; a.tube(x, y, d / 2, x, y - 0.08, d / 2, 0.005, dark, 0.005, 3); const low = y - 0.36 + rnd() * 0.05; a.lathe(x, d / 2, [[0, low], [s, low + 0.07], [s * 0.7, low + 0.17], [0.012, y - 0.07]], leaf, 7); for (let k = 0; k < 4; k++) a.leaf(x, low + 0.07 + k * 0.05, d / 2, k * 2.4 + i, 0.1 - growing * 0.03, 0.05, -0.02, 0.06, leaf); } }
       for (let i = 0; i < Math.min(8, done * 4); i++) { const x = 0.17 + (i % 4) * 0.28, z = 0.2 + Math.floor(i / 4) * 0.2; a.lathe(x, z, [[0.06, 0.29], [0.062, 0.42], [0.05, 0.44], [0.054, 0.44], [0.054, 0.47], [0, 0.472]], [a.flat(0x6f9a48), a.flat(0xc0d0b8), chrome, chrome, chrome], 8); } break;
     }
+    case 'bagger': { // a steel table: buds in a tray, a heat sealer, and filled bags lining up
+      const y = h - 0.1, legs = a.tex('steel', 0x5c6268, 1); M.table(a, w, d, y - 0.04, legs, legs, true); a.block(0.02, y - 0.04, 0.02, w - 0.02, y, d - 0.02, legs, legs, 0.01);
+      a.block(0.08, y, 0.12, 0.44, y + 0.04, 0.5, a.flat(0x2a2c30), undefined, 0.01); if (on) a.cushion(0.11, y + 0.03, 0.15, 0.41, y + 0.13 - growing * 0.06, 0.47, a.tex('leaves', 0xdcecb8, 0.25), 0.06, 0.03);
+      a.block(0.54, y, 0.16, 0.86, y + 0.06, 0.32, a.flat(0xc04838), undefined, 0.012); a.block(0.56, y + 0.07, 0.18, 0.84, y + 0.1, 0.24, chrome, undefined, 0.006); // the sealer
+      for (let i = 0; i < Math.min(12, done * 4 + (on ? Math.floor(growing * 4) : 0)); i++) { const x = 0.52 + (i % 4) * 0.15, z = d - 0.2 - Math.floor(i / 4) * 0.11; a.block(x, y, z - 0.04, x + 0.11, y + 0.035, z + 0.04, a.tex('leaves', 0xdcecb8, 0.25), undefined, 0.012); a.box(x + 0.085, y, z - 0.042, x + 0.1, y + 0.038, z + 0.042, a.flat(0x50d070)); } break;
+    }
     case 'cutting': { // a butcher's block on steel legs: Brick waiting on the left, a cleaver in the middle, a tray of chips on the right
       const y = h - 0.1, block = a.tex('grain', 0xd0a878, 0.7), brick = a.flat(0xe8402a, 0.35), steelDark = a.tex('steel', 0x5c6268, 1);
       M.table(a, w, d, y - 0.06, steelDark, steelDark, true); a.block(0.02, y - 0.06, 0.02, w - 0.02, y + 0.02, d - 0.02, block, block, 0.012); const top = y + 0.02;
