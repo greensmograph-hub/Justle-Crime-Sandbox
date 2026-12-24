@@ -6,6 +6,7 @@ import { tenantOf } from '../world/tenants';
 import { officeAt } from './council';
 import { away } from './crew';
 import { roomAt } from './hall';
+import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
 import { flatAt, flats } from './landlord';
 import { ITEMS, UNITS } from './data';
@@ -114,7 +115,7 @@ function callerIn(sim: Sim, lot: number, r: Rng): { place: number; who: string }
   for (const u of planOf(sim.city, lot).units.values()) {
     if (sim.bizAt(u.place) || flatAt(sim, u.place) || (u.kind !== 'flat' && u.kind !== 'studio' && u.kind !== 'loft' && u.kind !== 'office')) continue;
     // Rooms that are somebody else's already: the hall, a council office, a den.
-    if (roomAt(sim, u.place) || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
+    if (roomAt(sim, u.place) || wholesaleAt(sim, u.place) >= 0 || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
     if (u.kind === 'office' && !tenantOf(sim.city, u.place)) continue;
     found.push({ place: u.place, who: tenantOf(sim.city, u.place)?.name ?? 'The tenant' });
   }

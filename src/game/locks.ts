@@ -15,6 +15,7 @@ import { lairAt } from '../sim/rivals';
 import { officeAt } from '../sim/council';
 import { callAt } from '../sim/pests';
 import { ROOMS, roomAt } from '../sim/hall';
+import { wholesaleAt } from '../sim/wholesale';
 import { JOBS, within } from '../sim/schedule';
 import { hasKey } from '../sim/street';
 import { LockPick } from '../ui/lockpick';
@@ -41,7 +42,7 @@ export function isLocked(g: Game, d: Door): boolean {
   if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
-  if (k.kind === 'unit' && (roomAt(g.sim, k.place) || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
+  if (k.kind === 'unit' && (roomAt(g.sim, k.place) || wholesaleAt(g.sim, k.place) >= 0 || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
   // The landlord has keys to an empty flat, and to one being worked on.
   if (k.kind === 'unit' && (emptyFlat(g.sim, k.place) || (flatAt(g.sim, k.place) && jobAt(g.sim, k.place)))) return false;
   // Somebody who called about pests lets you in.
