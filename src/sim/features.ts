@@ -54,6 +54,7 @@ import { grade } from './grade';
 import { corners } from './corners';
 import { rise } from './rise';
 import { visits } from './visits';
+import { racing } from './racing';
 import { hotcar } from './hotcar';
 import { breaking } from './breaking';
 import { bust } from './bust';
@@ -129,7 +130,7 @@ export const FEATURES = {
   hangouts, talent, art, bicycles: bicyclesPart,
   pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits, hotcar, taxi, breaking, bust,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise,
+  corners, rise, racing,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

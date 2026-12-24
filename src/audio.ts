@@ -17,6 +17,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   /** A bicycle: one click of the freewheel, its bell, and a playing card in the spokes. */
   | 'freewheel' | 'bikebell' | 'cards'
   /** What lives in the city besides people, and a ball on asphalt. */
+  /** Racing: rubber letting go, a gear going in, the boost, and people watching. */
+  | 'screech' | 'shift' | 'whoosh' | 'cheer'
   | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
@@ -42,6 +44,8 @@ export interface AudioState {
   outside?: Outside;
   /** How the place they stand in rings. */
   space?: Space;
+  /** A race the player drives or watches: the revs of each engine, 0 to 1, and how loud it is. It takes the place of the car they sit in. */
+  race?: { revs: number; loud: number; pan: number; skid: number }[];
   /** The way they face, in radians. Distant sounds keep their place when the player turns. */
   yaw?: number;
 }
@@ -187,6 +191,26 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
       for (let k = 0; k < 4; k++) flick += decay(t - k * 0.035, 0.008);
       return f(rnd()) * flick * 2 + 0.7 * bell(t - 0.15, 1870, 0.1) + bell(t - 0.23, 2490, 0.2);
     })));
+  } },
+  // Rubber on tarmac, letting go and catching again.
+  screech: { level: 0.24, variants: 2, bend: 0.06, gap: 0.2, wave: () => {
+    const f = band(1250, 9), g = band(1820, 11), h = low(2400);
+    return close(normal(make(0.75, t => { const n = rnd(), wob = 0.7 + 0.3 * Math.sin(TAU * 23 * t); return (f(n) * 1.3 + g(n) * 0.8 + h(n) * 0.2) * wob * Math.min(1, t * 40) * decay(Math.max(0, t - 0.25), 0.13); })));
+  } },
+  // A lever going home, and the drive taking up.
+  shift: { level: 0.3, variants: 3, bend: 0.06, wave: () => {
+    const f = band(1500, 2), thud = sweep(140, 55, 0.03);
+    return close(normal(make(0.22, t => f(rnd()) * (decay(t, 0.012) + 0.7 * decay(t - 0.05, 0.01)) * 2 + 0.9 * thud(t) * decay(t, 0.05))));
+  } },
+  // Gas through a small hole into a hot engine.
+  whoosh: { level: 0.34, variants: 1, bend: 0.03, gap: 0.5, wave: () => {
+    const f = low(t => 900 + 5200 * Math.min(1, t * 5) * decay(Math.max(0, t - 0.3), 0.7)), g = low(300);
+    return close(normal(make(1.9, t => { const n = f(rnd(), t); return (n - g(n)) * Math.min(1, t * 14) * decay(Math.max(0, t - 0.5), 0.45); })));
+  } },
+  // Two dozen people at once.
+  cheer: { level: 0.3, variants: 2, bend: 0.04, gap: 1, wave: () => {
+    const all = Array.from({ length: 14 }, (_, i) => ({ say: talker(120 + i * 17 + rnd() * 20, 0.95), at: Math.abs(rnd()) * 0.35 })), hiss = band(2300, 0.8), clap = band(1300, 1.1);
+    return close(normal(make(2.6, t => { let n = 0; for (const v of all) { const x = v.say(); if (t > v.at) n += x * Math.min(1, (t - v.at) * 6); } return (n * 0.16 + hiss(rnd()) * 0.25 + (Math.abs(rnd()) > 0.997 ? 2.5 : 0) * clap(rnd())) * decay(Math.max(0, t - 0.9), 0.6); })));
   } },
   // Two notes with breath in them, the second sliding up and off.
   whistle: { level: 0.26, variants: 2, bend: 0.03, gap: 1, wave: () => {
@@ -951,7 +975,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const n = r ? r.variants : 4, bend = r ? r.bend : 0.06, b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, level, 1 + (Math.random() * 2 - 1) * bend, heard ? world : fx, heard ?? { pan: 0, wet: PLAIN.has(name) ? 0 : here.wet / Math.max(1, here.reach) });
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0 }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0, race }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -964,9 +988,11 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       while (gear > 0 && v < GEARS[gear - 1] * 0.8) gear--;
       const from = gear ? GEARS[gear - 1] : 0, to = gear < GEARS.length - 1 ? GEARS[gear] : 40;
       const revs = v < 0.3 ? 0.6 : 0.8 + (gear ? 0.25 : 0) + 0.95 * Math.max(-0.2, (v - from) / (to - from));
-      hold('engine', car ? 0.07 + Math.min(0.05, v * 0.0025) : 0, body, revs);
+      const own = race?.[0], other = race?.[1];
+      hold('engine', own ? 0.15 * own.loud : car ? 0.07 + Math.min(0.05, v * 0.0025) : 0, body, own ? 0.55 + own.revs * 1.75 : revs, own ? 0.04 : 0.12);
+      hold('engine', other ? 0.1 * other.loud : 0, body, other ? 0.5 + other.revs * 1.55 : 1, 0.05, 'engine2', other?.pan ?? 0.4);
       hold('road', car && v > 1 ? Math.min(0.09, v * 0.004) : 0, body, 0.8 + Math.min(0.6, v * 0.02));
-      hold('skid', car && skid > 0.12 ? skid * 0.13 : 0, body, 0.86 + skid * 0.2 + Math.min(0.12, v * 0.005), 0.05);
+      hold('skid', own ? own.skid * 0.13 : car && skid > 0.12 ? skid * 0.13 : 0, body, 0.86 + skid * 0.2 + Math.min(0.12, v * 0.005), 0.05);
       hold('drone', drone ? 0.05 : 0, body, 1 + Math.min(0.35, v * 0.02));
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;

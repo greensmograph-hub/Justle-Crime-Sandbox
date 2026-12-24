@@ -16,7 +16,8 @@ import { borders } from '../sim/rivals';
 import { giveWeapon } from '../sim/arms';
 import { GANGS } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
-import { atHome, byCorner, byCrew, type Check, type Jump } from './checks';
+import { nameWord } from '../sim/racing';
+import { atHome, byCorner, byCrew, byRaces, raceNight, type Check, type Jump } from './checks';
 import { face, front, furnish, home, own, owner, shop, shops } from './stage';
 import type { Marks } from './store';
 
@@ -37,6 +38,7 @@ const task = (scenario: string, id: string, title: string, todo: string, expect:
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
+const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
 const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
@@ -180,6 +182,22 @@ export const SCENARIOS: Scenario[] = [
       ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
     ]; },
+  },
+  {
+    id: 'race', title: 'Quarter mile',
+    brief: 'You own a slow little car and know where people race tonight. Win $1,000 at the meets, any way you like: race, bet, drive for somebody, or work on the car. There is a meet most nights, somewhere different each time.',
+    kit: '$250 in your pocket, a hatchback of your own, and nobody there knows your name. A garage and a chop shop will work on the car. Police, sore losers and everything else behave as usual.',
+    goal: { text: `Be ${money(RACE_GOAL)} up at the races`, want: RACE_GOAL, have: s => Math.max(0, stat(s, 'racing')), show: money, par: 7 },
+    start: { locked: true, options: { rivals: 0, cash: 250 }, sim: s => { raceNight(s, { kind: 'hatch', tune: { paint: 3, parts: {} } }, () => !s.state.x.racing.meet!.trouble); }, place: g => byRaces(g, 'racehost') },
+    tasks: [
+      race('first', 'Win a race', 'Talk to a driver, compare the two times, and race. Respect costs nothing.', 'Good hands beat a slightly faster car. The odds are better against a quick one.', s => stat(s, 'racesWon') > 0),
+      race('bet', 'Bet on somebody else', 'Talk to whoever holds the money, pick a driver and watch the race.', 'You see the race from the fence. Favorites pay little, and long shots pay well.', s => stat(s, 'raceBets') > 0),
+      race('car', 'Work on your car', 'Take it to a garage or a chop shop by day and fit an engine part.', 'Your time in the comparison goes down.', s => !!s.state.x.needs.ride?.tune?.parts?.engine),
+      race('name', 'Become a face they know', 'Keep turning up and winning. Garages, chop shops, gas stations and street crews hear where the next meet is.', 'From then on you hear about meets by yourself, by 6 PM. Bigger bets open up.', s => s.state.x.racing.name >= 12),
+      race('second', 'Go to a second meet', 'Find out where the next one is and race there.', 'It is in another place, with some other drivers.', s => stat(s, 'races') > 0 && s.state.day > 1 && s.state.x.racing.last > 1 && !!s.state.x.racing.meet?.raced.length),
+      race('goal', 'Be $1,000 up', 'Everything won and lost at meets counts, bets and all.', 'There is only so much to win in one night, so it takes a few.', s => stat(s, 'racing') >= RACE_GOAL),
+    ],
+    numbers: s => [['Won and lost at the races', money(stat(s, 'racing'))], ['Races', `${stat(s, 'races')}, won ${stat(s, 'racesWon')}`], ['Bets on others', `${stat(s, 'raceBets')}`], ['Your name there', `${Math.round(s.state.x.racing.name)}, ${nameWord(s.state.x.racing.name)}`], ['Cars won and lost', `${stat(s, 'carsWon')} and ${stat(s, 'carsLost')}`], ['Driven for others', `${stat(s, 'drives')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)]],
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);

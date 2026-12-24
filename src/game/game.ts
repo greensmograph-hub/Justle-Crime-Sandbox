@@ -441,7 +441,7 @@ export class Game {
     this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
     if (this.aiming) i = { ...i, run: false };
-    this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
+    this.interiors.update(p); if (!this.mini?.game.still) this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
