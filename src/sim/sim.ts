@@ -1,4 +1,5 @@
 import { flatAt } from './landlord';
+import { curfew } from './war';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
@@ -351,8 +352,8 @@ export class Sim {
   isClosed(b: Biz) { return this.offline(b) || this.afterHours(b); }
   /** Out of action whatever the time, so it earns nothing and holds no corner. */
   offline(b: Biz) { return b.closedUntil > this.now() || dark(this, b.lot); }
-  /** Outside opening hours, see burglary.ts. Your own places open when you like. The bank's cash machine still works. */
-  afterHours(b: Biz) { return b.faction !== 0 && !openAt(this.kind(b), this.state.hour); }
+  /** Outside opening hours, see burglary.ts, or shut early for a war, see war.ts. Your own places open when you like. The bank's cash machine still works. */
+  afterHours(b: Biz) { return b.faction !== 0 && (!openAt(this.kind(b), this.state.hour) || curfew(this)); }
   /** The trust somebody wants before they agree to this. */
   trustFor(ask: Ask, p: Person) { return { deal: TRUST_TO_DEAL, front: TRUST_TO_FRONT, sellup: TRUST_TO_SELL_UP, hire: TRUST_TO_HIRE, protect: -5 }[ask] + wants(this, ask, p); }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }

@@ -51,6 +51,11 @@ export function evidence(sim: Sim, what: Proof, text: string, times = 1) {
   const f = sim.state.x.feds; f.last = sim.now(); f.known = true; add(sim, FEDS[what] * times);
   if (f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
 }
+/** Puts the file at least this high, whatever is in it, with a line saying why. For things no lawyer could miss. */
+export function pressFile(sim: Sim, to: number, text?: string) {
+  const f = sim.state.x.feds; f.known = true; f.last = sim.now(); if (to > f.file) add(sim, to - f.file);
+  if (text && f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
+}
 /** Goods that agents chase harder than the rest. Call this for every sale, whoever makes it. Returns whether they took an interest. */
 export function dealt(sim: Sim, item: Item, n: number) {
   if (n > 0) sim.bump(`sold:${item}`, n);

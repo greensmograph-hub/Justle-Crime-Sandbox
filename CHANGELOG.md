@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The war for the city. A crew you raised into a strong small gang can take on every other gang. Start it yourself from Rivals (Tab), or advise them to start it. The game asks you to confirm, because there is no calling it off.
+- Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
+- It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. A new scenario, The war for the city, starts just before it.
 - Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
 - It draws trouble too, and how much depends on where you are. Downtown takes a lot of showing off; the projects take very little. Muggers and carjackers go by it, and police may stop you and go through your pockets.
 - Dress down and change back with one button, lock your jewelry away, or look at one of your guards and press X to have them walk with you. A better guard puts robbers off more.

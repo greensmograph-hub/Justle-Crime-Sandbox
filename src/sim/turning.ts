@@ -33,7 +33,7 @@ export const TURNING = {
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), days = (sim: Sim, n: number) => sim.state.day - n;
 // Best first, so the ones sent are the best there are.
-const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0).sort((a, b) => sim.bend('fight', b) - sim.bend('fight', a));
+export const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0).sort((a, b) => sim.bend('fight', b) - sim.bend('fight', a));
 /** What the two who would go are worth: a new, unarmed guard counts one, a seasoned or armed one more. */
 export const backing = (sim: Sim) => guardsFree(sim).slice(0, 2).reduce((n, p) => n + sim.bend('fight', p), 0);
 

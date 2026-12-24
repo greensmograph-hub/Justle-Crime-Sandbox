@@ -65,7 +65,7 @@ export interface Rise {
   /** How far gone they are: 1 pays late, 2 stops answering, 3 is seen with another gang. And the day it got there. */ sign: 0 | 1 | 2 | 3; signed: number; /** The gang they spend time with or joined, and the one that is after them. */ gang: Gang | 0; foe: Gang | 0;
   /** Why they are unhappy, and the day it last happened. */ grudges: Partial<Record<Cause, number>>; offer: { gang: Gang; until: number } | null; trouble: { gang: Gang; until: number } | null;
   /** Promises made at a table, and until when. */ vows: { help?: number; cut?: number; supply?: number };
-  deal: Deal | null; lent: WeaponId[]; plan: { is: Plan; until: number } | null; /** Days of the last tip, advice and goods by hand. */ tipped: number; advised: number; handed: number;
+  /** They are fighting the war for the city, see war.ts, and do not grow until it is over. */ war?: boolean; deal: Deal | null; lent: WeaponId[]; plan: { is: Plan; until: number } | null; /** Days of the last tip, advice and goods by hand. */ tipped: number; advised: number; handed: number;
   /** Paid this morning, held back for now, and paid in all. */ paid: number; owed: number; total: number; /** The days they last did something to the player, and the player's guards went after them. */ struck: number; went: number;
 }
 export interface Table extends Meet { corner: number; at: number; until: number; told: boolean; met: boolean; patience: number }
@@ -211,7 +211,7 @@ export function stageUp(sim: Sim, c: CornerCrew, r: Rise) {
   sim.say(text, 'good'); sim.report(text);
 }
 function grow(sim: Sim, c: CornerCrew, r: Rise) {
-  const age = sim.state.day - r.up, push = r.plan?.is === 'push'; if (laidUp(sim, c) || r.trouble || r.care < 0.5 || r.loyalty < RISE.sulk) return;
+  const age = sim.state.day - r.up, push = r.plan?.is === 'push'; if (r.war || laidUp(sim, c) || r.trouble || r.care < 0.5 || r.loyalty < RISE.sulk) return;
   if (r.stage < 2) r.grown = clamp(r.grown + growthOf(sim, c, r).rate, 0, 100);
   if (r.stage < 2 && r.grown >= 100 && age >= RISE.least[r.stage as 0 | 1] && (c.hustle || r.stage === 0 || turfOf(sim, c).length >= RISE.corners[2])) { stageUp(sim, c, r); return; }
   if (c.hustle) { if (r.clients < RISE.clients[r.stage] && sim.rng.chance(push ? 0.9 : 0.6)) r.clients += r.stage + 1; return; }

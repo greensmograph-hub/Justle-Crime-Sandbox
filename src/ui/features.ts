@@ -47,6 +47,7 @@ import { hotcarScreen } from './hotcar';
 import { exporterScreen } from './exporter';
 import { carworkScreen } from './carwork';
 import { taxiScreen } from './taxi';
+import { warScreen } from './war';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
@@ -75,7 +76,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
-  riseScreen,
+  riseScreen, warScreen,
   clubsScreen,
   cornersScreen, racesScreen,
   routesScreen,

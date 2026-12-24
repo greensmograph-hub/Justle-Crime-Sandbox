@@ -702,6 +702,18 @@ Corners bunched in one district earn little or lose money, chips worst: police h
 - **Feel:** `quickHand` in `src/game/juice.ts` is a deal between two other people, seen up close. The `whistle` sound comes from the lookout.
 - `standsOf` finds clear bits of pavement for the seller, a lookout and a rival; `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
 
+## The war for the city
+
+The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `src/game/war.ts` the day's flashpoint, `src/ui/war.ts` the rows at the top of the Rivals page. `test/war.test.ts` checks them.
+
+- **Who can start it.** A street crew the player raised to a small gang, with three corners, muscle of 30 and loyalty of 60 (`barred`). The player starts it, or advises them to (loyalty 65). The phone asks to confirm. One war per game.
+- **Sides.** A gang with a pact is with the player, one with another deal stays out, and at least one of the rest is against.
+- **Each morning** there is one fight (`odds`): a win wrecks one of their shops and the crew may take its corner, a loss costs the crew a corner. Guns, guards, allies and the crew's muscle move the odds. Shops shut from 7 PM, three more officers are about and heat rises.
+- **What the player does.** Clears the day's flashpoint, puts their people down, takes shops, empties safehouses, buys guns, sends guards, buys a gang off, or agrees a peace at the ordinary sit-down table.
+- **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
+- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to the top, and after 4 days there is a warrant (`aftermath`, `windowOpen`).
+- **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
