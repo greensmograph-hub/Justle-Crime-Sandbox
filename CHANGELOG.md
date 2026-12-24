@@ -9,7 +9,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - An arrest leaves you at the front desk, facing the door.
 - Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
 - Test tour: "The police station house".
-- The title screen's logo now matches the mockup: tilted, with deep block sides, brick and graffiti, banded gold and a braided chain. It hops and swells on the beat.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
 - A place with its power cut, or one you are locked out of, is dark inside.
