@@ -10,6 +10,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip' | 'chew'
   /** A computer: its mouse, starting up, a warning and new mail. */
   | 'click' | 'boot' | 'alert' | 'mail'
+  /** Somebody's fingers in their mouth: trouble is coming. */
+  | 'whistle'
   /** What lives in the city besides people, and a ball on asphalt. */
   | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
@@ -178,6 +180,14 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
       let flick = 0;
       for (let k = 0; k < 4; k++) flick += decay(t - k * 0.035, 0.008);
       return f(rnd()) * flick * 2 + 0.7 * bell(t - 0.15, 1870, 0.1) + bell(t - 0.23, 2490, 0.2);
+    })));
+  } },
+  // Two notes with breath in them, the second sliding up and off.
+  whistle: { level: 0.26, variants: 2, bend: 0.03, gap: 1, wave: () => {
+    const f = band(2600, 3); let p = 0;
+    return close(normal(make(0.75, t => {
+      const two = t - 0.32, hz = two < 0 ? 1850 + 700 * Math.min(1, t / 0.12) : 2100 + 1300 * Math.min(1, two / 0.16), env = two < 0 ? Math.min(1, t * 50) * Math.min(1, Math.max(0, (0.26 - t) * 25)) : Math.min(1, two * 50) * decay(Math.max(0, two - 0.18), 0.05);
+      p += (hz * (1 + 0.012 * Math.sin(TAU * 26 * t))) / SR; return env * (Math.sin(TAU * p) + 0.12 * Math.sin(TAU * 2 * p) + 0.35 * f(rnd()));
     })));
   } },
   pickup: { level: 0.14, variants: 2, bend: 0.06, wave: () => {
@@ -700,7 +710,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);
