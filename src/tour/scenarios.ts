@@ -7,6 +7,7 @@ import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
+import { EXPORT, introduce, keeper, yardOf } from '../sim/exporter';
 import { lotPoint, outwardYaw } from '../world/city';
 import { add } from '../sim/bicycles';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
@@ -17,7 +18,7 @@ import { giveWeapon } from '../sim/arms';
 import { GANGS } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
 import { atHome, byCorner, byCrew, type Check, type Jump } from './checks';
-import { face, front, furnish, home, own, owner, shop, shops } from './stage';
+import { face, front, furnish, home, own, owner, shop, shops, stand } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -38,6 +39,7 @@ const reno = (id: string, title: string, todo: string, expect: string, done: Tas
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
+const order = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('order', id, title, todo, expect, done);
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
 export const SCENARIOS: Scenario[] = [
@@ -179,6 +181,27 @@ export const SCENARIOS: Scenario[] = [
       ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
     ]; },
+  },
+  {
+    id: 'order', title: 'Made to order',
+    brief: 'The Exporter has a list and you have a name to make. Find one car on it, take it without anybody noticing, and bring it to the quay without a scratch.',
+    kit: '$300 in your pocket, a fob scanner, and an introduction to the Exporter. Gangs are calm. Police, trackers and owners behave as usual.',
+    goal: { text: 'Deliver one listed car clean', want: 1, have: s => stat(s, 'exportClean'), show: n => `${n} car${n === 1 ? '' : 's'}`, par: 2 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 300 },
+      sim: s => { s.state.stats.cars = EXPORT.proof; s.state.x.fobs.scanner = true; s.state.hour = 9; introduce(s, s.state.people[0], true); s.state.x.unlocks.all = true; },
+      place: g => { const l = home(g.sim), y = yardOf(g.city); stand(g, front(l, 1.6)); face(g, front(l, 1.6, 12)); g.waypoint = { x: y.x, z: y.z, label: 'The Exporter' }; },
+    },
+    tasks: [
+      order('meet', 'Meet the Exporter', 'Go to the lot on the quay, marked on your map, and talk to them. The list is on your phone too (Tab, Empire).', 'They tell you how it works, and the list shows what each car is, where it might be and what it pays.', s => !!keeper(s)?.met),
+      order('find', 'Find a car on the list', 'Put one on your map and go there. Stand in front of the car and look it over.', 'It is where the list says, in that color. The look tells you it is the one.', s => stat(s, 'wantSeen') > 0 || stat(s, 'wantTaken') > 0),
+      order('take', 'Take it', 'Wait until nobody is looking, then break in.', 'A message says it is the one on the list.', s => stat(s, 'wantTaken') > 0),
+      order('sweep', 'Look for a tracker', 'Park somewhere quiet, stand in front of the car and look for a tracker.', 'The scanner says it is clean, or you have a few seconds to find what is calling home.', s => stat(s, 'swept') > 0),
+      order('goal', 'Deliver one listed car clean', 'Drive it to the lot without a chase or a scratch, within about 8 hours of taking it. Step out and talk to the Exporter.', 'They pay the full price, $1,500 or more, and stamp the list.', s => stat(s, 'exportClean') > 0),
+    ],
+    numbers: s => [
+      ['Paid by the Exporter', `${money(stat(s, 'exportPay'))} for ${stat(s, 'exported')}`], ['Clean deliveries', `${stat(s, 'exportClean')}`], ['Listed cars taken', `${stat(s, 'wantTaken')}`], ['Trackers found', `${stat(s, 'trackers')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+    ],
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);

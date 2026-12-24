@@ -522,3 +522,17 @@ span.chips { margin: 4px 0 0; }
 #panel .swatches button:hover { border-color: var(--ink); }
 #panel .swatches button[aria-pressed=true] { outline: 3px solid var(--goal); outline-offset: 1px; }
 #panel .swatches .none { background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%), var(--fill); }
+
+/* The Exporter's list: one typed sheet, stamped as the cars come in */
+#panel .wantlist { margin: 2px 0 9px; padding: 10px 14px 8px; background: #ece7d8; color: #1b1a17; box-shadow: 0 3px 0 #b9b29c; }
+#panel .wantlist > b { display: block; padding-bottom: 5px; border-bottom: 2px solid #1b1a17; font-size: 24px; line-height: 1; color: inherit; }
+.want { position: relative; display: grid; grid-template-columns: 34px 1fr auto; gap: 11px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #a59d86; }
+.want:last-child { border-bottom: 0; }
+.want i { height: 24px; border: 2px solid #1b1a17; }
+.want strong, .want span { display: block; line-height: 1.1; }
+.want strong { font-weight: 400; font-size: 21px; }
+.want span { color: #57523f; }
+.want em { font-style: normal; font-size: 23px; font-variant-numeric: tabular-nums; }
+.want u { position: absolute; right: 84px; top: 50%; padding: 1px 9px 2px; border: 3px solid #b3261e; color: #b3261e; font-size: 21px; line-height: 1.1; text-decoration: none; text-transform: uppercase; transform: translateY(-50%) rotate(-7deg); }
+.want.done u { border-color: #1f6b3a; color: #1f6b3a; }
+.want.gone { opacity: .55; }

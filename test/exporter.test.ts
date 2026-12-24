@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { EXPORT, MODELS, introduce, inYard, keeper, newList, of, offerFor, handOver, out, spotsFor, turnedAway, yardOf, type Mark } from '../src/sim/exporter';
+import { CARWORK, addOrder, deliverOrder, fitSalvage, finishRework, setStripping, startRework, stripped, of as workOf, yieldOf } from '../src/sim/carwork';
+import { TROUBLE, bossRepaid, bossRobbed, jackOdds, of as troubleOf } from '../src/sim/cartrouble';
+import { ITEMS } from '../src/sim/data';
+import { Sim, type Biz } from '../src/sim/sim';
+import { me } from '../src/sim/needs';
+import { Rng } from '../src/core/rng';
+import { CHECKS } from '../src/tour/checks';
+import { SCENARIOS, advanceRun, beginRun } from '../src/tour/scenarios';
+import { setScene, tourSim } from '../src/tour/run';
+import { brought, garages, nameOf, onLot } from '../src/game/exporter';
+import { signs } from '../src/game/cartrouble';
+import { Strip } from '../src/game/strip';
+import { Sweep } from '../src/game/theft';
+import { enterCar, leaveCar } from '../src/game/drive';
+import type { Game, Input } from '../src/game/game';
+import { hotStage } from '../src/sim/hotcar';
+import { fetch } from '../src/game/carwork';
+import { street } from './street';
+
+const still: Input = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
+const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) g.update(1 / 30, still); };
+const scene = (id: string) => { const go = CHECKS.find(c => c.id === id)!.go!, g = street(0, tourSim(go)); setScene(g, go); return g; };
+const met = (seed = 1) => { const s = new Sim(seed); s.state.stats.cars = 9; introduce(s, s.state.people[0], true); return s; };
+const chop = (s: Sim) => { const b = s.state.biz.find(q => s.kind(q) === 'chop')!; s.signOver(b, 'owned'); return b as Biz; };
+
+describe('the Exporter', () => {
+  it('has a lot on the quay in every city, with nothing stacked on it', () => {
+    for (let i = 0; i < 14; i++) { const { city } = new Sim(i * 77 + 3), y = yardOf(city); expect(city.blocks[y.block].kind).toBe('dock'); expect(city.props.filter(p => p.kind !== 'bollard' && inYard(y, p.x, p.z)).length).toBe(0); }
+  });
+  it('is only met through somebody who vouches, after proof', () => {
+    const s = new Sim(1), p = s.state.people.find(q => q.job === 'owner')!; p.rel = 90; expect(introduce(s, p).ok).toBe(false); s.state.stats.cars = EXPORT.proof; p.rel = 0; expect(introduce(s, p).ok).toBe(false); p.rel = EXPORT.trust; expect(introduce(s, p).ok).toBe(true); expect(keeper(s)).toBeTruthy(); expect(of(s).list.length).toBe(EXPORT.few);
+  });
+  it('writes lists of two or three cars that are somewhere, pay enough and can be reached', () => {
+    for (let i = 0; i < 10; i++) {
+      const s = met(i * 31 + 5), x = of(s); s.state.people[x.who].rel = 50; s.state.x.fobs.scanner = true; for (let k = 0; k < 6; k++) { newList(s); expect(x.list.length).toBeGreaterThanOrEqual(2); expect(x.list.length).toBeLessThanOrEqual(3); for (const w of x.list) { expect(w.pay).toBeGreaterThanOrEqual(EXPORT.least); expect(w.due).toBeGreaterThan(s.now() + 48); expect(MODELS.some(m => m[0] === w.kind)).toBe(true); expect([w.x, w.z, w.yaw].every(Number.isFinite)).toBe(true); if (w.where === 'road') expect(w.beat).toHaveLength(4); } }
+      for (const w of ['kerb', 'tower', 'road'] as const) expect(spotsFor(s, w).length, `${w} ${i}`).toBeGreaterThan(3);
+    }
+  });
+  it('starts with a car that needs no scanner when the player has none', () => { for (let i = 0; i < 12; i++) expect(['steambike', 'vintage']).toContain(of(met(i * 13 + 1)).list[0].kind); });
+  it('pays in full only for a clean car', () => {
+    const w = { pay: 2000, wear: 0 }, at = (damage: number, heat: 0 | 1 | 2 | 3, mark: Mark = {}) => offerFor(w, { damage, heat, mark }).pay;
+    expect(at(0, 0)).toBe(2000); expect(at(0, 1)).toBe(2000); expect(at(0.02, 0)).toBeLessThan(1850); expect(at(0.2, 0)).toBeLessThan(at(0.1, 0)); expect(at(0, 0, { chased: true })).toBeLessThan(1500); expect(at(0, 3)).toBeLessThan(1000); expect(at(0, 3, { papers: true, chased: true })).toBe(2000); expect(at(0.15, 2, { chased: true })).toBeLessThan(600);
+  });
+  it('sends back trackers, a boss\'s car and anything not asked for', () => {
+    const s = met(), w = of(s).list[0], car = (mark: Mark, kind = w.kind) => turnedAway(s, { kind, damage: 0, heat: 0, mark });
+    expect(car({ paint: w.paint })).toBe(''); expect(car({ paint: w.paint, tracker: 'live' })).toContain('tracker'); expect(car({ gang: 1, papers: true })).toContain('whose'); expect(car({ paint: (w.paint + 1) % 16 })).toContain('list'); expect(car({ papers: true }, 'sedan')).toBe('');
+    const had = s.state.dirty, r = handOver(s, { kind: w.kind, damage: 0, heat: 0, mark: { paint: w.paint } }, 5); expect(r.clean).toBe(true); expect(s.state.dirty - had).toBe(w.pay); expect(w.state).toBe('done');
+  });
+  it('is out at the hours the list says', () => { const w = { ...of(met()).list[0], where: 'road' as const, from: 22 }; expect([21, 22, 0.5, 1, 1.9, 2].map(h => out(w, h))).toEqual([null, 'road', 'road', 'stop', 'stop', null]); });
+  it('keeps everything over a save, and an older save loads', () => {
+    const s = met(), saved = JSON.parse(JSON.stringify(s.snapshot())); expect(of(new Sim(saved)).list).toEqual(of(s).list); for (const k of ['exporter', 'carwork', 'cartrouble']) delete saved.x[k]; const old = new Sim(saved); expect(of(old).vouched).toBe(false); old.advance(80);
+  });
+});
+
+describe('wanted cars in the street', () => {
+  it('stand where the list says, in their color', () => {
+    const g = scene('exporter'); run(g, 1);
+    for (const w of of(g.sim).list.slice(1)) { if (w.where === 'tower') { expect(garages(g)).toContain(w); continue; } if (!out(w, g.sim.state.hour)) continue; const c = g.traffic.cars.find(q => q.mark?.want === w.id)!; expect(c, w.where).toBeTruthy(); expect(c.kind).toBe(w.kind); expect(c.tune?.paint).toBe(w.paint); }
+  });
+  it('are taken, marked by a chase, and sold on the lot', () => {
+    const g = scene('exporter'), c = onLot(g)!; expect(c).toBeTruthy(); expect(turnedAway(g.sim, brought(g, c))).toBe(''); expect(g.target?.label).toMatch(/^Talk to/);
+    enterCar(g, c); g.wanted = 1; run(g, 0.2); expect(c.mark!.chased).toBe(true); g.wanted = 0; leaveCar(g); expect(offerFor(of(g.sim).list[0], brought(g, c)).clean).toBe(false); expect(nameOf(c)).toMatch(/ /);
+  });
+  it('are remembered with the car the player left', () => { const g = scene('exporter'), saved = new Sim(JSON.parse(JSON.stringify(g.snapshot()))), h = street(0, saved); expect(h.lastCar!.mark).toEqual(g.lastCar!.mark); expect(h.lastCar!.tune?.paint).toBe(g.lastCar!.mark!.paint); });
+  it('drive round their corners and stop when the owner does', () => {
+    const go = CHECKS.find(c => c.id === 'exporter')!.go!, s = tourSim(go), w = of(s).list[1], q = spotsFor(s, 'road')[0]; Object.assign(w, { ...q, where: 'road', from: 12, kind: 'vintage' }); s.state.hour = 12.5; const g = street(0, s); setScene(g, go); run(g, 1);
+    const find = () => g.traffic.cars.find(c => c.mark?.want === w.id)!; expect(find().mode).toBe('traffic'); run(g, 25); expect(w.beat).toContain(find().to);
+    g.sim.state.hour = 15.2; run(g, 1); expect(find().mode).not.toBe('traffic'); expect(Math.hypot(find().x - w.x, find().z - w.z)).toBeLessThan(25);
+  });
+  it('wait behind a garage door in a tower', () => { const g = scene('exporter-tower'); expect(g.target?.label).toContain('garage'); });
+});
+
+describe('taking a car apart', () => {
+  const work = (j: Strip, order: string[], at = 0.74) => { for (const n of order) { const p = j.pieces.find(q => q.name === n)!; j.x = p.x; j.y = p.y; j.press(true); for (let t = 0; t < 200 && j.on && j.turn < at; t++) j.step(1 / 120); j.press(false); } };
+  it('rewards the right order and a light hand', () => {
+    const good = new Strip(false); work(good, ['Hood', 'Battery', 'Exhaust', 'Engine', 'Doors', 'Seats', 'Stereo', 'Wheels']); expect(good.done).toBe(true); expect(good.score).toBeGreaterThan(0.95);
+    const rough = new Strip(false); work(rough, ['Engine', 'Seats', 'Hood', 'Battery', 'Exhaust', 'Engine', 'Doors', 'Seats', 'Stereo', 'Wheels'], 0.99); expect(rough.wrong).toBe(2); expect(rough.score).toBeLessThan(0.3);
+    const bike = new Strip(true); work(bike, ['Seat', 'Battery', 'Tank', 'Exhaust', 'Engine', 'Wheels']); expect(bike.done).toBe(true);
+  });
+  it('makes about $400 from two ordinary cars a day', () => { const two = 2 * yieldOf('sedan', 0, 0.9).n * ITEMS.carparts.price; expect(two).toBeGreaterThan(330); expect(two).toBeLessThan(460); });
+  it('stops at two a day, and saves a good part that fits the player\'s car', () => {
+    const s = new Sim(2), b = chop(s); me(s).ride = { kind: 'coupe', color: 0, damage: 0, x: 0, z: 0, yaw: 0 }; expect(stripped(s, b, { kind: 'coupe', damage: 0 }, 0.9).good).toBeTruthy(); stripped(s, b, { kind: 'sedan', damage: 0 }, 0.9); expect(workOf(s).hand.n).toBe(CARWORK.aDay);
+    expect(fitSalvage(s, b, false, 0).ok).toBe(true); expect(me(s).ride!.tune!.parts!.engine).toBe(2); expect(workOf(s).shelf).toHaveLength(0);
+  });
+  it('can be left to a skilled operator', () => {
+    const s = new Sim(2), b = chop(s), p = s.state.people.find(q => q.job === 'street')!; expect(setStripping(s, b, { kind: 'sedan', damage: 0 }).ok).toBe(false); p.crew = 'operator'; p.post = b.lot; s.state.x.crew.members[p.id] = { ...s.state.x.crew.members[p.id], level: 3, health: 100 } as never; s.state.hour = 12;
+    const r = setStripping(s, b, { kind: 'sedan', damage: 0 }); expect(r.ok, r.text).toBe(true); s.advance(CARWORK.crewHours + 1); expect(b.store.carparts).toBeGreaterThan(3);
+  });
+});
+
+describe('a new identity', () => {
+  it('takes two days, hides the car from police for a while, and works once', () => {
+    const g = scene('new-identity'), { sim } = g, b = sim.bizAt(workOf(sim).rework[0].lot)!; expect(fetch(g, b).ok).toBe(true); const c = g.lastCar!; expect(c.mark!.papers).toBe(true); expect(hotStage(sim, c.hot!)).toBe(0); expect(hotStage(sim, { since: c.hot!.since - 30 })).toBe(3);
+    const car = { kind: 'coupe', color: 0, damage: 0, mark: {} as Mark }; expect(startRework(sim, b, { ...car, mark: { papers: true } }).ok).toBe(false); expect(startRework(sim, b, { ...car, mark: { tracker: 'live' } }).ok).toBe(false); expect(startRework(sim, b, car).ok).toBe(true); expect(finishRework(sim, b.lot)).toBeNull(); sim.advance(CARWORK.identity); expect(finishRework(sim, b.lot)?.mark.papers).toBe(true);
+  });
+});
+
+describe('trackers', () => {
+  it('bring police to a car left standing', () => { const g = scene('car-tracker'); run(g, 0.5); expect(g.wanted).toBe(0); expect(g.target?.label).toBe('Look for a tracker'); run(g, 45); expect(g.lastCar?.mark?.chased || !g.lastCar).toBeTruthy(); });
+  it('are found against a clock', () => {
+    const j = new Sweep(0.5, () => 0.4); for (let t = 0; t < Sweep.TIME + 1 && !j.done; t += 1 / 60) j.step(1 / 60); expect(j.done).toBe('lost');
+    const k = new Sweep(0.5, () => 0.4); for (let t = 0; t < Sweep.TIME && !k.done; t += 1 / 60) { k.dial = k.at; k.press(true); k.step(1 / 60); } expect(k.done).toBe('won');
+  });
+});
+
+describe('trouble', () => {
+  it('a bait car gives itself away, and dies under whoever takes it', () => {
+    const g = scene('bait-car'), c = g.traffic.cars.find(q => q.mark?.bait)!; expect(c).toBeTruthy(); expect(signs(g, c).text).toContain('Too good'); expect(g.traffic.cars.some(q => q.mark?.watch)).toBe(true);
+    c.stolen = false; enterCar(g, Object.assign(c, { mode: 'traffic' })); g.wanted = 0; run(g, 5); expect(g.wanted).toBe(2); expect(c.stolen).toBe(false); expect(g.sim.state.stats.baited).toBe(1);
+  });
+  it('a boss\'s car can be put back', () => {
+    const g = scene('boss-car'), b = troubleOf(g.sim).boss!, h = g.sim.state.hostility[b.gang]; expect(b.taken).toBeGreaterThan(0); Object.assign(g.player, { x: b.x + 15, z: b.z + 15 }); run(g, 1.5); expect(troubleOf(g.sim).boss).toBeNull(); expect(g.sim.state.hostility[b.gang]).toBeLessThan(h); expect(g.lastCar).toBeNull();
+    const s = new Sim(1); expect(bossRepaid(s, 0)).toBe(false); bossRobbed(s);
+  });
+  it('carjackers can be left standing, and never keep the car', () => {
+    const g = scene('carjack'), c = g.driving!; expect(c.bought).toBe(true); run(g, 12); expect(g.driving).toBeNull(); run(g, 10); expect(g.traffic.bought()).toBe(c); expect(c.mode).toBe('parked'); expect(Math.hypot(c.x - g.player.x, c.z - g.player.z)).toBeGreaterThan(60); expect(g.waypoint?.label).toBe('Your car');
+    const h = scene('carjack'); for (let t = 0; t < 8; t += 1 / 30) h.update(1 / 30, { ...still, z: -1 }); expect(h.driving).toBeTruthy();
+  });
+  it('is rare, and only for a showy car', () => { const s = new Sim(1), c = s.city.corners.findIndex((_, i) => s.control(i) !== 0); s.state.hour = 23; expect(jackOdds(s, TROUBLE.show - 1, c)).toBe(0); expect(jackOdds(s, 30, c)).toBeGreaterThan(0); expect(jackOdds(s, 40, c)).toBeLessThan(0.08); troubleOf(s).jumped = s.now(); expect(jackOdds(s, 40, c)).toBe(0); });
+});
+
+describe('customers', () => {
+  it('pay into the bank for good work and not for bad', () => {
+    const s = new Sim(3), b = chop(s), rng = new Rng(1), had = s.state.bank; expect(deliverOrder(s, addOrder(s, b, rng, 'paint'), 0.95).ok).toBe(true); expect(s.state.bank - had).toBeGreaterThan(130); expect(s.state.bank - had).toBeLessThan(260); const now = s.state.bank; expect(deliverOrder(s, addOrder(s, b, rng, 'tune'), 0.1).ok).toBe(false); expect(s.state.bank).toBe(now);
+  });
+  it('leave their cars outside', () => { const g = scene('custom-work'); run(g, 1.5); expect(g.traffic.cars.filter(c => c.mark?.order !== undefined).length).toBeGreaterThan(0); });
+});
+
+describe('Made to order', () => {
+  it('starts with a list and is won by one clean car', () => {
+    const it = SCENARIOS.find(s => s.id === 'order')!, sim = tourSim(it.start); beginRun(sim, it); const g = street(0, sim); setScene(g, it.start); run(g, 0.6); expect(advanceRun(sim)).toEqual([]); expect(of(sim).list.length).toBeGreaterThan(1);
+    const w = of(sim).list[0]; expect(handOver(sim, { kind: w.kind, damage: 0, heat: 0, mark: { paint: w.paint } }, 5).clean).toBe(true); expect(advanceRun(sim).map(t => t.id)).toContain('order.goal');
+  });
+});

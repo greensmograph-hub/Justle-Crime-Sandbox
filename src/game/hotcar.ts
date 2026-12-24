@@ -8,13 +8,14 @@ import { lotOf, lotPoint } from '../world/city';
 import { SPECS } from './carPhysics';
 import type { Play } from './features';
 import type { Game } from './game';
+import { taken } from './exporter';
 import type { Car } from './traffic';
 
 /** How near a shop or one of the player's places a car has to stand to count as theirs, how far an officer reads a plate, and how near the player counts as with the car. */
 const NEAR = 20, SIGHT = 30, WITH = 25;
 
 /** The player has just got a car going that isn't theirs. */
-export function took(g: Game, c: Car) { if (c.bought || c.crew !== undefined || c.hot) return; c.hot = { since: g.sim.now() }; noteTheft(g.sim, g.corner().district); }
+export function took(g: Game, c: Car) { if (c.bought || c.crew !== undefined || c.hot) return; c.hot = { since: g.sim.now() }; noteTheft(g.sim, g.corner().district); taken(g, c); }
 
 /** The record to judge this car by. A stolen crew van has one only while the player is at its wheel. */
 export function recordOf(g: Game, c: Car): HotCar | undefined {
@@ -45,7 +46,7 @@ export function impound(g: Game): string {
   remove(g, c); return `The stolen ${SPECS[c.kind].name} stays with them.`;
 }
 /** A tow truck comes for it. Outside one of the player's places it shows the police which door is theirs. */
-function tow(g: Game, c: Car) {
+export function tow(g: Game, c: Car) {
   const b = atHome(g, c), name = SPECS[c.kind].name, mine = c === g.lastCar, load = mine && g.sim.state.trunk.length ? ' and what was in the trunk' : '';
   remove(g, c);
   if (b) g.sim.crime(g.sim.district(b.lot), HOTCAR.door);

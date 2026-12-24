@@ -1,3 +1,4 @@
+import { introRows } from './exporter';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang, type Item } from '../sim/data';
@@ -102,6 +103,7 @@ function tableView(g: Game, o: Outfit): View {
     ...(why ? [{ p: why }] : w.wasted > 0 ? [{ p: 'They want more than cash. Only half of it can be paid that way.' }] : []),
     { label: 'Put it to them', main: true, note: why ? 'Not like this' : ready ? 'They will take it' : `They will say no. ${t.patience} ${t.patience === 1 ? 'chance' : 'chances'} left before they walk out`, off: !!why, run: () => { const a = propose(sim, G); if (a.ok) g.sfx('cash'); return a; } },
     { label: 'What would you want for that?', note: 'They fill in your side', run: () => askDemand(sim, G) }, { label: 'Clear the table', run: () => { t.offer = blank(); } },
+    ...introRows(g, p, true),
     { tip: `${T.label}: ${T.note[0].toLowerCase()}${T.note.slice(1)}. Your word is ${wordName(r.word)}, ${Math.round(r.word)} of 100. ${more > 2 ? `As things stand they want ${more}% more than their things are worth.` : more < -2 ? `They think well enough of you to let things go for ${-more}% less.` : 'They want an even trade.'} Offer more than that and they will be less angry. Breaking a deal costs ${RIVALS.broke} of your word.` },
     { h: 'You want', tone: 'you' }, ...all.filter(q => !q.against).map(deal), ...all.filter(q => q.against && knownGang(sim, q.against)).map(deal),
     ...crates(sim, G).map(c => goods(take, c.item, c.n, `Collect it behind ${sim.lotName(handover(sim, G))} · worth ${money(c.n * ITEMS[c.item].price * BARTER.theirs)}`)),

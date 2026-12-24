@@ -8,6 +8,7 @@ import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
 import { leaveCar } from './drive';
 import type { HotCar } from '../sim/hotcar';
+import type { Mark as CarMark } from '../sim/exporter';
 import type { Game } from './game';
 import { fling } from './thrown';
 import { bump, cycleSpec, ridersOut, type Cycle } from './bicycles';
@@ -16,7 +17,7 @@ import { TUNE, grade, type Tune } from '../sim/tune';
 
 export interface Car extends Motion { harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
-  /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** How long it has been stolen. Only on a car the player took. */ hot?: HotCar; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
+  /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** How long it has been stolen. Only on a car the player took. */ hot?: HotCar; /** What sets this one apart: on a list, watched, tracked. */ mark?: CarMark; /** Corners its driver keeps going round, instead of wandering. */ beat?: number[]; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
   /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune; /** The station its speakers play while nobody drives it, counted from 1. */ loud?: number; /** What a bicycle is and looks like. */ bicycle?: Cycle;
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
@@ -53,7 +54,7 @@ export class Traffic {
     for (let i = this.drivers(); i > 0; i--) this.join(i);
     for (let i = ridersOut(g); i > 0; i--) this.join(i, 0, PEDALED[i % 2]);
     const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
-    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined }); this.cars.push(c); this.look(c, s.harm); }
+    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
   }
   /** How many are out driving: 22 in a city of 7 by 7 blocks, the same crowding at other sizes, and fewer by night. */
   private drivers() { const { roadX, roadZ } = this.g.city; return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
@@ -71,7 +72,7 @@ export class Traffic {
     this.flowOf(false, this.drivers()); this.flowOf(true, ridersOut(this.g));
   }
   private flowOf(pedal: boolean, want: number) {
-    const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked && SPECS[c.kind].pedal === pedal), n = Math.floor(Math.random() * 1000);
+    const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked && !c.mark && SPECS[c.kind].pedal === pedal), n = Math.floor(Math.random() * 1000);
     if (out.length < want) this.join(n, FAR, pedal ? PEDALED[n % 2] : undefined); else if (out.length > want) { const c = out.find(q => dist2(q.x, q.z, p.x, p.z) > FAR * FAR); if (c) this.cars = this.cars.filter(q => q !== c); }
   }
   /** Gives a car the damage it was saved with, or a likely look for its number, and sets it down on the wheels it has. */
@@ -111,7 +112,11 @@ export class Traffic {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];
   }
-  private choose(c: Car) { const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
+  /** Sets somebody driving round and round these corners. */
+  circle(c: Car, beat: number[]) {
+    const [a, b] = beat, A = this.g.city.corners[a], B = this.g.city.corners[b], [ox, oz] = this.lane(a, b, c); Object.assign(c, { mode: 'traffic', beat, from: a, to: b, leg: 1, speed: 6, y: 0, x: A.x + (B.x - A.x) * 0.3 + ox, z: A.z + (B.z - A.z) * 0.3 + oz, yaw: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }); this.choose(c);
+  }
+  private choose(c: Car) { if (c.beat) { c.next = c.beat[(c.beat.indexOf(c.to) + 1) % c.beat.length]; return; } const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
 
   update(dt: number) {
     const { city, player: p } = this.g; if (Math.floor(this.clock) !== Math.floor(this.clock + dt)) this.flow(); this.clock += dt;

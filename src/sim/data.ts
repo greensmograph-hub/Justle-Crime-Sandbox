@@ -383,7 +383,7 @@ export const CHOP_PAY: [number, number] = [230, 390];
 export const CAR_TRUST = 22;
 /** How much of the price a totaled car loses, and what is left of it when people saw it being taken. */
 export const CAR_DAMAGE_CUT = 0.7, SEEN_CUT = 0.6;
-export interface CarSale { damage?: number; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** How hot a stolen car is, see sim/hotcar.ts. */ heat?: number; /** Stars on the player right now. */ wanted?: number }
+export interface CarSale { damage?: number; /** What is known of a tracker in it, see sim/exporter.ts. */ tracker?: 'live' | 'dead' | 'none'; /** A motorcycle. */ bike?: boolean; /** Where the damage is, for the garage's list. */ harm?: Harm; seen?: boolean; /** How hot a stolen car is, see sim/hotcar.ts. */ heat?: number; /** Stars on the player right now. */ wanted?: number }
 export const carWorth = (car: CarSale) => (1 - CAR_DAMAGE_CUT * Math.min(1, car.damage ?? 0)) * (car.seen ? SEEN_CUT : 1) * (car.bike ? BIKE_CUT : 1) * HOT_CUT[car.heat ?? 0];
 /** What is left of the price at each stage of heat, so a stolen car is worth most straight away. */
 export const HOT_CUT = [1, 0.85, 0.6, 0.35];
