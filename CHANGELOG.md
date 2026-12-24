@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.69.1
+
+- Selling to somebody in the street no longer brings a wanted star every time. The offer shows the risk and why. Somebody watching may call the police, and you have about 20 seconds to get clear. Only an officer who sees the sale wants you at once.
+
 ## 0.69.0
 
 - The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.
