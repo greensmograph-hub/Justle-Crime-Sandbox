@@ -17,7 +17,7 @@ import type { CityMap } from './map';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Everything written over the street view: clock, money, goal, health, prompts and the small map. */
 export class Hud {
-  private slots = ''; private notes = '';
+  private slots = ''; private notes = ''; private had: number | null = null;
   constructor(private map: CityMap) {}
   private set(id: string, t: string) { const e = $(id); if (e.textContent !== t) e.textContent = t; }
   private tone(id: string, t: string) { const e = $(id); if (e.className !== t) e.className = t; }
@@ -26,7 +26,9 @@ export class Hud {
     const s = g.sim.state, c = g.corner(), f = g.sim.control(c.id), h = Math.floor(s.hour), min = Math.floor((s.hour % 1) * 6) * 10, date = new Date(Date.UTC(1999, 9, 7 + s.day));
     this.set('clock', `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, ${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`);
     const here = buildingAt(g.city, g.player.x, g.player.z); this.set('place', `${here ? addressOf(g.city, here.id).text : c.name}, ${g.city.districts[c.district].name}`); this.set('turf', f === 0 ? 'Your corner' : f < 0 ? 'Open turf' : `${g.sim.factionName(f)} turf`); this.tone('turf', sideTone(f));
-    this.set('dirty', money(s.dirty)); this.set('bank', `${money(s.bank)} in the bank`);
+    this.set('dirty', money(s.dirty));
+    if (this.had !== null && s.dirty > this.had) { const b = $('dirty'); b.classList.remove('gain'); void b.offsetWidth; b.classList.add('gain'); }
+    this.had = s.dirty; this.set('bank', `${money(s.bank)} in the bank`);
     // A test tour scenario puts its own goal where the game's usually stands.
     const run = runOf(g.sim), goal = run ? { text: run.goal.text, hint: `${run.goal.show(run.goal.have(g.sim))} so far` } : g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${g.fallen ? 0 : clamp(s.health, 0, 100)}%`; this.tone('health', s.health > 60 ? 'cash' : s.health > 30 ? 'bank' : 'bad');

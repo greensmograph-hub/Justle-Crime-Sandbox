@@ -17,7 +17,7 @@ const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [p
 export interface Doing { clip: Clip; t: number; once?: boolean }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
-  phone: number; aim: number; aimPitch: number; fist: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
+  phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number;
 }
 const L = new Float32Array(BONES * 4), G = new Float32Array(BONES * 4), hip = new Float32Array(3), P = new Float32Array(BONES * 3), A = new Float32Array(4), D = new Float32Array(4), T = new Float32Array(4);
@@ -131,7 +131,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   if (falling < 1) { stand(J, THIGHL, SHINL, FOOTL, TOEL, 1 - falling); stand(J, THIGHR, SHINR, FOOTR, TOER, 1 - falling); }
   if (p.hurt > 0.01) for (const [b, a] of [[CHEST, 0.35], [NECK, 0.3], [HEADB, 0.45], [ARML, 0.3], [ARMR, 0.3]] as const) { mul(D, 0, turn(1, 0.35 * Math.sign(hash(p.seed) - 0.5), 0, p.hurt * a), 0, G, b * 4); G.set(D, b * 4); }
   if (p.gaze > 0.01) { // turn the head from where the clip has it toward what they look at
-    const i = HEADB * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], fx = -2 * (qx * qz + qy * w), fy = -2 * (qy * qz - qx * w), fz = -(1 - 2 * (qx * qx + qy * qy)), was = Math.atan2(-fx, -fz), up = Math.asin(Math.max(-1, Math.min(1, fy))), dy = (p.look - was) * p.gaze, du = (p.lookUp - 0.04 - up) * p.gaze;
+    const i = HEADB * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], fx = -2 * (qx * qz + qy * w), fy = -2 * (qy * qz - qx * w), fz = -(1 - 2 * (qx * qx + qy * qy)), was = Math.atan2(-fx, -fz), up = Math.asin(Math.max(-1, Math.min(1, fy))), dy = (p.look - was) * p.gaze, du = (p.lookUp - 0.04 - up) * p.gaze - (p.nod ?? 0);
     for (const [b, a] of [[NECK, 0.45], [HEADB, 1]] as const) { mul(D, 0, turn(0, 1, 0, dy * a), 0, G, b * 4); G.set(D, b * 4); const y = was + dy * a; mul(D, 0, turn(Math.cos(y), 0, -Math.sin(y), du * a), 0, G, b * 4); G.set(D, b * 4); }
   }
   if (p.aim > 0.01) { // both hands on the pistol
