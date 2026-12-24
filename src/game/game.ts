@@ -1,4 +1,5 @@
 import { rentUnit } from '../sim/lease';
+import { collected, type Puff } from './juice';
 import { startle } from './animals';
 import { floorShut } from './fob';
 import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
@@ -74,6 +75,8 @@ export class Game {
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
   bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
+  /** Bits thrown up by a job, waiting for the picture to draw them. */
+  puffs: Puff[] = [];
   /** Knocked out and on the way down: seconds since, and what to say on coming round. */
   fallen: { t: number; text: string } | null = null;
   /** Off a motorcycle and not yet back on their feet. */ flung: Flung | null = null;
@@ -284,7 +287,7 @@ export class Game {
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
         const idle = isMachine(f.kind) && !f.done ? lacking(this.sim, f) : '';
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
-        else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) this.sfx('cash'); } });
+        else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) collected(this, f); } });
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'safe') out.push({ ...t, label: s.hand ? 'Put in the safe' : 'Open the safe', act: () => (s.hand ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });

@@ -1,4 +1,5 @@
 import { SPECS } from '../game/carPhysics';
+import { handOver, paid } from '../game/juice';
 import { chew, takeoutRows } from './needs';
 import { SCANNER, buyFob, buyScanner, fobPrice, hasScanner } from '../sim/fobs';
 import { customName } from '../sim/names';
@@ -122,7 +123,7 @@ export class Screens {
       const trusted = sim.canDeal(b);
       rows.push({ h: trusted ? 'Sell' : 'They might buy, once they trust you', tone: 'cash' }, ...(Object.keys(spec.buys) as Item[]).map(i => {
         const have = sim.carrying(i), want = b.demand[i] ?? 0;
-        return { icon: i, label: `${ITEMS[i].name}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const r = sim.sell(b, i); if (r.ok) this.g.sfx('cash'); return r; } };
+        return { icon: i, label: `${ITEMS[i].name}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
       }));
       if (trusted) rows.push({ row: (Object.keys(TIERS) as Tier[]).map(t => ({ label: TIERS[t].label, on: sim.tierOf(b) === t, note: `trust ${signed(TIERS[t].rel)}`, run: () => sim.setTier(b, t) })) });
     }
@@ -176,7 +177,7 @@ export class Screens {
     const { sim } = this.g, d = this.g.corner().district;
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
-      ...(['weed', 'shake', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(k => ({ icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : k === 'shake' ? 'dry weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)}`, off: !sim.carrying(k), run: () => { const r = sim.sellStreet(p, k); if (r.ok) this.g.commit(1); return r; } })),
+      ...(['weed', 'shake', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(k => ({ icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : k === 'shake' ? 'dry weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)}`, off: !sim.carrying(k), run: () => { const had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { this.g.commit(1); handOver(this.g, p, sim.state.dirty - had); } return r; } })),
       { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
       ...(p.job === 'street' ? [{ label: 'Come work for me', note: `${sim.trustFor('hire', p)} trust, $100 now, ${money(sim.wage(p))} a day`, run: () => sim.recruit(p) }] : []),
       ...SCREENS.flatMap(f => f.talk?.(this.g, p, a) ?? []), ...this.favorRows(p, d), ...this.known(p)] };

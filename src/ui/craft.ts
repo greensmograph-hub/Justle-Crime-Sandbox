@@ -19,7 +19,7 @@ const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>
 const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
-  private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0;
+  private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
   constructor(readonly job: Job, private task: Task, private kind: FurnKind, private title: string, private play: (n: Sfx, v?: number) => void) {}
   mount(el: HTMLElement) {
     el.innerHTML = '<div class="craft"><div class="ui-title"></div><div class="ui-hint"></div><canvas role="img"></canvas><div class="ui-hint keys"></div></div>';
@@ -38,16 +38,56 @@ export class CraftView implements MiniGame {
   move(dx: number, dy: number) { this.job.slide(dx, dy); }
   step(dt: number): Outcome | null {
     this.t += dt; this.hush -= dt; this.job.step(dt);
-    for (const s of this.job.sounds.splice(0)) if (s !== 'pour') this.play(s); else if (this.hush <= 0) { this.hush = 0.16; this.play(s); }
+    this.fx(dt);
+    for (const s of this.job.sounds.splice(0)) if (s !== 'pour') { this.play(s); this.react(s); } else if (this.hush <= 0) { this.hush = 0.16; this.play(s); }
     this.draw(); if (this.quit && !this.job.done) return 'quit';
     // Hold the last picture for a moment, so the result can be read.
     return this.job.done && (this.end += dt) > 0.8 ? 'won' : null;
   }
 
+  /** Where the work is being done, on the canvas. */
+  private spot(): [number, number] {
+    const j = this.job;
+    if (j instanceof Pour) return [40 + j.x * 440, j.stage === 'press' || this.task === 'sow' ? 134 : 120];
+    if (j instanceof Trim) return [j.x * W, 8 + j.y * 210];
+    if (j instanceof Fill) return [60 + j.at * 100, 206 - j.level[j.at] * 120];
+    if (j instanceof Harvest) return [60 + j.rod * 100, 120];
+    if (j instanceof Cut) return [40 + j.x * 440, 24 + Math.max(0, Math.min(1, j.reach)) * 180];
+    if (j instanceof Heat) return [112, 110];
+    return [W / 2, j instanceof Load ? 60 : 170];
+  }
+  private spray(n: number, colors: string[], x: number, y: number) {
+    for (let i = 0; i < n && this.bits.length < 60; i++) { const a = Math.random() * 6.283, v = 40 + Math.random() * 110; this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, t: 0.45 + Math.random() * 0.25, c: colors[i % colors.length] }); }
+  }
+  /** Each sound a job makes has something to see with it. A slip also jolts the picture. */
+  private react(s: Sfx) {
+    const [x, y] = this.spot();
+    if (s === 'snip') this.spray(7, ['#5fa843', '#3f7a30', '#a6d86a'], x, y);
+    else if (s === 'drop') { this.spray(8, this.task === 'sow' ? ['#7a5638', '#4c3322'] : ['#c8c4b8', '#8a8578'], x, y); this.shake = Math.max(this.shake, 0.08); }
+    else if (s === 'pin' || s === 'hit' || s === 'snap') this.spray(9, ['#fff2b0', '#ffffff', TONES.cash], x, y);
+    else if (s === 'slip') this.shake = 0.22;
+    else if (s === 'done') { this.spray(24, ['#fff2b0', '#ffffff', TONES.cash], W / 2, H / 2); this.shake = 0.18; }
+    else if (s === 'pickup' && this.job.done) this.shake = 0.12;
+  }
+  private fx(dt: number) {
+    this.shake = Math.max(0, this.shake - dt);
+    for (let i = this.bits.length - 1; i >= 0; i--) { const b = this.bits[i]; if ((b.t -= dt) <= 0) { this.bits.splice(i, 1); continue; } b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
+  }
+  /** The result, slammed down like a rubber stamp. */
+  private stamp(score: number) {
+    const { g } = this, k = Math.min(1, this.end / 0.14), c = score > 0.6 ? TONES.cash : score > 0.3 ? TONES.bank : TONES.bad, word = score > 0.85 ? 'PERFECT' : score > 0.6 ? 'GOOD' : score > 0.3 ? 'FAIR' : 'SLOPPY';
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-0.14); g.scale(2.4 - 1.4 * k, 2.4 - 1.4 * k); g.globalAlpha = k;
+    g.font = '44px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(word).width + 34;
+    g.fillStyle = 'rgba(8,9,11,.82)'; g.fillRect(-w / 2, -28, w, 56); g.strokeStyle = c; g.lineWidth = 4; g.strokeRect(-w / 2, -28, w, 56); g.lineWidth = 1.5; g.strokeRect(-w / 2 + 6, -22, w - 12, 44);
+    g.fillStyle = c; g.fillText(word, 0, 3); g.restore();
+  }
   private draw() {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 34, (Math.random() - 0.5) * this.shake * 34);
     if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) this.jars(j);
     else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j);
+    for (const b of this.bits) this.box(b.c, b.x - 2, b.y - 2, 4, 4);
+    g.restore(); g.textBaseline = 'alphabetic'; if (j.done) this.stamp(j.score);
     const text = j.done ? `${Math.round(j.score * 100)}%${j.score > 0.85 ? ', perfect' : ''}` : j instanceof Pour && j.stage === 'press' ? `Press a seed into each mark, ${PLANTS.length - j.seeds.length} left` : j instanceof Trim ? `${HINT.trim}. ${j.leaves} to go` : j instanceof Pack ? `${HINT.pack}, ${j.queue.length} to go` : j instanceof Cut ? `${HINT.cut}. ${Cut.CUTS - j.marks.length} to go` : j instanceof Harvest ? `${HINT.harvest}. ${j.left} to go` : j instanceof Load ? `${HINT.load}. Cartridge ${j.round + 1} of ${Load.ROUNDS}` : HINT[this.task];
     if (text !== this.said) { this.said = text; this.note.textContent = text; this.note.className = `ui-hint${j.done ? ` says ${j.score > 0.3 ? 'cash' : 'bad'}` : ''}`; }
   }
