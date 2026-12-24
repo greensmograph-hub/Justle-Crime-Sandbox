@@ -4,6 +4,17 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Drag racing. Most nights people with cars meet up somewhere in town, in a different place each time. Garages, chop shops, gas stations and street crews hear where. Once people there know you, you are told by 6 PM.
+- A race is a quarter mile in its own window, with your own car as you made it. Hold the revs in the green, go on the light, change up at each green band and use the boost once. Better parts help, but bad shifting still loses. Going early loses too, and so does an engine left in the red. Motorcycles race each other.
+- Race for respect, for cash or car against car. You see what they drive and how good they are first, and the game warns you plainly before you put up your own car. Win a car and you keep it or sell it on the spot. There is only so much to win in one night.
+- Bet on the other races and watch them, or take the bets yourself once people know you.
+- A gang that trusts you, or a crew you back, may ask you to drive for them. They bring the car and the money. Win and you get a share and more trust. Lose and you owe them. Drive for one gang too often and you count as theirs. Somebody may pay you to lose, and that can come out.
+- Things go wrong at a meet now and then: police, somebody who won't pay, a car that was tampered with, or a race that was sold. Look your car over before you race it, and listen to the crowd.
+- Test tour: "A night at the races", "A race for a car" and "Drive for a gang", and a scenario, "Quarter mile".
+- Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
+- Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
+- Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
+- Test tour: "A stolen car that will not stay yours".
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.

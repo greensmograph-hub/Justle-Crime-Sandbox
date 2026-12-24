@@ -25,7 +25,7 @@ export const RACING = {
   /** The most a night can bring in, whatever it is from. After that nobody bets against the player. */ cap: 750,
   /** What can be bet, and the most for somebody unknown, with more for each point of their name. */ bets: [50, 100, 200, 300, 500], limit: 100, more: 5,
   /** What a quicker car or a better name does to the odds: how much of the bet each second between the two is worth. */ handicap: 0.42, pays: [0.5, 2] as const, /** The house's share when betting on others. */ house: 0.12,
-  /** How well known the player has to be to be told of meets, and to take bets. */ told: 12, book: 35, /** Cash to run a book with, what is bet on a race, and the share that is kept. */ float: 400, handle: [150, 4] as const, keep: 0.1,
+  /** How well known the player has to be to be told of meets, and to take bets. */ told: 12, book: 35, /** Cash to run a book with, what is bet on a race, and the share that is kept. */ float: 400, handle: [150, 4] as const, keep: 0.07,
   /** Days between races for a car. What a buyer at the meet gives for one, and the most. */ slips: 5, resale: 0.25, most: 600,
   /** Driving for somebody: the share of the bet, by gang and by crew, what is owed after losing, for a ruined engine, and the days to pay it in. */ share: 0.25, crewShare: 0.35, owed: 0.5, engine: 300, days: 4, angry: 40,
   /** This many drives for one gang in so many days, and the player is counted as theirs. */ marked: 3, lately: 10, /** Anger of the gangs they fight, each time. */ theirs: 6,

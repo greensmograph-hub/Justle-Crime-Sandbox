@@ -136,7 +136,7 @@ function empire(g: Game, panel: Panel): Row[] {
   if (c && offer) rows.push({ label: `Give the crew the stolen ${vanName(c.kind)}`, note: noSpace(sim, c.kind) ?? 'Pulled over more often until it is resprayed', off: !!noSpace(sim, c.kind), run: () => {
     const a = keepStolen(sim, c); if (!a.ok) return a; const v = H.vans[H.vans.length - 1];
     for (const t of sim.state.trunk) if (t.item && roomIn(v) >= t.n) v.cargo[t.item] = (v.cargo[t.item] ?? 0) + t.n; else sim.state.crates.push({ ...t, id: sim.state.nextId++, x: c.x + Math.cos(c.yaw) * 1.8, y: 0.3, z: c.z - Math.sin(c.yaw) * 1.8 }); sim.state.trunk = [];
-    c.crew = v.id; g.lastCar = null; return a; } });
+    c.crew = v.id; c.hot = undefined; g.lastCar = null; return a; } });
   return rows;
 }
 /** Everything a garage or chop shop does for the crew's vehicles. */

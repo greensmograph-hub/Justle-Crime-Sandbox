@@ -465,6 +465,10 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Stolen cars
+
+A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
+
 ### Working on your own car
 
 - `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
@@ -479,6 +483,25 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 ### Motorcycles
 
 `roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+
+### Drag racing
+
+- **The driving** is in `src/sim/dragrace.ts`, with its numbers in `STRIP`. A `Runner` is one car on the strip and a `Driver` is somebody else at the wheel, with a skill from 0 to 1. `machine` presses the cars closer together than they are in the streets, so that hands decide more than the engine. It runs without a screen: `runRace` does a whole race, `timeOf` says how long a car takes.
+- **The meet** is in `src/sim/racing.ts`, with its numbers in `RACING`. `plan` decides at noon whether and where there is one tonight (8 PM to 2 AM). It draws from its own random numbers (`state.x.racing.seed`), so nothing else in the city changes because of it. `agree` puts up the stake and `settle` ends the race. Anything won passes through `gain`, which stops at `RACING.cap` a night. A race left by closing the game counts as lost.
+- **Odds.** A win pays more against a quicker car, and less the better the player has been doing (`form`).
+- **Driving for somebody** uses what was there: a gang must trust the player (`chain.ts`), a loss becomes a daily debt (`barter.ts`), a thrown race that comes out costs word and may call for a sit-down, and crews remember a loss that is not covered (`rise.ts`).
+- **In the street**, `src/game/races.ts` parks the cars, puts people beside them when nobody is looking, and takes them away again. Everybody it brings has a `kept` that starts with `race`.
+- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake and sounds. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge and lights. A mini-game with `still` stops the city's clock.
+- **What it earns**, over 30 days in 4 cities, about 23 meets each, racing for cash as long as the odds look good:
+
+| Car | Poor (skill 0.15) | Average (0.5) | Good (0.85) |
+| --- | --- | --- | --- |
+| Big saloon, as bought | -$4,875 | $1,744 | $10,950 |
+| Big saloon, engine 2, tires 1 | -$4,461 | $3,985 | $15,129 |
+| Muscle car, race engine | -$2,325 | $9,560 | $16,290 |
+| Sport bike, as bought | -$2,379 | $1,363 | $4,155 |
+
+  The best of these is about $540 a day. Eight corners net $900 to $1,000 a day.
 
 ## Sound
 

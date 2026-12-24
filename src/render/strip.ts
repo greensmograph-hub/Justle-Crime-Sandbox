@@ -40,7 +40,7 @@ function scenery(): THREE.BufferGeometry {
     z -= w + r.range(1, 7);
   }
   // A frame over the finish with its lights on, and tires stacked at both ends.
-  const f = -STRIP.long; for (const x of [-7.6, 7.4]) m.box(x, 0, f - 0.12, x + 0.2, 5.6, f + 0.12, steel); m.box(-7.6, 5.2, f - 0.3, 7.6, 6.1, f + 0.3, { tex: 'white', color: 0x141418 }, { tex: 'white', color: 0x222228 }); for (let x = -7; x < 7; x += 1.4) m.box(x, 5.45, f - 0.36, x + 0.7, 5.85, f + 0.36, { tex: 'white', color: 0xff5a3a, glow: 1 });
+  const f = -STRIP.long; m.box(-7.6, 0, f - 0.12, -7.4, 5.6, f + 0.12, steel); m.box(-7.6, 5.2, f - 0.3, 4.6, 6.1, f + 0.3, { tex: 'white', color: 0x141418 }, { tex: 'white', color: 0x222228 }); for (let x = -7; x < 4; x += 1.4) m.box(x, 5.45, f - 0.36, x + 0.7, 5.85, f + 0.36, { tex: 'white', color: 0xff5a3a, glow: 1 });
   for (const z of [6, 3, f - 3, f + 3]) for (let k = 0; k < 4; k++) m.box(-7.9, k * 0.22, z - 0.35, -7.25, k * 0.22 + 0.2, z + 0.35, dark);
   return m.build();
 }
@@ -64,7 +64,7 @@ export class StripView {
     // Beside the cars and a little ahead, further back when they are apart and with every meter a second.
     const { width: W, height: H } = into.canvas, canvas = psx.gl.domElement, lead = Math.max(a.x, b.x), mid = race.mine ? a.x + Math.max(-5, Math.min(7, (b.x - a.x) / 2)) : (a.x + b.x) / 2 + Math.max(0, lead - (a.x + b.x) / 2 - 9), v = race.runs[0].v, k = fresh ? 1 : Math.min(1, dt * 5);
     this.gap += (Math.min(5, Math.abs(a.x - b.x) * 0.3) - this.gap) * k; this.at = fresh ? mid : this.at + (mid - this.at) * Math.min(1, dt * 9);
-    const j = race.shake * race.shake * 0.09, shake = (n: number) => Math.sin(race.clock * n) * j, cam = this.camera, ahead = 1.4 + Math.min(3.2, v * 0.07) - race.kick * 0.5;
+    const j = race.shake * race.shake * 0.09, shake = (n: number) => Math.sin(race.clock * n) * j, cam = this.camera, ahead = -0.4 + Math.min(3.2, v * 0.07) - race.kick * 0.5;
     cam.aspect = canvas.width / canvas.height; const crop = Math.min(1, (canvas.width / W) * H / canvas.height); cam.fov = (2 * Math.atan(Math.tan((15 + (a.boosting > 0 ? 1.6 : 0)) * Math.PI / 180) / crop) * 180) / Math.PI; cam.updateProjectionMatrix();
     cam.position.set(12.6 + this.gap + v * 0.03, 1.55 + shake(71) + this.gap * 0.1, -this.at - ahead + shake(53)); cam.rotation.set(0.01 + shake(61) * 0.1, Math.PI / 2 - 0.1, 0); cam.updateMatrixWorld();
     const bodies = this.bodies; bodies.length = 0;
