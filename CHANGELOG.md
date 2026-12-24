@@ -7,6 +7,7 @@ until the next app update gives them a number.
 
 ## Unreleased
 
+- Selling to somebody in the street no longer brings a wanted star every time. The offer shows the risk and why. Somebody watching may call the police, and you have about 20 seconds to get clear. Only an officer who sees the sale wants you at once.
 - You can get behind a crew and help it grow. A corner crew becomes a known crew with a name, a color and more corners, and then a small gang with a seat when gangs sit down. It takes weeks of looking after them, and they decide for themselves.
 - What you give a crew shapes it. Guns make them feared, goods make them rich, advice makes them last. You get a cut you set yourself, and they can buy from one of your places every morning.
 - Gangs lean on crews you back. Send guards or money, or go there and tell the gang to leave.
