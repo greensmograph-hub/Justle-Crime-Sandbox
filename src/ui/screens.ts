@@ -1,6 +1,7 @@
 import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { SPECS } from '../game/carPhysics';
 import { handOver, paid } from '../game/juice';
+import { saleRisk, sold } from '../game/street';
 import { chew, takeoutRows } from './needs';
 import { SCANNER, buyFob, buyScanner, fobPrice, hasScanner } from '../sim/fobs';
 import { customName } from '../sim/names';
@@ -176,9 +177,13 @@ export class Screens {
   }
   private street(p: Person, a: Actor): View {
     const { sim } = this.g, d = this.g.corner().district;
+    const offer = (k: 'weed' | 'shake' | 'chip'): Action => {
+      const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], bad = risk.level === 'high' || risk.level === 'seen';
+      return { icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : k === 'shake' ? 'dry weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
+    };
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
-      ...(['weed', 'shake', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(k => ({ icon: k, label: `Offer them some ${k === 'weed' ? 'weed' : k === 'shake' ? 'dry weed' : 'Brick chips'}`, note: `You have ${sim.carrying(k)}`, off: !sim.carrying(k), run: () => { const had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { this.g.commit(1); handOver(this.g, p, sim.state.dirty - had); } return r; } })),
+      ...(['weed', 'shake', 'chip'] as const).filter(k => k === 'weed' || sim.carrying(k)).map(offer),
       { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
       ...(p.job === 'street' ? [{ label: 'Come work for me', note: `${sim.trustFor('hire', p)} trust, $100 now, ${money(sim.wage(p))} a day. As a guard: ${gradeWord(gradeOf(sim, p, 'guard'))}, ${money(wageAs(sim, p, 'guard'))}`, run: () => sim.recruit(p) }] : []),
       ...SCREENS.flatMap(f => f.talk?.(this.g, p, a) ?? []), ...this.favorRows(p, d), ...this.known(p)] };
