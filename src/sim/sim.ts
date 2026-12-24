@@ -43,7 +43,7 @@ import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
 import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, RISK, ONLINE,
-  TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
+  TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, GLUT, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 import { customName } from './names';
@@ -978,11 +978,15 @@ export class Sim {
     }
     s.jobs = s.jobs.filter(j => !j.done);
   }
+  /** What sellers leave on the racks at a place: two batches of anything the machines there still need. */
+  keptBack(lot: number) {
+    const keep: Partial<Record<Item, number>> = {};
+    for (const f of this.furnIn(lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
+    return keep;
+  }
   /** Runners work a real route: stock comes from their post, buyers must trust you and still want goods. */
   private runRoute(p: Person) {
-    const from = this.bizAt(p.post) ?? this.home(), s = this.state, keep: Partial<Record<Item, number>> = {};
-    // Leave two batches of anything the machines here still need.
-    for (const f of this.furnIn(from.lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
+    const from = this.bizAt(p.post) ?? this.home(), s = this.state, keep = this.keptBack(from.lot);
     for (const item of [...PRODUCTS].sort((a, b) => ITEMS[b].price - ITEMS[a].price)) {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && !this.isClosed(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
@@ -1044,8 +1048,9 @@ export class Sim {
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
   footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1); }
-  private glut(d: number, k: Item, n: number) {
-    const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * 0.0004);
+  /** Selling a lot in a district brings the price down there. It comes back over the days after, see `economy`. */
+  glut(d: number, k: Item, n: number) {
+    const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * GLUT);
   }
   report(text: string, about: Person[] = []) {
     this.state.news.unshift(`Day ${this.state.day}: ${text}`); this.state.news.length = Math.min(this.state.news.length, 14);
