@@ -27,7 +27,7 @@ describe('personalities', () => {
   });
   it('makes upright owners refuse to pay protection, and brave ones hold out for trust', () => {
     const corner = (p: Person) => { const b = s.bizAt(p.lot)!; s.state.influence[s.lot(b).corner] = [20, 0, 0, 0, 0]; return b; }, a = who('upright', [], 'owner'), c = who('brave', ['upright'], 'owner');
-    a.rel = 50; expect(s.askProtection(corner(a)).ok).toBe(false); c.rel = s.trustFor('protect', c) - 1; expect(s.askProtection(corner(c)).ok).toBe(false); c.rel++; expect(s.askProtection(corner(c)).ok).toBe(true);
+    s.state.x.rivals.crews = []; a.rel = 50; expect(s.askProtection(corner(a)).ok).toBe(false); c.rel = s.trustFor('protect', c) - 1; expect(s.askProtection(corner(c)).ok).toBe(false); c.rel++; expect(s.askProtection(corner(c)).ok).toBe(true);
   });
 });
 describe('the shared hooks', () => {

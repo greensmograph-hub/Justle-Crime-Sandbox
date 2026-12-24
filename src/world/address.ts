@@ -4,6 +4,7 @@
  */
 import { lotFrame, lotPoint, onLot, type City, type Lot } from './city';
 import { ordinal } from './names';
+import { FROM } from './country';
 
 export interface Address { number: number; street: string; /** "214 Delancey St" */ text: string }
 
@@ -24,10 +25,10 @@ function build(city: City): Address[] {
   const out: Address[] = [];
   for (const [key, lots] of sides) {
     const [axis, road, block, first] = key.split(' '), across = axis === 'x';
-    const street = across ? `${ordinal(+road + 1)} St` : `${city.corners[+road].name.split(' & ')[0]} St`;
+    const street = +road >= FROM ? city.country!.streets[across ? 1 : 0][+road - FROM] : across ? `${ordinal(+road + 1)} St` : `${city.corners[+road].name.split(' & ')[0]} St`;
     const along = (l: Lot) => { const p = lotPoint(l, 0); return across ? p.x : p.z; };
     lots.sort((a, b) => along(a) - along(b) || a.id - b.id);
-    const hundred = (+block + 1) * 100;
+    const hundred = ((+block >= FROM ? +block - FROM : +block) + 1) * 100;
     lots.forEach((l, k) => { const number = hundred + +first + k * 2; out[l.id] = { number, street, text: `${number} ${street}` }; });
   }
   return out;

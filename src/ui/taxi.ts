@@ -1,3 +1,4 @@
+import { outOfTown } from '../world/country';
 import type { Game } from '../game/game';
 import { cabFor, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
 import { lengthOf } from '../game/lanes';
@@ -49,7 +50,7 @@ function openWhere(g: Game, panel: Panel) {
       const some = list.filter(p => p.kind === k); if (!some.length) continue; rows.push({ h: title[k], tone: k === 'own' ? 'you' : k === 'job' ? 'bank' : 'goal' });
       for (const p of some) { const here = near(p); rows.push({ label: p.label, on: p === pick, off: here, note: here ? 'You are here' : money(quote(g, p).fare), run: () => { pick = p; } }); }
     }
-    rows.push({ tip: `${money(TAXI.start)} to sit down and ${money(1)} for every ${TAXI.per} m by street. Late at night it is half as much again.` });
+    rows.push({ tip: `${money(TAXI.start)} to sit down and ${money(1)} for every ${TAXI.per} m by street. Through the tunnel is ${money(TAXI.tunnel)} more. Late at night it is half as much again.` });
     return { title: 'Taxi', tone: 'goal', skin: 'plan', sub: `${driverName(sim, driver)}${isLate(sim) ? ' · Night fare' : ''}`, close: 'Not now', rows };
   });
 }
@@ -73,7 +74,7 @@ export const taxiScreen: Screen = {
       const { sim } = g, t = taxis(sim), cab = cabFor(g), head: Row = { h: 'Taxi', tone: 'goal' };
       if (g.riding) return []; if (cab) return [head, { p: cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.' }];
       if (t.call) return [head, { p: 'Your taxi is on its way.' }, { label: 'Call it off', run: () => cancelCall(sim) }];
-      return [head, { label: 'Call a taxi', note: `${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''} · Comes to the street nearest you. You can also wave one down when its roof sign is lit`, off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }];
+      return [head, { label: 'Call a taxi', note: `${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''} · Comes to the street nearest you. ${outOfTown(g.city, g.player.x) ? 'It has to come out from town, so give it a while' : 'You can also wave one down when its roof sign is lit'}`, off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }];
     },
   },
   hud: g => {

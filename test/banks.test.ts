@@ -40,7 +40,7 @@ describe('banks and check cashers', () => {
     }
   });
   it('keeps an older save with one bank, and fills in the new heist fields', () => {
-    const made = new Sim(5), data = JSON.parse(JSON.stringify(made.state));
+    const made = new Sim(5, { country: false }), data = JSON.parse(JSON.stringify(made.state));
     delete data.options.banks; for (const k of ['at', 'loose', 'bars', 'branches', 'goldGone', 'drawers', 'guardGone']) delete data.x.heist[k];
     const old = generateCity(5, data.options.size, data.options.map, true);
     data.biz = data.biz.filter((b: { lot: number }) => b.lot > 999 || old.lots[b.lot].biz);

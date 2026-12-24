@@ -1,3 +1,4 @@
+import { cornersBy } from '../world/country';
 import { bossOf, moveTalk, outfitOf, type Talk } from '../sim/rivals';
 import { meetRoom, meetY, wayIn } from '../sim/sitdown';
 import { moveCrewTalk } from '../sim/turning';
@@ -107,7 +108,7 @@ function lay(g: Game, t: Talk | CrewTalk): Table | null {
 const sitters = (g: Game) => g.crowd.list.filter(a => a.kept === 'talk');
 /** The boss's car, at the kerb nearest the table. */
 function waiting(g: Game, t: Talk | CrewTalk): Car {
-  const from = g.city.corners.reduce((a, b) => (dist2(b.x, b.z, t.x, t.z) > dist2(a.x, a.z, t.x, t.z) ? b : a)), way = drivingLine(g.city, from, t), a = way[way.length - 2], b = way[way.length - 1];
+  const from = cornersBy(g.city, t.x).reduce((a, b) => (dist2(b.x, b.z, t.x, t.z) > dist2(a.x, a.z, t.x, t.z) ? b : a)), way = drivingLine(g.city, from, t), a = way[way.length - 2], b = way[way.length - 1];
   const c = g.traffic.leave(b.x, b.z, Math.atan2(-(b.x - a.x), -(b.z - a.z)), 'sedan'); return Object.assign(c, { color: 'corner' in t ? t.corner : t.gang - 1, stolen: false, open: false });
 }
 const mine = (g: Game, c: Car) => c === g.driving || c === g.lastCar;
@@ -124,7 +125,7 @@ function fight(g: Game, s: Live, dt: number) {
   const door = { ...byCar(g, c, 0), y: c.y };
   if (dist2(b.x, b.z, door.x, door.z) > 1 && !g.crowd.travel(b, door, ESCAPE.run, dt)) { b.rest = b.yaw; return; }
   openDoor(c, 0); g.sfx('door', 1, { x: c.x, z: c.z }); g.crowd.list = g.crowd.list.filter(a => a !== b); g.hooks.toast(`${b.person!.first} got away`, 'bad');
-  const far = g.city.corners.reduce((a, q) => (dist2(q.x, q.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? q : a)); g.traffic.send(c, drivingLine(g.city, c, far));
+  const far = cornersBy(g.city, c.x).reduce((a, q) => (dist2(q.x, q.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? q : a)); g.traffic.send(c, drivingLine(g.city, c, far));
   s.boss = null; s.car = null; s.bolt = -1;
 }
 /** The talking is over: everybody who came for the gang gets up and walks out to the car. */
@@ -148,7 +149,7 @@ function walkOut(g: Game, s: Live, dt: number) {
   const arrived = party.map(there)[party.indexOf(b)]; for (const a of party) a.rest = a.yaw;
   if (!arrived) return;
   openDoor(c, 0); g.sfx('door', 1, { x: c.x, z: c.z }); gone(); s.car = null;
-  const far = g.city.corners.reduce((a, q) => (dist2(q.x, q.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? q : a)); g.traffic.send(c, drivingLine(g.city, c, far));
+  const far = cornersBy(g.city, c.x).reduce((a, q) => (dist2(q.x, q.z, c.x, c.z) > dist2(a.x, a.z, c.x, c.z) ? q : a)); g.traffic.send(c, drivingLine(g.city, c, far));
 }
 /** Takes away whoever fought, and the cars, once the player is well away. */
 function sweep(g: Game, s: Live, all = false) {
