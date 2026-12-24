@@ -21,7 +21,7 @@ const BASE = [
   'white', 'asphalt', 'sidewalk', 'grass', 'brick', 'brickWin', 'panel', 'panelWin', 'tower', 'siding', 'sidingWin', 'metal', 'metalWin',
   'roof', 'door', 'wood', 'tiles', 'shelf', 'plaster', 'awning', 'leaves', 'water', 'cloth', 'bed', 'crate', 'line', 'paving',
   'fabric', 'grain', 'carton', 'steel', 'bark', 'keys', 'dumpster', 'drumRust', 'kit', 'trees0', 'trees1', 'trees2', 'trees3', 'trees4', 'mesh',
-  'pale', 'paleWin', 'tripleWin', 'loftWin', 'gridWin', 'painted', 'paintedWin', 'shingle', 'rollup', 'garage',
+  'web', 'stain', 'pale', 'paleWin', 'tripleWin', 'loftWin', 'gridWin', 'painted', 'paintedWin', 'shingle', 'rollup', 'garage',
 ] as const;
 const EXTRA = { ...HOME_TILES, ...WORK_TILES, ...NIGHTLIFE_TILES, ...SHOP_TILES, ...SERVICE_TILES, ...TRADE_TILES };
 export type Layer = (typeof BASE)[number] | keyof typeof EXTRA;
@@ -64,7 +64,12 @@ export function buildTextureArray(): THREE.DataArrayTexture {
   const data = new Uint8Array(S * S * 4 * LAYERS.length), cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d', { willReadFrequently: true })!;
-  LAYERS.forEach((n, i) => { g.clearRect(0, 0, S, S); paint(n, g, new Rng(1000 + i)); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); });
+  LAYERS.forEach((n, i) => {
+    g.clearRect(0, 0, S, S); paint(n, g, new Rng(1000 + i)); const px = g.getImageData(0, 0, S, S).data;
+    // Threads and marks are one colour right through, so that only how much shows changes toward their edges.
+    if (n === 'web' || n === 'stain') for (let j = 0; j < px.length; j += 4) px[j] = px[j + 1] = px[j + 2] = n === 'web' ? 255 : 200;
+    data.set(px, i * S * S * 4);
+  });
   const t = new THREE.DataArrayTexture(data, S, S, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;

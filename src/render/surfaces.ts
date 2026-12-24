@@ -68,6 +68,19 @@ export const FINE: Record<string, (f: Fine) => void> = {
   plaster: f => { f.fill('#cac1b0'); f.mottle(0.035, 3, 3).mottle(0.03, 9, 9).grain(0.022); for (let i = 0; i < 7; i++) f.fill(`rgba(90,76,58,${f.rng.range(0.04, 0.12)})`, f.rng.int(0, 116), f.rng.int(84, 108), f.rng.int(3, 14), 1); f.stain(0, 0, S, 14, 'rgba(0,0,0,.1)'); f.fill('#9a8c78', 0, 114, S, 14); f.fill('rgba(255,255,255,.4)', 0, 114, S, 1); f.fill('rgba(0,0,0,.24)', 0, 117, S, 1); f.fill('rgba(0,0,0,.4)', 0, 126, S, 2); f.stain(0, 104, S, 10, 'rgba(0,0,0,0)'); },
   awning: f => { for (let x = 0; x < 4; x++) { f.fill('#fbfbfa', x * 32, 0, 16, S); f.fill('#a4a4a4', x * 32 + 16, 0, 16, S); f.fill('rgba(0,0,0,.16)', x * 32, 0, 1, S); f.fill('rgba(0,0,0,.16)', x * 32 + 16, 0, 1, S); } f.mottle(0.05, 9, 3).grain(0.04); f.stain(0, 0, S, 22, 'rgba(0,0,0,.12)'); },
   /** Chain link, with nothing between the wires. It hangs on tint 5, which thins it out with distance instead of losing it. */
+  // A cobweb spun into the top left corner: spokes out from it, and threads sagging between them.
+  web: f => {
+    const g = f.g; g.clearRect(0, 0, S, S); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineCap = 'round';
+    const spokes = [0.02, 0.3, 0.56, 0.82, 1.1, 1.36, 1.55], at = (a: number, q: number): [number, number] => [1 + Math.cos(a) * q, 1 + Math.sin(a) * q];
+    g.lineWidth = 2; for (const a of spokes) { g.beginPath(); g.moveTo(1, 1); g.lineTo(...at(a, 118 + Math.sin(a * 9) * 8)); g.stroke(); }
+    g.lineWidth = 1.5; for (const q of [22, 40, 60, 82, 106]) { g.beginPath(); g.moveTo(...at(spokes[0], q)); for (let i = 1; i < spokes.length; i++) g.quadraticCurveTo(...at((spokes[i - 1] + spokes[i]) / 2, q * 0.86), ...at(spokes[i], q)); g.stroke(); }
+  },
+  // A damp, dirty mark: thin at the edges, so that it dithers away into the surface.
+  stain: f => {
+    const g = f.g; g.clearRect(0, 0, S, S);
+    for (let i = 0; i < 22; i++) { const a = i * 2.4, q = (i % 7) * 5.5, x = 64 + Math.cos(a) * q, y = 64 + Math.sin(a) * q * 0.85, r = 12 + ((i * 13) % 17); const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(255,255,255,.3)'); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 90; i++) { const a = i * 2.39996, q = 8 + ((i * 29) % 47); g.fillRect(64 + Math.cos(a) * q, 64 + Math.sin(a) * q * 0.9, 2 + (i % 3), 2 + (i % 2)); }
+  },
   mesh: f => { f.g.clearRect(0, 0, S, S); for (let i = -8; i <= 8; i++) for (const d of [1, -1]) for (const [c, w, o] of [['#5e6468', 2.6, 0.5], ['#b4babd', 1.5, 0]] as const) f.line([i * 16 + o, -2, i * 16 + d * 132 + o, 130], c, w); },
   bark: f => { const { rng } = f; f.fill('#6a5848'); f.mottle(0.16, 12, 3); for (let i = 0; i < 90; i++) { const x = rng.range(0, 128), y = rng.range(-20, 128); f.line([x, y, x + rng.range(-3, 3), y + rng.range(10, 34)], rng.chance(0.62) ? 'rgba(28,20,14,.5)' : 'rgba(176,156,132,.28)', rng.range(0.8, 2.2)); } f.grain(0.08); },
   water: f => { f.fill('#33454c'); f.mottle(0.2, 5, 11).mottle(0.14, 9, 26); for (let i = 0; i < 80; i++) { const x = f.rng.range(0, 128), y = f.rng.range(0, 128), w = f.rng.range(6, 22); f.line([x, y, x + w / 2, y - 1.4, x + w, y], 'rgba(150,178,184,.2)', 1); } },
