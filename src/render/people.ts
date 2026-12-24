@@ -72,13 +72,13 @@ export class PeopleView {
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.28, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security';
     const walks: Clip[] = tough ? ['swagger', 'walk', 'walkBrisk'] : old ? ['stroll', 'walkCasual'] : ['walk', 'stroll', 'walkBrisk', 'walkCasual', 'swagger'];
-    const idles: Clip[] = tough ? ['idleTough', 'idleTough', 'leanWall', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle', 'wait'] : k.female ? ['idleLady', 'idle', 'wait', 'leanWall'] : ['idle', 'wait', 'fidget', 'leanWall'];
+    const idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle', 'wait'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
     const talks: Clip[] = ['talk', 'talk2', 'talk3'];
     s.stride = walks[Math.floor(h * 97) % walks.length];
     s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length];
     s.talkClip = talks[Math.floor(h * 173) % talks.length];
     const social = b.role === 'guest' && (b.here?.room === 'club' || b.at?.trade === 'bar' || b.at?.trade === 'diner');
-    s.habit = tough || b.kind === 'cop' ? (h > 0.45 ? 'crossArms' : undefined) : social ? (h > 0.4 ? 'drink' : s.talkClip) : h > 0.72 ? 'crossArms' : h > 0.56 ? 'shrug' : undefined;
+    s.habit = tough || b.kind === 'cop' ? (h > 0.45 ? 'crossArms' : undefined) : social ? (h > 0.4 ? 'drink' : s.talkClip) : undefined;
     s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
     if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.45) s.stand = s.talkClip;
     // Colours and cuts never change, so they are written once, after the bones.
