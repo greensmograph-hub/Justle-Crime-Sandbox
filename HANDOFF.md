@@ -177,6 +177,10 @@ Things that are easy to trip over:
 
 Anything that produces follows one framework: it is an object placed in a space the player controls, it has value, some cost something to run (supplies, ink, power), and each has a random risk with equipment that protects against it. A new machine needs an entry in `HAZARDS` (`src/sim/risks.ts`), odds in `RISK` (`src/sim/data.ts`) and a `draw` if it is big. "Backroom" is the word for a production space that is not a shop front.
 
+## Breaking things
+
+`src/sim/breaking.ts` is the one place for anything that gets broken: car crashes, raids or fire that should smash equipment call `damage` or `breakAll` there. See README "Breaking things" for adding new breakables.
+
 ## Power
 
 `FURN[kind].draw` against what the place supplies: `POWER` in `src/sim/data.ts`, by kind of unit or shop. `Sim.place` refuses what does not fit, and saves that already held more keep it (`x.risks.allow`). See `src/sim/power.ts`.

@@ -1,0 +1,70 @@
+import { dist2 } from '../core/rng';
+import type { Breakable } from '../interiors/build';
+import { BREAKING, damage, type SiteKind } from '../sim/breaking';
+import { bustText, checkBusts } from '../sim/bust';
+import { lotPoint } from '../world/city';
+import type { Actor } from './actors';
+import type { Play } from './features';
+import type { Game } from './game';
+import { puff } from './juice';
+
+/**
+ * Hitting things that can be broken, with fists, a weapon or a bullet. It works on anything with a box round it and a
+ * site in src/sim/breaking.ts: what is in buildings comes from the interiors, the rest from `Play.breakables`.
+ */
+export type Hittable = Pick<Breakable, 'site' | 'id' | 'i' | 'x0' | 'y0' | 'z0' | 'x1' | 'y1' | 'z1'>;
+
+/** How far along a line, in units of its direction, it enters a box. -1 if it misses. */
+export function enters(q: Hittable, x: number, y: number, z: number, dx: number, dy: number, dz: number): number {
+  const from = [x, y, z], by = [dx, dy, dz], lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1];
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(by[i]) < 1e-9) { if (from[i] < lo[i] || from[i] > hi[i]) return -1; continue; }
+    const a = (lo[i] - from[i]) / by[i], b = (hi[i] - from[i]) / by[i];
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return -1;
+  }
+  return t0;
+}
+function nearest(list: Hittable[], x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number) {
+  let best: Hittable | null = null, t = max;
+  for (const q of list) { const k = enters(q, x, y, z, dx, dy, dz); if (k >= 0 && k < t) { t = k; best = q; } }
+  return best && { q: best, t };
+}
+/** The first thing in the way of a round's step, as a share of the step. It is solid too, so where the walls stopped the round is its own face. */
+export const inTheWay = (g: Game, x: number, y: number, z: number, sx: number, sy: number, sz: number, stop: number) => nearest(g.hittable(), x, y, z, sx, sy, sz, stop + 0.05 / (Math.hypot(sx, sy, sz) || 1));
+/** A swing from the player's eye that hit nobody. True if it landed on something. */
+export function swingAt(g: Game, reach: number, amount: number, x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean {
+  const hit = nearest(g.hittable(), x, y, z, dx, dy, dz, Math.max(reach, 2.2));
+  // A counter or a wall in front of it stops the swing first.
+  if (!hit || g.walls.ray(x, y, z, dx, dy, dz, hit.t + 0.2) < hit.t - 0.1) return false;
+  return strike(g, hit.q, amount);
+}
+
+/** Damage done by the player, and everything that follows at street level. False if there was nothing left to hurt. */
+export function strike(g: Game, q: Hittable, amount: number): boolean {
+  const blow = damage(g.sim, q.site as SiteKind, q.id, q.i, amount, 'player'); if (!blow) return false;
+  const at = { x: (q.x0 + q.x1) / 2, y: q.y0 + (q.y1 - q.y0) * 0.7, z: (q.z0 + q.z1) / 2 };
+  puff(g, at, 'spark');
+  if (blow.destroyed) { g.sfx('crash', 0.8, at); g.sfx('glass', 0.8, at); } else g.sfx('hit', 0.9, at);
+  // Police hear of the first blow somewhere and of each thing finished off, if anybody saw it.
+  if (blow.first) {
+    g.commit(BREAKING.crime);
+    for (const a of g.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, at.x, at.z) < 100) { a.mode = 'flee'; a.hold = 6; }
+  } else if (blow.destroyed) g.commit(BREAKING.more);
+  if (blow.destroyed) {
+    g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, 'spark');
+    g.hooks.toast(`You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
+    for (const j of checkBusts(g.sim)) g.hooks.toast(bustText(g.sim, j), 'good');
+  }
+  return true;
+}
+/** Somebody got hurt in a place the player was paid to smash up, not to hurt anybody in. */
+export function hurtInShop(g: Game, a: Actor) {
+  const open = g.sim.state.x.bust.jobs.filter(j => !j.done); if (!open.length || a.kind === 'cop') return;
+  const here = g.roomAt(a.x, a.z, a.y);
+  for (const j of open) if (here?.building === j.lot) j.hurt = true;
+}
+
+export const breakingPlay: Play = {
+  markers: g => g.sim.state.x.bust.jobs.map(j => { const at = lotPoint(g.city.lots[j.done ? g.sim.state.people[j.giver].lot : j.lot], 0); return { x: at.x, y: 2.2, z: at.z, kind: j.done ? ('drop' as const) : ('mark' as const) }; }),
+};

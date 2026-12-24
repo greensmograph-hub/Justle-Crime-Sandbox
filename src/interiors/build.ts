@@ -6,7 +6,7 @@ import { holding, type Holds } from '../render/models';
 import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
-import { Kit, type Decorator, type PersonSpot, type Skin } from './kit';
+import { Kit, type Decorator, type PersonSpot, type Side, type Skin } from './kit';
 import { decayFlats, decayWall } from './decay';
 import { neglected } from '../world/rundown';
 import { keepsOwn, type Theme } from '../sim/decor';
@@ -16,6 +16,10 @@ import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
 import { shopFixtures, shopLook } from './rooms/shopfront';
+import { SIZE } from '../render/breakables';
+import type { Fixture, SiteKind } from '../sim/breaking';
+import { equipmentOf, hasEquipment } from '../sim/shopfit';
+import { shopBlocked } from '../world/fixtures';
 import { SHOPS, SHOP_SKINS } from './rooms/shops';
 import { HALLS, HALL_SKINS } from './rooms/halls';
 import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
@@ -29,7 +33,13 @@ const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.
 export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: number; y1: number }
 /** A piece of furniture or a rack that can be searched. `id` is its own among all those of its building. */
 export interface Cache { kind: Holds; x: number; y: number; z: number; place: number; room: RoomKind; id: number }
-export interface Built { caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
+/** A thing that can be smashed, see src/sim/breaking.ts. It is drawn on its own, so that breaking it does not rebuild the floor. */
+export interface Breakable {
+  site: SiteKind; /** Which one of that kind, such as the lot of a shop, and which of its pieces. */ id: number; i: number; kind: Fixture;
+  /** Its frame: where its back left corner stands, and where a metre along it and a metre out from it go. */ ox: number; oy: number; oz: number; ax: number; az: number; bx: number; bz: number; glow: number;
+  /** The space it takes, in the world. */ x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
+}
+export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; triangles: number }
 /** Rooms whose fittings are a shop's own, a bank's or nobody's to go through. */
 const NOT_SEARCHED: RoomKind[] = ['shop', 'vault', 'stairs', 'hut'];
 /** Rooms where what stands on shelves is goods rather than somebody's belongings. */
@@ -44,7 +54,7 @@ const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's, and `worn` what they have put on one's walls and floor. */
 export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], caches: Cache[] = [];
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
@@ -121,6 +131,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place) && level.n === (plan.units.get(r.place)?.level ?? level.n));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
+      // Shop equipment goes in first, so that everything else finds room round it. The player's own shop has none.
+      if (r.kind === 'shop' && r.place === l.id && hasEquipment(l.biz) && !owned(r.place) && !vacant(l, r.place)) equip(kit, r);
       // The caretaker's key cabinet hangs where nothing else is put in front of it.
       if (cabinet?.level === level && within(l, cabinet.u, cabinet.v, 0) && inRect(r, cabinet.u, cabinet.v)) {
         const { u, v } = cabinet, cu = u - r.u0; kit.claim(cu - 0.45, D - 0.7, cu + 0.45, D);
@@ -147,7 +159,19 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
-  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles, caches };
+  return { geometry: m.build(), solids, people, lamps, triangles: m.triangles, caches, breakables };
+
+  /** The two pieces that can be smashed, against a side wall in the customers' half, or wherever else there is room. */
+  function equip(kit: Kit, r: Room) {
+    for (const q of shopBlocked(l)) kit.claim(q.u0 - r.u0, q.v0 - r.v0, q.u1 - r.u0, q.v1 - r.v0);
+    equipmentOf(l.biz!).forEach(({ kind }, i) => {
+      const { w, d, h } = SIZE[kind], sides: Side[] = i ? ['right', 'left'] : ['left', 'right'];
+      // A small shop may have no clear wall: then it stands free, and as a last resort just inside the door, to one side.
+      const spot = kit.against(w, d, h, 0.35, sides) ?? kit.against(w, d, h, 0, sides) ?? kit.middle(w, d, 0.25) ?? kit.frame('left', i * (w + 0.1), i ? kit.w - d : 0, w, d);
+      const [ox, oz] = spot.at(0, 0), [ax, az] = spot.at(1, 0), [bx, bz] = spot.at(0, 1), [cx, cz] = spot.at(w, d);
+      breakables.push({ site: 'shop', id: l.id, i, kind, ox, oy: y, oz, ax: ax - ox, az: az - oz, bx: bx - ox, bz: bz - oz, glow: kit.glow, x0: Math.min(ox, cx), y0: y, z0: Math.min(oz, cz), x1: Math.max(ox, cx), y1: y + h, z1: Math.max(oz, cz) });
+    });
+  }
 
   function keepCaches(r: Room, found: ReturnType<typeof holding>) {
     for (const h of found) {

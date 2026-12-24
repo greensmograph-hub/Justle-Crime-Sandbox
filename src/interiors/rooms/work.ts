@@ -30,7 +30,7 @@ const part = (s: Spot, x: number, z: number, w: number, d: number, turn: Turn = 
   const box: Spot['box'] = (x0, y0, z0, x1, y1, z1, side, top, solid) => { const [a, b] = at(x0, z0), [c, e] = at(x1, z1); s.box(Math.min(a, c), y0, Math.min(b, e), Math.max(a, c), y1, Math.max(b, e), side, top, solid); };
   const [ox, oz] = at(0, 0);
   return {
-    w, d, box, art: s.art.at(ox, 0, oz, [0, Math.PI / 2, Math.PI, -Math.PI / 2][turn]),
+    w, d, box, at: (a, b) => s.at(...at(a, b)), art: s.art.at(ox, 0, oz, [0, Math.PI / 2, Math.PI, -Math.PI / 2][turn]),
     solid: (x0, y0, z0, x1, y1, z1) => { const [a, b] = at(x0, z0), [c, e] = at(x1, z1); s.solid(Math.min(a, c), y0, Math.min(b, e), Math.max(a, c), y1, Math.max(b, e)); },
     // A spot can only draw a face toward the room, so a turned one becomes a very thin box.
     face: (x0, y0, x1, y1, f, p) => { if (turn) box(x0, y0, f - 0.008, x1, y1, f + 0.004, p, p, false); else s.face(x + x0, y0, x + x1, y1, z + f, p); },

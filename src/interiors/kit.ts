@@ -19,6 +19,8 @@ export interface Spot {
   face(x0: number, y0: number, x1: number, y1: number, z: number, p: Paint): void;
   /** The same place as a frame for drawing models and round shapes in: see `render/models.ts`. Nothing drawn with it blocks anybody. */
   art: Shape;
+  /** Where a point of the spot is in the world, along it and out from it. */
+  at(x: number, z: number): [number, number];
   /** Something that blocks people without being drawn. */
   solid(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void;
   /** Somebody standing or working here, facing into the room (or toward the wall). */
@@ -162,7 +164,7 @@ export class Kit {
     const { room, level } = this, at = (x: number, z: number) => { const r = this.strip(s, a + x, b + z, a + x, b + z); return this.f.at(room.u0 + r.u0, room.v0 + r.v0); };
     const [ox, oz] = at(0, 0), [ax, az] = at(1, 0), [bx, bz] = at(0, 1);
     return {
-      w, d, art: new Shape(this.m, ox, level.y, oz, ax - ox, az - oz, bx - ox, bz - oz, this.glow, this.lite),
+      w, d, at, art: new Shape(this.m, ox, level.y, oz, ax - ox, az - oz, bx - ox, bz - oz, this.glow, this.lite),
       solid: (x0, y0, z0, x1, y1, z1) => { const r = this.strip(s, a + x0, b + z0, a + x1, b + z1); this.solid(room.u0 + r.u0, level.y + y0, room.v0 + r.v0, room.u0 + r.u1, level.y + y1, room.v0 + r.v1); },
       box: (x0, y0, z0, x1, y1, z1, side, top = side, solid = true) => { const r = this.strip(s, a + x0, b + z0, a + x1, b + z1); this.box(r.u0, y0, r.v0, r.u1, y1, r.v1, side, top, solid); },
       face: (x0, y0, x1, y1, z, p) => {
