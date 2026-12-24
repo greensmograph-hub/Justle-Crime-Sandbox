@@ -1,6 +1,6 @@
 import { callAt, pestsAt, pestsOf, spray } from '../sim/pests';
 import { lotFrame, lotOf, onLot } from '../world/city';
-import { levelAt, levelY, planOf, type Room } from '../world/interior';
+import { floorY, levelAt, planOf, type Room } from '../world/interior';
 import type { Play } from './features';
 import type { Game } from './game';
 import { doorway, inside } from './markers';
@@ -24,8 +24,8 @@ function fill(g: Game, lot: number, n: number): Vermin[] {
     const rooms = level!.rooms.filter(r => r.place === place && r.kind !== 'stairs');
     if (!rooms.length) continue;
     for (const what of ['rats', 'bugs'] as const) for (let i = 0; i < here[what] && count[what] < MOST[what]; i++, count[what]++) {
-      const room = rooms[i % rooms.length], q = spot(g, lot, room); g.walls.resolve(q, 0.12, levelY(n));
-      out.push({ rat: what === 'rats', place, x: q.x, y: levelY(n), z: q.z, yaw: Math.random() * 6.28, tint: Math.random(), go: 0, wait: Math.random() * 2, room });
+      const room = rooms[i % rooms.length], q = spot(g, lot, room); g.walls.resolve(q, 0.12, floorY(g.city, lot, n));
+      out.push({ rat: what === 'rats', place, x: q.x, y: floorY(g.city, lot, n), z: q.z, yaw: Math.random() * 6.28, tint: Math.random(), go: 0, wait: Math.random() * 2, room });
     }
   }
   return out;

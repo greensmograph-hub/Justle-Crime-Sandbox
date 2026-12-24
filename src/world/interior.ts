@@ -21,7 +21,7 @@ export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
-export interface Room extends Rect { kind: RoomKind; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
+export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
 export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
@@ -56,16 +56,29 @@ export function planOf(city: City, lotId: number): Plan {
 export const replan = (city: City, lotId: number) => { cache.get(city)?.delete(lotId); };
 export const unitOf = (city: City, place: number): Unit | undefined => planOf(city, lotOf(place)).units.get(place);
 export const placeLevel = (city: City, place: number) => unitOf(city, place)?.level ?? (place < 1000 ? shopLevel(city.lots[place]) : 0);
-export const placeY = (city: City, place: number) => levelY(placeLevel(city, place));
+/** Where a floor of a building really is. A cellar with a two-storey club in it is dug deeper than the rest. */
+export const floorY = (city: City, lot: number, n: number) => planOf(city, lot).levels.find(l => l.n === n)?.y ?? levelY(n);
+export const placeY = (city: City, place: number) => floorY(city, lotOf(place), placeLevel(city, place));
 export const roomsOf = (city: City, place: number) => planOf(city, lotOf(place)).levels.find(l => l.n === placeLevel(city, place))!.rooms.filter(r => r.place === place);
 /** The biggest room of a place: where people stand, loot lies and deliveries make sense. */
 export const mainRoom = (city: City, place: number) => roomsOf(city, place).reduce((a, b) => (area(b) > area(a) ? b : a));
+/** How much deeper a two-storey club is dug, how high its balcony is, and how far that comes out from the street wall. */
+export const CLUB_DROP = 2.4, DECK = 2.55, BALCONY = 2.6, WASH = { w: 3.4, d: 3 }, STAIR = { w: 1.25, run: 3.3 };
+/** Cellars that stay one storey, and ones with no corner free for a washroom, because of what is in a game saved before either. */
+const low = new WeakSet<Lot>(), unwashed = new WeakSet<Lot>();
+export const keepClub = (l: Lot, wash: boolean) => { low.add(l); if (!wash) unwashed.add(l); };
+/** The washroom and the balcony stairs built into a club, in the lot's u and v. */
+export function clubFixed(l: Lot, r: Room): { wash: Rect | null; stairs: Rect | null } {
+  return { wash: unwashed.has(l) ? null : washAt(r), stairs: r.deck ? { u0: r.u1 - STAIR.w, u1: r.u1, v0: r.v0 + BALCONY, v1: r.v0 + BALCONY + STAIR.run } : null };
+}
+export const washAt = (r: Rect): Rect => ({ u0: r.u0, u1: r.u0 + WASH.w, v0: r.v1 - WASH.d, v1: r.v1 });
 const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
 
 /** Whether a rectangle of floor in a place is clear of walls, counters, built-in fittings and doorways. */
 export function floorFree(city: City, place: number, r: Rect): boolean {
   const p = planOf(city, lotOf(place)), level = p.levels.find(l => l.n === placeLevel(city, place))!, room = level.rooms.find(q => q.place === place && r.u0 > q.u0 + 0.02 && r.u1 < q.u1 - 0.02 && r.v0 > q.v0 + 0.02 && r.v1 < q.v1 - 0.02);
   if (!room || FITTED.includes(room.kind) || !within(p.lot, r.u0, r.v1, WALL + 0.05) || !within(p.lot, r.u1, r.v1, WALL + 0.05)) return false;
+  if (room.kind === 'club' && Object.values(clubFixed(p.lot, room)).some(b => b && hits(b, r))) return false;
   if (room.kind === 'shop' && ((!level.n && r.v0 < 0.7) || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
   return level.openings.every(o => !o.type || !hits(clearance(o), r));
 }
@@ -151,7 +164,12 @@ function plan(city: City, l: Lot): Plan {
   if (basement) {
     open(-1, 2.7);
     const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && style !== 'suburb' && rng.chance(0.08);
-    if (club) { intoHall(room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id))), 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff'); }
+    if (club) {
+      const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
+      // Some of the roomier ones go down two storeys, with a balcony round the back.
+      if (!low.has(l) && R - WALL >= 10 && front - WALL >= 7 && own(l, 43) < 0.55) { level.y -= CLUB_DROP; hall.high = level.ceil + CLUB_DROP; hall.deck = DECK; }
+      intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff');
+    }
     else if (l.biz === 'bank') {
       // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
       const cages = Math.max(1, Math.floor((R - WALL + 0.12) / 3.4)) - 1 - (use === 'homes' && l.floors > 2 ? 1 : 0); units += Math.max(0, cages);

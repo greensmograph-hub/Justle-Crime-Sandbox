@@ -51,6 +51,11 @@ export class Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
     z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; return z;
   }
+  /** A floor of its own over this room, such as a balcony, `h` up. */
+  upstairs(h: number): Kit {
+    const z = new Kit({ ...this.room, high: this.ceil - h }, { ...this.level, y: this.level.y + h }, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
+    z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; return z;
+  }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
   get ceil() { return this.room.high ?? this.level.ceil; }
