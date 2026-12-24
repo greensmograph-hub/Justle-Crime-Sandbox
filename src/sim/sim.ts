@@ -29,7 +29,8 @@ import { hooked, type Hardware } from './hardware';
 import { finishRisk, inkFlaw, trackedCar } from './risks';
 import { faultLine, type Harm } from './damage';
 import { drawOf, powerFree, powerShort } from './power';
-import { isStraight } from './straight';
+import { isStraight, keepsClean } from './straight';
+import { needsCollector, noteCollection } from './bust';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { loseCash, payFrom, safeCash, safeGoods, safesIn, stashHeld, lockGoods, takeKept, washable, pocketCash } from './cash';
@@ -798,7 +799,8 @@ export class Sim {
     if (this.state.jobs.length >= 5) return 'Finish what you started first.';
         // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
     const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
-    const kind = rng.weighted<Job['kind']>([['deliver', 5], ['collect', 3], ['fetch', 3]]);
+    // Somebody who keeps it clean only sends for things that are legal to carry.
+    const clean = keepsClean(this, p), kind = clean ? 'fetch' : rng.weighted<Job['kind']>([['deliver', 5], ['collect', needsCollector(this, p) ? 8 : 3], ['fetch', 3]]);
     // A debt can be taken out of a place that has gone under; everything else needs somebody there.
     const others = this.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && b.owner !== p.id && (b.status !== 'shut' || kind === 'collect') && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
     const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
@@ -808,7 +810,7 @@ export class Sim {
     }).slice(2, 16);
     if (!near.length) return `${p.first} has nothing for you.`;
     const target = rng.pick(near);
-    const item = rng.pick(['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]), n = item === 'soil' || item === 'paper' ? 2 : 8;
+    const item = rng.pick((['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]).filter(k => !clean || !ITEMS[k].illegal)), n = item === 'soil' || item === 'paper' ? 2 : 8;
     const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
     j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p));
     return j;
@@ -848,6 +850,7 @@ export class Sim {
       if (b && b.owner >= 0) this.feel(this.state.people[b.owner], inGoods ? -8 : -4, inGoods ? `You cleared out valuables for ${g.first}` : `You collected a debt for ${g.first}`);
       if (!inGoods) this.crime(this.district(j.target), 3);
     }
+    if (j.kind === 'collect') noteCollection(this, g);
     j.done = true; this.state.dirty += j.pay; this.bump('jobs');
     this.feel(g, 8, 'You did a job for them');
     this.state.jobs = this.state.jobs.filter(x => x !== j);

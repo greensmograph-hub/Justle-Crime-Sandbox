@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLevel } from '../src/interiors/build';
 import { BREAKING, brokenAt, damage, damageOf, stageOf } from '../src/sim/breaking';
-import { BUST, bustFrom, claimBust, offerBust, takeBust } from '../src/sim/bust';
+import { BUST, bustFrom, claimBust, noteCollection, offerBust, takeBust } from '../src/sim/bust';
 import { errands, rough, send } from '../src/sim/rough';
 import { SHOPFIT, equipmentOf, hasEquipment, smashable, tradeLeft } from '../src/sim/shopfit';
 import { Sim, type Person, type Biz } from '../src/sim/sim';
@@ -13,7 +13,7 @@ const shop = (s: Sim) => s.state.biz.find(b => b.faction === -1 && b.status === 
 const wreck = (s: Sim, b: Biz, by: 'player' | 'crew' = 'player') => { for (let i = 0; i < 2; i++) damage(s, 'shop', b.lot, i, BREAKING.tough, by); };
 /** Somebody with a job to give, trusted enough. */
 function giver(s: Sim): Person {
-  const p = s.state.people.find(q => { q.rel = BUST.trust + 4; const ok = typeof offerBust(s, q) !== 'string'; if (!ok) q.rel = 0; return ok; })!;
+  const p = s.state.people.find(q => { q.rel = BUST.trust + 4; for (let i = 0; i < BUST.collections; i++) noteCollection(s, q); const ok = typeof offerBust(s, q) !== 'string'; if (!ok) q.rel = 0; return ok; })!;
   expect(p).toBeDefined(); return p;
 }
 const morning = (s: Sim) => { const day = s.state.day; while (s.state.day === day) s.advance(1); };
