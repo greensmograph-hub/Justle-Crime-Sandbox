@@ -32,6 +32,7 @@ import type { Glass } from '../render/glass';
 import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
+import { flungStep, type Flung } from './thrown';
 import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
@@ -75,6 +76,7 @@ export class Game {
   bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
   /** Knocked out and on the way down: seconds since, and what to say on coming round. */
   fallen: { t: number; text: string } | null = null;
+  /** Off a motorcycle and not yet back on their feet. */ flung: Flung | null = null;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0, /** Seconds since it last saw the player, and where. */ lost: 0, at: { x: 0, z: 0 } };
   /** The door whose lock is being picked, and the time since anybody looked. */
@@ -156,7 +158,7 @@ export class Game {
   }
   /** Down they go. The clinic comes once they have hit the ground. */
   private knockOut() {
-    const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
+    const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
     this.fallen = { t: 0, text }; this.sfx('punch');
   }
   private fallStep(dt: number) {
@@ -178,7 +180,7 @@ export class Game {
   }
   private respawn(text: string, at: Civic) {
     abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
-    leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
+    leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text}\n${where}`); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
@@ -189,7 +191,7 @@ export class Game {
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.fallen || this.drone.on || this.driving || this.mini) return;
+    if (this.fallen || this.flung || this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
     if (s.hand) {
       if (s.hand.furn && this.ghost) {
@@ -322,8 +324,8 @@ export class Game {
     const day = this.sim.state.day; restFor(this.sim, spot, hours);
     this.hooks.fade(this.sim.state.day > day ? `Day ${this.sim.state.day}` : hours === 1 ? 'An hour passes.' : `${Math.round(hours)} hours pass.`); this.hooks.save();
   }
-  use() { if (this.fallen) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
-  useAlt() { if (!this.fallen && !this.driving && !this.drone.on) this.target?.alt?.act(); }
+  use() { if (this.fallen || this.flung) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
+  useAlt() { if (!this.fallen && !this.flung && !this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
@@ -413,7 +415,7 @@ export class Game {
   update(dt: number, i: Input) {
     const p = this.player;
     if (this.fallen) { this.fallStep(dt); return; }
-    if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
+    if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
     const held = this.sim.state.hand ? null : inSlot(this.sim, this.weapon);
     this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
@@ -422,10 +424,10 @@ export class Game {
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
-      if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
+      if (this.flung) flungStep(this, dt); else if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
     this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); flyRounds(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
-    if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
+    if (this.driving || this.drone.on || this.ghost || this.mini || this.flung) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
     const zone = this.searchZone(), clear = !!zone && dist2(zone.x, zone.z, this.player.x, this.player.z) > zone.r * zone.r;
     if (this.wanted && (this.unseen += clear ? dt * 1.8 : this.crowd.searching ? dt : dt * 0.7) > patience(this)) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }

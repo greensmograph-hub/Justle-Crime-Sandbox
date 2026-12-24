@@ -1,7 +1,7 @@
 import type { Sfx } from '../audio';
 import { TONES } from './tone';
 import type { MiniGame } from '../game/minigame';
-import { LEADS, SlimJim, WireUp, type Job } from '../game/theft';
+import { LEADS, Scan, SlimJim, WireUp, type Job } from '../game/theft';
 
 const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)', FAINT = 'rgba(255,255,255,.18)';
 /** Each lead has its own colour and dashes, so the tangle can be followed either way. */
@@ -13,7 +13,7 @@ export class HotWire implements MiniGame {
   constructor(readonly job: Job, private play: (n: Sfx) => void) {}
   mount(el: HTMLElement) {
     const door = this.job instanceof SlimJim, cv = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1);
-    el.innerHTML = `<div class="theft"><div class="ui-title">${door ? 'Slim jim' : 'Under the dash'}</div><div class="slips"></div><div class="ui-hint"></div></div>`;
+    el.innerHTML = `<div class="theft"><div class="ui-title">${this.job instanceof Scan ? 'Fob scanner' : door ? 'Slim jim' : 'Under the dash'}</div><div class="slips"></div><div class="ui-hint"></div></div>`;
     cv.width = W * k; cv.height = H * k; cv.setAttribute('aria-hidden', 'true'); this.g = cv.getContext('2d')!; this.g.scale(k, k);
     this.bar = el.querySelector('.slips')!; this.hint = el.querySelector('.ui-hint')!; this.hint.before(cv); this.draw();
   }
@@ -30,8 +30,9 @@ export class HotWire implements MiniGame {
     let hint: string;
     if (job instanceof SlimJim) { this.door(job); hint = '<kbd>A</kbd><kbd>D</kbd> or mouse: slide the rod. It shakes on the link. <kbd>Space</kbd> hold: pull up'; }
     else if (job instanceof WireUp) { if (job.cranking) this.gauge(job); else this.wires(job); hint = job.cranking ? '<kbd>Space</kbd> hold: crank. Let go in the green' : '<kbd>A</kbd><kbd>D</kbd> or mouse: choose an end. <kbd>Space</kbd> strip it. Find Battery and Ignition'; }
+    else if (job instanceof Scan) { this.band(job); hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: turn the dial to the peak. <kbd>Space</kbd> hold: copy. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; }
     else return;
-    hint = job.done === 'won' ? job instanceof SlimJim ? 'Unlocked' : 'She runs' : job.done === 'lost' ? 'The alarm!' : hint + '. <kbd>E</kbd> give up';
+    hint = job.done === 'won' ? job instanceof SlimJim ? 'Unlocked' : job instanceof Scan ? 'Fob copied' : 'She runs' : job.done === 'lost' ? 'The alarm!' : hint + '. <kbd>E</kbd> give up';
     const key = `${hint}|${job.strikes}`; if (key === this.said) return; this.said = key;
     this.hint.innerHTML = hint; this.hint.className = `ui-hint${job.done === 'won' ? ' says cash' : job.done === 'lost' ? ' says bad' : ''}`; this.bar.innerHTML = [0, 1, 2].map(i => `<i class="${i < job.strikes ? 'gone' : ''}"></i>`).join(''); this.bar.title = `${3 - job.strikes} tries left`;
   }
@@ -52,6 +53,15 @@ export class HotWire implements MiniGame {
     g.fillStyle = INK; g.fillRect(x + wob * 0.6 - 9, 14 - up, 18, 16);
     // What the hand feels: a trace that shakes harder close to the link.
     g.beginPath(); for (let i = 0; i <= 120; i++) { const y = 200 + Math.sin(i * 0.9 + this.t * 30) * Math.sin(i * 0.31) * (1 + j.feel * 11); if (i) g.lineTo(x0 + 26 + i * 2.9, y); else g.moveTo(x0 + 26, y); } g.strokeStyle = j.feel > 0.6 ? TONES.cash : j.feel > 0.25 ? TONES.bank : DIM; g.lineWidth = 1.5; g.stroke();
+  }
+  /** The scanner's screen: a trace that stands up near the code, the dial under it, and how much has been copied. */
+  private band(j: Scan) {
+    const { g } = this, x0 = 40, x1 = W - 40, X = (v: number) => x0 + v * (x1 - x0), base = 130, shake = j.slipped < 0.35 ? Math.sin(this.t * 90) * 5 : 0;
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x0 - 12, 14, x1 - x0 + 24, base - 4);
+    g.beginPath(); for (let i = 0; i <= 160; i++) { const y = base - 8 - Math.abs(Math.sin(i * 1.7 + this.t * 26) * Math.sin(i * 0.43 + this.t * 3)) * (6 + j.signal * 90); if (i) g.lineTo(x0 + (i * (x1 - x0)) / 160, y); else g.moveTo(x0, y); }
+    g.strokeStyle = j.signal > 0.6 ? TONES.cash : j.signal > 0.25 ? TONES.bank : DIM; g.lineWidth = 1.5; g.stroke();
+    this.line([[x0, 156], [x1, 156]], DIM, 2); this.line([[X(j.dial) + shake, 142], [X(j.dial) + shake, 170]], INK, 5);
+    for (let i = 0; i < j.need; i++) { const w = (x1 - x0) / j.need, x = x0 + i * w; g.strokeStyle = DIM; g.lineWidth = 1.5; g.strokeRect(x + 3, 190, w - 6, 18); g.fillStyle = TONES.cash; g.fillRect(x + 3, 190, (w - 6) * (i < j.got || j.done === 'won' ? 1 : i === j.got ? j.copy : 0), 18); }
   }
   private wires(j: WireUp) {
     const { g } = this, n = j.ends.length, X = (i: number) => 50 + (i * (W - 100)) / (n - 1), top = 40, end = 186;

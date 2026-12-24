@@ -2,6 +2,7 @@ import { fobFloor, fobFrom } from '../world/fobs';
 import { levelAt, planOf } from '../world/interior';
 import { lotOf, onLot } from '../world/city';
 import { money } from '../core/money';
+import type { CarKind } from '../game/carPhysics';
 import type { Feature } from './features';
 import { officeAt } from './council';
 import { fieldOffice } from './feds';
@@ -14,9 +15,24 @@ import type { Result, Sim } from './sim';
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
-/** The fobs the player has come by, by building. Living or owning in a building, or holding keys to a home there, does as well. */
-export interface Fobs { have: number[] }
+/**
+ * Everything that opens by key fob. A new kind of fob lock belongs here: whether the player holds its fob, and if not,
+ * the scanner that copies one (`scanFob` in src/game/scan.ts plays it). Buildings and cars use it, and the player's own
+ * places take a fob lock as a piece of equipment.
+ */
+export interface Fobs { /** Buildings the player has a fob for. Living or owning in one, or holding keys to a home there, does as well. */ have: number[]; /** Whether they own a fob scanner. */ scanner?: boolean }
 export const fobs = { fresh: (): Fobs => ({ have: [] }) } satisfies Feature<Fobs>;
+
+/** The cars that lock by fob. No jimmy opens them and there is nothing to hot-wire: it takes the scanner. */
+const FOB_CARS: ReadonlySet<CarKind> = new Set<CarKind>(['coupe', 'offroad', 'limo', 'sportbike']);
+export const fobCar = (kind: CarKind) => FOB_CARS.has(kind);
+export const SCANNER = { price: 900, /** Shops that sell one. */ at: ['phones', 'chop'] as readonly string[] };
+export const hasScanner = (sim: Sim) => !!sim.state.x.fobs.scanner;
+export function buyScanner(sim: Sim): Result {
+  if (hasScanner(sim)) return no('You have one.');
+  if (sim.state.dirty < SCANNER.price) return no(`It is ${money(SCANNER.price)}, in cash.`);
+  sim.state.dirty -= SCANNER.price; sim.state.x.fobs.scanner = true; return ok('A fob scanner. Cars with a key fob are yours to try');
+}
 
 export function hasFob(sim: Sim, lot: number): boolean {
   const s = sim.state, here = (place: number) => lotOf(place) === lot;

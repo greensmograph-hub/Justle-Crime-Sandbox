@@ -63,6 +63,8 @@ export class Kit {
   get ceil() { return this.room.high ?? this.level.ceil; }
   /** The floor, or this room's share of it, holds so much already that extras are better left out. */
   get full() { return this.m.triangles > 9800 || this.m.triangles > this.limit + 900; }
+  /** Triangles on the floor so far, for a decorator whose centrepiece may go past the room's share. */
+  get drawn() { return this.m.triangles; }
   /** Whether this room has used up its share of the floor's detail. */
   get lite() { return this.m.triangles > this.limit; }
   /** A surface. Timber and cloth without a scale are taken to be furniture, and get a polished grain and an upholstery weave. */

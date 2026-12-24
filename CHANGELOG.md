@@ -9,6 +9,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - An arrest leaves you at the front desk, facing the door.
 - Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
 - Test tour: "The police station house".
+- Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
@@ -19,7 +20,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
-- Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- Cellar clubs have a long bar, a roped VIP platform, sofas and tables, and each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- A cellar club puts on one of four things: a DJ and dance floor, a live band, a cabaret with a grand piano and a singer, or a card room with gaming tables, slot machines and a cashier cage.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
 - Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
@@ -32,6 +34,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
 - Sewing machines have their own steady stitching sound.
 - Abandoned cars are now the rusted car model.
+- Muscle cars, off-roaders, limousines and sport bikes now lock by key fob. No slim jim or hot-wiring: you need a fob scanner, $900 at a phone shop or chop shop, and copy the code off the dial. Dragging the driver out of one in traffic still works.
+- Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
+- Test tour: "Cars with key fobs" and "Fob locks on your places".
 
 ## 0.68.0
 

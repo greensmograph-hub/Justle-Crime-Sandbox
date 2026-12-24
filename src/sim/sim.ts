@@ -42,7 +42,7 @@ import { batchDone, batchStarted, betterBy, bookPace, hiddenGoods, inWork, isDep
 import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
-import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, ONLINE,
+import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, RISK, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
@@ -1104,7 +1104,7 @@ export class Sim {
     }
   }
   callRaid(gang: Gang, b: Biz) {
-    this.state.raid = { biz: b.lot, gang, eta: (this.has(b.lot, 'camera') ? 8 : 5) + (captainFor(this, 'eyes') ? 3 : 0), active: false };
+    this.state.raid = { biz: b.lot, gang, eta: (this.has(b.lot, 'camera') ? 8 : 5) + (captainFor(this, 'eyes') ? 3 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobDelay : 0), active: false };
     this.say(`The ${this.factionName(gang)} are coming for ${this.lotName(b.lot)}. Get there.`, 'bad');
   }
   /** Settle a raid. If you weren't there, your guards decide it. */
@@ -1112,7 +1112,7 @@ export class Sim {
     const r = this.state.raid; if (!r) return;
     const b = this.bizAt(r.biz)!, guards = this.guards(b);
     this.state.raid = null;
-    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
+    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
       this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');

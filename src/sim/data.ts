@@ -132,7 +132,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
@@ -184,6 +184,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
   corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },
+  fobdoor: { name: 'Key fob lock', cost: 650, w: 0.35, d: 0.2, h: 1.35, note: 'Puts the doors on a key fob. Burglars get in far less often, and a raid takes longer to force its way in' },
   safe: { name: 'Safe', cost: 900, w: 0.8, d: 0.7, h: 1.1, note: 'Locks away $20,000 and 30 goods. Thieves and raiders almost never get in' },
   fan: { name: 'Circulation fan', cost: 140, w: 0.6, d: 0.5, h: 1.5, note: 'Keeps the air moving round 6 planters, so mold can’t take hold' },
   filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Takes the smell of about 4 plants or machines out of this room, weed or Brick cutting' },
@@ -389,6 +390,7 @@ export const RISK = {
   /** A stolen car going on a lift. */ tracker: 0.2,
   /** A day with at least auditFloor in the books, with and without a Ledger AI, and the share frozen. */ audit: 0.03, auditServer: 0.05, auditFloor: 200, auditTake: 0.5,
   /** A day for a safehouse or backroom with something lying about; what a camera and each guard leave of it; goods they can carry. */ burgle: 0.06, camera: 0.3, guard: 0.35, haul: 30,
+  /** What a fob lock leaves of the chance of a burglary, how many hours longer it holds a raid up, and what it adds to the odds of the raid failing. */ fob: 0.35, fobDelay: 4, fobHold: 0.2,
 };
 /** Cartridges a DTG printer's tank holds. */
 export const INK_TANK = 4;
