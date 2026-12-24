@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Bicycle stores buy bicycle parts, pipes and paint from you now, and no longer sell them. Garden supplies sell the bicycle parts. Pipes come from garages, chop shops and gas stations, and paint from garden supplies, as before.
 - Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
