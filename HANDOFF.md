@@ -148,6 +148,13 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **Crew hangouts and hustle crews (0.54.0).** `x.rivals.crews` now holds hustle crews too (`hustle` set). Skip them wherever a crew means a corner. The pool hall and gaming den are warehouses reserved by `isHideout`; see README "Hustle crews and hangouts" before adding a building type that could claim them.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
 
+### Bicycles
+
+- Car kinds with `pedal` set are bicycles (README "Bicycles"). They are never `lastCar` or `state.car`, so code that loops over cars should skip them where it means engines, trunks or theft for parts.
+- New economy numbers, for the Claude project to judge: `GRADES`, `DRESS`, `EXTRAS` and `TRADE` in `src/sim/bicycles.ts`, and `bikeparts`, `bikeframes`, `bicycles`, `bikejig`, `bikestand`, `bikerack` and `wheelstand` in `src/sim/data.ts`. A shop with one rack sells about three a day at about $100 each.
+- People on bicycles pedal through a small hook in `src/render/people.ts` and `peopleMotion.ts`.
+- Not done: the city is flat, so uphill and downhill hardly show. There are no bicycle lanes and no delivery work by bicycle.
+
 ## What the merge kept
 
 | Area | What the game has now |

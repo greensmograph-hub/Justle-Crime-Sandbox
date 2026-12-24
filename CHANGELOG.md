@@ -4,6 +4,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
+- A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.
+- Make it yours: frame, fork, rims, tires, saddle and spoke lights, a basket for 1 crate, a lock, better gears and brakes, knobby tires, mudguards, axle pegs and cards in the spokes. You see it on your bicycle before you pay.
+- Bicycles stand at racks and other people ride them. You can steal one, with bolt cutters if it is chained, and yours can be stolen. A lock makes that rare, and so does wheeling it inside.
+- Run your own bicycle shop. Weld frames on a jig, build bicycles on an assembly stand, true the wheels and put them on a rack. Buyers come in by day and ride off on them. Work on your own bicycle there at half price, take one apart, or sell one to somebody in the street.
+- Test tour: "Riding a bicycle", "The bicycle store", "Taking one, and losing one" and "Your own bicycle shop". The Grow house game starts with an old bicycle outside.
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
