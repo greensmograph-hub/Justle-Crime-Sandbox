@@ -93,6 +93,7 @@ const ART: Record<Icon, string> = {
   car: '45722 55511 27c43 28c12 3a331 aa331 4b113 bb113 27114 d7114',
   pistol: '24c33 24c12 36a21 88342 87413 9a241 57221 48111',
   crowbar: 'b1312 d2222 b3222 95232 77232 59232 3b232 1d322 1d113',
+  cutters: '2d223 3b223 49223 58213 cd223 bb223 a9223 98213 76222 63231 73231 84231 93231 62211 92211',
   blade: '1a622 29513 6a122 78324 96324 b4224 d3114 88112',
   baton: 'c2223 a4223 86222 68222 4a222 2c222 1e121 88321',
   snub: '35843 35812 47513 b5122 88342 89413 9b241 67221 5a111',
@@ -101,7 +102,7 @@ const ART: Record<Icon, string> = {
   rifle: '08b12 07b13 89732 b8332 da222 55513 56321 78111',
   ...(Object.fromEntries(FIND_KEYS.map(k => [k, FINDS[k].art])) as Record<Find, string>),
 };
-const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, blade: 0xb8c4d0, baton: 0x586478, snub: 0xb0a898, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
+const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, cutters: 0xd8483a, blade: 0xb8c4d0, baton: 0x586478, snub: 0xb0a898, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, top: 0x5a86c8, shoes: 0xe0523c, chain: 0xf0b830, car: 0x3d7ac8 };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
   const c = k in ITEMS ? ITEMS[k as Item].color : k in FINDS ? FINDS[k as Find].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;

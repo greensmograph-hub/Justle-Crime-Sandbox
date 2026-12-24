@@ -1,4 +1,5 @@
 /** The map across the whole screen: drag to move, scroll to zoom, click for a marker, right-click to save a pin. Given a round, clicks plan it instead. */
+import { customName } from '../sim/names';
 import { directory } from '../world/tenants';
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
@@ -256,7 +257,7 @@ export class BigMap {
     if (near > 1.5) for (const m of this.g.city.landmarks) write(m.name, ...this.screen(m.x, m.z), 22);
     if (this.zoom > 3.2 || this.only.size) for (const l of this.g.city.lots) {
       const kind = l.civic ?? l.biz; if (!kind || (this.only.size && !this.only.has(kind))) continue;
-      const [x, y, room] = this.lot(l); write(l.biz === 'home' ? 'Home' : l.name, x, y + Math.min(29, Math.max(20, room)) / 2 + 10, 19);
+      const [x, y, room] = this.lot(l); write(customName(this.g.sim, l.id) ?? (l.biz === 'home' ? 'Home' : l.name), x, y + Math.min(29, Math.max(20, room)) / 2 + 10, 19);
     }
   }
   /** A card by the pointer that says what is under it. */
@@ -288,7 +289,7 @@ export class BigMap {
     let title = '', type = '', icon: Place | undefined;
     if (l) {
       const at = addressOf(city, l.id).text, what = l.civic || !l.biz ? '' : l.biz === 'home' ? 'Your safehouse' : BIZ[l.biz].label;
-      icon = l.civic ?? l.biz ?? undefined; title = l.biz === 'home' ? 'Home' : l.name || at;
+      icon = l.civic ?? l.biz ?? undefined; title = customName(sim, l.id) ?? (l.biz === 'home' ? 'Home' : l.name || at);
       type = title === at ? '' : what ? `${what} · ${at}` : at;
       const b = l.biz && l.biz !== 'home' ? sim.bizAt(l.id) : null;
       if (l.biz && l.biz !== 'home') {

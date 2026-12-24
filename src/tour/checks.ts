@@ -139,7 +139,7 @@ function rented(out: boolean, owned = false): Jump {
       cash(s, 500, out ? 2000 : 150);
       if (owned) { s.buyFlat(place, true); furnish(s, place, 'sofa'); s.state.bank = 0; }
       if (!out) return;
-      rentUnit(s, place); s.bizAt(place)!.store.weed = 40; furnish(s, place, 'shelf'); furnish(s, place, 'sofa');
+      rentUnit(s, place); s.state.x.arms.own.push('cutters'); s.state.x.arms.melee = 'cutters'; s.bizAt(place)!.store.weed = 40; furnish(s, place, 'shelf'); furnish(s, place, 'sofa');
       const l = s.city.lots[lotOf(place)], r = mainRoom(s.city, place), [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2);
       crate(s, { x, y: placeY(s.city, place) + 0.05, z }, 'paper', 10);
       s.state.bank = 0; for (let i = 0; i <= LEASE.grace; i++) lease.day(s);
@@ -670,11 +670,11 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [12, 23].flatMap(hour => (['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse'] as const).flatMap(district => [0, 1].map(i => ({ kind: 'civ' as const, look: hour * 100 + district.length * 31 + i * 7, at: { district, hour } }))))) } },
   ]),
   ...group('New 16: renting', [
-    { id: 'rent', title: 'Renting a place', todo: 'You are at a locked backroom with $150 in the bank. Press E and choose Rent it. Go in, look at Empire on the phone, then sleep at home a few times without adding money.', expect: 'The deposit is two days of rent. Each morning the rent leaves your bank. When you are short, warnings count down three days, then you are evicted. Empire shows what is owed, and lets you pay it, buy the place or give it up.',
+    { id: 'rent', title: 'Renting a place', todo: 'You are at a locked backroom with $150 in the bank. Press E and choose Rent it. Go in, look at Empire on the phone and give the place a name under Your places, then sleep at home a few times without adding money.', expect: 'The deposit is two days of rent. Each morning the rent leaves your bank. When you are short, warnings count down three days, then you are evicted. Empire shows what is owed, and lets you pay it, buy the place or give it up. Your name for the place shows wherever it is listed, and goes when the place does.',
       go: rented(false) },
-    { id: 'eviction', title: 'Evicted', todo: 'You were evicted and there is a chain across the door. Press E on it, cut the chain and get your things out. Then wait two days.', expect: 'Cutting takes three links: close the jaws on the weld, then tap fast. Inside, your shelf, crates and goods are still there to carry out. Two days after the eviction the place is emptied and the rest is gone.',
+    { id: 'eviction', title: 'Evicted', todo: 'You were evicted and there is a chain across the door. You have bolt cutters: press 2 to hold them, then press E on the chain, cut it and get your things out. Then wait two days.', expect: 'Without the cutters in your hand the button is off. Cutting takes three links: close the jaws on the weld, then tap fast. Inside, your shelf, crates and goods are still there to carry out. Two days after the eviction the place is emptied and the rest is gone.',
       go: rented(true) },
-    { id: 'bills', title: 'Unpaid upkeep', todo: 'You own this backroom and your bank is empty. Sleep at home until the utilities are cut off, then look at Empire on the phone. Put money in the bank and pay.', expect: 'Three days of warnings, then no power: machines stop. Paying brings it back at once. Left until ten days of upkeep are owed, it is foreclosed and chained, and you get half its price back less the debt.',
+    { id: 'bills', title: 'Unpaid upkeep', todo: 'You own this backroom and your bank is empty. Sleep at home until the utilities are cut off, then look at Empire on the phone. Go and look inside while the power is off. Put money in the bank and pay.', expect: 'Three days of warnings, then no power: machines stop and the room is dark. Paying brings both back at once. Left until ten days of upkeep are owed, it is foreclosed and chained, and you get half its price back less the debt.',
       go: rented(false, true) },
   ]),
   ...group('New 17: signs and adverts', [
@@ -757,7 +757,7 @@ export const CHECKS: Check[] = [
   ...group('Making and selling', [
     { id: 'growing', title: 'Growing plants', todo: 'You hold potting soil at your planter, with seeds and water in your pockets. Press E to plant. After about two minutes the soil can be watered. Then sleep in the bed, trim and harvest.', expect: 'The planting game runs, the plant shows as growing with hours left, and harvest gives at least 20 weed, more after good work. Planting soaks the soil by itself, and the watering game comes once it dries, about six hours later. Each planting uses 1 soil, 1 seed packet and 1 water.', go: workshop('planter', 'soil', 2) },
     { id: 'handwork', title: 'Working a batch by hand', todo: 'Load the still with the sugar (E), then press E again to work it by hand. The oven beside it takes your weed and snacks.', expect: 'The heating game opens and reports how well you did. A good batch comes out bigger than the 8 it says. The still and the oven give off smoke while they work.', go: workshop('still', 'sugar', 8, ['oven']) },
-    { id: 'deliveries', title: 'Jobs and deliveries', todo: 'Talk to the shopkeeper and "Ask for work". Follow the marker and finish it. Then order a drying rack from the phone (Order) and place it at home.', expect: 'The job appears with a marker and pays when done. A drone drops the order outside your place about an hour later as a box you can carry in.',
+    { id: 'deliveries', title: 'Jobs and deliveries', todo: 'Talk to the shopkeeper and "Ask for work". Follow the marker and finish it. Then order a drying rack from the phone (Order) and place it at home.', expect: 'The job appears with a marker and pays when done. A drone drops the order outside your place about an hour later as a box you can carry in. Left there more than half a day with nobody around, it can be stolen: you get a warning first.',
       go: atShop(20, 1, 1500, ['corner', 'diner', 'bar']) },
     { id: 'trust', title: 'Trust and favors', todo: 'Talk to the shopkeeper. Catch up, buy something, sell them weed at different prices, and use a favor for an introduction.', expect: 'Trust moves the way each row says, what they remember is listed, and the person you are introduced to is marked and warmer to you.',
       go: atShop(20, 3, 500, ['bar', 'diner', 'corner'], s => { s.state.bag.weed = 20; }) },
