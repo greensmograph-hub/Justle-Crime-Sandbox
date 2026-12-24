@@ -8,7 +8,7 @@ import type { Feature } from './features';
 import { contraband } from './laws';
 import { POLICE } from './options';
 import { isRack } from './posts';
-import { dayOfRisk, gangOn, hourOfRisk, RISK, skimmed, squeeze, sweep, sweepCost, wareOf, type Press, type Skim, type Sweep } from './pressure';
+import { dayOfRisk, gangOn, hourOfRisk, RISK, seen, skimmed, squeeze, sweep, sweepCost, wareOf, type Press, type Skim, type Sweep } from './pressure';
 import { onRoad } from './routes';
 import { onClock, within, type Hours } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
@@ -106,14 +106,14 @@ export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = g
  * to the price and to police heat, the hours lost when police stop them, and the days lost when they are arrested.
  */
 export function forecast(sim: Sim, corner: number, good: Good, p: Person, second?: Good): { sold: number; took: number; /** What police take, in goods. */ lost: number } {
-  const goods: Good[] = second && second !== good ? [good, second] : [good], s = sim.state, d = sim.city.corners[corner].district, law = POLICE[sim.options.police], work = sim.bend('work', p, p.post), wary = sim.bend('heat', p), usual = 0.75 + 0.3 * s.wealth[d];
+  const goods: Good[] = second && second !== good ? [good, second] : [good], s = sim.state, d = sim.city.corners[corner].district, law = POLICE[sim.options.police], work = sim.bend('work', p, p.post), wary = sim.bend('heat', p), eyes = seen(sim, corner), usual = 0.75 + 0.3 * s.wealth[d];
   const line = goods.map(k => ({ k, S: SELL[k], hot: contraband(sim, k), each: cornerPrice(sim, corner, k) / (s.market[d][k] ?? 1), most: mostOf(sim, corner, k, goods.length), share: shareOf(goods, k), market: s.market[d][k] ?? 1 }));
   let heat = s.heat[d], sold = 0, took = 0, lost = 0, held = 0;
   for (let day = 0; day < CORNERS.ahead; day++) {
     let left = 1;
     for (let h = 0; h < 24; h++) {
       heat = Math.max(0, heat - 0.9 * law.cool); if (!onClock(sim, p, h)) continue;
-      const crowd = line.map(o => Math.min(left * o.most, customers(sim, corner, o.k, h, heat) * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0 };
+      const crowd = line.map(o => Math.min(left * o.most, customers(sim, corner, o.k, h, heat) * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary * eyes) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0 };
       lost += risk * CORNERS.lose + raid.lost; held += risk * CREW.arrest + raid.held;
       line.forEach((o, i) => {
         const sale = Math.min(left * o.most, crowd[i]) * (1 - risk) * (1 - Math.min(1, raid.odds * RISK.hide)); left -= sale / o.most; sold += sale; took += sale * o.each * o.market;
@@ -180,7 +180,7 @@ function sell(sim: Sim, corner: number, q: Pitch, p: Person, from: Biz) {
   for (const { k, item, n: left } of stock) {
     const S = SELL[k], n = Math.min(left, wants(sim, corner, k), Math.floor(customers(sim, corner, k) * shareOf(goods, k) * sim.bend('work', p, p.post) + sim.rng.next())); if (n < 1) continue;
     if (first && ambushed(sim, p, corner)) { from.store[item] -= n; return; }
-    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p))) {
+    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p) * seen(sim, corner))) {
       const lost = Math.min(left, CORNERS.lose); from.store[item] -= lost; sim.say(`Police stopped ${p.first} on ${name} and took ${lost} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (sim.rng.chance(CREW.arrest)) arrest(sim, p); return;
     }
     first = false; const share = Math.round(n * cornerPrice(sim, corner, k, item) * cutOf(sim, p)), took = share - skimmed(sim, q, share);

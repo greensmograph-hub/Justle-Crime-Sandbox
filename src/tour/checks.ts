@@ -385,7 +385,7 @@ function cornerSet(s: Sim, good: Good, second?: Good) {
   s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(seller, 'runner', b.lot); openCorner(s, at, seller, good, second); cash(s, 1000); return { at, seller };
 }
 /** On the pavement a few steps along from whoever sells there, on whichever side is clear. */
-function byCorner(g: Game, at: number, far = 4.2) {
+export function byCorner(g: Game, at: number, far = 4.2) {
   const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * far, z: q.z + sz * k * far })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
   stand(g, { ...o, y: groundHeight(g.city, o.x, o.z) }); gather(g); face(g, q);
 }

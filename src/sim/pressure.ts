@@ -18,6 +18,7 @@ import { GOODS, SELL, held, kindOf, pitchAt, worked, type Good, type Pitch } fro
  */
 export const RISK = {
   /** Odds of a sweep in an hour of selling, at the highest heat. Goods lost to one, odds of an arrest, and hours the seller stays away. */ sweep: 0.012, grab: 8, taken: 0.35, hide: 2,
+  /** How many of the ordinary stops still happen when somebody is on the lookout. */ eyes: 0.35,
   /** Odds each day that one gang next door pushes in, when it neither likes nor hates the player, and how much less that is with somebody watching. */ push: 0.03, watched: 0.35,
   /** What is left of the trade with a rival on the corner, and the turf it gives them each day. */ left: 0.6, turf: 2.5,
   /** Odds each day that one guard chases them off, that they lose interest, and, after some days with nobody in their way, that they beat up the seller. */ drive: 0.4, bored: 0.05, patience: 3, beat: 0.35, hurt: [15, 35] as const,
@@ -51,6 +52,8 @@ export function callOff(sim: Sim, corner: number): Result { const p = lookoutAt(
 export const muscle = (sim: Sim, corner: number): Person[] => { const w = lookoutAt(sim, corner); return [...(w && working(sim, w) ? [w] : []), ...sim.owned().filter(b => sim.lot(b).corner === corner).flatMap(b => sim.guards(b))]; };
 
 // ---------- police ----------
+/** How often police get to stop a seller, against one nobody watches out for. */
+export const seen = (sim: Sim, corner: number) => (watchFor(sim, corner) ? RISK.eyes : 1);
 /** Odds that police sweep a corner in an hour of selling there. */
 export const sweepOdds = (heat: number) => (heat / 100) * RISK.sweep;
 /** Police go over the corner. With a lookout the seller is gone before they arrive. True if that ends the hour's trade. */
@@ -81,7 +84,7 @@ export function pushIn(sim: Sim, corner: number, g: Gang) {
   sim.say(`${sim.factionName(g)} started selling on ${nameOf(sim, corner)}, right next to your seller`, 'bad');
 }
 /** They are gone from the corner, for whatever reason. */
-export function pushOut(sim: Sim, corner: number, how: string) { const q = pressAt(sim, corner); if (!q) return; delete of(sim).press[corner]; sim.say(`${sim.factionName(q.gang)} left ${nameOf(sim, corner)}. ${how}`, 'good'); }
+export function pushOut(sim: Sim, corner: number, how: string) { const q = pressAt(sim, corner); if (!q) return; delete of(sim).press[corner]; sim.bump('seenOff'); sim.say(`${sim.factionName(q.gang)} left ${nameOf(sim, corner)}. ${how}`, 'good'); }
 function dayOfPress(sim: Sim, corner: number) {
   const q = pressAt(sim, corner);
   if (!q) { for (const g of GANGS) { const n = pushOdds(sim, corner, g); if (n > 0 && sim.rng.chance(n)) { pushIn(sim, corner, g); return; } } return; }

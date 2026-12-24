@@ -4,10 +4,13 @@ import { CHECKS } from '../src/tour/checks';
 import { setScene, tourSim } from '../src/tour/run';
 import { loadMarks, REAL_SAVE, saveSlot, TOUR_SAVE } from '../src/tour/store';
 import { Sim } from '../src/sim/sim';
+import { held, openCorner, pitchAt, worked } from '../src/sim/corners';
+import { checkCount, postLookout, pressAt, warnSeller } from '../src/sim/pressure';
+import { knownGang } from '../src/sim/unlocks';
 import { street } from './street';
 
 const weed = SCENARIOS[0];
-const build = () => { const sim = tourSim(weed.start); beginRun(sim, weed); const g = street(0, sim); setScene(g, weed.start); return g; };
+const build = (of = weed) => { const sim = tourSim(of.start); beginRun(sim, of); const g = street(0, sim); setScene(g, of.start); return g; };
 
 describe('test tour scenarios', () => {
   it('gives every task its own id, apart from the checks', () => {
@@ -46,6 +49,15 @@ describe('test tour scenarios', () => {
     const s = build().sim; s.state.stats.weedCash = 3000;
     expect(advanceRun(s).map(t => t.id)).toContain('weed.goal');
     s.advance(30); expect(runLines(s)[0]).toBe('Goal reached on day 1 (0 hours in)');
+  });
+  it('starts the two corners with trouble on one, and can be won in about the days it says', () => {
+    const run = SCENARIOS.find(q => q.id === 'corner')!, g = build(run), s = g.sim, [c] = worked(s); expect(advanceRun(s)).toEqual([]); expect(s.state.dirty).toBe(900); expect(held(s).length).toBeGreaterThan(1); expect(pressAt(s, c)).toBeTruthy(); expect(knownGang(s, 1)).toBe(true);
+    const helpers = s.state.people.filter(p => p.job === 'street' && !p.crew && p.met && p.rel >= s.trustFor('hire', p)), shop = s.state.people[pitchAt(s, c)!.who].post; expect(helpers).toHaveLength(3); expect(g.crowd.list.some(a => a.kept === `press${c}`)).toBe(true);
+    expect(checkCount(s, c).ok).toBe(true); expect(warnSeller(s, c).ok).toBe(true); const [w, r] = helpers; for (const p of [w, r]) expect(s.recruit(p).ok).toBe(true);
+    s.assign(w, 'guard', shop); s.assign(r, 'runner', shop); expect(postLookout(s, c, w).ok).toBe(true); const next = held(s).filter(k => k !== c && !worked(s).includes(k)); expect(openCorner(s, next[0], r, 'chip').ok).toBe(true); expect(openCorner(s, c, s.state.people[pitchAt(s, c)!.who], 'weed', 'vapes').ok).toBe(true);
+    expect(advanceRun(s).map(t => t.id.split('.')[1])).toEqual(['count', 'lookout', 'second', 'both']); expect(s.crew()).toHaveLength(3);
+    let day = 0; for (let h = 0; h < 24 * 20 && !day; h++) { s.advance(1); if (!pitchAt(s, next[0]) && r.crew === 'runner' && held(s).includes(next[0])) openCorner(s, next[0], r, 'chip'); if (advanceRun(s).some(t => t.id === 'corner.goal')) day = h / 24; }
+    expect(day).toBeGreaterThan(3); expect(day).toBeLessThan(18); expect(runLines(s).join('\n')).toContain('Sold on corners');
   });
   it('leaves an ordinary game without a scenario', () => { const s = new Sim(5); expect(advanceRun(s)).toEqual([]); expect(runLines(s)).toEqual([]); });
 });
