@@ -56,6 +56,7 @@ import { bodyOf } from '../sim/wellbeing';
 import { buyVan, forecourt, giveKeys, haul } from '../sim/routes';
 import { lookAround, shelvesNear } from '../game/security';
 import type { Biz } from '../sim/sim';
+import type { Furn } from '../sim/sim';
 import { me, type ArrestLevel } from '../sim/needs';
 import type { Options } from '../sim/options';
 import type { Start } from '../sim/story';
@@ -370,8 +371,8 @@ const straightShop = (): Jump => {
 };
 
 /** Inside your own shop, looking at one of its machines. */
-function inShop(g: Game, kind: FurnKind) {
-  const f = g.sim.state.furn.find(x => x.kind === kind)!, l = g.sim.lot(g.sim.bizAt(f.lot)!), q = g.furnPoint(f);
+function inShop(g: Game, kind: FurnKind, which: (f: Furn) => boolean = () => true) {
+  const f = g.sim.state.furn.find(x => x.kind === kind && which(x))!, l = g.sim.lot(g.sim.bizAt(f.lot)!), q = g.furnPoint(f);
   stand(g, front(l, -1.5)); if (!standBy(g, { ...q, y: q.y + 0.02 + FURN[kind].h * 0.6 }, t => t.label.includes(FURN[kind].name) || t.label.includes(FURN[kind].name.toLowerCase()), q.y)) face(g, q);
 }
 
@@ -702,7 +703,9 @@ export const CHECKS: Check[] = [
   ]),
   ...group('New 18: pests', [
     { id: 'weed-farm', title: 'Growing takes three days', todo: 'Seven plants stand in a place you own, at every stage, with one fan too few and mold on one. Walk round them, water a dry one, sleep a day or two, then look at what the place says is unprotected under Empire (Tab).', expect: 'Seedlings, leafy plants and plants in flower look different, each under a pink grow light. The fan blades turn, with a soft sound of moving air. Looking at one gives its stage, hours left and any mold. Each morning the lights cost $8 a plant, mold spreads until there are enough fans, and smell and pests are warned about.',
-      go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')); lot = b.lot; b.store.water = 12; [68, 60, 40, 30, 16, 8, 2].forEach((left, i) => { const f = furnish(s, lot, 'planter'); if (f) Object.assign(f, { left, crop: true, wet: i % 3 === 1 ? 0.2 : 1, mold: i === 3 }); }); furnish(s, lot, 'fan'); cash(s, 1500); s.state.bag.water = 4; }, place: (g: Game) => inShop(g, 'planter') }; })() },
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')); lot = b.lot; b.store.water = 12; [68, 60, 40, 30, 16, 8, 2].forEach((left, i) => { const f = furnish(s, lot, 'planter'); if (f) Object.assign(f, { left, crop: true, wet: i % 3 === 1 ? 0.2 : 1, mold: i === 3 }); }); furnish(s, lot, 'fan'); cash(s, 1500); s.state.bag.water = 4; }, place: (g: Game) => inShop(g, 'planter', f => f.lot === lot) }; })() },
+    { id: 'weed-juice', title: 'Juice on the weed chain', todo: 'At home, find the moldy plant. Then water a dry one, trim the ripe one, collect from the oven and the drying rack, and sell some to somebody in the street.', expect: 'Glowing green motes hang over the mold. Water, leaves and steam fly from what you work on, the hand-work picture jumps and stamps a result, and a sale brings a nod, bills and a cash sound. The game runs as smoothly as before.',
+      go: { sim: (s: Sim) => { const lot = s.city.home; s.home().store.water = 12; [30, 0, 40].forEach((left, i) => { const f = furnish(s, lot, 'planter'); if (f) Object.assign(f, { left, crop: true, done: i === 1 ? 1 : 0, wet: i === 2 ? 0.2 : 1, mold: i === 0 }); }); const o = furnish(s, lot, 'oven'); if (o) o.done = 1; const d = furnish(s, lot, 'dryer'); if (d) d.done = 1; s.state.bag.water = 4; s.state.bag.weed = 12; s.state.hour = 13; }, place: (g: Game) => { atHome(g); const f = g.sim.state.furn.find(f => f.lot === g.city.home && f.mold)!, q = g.furnPoint(f); standBy(g, { x: q.x, y: CURB, z: q.z }, t => t.label.startsWith('Plant') || t.label.startsWith('seedling') || t.label.includes('Mold'), CURB); } } },
     { id: 'pests', title: 'Rats, roaches and pest control', todo: 'You own this run-down place and it has rats and roaches. Look at one and press E. Then open Empire (Tab): under Pest control, say yes to a call and go spray it, or send your crew member from their card, or keep them on it.', expect: 'Vermin scurry about the floor and keep away from your feet. One can clears the whole place. Calls are marked once you say yes, the flat lets you in, and the pay is in cash. Corner stores and garden supplies sell spray.',
       go: (() => { let lot = -1; return {
         sim: (s: Sim) => { s.state.wealth = s.state.wealth.map(() => 0.8); const b = shops(s, (b, k) => ['corner', 'video', 'diner', 'bar', 'pawn', 'barber'].includes(k) && !!pestsAt(s, b.lot)?.rats)[0]; lot = own(s, b).lot; cash(s, 500); s.state.hour = 12; s.state.bag.bugspray = 4; s.assign(hands(s, 1)[0], 'guard', lot); s.state.x.pests.calls = []; s.state.x.pests.filled = 0; pests.day(s); },

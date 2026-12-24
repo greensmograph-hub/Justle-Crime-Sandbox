@@ -357,6 +357,7 @@ export class Crowd {
       if (a.kind === 'goon' || a.kind === 'security') a.holds = a.mode === 'fight' && a.arms ? (shoots(a) ? 'pistol' : 'bat') : undefined;
       if (a.mode !== 'stand') { a.seat = 0; a.rest = NaN; }
       a.greet = Math.max(0, a.greet - dt);
+      if (a.nod) a.nod = Math.max(0, a.nod - dt);
       // Fresh from a run-in with the police, nobody starts it again.
       if (a.cowed) { a.cowed = Math.max(0, a.cowed - dt); if (a.cowed && a.mode === 'fight') a.mode = 'stand'; }
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
