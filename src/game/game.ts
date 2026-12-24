@@ -1,3 +1,4 @@
+import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { swingAt, type Hittable } from './breaking';
 import { bringAlong, letGo } from './dolly';
@@ -107,7 +108,7 @@ export class Game {
   mini: Running | null = null;
 
   constructor(readonly sim: Sim, readonly hooks: Hooks) {
-    this.city = sim.city; this.crowd = new Crowd(this);
+    this.city = sim.city; sweep(this.city); this.crowd = new Crowd(this);
     const l = this.city.lots[this.city.home], p = lotPoint(l, 1.6), yaw = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][l.face];
     this.home = { ...p, yaw };
     Object.assign(this.player, sim.state.at ?? this.home);
@@ -466,7 +467,7 @@ export class Game {
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
     // In a taxi that has not set off they are saved on the pavement beside it. A ride under way goes on when it is loaded, see taxi.ts.
-    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null } : null;
+    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null, ...(c.mark && { mark: c.mark }) } : null;
     return this.sim.snapshot();
   }
 }

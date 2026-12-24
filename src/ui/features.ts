@@ -43,6 +43,8 @@ import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
 import { tuneScreen } from './tune';
 import { hotcarScreen } from './hotcar';
+import { exporterScreen } from './exporter';
+import { carworkScreen } from './carwork';
 import { taxiScreen } from './taxi';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
@@ -82,5 +84,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen,
 ];

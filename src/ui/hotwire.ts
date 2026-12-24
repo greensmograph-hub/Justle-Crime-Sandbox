@@ -1,7 +1,7 @@
 import type { Sfx } from '../audio';
 import { TONES } from './tone';
 import type { MiniGame } from '../game/minigame';
-import { LEADS, Scan, SlimJim, WireUp, type Job } from '../game/theft';
+import { LEADS, Scan, SlimJim, Sweep, WireUp, type Job } from '../game/theft';
 
 const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)', FAINT = 'rgba(255,255,255,.18)';
 /** Each lead has its own colour and dashes, so the tangle can be followed either way. */
@@ -13,7 +13,7 @@ export class HotWire implements MiniGame {
   constructor(readonly job: Job, private play: (n: Sfx) => void) {}
   mount(el: HTMLElement) {
     const door = this.job instanceof SlimJim, cv = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1);
-    el.innerHTML = `<div class="theft"><div class="ui-title">${this.job instanceof Scan ? 'Fob scanner' : door ? 'Slim jim' : 'Under the dash'}</div><div class="slips"></div><div class="ui-hint"></div></div>`;
+    el.innerHTML = `<div class="theft"><div class="ui-title">${this.job instanceof Sweep ? 'Find the tracker' : this.job instanceof Scan ? 'Fob scanner' : door ? 'Slim jim' : 'Under the dash'}</div><div class="slips"></div><div class="ui-hint"></div></div>`;
     cv.width = W * k; cv.height = H * k; cv.setAttribute('aria-hidden', 'true'); this.g = cv.getContext('2d')!; this.g.scale(k, k);
     this.bar = el.querySelector('.slips')!; this.hint = el.querySelector('.ui-hint')!; this.hint.before(cv); this.draw();
   }
@@ -30,9 +30,9 @@ export class HotWire implements MiniGame {
     let hint: string;
     if (job instanceof SlimJim) { this.door(job); hint = '<kbd>A</kbd><kbd>D</kbd> or mouse: slide the rod. It shakes on the link. <kbd>Space</kbd> hold: pull up'; }
     else if (job instanceof WireUp) { if (job.cranking) this.gauge(job); else this.wires(job); hint = job.cranking ? '<kbd>Space</kbd> hold: crank. Let go in the green' : '<kbd>A</kbd><kbd>D</kbd> or mouse: choose an end. <kbd>Space</kbd> strip it. Find Battery and Ignition'; }
-    else if (job instanceof Scan) { this.band(job); hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: turn the dial to the peak. <kbd>Space</kbd> hold: copy. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; }
+    else if (job instanceof Scan) { this.band(job); hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: turn the dial to the peak. <kbd>Space</kbd> hold: copy. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; if (job instanceof Sweep) hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: follow the signal. <kbd>Space</kbd> hold: jam it. It calls home in ${Math.ceil(job.left)}`; }
     else return;
-    hint = job.done === 'won' ? job instanceof SlimJim ? 'Unlocked' : job instanceof Scan ? 'Fob copied' : 'She runs' : job.done === 'lost' ? 'The alarm!' : hint + '. <kbd>E</kbd> give up';
+    hint = job.done === 'won' ? job instanceof SlimJim ? 'Unlocked' : job instanceof Sweep ? 'Tracker dead' : job instanceof Scan ? 'Fob copied' : 'She runs' : job.done === 'lost' ? job instanceof Sweep ? 'It called home!' : 'The alarm!' : hint + '. <kbd>E</kbd> give up';
     const key = `${hint}|${job.strikes}`; if (key === this.said) return; this.said = key;
     this.hint.innerHTML = hint; this.hint.className = `ui-hint${job.done === 'won' ? ' says cash' : job.done === 'lost' ? ' says bad' : ''}`; this.bar.innerHTML = [0, 1, 2].map(i => `<i class="${i < job.strikes ? 'gone' : ''}"></i>`).join(''); this.bar.title = `${3 - job.strikes} tries left`;
   }

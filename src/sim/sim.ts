@@ -1,4 +1,5 @@
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
+import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
 import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
@@ -92,7 +93,7 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
   station?: { after: number; small?: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
@@ -948,7 +949,7 @@ export class Sim {
     if (car.harm?.fire) return no('Not while it is on fire.');
     const lift = this.freeLift(b);
     if (lift) {
-      if (trackedCar(this, b.lot)) { this.bump('cars'); return ok('There was a tracker in it. Police took the car back and are asking questions. A signal scanner would have found it.'); }
+      if (car.tracker === 'live' ? !this.furnIn(b.lot).some(f => f.kind === 'scanner') && (this.crime(this.district(b.lot), 25), true) : !car.tracker && trackedCar(this, b.lot)) { this.bump('cars'); return ok('There was a tracker in it. Police took the car back and are asking questions. A signal scanner would have found it.'); }
       lift.load.ride = (lift.load.ride ?? 0) + 1; this.work(lift, 0); this.crime(this.district(b.lot), 5); this.bump('cars'); this.bump('started');
       return ok(`On the lift. ${lift.load.ride ? `${lift.load.ride} waiting behind it.` : `Parts in ${Math.ceil(lift.left)} hours.`}`);
     }
