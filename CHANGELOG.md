@@ -1,6 +1,9 @@
 # Changelog
 
-What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+What has changed in Justle World, newest first. New changes go under `## Unreleased` - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
+- Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
+- Fixed: the back door of the police station now shows in the wall where it opens.
+until the next app update gives them a number.
 
 ## Unreleased
 
@@ -11,6 +14,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Treat a crew well and it turns up when you are in a fight, helps hold your places in a raid, and gets you home when you go down.
 - Hustle crews grow in clients. Computers and phone parts make hackers, printers and cards make forgers, phones and SIM cards make hype sellers.
 - Test tour: "A crew on its way up", "A gang leaning on your crew", "A crew that has had enough" and "What a hustle crew becomes". The Scenarios tab has a new game, "From one corner".
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
+- Test tour: "People animation".
 - Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
 - Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
 - Test tour: "Renovate a place", and a second scenario, "Fixer-upper".

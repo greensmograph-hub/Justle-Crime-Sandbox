@@ -5,7 +5,7 @@
  */
 import { Rng, hashSeed } from '../core/rng';
 import { BRANDS, brandOf, type BrandId } from './brands';
-import { lotFrame, shopLevel, wealthOf, type BizKind, type City, type DistrictKind, type Lot, type Wealth } from './city';
+import { isStation, lotFrame, shopLevel, wealthOf, type BizKind, type City, type DistrictKind, type Lot, type Wealth } from './city';
 import { hotelsOf } from './hotels';
 import type { Logo, Place } from './logos';
 import { corporationOf, officeTenants } from './tenants';
@@ -119,7 +119,7 @@ export function brandingOf(city: City, l: Lot): Branding {
 function work(city: City, l: Lot): Branding {
   const r = new Rng((city.seed ^ Math.imul(l.id + 11, 0x9e3779b1)) >>> 0), kind = kindOf(city, l), wealth: Wealth = wealthOf(kind), chain = brandOf(l) ? chainLook(l.brand!) : null, lines = l.biz ? LINES[l.biz] : undefined, [w0, w1] = WORN[kind];
   const pairs = wealth === 2 ? [...SMART, ...SMART, ...LOUD] : wealth === 0 ? [...LOUD, ...PLAIN] : [...PLAIN, ...SMART, ...LOUD], logo: Logo = l.civic ?? (l.biz as Place | null) ?? 'star', firm = !l.biz && !l.civic ? corporationOf(city, l) : null;
-  const own: Look = firm ? firmLook(firm.name) : l.civic ? { board: l.civic === 'police' ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
+  const own: Look = firm ? firmLook(firm.name) : l.civic || isStation(l) ? { board: l.civic === 'police' || isStation(l) ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
     : l.biz === 'bank' ? { board: 0x1f3d30, ink: 0xe8d090, accent: 0xb89850, lettering: 'serif', caps: true, logo: 'bank', frame: 'ring', slogan: LINES.bank!.slogans[city.seed % 3] }
     : (() => { const [board, ink, accent] = r.pick(pairs); return { board, ink, accent, lettering: r.weighted(TYPES), caps: r.chance(0.62), logo, frame: r.weighted<Frame>([['bare', 3], ['disc', 2], ['tile', 1], ['ring', 1]]), slogan: r.pick(lines?.slogans ?? ['']) }; })();
   const lean = (l.biz && LEAN[l.biz]) || {}, picked = r.weighted(FORMS[kind].map(([f, n]): [Form, number] => [f, n * (lean[f] ?? 1)])), form: Form = chain?.form ?? (l.civic || firm || !l.biz ? 'letters' : l.biz === 'bank' ? 'letters' : picked);
@@ -132,4 +132,4 @@ function work(city: City, l: Lot): Branding {
   };
 }
 /** Buildings that carry a name of their own on the front although they are no business of their own: public ones, hotels, and the seats of corporations. */
-export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }
+export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || isStation(l) || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }

@@ -15,7 +15,7 @@ import { powerShort } from '../sim/power';
 import { hitPower, toughness, ENERGY, arrestTerms, restFor, soil, tire, type RestSpot } from '../sim/needs';
 import { isMachine, lacking } from '../sim/hardware';
 import { clamp, dist2 } from '../core/rng';
-import { CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, shopLevel, skeleton, type City, type Civic } from '../world/city';
+import { isStation, CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, shopLevel, skeleton, type City, type Civic } from '../world/city';
 import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
 import { FURN, ITEMS } from '../sim/data';
 import { pocketCash, pocketRoom } from '../sim/cash';
@@ -176,7 +176,7 @@ export class Game {
     const l = this.city.lots.find(q => q.civic === at);
     if (!l) { Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 }); return 'You make your way home.'; }
     // The station house has its front desk just inside the door; a lobby has its desk toward the back.
-    const f = lotFrame(l), [x, z] = f.at(f.w / 2, l.mark === 'precinct' ? 4 : skeleton(l).c0 - 1.3);
+    const f = lotFrame(l), [x, z] = f.at(f.w / 2, isStation(l) ? 4 : skeleton(l).c0 - 1.3);
     Object.assign(this.player, { x, y: CURB, z, yaw: outwardYaw(l), vy: 0, pitch: 0, lag: 0 });
     for (let i = 0; i < 12; i++) this.interiors.update(this.player); this.syncRooms(true);
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
-import { generateCity, lotFrame, onLot } from '../src/world/city';
+import { generateCity, isStation, lotFrame, onLot } from '../src/world/city';
 import { planOf } from '../src/world/interior';
-import { placePrecinct, stationGround } from '../src/world/precinct';
+import { POLICING, placePrecinct, policed, stationGround } from '../src/world/precinct';
 import { buildLevel } from '../src/interiors/build';
 import { Colliders, STEP } from '../src/game/physics';
 import { skeleton } from '../src/world/city';
@@ -44,7 +44,7 @@ describe('the station house', () => {
     const t = new Sim(old);
     expect(station(t).id).toBe(l.id);
     expect(onLot(station(t), t.state.at!.x, t.state.at!.z)).toBe(false);
-    expect(t.state.station).toEqual({ after: 0 });
+    expect(t.state.station).toEqual({ after: 0, small: 0 });
   });
 
   it('can be walked: into every room on both floors, and down the stairs and back', () => {
@@ -86,5 +86,48 @@ describe('the station house', () => {
     // The trees on the far side of the obelisk stay.
     const far = (p: { kind: string; x: number; z: number }) => p.kind === 'tree' && Math.abs(p.x - obelisk.x) < block.x1 - block.x0 && (p.x - obelisk.x) * (obelisk.x - l.x0) > 0 && p.z > block.z0 && p.z < block.z1;
     expect(now.props.filter(far)).toEqual(was.props.filter(far));
+  });
+});
+
+describe('small station houses', () => {
+  const overlaps = (a: { x0: number; x1: number; z0: number; z1: number }, b: { x0: number; x1: number; z0: number; z1: number }) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
+
+  it('give every city a station house, and bigger ones branches in other districts', () => {
+    for (const [size, most] of [[5, 0], [7, 1], [9, 2]] as const) for (let seed = 1; seed <= 6; seed++) {
+      const s = new Sim(seed * 131, { size }), c = s.city, book = c.lots.filter(l => l.civic === 'police'), all = c.lots.filter(isStation);
+      expect(book).toHaveLength(1);
+      expect(isStation(book[0])).toBe(true);
+      const branches = all.filter(l => l !== book[0]);
+      expect(branches.length).toBeLessThanOrEqual(most);
+      if (most) expect(branches.length).toBeGreaterThan(0);
+      const districts = all.map(l => c.corners[l.corner].district);
+      expect(new Set(districts).size).toBe(all.length);
+      for (const l of all) for (const q of c.lots) if (q !== l) expect(overlaps(stationGround(l), q)).toBe(false);
+      for (const l of branches) expect(policed(c, c.corners[l.corner].district)).toBe(true);
+      expect(policed(c, c.corners[book[0].corner].district)).toBe(false);
+    }
+  });
+
+  it('has a front desk, a cell, an interrogation room and a door out to the cars', () => {
+    const s = new Sim(131), l = s.city.lots.find(q => q.mark === 'substation')!, p = planOf(s.city, l.id);
+    expect(p.levels.map(v => v.n)).toEqual([0]);
+    expect(p.levels[0].rooms.map(r => r.kind)).toEqual(['frontdesk', 'corridor', 'interrogation', 'staff']);
+    expect(p.levels[0].openings.some(o => o.type === 'back' && o.v > lotFrame(l).d - 1)).toBe(true);
+    const b = buildLevel(s.city, p, p.levels[0], () => false);
+    expect(b.people.filter(q => q.role === 'officer').length).toBeGreaterThan(0);
+  });
+
+  it('draws more heat where a branch stands', () => {
+    const s = new Sim(131), branch = s.city.lots.find(q => q.mark === 'substation')!, d = s.city.corners[branch.corner].district, other = s.city.districts.findIndex((_, i) => !policed(s.city, i));
+    s.crime(d, 10); s.crime(other, 10);
+    expect(s.state.heat[d]).toBeCloseTo(s.state.heat[other] * POLICING.heat);
+  });
+
+  it('join a saved game after what it has already seen built, and stay put', () => {
+    const s = new Sim(131), save = JSON.parse(JSON.stringify(s.state));
+    delete save.station.small;
+    const again = new Sim(save);
+    expect(again.city.lots.map(l => [l.id, l.x0, l.z0, l.mark, l.civic])).toEqual(s.city.lots.map(l => [l.id, l.x0, l.z0, l.mark, l.civic]));
+    expect(again.state.station).toEqual({ after: 0, small: 0 });
   });
 });
