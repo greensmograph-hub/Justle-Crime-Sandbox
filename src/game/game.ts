@@ -105,6 +105,8 @@ export class Game {
     interiors.update(this.player);
   }
   /** What is underfoot where nothing was built. Inside a loaded building every floor is a solid of its own. */
+  /** Rebuilds any loaded floor whose walls have changed, with the game still paused. */
+  repaint() { this.interiors.update(this.player); }
   ground(x: number, z: number) { return this.interiors.at(x, z) ? -9 : groundHeight(this.city, x, z); }
   sfx(n: Sfx, v = 1, at?: At) { this.hooks.sfx(n, v, undefined, at); }
   say(r: Result) { this.hooks.toast(r.text, r.ok ? 'good' : 'bad'); this.sfx(r.ok ? 'pickup' : 'deny'); return r.ok; }

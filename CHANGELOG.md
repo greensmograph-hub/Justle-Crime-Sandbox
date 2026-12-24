@@ -4,10 +4,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
 - A place with its power cut, or one you are locked out of, is dark inside.
 - An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
+- Redecorate the places you own or rent. On the phone, under Empire, "Walls and floors" gives each one a choice of nine wall and floor pairs, the three club looks among them. Each costs cash once for each place (more for a bigger one), and going back is free.
+- Test tour: "New walls and floors".
 - The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
