@@ -500,6 +500,26 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 ### Your own pool hall and gaming den
 `src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good. Most evenings a corner crew is at a hall from 6 PM (`guestsOn`, worked out from the day, so nothing is saved). Punching a bag of the player's (`hitBag`) five times warms them up (`BAG` in `src/sim/needs.ts`).
 
+## Corners
+
+Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/ui/corners.ts` the phone, and `src/game/corners.ts` the seller and customers. `test/cornerselling.test.ts` checks them (`corners.test.ts` is about buildings on slanted corners).
+
+- One runner to a corner, selling one product from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
+- Prices come from `ITEMS` and the market. `SELL` only says what a corner's crowd pays against that, when they are out and which districts suit them. Brick is sold as chips (`chip`). Vapes also follow `trend`, which is worked out from the day and the seed.
+- A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
+- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops and arrests.
+- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Over 30 days in 4 cities:
+
+| A day | Weed | Vapes | Brick chips |
+| --- | --- | --- | --- |
+| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
+| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
+| 1 corner | $207, $119 | $337, $196 | $566, $196 |
+| 8 corners across town | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+
+- `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
+- `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
