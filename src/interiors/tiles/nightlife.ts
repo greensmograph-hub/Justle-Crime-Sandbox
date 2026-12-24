@@ -17,4 +17,16 @@ export const NIGHTLIFE_TILES = {
     fill('#4a4644', 25, 14, 14, 15); fill('#4a4644', 17, 29, 30, 16); fill('#24201e', 24, 11, 16, 6); fill('#f4f0e4', 26, 20, 12, 3);
     fill('#24201e', 6, 48, 52, 6); for (let x = 9; x < 54; x += rng.int(5, 8)) fill('#f4f0e4', x, 48, 1, 6); fill('#77726a', 14, 57, 36, 2);
   },
+  /** A chequered floor, two squares each way, made to be tinted. */
+  checker: ({ fill, noise }) => { fill('#e0e0e0'); fill('#6c6c6c', 0, 0, 32, 32); fill('#6c6c6c', 32, 32, 32, 32); noise(60, 0.1); },
+  /** Riveted steel floor plates, two each way. */
+  plate: ({ fill, noise }) => { fill('#c8c8cc'); noise(160, 0.16); for (const at of [0, 32]) { fill('#585860', at, 0, 1, 64); fill('#585860', 0, at, 64, 1); } for (let x = 3; x < 64; x += 8) for (const y of [3, 28, 35, 60]) { fill('#f0f0f4', x, y, 2, 2); fill('#66666c', x, y + 2, 2, 1); } },
+  /** Big painted blocks in staggered courses. */
+  blockwork: ({ rng, fill, noise }) => { fill('#565660'); for (let y = 0; y < 4; y++) for (let x = y % 2 ? -16 : 0; x < 64; x += 32) { const v = rng.int(170, 215); fill(`rgb(${v},${v},${v + 6})`, x + 1, y * 16 + 1, 30, 14); } noise(150, 0.22); },
+  /** Black lacquer panels framed in gold, as they were between the wars. */
+  deco: ({ fill, noise }) => {
+    fill('#171412'); noise(60, 0.12); const gold = '#a8843c';
+    for (const [x, y, w, h] of [[6, 5, 52, 40], [6, 50, 52, 10]]) { fill(gold, x, y, w, 1); fill(gold, x, y + h, w + 1, 1); fill(gold, x, y, 1, h); fill(gold, x + w, y, 1, h); }
+    fill(gold, 0, 47, 64, 1); fill(gold, 0, 1, 64, 1);
+  },
 } satisfies Record<string, Tile>;
