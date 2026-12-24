@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.70.1
+
+- Shops are searched now, the way homes are. The loose things lying about them are gone. Behind the counter are the register, a drawer and a safe; jewelers, pawnshops and phone shops have a display case, and laundromats a coin box. Furniture in the shop can be gone through too. Goods on the shelves are still there to take.
+- The safe and the display case are locked: pick them first. Shops downtown hold more, and shops in the projects less.
+- A search in a business takes a couple of seconds, and walking off drops it. Debts paid in goods are waiting in the register and the drawer.
+- Searching answers back: rustling and scraps of paper, what you found popping up, money flying to you and a small jolt of the view. Homes get the same when you find something.
+
 ## 0.70.0
 
 - Drag racing. Most nights people with cars meet up somewhere in town, in a different place each time. Garages, chop shops, gas stations and street crews hear where. Once people there know you, you are told by 6 PM.

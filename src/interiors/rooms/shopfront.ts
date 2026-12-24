@@ -6,6 +6,7 @@ import { COUNTER, casherSafe, tellerDrawers } from '../../world/interior';
 import { shopBlocked, washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
 import type { Zone } from './props';
+import { spotsFor, type ShopSpot } from '../../sim/burglary';
 
 /**
  * The parts of a shop that are drawn with the street and are always there: walls, counter, back wall and one or two big
@@ -90,6 +91,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
   if (l.biz === 'checks') { const s = casherSafe(l), u = s.u - shopSpan(l)[0], steel = F(0x3a4048), top = F(0x505862), dark = F(0x1a1c20);
     for (const x of [u - 0.36, u + 0.3]) o.box(x, D - 0.56, x + 0.06, D, 0, 0.92, steel, top, true); o.box(u - 0.3, D - 0.56, u + 0.3, D, 0.86, 0.92, steel, top, true); o.box(u - 0.3, D - 0.56, u + 0.3, D, 0, 0.14, steel, dark, true);
     o.face(u + 0.3, D - 0.04, u - 0.3, D - 0.04, 0.14, 0.86, dark); o.box(u - 0.3, D - 0.52, u + 0.3, D - 0.04, 0.48, 0.5, top, top); }
+  spotFittings(l, o, glow);
   switch (l.biz) {
     case 'checks': {
       counter(P('panel', 0x8aa080, 1.4), F(0xd8d4c8)); sign(0x1f6a3a, 0xf0e070); front(1.2, 0.8, W, 0.9, F(0xf0c840, 1)); back(1.3, 1.2, Math.min(E, 3.6), 2.1, P('menu', 0xffffff, undefined, 1));
@@ -183,6 +185,28 @@ export function shopFixtures(l: Lot, o: Fixtures) {
 }
 /** The part of the floor that can be furnished, either side of a clear way in to the counter. */
 export interface Floor { all: Zone; left: Zone; right: Zone; s: Style }
+/** Where a shop's own places to search are: metres from its left wall and from the pavement, and up from the floor. `behind` ones are worked from the staff side. */
+export function shopSpot(l: Lot, kind: ShopSpot): { u: number; v: number; y: number; behind: boolean } {
+  const { W, D } = room(l), c0 = D - COUNTER, c1 = c0 + 0.6, till = l.biz === 'pawn' ? W * 0.8 : W * 0.72;
+  switch (kind) {
+    case 'register': return { u: till + 0.2, v: c1, y: 1.2, behind: true };
+    case 'counter': return { u: Math.max(1.7, W * 0.4), v: c1 + 0.05, y: 0.75, behind: true };
+    case 'safe': return { u: W - 0.4, v: c1 + 0.3, y: 0.35, behind: true };
+    case 'case': return { u: Math.max(1.7, W * 0.3), v: c0 - 0.05, y: 0.8, behind: false };
+    case 'coinbox': return { u: 0.86, v: 1.3, y: 0.9, behind: false };
+  }
+}
+/** Draws what there is to be seen of them: a drawer front and a small safe under the counter, and a glass case out front. */
+function spotFittings(l: Lot, o: Fixtures, glow: number) {
+  const F = (color: number): Paint => ({ tex: 'white', color, glow }), spots = spotsFor(l.biz!), c1 = room(l).D - COUNTER + 0.6;
+  for (const kind of spots) {
+    const q = shopSpot(l, kind);
+    if (kind === 'counter') { o.face(q.u + 0.3, c1 + 0.02, q.u - 0.3, c1 + 0.02, 0.62, 0.9, F(0x8a6a4a)); o.face(q.u + 0.09, c1 + 0.035, q.u - 0.09, c1 + 0.035, 0.74, 0.78, F(0xe0c078)); }
+    if (kind === 'safe') { o.box(q.u - 0.26, c1, q.u + 0.26, c1 + 0.36, 0, 0.55, F(0x3a4048), F(0x505862)); o.face(q.u + 0.1, c1 + 0.37, q.u - 0.1, c1 + 0.37, 0.2, 0.4, F(0xb8bcc0)); }
+    if (kind === 'case') { o.face(q.u - 0.45, q.v + 0.02, q.u + 0.45, q.v + 0.02, 0.55, 1, F(0xb8d8e8)); o.face(q.u - 0.45, q.v + 0.01, q.u + 0.45, q.v + 0.01, 0.53, 0.55, F(0xc8a050)); }
+    if (kind === 'coinbox') { o.box(0.8, q.v - 0.14, 0.86, q.v + 0.14, 0.75, 1.1, F(0xc83c30), F(0x8a2a24)); }
+  }
+}
 /** Claims the fixtures and the ways through, then hands over what is left. */
 export function plan(k: Kit, wide = 1.1): Floor {
   const l = k.plan.lot, s = shopStyle(l), W = k.w, end = k.d - COUNTER - (l.biz === 'bar' || l.biz === 'diner' ? 1.3 : 0.85), m = W / 2, taken = shopBlocked(l).map(r => ({ u0: r.u0 - shopSpan(l)[0], u1: r.u1 - shopSpan(l)[0], v0: r.v0 - shopFrom(l), v1: r.v1 - shopFrom(l) })).filter(r => r.v0 < end - 0.05);

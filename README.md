@@ -149,6 +149,10 @@ The list has a second tab, **Scenarios**: bite-sized games with a set start, one
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
 
+## Searching shops
+
+A business keeps nothing loose. `spotsFor` in `src/sim/burglary.ts` says which places it has round its counter (`register`, `counter`, `safe`, `case`, `coinbox`) and `shopLoot` what is in each; `shopSpot` in `src/interiors/rooms/shopfront.ts` says where each stands, and draws it. `startSearch` in `src/game/security.ts` picks the lock where there is one and runs the timer (`SEARCH_TIME`). The bar and the pictures that pop up are `src/ui/search.ts`. Homes still have things lying about (`ownedIn`).
+
 ## Changelog and version
 
 - Every change adds a line to `CHANGELOG.md`, under `## Unreleased` at the top (add the heading if it isn't there). Write it for the player.
