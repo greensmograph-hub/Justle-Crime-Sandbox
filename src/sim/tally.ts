@@ -4,6 +4,7 @@
  * what a van sells on its round, can't be traced to a place and is kept under `OWN`.
  */
 import type { Item } from './data';
+import { level } from './flash';
 import type { Feature } from './features';
 import type { Sim } from './sim';
 
@@ -24,7 +25,7 @@ export function noteMade(sim: Sim, lot: number, out: Partial<Record<Item, number
 export function noteSold(sim: Sim, lot: number, k: Item | null, n: number, money: number) {
   const l = today(sim, lot); if (k) plus(l.sold, k, n); l.money += money;
   // Running totals for the test tour's scenarios.
-  if (k === 'weed' || k === 'shake') { sim.bump('weedSold', n); sim.bump('weedCash', money); }
+  if (k === 'weed' || k === 'shake') { sim.bump('weedSold', n); sim.bump('weedCash', money); if (level(sim).respect) sim.bump('flashCash', money); }
 }
 
 /** Days with a full day's figures, the oldest of which may be dropped from the average. */

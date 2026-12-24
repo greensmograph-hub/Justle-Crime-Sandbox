@@ -3,6 +3,7 @@ import { money } from '../core/money';
 import { lotOf, shopLevel } from '../world/city';
 import { planOf } from '../world/interior';
 import { BIZ } from './data';
+import { level } from './flash';
 import { apart, unitsNear } from './missions';
 import { RANKS, rank } from './needs';
 import { QUIRKS, notice } from './persona';
@@ -65,7 +66,7 @@ export function accept(sim: Sim, going = true): Result {
 export function join(sim: Sim): Result {
   const p = sim.state.x.missions.party; if (!p || !p.going || !partyOn(sim)) return no('Nothing going on here.'); if (p.inside) return no("You're already in.");
   if (sim.state.dirty < p.cost) return no(`You need ${money(p.cost)}.`);
-  sim.state.dirty -= p.cost; p.inside = true; p.talks = Math.min(p.guests.length, PARTY.talks + RANKS.indexOf(rank(sim))); sim.feel(sim.state.people[p.host], 6, `You came to their ${PARTIES[p.kind].name.toLowerCase()}`); sim.bump('parties');
+  sim.state.dirty -= p.cost; p.inside = true; p.talks = Math.min(p.guests.length, PARTY.talks + RANKS.indexOf(rank(sim)) + level(sim).talks); sim.feel(sim.state.people[p.host], 6, `You came to their ${PARTIES[p.kind].name.toLowerCase()}`); sim.bump('parties');
   return ok(`You're in. Dressed like that, ${p.talks} people will give you a minute.`);
 }
 export const isGuest = (sim: Sim, who: Person) => { const p = sim.state.x.missions.party; return !!p && p.inside && partyOn(sim) && p.guests.includes(who.id); };

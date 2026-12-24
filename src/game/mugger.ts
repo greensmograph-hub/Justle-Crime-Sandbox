@@ -12,7 +12,7 @@ const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { m: 
 export const muggerOn = (g: Game) => live(g).m;
 
 /** Nobody close enough to step in, and no officer in earshot. */
-const alone = (g: Game) => { const p = g.player; return !g.crowd.list.some(a => a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : a.person?.crew ? 225 : 64)); };
+const alone = (g: Game) => { const p = g.player; return !g.crowd.list.some(a => a.mode !== 'down' && a.kept !== 'escort' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : a.person?.crew ? 225 : 64)); };
 const onFoot = (g: Game) => !g.driving && !g.drone.on && !g.mini && !g.wanted && g.player.y < 1 && !g.roomAt(g.player.x, g.player.z, g.player.y);
 
 /** Puts one on the pavement behind the player, or to the side when there is a wall at their back. */

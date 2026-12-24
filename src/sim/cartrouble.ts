@@ -3,6 +3,7 @@ import { Rng, dist2 } from '../core/rng';
 import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
 import { spotsFor } from './exporter';
+import { fits, nerve } from './flash';
 import { crossed, outfitOf, shopsOf } from './rivals';
 import { SCHEDULE, within } from './schedule';
 import type { Sim } from './sim';
@@ -19,10 +20,10 @@ export const TROUBLE = {
   /** `carShow` from which somebody wants it, the odds at each look, what each point adds, and hours of rest after. */ show: 18, odds: 0.012, per: 0.001, rest: 96, /** Damage it takes while they have it. */ rough: 0.05,
 };
 export const of = (sim: Sim): CarTrouble => sim.state.x.cartrouble;
-/** Odds that somebody goes for the player's car right now, stopped in traffic. By how showy it is, which is `carShow` and nothing else. */
+/** Odds that somebody goes for the player's car right now, stopped in traffic. By how showy it is, which is `carShow`, where it is, and who is along. */
 export function jackOdds(sim: Sim, show: number, corner: number): number {
-  const x = of(sim); if (show < TROUBLE.show || sim.control(corner) === 0 || sim.now() < x.jumped + TROUBLE.rest) return 0;
-  return (TROUBLE.odds + (show - TROUBLE.show) * TROUBLE.per) * (within(sim.state.hour, SCHEDULE.night) ? 1.6 : 0.7);
+  const x = of(sim), room = fits(sim, sim.city.corners[corner].district), rough = room < 30 ? 1.3 : room >= 45 ? 0.7 : 1; if (show < TROUBLE.show || sim.control(corner) === 0 || sim.now() < x.jumped + TROUBLE.rest) return 0;
+  return (TROUBLE.odds + (show - TROUBLE.show) * TROUBLE.per) * (within(sim.state.hour, SCHEDULE.night) ? 1.6 : 0.7) * rough * nerve(sim);
 }
 /** They have it now. */
 export function bossRobbed(sim: Sim) { const b = of(sim).boss; if (!b || b.taken) return; b.taken = sim.now(); const h = sim.state.hostility; h[b.gang] = Math.min(100, h[b.gang] + TROUBLE.anger); }
