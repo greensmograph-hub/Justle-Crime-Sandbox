@@ -1,13 +1,15 @@
 import { money } from '../core/money';
-import type { Rng } from '../core/rng';
+import { Rng } from '../core/rng';
 import { FURN, TALENT, type FurnKind } from './data';
 import { stow } from './cash';
 import { arrivesKnowing, type Skill } from './crew';
 import type { Feature } from './features';
 import { comfort, managerOf } from './gambling';
-import { crewFull, startsOnDays } from './schedule';
 import type { Furn, Person, Result, Role, Sim } from './sim';
 import { knownCrew } from './unlocks';
+import type { CornerCrew } from './rivals';
+import { laidUp } from './rough';
+import { crewFull, JOBS, startsOnDays, within } from './schedule';
 
 /**
  * The player's own pool hall and gaming den. A pool table makes a place of theirs a hall, an arcade cabinet or a LAN desk
@@ -52,6 +54,19 @@ export const gradeKnown = (p: Prospect) => p.seen >= TALENT.grade;
 export const catchKnown = (sim: Sim, p: Prospect) => p.seen >= TALENT.catch - (sim.has(p.lot, 'camera') ? 1 : 0);
 export const signPrice = (p: Prospect) => TALENT.sign[gradeKnown(p) ? p.grade : 1];
 
+/** The evening an hour belongs to: after midnight it is still the one before. */
+const eveningOf = (sim: Sim) => sim.state.day - (sim.state.hour < TALENT.closes ? 1 : 0);
+/** The corner crew that picked this pool hall of the player's for an evening, if one did. The same all evening, and nothing to save. */
+export function guestsOn(sim: Sim, lot: number, evening = eveningOf(sim)): CornerCrew | null {
+  const i = spotLots(sim, 'hall').indexOf(lot); if (i < 0) return null;
+  const free = sim.state.x.rivals.crews.filter(c => c.state === 'here' && !c.hustle && !laidUp(sim, c));
+  const rng = new Rng((sim.state.seed ^ Math.imul(evening + 7, 2654435761) ^ Math.imul(lot + 1, 40503)) >>> 0); rng.next();
+  if (i >= free.length || !rng.chance(TALENT.crew)) return null;
+  return free[(rng.int(0, free.length - 1) + i) % free.length];
+}
+/** Who is at the pool hall right now. They come once their day on the corner is done. */
+export const guestsNow = (sim: Sim, lot: number) => (within(sim.state.hour, JOBS.hall) && !whyClosed(sim, lot, 'hall') ? guestsOn(sim, lot) : null);
+
 // ---------- what the player does ----------
 export function standGame(sim: Sim, p: Prospect): Result {
   if (p.played === sim.state.day) return no('You have had a game with them today.'); if (sim.state.dirty < TALENT.game) return no(`A game on you costs ${money(TALENT.game)}.`);
@@ -88,8 +103,10 @@ function close(sim: Sim, rng: Rng, lot: number, v: Venue, s: Spot) {
   s.last = take; if (take > 0) { const where = stow(sim, lot, take); sim.bump('earned', take); sim.say(`Your ${VENUE[v]} at ${sim.lotName(lot)} took ${money(take)}. It is ${where} there.`, 'good'); }
   for (const p of waitingAt(sim, lot, v)) p.seen++;
   // Crews the player knows spend an evening at their tables now and then, and think better of them for it.
-  if (rng.chance(TALENT.visit)) {
-    const known = sim.state.x.rivals.crews.filter(c => c.state === 'here' && !c.hustle === (v === 'hall') && knownCrew(sim, c.corner));
+  // At a pool hall it is whoever was in the room. A den has no corner crews, so a hustle crew may have looked in.
+  const guests = v === 'hall' ? guestsOn(sim, lot, sim.state.day - 1) : null;
+  if (v === 'hall' ? !!guests : rng.chance(TALENT.visit)) {
+    const known = (guests ? [guests] : sim.state.x.rivals.crews.filter(c => c.state === 'here' && c.hustle)).filter(c => knownCrew(sim, c.corner));
     if (known.length) { const q = sim.state.people[rng.pick(known).boss]; sim.feel(q, TALENT.trust, `A night at your ${VENUE[v]}`); sim.say(`${sim.name(q)}'s crew spent the evening at your ${VENUE[v]}`, 'info'); }
   }
 }
