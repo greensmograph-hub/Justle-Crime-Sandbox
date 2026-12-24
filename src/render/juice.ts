@@ -1,0 +1,89 @@
+import * as THREE from 'three';
+import type { Puff, PuffKind } from '../game/juice';
+import type { Game } from '../game/game';
+import { FURN } from '../sim/data';
+import { lotFrame, lotOf } from '../world/city';
+import { placeY } from '../world/interior';
+
+/** Little square bits thrown up by a job, and the sick green motes that hang over moldy plants. Two fixed pools, one draw call each. */
+const BITS = 160, MOTES = 144, EACH = 24, NEAR = 18;
+const KINDS: Record<PuffKind, { n: number; colors: number[]; size: number; spread: number; rise: number; fall: number; life: number; from: number }> = {
+  soil: { n: 16, colors: [0x7a5838, 0x4a3322, 0xa07850], size: 0.034, spread: 0.7, rise: 1.1, fall: 6, life: 0.6, from: 0 },
+  water: { n: 22, colors: [0x7cc0ff, 0x4a90d8, 0xc0e4ff], size: 0.02, spread: 0.35, rise: -0.2, fall: 5, life: 0.55, from: 0.55 },
+  leaf: { n: 18, colors: [0x5fae45, 0x3f7a30, 0xa6d86a], size: 0.04, spread: 0.9, rise: 1.2, fall: 3, life: 0.9, from: 0 },
+  steam: { n: 14, colors: [0xd8d4cc, 0xb8b4ac], size: 0.05, spread: 0.25, rise: 0.7, fall: -0.25, life: 0.9, from: 0 },
+  spark: { n: 12, colors: [0xfff2b0, 0xc8e88a, 0xffffff], size: 0.018, spread: 0.8, rise: 0.9, fall: 2.5, life: 0.45, from: 0 },
+};
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; fall: number; grow: boolean }
+
+export class JuiceView {
+  readonly group = new THREE.Group();
+  private bits: Bit[] = []; private live = 0; private next = 0; private air: THREE.InstancedMesh;
+  private motes: THREE.Points; private haze: THREE.Points; private t = 0;
+  private M = new THREE.Matrix4(); private C = new THREE.Color();
+  constructor() {
+    for (let i = 0; i < BITS; i++) this.bits.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 1, life: 0, size: 0, fall: 0, grow: false });
+    this.air = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), BITS);
+    this.air.setColorAt(0, this.C); this.air.count = 0; this.air.visible = false; this.air.frustumCulled = false;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    // A bright speck with a faint halo round it, both added onto the picture so that they glow in a dark room.
+    const points = (size: number, opacity: number) => { const p = new THREE.Points(g, new THREE.PointsMaterial({ size, opacity, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); p.frustumCulled = false; p.visible = false; return p; };
+    this.motes = points(0.028, 1); this.haze = points(0.09, 0.22);
+    this.group.add(this.air, this.motes, this.haze);
+  }
+  private throw(p: Puff) {
+    const k = KINDS[p.kind];
+    for (let i = 0; i < k.n; i++) {
+      // The oldest bit makes way once the pool is full.
+      const at = this.next, b = this.bits[at]; this.next = (at + 1) % BITS;
+      const a = Math.random() * 6.283, r = Math.random();
+      b.x = p.x + Math.cos(a) * r * 0.3; b.y = p.y + k.from + Math.random() * 0.08; b.z = p.z + Math.sin(a) * r * 0.2;
+      b.vx = Math.cos(a) * k.spread * r; b.vz = Math.sin(a) * k.spread * r; b.vy = k.rise * (0.4 + Math.random() * 0.8);
+      b.t = 0; b.life = k.life * (0.7 + Math.random() * 0.6); b.size = k.size * (0.7 + Math.random() * 0.6); b.fall = k.fall; b.grow = p.kind === 'steam';
+      this.air.setColorAt(at, this.C.setHex(k.colors[i % k.colors.length]));
+    }
+    this.air.instanceColor!.needsUpdate = true; this.live = 1;
+  }
+  private fly(dt: number) {
+    if (!this.live) return;
+    let top = 0;
+    for (let i = 0; i < BITS; i++) {
+      const b = this.bits[i]; let s = 0;
+      if (b.t < b.life) {
+        b.t += dt; b.vy -= b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+        const k = Math.min(1, b.t / b.life); s = b.size * (b.grow ? 0.6 + k : 1) * (k > 0.7 ? (1 - k) / 0.3 : 1); top = i + 1;
+      }
+      // A spent bit is drawn at no size, which keeps each bit its own color.
+      this.air.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(b.x, b.y, b.z));
+    }
+    this.live = top; this.air.count = top; this.air.visible = top > 0; this.air.instanceMatrix.needsUpdate = true;
+  }
+  /** Motes drift round each moldy planter near the player, blinking like fireflies. */
+  private mold(g: Game) {
+    const geo = this.motes.geometry, pos = geo.getAttribute('position') as THREE.BufferAttribute, col = geo.getAttribute('color') as THREE.BufferAttribute;
+    let n = 0;
+    for (const f of g.sim.state.furn) {
+      if (!f.mold || f.kind !== 'planter' || (f.left <= 0 && !f.done) || n + EACH > MOTES) continue;
+      const lot = g.city.lots[lotOf(f.lot)], [x, z] = lotFrame(lot).at(f.u, f.v), dx = x - g.player.x, dz = z - g.player.z;
+      if (dx * dx + dz * dz > NEAR * NEAR) continue;
+      const y = placeY(g.city, f.lot), grown = f.done ? 1 : 1 - f.left / FURN.planter.recipe!.hours, tall = 0.25 + grown * 0.7, [ax, az] = lotFrame(lot).at(f.u + (f.rot % 2 ? 0 : 0.36), f.v + (f.rot % 2 ? 0.36 : 0));
+      for (let i = 0; i < EACH; i++, n++) {
+        // Round one of the three plants, on a loop of its own.
+        const plant = (i % 3) - 1, s = i * 2.39 + f.id, w = this.t * (0.5 + (i % 5) * 0.13) + s, r = 0.1 + ((i * 7) % 11) / 11 * 0.2;
+        pos.setXYZ(n, x + (ax - x) * plant + Math.cos(w) * r, y + 0.42 + (((i * 5) % 13) / 13) * tall + Math.sin(w * 1.7) * 0.07, z + (az - z) * plant + Math.sin(w * 1.3) * r);
+        const lit = 0.25 + 0.75 * Math.max(0, Math.sin(this.t * (1.6 + (i % 4) * 0.4) + s * 3));
+        col.setXYZ(n, 0.62 * lit, lit, 0.12 * lit);
+      }
+    }
+    this.motes.visible = this.haze.visible = n > 0;
+    if (!n) return;
+    geo.setDrawRange(0, n); pos.needsUpdate = true; col.needsUpdate = true;
+  }
+  update(g: Game, dt: number) {
+    this.t += dt;
+    for (const p of g.puffs.splice(0)) this.throw(p);
+    this.fly(dt); this.mold(g);
+  }
+}
