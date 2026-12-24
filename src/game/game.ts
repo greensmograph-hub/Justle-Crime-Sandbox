@@ -13,6 +13,7 @@ import { ROOMS, roomAt } from '../sim/hall';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
+import { impound } from './hotcar';
 import { specOf, INK_TANK, spoken } from '../sim/data';
 import { powerShort } from '../sim/power';
 import { hitPower, toughness, ENERGY, arrestTerms, restFor, soil, tire, type RestSpot } from '../sim/needs';
@@ -174,7 +175,7 @@ export class Game {
     this.crowd.update(dt); this.traffic.update(dt); doorStep(this, dt);
     if (f.t >= FALL.length) { this.fallen = null; this.respawn(f.text, 'clinic'); }
   }
-  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted(), 'police'); }
+  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) { const took = impound(this); this.respawn([this.sim.busted(), took].filter(Boolean).join(' '), 'police'); } }
   /** Somewhere to come round: the lobby of Central Booking or of the clinic, facing the way out. Home if the city has neither. */
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
@@ -457,7 +458,7 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm } : null;
+    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null } : null;
     return this.sim.snapshot();
   }
 }

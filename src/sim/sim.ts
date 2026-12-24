@@ -1,4 +1,5 @@
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
+import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
@@ -85,7 +86,7 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
   station?: { after: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
@@ -936,6 +937,7 @@ export class Sim {
       lift.load.ride = (lift.load.ride ?? 0) + 1; this.work(lift, 0); this.crime(this.district(b.lot), 5); this.bump('cars'); this.bump('started');
       return ok(`On the lift. ${lift.load.ride ? `${lift.load.ride} waiting behind it.` : `Parts in ${Math.ceil(lift.left)} hours.`}`);
     }
+    if ((car.heat ?? 0) >= 2 && b.faction !== 0 && this.kind(b) === 'garage') return no('Too hot for a garage. A chop shop might still take it.');
     if (b.chopDay === this.state.day) return no('The bay is full. Try again tomorrow.');
     if (!this.canDeal(b)) return no(isStraight(this, b) ? "They only fix cars with papers." : "They don't know you well enough for that.");
     if (!this.takesCars(b)) return no(`${this.state.people[b.owner].first} won't touch a stolen car until they trust you much more.`);
