@@ -1,4 +1,5 @@
 import { handsFull, settleHand } from './dolly';
+import { winBack } from './hotcar';
 import { money } from '../core/money';
 import { noteSold, OWN } from './tally';
 import { dueIn } from './schedule';
@@ -24,7 +25,7 @@ import type { Biz, Person, Result, Sim } from './sim';
  */
 export interface Van {
   id: number; kind: string; color: number; /** 0 new, 1 broken down. */ wear: number; /** Where the crashes left their mark. The rest of the wear is miles. */ harm?: Harm; /** Person id, or -1. */ driver: number; x: number; z: number; yaw: number;
-  /** Taken off the street, so it never sells for much. `hot` until it is resprayed. */ stolen: boolean; hot: boolean;
+  /** Taken off the street, so it never sells for much. `hot` until it is resprayed. */ stolen: boolean; hot: boolean; /** When a stolen one was taken, for when the player is at its wheel. */ since?: number;
   cargo: Partial<Record<Item, number>>; cash: number; run: Run | null; /** The player is sitting in it. */ taken?: boolean;
 }
 export interface Run {
@@ -134,11 +135,11 @@ export function buyVan(sim: Sim, b: Biz, kind: string): Result {
   return ok('It is parked outside. Give it to one of your crew.');
 }
 /** A car the player stole becomes the crew's. Everybody is still looking for it. */
-export function keepStolen(sim: Sim, c: { kind: string; color: number; damage: number; harm?: Harm; x: number; z: number; yaw: number }): Result {
+export function keepStolen(sim: Sim, c: { kind: string; color: number; damage: number; harm?: Harm; x: number; z: number; yaw: number; hot?: { since: number } }): Result {
   if (c.harm?.burnt || c.harm?.fire) return no('Nobody is going to drive that.');
   if (!FLEET[c.kind]) return no('Too easy to recognise. The crew need something plain.');
   const full = noSpace(sim, c.kind); if (full) return no(full);
-  add(sim, { kind: c.kind, color: c.color, wear: clamp(c.damage, 0, 0.95), harm: c.harm, stolen: true, hot: true, x: c.x, z: c.z, yaw: c.yaw });
+  add(sim, { kind: c.kind, color: c.color, wear: clamp(c.damage, 0, 0.95), harm: c.harm, stolen: true, hot: true, since: c.hot?.since, x: c.x, z: c.z, yaw: c.yaw });
   return ok('The crew can use it. A respray would stop the police looking for it.');
 }
 export function sellPrice(sim: Sim, b: Biz, v: Van) { const n = Math.round(FLEET[v.kind].cost * (sim.kind(b) === 'chop' ? ROUTES.scrap : ROUTES.dealer) * (1 - v.wear * 0.7) * law(sim).vehicles); return v.stolen ? Math.min(ROUTES.stolenCap, n) : n; }
@@ -163,7 +164,7 @@ export function mendAt(sim: Sim, b: Biz, v: Van): Result {
 }
 export function respray(sim: Sim, v: Van): Result {
   if (!v.hot) return no('Nobody is looking for it.'); if (sim.state.dirty < ROUTES.respray) return no(`You need ${money(ROUTES.respray)}.`);
-  sim.state.dirty -= ROUTES.respray; v.hot = false; v.color += 1; return ok('New paint, new plates.');
+  sim.state.dirty -= ROUTES.respray; v.hot = false; v.color += 1; if (v.since !== undefined) winBack(sim, v as { since: number }); return ok('New paint, new plates.');
 }
 /** Everything a van carries goes to one of the player's places, as far as the racks have room. */
 export function emptyInto(sim: Sim, v: Van, b: Biz): Result {

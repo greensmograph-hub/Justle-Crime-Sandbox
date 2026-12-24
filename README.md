@@ -465,6 +465,10 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Stolen cars
+
+A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
+
 ### Working on your own car
 
 - `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
