@@ -1,4 +1,5 @@
 import { hangoutFor, hangoutAt, HANGOUTS } from '../sim/hangouts';
+import { riseOf } from '../sim/rise';
 import { laidUp } from '../sim/rough';
 import { guestsNow, spotLots } from '../sim/talent';
 import type { Actor } from './actors';
@@ -25,7 +26,7 @@ function seat(g: Game) {
     for (const a of there) a.title = !a.person ? 'one of the crew' : a.person.met ? sim.name(a.person) : 'the crew leader';
     if (there.length || !g.interiors.active.get(lot)?.floors.has(n)) continue;
     const y = placeY(g.city, place), taken = g.crowd.list.filter(a => a.place === place);
-    const spots = spotsIn(g, g.city.lots[lot], mainRoom(g.city, place), y, taken.length + 8).filter(q => taken.every(a => Math.hypot(a.x - q.x, a.z - q.z) > 1.1)).slice(0, 2);
+    const spots = spotsIn(g, g.city.lots[lot], mainRoom(g.city, place), y, taken.length + 8).filter(q => taken.every(a => Math.hypot(a.x - q.x, a.z - q.z) > 1.1)).slice(0, 2 + (riseOf(sim, c)?.stage ?? 0));
     spots.forEach((q, i) => {
       const a = g.crowd.goon(q.x, q.z, 0, lot); Object.assign(a, { y, floor: y, nest: `${lot}:${n}`, place, kept: key, yaw: Math.random() * 6, title: i ? 'one of the crew' : 'the crew leader' });
       if (!i) g.crowd.name(a, c.boss, c.hustle ? 'blade' : c.taste === 'fists' ? 'bat' : 'blade', false);

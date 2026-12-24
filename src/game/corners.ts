@@ -1,6 +1,8 @@
 import { SELL, customers, goodsOf, lookOf, moodOf, onCorner, pitchAt, supply, wants, waresOf, worked, type Good } from '../sim/corners';
 import { memberOf } from '../sim/crew';
 import type { Gang } from '../sim/data';
+import { backed, turfOf, wareOfCrew } from '../sim/rise';
+import { laidUp } from '../sim/rough';
 import { gangOn, lookoutAt, pressAt, pushOut, suits, wareOf, watchFor } from '../sim/pressure';
 import { within, working } from '../sim/schedule';
 import type { RackName } from '../render/wardrobe';
@@ -10,6 +12,7 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { quickHand } from './juice';
+import { member, sellerDown } from './rise';
 import { COMMUTE, comeIn, goHome, unseen } from './schedule';
 
 /**
@@ -50,9 +53,9 @@ export function standsOf(g: Game, corner: number): Stand[] {
   stands.set(corner, best); return best;
 }
 export const standOf = (g: Game, corner: number): Stand | null => standsOf(g, corner)[0] ?? null;
-/** `pitch` is the player's seller, `watch` the lookout, `press` a rival who pushed in, and `gang` a seller on a gang's own corner. A `b` at the end is a customer. */
-const key = (what: 'pitch' | 'watch' | 'press' | 'gang', corner: number) => `${what}${corner}`;
-const OURS = /^(pitch|watch|press|gang)(\d+)(b?)$/;
+/** `pitch` is the player's seller, `watch` the lookout, `press` a rival who pushed in, `gang` a seller on a gang's own corner, and `own` one on a corner of a crew the player backs. A `b` at the end is a customer. */
+const key = (what: 'pitch' | 'watch' | 'press' | 'gang' | 'own', corner: number) => `${what}${corner}`;
+const OURS = /^(pitch|watch|press|gang|own)(\d+)(b?)$/;
 const drop = (g: Game, gone: Actor[]) => { if (gone.length) g.crowd.list = g.crowd.list.filter(a => !gone.includes(a)); };
 /** Lets go of somebody who was hit, robbed or frightened. From then on they are a passer-by like any other. */
 const loosen = (a: Actor) => { if (a.kept !== COMMUTE) a.kept = undefined; a.pose = undefined; a.working = false; };
@@ -73,11 +76,12 @@ function post(g: Game, s: Live, k: string, at: Stand, who: number, there: boolea
   if (!s.now && !comeIn(g, made)) { drop(g, [made]); return null; } return made;
 }
 /** A gang's seller. Knock them down and they are gone for a day. */
-function rival(g: Game, s: Live, k: string, at: Stand, gang: Gang, down: () => void): Actor | null {
+function rival(g: Game, s: Live, k: string, at: Stand, gang: Gang | 0, down: () => void, make = () => g.crowd.goon(at.x, at.z, gang, at.lot)): Actor | null {
   const a = g.crowd.list.find(o => o.kept === k); if (a?.mode === 'down') { a.kept = undefined; s.beaten.set(k, g.sim.now() + BEATEN); down(); return null; }
+  if (a && a.kind === 'civ' && a.mode !== 'stand') { loosen(a); s.beaten.set(k, g.sim.now() + 4); return null; }
   if (a) return a.mode === 'stand' ? a : null;
   if ((s.beaten.get(k) ?? 0) > g.sim.now() || away(g, at) > NEAR || g.crowd.list.some(o => o.kept === COMMUTE && o.kind === 'goon' && o.lot === at.lot)) return null;
-  const made = g.crowd.goon(at.x, at.z, gang, at.lot); Object.assign(made, { kept: k, title: k.startsWith('press') ? 'the rival seller' : 'the seller', yaw: at.yaw, rest: at.yaw, pose: { clip: 'wait' } });
+  const made = make(); Object.assign(made, { kept: k, title: k.startsWith('press') ? 'the rival seller' : 'the seller', yaw: at.yaw, rest: at.yaw, pose: { clip: 'wait' } });
   if (!s.now && !comeIn(g, made)) { drop(g, [made]); return null; } return made;
 }
 /** Customers round a seller. `goods` is what they come for, `busy` how many come in an hour, and `known` how far the corner has turned, which draws a bigger crowd. */
@@ -152,6 +156,10 @@ export const cornersPlay: Play = {
       if (!adj.length || Math.hypot(x - g.player.x, z - g.player.z) > FAR + 15) continue; const gang = gangOn(sim, c); if (!gang) continue;
       const at = standOf(g, c), ware = wareOf(sim, gang); if (!at || away(g, at) > FAR || !within(hour, SELL[ware].peak)) continue;
       const k = key('gang', c); keep.add(k); const look = lookOf(sim, c); buyers(g, s, k, at, rival(g, s, k, at, gang, () => {}), [ware], 1.2 * suits(sim, c, gang), look ? moodOf(sim, c, look) : 0, gap);
+    }
+    for (const { c: crew, r } of backed(sim)) for (const c of laidUp(sim, crew) ? [] : turfOf(sim, crew)) {
+      const at = standOf(g, c), ware = wareOfCrew(sim, crew); if (pitchAt(sim, c) || !at || away(g, at) > FAR || !within(hour, SELL[ware].peak)) continue;
+      const k = key('own', c); keep.add(k); buyers(g, s, k, at, rival(g, s, k, at, 0, () => sellerDown(g, crew, r), () => member(g, crew, r, at.x, at.z, at.lot)), [ware], 0.8 + r.stage * 0.3, 0, gap);
     }
     pack(g, s, keep);
   },

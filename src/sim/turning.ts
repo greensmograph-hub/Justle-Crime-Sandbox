@@ -104,6 +104,8 @@ export function hourOfTurning(sim: Sim) {
     if (r.offer && now >= r.offer.until) { r.gang = r.offer.gang; r.offer = null; r.grudges.offer = sim.state.day; like(r, -TURNING.ignored); sim.say(`You let the offer to ${called(sim, c)} stand. They are thinking about it`, 'bad'); }
   }
   if (!t) return; const c = crewsHere(sim).find(q => q.corner === t.corner), r = c && riseOf(sim, c); if (!c || !r) { x.talk = null; return; }
+  // A gang's boss comes first: there is only one table.
+  const first = sim.state.x.rivals.talk; if (first && !t.met && t.at < first.until && t.until > first.at) { t.at = first.until + 1; t.until = t.at + TURNING.stay; t.told = false; }
   if (!t.told && now >= t.at) { t.told = true; sim.say(`${bossOfCrew(sim, c).first} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
   if (now >= t.until) { x.talk = null; if (!t.met) { like(r, -8); sim.say(`You stood ${bossOfCrew(sim, c).first} up`, 'bad'); } }
 }
@@ -124,6 +126,11 @@ export function askSit(sim: Sim, c: CornerCrew): Result {
   const x = sim.state.x.rise, r = riseOf(sim, c), now = sim.now(); if (!r || !canSit(r)) return no('There is nothing to settle.'); if (x.talk || sim.state.x.rivals.talk) return no('You have a sit-down waiting already.'); if (laidUp(sim, c)) return no('They are in no state to talk.');
   const m = pickVenue(sim, c.lot); if (!m) return no('Nowhere in town is neutral enough.'); const at = now + TURNING.wait; x.talk = { corner: c.corner, ...m, at, until: at + TURNING.stay, told: false, met: false, patience: 2 };
   return ok(`${bossOfCrew(sim, c).first} will be at a ${seatWord(m)} ${venueName(sim, m)} in ${TURNING.wait} hours. ${wayIn(m)}`);
+}
+/** Something is in the way where they were going to meet. Returns the new place, for the waypoint. */
+export function moveCrewTalk(sim: Sim, c: CornerCrew): { x: number; z: number; label: string } | null {
+  const t = sim.state.x.rise.talk, m = t && pickVenue(sim, c.lot, t); if (!t || !m) return null; Object.assign(t, m, { until: Math.max(t.until, sim.now() + 3) });
+  sim.say(`${bossOfCrew(sim, c).first} moved the sit-down. They are at a ${seatWord(m)} ${venueName(sim, m)} now`, 'info'); return { x: m.x, z: m.z, label: `Sit-down ${venueName(sim, m)}` };
 }
 export type Put = 'cut' | 'cash' | 'help' | 'supply';
 export const sorryCost = (r: Rise) => 300 * (r.stage + 1);

@@ -3,7 +3,8 @@ import { looks, startWreck, wreckNote } from '../game/fronts';
 import { around, canPush, closeFront, dailyTake, errandOf, frontAt, grow, growTime, letOff, payersOf, promised, pullBack, refusalOf, sendCrew, settle, tillOf } from '../sim/fronts';
 import { isBackroom } from '../sim/risks';
 import { away } from '../sim/crew';
-import { crewAt, crewName, low } from '../sim/rivals';
+import { crewAt, low } from '../sim/rivals';
+import { called } from '../sim/rise';
 import { money, type Biz } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -34,7 +35,7 @@ function corners(g: Game, b: Biz): Row[] {
     const name = `${g.city.corners[c.id].name}, ${heading(g, b.lot, c.id)}`, shops = c.shops.length ? plural(c.shops.length, 'shop') : 'no shops';
     if (c.is === 'growing') continue;
     if (f.grown.includes(c.id)) rows.push({ label: `Leave ${name}`, note: `${c.is === 'rival' ? `The ${sim.factionName(sim.control(c.id))} hold it now · ` : ''}costs ${money(c.cost)} a day · ${shops}`, run: () => pullBack(sim, b.lot, c.id) });
-    else rows.push({ label: name, note: c.is === 'rival' ? `Held by the ${sim.factionName(sim.control(c.id))}` : c.is === 'yours' ? 'Already yours' : c.is === 'crew' ? `Deal with ${crewName(sim, crewAt(sim, c.id)!)} first` : c.is === 'deal' ? `You promised ${low(sim, promised(sim, c.id)!)} to stay away` : `${money(c.cost)} a day · ${shops} · about ${growTime(f)} hours`, off: c.is !== 'open' || f.next >= 0 || f.grown.length >= f.most, run: () => grow(sim, b.lot, c.id) });
+    else rows.push({ label: name, note: c.is === 'rival' ? `Held by the ${sim.factionName(sim.control(c.id))}` : c.is === 'yours' ? 'Already yours' : c.is === 'crew' ? `Deal with ${called(sim, crewAt(sim, c.id)!)} first` : c.is === 'deal' ? `You promised ${low(sim, promised(sim, c.id)!)} to stay away` : `${money(c.cost)} a day · ${shops} · about ${growTime(f)} hours`, off: c.is !== 'open' || f.next >= 0 || f.grown.length >= f.most, run: () => grow(sim, b.lot, c.id) });
   }
   rows.push({ label: 'Hand the front back', tone: 'bad', note: 'You keep the envelopes and lose its corners', run: () => closeFront(sim, b.lot) });
   return rows;

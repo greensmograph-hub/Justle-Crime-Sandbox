@@ -4,6 +4,7 @@ import { NEMESIS, type Gang, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
 import { dig, fileOf, working } from '../sim/nemesis';
 import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
+import { called, helper } from '../sim/rise';
 import { laidUp } from '../sim/rough';
 import { hallOf } from '../sim/hangouts';
 import { JOBS, within } from '../sim/schedule';
@@ -16,6 +17,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import { GRADES, shaky } from './lockpick';
 import { breathing, makeSure, shout } from './nemesis';
+import { DRESS } from './rise';
 import { unseen } from './schedule';
 
 /** Rival gangs at street level: corner crews, ambushes, friends in a fight, and safehouses. The rules are in src/sim/rivals.ts. */
@@ -27,10 +29,10 @@ const AMBUSH = [260, 460], NEAR = 45, FAR = 62;
 const kept = (g: Game, key: string) => g.crowd.list.filter(a => a.kept === key);
 const dismiss = (g: Game, key: string) => { g.crowd.list = g.crowd.list.filter(a => a.kept !== key || a.mode === 'down'); };
 /** Somebody on the pavement in front of a shop, `side` metres along from its door. */
-function outside(g: Game, lot: number, side: number, gang: 0 | Gang, key: string, out = 1.5): Actor {
-  const l = g.city.lots[lotOf(lot)], o = lotPoint(l, -out), y = outwardYaw(l), q = { x: o.x + Math.cos(y) * side, z: o.z - Math.sin(y) * side }; g.walls.resolve(q, 0.35, 0.15);
-  const a = g.crowd.goon(q.x, q.z, gang, lot); a.yaw = y; a.kept = key; return a;
+export function beside(g: Game, lot: number, side: number, out = 1.5) {
+  const l = g.city.lots[lotOf(lot)], o = lotPoint(l, -out), yaw = outwardYaw(l), q = { x: o.x + Math.cos(yaw) * side, z: o.z - Math.sin(yaw) * side }; g.walls.resolve(q, 0.35, 0.15); return { ...q, yaw };
 }
+export function outside(g: Game, lot: number, side: number, gang: 0 | Gang, key: string, out = 1.5): Actor { const q = beside(g, lot, side, out), a = g.crowd.goon(q.x, q.z, gang, lot); a.yaw = q.yaw; a.kept = key; return a; }
 const away = (g: Game, lot: number) => { const q = lotPoint(g.city.lots[lotOf(lot)], 0); return Math.sqrt(dist2(q.x, q.z, g.player.x, g.player.z)); };
 
 /** A crew's leader and a friend, in front of the shop on their corner. */
@@ -52,14 +54,14 @@ function hunt(g: Game, s: Live, dt: number) {
   for (let i = 0; i < (strong ? 3 : 2); i++) { const at = { x: q.x + (i - 1) * 0.9, z: q.z }; g.walls.resolve(at, 0.35, 0.15); const a = g.crowd.goon(at.x, at.z, o.gang, -1); a.kept = 'hunt'; if (!i && lead) g.crowd.name(a, lead.who, lead.gun, false); else a.arms = i === 1 ? 'pistol' : 'bat'; a.mode = 'fight'; }
   g.hooks.toast(`The ${g.sim.factionName(o.gang)} have found you`, 'bad'); if (f && (f.scars || f.wins)) shout(g, f);
 }
-/** A gang that stands with the player against another sends two people when it comes to blows. */
+/** A gang that stands with the player against another sends two people when it comes to blows, and so does a crew that owes them enough. */
 function friends(g: Game, s: Live) {
   const fight = g.crowd.list.find(a => a.kind === 'goon' && a.gang && a.mode === 'fight' && Math.abs(a.y - g.player.y) < 2 && dist2(a.x, a.z, g.player.x, g.player.z) < 900);
   if (!fight) { if (s.help < 90) for (const a of kept(g, 'ally')) if (dist2(a.x, a.z, g.player.x, g.player.z) > 300) a.kept = 'gone'; dismiss(g, 'gone'); return; }
-  const ally = g.sim.state.x.rivals.outfits.find(o => !o.gone && dealWith(g.sim, o.gang, 'pact')?.against === fight.gang); if (!ally || s.help > 0 || g.roomAt(g.player.x, g.player.z, g.player.y)) return;
+  const ally = g.sim.state.x.rivals.outfits.find(o => !o.gone && dealWith(g.sim, o.gang, 'pact')?.against === fight.gang), crew = ally ? null : helper(g.sim); if ((!ally && !crew) || s.help > 0 || g.roomAt(g.player.x, g.player.z, g.player.y)) return;
   s.help = 150; const q = g.crowd.streetPoint(g.player.x, g.player.z, 9);
-  for (const i of [-0.6, 0.6]) { const at = { x: q.x + i, z: q.z }; g.walls.resolve(at, 0.35, 0.15); const a = g.crowd.make('guard', at.x, at.z, null); a.gang = ally.gang; a.kept = 'ally'; a.hp = 100; }
-  g.hooks.toast(`The ${g.sim.factionName(ally.gang)} are with you`, 'good');
+  for (const i of [-0.6, 0.6]) { const at = { x: q.x + i, z: q.z }; g.walls.resolve(at, 0.35, 0.15); const a = g.crowd.make('guard', at.x, at.z, null); a.gang = ally?.gang ?? 0; a.kept = 'ally'; a.hp = 100; if (crew) a.at = { ...a.at, dress: DRESS[crew.r.color % DRESS.length] }; }
+  const who = ally ? `the ${g.sim.factionName(ally.gang)}` : called(g.sim, crew!.c); g.hooks.toast(`${who[0].toUpperCase()}${who.slice(1)} are with you`, 'good');
 }
 /** Friends run to whoever is attacking, from further off than a guard who minds a door. */
 function charge(g: Game, dt: number) {
