@@ -4,9 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Life out in the county: a motorcycle club and a liquor family to pay, sell to or be robbed by, a sheriff who notices strangers, a room to lie low in at the roadhouse, and city heat that fades three times as fast while you are out of town. Barns hide bigger grows.
+
 - There is a county outside town, in new games. A tunnel at the edge of the city leads to it: drive, ride or walk in, and you come out among farms, barns, woods, a lake, a gas station, a roadhouse and a few shops. It takes 20 minutes by car, 45 by bicycle and an hour and a half on foot. The police shut the tunnel while they are after you.
 - The suburbs are out there now, and more of the city stands where they were. If you start as somebody from the suburbs, you still have them in town. Games you have already started keep their city.
-- The county is on the map beside the city, with directions through the tunnel. It has its own police heat and a sheriff, few people and cars, and no gangs so far.
+- The county is on the map beside the city, with directions through the tunnel. It has its own police heat and a sheriff, and few people and cars.
 - Taxis go out to the county and back. The tunnel is $20 on top of the fare and takes 20 minutes. To get home, call one from the phone; it takes a while to come out.
 - Crew vans on a route go out to the county and back through the tunnel.
 - The county is only drawn up the first time you go there, so the city loads faster.
