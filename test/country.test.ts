@@ -6,6 +6,7 @@ import { route } from '../src/game/route';
 import { comingOut, through, tunnelPlay } from '../src/game/tunnel';
 import { street } from './street';
 import { Sim } from '../src/sim/sim';
+import { TAXI, callTaxi, fareFor, taxis } from '../src/sim/taxi';
 
 const KINDS = Object.keys(MAPS) as MapKind[], SIZES = [6, 7, 9];
 const make = (seed: number, size = 7, map: MapKind = 'classic') => generateCity(seed, size, map, true, true, 'metro', null, true, true, true);
@@ -59,5 +60,16 @@ describe('the county', () => {
   it('has people on both sides who live where they work', () => {
     const sim = new Sim(8); for (const b of sim.state.biz) for (const p of sim.state.people) if (p.lot === b.lot && p.job === 'owner') expect(p.id).toBeGreaterThan(-1);
     expect(sim.state.people.some(p => outOfTown(sim.city, lotFrame(sim.city.lots[p.lot % 1000]).at(0, 0)[0]))).toBe(true);
+  });
+});
+
+describe('taxis and the county', () => {
+  it('charges for the tunnel on top of the streets, more late at night', () => {
+    expect(fareFor(400, false, true)).toBe(fareFor(400, false) + TAXI.tunnel);
+    expect(fareFor(400, true, true)).toBe(Math.round((TAXI.start + 400 / TAXI.per + TAXI.tunnel) * TAXI.late));
+  });
+  it('takes longer to send one out to the county than round town', () => {
+    const wait = (x: (s: Sim) => number) => { const s = new Sim(9); callTaxi(s, { x: x(s), z: 0 }); return taxis(s).call!.due - s.now(); };
+    expect(wait(s => s.city.country!.roadX[1]) - wait(s => s.city.roadX[1])).toBeCloseTo(TAXI.away);
   });
 });

@@ -585,7 +585,8 @@ New games have a county outside town (`options.country`; older saves leave it ou
 - **Roads.** County corners have `roads` and an empty `adj`, so they are nobody's turf. Use `roadsAt(corner)` for anything that drives and `waysAt(city, corner)` for anything that plans a way, which counts the tunnel as a road.
 - **Layout.** Four blocks by three: one of shops by the main road, three of houses, five farms, two woods and a lake with a jetty. Barns are one-floor sheds with a hayloft on the roof (`Lot.barn`).
 - **The suburbs** are left out of town and `FILLS` says what goes in their place: rowhouses, then old town. Somebody whose home neighborhood is the suburbs keeps them in town.
-- **The tunnel** is `src/game/tunnel.ts`, with its times in `TUNNEL_RIDE`. Going through moves the clock, clears the street and brings new traffic. It is shut while the player is wanted.
+- **The tunnel** is `src/game/tunnel.ts`, with its times in `TUNNEL_RIDE`. Going through moves the clock, clears the street and brings new traffic. It is shut while the player is wanted. A motorcycle goes through in a car's time.
+- **Taxis** go both ways. The cab drives to the mouth, comes out the other side and drives on (`cross` in `src/game/taxi.ts`). The tunnel adds `TAXI.tunnel` to the fare and takes `TAXI.tunnelHours`. No cabs cruise the county, so one has to be called from the phone, and takes `TAXI.away` hours longer to come.
 - **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
 - **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
 

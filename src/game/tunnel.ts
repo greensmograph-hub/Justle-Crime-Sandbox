@@ -26,9 +26,13 @@ export function through(g: Game, end: 0 | 1) {
   const c = g.driving, there = end ? 0 : 1, at = comingOut(g, there, c ? 2.5 : 1, c ? 1.9 : 3.4), p = g.player, how = c ? (SPECS[c.kind].pedal ? 'bicycle' : 'car') : 'foot';
   g.sim.advance(TUNNEL_RIDE[how]);
   if (c) Object.assign(c, at, { y: 0, speed: 0, vx: 0, vz: 0 }); Object.assign(p, at, { y: 0, vy: 0, lag: 0, pitch: 0 }); g.body.vx = g.body.vz = 0; g.carYaw = c ? c.yaw : null;
-  // Whoever was about on this side stays here, and the other side has people and cars of its own.
-  g.crowd.list = []; g.target = null; g.interiors.update(p); if (!c) bringAlong(g); g.traffic.resettle();
-  const { name } = g.city.country!; g.hooks.fade(`${outOfTown(g.city, p.x) ? name : g.city.districts[g.corner().district].name}\n${clockText(g.sim.state.hour)}`); g.hooks.save(); return true;
+  if (!c) bringAlong(g);
+  arriveOver(g); return true;
+}
+/** The other side, once the player has been moved there. Whoever was about stays behind, and here there are people and cars of its own. */
+export function arriveOver(g: Game) {
+  const p = g.player; g.crowd.list = []; g.target = null; g.interiors.update(p); g.traffic.resettle();
+  const { name } = g.city.country!; g.hooks.fade(`${outOfTown(g.city, p.x) ? name : g.city.districts[g.corner().district].name}\n${clockText(g.sim.state.hour)}`); g.hooks.save();
 }
 
 export const tunnelPlay: Play = {
