@@ -1,3 +1,4 @@
+import { TUNE, grade } from '../sim/tune';
 import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { dollyRows } from './dolly';
 import { SPECS } from '../game/carPhysics';
@@ -244,7 +245,7 @@ export class Screens {
   }
   trunk() {
     const { sim } = this.g;
-    this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` },
+    this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` }, ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
       { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
   }
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }

@@ -15,6 +15,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
 - A good looking car adds to your style, and part of the work counts when you trade the car in.
 - Test tour: "Work on your own car".
+- More for the car you bought: a sound system that plays on when you step out and is heard down the street, a hidden compartment in the trunk, armor, tires that never come off and a police scanner that marks officers on your map while you drive. T by the car turns the music on and off. Late at night in quiet neighborhoods, loud music gets the police called.
+- Police who arrest you in or beside your car now search the trunk too, and take what they would take off you. What is in a hidden compartment stays there, the most illegal crates first.
+- Fix a car with your own hands. Every car has a spare wheel: tighten the nuts across from each other and stop in the green. At a garage or chop shop you can hammer the dents out by swinging as the ring meets the dent, on a stolen car as well where they don't ask for papers.
+- Test tour: "A loud car with something to hide" and "Fix a car with your own hands".
 - There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
 - Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
 - Fixed: the back door of the police station now shows in the wall where it opens.

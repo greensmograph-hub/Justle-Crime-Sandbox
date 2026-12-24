@@ -13,6 +13,7 @@ import { ROOMS, roomAt } from '../sim/hall';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
+import { searchCar } from './gear';
 import type { Bay } from './tune';
 import { specOf, INK_TANK, spoken } from '../sim/data';
 import { powerShort } from '../sim/power';
@@ -175,7 +176,7 @@ export class Game {
     this.crowd.update(dt); this.traffic.update(dt); doorStep(this, dt);
     if (f.t >= FALL.length) { this.fallen = null; this.respawn(f.text, 'clinic'); }
   }
-  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) this.respawn(this.sim.busted(), 'police'); }
+  cuff(dt: number) { if (this.fallen) return; this.endMini('quit'); this.cuffing += dt * 1.6 * arrestTerms(this.sim).cuffing; this.seen(); if (this.cuffing > 1.4) { const car = searchCar(this); this.respawn(`${this.sim.busted()}${car && ` ${car}`}`, 'police'); } }
   /** Somewhere to come round: the lobby of Central Booking or of the clinic, facing the way out. Home if the city has neither. */
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
