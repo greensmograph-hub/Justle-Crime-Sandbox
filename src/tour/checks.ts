@@ -20,7 +20,7 @@ import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
 import { standAt } from '../game/politics';
-import { FURN, type FurnKind, type Gang } from '../sim/data';
+import { FURN, GANGS, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
@@ -66,7 +66,8 @@ import { brandOf } from '../world/brands';
 import { displaysOf, type Hung } from '../world/ads';
 import { brandingOf, kindOf } from '../world/branding';
 import { liveAds } from '../sim/adverts';
-import { openCorner } from '../sim/corners';
+import { SELL, openCorner, pitchAt, type Good } from '../sim/corners';
+import { postLookout, pushIn, theirCorners, wareOf } from '../sim/pressure';
 import { gather, standOf } from '../game/corners';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
@@ -378,6 +379,16 @@ function inShop(g: Game, kind: FurnKind, which: (f: Furn) => boolean = () => tru
 
 // ---------- scenes for what came over from GitHub ----------
 const hands = (sim: Sim, n: number) => sim.state.people.filter(p => p.job === 'street' && !p.crew).slice(0, n);
+/** A runner of the player's selling on a corner of theirs, with enough on the racks. */
+function cornerSet(s: Sim, good: Good, second?: Good) {
+  s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), seller = hands(s, 1)[0], at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 });
+  s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(seller, 'runner', b.lot); openCorner(s, at, seller, good, second); cash(s, 1000); return { at, seller };
+}
+/** On the pavement a few steps along from whoever sells there, on whichever side is clear. */
+function byCorner(g: Game, at: number, far = 4.2) {
+  const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * far, z: q.z + sz * k * far })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
+  stand(g, { ...o, y: groundHeight(g.city, o.x, o.z) }); gather(g); face(g, q);
+}
 /** A shop of your own with these pieces in it and these people on the payroll, seen from just inside the door. */
 const staffed = (pieces: FurnKind[], roles: ('operator' | 'runner' | 'guard')[], more?: (sim: Sim, lot: number) => void, look?: FurnKind): Jump => {
   let lot = -1;
@@ -714,14 +725,28 @@ export const CHECKS: Check[] = [
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
   ]),
   ...group('New 19: corners', [
-    { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
+    { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, add a second product beside it, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. Up close you hear quiet money when one is served, and both nod. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
+      go: (() => { let at = -1; return { sim: (s: Sim) => { at = cornerSet(s, 'weed').at; }, place: (g: Game) => byCorner(g, at) }; })() },
+    { id: 'corner-looks', title: 'Corners that have changed', todo: 'Brick has made this corner rough. Look at the walls and windows round it, then follow the mark to the next corner, which vapes have made trendy.', expect: 'Here some windows are boarded up, torn paper hangs on the walls, and a bigger, rougher crowd stands round the seller. The trendy corner has runs of bright new bills. Nothing covers a door or floats off a wall.',
+      go: (() => { let at = -1, next = -1; return {
+        sim: (s: Sim) => { at = cornerSet(s, 'chip').at; s.state.hour = 21; next = s.city.corners[at].adj[0]; s.state.x.corners.moods = { [at]: { relaxed: 0, trendy: 0, rough: 95 }, [next]: { relaxed: 0, trendy: 90, rough: 0 } }; },
+        place: (g: Game) => { byCorner(g, at); const c = g.city.corners[next]; g.waypoint = { x: c.x, z: c.z, label: 'The trendy corner' }; },
+      }; })() },
+    { id: 'corner-risks', title: 'A corner in trouble', todo: 'Everything goes wrong here at once. A gang sells a few steps from your seller, the money looks light, and police are close. Open this corner on the phone (Tab, Empire): check the count and deal with the seller, look at the lookout, and answer the gang. You can also knock their seller down. Then sleep a few nights with the lookout on, and a few with them sent back.', expect: 'A rival seller stands nearby with a customer or two, and leaves once you knock them down, make a deal or a guard sees them off. The count gives you a figure, and a warning brings half of it back. With the lookout a sweep costs two hours: near the corner you hear a whistle, the customers run and two officers look round. Without one it costs goods and sometimes your seller.',
       go: (() => { let at = -1; return {
-        sim: (s: Sim) => { s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), p = hands(s, 1)[0]; at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 }); s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(p, 'runner', b.lot); openCorner(s, at, p, 'weed'); cash(s, 1000); },
-        place: (g: Game) => {
-          // On the pavement a few steps along from them, on whichever side is clear.
-          const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * 4.2, z: q.z + sz * k * 4.2 })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
-          stand(g, { ...o, y: groundHeight(g.city, o.x, o.z) }); gather(g); face(g, q);
+        sim: (s: Sim) => {
+          const { at: c, seller } = cornerSet(s, 'chip', 'weed'); at = c; const w = hands(s, 1)[0]; s.assign(w, 'guard', seller.post); postLookout(s, c, w); s.state.heat.fill(85); s.state.hostility[1] = 30; pushIn(s, c, 1);
+          pitchAt(s, c)!.skim = { on: true, kept: 240, day: s.state.day - 3, told: true, caught: false }; seller.rel = 12;
         },
+        place: (g: Game) => byCorner(g, at),
+      }; })() },
+    { id: 'corner-gangs', title: 'A corner a gang sells on', todo: 'This corner belongs to a gang, and they have been selling on it for a while. Watch from here, then open Rivals (Tab) and find what they sell.', expect: 'Their seller stands in gang clothes with customers of their own, in the hours their product sells. The corner has turned relaxed, trendy or rough to match, and Rivals names the product and how many corners they sell on.',
+      go: (() => { let at = -1; return {
+        sim: (s: Sim) => {
+          const gang = GANGS.find(g => wareOf(s, g) === 'chip' && theirCorners(s, g).length) ?? GANGS.find(g => theirCorners(s, g).length)!, ware = SELL[wareOf(s, gang)]; at = theirCorners(s, gang)[0]; s.state.hour = (ware.peak[0] + 1) % 24; s.state.hostility.fill(10);
+          s.state.x.corners.moods[at] = { relaxed: 0, trendy: 0, rough: 0, [ware.mood]: 60 }; seeGang(s, gang, false);
+        },
+        place: (g: Game) => byCorner(g, at, 9),
       }; })() },
   ]),
   ...group('Getting around', [

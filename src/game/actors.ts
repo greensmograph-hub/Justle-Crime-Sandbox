@@ -10,6 +10,7 @@ import { away, memberOf, wound } from '../sim/crew';
 import { gait } from '../sim/wellbeing';
 import { bustle, outHours, within, working } from '../sim/schedule';
 import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
+import { watching } from '../sim/pressure';
 import type { Faction, Gang, Person } from '../sim/sim';
 import type { Thing } from '../sim/street';
 import { Paths } from './paths';
@@ -196,7 +197,7 @@ export class Crowd {
         if (off) return !skipped && !goHome(this.g, a);
         if (sim.isClosed(b)) return false;
         if (a.kind === 'clerk') return b.owner === a.person?.id && this.upstairs(a.lot) !== false;
-        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && working(sim, a.person));
+        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && working(sim, a.person) && watching(sim, a.person) < 0);
         // Named members go home when their hours are up, once nobody is looking.
         return b.faction === a.gang && (!a.person || a.mode === 'down' || a.mode === 'fight' || d < 400 || postedAt(sim, b).some(m => m.who === a.person!.id));
       }
