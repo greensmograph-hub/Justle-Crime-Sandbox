@@ -102,7 +102,7 @@ function keepPerson(g: Game) {
   }
   if (there && (!here || there.person !== who || far(g, q, NEAR + 12))) { if (far(g, there, 9) || there.person !== who) g.crowd.list = g.crowd.list.filter(a => a !== there); return; }
   if (there || !here || far(g, q, NEAR)) return;
-  g.crowd.list = g.crowd.list.filter(a => a.person !== who); const a = g.crowd.make('civ', q.x, q.z, who); a.kept = KEY; a.mode = 'stand'; a.yaw = a.rest = q.yaw; a.hp = 90; a.title = 'the Exporter';
+  g.crowd.list = g.crowd.list.filter(a => a.person !== who); const a = g.crowd.make('civ', q.x, q.z, who); a.kept = KEY; a.mode = 'stand'; a.yaw = a.rest = q.yaw; a.hp = 90; a.title = 'the Exporter'; a.role = 'politician'; // which dresses them for an office
 }
 export const isExporter = (g: Game, a: Actor) => a.kept === KEY && !!a.person && a.person === keeper(g.sim);
 

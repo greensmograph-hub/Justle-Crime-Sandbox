@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EXPORT, MODELS, introduce, inYard, keeper, newList, of, offerFor, handOver, out, spotsFor, turnedAway, yardOf, type Mark } from '../src/sim/exporter';
+import { EXPORT, MODELS, introduce, inYard, keeper, newList, of, offerFor, handOver, onYard, out, spotsFor, turnedAway, yardOf, type Mark } from '../src/sim/exporter';
 import { CARWORK, addOrder, deliverOrder, fitSalvage, finishRework, setStripping, startRework, stripped, of as workOf, yieldOf } from '../src/sim/carwork';
 import { TROUBLE, bossRepaid, bossRobbed, jackOdds, of as troubleOf } from '../src/sim/cartrouble';
-import { ITEMS } from '../src/sim/data';
+import { CHOP_PAY, CHOP_SHOP_BONUS, ITEMS, carWorth } from '../src/sim/data';
 import { Sim, type Biz } from '../src/sim/sim';
 import { me } from '../src/sim/needs';
 import { Rng } from '../src/core/rng';
@@ -72,6 +72,12 @@ describe('wanted cars in the street', () => {
   it('wait behind a garage door in a tower', () => { const g = scene('exporter-tower'); expect(g.target?.label).toContain('garage'); });
 });
 
+describe('the lot', () => {
+  it('can be driven onto from the street, through the gate', () => {
+    for (let k = 0; k < 3; k++) { const go = CHECKS.find(c => c.id === 'exporter')!.go!, s = k ? met(k * 41) : tourSim(go), g = street(0, s), y = yardOf(s.city), q = onYard(y, 0, -28), c = g.traffic.leave(q.x, q.z, Math.atan2(-y.sx, -y.sz), 'coupe'); run(g, 0.1); g.traffic.cars = [c]; Object.assign(c, q); enterCar(g, c); for (let t = 0; t < 12 && !inYard(y, c.x, c.z, -2); t += 1 / 30) g.update(1 / 30, { ...still, z: Math.hypot(c.vx, c.vz) < 6 ? -1 : 0 }); expect(inYard(y, c.x, c.z, -1), `city ${k}`).toBe(true); expect(c.damage).toBeLessThan(0.01); }
+  });
+});
+
 describe('taking a car apart', () => {
   const work = (j: Strip, order: string[], at = 0.74) => { for (const n of order) { const p = j.pieces.find(q => q.name === n)!; j.x = p.x; j.y = p.y; j.press(true); for (let t = 0; t < 200 && j.on && j.turn < at; t++) j.step(1 / 120); j.press(false); } };
   it('rewards the right order and a light hand', () => {
@@ -125,7 +131,35 @@ describe('customers', () => {
   it('pay into the bank for good work and not for bad', () => {
     const s = new Sim(3), b = chop(s), rng = new Rng(1), had = s.state.bank; expect(deliverOrder(s, addOrder(s, b, rng, 'paint'), 0.95).ok).toBe(true); expect(s.state.bank - had).toBeGreaterThan(130); expect(s.state.bank - had).toBeLessThan(260); const now = s.state.bank; expect(deliverOrder(s, addOrder(s, b, rng, 'tune'), 0.1).ok).toBe(false); expect(s.state.bank).toBe(now);
   });
-  it('leave their cars outside', () => { const g = scene('custom-work'); run(g, 1.5); expect(g.traffic.cars.filter(c => c.mark?.order !== undefined).length).toBeGreaterThan(0); });
+  it('leave their cars outside, where the work can be started', () => {
+    const g = scene('custom-work'); run(g, 1.5); const c = g.traffic.cars.find(q => q.mark?.order !== undefined)!, k = 3.2; expect(c).toBeTruthy(); Object.assign(g.player, { x: c.x - Math.sin(c.yaw) * k, z: c.z - Math.cos(c.yaw) * k, y: 0.02, yaw: c.yaw + Math.PI, pitch: -0.25 }); g['aim'](); expect(g.target?.label).toMatch(/\$\d+/);
+  });
+});
+
+/** Thirty days of stealing cars, with the game's own lists and prices. Only how well it goes is made up. */
+interface Way { ordinary: number; skill: number; listed: number; chased: number; dent: number; slow: number; jobs: number; caught: number; looks: boolean }
+const WAYS: Record<string, Way> = {
+  careless: { ordinary: 5, skill: 0.35, listed: 0.8, chased: 0.65, dent: 0.2, slow: 0.45, jobs: 0, caught: 0.16, looks: false },
+  average: { ordinary: 3, skill: 0.7, listed: 0.6, chased: 0.25, dent: 0.04, slow: 0.15, jobs: 0.5, caught: 0.05, looks: false },
+  careful: { ordinary: 1, skill: 0.92, listed: 0.85, chased: 0.05, dent: 0, slow: 0.03, jobs: 1, caught: 0.01, looks: true },
+};
+function month(way: Way, seed: number) {
+  const s = met(seed), r = new Rng(seed * 7 + 1), b = chop(s), x = of(s); s.state.people[x.who].rel = 12; s.state.x.fobs.scanner = true; const parts = ITEMS.carparts.price * 0.85, sum = { chop: 0, parts: 0, listed: 0, jobs: 0, lost: 0 };
+  for (let day = 0; day < 30; day++) {
+    if (day % (EXPORT.every / 24) === 0) newList(s); let took = 0; const heat = () => (r.chance(way.slow) ? 2 : 1) as 1 | 2;
+    for (let i = 0; i < way.ordinary; i++) { const damage = way.dent * r.range(0.5, 1.5); if (i < CARWORK.aDay) { const y = yieldOf('sedan', damage, way.skill); took += y.n * parts; sum.parts += y.n * parts; } else if (i === CARWORK.aDay) { const pay = ((CHOP_PAY[0] + CHOP_PAY[1]) / 2) * CHOP_SHOP_BONUS * carWorth({ damage, heat: heat(), seen: r.chance(way.chased) }); took += pay; sum.chop += pay; } }
+    for (const w of x.list) if (w.state === 'open' && r.chance(way.listed / 4 * 1.6)) { const pay = offerFor(w, { damage: way.dent * r.range(0, 1.5), heat: heat(), mark: { chased: r.chance(way.chased) } }).pay; w.state = 'done'; took += pay; sum.listed += pay; }
+    const had = s.state.bank; if (r.chance(way.jobs)) deliverOrder(s, addOrder(s, b, r), way.skill); sum.jobs += s.state.bank - had;
+    // Caught, or in a bait car: the day's money goes, and a few hundred with it.
+    if (r.chance(way.caught) || (!way.looks && day % 9 === 8 && r.chance(0.5))) sum.lost += took + 300;
+  }
+  return { ...sum, total: sum.chop + sum.parts + sum.listed + sum.jobs - sum.lost };
+}
+describe('thirty days', () => {
+  it('pays a careful thief most, with the fewest cars', () => {
+    const N = 24, mean = Object.fromEntries(Object.entries(WAYS).map(([k, w]) => { const all = Array.from({ length: N }, (_, i) => month(w, i + 1)), keys = Object.keys(all[0]) as (keyof (typeof all)[0])[]; return [k, Object.fromEntries(keys.map(q => [q, Math.round(all.reduce((n, a) => n + a[q], 0) / N)]))]; }));
+    expect(mean.careful.total).toBeGreaterThan(mean.average.total * 1.15); expect(mean.average.total).toBeGreaterThan(mean.careless.total * 1.3); expect(mean.careful.total).toBeLessThan(50000);
+  });
 });
 
 describe('Made to order', () => {

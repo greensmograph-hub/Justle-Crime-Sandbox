@@ -4,6 +4,15 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The Exporter: somebody on the quay who ships cars overseas and wants a few exact ones. Prove yourself with ordinary stolen cars, and a chop shop owner who trusts you or a gang boss at the table will put in a word. Every four days there is a new list on your phone with a model, a color, a deadline and a price.
+- Wanted cars are really out there: at the curb or in a driveway in a better area, behind a tower's garage door, or driven by an owner with habits. A perfect one pays $1,500 or more. A chase, a scratch or too much heat cuts the price.
+- Three ways to finish a stolen car. Deliver it, take it apart, or give it a new identity: two days in your own garage for $220, and the Exporter buys any car with new papers.
+- Take a car apart yourself, in the right order, for parts. A careful job on a better car saves one good part to fit to your own. An experienced operator in your garage can do it for you.
+- Better cars may carry a tracker that brings police wherever you stop. Find it with the fob scanner before it calls home, or pay a chop shop to look.
+- Look a car over from the front before you take it. Some are left out by the police, and one now and then belongs to a gang boss, who gives you a few hours to put it back.
+- A very showy car of your own can draw carjackers when you stop. Drive off, or go and get it back from where they leave it.
+- Customers bring cars to a garage you own for paint, rims, dents and tuning. It is honest money, paid into the bank.
+- A new scenario on the test tour, "Made to order": find, take and deliver one listed car clean.
 - Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
 - Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
 - A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.

@@ -1,3 +1,4 @@
+import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
 import * as terrain from './terrain';
 import * as THREE from 'three';
@@ -129,7 +130,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
 
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const shops: Shops = new Map(); group.userData.shops = shops;
-  const { marks, heaps } = litter(city), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
+  const swept = yardOf(city), kept = (q: { x: number; z: number }) => !inYard(swept, q.x, q.z, 0.8), mess = litter(city), marks = mess.marks.filter(kept), heaps = mess.heaps.filter(kept), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   /** Props no block has drawn yet. */
   const loose = new Set(city.props);

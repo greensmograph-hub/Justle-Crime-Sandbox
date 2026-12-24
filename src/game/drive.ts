@@ -15,6 +15,7 @@ import { scanFob } from './scan';
 import { pedalStep } from './bicycles';
 import { alarmOdds } from '../sim/hotcar';
 import { took } from './hotcar';
+import { nose } from './cartrouble';
 import { robbed, stepOut } from './taxi';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
@@ -110,6 +111,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     }
     if (Math.abs(along) > spec.len / 2 + 0.9 || Math.abs(across) > spec.wide / 2 + 2.3) continue;
     if (both) { if (own) out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: word, act: () => { swing(c, trunk, true, 1.6); stow(); } }); continue; }
+    if (along < -spec.len / 2 + 0.2 && Math.abs(across) < spec.wide / 2 + 0.3 && nose(c)) continue; // see cartrouble.ts, tracker.ts and carwork.ts
     // Beside it: the nearest door on this side.
     if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);

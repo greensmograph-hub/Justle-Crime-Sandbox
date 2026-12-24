@@ -19,8 +19,8 @@ function sheet(g: Game): Row {
   const { sim } = g, box = make('div', 'wantlist'), now = sim.now(); box.append(make('b', '', 'Wanted'));
   for (const w of of(sim).list) {
     const row = make('div', `want ${w.state}`), chip = make('i', ''); chip.style.background = `#${PAINTS[w.paint].hex.toString(16).padStart(6, '0')}`;
-    const text = make('div', ''); text.append(make('strong', '', `${cap(paintName(w.paint))} ${SPECS[w.kind as CarKind].name}`), make('span', '', `${w.wear ? 'A few marks are fine' : 'Not a scratch'}. ${cap(when(now, w.due))}`));
-    row.append(chip, text, make('em', '', money(w.pay))); const mark = w.state === 'done' ? 'Shipped' : w.state === 'gone' ? 'Too late' : w.state === 'taken' ? 'You have it' : ''; if (mark) row.append(make('u', '', mark)); box.append(row);
+    const text = make('div', ''); text.append(make('strong', '', `${cap(paintName(w.paint))} ${SPECS[w.kind as CarKind].name}`), make('span', '', `${w.state === 'taken' ? 'You have it' : w.wear ? 'A few marks are fine' : 'Not a scratch'}. ${cap(when(now, w.due))}`));
+    row.append(chip, text, make('em', '', money(w.pay))); const mark = w.state === 'done' ? 'Shipped' : w.state === 'gone' ? 'Too late' : ''; if (mark) row.append(make('u', '', mark)); box.append(row);
   }
   return { el: box };
 }
@@ -45,7 +45,7 @@ function meetView(g: Game): View {
       rows.push({ label: `Hand it over · ${money(pay)}`, main: true, icon: 'car', off: !!g.wanted || load > 0, note: load ? 'Empty the trunk first' : g.wanted ? 'Not with police after you' : 'Cash, now', run: () => { const r = handOver(sim, brought(g, c), show); if (r.ok) { gone(g, c); paid(g, r.pay); if (r.clean) g.sfx('done'); } return r; } });
     }
   } else rows.push({ p: 'Leave a car on the lot, step out, and talk to them.' });
-  rows.push(...listRows(g).filter(r => !('label' in r && r.label === 'Mark the lot on my map')).slice(1), { h: 'What else they take', tone: 'net' }, { p: 'Any car with new papers. A garage of your own can give one a new identity in two days.' });
+  rows.push({ h: 'The list', tone: 'goal' }, ...listRows(g).filter(r => !('label' in r && r.label === 'Mark the lot on my map')).slice(1), { h: 'What else they take', tone: 'net' }, { p: 'Any car with new papers. A garage of your own can give one a new identity in two days.' });
   return { title: sim.name(p), sub: x.mean ? 'Runs the lot now' : 'The Exporter', tone: 'goal', rows };
 }
 /** Somebody who could put in a word. A gang boss does it at the table. */

@@ -1,7 +1,8 @@
 /** Work on cars at the player's own garage: taking one apart, customers' cars at the kerb and the jobs on them. Rules are in src/sim/carwork.ts. */
+import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { ITEMS } from '../sim/data';
-import { CARWORK, deliverOrder, finishRework, of, startRework, stripped, type Order } from '../sim/carwork';
+import { CARWORK, deliverOrder, finishRework, of, orderText, startRework, stripped, type Order } from '../sim/carwork';
 import { dexterity, tire } from '../sim/needs';
 import type { Biz } from '../sim/sim';
 import { PAINTS } from '../sim/tune';
@@ -54,6 +55,14 @@ export function onOrder(g: Game, c: Car) { const id = c.mark?.order; if (id === 
 
 const next = new WeakMap<Game, number>();
 export const carworkPlay: Play = {
+  /** From in front of a customer's car: straight to work. */
+  targets(g, near, out) {
+    if (g.sim.state.hand) return;
+    for (const o of of(g.sim).orders) {
+      const c = o.by ? null : carFor(g, o); if (!c || c.mode !== 'parked' || !near(c.x, c.z, 5)) continue; const s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = g.player.x - c.x, dz = g.player.z - c.z;
+      if (dx * sn + dz * cs < -s.len / 2 + 0.2 && Math.abs(dx * cs - dz * sn) < s.wide / 2 + 1) out.push({ x: c.x - sn * (s.len / 2 - 0.3), y: c.y + 0.85, z: c.z - cs * (s.len / 2 - 0.3), reach: 2.9, label: `${orderText(o)} · ${money(o.pay)}`, act: () => workOn(g, o, () => {}) });
+    }
+  },
   step(g, dt) {
     const t = (next.get(g) ?? 0) - dt; next.set(g, t > 0 ? t : 1); if (t > 0) return; const { orders } = of(g.sim), p = g.player;
     for (const c of [...g.traffic.cars]) if (c.mark?.order !== undefined && !c.hot && c !== g.driving && !orders.some(o => o.id === c.mark!.order) && dist2(c.x, c.z, p.x, p.z) > 1600) g.traffic.cars = g.traffic.cars.filter(o => o !== c);

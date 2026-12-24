@@ -533,6 +533,6 @@ span.chips { margin: 4px 0 0; }
 .want strong { font-weight: 400; font-size: 21px; }
 .want span { color: #57523f; }
 .want em { font-style: normal; font-size: 23px; font-variant-numeric: tabular-nums; }
-.want u { position: absolute; right: 84px; top: 50%; padding: 1px 9px 2px; border: 3px solid #b3261e; color: #b3261e; font-size: 21px; line-height: 1.1; text-decoration: none; text-transform: uppercase; transform: translateY(-50%) rotate(-7deg); }
+.want u { position: absolute; right: -6px; top: 50%; padding: 1px 9px 2px; background: #ece7d8; border: 3px solid #b3261e; color: #b3261e; font-size: 21px; line-height: 1.1; text-decoration: none; text-transform: uppercase; transform: translateY(-50%) rotate(-7deg); }
 .want.done u { border-color: #1f6b3a; color: #1f6b3a; }
 .want.gone { opacity: .55; }

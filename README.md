@@ -490,6 +490,27 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 
 A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
 
+### The Exporter, wanted cars and stripping
+
+The rules are in `src/sim/exporter.ts` (the contact, the list, prices), `carwork.ts` (stripping, new identities, saved parts, customers) and `cartrouble.ts` (bait, a boss's car, carjackers). The street halves have the same names in `src/game/`, with `tracker.ts` and `strip.ts`, and the lot is drawn by `src/render/exporter.ts`. All heat is `hotStage`; there is no second clock.
+
+- **The lot** is on a quiet stretch of quay in every city, older saves included (`yardOf`). A chop shop owner who trusts the player, or a gang boss at a sit-down, makes the introduction after `EXPORT.proof` stolen cars. The Exporter can be killed, and now and then dies anyway. Somebody less friendly takes over after a few days and pays less.
+- **The list** comes every four days with two cars, or three once they like the player. `spotsFor` finds a real place for each: a kerb or driveway in a better area, a tower's garage behind a fob (`garageDoor`), or an owner who drives round one block at known hours and stops for coffee (`Car.beat`). `offerFor` is the price: any scratch, a chase, and heat from "police are looking for it" on each take a share.
+- **`Car.mark`** is what sets one car apart: its list entry and color, a tracker, a chase, new papers, bait, a gang boss, or a customer's order. It is saved with the car the player drives, and older saves have none.
+- **Trackers.** `onTracked` decides when a car is taken. A live one brings police to wherever the car stands for `TRACKER.calls` hours. `Sweep` in `theft.ts` is the fob scanner's game with a time limit, and a chop shop looks for $90.
+- **Finishing a car.** Hand it over as it is, strip it, or give it a new identity in a garage of the player's own (two days, out of the street). New papers hold for half a day, and then the ordinary clock runs again.
+- **Stripping** (`Strip`) takes parts off in an order that makes sense, two cars a day at most. A neat job on a better car saves one good part, which fits the player's own car whatever steps it skips. An operator at level 2 posted in the shop can do it instead, and customers' jobs too.
+- **Trouble** is planted at most once every several days. Everything can be seen coming: "Look it over" from in front of a car says what is wrong with it. A boss's car can be put back, and carjackers never keep the player's car.
+- **Customers** leave cars at the player's garage for paint, rims, dents or a tune-up, with the mini-games from "Working on your own car". It is paid into the bank.
+
+What thirty days bring, from the lists and prices in the game (`thirty days` in `test/exporter.test.ts`; how often each thief slips up is assumed, and the garage and the $900 scanner are not counted):
+
+| Thief, 30 days | Parts | Chop shops | Listed cars | Customers | Lost to police | Left over |
+| --- | --- | --- | --- | --- | --- | --- |
+| Careless: five cars a day, rough, often chased | $6,300 | $5,500 | $13,600 | $0 | $7,200 | **$18,100** |
+| Average: three cars a day, a few scratches | $9,100 | $8,200 | $20,700 | $2,000 | $4,400 | **$35,700** |
+| Careful: one ordinary car a day, clean work | $5,500 | $0 | $32,600 | $5,800 | $300 | **$43,600** |
+
 ### Working on your own car
 
 - `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
