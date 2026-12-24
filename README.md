@@ -515,7 +515,7 @@ The player can get behind a crew and help it from one corner to a small gang. `s
 | Cut at 30% | $38 | $97 | $199 |
 | Weed they buy, before its cost | $28 | $52 | $115 |
 
-With a tip every other day and no goods, they get a name after 20 to 34 days, and a small gang after about 50, if at all. A cut of 30% or 40% with little help makes them turn after 10 to 22 days. Hustle crews take as long, and pay $9, $28 and $98 at 20%.
+With a tip every other day and no goods, they get a name after 20 to 34 days, and a small gang after about 50, if at all. A cut of 30% or 40% with little help makes them turn after 10 to 15 days. Hustle crews take as long, and pay $9, $28 and $98 at 20%.
 
 ### Hustle crews and hangouts
 
