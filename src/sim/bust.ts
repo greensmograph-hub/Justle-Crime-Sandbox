@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { Rng, dist2 } from '../core/rng';
 import { lotOf, lotPoint, type BizKind } from '../world/city';
 import { BREAKING, breakAll, brokenAt, marked } from './breaking';
+import { TRUST_TO_DEAL } from './data';
 import type { Feature } from './features';
 import { is } from './persona';
 import { SHOPFIT, equipmentOf, smashable } from './shopfit';
@@ -13,15 +14,20 @@ import { keepsClean } from './straight';
  * shopfit.ts; a job only watches for it. The player does it, or sends a corner crew (see rough.ts).
  */
 export const BUST = {
-  trust: 6, hours: 48, pay: [190, 290] as [number, number], most: 2, rest: 4, /** How long an offer stays the same. */ stands: 3, far: 260,
+  /** Only somebody the player has collected debts for, this many times, and who trusts them this much. */
+  trust: 20, collections: 3, hours: 48, pay: [190, 290] as [number, number], most: 2, rest: 4, /** How long an offer stays the same. */ stands: 3, far: 260,
   /** Trust won with the giver, lost by missing it, and what is left of the pay if somebody got hurt. */ thanks: 8, missed: 6, hurt: 0.5,
 };
 const WHY = ['They owe me and laugh about it.', 'They have been stealing my customers.', 'They threw me out in front of everybody.', 'They sold me junk and will not give the money back.', 'They said things about my family.'];
 export interface Bust { id: number; giver: number; lot: number; why: number; pay: number; due: number; done: boolean; /** Somebody in there got hurt. */ hurt?: boolean }
-export interface Busts { jobs: Bust[]; next: number; rest: Record<number, number> }
+export interface Busts { jobs: Bust[]; next: number; rest: Record<number, number>; /** Debts collected for each person. Missing in older saves. */ collected?: Record<number, number> }
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Busts => sim.state.x.bust;
+export const collectionsFor = (sim: Sim, p: Person) => of(sim).collected?.[p.id] ?? 0;
+/** Somebody friendly who has not yet seen enough of the player's collecting asks for it more often, so the way to their bigger grudges is not left to luck. */
+export const needsCollector = (sim: Sim, p: Person) => p.rel >= TRUST_TO_DEAL && collectionsFor(sim, p) < BUST.collections;
+export function noteCollection(sim: Sim, p: Person) { (of(sim).collected ??= {})[p.id] = collectionsFor(sim, p) + 1; }
 export const bustFrom = (sim: Sim, p: Person) => of(sim).jobs.find(j => j.giver === p.id);
 export const hoursFor = (sim: Sim, j: Bust) => Math.max(0, Math.round(j.due - sim.now()));
 /** The two things to smash there, in words. */
@@ -37,6 +43,7 @@ export function offerBust(sim: Sim, p: Person): Bust | string {
   if (bustFrom(sim, p)) return 'You already have a job like that from them.';
   if (p.job === 'gang' || p.job === 'gone' || p.crew || keepsClean(sim, p)) return `${p.first} has nothing for you.`;
   if (p.rel < BUST.trust) return `Needs ${BUST.trust} trust`;
+  if (collectionsFor(sim, p) < BUST.collections) return `Collect ${BUST.collections - collectionsFor(sim, p)} more of their debts first`;
   if ((x.rest[p.id] ?? 0) > s.day) return `Ask again in ${x.rest[p.id] - s.day} days`;
   if (x.jobs.length >= BUST.most) return 'You have enough on your plate';
   const here = lotPoint(sim.city.lots[lotOf(p.lot)], 0), near = s.biz.filter(b => {

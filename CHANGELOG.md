@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.
 - Shopkeepers who keep it clean no longer ask for anything crooked. No weed orders, parcels, debt collecting, bust up jobs or stolen cars from them. They still ask for legal goods, a loan, or help guarding the shop.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
