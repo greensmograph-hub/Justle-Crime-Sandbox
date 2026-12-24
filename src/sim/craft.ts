@@ -11,7 +11,7 @@ import type { Furn, Sim } from './sim';
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
 
 /** The jobs there are to do by hand. */
-export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load';
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist';
 /** The job a running batch offers on each machine. */
 export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh', kneader: 'knead', cutting: 'cut', kiln: 'pack', trap: 'harvest', dome: 'load' };
 export const CRAFT = {
@@ -64,7 +64,10 @@ export function finishBatch(f: Furn) {
   if (f.kind === 'planter' && f.crop) {
     const lost = Math.round(units(f) * Math.min(GROW.ruined, (f.hurt ?? 0) + Math.min(GROW.most, (f.parched ?? 0) * GROW.wilt)));
     change -= lost; spoiled = lost;
-    if ((f.parched ?? 0) > GROW.parched) f.shake = (f.shake ?? 0) + units(f) - lost + bonus;
+    // Dry weed: all of it for a plant left to parch, and the burnt part of one sprayed too hard.
+    const dry = (f.parched ?? 0) > GROW.parched ? 1 : f.burnt ?? 0;
+    if (dry) f.shake = (f.shake ?? 0) + Math.round((units(f) - lost + bonus) * dry);
+    delete f.fed; delete f.burnt;
     delete f.crop; delete f.mold; delete f.hurt; delete f.parched;
   }
   if (change) f.extra = (f.extra ?? 0) + change;

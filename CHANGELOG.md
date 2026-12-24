@@ -8,6 +8,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
 - Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
 - Test tour: "A stolen car that will not stay yours".
+- Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
 
 ## 0.69.3
 
