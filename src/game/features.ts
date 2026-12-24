@@ -59,6 +59,7 @@ import { carworkPlay } from './carwork';
 import { cartroublePlay } from './cartrouble';
 import { breakingPlay, type Hittable } from './breaking';
 import { taxiPlay } from './taxi';
+import { tunnelPlay } from './tunnel';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -94,7 +95,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePl
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

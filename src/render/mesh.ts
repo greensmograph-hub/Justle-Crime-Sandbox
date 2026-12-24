@@ -13,6 +13,8 @@ export const shadeOf = (x: number, y: number, z: number) => x * x * (x > 0 ? 0.8
 
 /** Collects textured quads into one compact indexed buffer. For rounded and bevelled forms, wrap it in a `Shape`. */
 export class MeshBuilder {
+  /** Set on a builder that is run only for the walls and windows it registers along the way: it counts corners and keeps nothing. */
+  dry = false;
   private pos = new Float32Array(3072); private uv = new Float32Array(2048); private col = new Uint8Array(3072); private dat = new Uint8Array(3072); private idx = new Uint32Array(2048);
   private nv = 0; private ni = 0; private r = 255; private g = 255; private b = 255; private l = 0; private w = 0; private t = 0;
   /** Sets the surface for the corners that follow. */
@@ -21,6 +23,7 @@ export class MeshBuilder {
   get verts() { return this.nv; }
   /** Adds one corner in the current surface and returns its number. */
   vert(x: number, y: number, z: number, u: number, v: number, shade: number): number {
+    if (this.dry) return this.nv++;
     const n = this.nv++, i = n * 3, j = n * 2;
     if (i + 3 > this.pos.length) { this.pos = grow(this.pos, i + 3); this.col = grow(this.col, i + 3); this.dat = grow(this.dat, i + 3); this.uv = grow(this.uv, j + 2); }
     const { pos, uv, col, dat } = this, r = this.r * shade, g = this.g * shade, b = this.b * shade;
@@ -28,7 +31,7 @@ export class MeshBuilder {
     col[i] = r > 255 ? 255 : r; col[i + 1] = g > 255 ? 255 : g; col[i + 2] = b > 255 ? 255 : b; dat[i] = this.l; dat[i + 1] = this.w; dat[i + 2] = this.t;
     return n;
   }
-  tri(a: number, b: number, c: number) { const i = this.ni; if (i + 3 > this.idx.length) this.idx = grow(this.idx, i + 3); this.idx[i] = a; this.idx[i + 1] = b; this.idx[i + 2] = c; this.ni = i + 3; }
+  tri(a: number, b: number, c: number) { if (this.dry) return; const i = this.ni; if (i + 3 > this.idx.length) this.idx = grow(this.idx, i + 3); this.idx[i] = a; this.idx[i + 1] = b; this.idx[i + 2] = c; this.ni = i + 3; }
   /** A quad from corner p along e1 (right) and e2 (up); it faces e1 x e2. `v0` starts the texture part way up, for a piece of a taller wall. */
   quad(p: V3, e1: V3, e2: V3, uw: number, vh: number, m: Paint, shade = 1, v0 = 0) {
     const [x, y, z] = p, [ax, ay, az] = e1, [bx, by, bz] = e2; this.pen(m);

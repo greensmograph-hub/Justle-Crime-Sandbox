@@ -46,7 +46,7 @@ describe('wall and floor themes', () => {
     expect(sendRound(sim, lot).ok).toBe(false);
   });
   it('redraws the rooms of a place without moving anything', () => {
-    const { c } = start(), home = c.home, level = planOf(c, lotOf(home)).levels.find(l => l.rooms.some(r => r.place === home))!;
+    const { c } = start(), home = c.lots.flatMap(l => [...planOf(c, l.id).units.keys()]).find(p => p > 999)!, level = planOf(c, lotOf(home)).levels.find(l => l.rooms.some(r => r.place === home))!;
     const build = (id?: string) => buildLevel(c, planOf(c, lotOf(home)), level, p => p === home, p => (p === home ? themeOf(id) : undefined));
     const plain = build(), themed = build('parlour');
     expect(themed.solids).toEqual(plain.solids); expect(themed.triangles).toBe(plain.triangles);

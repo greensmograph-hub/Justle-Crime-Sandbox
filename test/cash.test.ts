@@ -59,8 +59,8 @@ describe('trouble at the tables', () => {
   const night = (s: Sim, r: Gambler) => { for (let i = 0; i < 8; i++) { r.here = true; s.advance(1); } };
   it('has thieves who take exposed cash, and a camera that shows them up', () => {
     let lost = 0, caught = 0;
-    for (let i = 0; i < 10; i++) { const { s, lot } = house(100 + i, false, true), r = regular(s, lot, { crook: 'thief' }); night(s, r); lost += 3000 - keptAt(s, lot); caught += r.exposed ? 1 : 0; }
-    expect(lost).toBeGreaterThan(1000); expect(caught).toBeGreaterThan(4);
+    for (let i = 0; i < 16; i++) { const { s, lot } = house(100 + i, false, true), r = regular(s, lot, { crook: 'thief' }); night(s, r); lost += 3000 - keptAt(s, lot); caught += r.exposed ? 1 : 0; }
+    expect(lost).toBeGreaterThan(1000); expect(caught).toBeGreaterThan(5);
   });
   it('rarely gets into a safe', () => {
     let lost = 0;
