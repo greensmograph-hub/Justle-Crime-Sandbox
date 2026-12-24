@@ -10,7 +10,7 @@ import { SPECS } from './carPhysics';
 import type { Game } from './game';
 import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
-import { surfaceAt } from './move';
+import { surfaceAt } from './ground';
 import { steamSounds } from './steam';
 
 /**

@@ -195,6 +195,7 @@ export class CityMap {
     for (const q of sim.state.pins ?? []) dot(q.x, q.z, 'pin', 6);
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
+    for (const b of sim.state.x.bicycles.list) if (b.id !== sim.state.x.bicycles.on) dot(b.x, b.z, 'car', 3.5, TONES.you);
     if (show('police') && game.police.on) dot(game.police.x, game.police.z, 'cop', 5);
     for (const v of sim.state.x.routes.vans) dot(v.x, v.z, 'car', v.run ? 5 : 3.5, TONES.you);
     for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down' && show(a.kind === 'cop' ? 'police' : 'rivals')) dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);

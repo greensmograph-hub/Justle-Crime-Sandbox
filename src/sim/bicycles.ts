@@ -110,6 +110,13 @@ export function dressUp(sim: Sim, b: Bicycle, k: Dress, n: number, own = false):
   b.fit[k] = n; if (k !== 'frame') return ok(`${DRESS[k].name}: ${DRESS[k].from[n].name.toLowerCase()}.`);
   const was = b.hot; delete b.hot; return ok(`${PAINTS[n].name}.${was ? ' Nobody will know it now.' : ''}`);
 }
+/** The price of changing its colors to these, and doing it. Taking something off is free. */
+export const redressPrice = (b: Bicycle, want: Fit, own: boolean) => DRESS_KEYS.reduce((n, k) => n + (want[k] !== undefined && want[k] !== b.fit[k] ? dressPrice(k, own) : 0), 0);
+export function redress(sim: Sim, b: Bicycle, want: Fit, own = false): Result {
+  const cost = redressPrice(b, want, own); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`); let text = 'Done.';
+  for (const k of DRESS_KEYS) if (want[k] === undefined) { if (k !== 'frame') delete b.fit[k]; } else if (want[k] !== b.fit[k]) { const r = dressUp(sim, b, k, want[k]!, own); if (k === 'frame') text = r.text; }
+  return ok(text);
+}
 /** How far an extra has been taken, and how far it goes. */
 export const has = (f: Fit, k: Extra) => Number(f[k] ?? 0), most = (k: Extra) => (k === 'gears' ? 2 : 1);
 export const extraPrice = (k: Extra, own: boolean) => Math.max(1, Math.round(EXTRAS[k].cost * workRate(own)));
@@ -240,7 +247,10 @@ export const bicyclesPart: Feature<Bicycles> = {
   ready(sim) {
     const x = X(sim); x.lots ??= choose(sim); x.on = -1;
     // The city is built again from its seed every time, so the stores are put back over the shops they took.
-    for (const [k, name] of Object.entries(x.lots)) { const l = sim.city.lots[Number(k)]; if (!l?.biz || l.biz === 'cycles') continue; l.was = l.biz; l.biz = 'cycles'; l.name = name; replan(sim.city, lotOf(l.id)); }
+    for (const [k, name] of Object.entries(x.lots)) { const l = sim.city.lots[Number(k)]; if (!l?.biz || l.biz === 'cycles') continue; l.was = l.biz; l.biz = 'cycles'; l.name = name; replan(sim.city, lotOf(l.id));
+      // Loading fills the shelves of the shop that used to be here before this is known.
+      const b = sim.bizAt(l.id); if (b) for (const i of Object.keys(b.stock) as (keyof typeof b.stock)[]) if (!BIZ.cycles.sells.includes(i)) delete b.stock[i];
+    }
   },
   hour(sim) {
     thieves(sim); const s = sim.state;

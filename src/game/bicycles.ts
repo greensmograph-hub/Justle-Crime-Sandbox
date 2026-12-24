@@ -1,6 +1,7 @@
 import { clamp, dist2, hashSeed, Rng, wrapAngle } from '../core/rng';
 import { cuttersOut } from '../sim/arms';
 import { BICYCLE, GRADES, RIDES, add, bicycleOf, bicycles, boost, booksOf, plainFit, roomFor, sellsBicycles, showrooms, stow, unstow, wheelIn, wheelOut, type Bicycle, type Fit, type Grade } from '../sim/bicycles';
+import { pushed, withTop } from '../sim/dolly';
 import { ENERGY, fatigue, fleet, tire } from '../sim/needs';
 import { bustle } from '../sim/schedule';
 import type { Biz } from '../sim/sim';
@@ -12,7 +13,7 @@ import { say } from './chatter';
 import { letGo } from './dolly';
 import type { Play } from './features';
 import type { Game, Input, Near, Target } from './game';
-import { surfaceAt } from './move';
+import { surfaceAt } from './ground';
 import { tooTired } from './needs';
 import type { Car } from './traffic';
 
@@ -98,7 +99,7 @@ function ring(g: Game, c: Car) {
 function sitOn(g: Game, c: Car) {
   letGo(g); const b = bicycleOf(g.sim, c.bicycle?.id);
   if (g.sim.state.hand && !(b && stow(g.sim, b).ok)) { g.hooks.toast(b && !b.fit.basket ? 'Both hands are full. A basket would hold 1 crate' : 'Put down what you are carrying first', 'bad'); g.sfx('deny'); return; }
-  c.mode = 'player'; c.down = c.knocked = false; c.stolen = c.open = true; g.driving = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; live(g).crank = 0; g.sfx('pickup');
+  c.mode = 'player'; c.down = c.knocked = false; c.stolen = c.open = true; g.driving = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; live(g).crank = 0; g.sim.bump('rides'); g.sfx('pickup');
 }
 /** It goes with the player now. With no room for another it is only borrowed. */
 function claim(g: Game, c: Car, hot: boolean) {
@@ -141,7 +142,7 @@ function targets(g: Game, near: Near, out: Target[]) {
     } else if (hand) continue;
     else out.push({ ...at, label: c.mode === 'traffic' ? 'Pull the rider off' : y.chained ? `Cut the chain off the ${name}` : y.rack ? `Steal the ${name}` : `Take the ${name}`, act: () => (y.chained ? cutLoose(g, c) : steal(g, c)) });
   }
-  for (const b of bicycles(sim)) if (b.in !== undefined && Math.abs((b.y ?? 0) - p.y) < 1.5 && near(b.x, b.z, 2.2)) out.push({ x: b.x, y: (b.y ?? 0) + 0.75, z: b.z, label: 'Wheel it outside', act: () => { g.say(wheelOut(sim, b)); }, alt: b.crate && !hand ? taking(g, b) : hand && b.fit.basket && !b.crate ? { label: 'Put it in the basket', act: () => { g.say(stow(sim, b)); } } : undefined });
+  for (const b of bicycles(sim)) if (b.in !== undefined && Math.abs((b.y ?? 0) - p.y) < 1.5 && near(b.x, b.z, 2.2)) out.push({ x: b.x, y: (b.y ?? 0) + 0.75, z: b.z, label: 'Wheel it outside', act: () => { g.say(wheelOut(sim, b)); }, alt: b.crate && !hand ? taking(g, b) : g.sim.has(b.in, 'bikestand') && !hand ? { label: 'Work on it', act: () => g.hooks.cycles(b.in!, b.id) } : hand && b.fit.basket && !b.crate ? { label: 'Put it in the basket', act: () => { g.say(stow(sim, b)); } } : undefined });
 }
 
 // ---------- the ones that stand about ----------
@@ -201,5 +202,9 @@ export const bicyclesPlay: Play = {
     const s = live(g); s.grumble -= dt; sync(g); if ((s.look -= dt) <= 0) { s.look = 0.5; look(g); }
   },
   targets,
+  furn(g, f) {
+    if (f.kind !== 'bikerack') return null; const arms = g.sim.state.hand?.item || pushed(g.sim);
+    return arms ? { label: 'Put on the rack', act: () => { g.say(withTop(g.sim, () => g.sim.load(f))); } } : { label: 'Look over your bicycle shop', act: () => g.hooks.cycles(f.lot) };
+  },
   key(g, code) { const c = g.driving; if (code !== 'KeyH' || !c || !SPECS[c.kind].pedal) return false; ring(g, c); return true; },
 };
