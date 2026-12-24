@@ -6,6 +6,7 @@ import type { Panel, Row, View } from './panel';
 import type { Tone } from './tone';
 import { artScreen } from './art';
 import { decorScreen } from './decor';
+import { landlordScreen } from './landlord';
 import { craftScreen } from './craft';
 import { cashScreen } from './cash';
 import { fedsScreen } from './feds';
@@ -84,5 +85,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen,
 ];

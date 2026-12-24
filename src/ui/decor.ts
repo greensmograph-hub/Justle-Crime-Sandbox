@@ -45,12 +45,12 @@ function seller(g: Game, k: Item): Biz | undefined {
   return sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.isClosed(b) && BIZ[sim.kind(b)].sells.includes(k) && (b.stock[k] ?? 0) > 0).sort((a, b) => far(a) - far(b))[0];
 }
 /** The job planned or under way in a place. */
-function jobRows(g: Game, place: number): Row[] {
+export function jobRows(g: Game, place: number): Row[] {
   const { sim } = g, j = jobAt(sim, place); if (!j) return [];
   const step = stepOf(j), miss = (Object.keys(j.need) as Item[]).filter(k => j.need[k]), rows: Row[] = [];
   rows.push({ h: lookName(j.theme), tone: 'goal', n: miss.length ? 'needs materials' : step < 4 ? `wall ${step + 1} of 4` : 'the floor' });
   if (miss.length) {
-    const b = sim.bizAt(place)!, got = miss.some(k => sim.carrying(k) || b.store[k]), o = order(sim, place);
+    const b = sim.bizAt(place) ?? sim.bizAt(sim.city.home)!, got = miss.some(k => sim.carrying(k) || b.store[k]), o = order(sim, place);
     rows.push(...miss.map((k): Row => {
       const from = k === 'marble' ? undefined : seller(g, k);
       return { icon: k, label: `${j.need[k]} ${ITEMS[k].name.toLowerCase()}`, note: k === 'marble' ? "Only from the steward at the longshoremen's hall" : from ? `Sold at ${sim.lotName(from.lot)}, ${money(sim.shelfPrice(from, k))} each. Press to mark it` : 'No shop that is open has any', off: !from, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(from!.lot)], 0), label: sim.lotName(from!.lot) }; return 'Marked on your map.'; } };
