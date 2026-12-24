@@ -4,11 +4,11 @@ import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
 import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
-import { GROW_HOURS } from './data';
+import { GROW_HOURS, SUPPLY } from './data';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
-import { Rng, clamp, dist2 } from '../core/rng';
+import { Rng, clamp, dist2, hashSeed } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant } from '../world/city';
 import { nameShops } from '../world/shopnames';
 import { addressOf } from '../world/address';
@@ -420,14 +420,26 @@ export class Sim {
 
   // ---------- trade ----------
   price(b: Biz, item: Item, tier: Tier = this.tierOf(b)) {
+    // Supplies go at list price, so that carrying them from one shop to the next makes nothing.
+    if (this.uses(b).includes(item)) return ITEMS[item].price;
     const turf = this.control(this.lot(b).corner) === 0 ? 1.1 : 1, m = this.state.market[this.district(b.lot)];
     return Math.round(ITEMS[item].price * TIERS[tier].mult * turf * (m[item] ?? 1) * this.bend('price', this.keeper(b), b.lot));
   }
   /** Whoever stands behind the counter for themselves. Nobody, once the place is the player's. */
   private keeper(b: Biz): Person | undefined { return b.faction === 0 ? undefined : this.state.people[b.owner]; }
   stockMax(k: Item) { return ITEMS[k].crate * 2; }
+  /** A full shelf here. Working stock takes more room. */
+  shelfMax(b: Biz, k: Item) { return this.uses(b).includes(k) ? ITEMS[k].crate * SUPPLY.crates : this.stockMax(k); }
+  /** The supplies a shop works with. None once it is the player's: their own shops produce with their machines. */
+  uses(b: Biz): Item[] { return b.faction === 0 ? [] : BIZ[this.kind(b)].uses ?? []; }
+  /** How much of something a shop will sell: all of it, or for its own supplies only what is over what it holds back. */
+  spare(b: Biz, k: Item) { const n = b.stock[k] ?? 0; return this.uses(b).includes(k) ? Math.max(0, n - Math.ceil(this.shelfMax(b, k) * SUPPLY.keep)) : n; }
+  /** Whether they will buy supplies off the player. It is honest trade, so a shopkeeper who keeps it clean does too. */
+  canSupply(b: Biz) { return b.faction === -1 && !crewBars(this, b) && this.state.people[b.owner].rel >= this.trustFor('deal', this.state.people[b.owner]); }
+  /** What a shop might buy from the player: its goods, and the supplies it works with. */
+  wantsFrom(b: Biz): Item[] { return [...Object.keys(BIZ[this.kind(b)].buys) as Item[], ...this.uses(b)]; }
   /** Shops charge more as their shelves empty. */
-  shelfPrice(b: Biz, k: Item) { return Math.round(ITEMS[k].price * (1.4 - 0.4 * ((b.stock[k] ?? 0) / this.stockMax(k))) * this.bend('cost', this.keeper(b), b.lot)); }
+  shelfPrice(b: Biz, k: Item) { return Math.round(ITEMS[k].price * (1.4 - 0.4 * Math.min(1, (b.stock[k] ?? 0) / this.stockMax(k))) * this.bend('cost', this.keeper(b), b.lot)); }
   tierOf(b: Biz): Tier { return b.tierUntil > this.now() ? b.tier : 'standard'; }
   setTier(b: Biz, t: Tier): Result {
     b.tier = t; b.tierUntil = this.now() + 72;
@@ -436,8 +448,8 @@ export class Sim {
   /** Supplies come in crates: into your hands if they are free, otherwise onto the floor beside you. */
   buyGoods(b: Biz, item: Item, n: number, at: { x: number; y: number; z: number }): Result {
     const each = this.shelfPrice(b, item);
-    n = Math.min(n, ITEMS[item].crate, b.stock[item] ?? 0, Math.floor(this.state.dirty / each));
-    if (n < 1) return no((b.stock[item] ?? 0) < 1 ? 'Sold out until the next delivery.' : 'Not enough cash.');
+    n = Math.min(n, ITEMS[item].crate, this.spare(b, item), Math.floor(this.state.dirty / each));
+    if (n < 1) return no(this.spare(b, item) >= 1 ? 'Not enough cash.' : this.uses(b).includes(item) ? 'They need what they have. Come back after a delivery.' : 'Sold out until the next delivery.');
     this.state.dirty -= n * each; this.bump('paidSupplies', n * each); b.stock[item]! -= n; b.till += n * each * 0.4;
     const onto = this.give({ item, furn: null, n }, at, true);
     if (b.owner >= 0 && b.faction !== 0) {
@@ -448,12 +460,12 @@ export class Sim {
   }
   canDeal(b: Biz) { return b.faction === 0 || (b.faction === -1 && !crewBars(this, b) && this.state.people[b.owner].rel >= this.trustFor('deal', this.state.people[b.owner]) && !isStraight(this, b)); }
   sell(b: Biz, item: Item): Result {
-    const owner = this.state.people[b.owner];
-    if (!this.canDeal(b)) return no(b.faction > 0 ? `This place answers to the ${this.factionName(b.faction)}.` : crewBars(this, b) ? 'A corner crew decides who sells here. Talk to them first.' : isStraight(this, b) ? `${owner.first} doesn't deal in that sort of thing.` : `${owner.first} doesn't trust you enough.`);
+    const owner = this.state.people[b.owner], supply = this.uses(b).includes(item);
+    if (!this.canDeal(b) && !(supply && this.canSupply(b))) return no(b.faction > 0 ? `This place answers to the ${this.factionName(b.faction)}.` : crewBars(this, b) ? 'A corner crew decides who sells here. Talk to them first.' : isStraight(this, b) ? `${owner.first} doesn't deal in that sort of thing.` : `${owner.first} doesn't trust you enough.`);
     const have = this.carrying(item), n = Math.min(have, b.demand[item] ?? 0);
     if (n < 1) return no((b.demand[item] ?? 0) < 1 ? 'Fully stocked. Come back in a day or two.' : "You don't have any.");
     const total = n * this.price(b, item), t = TIERS[this.tierOf(b)];
-    this.spend(item, n); b.demand[item]! -= n; this.state.dirty += total; noteSold(this, OWN, item, n, total); this.glut(this.district(b.lot), item, n);
+    this.spend(item, n); b.demand[item]! -= n; if (supply) b.stock[item] = Math.min(this.shelfMax(b, item), (b.stock[item] ?? 0) + n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.glut(this.district(b.lot), item, n);
     this.bump('sales'); this.bump('earned', total);
     // Trust comes from doing business today, not from slicing one sale into ten.
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
@@ -1122,7 +1134,17 @@ export class Sim {
         const max = Math.round(spec.buys[i]! * appetite(this, b.lot)), used = Math.ceil(max * 0.45 * foot * (supplied ? 0.6 : 1));
         b.demand[i] = Math.min(max, (b.demand[i] ?? 0) + used);
       }
-      for (const i of spec.sells) { const max = this.stockMax(i), sold = Math.round(max * roll(rng, i, 0.1, 0.35, s.seed + s.day * 31 + b.lot) * foot); b.stock[i] = clamp((b.stock[i] ?? 0) - sold + Math.ceil(max * 0.35), 0, max); }
+      const uses = this.uses(b); let lacked = 0;
+      for (const i of spec.sells) {
+        const max = this.stockMax(i), sold = Math.round(max * roll(rng, i, 0.1, 0.35, s.seed + s.day * 31 + b.lot) * foot), had = b.stock[i] ?? 0;
+        if (!uses.includes(i)) { b.stock[i] = clamp(had - sold + Math.ceil(max * 0.35), 0, max); continue; }
+        // Here `sold` is what the shop worked through. Its deliveries have their own luck.
+        const full = this.shelfMax(b, i);
+        const van = new Rng(hashSeed(`delivery ${s.seed} ${s.day} ${b.lot} ${i}`)), brought = van.chance(SUPPLY.missed) ? 0 : Math.round((full - Math.max(0, had - sold)) * van.range(...SUPPLY.brings));
+        if (sold > had) lacked += (sold - had) / sold / uses.length;
+        b.stock[i] = clamp(had - sold + brought, 0, full); b.demand[i] = Math.max(0, Math.floor(full * SUPPLY.wants) - b.stock[i]!);
+      }
+      b.till -= Math.round(spec.income * SUPPLY.short * lacked);
       // Shops of the same kind split the same customers, and now and then something breaks.
       const same = s.biz.filter(x => x !== b && x.status !== 'shut' && this.kind(x) === k && this.district(x.lot) === d).length;
       b.till += Math.round(spec.income * (foot * (1.2 - 0.07 * Math.min(same, 6)) * rng.range(0.7, 1.3) - 0.9));

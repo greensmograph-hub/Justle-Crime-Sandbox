@@ -569,6 +569,10 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 
   The best of these is about $540 a day. Eight corners net $900 to $1,000 a day.
 
+### Shop supplies
+
+Shops with `uses` in `BIZ` (`src/sim/data.ts`) work with some of what they sell. Each night they use some and may get a delivery (`SUPPLY`, `economy` in `src/sim/sim.ts`). They sell only what is over a fifth of a full shelf (`sim.spare`), and a shelf of their own supplies holds three crates. Under half they buy it from the player at list price. A shop that ran out loses up to a quarter of a day's income. Other shops, and the player's own, work as before.
+
 ### Bicycles
 
 `oldbike`, `citybike` and `racebike` are car kinds with `pedal` set in their `CarSpec`: driven, parked and crashed by the car code, with no engine, fuel, lights, alarm, radio or trunk, and never the player's car. Anything that picks a car from the street should skip kinds with `pedal`.
