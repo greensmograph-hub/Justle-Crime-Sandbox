@@ -53,6 +53,7 @@ import { grade } from './grade';
 import { corners } from './corners';
 import { rise } from './rise';
 import { visits } from './visits';
+import { racing } from './racing';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -124,7 +125,7 @@ export const FEATURES = {
   hangouts, talent, art,
   pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise,
+  corners, rise, racing,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

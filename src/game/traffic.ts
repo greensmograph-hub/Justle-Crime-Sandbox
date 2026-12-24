@@ -90,8 +90,8 @@ export class Traffic {
     for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
     const c = Object.assign(this.make(x + fx * at, z + fz * at, yaw, Math.floor(x + z) & 7, kind), { stolen: true, open: true }); this.cars.push(c); return c;
   }
-  /** Puts a car at the kerb, or null when another one is in the way. */
-  park(x: number, z: number, yaw: number, kind: CarKind, color = 0): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && dist2(o.x, o.z, x, z) < 23)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
+  /** Puts a car at the kerb, or null when another one is in the way. `gap` is how near the next one may be, less for bays side by side. */
+  park(x: number, z: number, yaw: number, kind: CarKind, color = 0, gap = 4.8): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && dist2(o.x, o.z, x, z) < gap * gap)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
   private lane(a: number, b: number): [number, number] {
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];

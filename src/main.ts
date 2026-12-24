@@ -38,6 +38,9 @@ import { planOf } from './world/interior';
 import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
+import { StripView } from './render/strip';
+import { RaceView } from './ui/race';
+import { racesPanel } from './ui/races';
 import { flungBody, flungCamera } from './game/thrown';
 import { riders } from './render/riders';
 import { CarView } from './render/cars';
@@ -110,7 +113,7 @@ class Session {
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
-    nameGangs(sim.city.gangs);
+    nameGangs(sim.city.gangs); racesPanel(this.panel);
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
@@ -138,6 +141,9 @@ class Session {
     camera.clear(); camera.add(this.hands.group);
     this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.campaign.mesh, this.corners.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.reno.mesh, this.tracers.group, this.fumes.mesh, this.dust.points, camera);
   }
+  /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
+  private strip: StripView | null = null;
+  private drawRace(dt: number) { const m = this.game.mini?.game; if (!(m instanceof RaceView)) return; (this.strip ??= new StripView(material, carModels)).draw(psx, m.race, dt, m.picture, outfit(me(this.game.sim))); m.paint(); }
   show(f: () => void) { release(); f(); }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
@@ -156,7 +162,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if ((this.growAt -= dt) <= 0) { this.growAt = 0.5; this.grow(); } if (held.has('Mouse0')) this.game.hold();
-    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], ...this.listen(dt) });
+    audio.ambience({ speed: this.game.driving?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], race: this.game.mini?.game instanceof RaceView ? this.game.mini.game.noise : undefined, ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }
@@ -176,7 +182,7 @@ class Session {
     this.heard = now;
   }
   draw(dt: number, menu: number | null) {
-    const g = this.game, p = g.player, s = g.sim.state, d = g.drone;
+    const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt);
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
     camera.rotation.order = 'YXZ'; if (!g.bay || menu !== null) closeUp(camera); if (menu !== null || d.on || g.driving) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }

@@ -13,5 +13,6 @@ export interface MiniGame {
   key(code: string, down: boolean): void;
   /** Mouse movement in pixels. */
   move(dx: number, dy: number): void;
+  /** The city's clock stands still for as long as it runs, for the ones that would eat up a night. */ readonly still?: boolean;
 }
 export interface Running { game: MiniGame; done: (o: Outcome) => void }

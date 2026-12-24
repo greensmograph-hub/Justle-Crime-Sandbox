@@ -366,6 +366,14 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }
 
+/* A race */
+#minigame:has(.race) { width: min(980px, 94vw); }
+.race canvas { display: block; width: 100%; aspect-ratio: 960 / 430; margin: 8px 0; border: 1px solid var(--line); background: #000; }
+.race .keys { display: block; margin: 0; }
+.race kbd { margin: 0 4px 0 12px; }
+.race kbd:first-child { margin-left: 0; }
+.race .says { min-height: 1.4em; }
+
 /* The test tour: the list over everything, and the card that stays up while testing. */
 #tour { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(0 0 0 / .6); }
 #tour .sheetbox { display: flex; flex-direction: column; width: min(1040px, 96vw); height: min(760px, 94vh); background: var(--glass-deep); border: 1px solid var(--line); }
