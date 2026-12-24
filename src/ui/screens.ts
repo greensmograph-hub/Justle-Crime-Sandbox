@@ -1,5 +1,6 @@
 import { SPECS } from '../game/carPhysics';
 import { chew, takeoutRows } from './needs';
+import { buyFob, fobPrice } from '../sim/fobs';
 import { customName } from '../sim/names';
 import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
 import { cutChain } from '../game/locks';
@@ -223,7 +224,14 @@ export class Screens {
       { label: 'Rent it', main: true, note: `${money(rent().deposit)} deposit, then ${money(rent().rent)} a day from the bank, ${supplyOf(sim, k.place)} kW of power. ${LEASE.grace} days to pay late rent before you are evicted`, off: sim.state.bank < rent().deposit, run: () => this.g.rentUnit(d) },
       { label: 'Buy it', note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day, ${supplyOf(sim, k.place)} kW of power`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
   }
-  lift(lot: number) { this.panel.open(() => ({ title: 'Lift', sub: addressOf(this.g.city, lot).text, rows: this.g.stops(lot).map(s => ({ label: s.label, note: s.note, run: () => { this.panel.close(); this.g.ride(lot, s.n); } })) })); }
+  lift(lot: number) {
+    this.panel.open(() => {
+      const stops = this.g.stops(lot), shut = stops.some(s => s.shut), sim = this.g.sim;
+      return { title: 'Lift', sub: shut ? `${addressOf(this.g.city, lot).text}. Some floors need this building's fob. The caretaker sells one, or there is a spare in their key cabinet downstairs` : addressOf(this.g.city, lot).text,
+        rows: [...(shut ? [{ label: `Buy a fob from the caretaker · ${money(fobPrice(sim, lot))}`, note: 'Cash', off: sim.state.dirty < fobPrice(sim, lot), run: () => buyFob(sim, lot) }] : []),
+          ...stops.map(s => ({ label: s.label, note: s.shut ? `Fob only${s.note ? ` · ${s.note}` : ''}` : s.note, off: s.shut, run: () => { this.panel.close(); this.g.ride(lot, s.n); } }))] };
+    });
+  }
   trunk() {
     const { sim } = this.g;
     this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` },
