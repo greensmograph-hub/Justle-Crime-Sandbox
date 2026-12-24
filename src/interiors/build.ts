@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { holding, type Holds } from '../render/models';
-import { WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
+import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Skin } from './kit';
@@ -50,7 +50,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
   const y = level.y, flatTop = y + level.ceil, roof = level.n === l.floors, lowest = level.n === plan.low;
   // A house has no way onto its roof, so its stairs end on the top floor. A duplex's second stair has no basement under it.
-  const house = houseOf(l), last = (!!house && level.n === l.floors - 1) || (l.mark === 'precinct' && !level.n), under = plan.levels.find(q => q.n === level.n - 1);
+  const house = houseOf(l), last = (!!house && level.n === l.floors - 1) || (isStation(l) && !level.n), under = plan.levels.find(q => q.n === level.n - 1);
   const bottom = (r: Room) => lowest || !under?.rooms.some(q => q.kind === 'stairs' && Math.abs(q.u0 - r.u0) < 0.01);
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...(l.slant ? [] : windowsOf(city, l, level.n, true)).map(p => ({ ...p, v0: 1, v1: 1 }))];
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
@@ -130,7 +130,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       // The way from a back door to the hall stays clear.
       for (const o of level.openings) if (o.type === 'back' && o.u > r.u0 && o.u < r.u1 && r.v1 >= k.back - 0.01) { const u = o.u - r.u0, c = W / 2; kit.claim(u - 0.6, 0, u + 0.6, D); kit.claim(Math.min(u, c) - 0.5, 0, Math.max(u, c) + 0.5, 1); m.quad(P(o.u - o.w / 2, y + 0.02, r.v1 + HALF), R(o.w), N(WALL - HALF), 0.6, 0.2, { tex: 'panel', color: 0x8a867c, glow: glow * 0.9 }); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
-      kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || l.mark === 'precinct' ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
+      kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
       // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
       const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); } lamps.push(...kit.lamps); // Nobody at City Hall comes to work in a hard hat.

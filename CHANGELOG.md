@@ -4,10 +4,16 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
+- Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
+- Fixed: the back door of the police station now shows in the wall where it opens.
 - Guards are only as good as their experience and what they carry, and are paid to match. A new, unarmed one costs far less than before and stops part of the trouble. Hand one your bat or pistol, or buy them one, from their card. The card and the hiring line show how good they are first.
 - As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
 - The estimate on a corner now counts the custom that comes as the corner gets known.
 - Test tour: "Cheap muscle and good muscle".
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
+- Test tour: "People animation".
 - Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
 - Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
 - Test tour: "Renovate a place", and a second scenario, "Fixer-upper".

@@ -50,7 +50,7 @@ const frontdesk: Decorator = k => {
   k.box(0.08, 0.36, f + 0.3, 0.55, 0.48, k.d - 0.15, k.paint('wood', 0x8a6a48), undefined, true); for (const w of [f + 0.4, k.d - 0.3]) k.box(0.15, 0, w, 0.5, 0.36, w + 0.05, dark);
   k.claim(0, f, c + 0.15, k.d);
   // Benches to wait on by the window side, a notice board, a clock and the sign over the way through.
-  for (const a of [c + 0.5]) { const b = k.frame('front', a, 0, 2, 0.5); b.box(0, 0.4, 0, 2, 0.47, 0.45, oak); b.box(0, 0.47, 0, 2, 0.95, 0.06, oak); for (const x of [0.02, 1.9]) b.box(x, 0, 0.02, x + 0.08, 0.4, 0.43, dark); b.sitter(0.5, 0.25, 'guest', 0, 1, 0.47); k.claim(a, 0, a + 2, 0.8); }
+  for (const a of c + 2.5 <= mid - 1.1 ? [c + 0.5] : []) { const b = k.frame('front', a, 0, 2, 0.5); b.box(0, 0.4, 0, 2, 0.47, 0.45, oak); b.box(0, 0.47, 0, 2, 0.95, 0.06, oak); for (const x of [0.02, 1.9]) b.box(x, 0, 0.02, x + 0.08, 0.4, 0.43, dark); b.sitter(0.5, 0.25, 'guest', 0, 1, 0.47); k.claim(a, 0, a + 2, 0.8); }
   { const b = k.frame('right', 0.5, 0, 1.8, 0.08); b.box(0, 1.05, 0, 1.8, 2.25, 0.05, oak, oak, false); b.face(0.08, 1.13, 1.72, 2.17, 0.06, k.paint('poster', 0xe8e0c8)); }
   k.box(mid - 1.1, k.ceil - 0.5, k.d - 0.08, mid + 1.1, k.ceil - 0.12, k.d - 0.02, k.flat(NAVY, 1));
   for (let i = 0; i < 6; i++) k.box(mid - 0.72 + i * 0.25, k.ceil - 0.39, k.d - 0.1, mid - 0.57 + i * 0.25, k.ceil - 0.23, k.d - 0.08, k.flat(0xf0f0e8, 1));

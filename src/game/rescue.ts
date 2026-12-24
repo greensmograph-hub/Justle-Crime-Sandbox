@@ -3,6 +3,7 @@
  * hears it comes straight over; otherwise somebody in the street rings it in. The attackers run, and one who is caught is put
  * on the ground. Nobody comes for a player who has hit them, robbed them, has a weapon out or is wanted.
  */
+import { POLICING, policed } from '../world/precinct';
 import { dist2 } from '../core/rng';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -41,7 +42,7 @@ export function attacked(g: Game, a: Actor, shot: boolean) {
   if (!unprovoked(g, a)) return;
   const s = live(g); a.attacked = true; s.quiet = 0;
   if (g.crowd.list.some(c => free(c) && (sees(g, c, RESCUE.sees) || (shot && dist2(c.x, c.z, g.player.x, g.player.z) < RESCUE.hears ** 2)))) send(g);
-  else if (s.call === null && !s.on.length && (shot || g.crowd.list.some(c => (c.kind === 'civ' || c.kind === 'clerk') && c !== a && c.mode !== 'down' && sees(g, c, RESCUE.witness)))) s.call = RESCUE.call;
+  else if (s.call === null && !s.on.length && (shot || g.crowd.list.some(c => (c.kind === 'civ' || c.kind === 'clerk') && c !== a && c.mode !== 'down' && sees(g, c, RESCUE.witness)))) s.call = RESCUE.call * (policed(g.city, g.corner().district) ? POLICING.response : 1);
 }
 
 /** The player has gone for this one, or robbed them: whatever they do back is the player's own trouble. Their friends nearby feel the same. */
