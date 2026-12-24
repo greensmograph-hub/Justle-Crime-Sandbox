@@ -3,6 +3,8 @@
  * each, and a big room of them brings mold, smell, attention and thieves. Planters that were already growing in an old save
  * carry no `crop` mark, and finish under the old rules.
  */
+import { COUNTY, inCounty } from './county';
+import { lotOf } from '../world/city';
 import { money } from '../core/money';
 import { hashSeed, Rng } from '../core/rng';
 import { dark } from './lease';
@@ -106,7 +108,7 @@ function moldAndPests(sim: Sim, lot: number, plants: Furn[]) {
 }
 /** A big farm shows on the meter: the police come to notice, and in time the agents. */
 function meter(sim: Sim, lot: number, plants: number) {
-  const G = sim.state.x.grow, over = plants - GROW.lamps;
+  const G = sim.state.x.grow, over = plants - GROW.lamps * (sim.city.lots[lotOf(lot)].barn && inCounty(sim, lot) ? COUNTY.barnLamps : 1);
   if (over <= 0 || !contraband(sim, 'weed')) { delete G.bright[lot]; return; }
   const days = (G.bright[lot] = (G.bright[lot] ?? 0) + 1), name = sim.lotName(lot);
   if (days < GROW.police) return;
