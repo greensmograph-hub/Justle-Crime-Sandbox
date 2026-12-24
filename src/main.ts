@@ -30,6 +30,7 @@ import { planOf } from './world/interior';
 import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
+import { flungBody, flungCamera } from './game/thrown';
 import { riders } from './render/riders';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
@@ -90,7 +91,7 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
-  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
+  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
   private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
@@ -166,6 +167,7 @@ class Session {
     camera.rotation.order = 'YXZ'; if (menu !== null || d.on || g.driving) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
+    else if (g.flung) { plainLens(camera); flungCamera(g, camera, dt); }
     else if (g.driving) driveCamera(g, camera, dt);
     else walkCamera(g, camera);
     camera.updateMatrixWorld();
@@ -179,6 +181,7 @@ class Session {
     }
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies);
+    if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
@@ -188,7 +191,7 @@ class Session {
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null || scoped, g.ads);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.flung || d.on || !!g.fallen || menu !== null || scoped, g.ads);
     this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
@@ -239,7 +242,7 @@ document.addEventListener('pointerlockchange', () => { $('lock').hidden = docume
 document.addEventListener('pointerlockerror', () => { free = true; });
 addEventListener('mousemove', e => {
   // If the browser refuses to capture the mouse, holding the button and dragging still works.
-  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen) return;
+  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen || session.game.flung) return;
   if (session.game.mini) { session.game.mini.game.move(e.movementX, e.movementY); return; }
   const o = session.game.drone.on ? session.game.drone : session.game.player;
   // A closer view turns more slowly, so a far target is no harder to stay on.
@@ -261,7 +264,7 @@ addEventListener('keydown', e => {
   if (!ready || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
-  if (e.repeat || g.fallen) return;
+  if (e.repeat || g.fallen || g.flung) return;
   if (open) { if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); } return; }
   if (g.mini) { if (e.code === 'Escape') g.endMini('quit'); else g.mini.game.key(e.code, true); return; }
   held.add(e.code);

@@ -51,8 +51,9 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   const lost = c.harm?.tires.map(t => (t >= 1 ? 1 : 0)) ?? [0, 0, 0, 0], rims = lost[0] + lost[1] + lost[2] + lost[3];
 
   // Steering: full lock when slow, less with speed, and the wheel falls towards the slide so it can be caught.
-  const lock = Math.min(0.62, (base * s.grip * 1.4) / Math.max(1, u * u) + 0.17) + (p.handbrake ? 0.2 : 0), slide = u > 4 ? Math.atan2(w, u) : 0;
-  const want = clamp(p.steer * lock + clamp(slide, -0.6, 0.6) * (p.handbrake ? 0.1 : p.steer * slide < 0 ? Math.min(1.1, 0.3 + Math.abs(slide) * 2) : p.steer ? 0.62 : 0.9), -0.72, 0.72), rate = (p.steer ? 3.6 : 5) * dt;
+  // A motorcycle is eased into a bend: less bar at speed, and it takes longer to get there.
+  const lock = Math.min(0.62, (base * s.grip * (s.bike ? 1.05 : 1.4)) / Math.max(1, u * u) + (s.bike ? 0.09 : 0.17)) + (p.handbrake && !s.bike ? 0.2 : 0), slide = u > 4 ? Math.atan2(w, u) : 0;
+  const want = clamp(p.steer * lock + clamp(slide, -0.6, 0.6) * (p.handbrake ? 0.1 : p.steer * slide < 0 ? Math.min(1.1, 0.3 + Math.abs(slide) * 2) : p.steer ? 0.62 : 0.9), -0.72, 0.72), rate = (s.bike ? p.steer ? 1.7 : 3 : p.steer ? 3.6 : 5) * dt;
   c.steer += clamp(want - c.steer, -rate, rate);
 
   // Pedals.
@@ -70,9 +71,9 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   const soft = Math.max(Math.abs(u), 4), aim = c.steer + RIM.pull * (lost[1] + lost[3] - lost[0] - lost[2]) * clamp(u / 8, 0, 1), cd = Math.cos(aim), sd = Math.sin(aim);
   const slipF = ((w - c.spin * s.front) * cd - u * sd) / soft, slipR = (w + c.spin * s.back) / soft;
   // Foot down with the wheel turned pushes the tail out, but not so far that it cannot be held.
-  const tail = p.gas > 0 ? 0.22 * Math.abs(p.steer) * clamp((v - 6) / 6, 0, 1) * clamp(1.3 - Math.abs(slide) * 4, 0, 1) : 0;
-  const loose = p.handbrake ? 0.26 : 1 - 0.78 * spinning, used = clamp(Math.abs(drive) / (half * 1.9), 0, p.steer ? 0.55 : 0.25);
-  const Fy = -tyre(slipF / 0.13) * half * 1.06 * (1 - (RIM.grip * (lost[0] + lost[1])) / 2), Ry = -tyre(slipR / 0.16, 0.93) * half * 0.9 * (1 - (RIM.grip * (lost[2] + lost[3])) / 2) * loose * (1 - tail) * Math.sqrt(1 - used * used);
+  const tail = p.gas > 0 && !s.bike ? 0.22 * Math.abs(p.steer) * clamp((v - 6) / 6, 0, 1) * clamp(1.3 - Math.abs(slide) * 4, 0, 1) : 0;
+  const loose = p.handbrake ? s.bike ? 0.7 : 0.26 : 1 - 0.78 * spinning, used = s.bike ? 0 : clamp(Math.abs(drive) / (half * 1.9), 0, p.steer ? 0.55 : 0.25);
+  const Fy = -tyre(slipF / 0.13) * half * 1.06 * (1 - (RIM.grip * (lost[0] + lost[1])) / 2), Ry = -tyre(slipR / 0.16, 0.93) * half * (s.bike ? 1.12 : 0.9) * (1 - (RIM.grip * (lost[2] + lost[3])) / 2) * loose * (1 - tail) * Math.sqrt(1 - used * used);
 
   const ax = drive - Fy * sd, ay = Fy * cd + Ry;
   u += ax * dt; w += ay * dt;
@@ -94,8 +95,8 @@ export const road = [0, 0, 0, 0];
 export function sway(c: Motion, s: CarSpec, ax: number, ay: number, dt: number) {
   const [a, b, d, e] = road, y = (a + b + d + e) / 4, pitch = (a + b - d - e) / 2 / (s.front + s.back) + clamp(ax * 0.0062 * s.soft, -0.09, 0.09), roll = (b + e - a - d) / 2 / s.wide + clamp(ay * 0.0085 * s.soft, -0.15, 0.15);
   // A motorcycle leans into the bend instead of rolling out of it.
-  const lean = s.bike ? -clamp(ay * 0.06, -0.6, 0.6) : roll;
-  c.vy += ((y - c.y) * 190 - c.vy * 11) * dt; c.vp += ((pitch - c.pitch) * 95 - c.vp * 6.5) * dt; c.vr += ((lean - c.roll) * 80 - c.vr * 6) * dt;
+  const lean = s.bike ? -clamp(ay * 0.052, -0.55, 0.55) : roll;
+  c.vy += ((y - c.y) * 190 - c.vy * 11) * dt; c.vp += ((pitch - c.pitch) * 95 - c.vp * 6.5) * dt; c.vr += ((lean - c.roll) * (s.bike ? 38 : 80) - c.vr * (s.bike ? 11 : 6)) * dt;
   c.y += c.vy * dt; c.pitch += c.vp * dt; c.roll += c.vr * dt;
 }
 
