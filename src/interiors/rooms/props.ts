@@ -72,10 +72,3 @@ export const gondola = (k: Kit, s: Spot, tex: 'shelf' | 'covers' = 'shelf', colo
 export function showcase(k: Kit, s: Spot, tex: 'covers' | 'shelf' | 'white' = 'covers', color = 0xffffff) { M.showcase(s.art, s.w, s.d, k.paint(tex, color)); s.solid(0, 0, 0, s.w, 1, s.d); }
 /** A desk with a chunky monitor, and maybe somebody at it. Give it 1.1 by 1.2 (46). */
 export function terminal(k: Kit, s: Spot, busy = 0.5) { const a = s.art; M.table(a, 1.1, 0.6, 0.74, k.paint('wood', 0xd8c8a8), k.flat(0x8a8c90), true); s.solid(0, 0, 0, 1.1, 0.74, 0.6); M.crt(a, 0.34, 0.74, 0.02, k.paint('screen', k.rng.pick([0x80a0ff, 0x80ffc0, 0xffffff]), undefined, 1)); M.keyboard(a, 0.32, 0.74, 0.42); M.mouse(a, 0.8, 0.74, 0.44); M.officeChair(a.at(0.78, 0, 1.2, Math.PI), 0x34383e); s.solid(0.33, 0, 0.75, 0.77, 0.5, 1.18); maybe(k, s, 0.55, 1.35, busy, 'guest', true); }
-/** Two toilet cubicles and a basin, open at the front. Give it 2.9 by 1.4 (118). */
-export function toilets(k: Kit, s: Spot) {
-  const wall = k.paint('wood', 0x708a80, 1.5), white = k.flat(0xe8e8e0);
-  for (const x of [0, 0.95, 1.9]) s.box(x, 0, 0, x + 0.05, 2.05, 1.4, wall);
-  for (const x of [0.27, 1.22]) { M.toilet(s.art.at(x, 0, 0.02), white); s.solid(x, 0, 0, x + 0.42, 0.42, 0.66); }
-  s.face(0, 0, 2.9, 2.05, 0.02, k.paint('tiles', 0xc0d8d8, 0.8)); M.basin(s.art.at(2.12, 0, 0), 0.6, 0.44, white); s.solid(2.1, 0, 0, 2.75, 0.85, 0.42); s.face(2.1, 1.15, 2.75, 1.85, 0.04, k.flat(0xa8c4d0, 0.9)); s.box(0, 2.05, 1.3, 1.95, 2.25, 1.4, k.flat(0x2a3a3a), undefined, false); s.face(0.8, 2.08, 1.15, 2.22, 1.42, k.flat(0xf0f0e0, 1));
-}

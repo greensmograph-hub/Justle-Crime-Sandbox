@@ -1,7 +1,8 @@
 import * as M from '../../render/models';
-import type { RoomKind } from '../../world/interior';
+import { BALCONY, type RoomKind } from '../../world/interior';
+import { clubRooms } from './clubrooms';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
-import { arcade, atBooth, atTable, booth, jukebox, maybe, neon, plant, pool, posters, put, rows, scaled, table, telly, toilets, type Zone } from './props';
+import { arcade, atBooth, atTable, booth, jukebox, maybe, neon, plant, pool, posters, put, rows, scaled, table, telly, type Zone } from './props';
 import { plan } from './shopfront';
 
 /** Bars at street level and the clubs under them. */
@@ -101,17 +102,20 @@ const den: Style = (k, pad, sit) => {
 };
 export const NIGHTLIFE: Partial<Record<RoomKind, Decorator>> = {
   club: k => {
+    // The way in stays clear before anything is built.
+    const door = k.level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.3 && o.u > k.room.u0 && o.u < k.room.u1); const way = door ? door.u - k.room.u0 : k.w * 0.62; k.claim(way - 0.6, k.d - 2, way + 0.6, k.d);
+    let room = 10; const sit = (n: number) => { const m = Math.min(room, Math.max(0, n - (k.rng.chance(0.45) ? 1 : 0))); room -= m; return m; };
+    clubRooms(k, way, sit);
     // Yours is an empty cellar with its lights on. The rest is up to you.
     if (k.bare) {
       neon(k); neon(k, ['front']); for (let i = 0; i < 6; i++) k.lamp((((i % 3) + 0.5) * k.w) / 3, k.d * (i < 3 ? 0.28 : 0.72), 0.6, 0.6, [0xffd0b0, 0xffb8d0, 0xd0c0ff][(i + (i > 2 ? 1 : 0)) % 3]);
       for (const [i, c] of [0xff3a80, 0x3aa0ff].entries()) { const f = k.frame(i ? 'left' : 'right', 0.4, 0, k.d - 0.8, 0.05); f.face(0, k.ceil - 0.16, k.d - 0.8, k.ceil - 0.1, 0.02, k.flat(c, 1)); } return;
     }
-    const kind = k.rng.pick([disco, disco, live, cabaret, den]), pad = k.rng.pick(PADS); let room = 10;
-    // Keep the ways in clear, all the way to the middle of the room.
-    const door = k.level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.3 && o.u > k.room.u0 && o.u < k.room.u1); if (door) { const u = door.u - k.room.u0; k.claim(u - 0.6, k.d - 2, u + 0.6, k.d); }
+    const kind = k.rng.pick([disco, disco, live, cabaret, den]), pad = k.rng.pick(PADS);
     const cols: [number, number][] = k.w > 13 ? [[k.w / 3, k.d * 0.5], [(k.w * 2) / 3, k.d * 0.5]] : []; for (const [u, v] of cols) if (k.free(u - 0.2, v - 0.2, u + 0.2, v + 0.2)) { k.claim(u - 0.2, v - 0.2, u + 0.2, v + 0.2); k.box(u - 0.2, 0, v - 0.2, u + 0.2, k.ceil, v + 0.2, k.paint('brick', 0x5a4a58, 2), undefined, true); }
-    const wc = k.against(2.9, 1.4, 2.2, 0.8, ['left', 'right']); if (wc) toilets(k, wc);
-    kind(k, pad, n => { const m = Math.min(room, Math.max(0, n - (k.rng.chance(0.45) ? 1 : 0))); room -= m; return m; });
+    // Under a balcony there are booths, and the show is out on the open floor where the ceiling is high.
+    if (k.room.deck) { alongWall(k, pad, sit, ['front'], 3); k.claim(0, BALCONY - 0.7, k.w, BALCONY + 0.8); } // and a way along the edge of it
+    kind(k.room.deck ? k.zone(0, BALCONY, k.w, k.d) : k, pad, sit);
     // Light: neon on the walls, a few coloured pools overhead and a bouncer at the door.
     neon(k); neon(k, ['front']); for (const [i, c] of [0xff3a80, 0x3aa0ff, 0xb060ff].entries()) { const f = k.frame(i % 2 ? 'left' : 'right', 0.4, 0, k.d - 0.8, 0.05); if (i < 2) f.face(0, k.ceil - 0.16, k.d - 0.8, k.ceil - 0.1, 0.04, k.flat(kind === cabaret ? 0xffb060 : c, 1)); }
     for (let i = 0; i < 3; i++) k.lamp(((i + 0.5) * k.w) / 3, k.d * 0.75, 0.3, 0.3, kind === cabaret ? 0xffc880 : [0xff60a0, 0x60a0ff, 0xb070ff][i]);

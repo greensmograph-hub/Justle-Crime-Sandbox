@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The title screen's logo now matches the mockup: tilted, with deep block sides, brick and graffiti, banded gold and a braided chain. It hops and swells on the beat.
+- Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
+- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
+- A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
+- Test tour: "Washrooms, balconies and VIP rooms".
 - Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
 - Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
 - You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
