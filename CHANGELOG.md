@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
+- Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
+- You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
+- Test tour: "Fobs for tall buildings".
+
 ## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.

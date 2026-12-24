@@ -407,6 +407,8 @@ export class Crowd {
   /** Breaking down a locked door, which everybody nearby hears coming. */
   private force(a: Actor, dt: number): boolean {
     const g = this.g, d = this.lockedDoor(a); if (!d) { a.bash = 0; return false; }
+    // Police carry the building's fob. The door shuts itself again.
+    if (d.lock!.kind === 'fob') { a.bash = 0; g.doors.set(d, true, a); g.sfx('latch', 1, d); return false; }
     a.yaw += wrapAngle(Math.atan2(-(d.x - a.x), -(d.z - a.z)) - a.yaw) * Math.min(1, dt * 9); const was = a.bash; a.bash += dt;
     if (Math.floor(was / 0.8) !== Math.floor(a.bash / 0.8) || !was) { a.swing = 2; g.sfx('ram', 1, d); }
     if (a.bash > FORCE) { a.bash = 0; a.via = null; g.unlocked.add(d.lock!.id); g.doors.set(d, true, a); g.sfx('crash', 0.5, d); g.hooks.toast('The police broke the door down', 'bad'); }

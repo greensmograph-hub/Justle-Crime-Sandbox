@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { holding, type Holds } from '../render/models';
 import { WALL, clip, depthAt, houseOf, lotFrame, lotHeight, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
@@ -47,7 +48,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...(l.slant ? [] : windowsOf(city, l, level.n, true)).map(p => ({ ...p, v0: 1, v1: 1 }))];
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
 
-  let area = level.rooms.reduce((n, r) => n + size(r), 0);
+  let area = level.rooms.reduce((n, r) => n + size(r), 0); const cabinet = fobCabinet(plan);
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
@@ -103,6 +104,12 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place) && level.n === (plan.units.get(r.place)?.level ?? level.n));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
+      // The caretaker's key cabinet hangs where nothing else is put in front of it.
+      if (cabinet?.level === level && within(l, cabinet.u, cabinet.v, 0) && inRect(r, cabinet.u, cabinet.v)) {
+        const { u, v } = cabinet, cu = u - r.u0; kit.claim(cu - 0.45, D - 0.7, cu + 0.45, D);
+        const [ax, az] = f.at(u - 0.25, v - 0.1), [bx, bz] = f.at(u + 0.25, v), [cx, cz] = f.at(u + 0.12, v - 0.12), [dx, dz] = f.at(u + 0.18, v - 0.1);
+        m.box(Math.min(ax, bx), y + 1.05, Math.min(az, bz), Math.max(ax, bx), y + 1.65, Math.max(az, bz), { tex: 'metal', color: 0xa8382c, glow: glow * 0.9 }); m.box(Math.min(cx, dx), y + 1.5, Math.min(cz, dz), Math.max(cx, dx), y + 1.56, Math.max(cz, dz), { tex: 'white', color: 0x60e080, glow: 1 });
+      }
       // The way from a back door to the hall stays clear.
       for (const o of level.openings) if (o.type === 'back' && o.u > r.u0 && o.u < r.u1 && r.v1 >= k.back - 0.01) { const u = o.u - r.u0, c = W / 2; kit.claim(u - 0.6, 0, u + 0.6, D); kit.claim(Math.min(u, c) - 0.5, 0, Math.max(u, c) + 0.5, 1); m.quad(P(o.u - o.w / 2, y + 0.02, r.v1 + HALF), R(o.w), N(WALL - HALF), 0.6, 0.2, { tex: 'panel', color: 0x8a867c, glow: glow * 0.9 }); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
