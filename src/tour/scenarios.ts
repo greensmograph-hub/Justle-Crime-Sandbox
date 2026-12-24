@@ -8,7 +8,12 @@ import type { Sim } from '../sim/sim';
 import { lotPoint } from '../world/city';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
 import { pushIn } from '../sim/pressure';
-import { atHome, byCorner, type Check, type Jump } from './checks';
+import { backed, bossOfCrew, stageName } from '../sim/rise';
+import { borders } from '../sim/rivals';
+import { giveWeapon } from '../sim/arms';
+import { GANGS } from '../sim/data';
+import { seeCrew } from '../sim/unlocks';
+import { atHome, byCorner, byCrew, type Check, type Jump } from './checks';
 import { face, furnish, home, own, owner, shop, shops } from './stage';
 import type { Marks } from './store';
 
@@ -29,6 +34,9 @@ const task = (scenario: string, id: string, title: string, todo: string, expect:
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
+const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
+/** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
+const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
@@ -136,6 +144,34 @@ export const SCENARIOS: Scenario[] = [
       ['Sold on corners', `${stat(s, 'cornerSales')} for ${money(stat(s, 'cornerCash'))}`], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Kept by sellers', money(stat(s, 'skimmed'))], ['Police sweeps', `${stat(s, 'sweeps')}, ${stat(s, 'dodged')} of them seen coming`], ['Taken in sweeps', `${stat(s, 'sweptGoods')} goods`], ['Gangs that pushed in', `${stat(s, 'pushed')}, ${stat(s, 'seenOff')} gone again`],
     ],
+  },
+  {
+    id: 'crew', title: 'From one corner',
+    brief: 'A crew of a few people stands on one corner, and its leader has started to trust you. Get behind them and help them along until they are a small gang. They decide for themselves, and they can turn on you.',
+    kit: '$900 in your pocket, a corner store of yours with weed on the shelf, a planter and what it needs, a pistol and a bat, and two people ready to work for you. Other gangs live next door to the crew, and behave as usual.',
+    goal: { text: 'Raise a crew to a small gang', want: 2, have: furthest, show: n => ['Corner crew', 'Known crew', 'Small gang'][n], par: 21 },
+    start: {
+      locked: true, options: { rivals: 1, cash: 900 },
+      sim: s => {
+        const all = s.state.x.rivals.crews.filter(c => !c.hustle && c.state === 'here'), c = all.find(q => GANGS.some(f => borders(s, q.corner, f))) ?? all[0], p = bossOfCrew(s, c), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video'));
+        seeCrew(s, c.corner); p.met = true; p.rel = 12; furnish(s, b.lot, 'shelf'); b.store.weed = 60; s.state.hour = 15; giveWeapon(s, 'bat'); giveWeapon(s, 'pistol', 36);
+        for (const q of s.state.people.filter(o => o.job === 'street' && !o.crew && o.lot < 1000).slice(0, 2)) { q.rel = s.trustFor('hire', q) + 2; q.met = true; }
+      },
+      place: g => { const c = g.sim.state.x.rivals.crews.find(q => !q.hustle && bossOfCrew(g.sim, q).met)!; byCrew(g, c); },
+    },
+    tasks: [
+      crew('back', 'Get behind them', 'Talk to the leader and choose "I want to help you grow".', 'They keep running things their way, and you get a tenth of what they make. They show up under Rivals on the phone (Tab).', s => stat(s, 'backed') > 0),
+      crew('supply', 'Sell them what they sell on', 'On the phone, under Rivals, pick what they collect every morning and from which place of yours. Then sleep.', 'The goods leave your shelf each morning and money comes in. Run out two mornings in a row and they take it badly.', s => stat(s, 'crewSupply') > 0),
+      crew('gear', 'Lend them a weapon', 'Give them your pistol or your bat.', 'Their Muscle goes up, and they hold their ground more often. You can ask for it back, and they mind.', s => stat(s, 'crewGear') > 0),
+      crew('advice', 'Give advice', 'Tell them to lie low, save, or push for the next corner. You can do it every other day.', 'They listen more often the more they think of you. Sense goes up either way.', s => stat(s, 'crewAdvice') > 0),
+      crew('known', 'See them get a name', 'Keep tipping, supplying and helping for about a week and a half.', 'A message says what they are called. They have a second corner, more people and clothes that match, and their own color on the map.', s => furthest(s) > 0),
+      crew('help', 'Be there when it counts', 'When a gang leans on them, send guards or money from the phone, or go there and tell the gang to leave.', 'They hold more often with help, and think more of you even if they lose. Do nothing and it is the other way round.', s => stat(s, 'crewHelped') > 0),
+      crew('goal', 'Raise them to a small gang', 'Keep at it until they have three corners. Watch your cut: over 20% wears them down.', 'They become a small gang with a seat when gangs sit down. Gangs ask a little less of you from then on.', s => furthest(s) > 1),
+    ],
+    numbers: s => { const [b] = backed(s); return [
+      ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
+    ]; },
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);
