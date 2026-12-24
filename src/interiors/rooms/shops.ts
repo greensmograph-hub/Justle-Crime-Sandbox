@@ -1,3 +1,4 @@
+import { SHOP_CARS } from '../../render/indoorCars';
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
@@ -104,19 +105,18 @@ const pawn: Decorator = k => {
   shopper(k, 2, 0.5);
 };
 const garage: Decorator = k => {
-  strips(k); const f = plan(k), { s } = f, w = wall(k), len = 3.7;
+  strips(k); const f = plan(k), { s } = f, w = wall(k), len = Math.min(4.6, breadth(f.left) - 0.1);
   // A deep garage works on two cars at once.
-  const half = (deep(f.left) - 0.7) / 2, spaces = half >= 2 && breadth(f.left) >= len + 0.1 ? [{ ...f.left, v1: f.left.v0 + half }, { ...f.left, v0: f.left.v1 - half }] : [f.left];
+  const half = (deep(f.left) - 0.7) / 2, spaces = half >= 2.4 && len >= 3.6 ? [{ ...f.left, v1: f.left.v0 + half }, { ...f.left, v0: f.left.v1 - half }] : [f.left];
   for (const z of spaces) {
-    const lift = breadth(z) >= len + 0.1 && deep(z) >= 2 ? put(k, 'back', z.u0 + 0.05, z.v0 + (deep(z) - 2) / 2, len, 2) : null;
+    const wide = Math.min(2.5, deep(z)), lift = len >= 3.6 && wide >= 2 ? put(k, 'back', z.u0 + 0.05, z.v0 + (deep(z) - wide) / 2, len, wide) : null;
     if (lift) {
-      // A car up on the hoist with a wheel off, and an oil tray under it.
-      const c = k.rng.pick([0xb83a30, 0x3a5a8a, 0xd8c060, 0x5a7a68, 0xd8d8d4]), y = s.v ? 0.12 : 0.75, body = k.paint('steel', c), dark = k.flat(0x1c1c1e), top = k.paint('steel', c);
-      lift.box(0, y + 0.22, 0.25, len, y + 0.78, 1.75, body, top); lift.box(0.95, y + 0.78, 0.35, 2.75, y + 1.2, 1.65, k.flat(0x3a4a54), top, false);
-      for (const x of [0.45, len - 1]) for (const q of [0.2, 1.6]) if (s.v || x > 1 || q < 1) M.wheel(lift.art, x + 0.28, y + 0.27, q + 0.1, 0.3, 0.2, dark, k.flat(0xa8acb0));
-      if (!s.v) for (const q of [0, 1.85]) { lift.box(1.7, 0, q, 1.95, 2.3, q + 0.15, k.paint('steel', 0xe0b030, 1)); lift.art.block(1.5, 0, q ? 1.6 : 0, 2.15, 0.03, q ? 2 : 0.4, k.flat(0x3a3a3c)); lift.box(1, y + 0.12, q ? 1.3 : 0.15, 2.7, y + 0.22, q ? 1.85 : 0.7, k.flat(0xe0b030), undefined, false); }
-      else { lift.box(0.1, 0.9, 1.9, 0.5, 1.15, 2, k.flat(0xf0f0e8), undefined, false); for (const x of [0.4, 1.9]) lift.face(x, y + 0.25, x + 0.9, y + 0.6, 1.77, k.flat(0xa8a49c)); }
-      lift.art.loft([0.5, 0.65, 1.2, 1.35], 0, [0.4, 0.55, 1.3, 1.45], 0.11, k.flat(0x2a2a2a), k.flat(0x0c0a0a)); maybe(k, lift, 0.6, 2.3, 0.75, 'worker', true);
+      // A car up on the hoist with a wheel off, and an oil tray under it. Or one on its own wheels, waiting.
+      const y = s.v ? 0 : 0.75, mid = wide / 2;
+      lift.car(len / 2, mid, y, k.rng.pick(SHOP_CARS), k.rng.int(0, 99), s.v ? 'whole' : 'jacked', len - 0.1);
+      if (s.v) lift.solid(0.1, 0, mid - 0.9, len - 0.1, 1.4, mid + 0.9);
+      else for (const q of [0, wide - 0.15]) { lift.box(len / 2 - 0.12, 0, q, len / 2 + 0.13, 2.3, q + 0.15, k.paint('steel', 0xe0b030, 1)); lift.art.block(len / 2 - 0.35, 0, q ? wide - 0.4 : 0, len / 2 + 0.35, 0.03, q ? wide : 0.4, k.flat(0x3a3a3c)); lift.box(len / 2 - 0.8, y + 0.17, q ? q - 0.55 : 0.15, len / 2 + 0.8, y + 0.27, q ? q : 0.7, k.flat(0xe0b030), undefined, false); }
+      lift.art.loft([0.5, 0.65, 1.2, 1.35], 0, [0.4, 0.55, 1.3, 1.45], 0.11, k.flat(0x2a2a2a), k.flat(0x0c0a0a)); maybe(k, lift, 0.6, wide + 0.3, 0.75, 'worker', true);
     } else rows(k, z, 'back', 1.4, 1, 0.8, 0.8, c => { const a = c.art, y = k.flat(0xd8a030), m = k.flat(0x7a7e84), z = 0.5; a.block(0, 0, z - 0.05, 0.1, 1.95, z + 0.05, y); a.block(0, 1.85, z - 0.05, 1.15, 1.95, z + 0.05, y); a.tube(0.05, 1.3, z, 0.6, 1.85, z, 0.03, y, 0.03, 5); for (const q of [0.1, 0.9]) a.tube(0, 0.05, z, 1, 0.05, q, 0.04, y, 0.03, 5); a.tube(1.02, 1.85, z, 1.02, 1.15, z, 0.01, k.flat(0x3a3a3a), 0.01, 4); a.block(0.74, 0.62, z - 0.22, 1.3, 1, z + 0.22, m, k.flat(0x54585c), 0.03); a.block(0.8, 1, z - 0.1, 1.24, 1.12, z + 0.1, k.flat(0xb03028)); for (let i = 0; i < 4; i++) a.tube(0.84 + i * 0.12, 0.86, z + 0.2, 0.84 + i * 0.12, 0.7, z + 0.32, 0.03, k.flat(0x9a6a48), 0.026, 6); M.disc(a.at(1.31, 0, z, Math.PI / 2), 0, 0.8, 0, 0.12, 0, 0.03, k.flat(0x3a3c40), 10); a.block(0.7, 0.5, 0.1, 1.35, 0.55, 0.9, k.paint('wood', 0x8a7058)); for (const x of [0.74, 1.25]) for (const q of [0.14, 0.8]) a.box(x, 0, q, x + 0.06, 0.5, q + 0.06, k.paint('wood', 0x8a7058), undefined, false); c.solid(0, 0, 0.4, 0.1, 1.9, 0.6); c.solid(0.6, 0, 0.1, 1.4, 1, 0.9); }, 2);
   }
   rows(k, { ...f.right, u0: f.right.u0 + 0.1 }, 'back', 1.2, 0.7, 0.8, 0.8, (c, n) => {
