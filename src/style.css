@@ -150,6 +150,9 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #panel h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 9px; padding-left: 9px; border-left: 4px solid var(--tone); font-size: 30px; line-height: .75; text-transform: uppercase; }
 #panel h3 span { flex: none; font-size: 20px; line-height: 1.1; color: var(--ink-2); text-transform: none; }
 #panel p { margin: 0 0 7px; color: var(--ink-2); }
+#panel .rename { display: flex; gap: 6px; margin-bottom: 8px; }
+#panel .rename input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--fill); border: 1px solid var(--line); padding: 5px 8px; }
+#panel .rename button { border: 1px solid var(--line); background: var(--fill); padding: 5px 12px; }
 #panel p.total { font-size: 60px; line-height: 1; color: var(--tone); }
 #panel .act { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 6px 10px 7px; margin-bottom: 4px; border: 1px solid var(--line); background: var(--fill); }
 #panel .act > span { flex: 1; min-width: 0; }

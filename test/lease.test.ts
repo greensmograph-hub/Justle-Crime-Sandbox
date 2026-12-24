@@ -48,7 +48,8 @@ describe('renting', () => {
     const go = CHECKS.find(c => c.id === 'eviction')!.go!, g = street(0, tourSim(go)); setScene(g, go);
     const d = [...g.doors.all.values()].find(d => d.lock?.kind === 'unit' && chained(g.sim, d.lock.place) && Math.abs(d.y - g.player.y) < 1 && Math.hypot(d.x - g.player.x, d.z - g.player.z) < 2)!;
     expect(d).toBeDefined(); expect(isLocked(g, d)).toBe(true);
-    cutChain(g, d); const mini = g.mini!.game as unknown as { rules: { state: string; jaws: number; weld: number; biting: boolean; press(): void; step(dt: number): void } };
+    cutChain(g, d); expect(g.mini).toBeFalsy(); // Not with bare hands.
+    g.weapon = 1; cutChain(g, d); const mini = g.mini!.game as unknown as { rules: { state: string; jaws: number; weld: number; biting: boolean; press(): void; step(dt: number): void } };
     for (let i = 0; i < 5000 && mini.rules.state === 'open'; i++) { const r = mini.rules; if (r.biting || Math.abs(r.jaws - r.weld) < 0.05) r.press(); else r.step(0.01); }
     expect(mini.rules.state).toBe('won'); g.endMini('won'); expect(chained(g.sim, d.lock!.place)).toBe(false); expect(isLocked(g, d)).toBe(false);
   });

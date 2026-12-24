@@ -247,6 +247,8 @@ canvas.addEventListener('mousedown', e => {
 // The right button aims, so it opens no menu over the game.
 addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.preventDefault(); });
 addEventListener('keydown', e => {
+  // Letters typed into a text box are not controls.
+  if (e.target instanceof HTMLInputElement && e.target.type === 'text') { if (e.code === 'Escape') session.panel.close(); return; }
   if (!ready || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();

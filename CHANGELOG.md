@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
+- Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
+- A place with its power cut, or one you are locked out of, is dark inside.
+- An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
+
 ## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.

@@ -322,7 +322,12 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 - **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
 - **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
-- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`. Cutting the chain takes bolt cutters in the hand (`cuttersOut`).
+- **A dark place** is also drawn with its lights off (`src/render/security.ts`).
+
+## Place names and porch theft
+
+`src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
 ## Police help
 
