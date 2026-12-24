@@ -381,7 +381,7 @@ export function paintShops(group: THREE.Group, worn: (lot: number) => { id: stri
     for (const q of s.faces) {
       const paint: Paint = theme ? { ...(q.floor ? theme.floor : theme.wall), glow: s.look.glow * (q.floor ? 0.9 : 1) } : q.floor ? { ...s.look.floor, glow: s.look.glow * 0.9 } : { ...s.look.wall, glow: s.look.glow };
       const k = paint.scale || 3, m = new MeshBuilder();
-      m.quad(q.p, q.e1, q.e2, q.len / k, q.floor || paint.scale ? q.tall / k : q.tall / s.height, paint, q.shade);
+      m.quad(q.p, q.e1, q.e2, q.len / k, q.floor || (!theme && paint.scale) ? q.tall / k : q.tall / s.height, paint, q.shade);
       const one = m.build();
       for (const n of names) { const to = geo.attributes[n] as THREE.BufferAttribute, from = one.attributes[n].array; (to.array as Float32Array).set(from, q.at * to.itemSize); to.needsUpdate = true; }
       one.dispose();

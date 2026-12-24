@@ -25,5 +25,13 @@ describe('wall and floor themes', () => {
     expect(themed.solids).toEqual(plain.solids); expect(themed.triangles).toBe(plain.triangles);
     expect(themed.geometry.getAttribute('aData').array).not.toEqual(plain.geometry.getAttribute('aData').array);
   });
+  it('lets a club take any of the club looks, or another pair, and keep standing', () => {
+    const { c } = start(), lot = c.lots.find(l => planOf(c, l.id).levels.some(v => v.rooms.some(r => r.kind === 'club')))!;
+    const level = planOf(c, lot.id).levels.find(v => v.rooms.some(r => r.kind === 'club'))!, place = level.rooms.find(r => r.kind === 'club')!.place;
+    const build = (id?: string) => buildLevel(c, planOf(c, lot.id), level, p => p === place, p => (p === place ? themeOf(id) : undefined));
+    const own = build();
+    for (const id of ['neon', 'deco', 'rave', 'marble']) { const b = build(id); expect(b.triangles).toBeGreaterThan(500); expect(b.people.length).toBeGreaterThanOrEqual(0); }
+    expect(build('marble').solids).toEqual(own.solids);
+  });
   it('has a look for each name and a name for each look', () => expect(new Set(THEMES.map(t => t.id)).size).toBe(THEMES.length));
 });
