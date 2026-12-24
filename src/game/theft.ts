@@ -76,3 +76,30 @@ export class WireUp extends Job {
     if (this.revs >= 1) { this.revs = 0; this.held = false; this.strike('deny'); } // flooded
   }
 }
+
+/**
+ * A fob scanner, for anything that opens by key fob. Turn the dial until the signal peaks and hold to copy the code.
+ * The code rolls after each part, so the dial has to find it again.
+ */
+export class Scan extends Job {
+  /** 0 to 1 across the band. */ dial = 0.5; /** Parts of the code still needed, and those copied. */ readonly need: number; got = 0; /** 0 to 1 through the part being copied. */ copy = 0; /** 0 to 1, how strong the signal is here. */ signal = 0; at = 0;
+  readonly tight: number; private dir = 0; private off = 0;
+  constructor(lock: number, private rand: () => number = Math.random, steady = 1) {
+    super(); this.need = lock < 0.7 ? 2 : 3; this.tight = (0.045 - lock * 0.02) * steady; this.roll();
+  }
+  /** The code moves to another part of the band, well away from the dial. */
+  private roll() { const x = 0.05 + this.rand() * 0.5; this.at = Math.abs(x - this.dial) < 0.2 ? x + 0.4 : x; }
+  slide(dx: number) { if (!this.held) this.shift(dx * 0.0011); }
+  nudge(dir: number) { this.dir = dir; }
+  private shift(d: number) { this.dial = clamp(this.dial + d, 0, 1); }
+  protected hold(down: boolean) { if (!down) this.copy = this.off = 0; }
+  protected tick(dt: number) {
+    if (!this.held && this.dir) this.shift(this.dir * dt * 0.2);
+    this.signal = Math.exp(-(((this.dial - this.at) / (this.tight * 2.6)) ** 2));
+    if (!this.held) return;
+    if (Math.abs(this.dial - this.at) >= this.tight) { if ((this.off += dt) >= 0.4) { this.held = false; this.copy = this.off = 0; this.strike('deny'); } return; }
+    if ((this.copy += dt / 1.1) < 1) return;
+    this.held = false; this.copy = this.off = 0;
+    if (++this.got >= this.need) { this.sounds.push('done'); this.finish('won', 0.45); } else { this.sounds.push('pickup'); this.roll(); }
+  }
+}
