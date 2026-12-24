@@ -16,7 +16,7 @@ const ahead = (g: Game) => { const p = g.player; return { x: p.x - Math.sin(p.ya
 /** The nearest shop that has some of this. */
 function seller(g: Game, k: Item): Biz | undefined {
   const { sim } = g, far = (b: Biz) => { const q = lotPoint(sim.lot(b), 0); return Math.hypot(q.x - g.player.x, q.z - g.player.z); };
-  return sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.isClosed(b) && BIZ[sim.kind(b)].sells.includes(k) && (b.stock[k] ?? 0) > 0).sort((a, b) => far(a) - far(b))[0];
+  return sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.isClosed(b) && BIZ[sim.kind(b)].sells.includes(k) && sim.spare(b, k) > 0).sort((a, b) => far(a) - far(b))[0];
 }
 /** Goods lying ready at a place, a crate at a time. */
 function waitingRows(g: Game, b: Biz): Row[] {
