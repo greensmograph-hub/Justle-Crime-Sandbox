@@ -6,7 +6,7 @@ import { backyards } from './backyards';
 import { backGardens, yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
-import { FILLS, addCountry, inBore, inLake, outOfTown, type Country } from './country';
+import { BANK_OUT, FILLS, addCountry, inBore, inLake, outOfTown, type Country } from './country';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
@@ -827,8 +827,9 @@ export function blockAt(c: City, x: number, z: number): Block | null {
 export const SEA = -1.6;
 /** Whether there is water here: a river or channel inside the town, or the open sea past its edge. */
 export function isWater(c: City, x: number, z: number): boolean {
-  if (outOfTown(c, x)) return inLake(c.country!, x, z);
   if (c.country && inBore(c, x, z) !== null) return false;
+  // Where a bridge leads to the county, the river runs along its whole west side.
+  if (outOfTown(c, x)) return inLake(c.country!, x, z) || (!c.ringed && x < c.country!.roadX[0] - ROAD_HALF - BANK_OUT);
   const X0 = c.roadX[0] - ROAD_HALF, X1 = c.roadX[c.roadX.length - 1] + ROAD_HALF, Z0 = c.roadZ[0] - ROAD_HALF, Z1 = c.roadZ[c.roadZ.length - 1] + ROAD_HALF;
   const on = (s: Strip) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
   if (x >= X0 && x <= X1 && z >= Z0 && z <= Z1) return c.water.some(on);

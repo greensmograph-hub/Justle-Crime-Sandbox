@@ -211,7 +211,7 @@ class Session {
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
     const away = outOfTown(g.city, eye.x); if (away) this.shadows.grow(visitCounty(this.city));
-    cullCity(this.city, eye, far); useLamps(away); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); for (const q of this.city.userData.blocks as THREE.Object3D[]) q.visible = g.wanted > 0; useLamps(away); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);

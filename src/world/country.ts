@@ -7,7 +7,7 @@ import { CURB, ROAD_HALF, SIDEWALK, clip, frontDoors, houseOf, lotFrame, lotPoin
 /**
  * The county outside town: suburbs, farms, woods and a lake. It is part of the same `City`, on the end of every list, so
  * a house or a barn out there works like any other building. It lies so far off that the fog always hides one place from
- * the other. A tunnel joins the two, and `game/tunnel.ts` takes the player through it.
+ * the other. A tunnel or a bridge joins the two, see `crossingOf`, and `game/tunnel.ts` takes the player across.
  */
 export interface Country {
   name: string; /** The district it is. */ district: number;
@@ -18,7 +18,7 @@ export interface Country {
   farms: Farm[]; lake: Pt[]; jetty: Strip;
   /** Left out of games begun before there was one. */ airport?: Airport;
 }
-/** The mouth of the tunnel: which side of the road grid it is on, how far along, and the corner before it. */
+/** The mouth of the crossing: which side of the road grid it is on, how far along, and the corner before it. */
 export interface Gate { side: Facing; t: number; corner: number }
 export type Crop = 'corn' | 'greens' | 'hay' | 'soil';
 export interface Farm { block: number; /** Bare ground: the track and the farmyard. */ dirt: Strip[]; fields: (Strip & { crop: Crop })[]; silo: { x: number; z: number } | null }
@@ -29,23 +29,36 @@ export const FILLS: readonly DistrictKind[] = ['rowhouse', 'oldtown'];
 const AWAY = 1100, WIDE = 4, DEEP = 3;
 /** Block and corner numbers out there start here, clear of any city's. */
 export const FROM = 200;
-/** Half the width of the tunnel's road, and how far in it goes. */
+/** Half the width of the crossing's road, and how far in a tunnel goes. */
 export const BORE = 4.6, TUNNEL = 15;
+/** How far out on a bridge anybody can get, and how far it is drawn: well past where the fog takes it. */
+export const DECK = 44, SPAN_OUT = 240;
+/** Metres of bank between the county's west road and the river, where a bridge leads out. As wide as the grass inside the old fence. */
+export const BANK_OUT = 4;
+
+export type Crossing = 'tunnel' | 'bridge';
+/**
+ * How the road leaves town, from what map generation put past the edge of the city: through a tunnel where hills stand
+ * round it, over a bridge where it is river or sea. Worked out and never saved, so an older game gets the right one.
+ */
+export const crossingOf = (city: { ringed: boolean }): Crossing => (city.ringed ? 'tunnel' : 'bridge');
+/** How far from its mouth the road of the crossing can be travelled. */
+export const reachOf = (city: { ringed: boolean }) => (crossingOf(city) === 'bridge' ? DECK : TUNNEL);
 
 export const outOfTown = (c: { country?: Country }, x: number) => !!c.country && x > c.country.west;
-/** The corners on the same side of the tunnel as here. */
+/** The corners on the same side of the crossing as here. */
 export const cornersBy = (city: City, x: number) => { const out = outOfTown(city, x); return city.country ? city.corners.filter(c => !!c.roads === out) : city.corners; };
 /** The streets that meet at a corner. A crossroads in the county is nobody's turf, so its roads are not in `adj`. */
 export const roadsAt = (c: Corner): number[] => c.roads ?? c.adj;
-/** The same, with the tunnel counted as a road, for anything that plans a way. */
+/** The same, with the crossing counted as a road, for anything that plans a way. */
 export function waysAt(city: City, c: Corner): number[] {
   const g = city.country?.gates; if (!g) return c.adj;
   const other = c.id === g[0].corner ? g[1].corner : c.id === g[1].corner ? g[0].corner : -1; return other < 0 ? roadsAt(c) : [...roadsAt(c), other];
 }
 const gridOf = (city: City, i: 0 | 1) => (i ? city.country! : city);
-/** The ground from the mouth of a tunnel to `deep` metres in, `half` to each side of the middle. */
-export function bore(city: City, i: 0 | 1, half = BORE, deep = TUNNEL, from = 0): Strip { const g = city.country!.gates[i]; return shoreRect(gridOf(city, i), g.side, g.t - half, from, g.t + half, deep); }
-/** Which way leads into a tunnel: a unit step along x and z. */
+/** The ground from the mouth of a tunnel or bridge to `deep` metres in, `half` to each side of the middle. */
+export function bore(city: City, i: 0 | 1, half = BORE, deep = reachOf(city), from = 0): Strip { const g = city.country!.gates[i]; return shoreRect(gridOf(city, i), g.side, g.t - half, from, g.t + half, deep); }
+/** Which way leads out over a crossing: a unit step along x and z. */
 export const inward = (g: Gate): [number, number] => ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const)[g.side] as [number, number];
 /** The middle of the road well inside a mouth, where whoever goes through leaves one side and turns up on the other. */
 export const mouthOf = (city: City, i: 0 | 1) => { const s = bore(city, i, 0, 0), [x, z] = inward(city.country!.gates[i]); return { x: s.x0 + x * 9, z: s.z0 + z * 9 }; };
@@ -150,7 +163,7 @@ export function addCountry(city: City, airport = false): City {
   // Nothing in a yard stands in the way of a door, and nothing stands in a building.
   const steps = mine.filter(houseOf).flatMap(l => [...backDoorsOf({ lots: city.lots } as City, l.id).map(q => backStep(l, q.u, 1.2, 0.6)), ...frontDoors(l).map(q => frontStep(l, q.u, l.yard!))]);
   city.props.push(...props.filter(p => !steps.some(s => meets(s, footing(p))) && !mine.some(l => meets(l, footing(p, p.kind === 'tree' ? 0.4 : 0))))); city.parked.push(...parked);
-  // Nothing is left standing in the mouth of the tunnel either, back in town.
+  // Nothing is left standing in the mouth of the crossing either, back in town.
   const g = city.country.gates[0], way = shoreRect(city, g.side, g.t - BORE - 5, -14, g.t + BORE + 5, 0), clear = <T extends { x: number; z: number }>(list: T[]) => { const kept = list.filter(p => !(p.x > way.x0 && p.x < way.x1 && p.z > way.z0 && p.z < way.z1)); list.length = 0; list.push(...kept); }; clear(city.parked);
   return city;
 }

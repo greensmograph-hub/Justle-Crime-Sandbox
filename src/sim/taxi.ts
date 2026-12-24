@@ -17,7 +17,7 @@ import { knownGang } from './unlocks';
 
 export const TAXI = {
   /** Dollars to sit down, metres to the dollar after that, and how much more late at night. */ start: 5, per: 40, late: 1.5, night: [22, 5] as Hours,
-  /** On top of that for a ride through the tunnel, the hours it takes, and how much longer a taxi takes to come out to the county. */ tunnel: 20, tunnelHours: 1 / 3, away: 0.35,
+  /** On top of that for a ride out of town or back (the tunnel charge or the bridge toll), the hours it takes, and how much longer a taxi takes to come out to the county. */ tunnel: 20, tunnelHours: 1 / 3, away: 0.35,
   /** Metres a second from door to door, corners and all. Skipping ahead moves the clock on by the way left at this speed. */ pace: 8.5,
   /** Hours on the clock until a called one sets off, and how much longer when every driver is off. One real second is 0.05 hours. */ wait: [0.3, 0.7], relief: 0.6,
   /** Real seconds one waits at the curb. */ stays: 60,

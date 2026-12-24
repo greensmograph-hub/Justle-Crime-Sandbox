@@ -100,7 +100,7 @@ export class CityMap {
     const edge = city.ringed ? 34 : 7;
     this.x0 = Math.min(X0, ...all.map(b => b.x0)) - edge; this.z0 = Math.min(Z0, ...all.map(b => b.z0)) - edge;
     const w = Math.max(X1, ...all.map(b => b.x1)) + edge - this.x0, h = Math.max(Z1, ...all.map(b => b.z1)) + edge - this.z0;
-    // The county stands to the east of town, a little way off, with the tunnel between them as a dashed line.
+    // The county stands to the east of town, a little way off, with the tunnel between them as a dashed line, or the bridge as a deck with rails.
     const far = city.country; let W = w, H = h;
     if (far) {
       const v = 26, last = far.roadX.length - 1, deep = far.roadZ[far.roadZ.length - 1] - far.roadZ[0] + v * 2; this.at = this.x0 + w + BETWEEN - v; this.shift = far.roadX[0] - v - this.at;
@@ -116,7 +116,9 @@ export class CityMap {
     }
     if (far) {
       const v = 26, X = far.roadX, Z = far.roadZ, x1 = X[X.length - 1], z1 = Z[Z.length - 1]; r(PAL.wood, X[0] - v, Z[0] - v, x1 + v, z1 + v); r(PAL.road, X[0] - 5, Z[0] - 5, x1 + 5, z1 + 5);
-      const [p, q] = far.gates.map(t => city.corners[t.corner]).map(c => this.px(c.x, c.z)); g.save(); g.strokeStyle = '#8a8a92'; g.lineWidth = 7; g.setLineDash([16, 12]); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); g.restore();
+      const [p, q] = far.gates.map(t => city.corners[t.corner]).map(c => this.px(c.x, c.z)); g.save(); const line = (colour: string, width: number) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
+      if (city.ringed) { g.setLineDash([16, 12]); line('#8a8a92', 7); } else { line('#c8c4b8', 16); line(PAL.road, 9); }
+      g.restore();
     }
     r(PAL.road, X0, Z0, X1, Z1);
     for (const b of city.blocks) r(b.kind === 'park' ? PAL.park : b.kind === 'wood' || b.kind === 'lake' ? PAL.wood : b.kind === 'field' ? PAL.field : PAL.block, b.x0, b.z0, b.x1, b.z1);

@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The road out of town now suits the city. Where river or sea lies past the edge it crosses a long bridge, and where hills ring the city it still goes through the tunnel. Driving, walking, taxis (the $20 is a toll on a bridge) and crew vans all use it, the police shut it the same way, and the county end matches. Games you have already started get the right one.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 
 ## 0.71.0

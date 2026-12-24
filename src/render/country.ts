@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import type { Airport } from '../world/airport';
 import { CURB, ROAD_HALF, SEA, lotFrame, shoreRect, type Block, type City, type Lot, type Strip } from '../world/city';
-import { BORE, TUNNEL, bore, inward, shoreOf, type Country, type Crop } from '../world/country';
+import { BANK_OUT, BORE, DECK, SPAN_OUT, TUNNEL, bore, crossingOf, inward, shoreOf, type Country, type Crop } from '../world/country';
 import { lotHeight } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { CityBuilder, flatPaint } from './cityKit';
@@ -10,7 +10,7 @@ import { Shape } from './shape';
 import { letters } from './sights';
 import { mound, pines, sheet } from './terrain';
 
-/** The county outside town: its roads, fields, woods, lake and barns, the hills round it, and the tunnel at both ends. */
+/** The county outside town: its roads, fields, woods, lake and barns, the hills or the river round it, and the tunnel or bridge at both ends. */
 const GRASS: Paint = { tex: 'grass', scale: 5, color: 0xd8d8b0 }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
 const CROPS: Record<Crop, { ground: Paint; row: Paint; tall: number; wide: number; gap: number }> = {
   corn: { ground: { tex: 'plaster', scale: 4, color: 0x77603e }, row: { tex: 'leaves', scale: 1.6, color: 0xb8c060 }, tall: 1.9, wide: 0.5, gap: 1.7 },
@@ -24,15 +24,58 @@ const CUT = 2;
 const DEEP = 110;
 /** Half the width of the mouth's frame, and how high the road's ceiling and the whole front are. */
 export const FRAME = BORE + 2.2; const CEILING = 4.9, FRONT = 7.4;
-/** The stretch along a gate's side of town that the tunnel needs clear. */
-export const mouth = (city: City, side: number): [number, number] | null => { const g = city.country?.gates[0]; return g && g.side === side ? [g.t - FRAME, g.t + FRAME] : null; };
-/** A stretch from a to b with the mouth of the tunnel cut out. */
+/** Half the width of the gap the road leaves in whatever runs along the edge. */
+const gapOf = (city: City) => (crossingOf(city) === 'bridge' ? BORE + 0.5 : FRAME);
+/** The stretch along a gate's side of town that the crossing needs clear. */
+export const mouth = (city: City, side: number): [number, number] | null => { const g = city.country?.gates[0]; return g && g.side === side ? [g.t - gapOf(city), g.t + gapOf(city)] : null; };
+/** A stretch from a to b with the mouth of the crossing cut out. */
 export const round = (a: number, b: number, gap: [number, number] | null): [number, number][] => (gap && gap[1] > a && gap[0] < b ? ([[a, gap[0]], [gap[1], b]] as [number, number][]).filter(([p, q]) => q - p > 0.1) : [[a, b]]);
 /** All the ground the county covers, hills and all. */
 export const countyArea = (c: Country): Strip => ({ x0: c.roadX[0] - DEEP, x1: c.roadX[c.roadX.length - 1] + DEEP, z0: c.roadZ[0] - DEEP, z1: c.roadZ[c.roadZ.length - 1] + DEEP });
 
-/** One end of the tunnel: a concrete front, two lit walls and a road that goes off into the dark. */
-export function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) {
+/** The name of where the road goes, on a green board over it, facing whoever comes to it. */
+function nameBoard(m: CityBuilder, city: City, i: 0 | 1, at: (t0: number, q0: number, t1: number, q1: number) => Strip, y: number) {
+  const g = city.country!.gates[i], [ix, iz] = inward(g), c = at(0, -0.05, 0, -0.05), f = new Shape(m, c.x0, y - 5.9, c.z0, iz * -1, ix, -ix, -iz, 0, false, false);
+  f.box(-3.6, 5.3, 0, 3.6, 6.5, 0.12, flatPaint(0x1c5c3c, 0.25)); f.face(-3.5, 5.4, 3.5, 5.46, 0.13, flatPaint(0xffffff, 0.4)); f.face(-3.5, 6.34, 3.5, 6.4, 0.13, flatPaint(0xffffff, 0.4));
+  letters(f, (i ? 'City center' : city.country!.name).toUpperCase(), 0, 5.62, 0.15, 0.6, flatPaint(0xffffff, 0.7));
+}
+/** One end of a bridge: the deck runs out over the water on piers, between rails and steel frames, until the fog has it. */
+function bridge(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) {
+  const g = city.country!.gates[i], grid = i ? city.country! : city, at = (t0: number, q0: number, t1: number, q1: number) => shoreRect(grid, g.side, g.t + t0, q0, g.t + t1, q1);
+  const block = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, p: Paint) => { const s = at(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); };
+  const stop = (t0: number, q0: number, t1: number, q1: number, y1: number) => { const s = at(t0, q0, t1, q1); walls.add(s.x0, s.z0, s.x1, s.z1, 0, y1); };
+  const stone: Paint = { tex: 'panel', scale: 3, color: 0xb8b2a6 }, steel: Paint = { tex: 'steel', color: 0x9a5a3c, scale: 3 }, lamp = flatPaint(0xffc070, 1), H = BORE;
+  sheet(m, at(-H, 0, H, SPAN_OUT), 0, 12, 5, road);
+  for (let q = 1; q < SPAN_OUT - 4; q += 7) block(-0.08, q, 0.08, q + 3.4, 0, 0.015, flatPaint(0xc8a840));
+  // In short pieces, as the fog is worked out at the corners of each one.
+  for (let q = 0; q < SPAN_OUT; q += 12) {
+    const to = Math.min(SPAN_OUT, q + 12);
+    for (const e of [-1, 1]) {
+      const side = (a: number, b: number, q0: number, q1: number, y0: number, y1: number, p: Paint) => block(e < 0 ? -b : a, q0, e < 0 ? -a : b, q1, y0, y1, p);
+      side(H, H + 0.45, q, to, -0.9, 0.3, stone); for (const y of [0.7, 1.1]) side(H + 0.15, H + 0.3, q, to, y, y + 0.1, steel);
+      for (let p = q + 1; p < to; p += 4) side(H + 0.16, H + 0.3, p, p + 0.14, 0.3, 1.1, steel);
+      side(H + 0.5, H + 0.9, q + 5, q + 6.6, SEA, -0.1, stone);
+    }
+  }
+  // A frame over the road every so often, with a lamp on each leg.
+  for (let q = 0; q < SPAN_OUT - 4; q += q ? 30 : 34) {
+    for (const e of [-1, 1]) { block(e * (H + 0.25) - 0.25, q, e * (H + 0.25) + 0.25, q + 0.6, SEA, 7.3, steel); block(e * (H - 0.08) - 0.1, q + 0.15, e * (H - 0.08) + 0.1, q + 0.45, 4.6, 4.9, lamp); }
+    block(-H - 0.5, q, H + 0.5, q + 0.6, 6.7, 7.3, steel);
+  }
+  nameBoard(m, city, i, at, 5.9);
+  // Rails hold whoever is on the deck. The far end is further out than anybody gets before the screen fades.
+  for (const e of [-1, 1]) stop(e < 0 ? -H - 0.9 : H, 0, e < 0 ? -H : H + 0.9, DECK + 1, 2);
+  stop(-H, DECK, H, DECK + 1, 3);
+}
+/** What the police put across a bridge while they are after the player, where its road can be travelled no further. */
+export function roadblock(m: CityBuilder, city: City, i: 0 | 1) {
+  const g = city.country!.gates[i], grid = i ? city.country! : city, block = (t0: number, t1: number, y0: number, y1: number, p: Paint) => { const s = shoreRect(grid, g.side, g.t + t0, DECK - 0.4, g.t + t1, DECK); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); };
+  block(-BORE, BORE, 0.6, 1.1, { tex: 'hazard', scale: 0.6 }); for (const t of [-BORE + 0.6, -1.5, 1.5, BORE - 0.6]) { block(t - 0.08, t + 0.08, 0, 0.6, flatPaint(0x303030)); block(t - 0.12, t + 0.12, 1.1, 1.35, flatPaint(t < 0 ? 0xe03020 : 0x3060e0, 1)); }
+}
+
+/** One end of the crossing. A tunnel has a concrete front, two lit walls and a road that goes off into the dark. */
+export function crossing(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) { (crossingOf(city) === 'bridge' ? bridge : tunnel)(m, city, i, road, walls); }
+function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) {
   const g = city.country!.gates[i], grid = i ? city.country! : city, at = (t0: number, q0: number, t1: number, q1: number) => shoreRect(grid, g.side, g.t + t0, q0, g.t + t1, q1);
   const block = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, p: Paint, solid = true) => { const s = at(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); if (solid) walls.add(s.x0, s.z0, s.x1, s.z1, y0 < 0 ? 0 : y0, Math.max(y1, 60)); };
   const stone: Paint = { tex: 'panel', scale: 3, color: 0xb8b2a6 }, tile: Paint = { tex: 'tiles', scale: 1.6, color: 0xd8d4c0 }, lamp = flatPaint(0xffc070, 1), s = bore(city, i); sheet(m, s, 0, 24, 5, road);
@@ -42,9 +85,8 @@ export function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls:
   }
   block(-BORE, 0, BORE, TUNNEL + 0.6, CEILING, FRONT, stone, false); block(-BORE, TUNNEL, BORE, TUNNEL + 0.6, SEA, CEILING, flatPaint(0x050506)); block(-FRAME - 0.3, -0.35, FRAME + 0.3, 0, FRONT - 0.5, FRONT + 0.3, stone, false);
   // The name over the mouth, and stripes on both posts.
+  nameBoard(m, city, i, at, 5.9);
   const [ix, iz] = inward(g), c = at(0, -0.05, 0, -0.05), f = new Shape(m, c.x0, 0, c.z0, iz * -1, ix, -ix, -iz, 0, false, false);
-  f.box(-3.6, 5.3, 0, 3.6, 6.5, 0.12, flatPaint(0x1c5c3c, 0.25)); f.face(-3.5, 5.4, 3.5, 5.46, 0.13, flatPaint(0xffffff, 0.4)); f.face(-3.5, 6.34, 3.5, 6.4, 0.13, flatPaint(0xffffff, 0.4));
-  const sign = (i ? 'City center' : city.country!.name).toUpperCase(); letters(f, sign, 0, 5.62, 0.15, 0.6, flatPaint(0xffffff, 0.7));
   for (const e of [-1, 1]) f.box(e * (BORE + 0.35) - 0.3, 0, 0, e * (BORE + 0.35) + 0.3, 2.4, 0.1, { tex: 'hazard', scale: 0.6 });
 }
 
@@ -55,16 +97,23 @@ export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Pai
   for (const x of X) for (let j = 1; j < Z.length; j++) { sheet(m, { x0: x - H, x1: x + H, z0: Z[j - 1] + H, z1: Z[j] - H }, 0, 24, 5, road); for (let z = Z[j - 1] + 8; z < Z[j] - 8; z += 7) line(x - 0.08, z, x + 0.08, z + 3.4); }
   // Dark earth just under all of it, or the sky shows through the seams. Not under the lake, which lies lower.
   const wet = city.blocks.find(b => b.kind === 'lake'); for (const s of around({ x0: X[0] - H, x1: X[X.length - 1] + H, z0: Z[0] - H, z1: Z[Z.length - 1] + H }, wet ? [wet] : [])) sheet(m, s, -0.08, 40, 8, { tex: 'asphalt', color: 0x74746c, tint: CUT });
-  const gate = c.gates[1];
+  const gate = c.gates[1], wet_ = crossingOf(city) === 'bridge';
   for (const side of [0, 1, 2, 3] as const) {
-    const onX = side < 2, lo = (onX ? X[0] : Z[0]) - H, hi = (onX ? X[X.length - 1] : Z[Z.length - 1]) + H, gap: [number, number] | null = side === gate.side ? [gate.t - FRAME, gate.t + FRAME] : null, far = onX ? DEEP : 0;
+    const onX = side < 2, lo = (onX ? X[0] : Z[0]) - H, hi = (onX ? X[X.length - 1] : Z[Z.length - 1]) + H, gap: [number, number] | null = side === gate.side ? [gate.t - gapOf(city), gate.t + gapOf(city)] : null, far = onX ? DEEP : 0;
+    // How far past each end of this side the grass and hills go: nowhere over the river, which is the whole west side.
+    const west = wet_ && onX ? 0 : 1;
+    if (wet_ && side === 2) {
+      const q = shoreRect(c, side, lo - SPAN_OUT, BANK_OUT, hi + SPAN_OUT, SPAN_OUT); sheet(m, q, SEA, 40, 8, { tex: 'water' });
+      for (const [a, b] of round(lo, hi, gap)) { sheet(m, shoreRect(c, side, a, 0, b, BANK_OUT), 0, 40, 6, GRASS); const s = shoreRect(c, side, a, BANK_OUT, b, BANK_OUT + 1); m.box(s.x0, SEA, s.z0, s.x1, 1, s.z1, { tex: 'panel', scale: 3, color: 0xb0aca4 }); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); }
+      continue;
+    }
     // Under the tunnel's front there is no grass, or it would lie on the road.
-    for (const [a, b] of round(lo - far, hi + far, gap)) sheet(m, shoreRect(c, side, a, 0, b, DEEP), 0, 40, 6, GRASS); if (gap) sheet(m, shoreRect(c, side, gap[0], TUNNEL + 0.6, gap[1], DEEP), 0, 40, 6, GRASS);
+    for (const [a, b] of round(lo - far * west, hi + far, gap)) sheet(m, shoreRect(c, side, a, 0, b, DEEP), 0, 40, 6, GRASS); if (gap) sheet(m, shoreRect(c, side, gap[0], TUNNEL + 0.6, gap[1], DEEP), 0, 40, 6, GRASS);
     for (const [a, b] of round(lo - 5, hi + 5, gap)) {
       const s = shoreRect(c, side, a, 4, b, 5); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 60);
       for (let t = a; t < b - 1; t += 3) { const p = shoreRect(c, side, t, 4, t + 0.16, 4.16), r = shoreRect(c, side, t, 4.05, Math.min(b, t + 3), 4.12); m.box(p.x0, 0, p.z0, p.x1, 1.15, p.z1, PLANK); for (const y of [0.45, 0.9]) m.box(r.x0, y, r.z0, r.x1, y + 0.13, r.z1, PLANK); }
     }
-    for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
+    for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep * west : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
       let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
     }
     if (gap) { const s = shoreRect(c, side, gap[0], TUNNEL + 1, gap[1], 60); mound(m, s, 12, 3); } // the hill the tunnel runs into

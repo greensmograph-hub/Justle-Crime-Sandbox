@@ -1,4 +1,4 @@
-import { outOfTown, roadsAt } from '../world/country';
+import { outOfTown, roadsAt, crossingOf } from '../world/country';
 import type { PerspectiveCamera } from 'three';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { pushed } from '../sim/dolly';
@@ -12,7 +12,7 @@ import type { Game } from './game';
 import { drive, KERB, LANE, laneAt, laneOf, lengthOf, pointOn, stopRange, yawOf, type Lane, type Spot } from './lanes';
 import { beside, openDoor } from './raid';
 import { route } from './route';
-import { arriveOver, comingOut } from './tunnel';
+import { CROSS, arriveOver, comingOut } from './tunnel';
 import { callIn } from './street';
 import type { Car } from './traffic';
 
@@ -50,31 +50,31 @@ function setDown(g: Game, c: Car) {
   const end = c.path?.at(-1); if (end) { const before = c.path!.at(-2) ?? c, l = laneOf(g.city, { ...end, yaw: Math.atan2(-(end.x - before.x), -(end.z - before.z)) }); Object.assign(c, { x: end.x, z: end.z, y: g.ground(end.x, end.z), yaw: yawOf(l) }); }
   Object.assign(c, { mode: 'parked', path: undefined, speed: 0, vx: 0, vz: 0, spin: 0, steer: 0, pitch: 0, roll: 0, braking: false, knocked: false });
 }
-// ---------- the tunnel ----------
-/** Whether the way from here to there goes through the tunnel. */
+// ---------- the crossing out of town ----------
+/** Whether the way from here to there goes over the bridge or through the tunnel. */
 const across = (g: Game, from: Spot, to: Spot) => outOfTown(g.city, from.x) !== outOfTown(g.city, to.x);
 const endBy = (g: Game, at: Spot): 0 | 1 => (outOfTown(g.city, at.x) ? 1 : 0);
-/** The way to drive from here into the mouth of the tunnel on this side: up to the corner before it, then straight in on the right. */
+/** The way to drive from here onto the bridge or into the tunnel on this side: up to the corner before it, then straight in on the right. */
 function intoTunnel(g: Game, c: Spot & { yaw: number }): Spot[] {
   const end = endBy(g, c), gate = g.city.country!.gates[end], at = g.city.corners[gate.corner], out = comingOut(g, end).yaw, yaw = out + Math.PI;
   const l = laneOf(g.city, { x: at.x - Math.sin(out) * 20, z: at.z - Math.cos(out) * 20, yaw });
-  return [...drive(g.city, c, { ...l, along: Math.max(0, l.len - 9) }, LANE), comingOut(g, end, 0, -LANE), comingOut(g, end, 7, -LANE)];
+  return [...drive(g.city, c, { ...l, along: Math.max(0, l.len - 9) }, LANE), comingOut(g, end, 0, -LANE), comingOut(g, end, CROSS[crossingOf(g.city)].cab, -LANE)];
 }
 /** Where the taxi comes out on the other side from here, and the way on from there. */
 function beyondTunnel(g: Game, from: Spot, to: Spot, out = KERB) {
-  const at = comingOut(g, endBy(g, from) ? 0 : 1, 2.5, LANE);
+  const at = comingOut(g, endBy(g, from) ? 0 : 1, CROSS[crossingOf(g.city)].arrive, LANE);
   return { at, path: drive(g.city, at, laneAt(g.city, to), out) };
 }
-/** Sets the taxi off for a place, or for the tunnel when the place is on the other side of it. Returns the metres of driving in all. */
+/** Sets the taxi off for a place, or for the way out of town when the place is on the other side of it. Returns the metres of driving in all. */
 function makeFor(g: Game, c: Car, to: Spot): number {
   if (!across(g, c, to)) { headFor(g, c, pullUp(g, c, laneAt(g.city, to))); return lengthOf(c, c.path!); }
   g.traffic.send(c, intoTunnel(g, c)); const b = beyondTunnel(g, c, to); return lengthOf(c, c.path!) + lengthOf(b.at, b.path);
 }
-/** Metres of driving left before the taxi is there, on both sides of the tunnel. */
+/** Metres of driving left before the taxi is there, on both sides of the crossing. */
 function left(g: Game, c: Car, to: Spot) {
   const n = lengthOf(c, c.path ?? []); if (!across(g, c, to)) return n; const b = beyondTunnel(g, c, to); return n + lengthOf(b.at, b.path);
 }
-/** Through the tunnel in the back seat, and on to the far place. */
+/** Over the bridge or through the tunnel in the back seat, and on to the far place. */
 function cross(g: Game, c: Car, to: Spot) {
   const { at } = beyondTunnel(g, c, to); g.sim.advance(TAXI.tunnelHours);
   Object.assign(c, at, { y: 0, speed: 0, vx: 0, vz: 0, spin: 0 }); Object.assign(g.player, { x: at.x, z: at.z, y: 0 }); g.player.yaw = g.carYaw = at.yaw;
@@ -86,7 +86,7 @@ export function quote(g: Game, to: Spot) {
   const from = g.riding ?? g.player, c = g.riding ?? { x: from.x, z: from.z, yaw: g.player.yaw };
   const streets = (a: Spot, b: Spot) => { const path = route(g.city, a, b); return lengthOf(path[0], path); };
   if (!across(g, from, to)) { const metres = streets(from, to), long = lengthOf(c, drive(g.city, c, laneAt(g.city, to))); return { metres, long, fare: fareFor(metres, isLate(g.sim)), hours: hoursFor(g.sim, long) }; }
-  // The tunnel itself is a flat charge and a set time, however far off the county really lies.
+  // The crossing itself is a flat charge and a set time, however far off the county really lies.
   const end = endBy(g, from), mouth = g.city.corners[g.city.country!.gates[end].corner], b = beyondTunnel(g, from, to), first = intoTunnel(g, c);
   const metres = streets(from, mouth) + streets(b.at, to), long = lengthOf(c, first) + lengthOf(b.at, b.path);
   return { metres, long, fare: fareFor(metres, isLate(g.sim), true), hours: hoursFor(g.sim, long) + TAXI.tunnelHours };
