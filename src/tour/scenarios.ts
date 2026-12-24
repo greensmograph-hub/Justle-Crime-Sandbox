@@ -26,6 +26,7 @@ const planters = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'planter' &
 const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (sim.has(p.lot, 'filter') || sim.has(p.lot, 'camera')));
 const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
 
+const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 export const SCENARIOS: Scenario[] = [
@@ -100,6 +101,40 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => [
       ['Sold on corners', `${stat(s, 'cornerSales')} for ${money(stat(s, 'cornerCash'))}`], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Kept by sellers', money(stat(s, 'skimmed'))], ['Police sweeps', `${stat(s, 'sweeps')}, ${stat(s, 'dodged')} of them seen coming`], ['Taken in sweeps', `${stat(s, 'sweptGoods')} goods`], ['Gangs that pushed in', `${stat(s, 'pushed')}, ${stat(s, 'seenOff')} gone again`],
+    ],
+  },
+  {
+    id: 'reno', title: 'Fixer-upper',
+    brief: 'You have a shop of your own and your flat, and both look tired. Give each a new look, any way you like. The tasks walk the whole job: materials, the work by hand, the work by crew.',
+    kit: '$1,500 in your pocket, a shop that is yours, your flat, and one person ready to work for you. Rival gangs are calm.',
+    goal: { text: 'Finish two renovations', want: 2, have: s => stat(s, 'renovated'), show: n => `${n}`, par: 3 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 1500 },
+      sim: s => {
+        const b = own(s, shops(s, (_, k) => ['corner', 'laundry', 'video', 'diner'].includes(k))[0]);
+        b.closedUntil = 0;
+        const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
+        p.rel = s.trustFor('hire', p) + 30; p.met = true;
+        s.state.hour = 10;
+      },
+      place: g => {
+        atHome(g);
+        const garden = shops(g.sim, (_, k) => k === 'garden')[0];
+        if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: paint, tiles, lumber, bricks' };
+      },
+    },
+    tasks: [
+      reno('plan', 'Plan a new look', 'Open the phone (Tab), Empire, and under "Walls and floors" pick your shop or your flat, then a look.', 'The page lists what the job takes and where to get it. Nothing on the walls changes yet.', s => stat(s, 'renoPlanned') > 0),
+      reno('materials', 'Get the materials in', 'Buy crates at the garden supply and carry them to the ladder, have them sent round from the phone, or lift some off a building site.', 'The job counts them off and says when it has everything.', s => stat(s, 'renoStocked') > 0),
+      reno('hand', 'Do a wall yourself', 'Go to the ladder and press E. Paint it, or lay it piece by piece.', 'One wall changes, the coat takes a few hours to set, and the place is closed until the job is done.', s => stat(s, 'renoByHand') > 0),
+      reno('crew', 'Put somebody on it', 'Hire the person who knows you (Tab, People) and post them at a place with work planned. Sleep a while.', 'The walls go up one at a time without you, over about a day, and the floor last.', s => stat(s, 'renoByCrew') > 0),
+      reno('goal', 'Finish two renovations', 'Do up both places. Watch what it costs, and what the shop loses while it is closed.', 'Both wear their new looks, and the shop earns again the next morning.', s => stat(s, 'renovated') >= 2),
+    ],
+    numbers: s => [
+      ['Places done up', `${stat(s, 'renovated')}`], ['Walls and floors by hand', `${stat(s, 'renoByHand')}`], ['By crew', `${stat(s, 'renoByCrew')}`],
+      ['Supplies', money(stat(s, 'paidSupplies'))], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Deliveries sent round', `${stat(s, 'renoSent')}`], ['Lifted off sites', `${stat(s, 'renoLifted')}`],
+      ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ],
   },
 ];

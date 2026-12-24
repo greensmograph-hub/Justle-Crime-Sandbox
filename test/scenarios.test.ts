@@ -8,6 +8,8 @@ import { held, openCorner, pitchAt, worked } from '../src/sim/corners';
 import { checkCount, postLookout, pressAt, warnSeller } from '../src/sim/pressure';
 import { knownGang } from '../src/sim/unlocks';
 import { street } from './street';
+import { decorPlaces } from '../src/sim/decor';
+import { planLook, sendRound } from '../src/sim/reno';
 
 const weed = SCENARIOS[0];
 const build = (of = weed) => { const sim = tourSim(of.start); beginRun(sim, of); const g = street(0, sim); setScene(g, of.start); return g; };
@@ -60,4 +62,13 @@ describe('test tour scenarios', () => {
     expect(day).toBeGreaterThan(3); expect(day).toBeLessThan(18); expect(runLines(s).join('\n')).toContain('Sold on corners');
   });
   it('leaves an ordinary game without a scenario', () => { const s = new Sim(5); expect(advanceRun(s)).toEqual([]); expect(runLines(s)).toEqual([]); });
+  it('can finish the fixer-upper with what it starts with', () => {
+    const fixer = SCENARIOS.find(q => q.id === 'reno')!, s = tourSim(fixer.start); beginRun(s, fixer); setScene(street(0, s), fixer.start);
+    expect(advanceRun(s)).toEqual([]);
+    const places = decorPlaces(s); expect(places).toHaveLength(2);
+    // Somebody sells every material in the two plain looks, the cash covers both, and there is a site to lift from.
+    for (const lot of places) { expect(planLook(s, lot, 'fresh').ok).toBe(true); const had = s.state.dirty; expect(sendRound(s, lot).ok).toBe(true); expect(s.state.dirty).toBeLessThan(had); }
+    expect(s.city.landmarks.some(m => m.kind === 'site')).toBe(true);
+    expect(advanceRun(s).map(t => t.id)).toEqual(['reno.plan']);
+  });
 });

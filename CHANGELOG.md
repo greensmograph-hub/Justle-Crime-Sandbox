@@ -12,6 +12,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+- Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
+- Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
+- Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
 
 ## 0.69.0
 
