@@ -30,6 +30,8 @@ export interface Lot {
   slant?: Slant;
   /** Set on the few landmarks you can go inside. */
   mark?: Marked;
+  /** The lobby that was Central Booking before the station house went up. It is still planned as it was then. */
+  former?: true;
   /** A police station or a clinic, in the lobby of a tall building. Nothing that can be owned changes. */
   civic?: Civic;
   /** On banks: a small branch rather than the main bank. */ branch?: boolean;
@@ -49,13 +51,13 @@ export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
 export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 }, cityhall: { half: 13, front: 8, back: 10, floors: 1, h: 11 },
-  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 } } as const;
+  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 }, precinct: { half: 8, front: 8.5, back: 8.5, floors: 1, h: 7.6 } } as const;
 
 export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
 export interface Slant { a: number; b: number; c: number }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
-export interface Spot { x: number; z: number; yaw: number }
+export interface Spot { x: number; z: number; yaw: number; /** A car that is always of this kind. */ kind?: 'police' }
 export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
 /** Things that came with variety. They are drawn in src/render/flavor.ts. */
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
@@ -66,9 +68,9 @@ export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: 
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
-export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | 'cityhall' | Compound;
+export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | 'cityhall' | 'precinct' | Compound;
 /** `y` is the height the landmark stands on. */
-export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number }
+export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number; /** How far the obelisk's paving reaches, where something stands close by. */ paved?: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
 export interface Billboard { x: number; z: number; y: number; w: number; h: number; face: Facing; ad: number; block: number }
 /** The outline of a building in a sharp corner beside an avenue. `lot` is the building itself. */
@@ -137,7 +139,7 @@ export const WALL = 0.35, PASSAGE = 2.6;
 /** Depths of the shared skeleton at the back of every building: the corridor from c0 to c1, then stairs, lift and back rooms from s0. */
 export function skeleton(l: Lot) {
   // Slanted buildings have their stairs right behind the street door instead, where they are deepest.
-  if (l.slant || l.mark) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
+  if (l.slant || (l.mark && l.mark !== 'precinct')) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
   const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL, u: 0 };
 }
 /** How far along the front the stairs start. They keep to the square end of a slanted building, which may be on the right. */
@@ -215,6 +217,10 @@ export const houseOf = (l: Lot): House | null => (!l.yard || !l.id || l.biz || l
 /** How the penthouse of a tall enough building is laid out: loft ceilings two floors high, with rooms or open plan. Null for one of the old kind. */
 export type Tall = 'loft' | 'open';
 export const tallOf = (l: Lot): Tall | null => { if (l.floors < 5 || l.slant || l.mark || plain.has(l)) return null; const r = own(l, 42); return r < 0.2 ? null : r < 0.6 ? 'loft' : 'open'; };
+/** Tall penthouses a save holds on to with the one or two bedrooms they had, because the player has things there. */
+const snug = new WeakSet<Lot>();
+export const keepSnug = (l: Lot) => { snug.add(l); };
+export const isSnug = (l: Lot) => snug.has(l);
 /** The front doors of a building. A house's open straight into a home, whose lock they carry. `place` is -1 for a door into shared space. */
 export function frontDoors(l: Lot): { u: number; place: number; key: number }[] {
   const house = houseOf(l), first = { u: entryU(l), place: house ? l.id : -1, key: l.id * 10000 + 9999 };
@@ -251,12 +257,16 @@ export const besideId = (l: Lot, n: number) => 80000 + n * 1000 + l.id;
 
 /** How an industrial building without a shop uses its ground floor: one hall two floors high, a row of small units, or one open floor. */
 export type Shed = 'hall' | 'row' | 'floor';
-export const shedOf = (l: Lot): Shed | null => { if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
+/** The building by the pier that is the longshoremen's hall: one big warehouse with its office. Which it is is in the save, see sim/hall.ts. */
+const dockHalls = new WeakSet<Lot>();
+export const keepDockHall = (l: Lot) => { dockHalls.add(l); };
+export const isDockHall = (l: Lot) => dockHalls.has(l);
+export const shedOf = (l: Lot): Shed | null => { if (dockHalls.has(l)) return l.floors > 1 ? 'hall' : 'floor'; if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
 /** The units in the row, along the front. Halls and open floors are one. A long hall has an office above its far end, over a lower part. */
 export function shedUnits(l: Lot): [number, number][] {
   const end = lotFrame(l).w - WALL, W = end - PASSAGE, n = shedOf(l) === 'row' ? Math.min(4, Math.floor((W + 0.12) / 5.2)) : 1, w = (W - (n - 1) * 0.12) / n; return Array.from({ length: n }, (_, i) => [PASSAGE + i * (w + 0.12), PASSAGE + i * (w + 0.12) + w]);
 }
-export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w - WALL; return shedOf(l) === 'hall' && end - PASSAGE >= 14 ? end - 5 : null; };
+export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w - WALL; return !dockHalls.has(l) && shedOf(l) === 'hall' && end - PASSAGE >= 14 ? end - 5 : null; };
 export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {

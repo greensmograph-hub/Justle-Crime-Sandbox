@@ -1,5 +1,7 @@
 import { rentUnit } from '../sim/lease';
+import { collected, type Puff } from './juice';
 import { startle } from './animals';
+import { floorShut } from './fob';
 import { AIM, ballistic, flyRounds, round, type Impact, type Round, type Shot, queue } from './ballistics';
 import type { WeaponId } from '../sim/arms';
 import { tenantOf } from '../world/tenants';
@@ -20,6 +22,7 @@ import { pocketCash, pocketRoom } from '../sim/cash';
 import { contraband } from '../sim/laws';
 import { looksAway } from '../sim/precinct';
 import { WEAPONS, cycle, inSlot } from '../sim/arms';
+import { customName } from '../sim/names';
 import { onStill, Sim, type Crate, type Furn, type Result } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
@@ -30,6 +33,7 @@ import type { Glass } from '../render/glass';
 import type { Interiors } from './interiors';
 import type { PersonSpot } from '../interiors/kit';
 import { Crowd, type Actor } from './actors';
+import { flungStep, type Flung } from './thrown';
 import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
@@ -38,6 +42,7 @@ import { crackBox } from './rivals';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
+import { hitBag } from './talent';
 import { abandonRaid, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
@@ -70,8 +75,11 @@ export class Game {
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
   bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
+  /** Bits thrown up by a job, waiting for the picture to draw them. */
+  puffs: Puff[] = [];
   /** Knocked out and on the way down: seconds since, and what to say on coming round. */
   fallen: { t: number; text: string } | null = null;
+  /** Off a motorcycle and not yet back on their feet. */ flung: Flung | null = null;
   drone: { x: number; y: number; z: number; yaw: number; pitch: number; power: number; on: boolean } = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, power: 1, on: false };
   police = { on: false, x: 0, y: 9, z: 0, yaw: 0, hp: 30, wait: 0, see: 0, /** Seconds since it last saw the player, and where. */ lost: 0, at: { x: 0, z: 0 } };
   /** The door whose lock is being picked, and the time since anybody looked. */
@@ -102,6 +110,8 @@ export class Game {
     interiors.update(this.player);
   }
   /** What is underfoot where nothing was built. Inside a loaded building every floor is a solid of its own. */
+  /** Rebuilds any loaded floor whose walls have changed, with the game still paused. */
+  repaint() { this.interiors.update(this.player); }
   ground(x: number, z: number) { return this.interiors.at(x, z) ? -9 : groundHeight(this.city, x, z); }
   sfx(n: Sfx, v = 1, at?: At) { this.hooks.sfx(n, v, undefined, at); }
   say(r: Result) { this.hooks.toast(r.text, r.ok ? 'good' : 'bad'); this.sfx(r.ok ? 'pickup' : 'deny'); return r.ok; }
@@ -151,7 +161,7 @@ export class Game {
   }
   /** Down they go. The clinic comes once they have hit the ground. */
   private knockOut() {
-    const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
+    const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
     this.fallen = { t: 0, text }; this.sfx('punch');
   }
   private fallStep(dt: number) {
@@ -165,14 +175,15 @@ export class Game {
   private wake(at: Civic): string {
     const l = this.city.lots.find(q => q.civic === at);
     if (!l) { Object.assign(this.player, this.home, { y: 0.15, vy: 0, pitch: 0, lag: 0 }); return 'You make your way home.'; }
-    const f = lotFrame(l), [x, z] = f.at(f.w / 2, skeleton(l).c0 - 1.3);
+    // The station house has its front desk just inside the door; a lobby has its desk toward the back.
+    const f = lotFrame(l), [x, z] = f.at(f.w / 2, l.mark === 'precinct' ? 4 : skeleton(l).c0 - 1.3);
     Object.assign(this.player, { x, y: CURB, z, yaw: outwardYaw(l), vy: 0, pitch: 0, lag: 0 });
     for (let i = 0; i < 12; i++) this.interiors.update(this.player); this.syncRooms(true);
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
   }
   private respawn(text: string, at: Civic) {
     abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
-    leaveCar(this); this.drone.on = false; this.wanted = 0; this.cuffing = 0;
+    leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text}\n${where}`); this.hooks.save();
   }
   cleared(lot: number) { this.hooks.toast(`Nobody is guarding ${this.sim.lotName(lot)}. Talk to the clerk.`, 'good'); }
@@ -183,7 +194,7 @@ export class Game {
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.fallen || this.drone.on || this.driving || this.mini) return;
+    if (this.fallen || this.flung || this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
     if (s.hand) {
       if (s.hand.furn && this.ghost) {
@@ -209,6 +220,7 @@ export class Game {
       if (k < bd && off < 0.75 && h > -0.2 && h < 1.95) { best = a; bd = k; }
     }
     if (best) this.crowd.hurt(best, (w?.damage ?? 14) * hitPower(this.sim), true);
+    else hitBag(this, bd);
   }
   /** Sends the rounds on their way. From the hip they stray further, more so on the move; down the sights they hold tighter. */
   private fire(id: WeaponId, ey: number) {
@@ -275,7 +287,7 @@ export class Game {
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
         const idle = isMachine(f.kind) && !f.done ? lacking(this.sim, f) : '';
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
-        else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) this.sfx('cash'); } });
+        else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) collected(this, f); } });
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'safe') out.push({ ...t, label: s.hand ? 'Put in the safe' : 'Open the safe', act: () => (s.hand ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
@@ -315,8 +327,8 @@ export class Game {
     const day = this.sim.state.day; restFor(this.sim, spot, hours);
     this.hooks.fade(this.sim.state.day > day ? `Day ${this.sim.state.day}` : hours === 1 ? 'An hour passes.' : `${Math.round(hours)} hours pass.`); this.hooks.save();
   }
-  use() { if (this.fallen) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
-  useAlt() { if (!this.fallen && !this.driving && !this.drone.on) this.target?.alt?.act(); }
+  use() { if (this.fallen || this.flung) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
+  useAlt() { if (!this.fallen && !this.flung && !this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
@@ -330,7 +342,7 @@ export class Game {
     return r;
   }
   /** Floors the lift stops at, top first. */
-  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place), room = roomAt(this.sim, u.place); return officeAt(this.sim, u.place) !== null ? `${u.name} Council office` : room ? ROOMS[room] : firm ? `${u.name} ${firm.name}` : `${specOf(u).label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
+  stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, shut: floorShut(this, lot, l.n), label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place), room = roomAt(this.sim, u.place), own = customName(this.sim, u.place); if (own) return `${u.name} ${own}`; return officeAt(this.sim, u.place) !== null ? `${u.name} Council office` : room ? ROOMS[room] : firm ? `${u.name} ${firm.name}` : `${specOf(u).label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
   ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;
@@ -372,7 +384,7 @@ export class Game {
   arrive(nest: string, lot: number, spots: PersonSpot[]) {
     const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id)), folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id));
     spots.forEach((s, i) => {
-      const [x, z] = f.at(s.u, s.v), who = folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = this.crowd.make('resident', x, z, who, lot);
+      const [x, z] = f.at(s.u, s.v), who = s.role !== 'officer' && folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = s.role === 'officer' ? this.crowd.make('cop', x, z, null) : this.crowd.make('resident', x, z, who, lot);
       a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
       const room = this.interiors.room(lot, x, s.y, z)?.room; a.place = room?.place ?? -1; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
     });
@@ -406,7 +418,7 @@ export class Game {
   update(dt: number, i: Input) {
     const p = this.player;
     if (this.fallen) { this.fallStep(dt); return; }
-    if (this.mini) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini.game.step(dt); if (o) this.endMini(o); }
+    if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
     const held = this.sim.state.hand ? null : inSlot(this.sim, this.weapon);
     this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
@@ -415,10 +427,10 @@ export class Game {
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
-      if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
+      if (this.flung) flungStep(this, dt); else if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
     }
     this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); flyRounds(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
-    if (this.driving || this.drone.on || this.ghost || this.mini) this.target = null; else this.aim();
+    if (this.driving || this.drone.on || this.ghost || this.mini || this.flung) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
     const zone = this.searchZone(), clear = !!zone && dist2(zone.x, zone.z, this.player.x, this.player.z) > zone.r * zone.r;
     if (this.wanted && (this.unseen += clear ? dt * 1.8 : this.crowd.searching ? dt : dt * 0.7) > patience(this)) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }

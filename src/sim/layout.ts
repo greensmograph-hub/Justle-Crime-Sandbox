@@ -1,13 +1,16 @@
-import { houseOf, keepPlain, keepWhole, lotOf, onLot, settle, tallOf, type City } from '../world/city';
-import { planOf, replan } from '../world/interior';
+import { houseOf, keepDockHall, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
+import { FURN } from './data';
 import type { Feature } from './features';
 import type { Sim, State } from './sim';
 
 /** Buildings that stay as they were before shops, upstairs suites and warehouses came in different sizes. A new game has none. */
 /** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
 /** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
-export interface Layout { keep: number[]; whole?: number[]; plain?: number[] }
-export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [] }) } satisfies Feature<Layout>;
+/** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
+/** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
+export interface Layout { keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
+export const layout = { fresh: (): Layout => ({ keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -56,4 +59,31 @@ export function settleOld(city: City, s: State) {
     }).map(l => l.id);
   }
   for (const id of x.plain) { keepPlain(city.lots[id]); replan(city, id); }
+  // Tall penthouses only gained bedrooms, so every number stays good: just the ones with the player's things in them keep their walls.
+  x.snug ??= city.lots.filter(l => tallOf(l) && (s.biz.some(b => b.faction === 0 && lotOf(b.lot) === l.id) || s.furn.some(f => lotOf(f.lot) === l.id) || s.crates.some(c => onLot(l, c.x, c.z)))).map(l => l.id);
+  for (const id of x.snug) { keepSnug(city.lots[id]); replan(city, id); }
+  // And for cellar clubs, which gained washrooms and balconies: one of the player's, or with anything of theirs about, stays at its depth.
+  if (!x.clubs) {
+    const lots = new Set<number>(), used = numbers(s);
+    for (const b of s.biz) if (b.faction === 0) lots.add(lotOf(b.lot));
+    for (const f of s.furn) lots.add(lotOf(f.lot));
+    const mine = city.lots.filter(l => {
+      const cellar = planOf(city, l.id).levels.find(v => v.n === -1); if (!cellar?.rooms.some(r => r.kind === 'club')) return false;
+      return lots.has(l.id) || used.has(cellarClub(l.id)) || s.crates.some(c => onLot(l, c.x, c.z)) || (!!s.at && levelAt(s.at.y) === -1 && onLot(l, s.at.x, s.at.z));
+    });
+    x.clubs = mine.map(l => l.id);
+    // Nothing of theirs is ever walled in.
+    x.unwashed = mine.filter(l => {
+      const wash = washAt(planOf(city, l.id).levels.find(v => v.n === -1)!.rooms.find(r => r.kind === 'club')!), [ox, oz] = lotFrame(l).at(0, 0), f = lotFrame(l);
+      const spot = (px: number, pz: number) => ({ u: (px - ox) * f.rx + (pz - oz) * f.rz, v: (px - ox) * f.nx + (pz - oz) * f.nz });
+      const things = [
+        ...s.furn.filter(q => q.lot === cellarClub(l.id)).map(q => { const [w, d] = q.rot % 2 ? [FURN[q.kind].d, FURN[q.kind].w] : [FURN[q.kind].w, FURN[q.kind].d]; return { u0: q.u - w / 2, u1: q.u + w / 2, v0: q.v - d / 2, v1: q.v + d / 2 }; }),
+        ...[...s.crates.filter(c => levelAt(c.y) === -1 && onLot(l, c.x, c.z)), ...(s.at && levelAt(s.at.y) === -1 && onLot(l, s.at.x, s.at.z) ? [s.at] : [])].map(c => { const q = spot(c.x, c.z); return { u0: q.u - 0.4, u1: q.u + 0.4, v0: q.v - 0.4, v1: q.v + 0.4 }; }),
+      ];
+      return things.some(t => hits(t, wash));
+    }).map(l => l.id);
+  }
+  for (const id of x.clubs) { keepClub(city.lots[id], !x.unwashed!.includes(id)); replan(city, id); }
+  // The longshoremen's hall, once it has moved into its building.
+  const dock = s.x.hall?.lot; if (dock !== undefined && dock >= 0) { keepDockHall(city.lots[dock]); replan(city, dock); }
 }

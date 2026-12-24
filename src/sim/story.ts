@@ -73,7 +73,7 @@ function begin(sim: Sim) {
   const at = s.crates[0] ?? { x: home.x, y: 0.15, z: home.z }, crate = (c: { item: 'soil' | 'seeds' | 'water' | null; furn: FurnKind | null; n: number }, k: number) => s.crates.push({ id: s.nextId++, ...c, x: at.x, y: at.y + k * 0.6, z: at.z });
   if (t.city === 'oldport') { const p = friend('You came up together on the docks'); s.x.crew.members[p.id] = { ...memberOf(sim, p), skills: {}, deeds: {}, level: 4, points: 3 }; }
   if (t.city === 'capital') for (let g = 1; g < s.gangCash.length; g++) s.gangCash[g] += 1000;
-  if (t.past === 'driver') { const c = [...sim.city.parked].sort((a, b) => dist2(a.x, a.z, home.x, home.z) - dist2(b.x, b.z, home.x, home.z))[0]; if (c) s.x.needs.ride = { kind: 'hatch', color: rng.int(0, 99), damage: 0, x: c.x, z: c.z, yaw: c.yaw }; }
+  if (t.past === 'driver') { const c = sim.city.parked.filter(q => !q.kind).sort((a, b) => dist2(a.x, a.z, home.x, home.z) - dist2(b.x, b.z, home.x, home.z))[0]; if (c) s.x.needs.ride = { kind: 'hatch', color: rng.int(0, 99), damage: 0, x: c.x, z: c.z, yaw: c.yaw }; }
   if (t.past === 'boxer') s.weapons.bat = true;
   if (t.past === 'gardener') { learn('roots'); for (const item of ['soil', 'seeds', 'water'] as const) crate({ item, furn: null, n: 4 }, 1); crate({ item: null, furn: 'planter', n: 1 }, 2); }
   if (t.past === 'bartender') { s.dirty = 60; for (const b of s.biz.filter(q => (['bar', 'diner'] as BizKind[]).includes(sim.kind(q)) && q.faction === -1 && !s.people[q.owner].met).sort((a, b2) => gap(a.lot) - gap(b2.lot)).slice(0, 3)) know(s.people[b.owner], 10, 'You used to pour drinks for them'); }

@@ -6,6 +6,7 @@ import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
+import { collected, puffAt } from './juice';
 import { VERB, newJob, titleOf } from './craftRules';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -17,12 +18,19 @@ function start(g: Game, f: Furn, task: Task, after: (score: number) => void) {
   g.startMini(new CraftView(job, task, f.kind, titleOf(task, f.kind), (n, v) => g.sfx(n, v)), o => { if (o === 'won' && g.sim.state.furn.includes(f)) after(job.score); });
 }
 const word = (score: number) => (score > 0.85 ? 'Perfect' : score > 0.6 ? 'Good work' : score > 0.3 ? 'Good enough' : 'Sloppy');
-const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); g.hooks.toast(`${word(score)}. ${score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > 0.3 ? 'good' : 'info'); }); };
+/** What leaves the work bench when a job is done by hand. */
+function answer(g: Game, f: Furn, task: Task) {
+  if (task === 'sow') puffAt(g, f, 'soil', 0.4, 'drop', 0.8);
+  else if (f.kind === 'oven') puffAt(g, f, 'steam', 1.05);
+  else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1);
+  else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1);
+}
+const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); answer(g, f, task); g.hooks.toast(`${word(score)}. ${score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > 0.3 ? 'good' : 'info'); }); };
 const water = (g: Game, f: Furn) => {
   if (!g.sim.carrying('water') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. The garden supply sells it.' }); return; }
-  start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
+  start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); puffAt(g, f, 'water', 0.42, 'pour', 1.2); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
 };
-const empty = (g: Game, f: Furn, score: number) => { if (g.say(g.sim.collect(f, g.ahead(0.7), score))) g.sfx('cash'); };
+const empty = (g: Game, f: Furn, score: number) => { if (g.say(g.sim.collect(f, g.ahead(0.7), score))) { if (f.kind === 'planter') { puffAt(g, f, 'leaf', 0.7, 'snip'); puffAt(g, f, 'soil', 0.4, 'drop', 0.7); } else collected(g, f); } };
 
 /** When each game last let off smoke. */
 const smoked = new WeakMap<Game, number>();
@@ -47,7 +55,11 @@ export const craftPlay: Play = {
     const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}` : '';
     const left = `${plant ? stageOf(1 - f.left / recipe.hours) : recipe.verb}, ${Math.ceil(f.left)}h left${ails}`;
     // Loading a planter goes straight on to planting it.
-    const load = { label: `Load ${name}`, act: () => { const idle = f.left <= 0; if (g.say(sim.load(f)) && plant && idle && canWork(f)) work(g, f); } }, alt = room ? load : undefined;
+    const load = { label: `Load ${name}`, act: () => {
+      const idle = f.left <= 0; if (!g.say(sim.load(f))) return;
+      if (plant) puffAt(g, f, 'soil', 0.4, 'drop', 0.6); else if (f.kind === 'oven') puffAt(g, f, 'spark', 0.9, 'shut', 0.6); else if (f.kind === 'dryer' || f.kind === 'vaper') puffAt(g, f, 'leaf', 1.1, 'drop', 0.5);
+      if (plant && idle && canWork(f)) work(g, f);
+    } }, alt = room ? load : undefined;
     if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
     if (f.done && plant) return { label: `Trim and harvest · ${Object.values(yieldOf(f)).reduce((n, a) => n + a, 0)} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
     // Loading from your pockets plants by hand too.

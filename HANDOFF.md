@@ -68,6 +68,8 @@ Your earlier list (schedules, needs, sit-downs, the way up to a boss, corner cre
 - Hustle crew growth is in reach, not territory: **hustle crew**, **known outfit** (workspace, name, specialty), **syndicate** (a front business, clients across the city). Computers make hackers, printers and ID gear make forgers, phones and clicks make hype sellers.
 - Turning. Causes: too big a cut, broken promises, no help when it mattered, arming a rival, a better offer. Signs: late payments, a boss who stops answering, numbers that don't add up, a rival who knows too much. Outcomes: they stop paying, join another gang, attack, or give the player to the law. Answers: lower the cut, sit down, back a new boss, cut off supply, go to war. Crews treated well may show up when the player is losing.
 
+**State.** Step 1, opening a corner, is built (README "Corners"): one runner, one product, the crowd, what the corner turns into and what that does to shops and property. Still to do, in order: posters, boarded windows, bigger crowds and two products on one corner; lookouts, sweeps, rivals pushing in and sellers who skim; gangs changing their own corners; crews that grow, and turn. For the Claude project: corners sell the items `weed` (then `shake`), `vapes` and `chip` from the racks and take prices from `ITEMS`. If Brick from the cartel comes as another item, change `Good` and the `chip` row of `SELL` in `src/sim/corners.ts`, or say so here.
+
 Start from `x.rivals.crews` (hustle crews are the ones with `hustle` set), `src/sim/rough.ts` and `src/sim/hangouts.ts`. Today a corner crew holds one corner and never grows, and the README says so.
 
 ### 2. Cars
@@ -88,6 +90,8 @@ Start from `x.rivals.crews` (hustle crews are the ones with `hustle` set), `src/
 - Racing. About 15 seconds: hold the revs, launch on the light, time the shifts, one boost. Parts matter but bad shifting still loses. Side-on along a dark strip with a rev gauge. The meet moves around and happens in the city, with side bets; stakes are cash, the loser's car or respect. The player can run the book. Risks: police raid, sore losers, sabotage, fixed races. Motorcycles race in their own class.
 - Driving for a gang: they supply the car, carry the bet and pay a share. Winning builds trust, losing or wrecking leaves a debt, driving for one gang too often marks the player as theirs, and a rival may pay for a thrown race.
 - Wanted cars and the Exporter. Every few days a list (model, color, condition). Bring one in without a chase or a dent, then strip it, give it a new identity (about 2 days) or ship it out. The Exporter is calm and exact, keeps a spotless lot and cuts the price for one scratch. Stripping two cars a day nets about $400; a perfect listed car $1,500 or more. Risks: trackers, hot cars noticed the longer they are driven, police bait cars, a gang boss's car, carjackers.
+
+**Already in: key fobs.** Some kinds lock by fob (`fobCar` and `FOB_CARS` in `src/sim/fobs.ts`) and are broken into with the scanner (`fobIn` in `src/game/drive.ts`, `scanFob` in `src/game/scan.ts`) instead of the jimmy and wires. Build on that: give new expensive cars the fob there, and reuse `scanFob` for trackers or alarms that work by code.
 
 Start from README "Cars" and "Motorcycles", `src/sim/damage.ts`, and `src/sim/routes.ts` (the crew's vans and today's only respray). Car kinds are saved by their place in `KINDS`, so add new ones at the end. Motorcycles merged recently and are not in a numbered version yet. Their source models are not in the repository and must stay out of it.
 
@@ -129,6 +133,7 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 
 Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip up new work.
 
+- **Crews at the player's pool hall.** A corner crew spends most evenings there (`guestsOn` in `src/sim/talent.ts`); `seat` in `src/game/hangouts.ts` leaves that crew out of the city's pool hall for the evening.
 - **Brands, signs and adverts.** Every sign, logo and advert comes from `brandingOf` in `src/world/branding.ts` and `displaysOf` in `src/world/ads.ts`; see "Brands, signs and adverts" in the README. A new trade needs a logo in `logos.ts`, lines and a word in `branding.ts` and names in `shopnames.ts`. Anything new on a side wall should keep clear of `displaysOf(city)`. New shop names are behind `options.branded`. Startup time in software rendering is unchanged; not yet timed on a real graphics card.
 - **City variety (0.58.0).** New games get suburbs, skyscrapers, landmarks by city type and map, gas stations, parking garages, six more trades, chains, and people and animals with things to do. See City variety in the README. Everything is behind `options.variety`, so older saves keep their city. If the newer landmarks leave no open block for City Hall, `generateCity` lays the city out again with one held back.
 - **Addresses (0.22.0).** Every building has one. Text that sends the player somewhere uses `sim.directions(place)`.

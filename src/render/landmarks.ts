@@ -82,6 +82,38 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       for (const u of COLS) walls.add(x + u - 0.5, z - 10.5, x + u + 0.5, z - 9.5, 0, y + 7.5);
       walls.add(x - 13, z - 8, x - 12.7, z + 10, y + 8.8, y + 11); break;
     }
+    case 'precinct': {
+      // A two-storey brick station house with a stone base, blue lamps by the door, and a fenced lot of cruisers behind.
+      const brick = a.tex('brick', 0xb08468, 3.2), trim = a.tex('panel', 0xd8d0bc, 3), glass = a.flat(0x7a98b0, 0.35), lit = a.flat(0xffe0a0, 0.6), navy = a.flat(0x1c2c5c), lamp = a.flat(0x4c8cff, 1), tar = a.tex('asphalt', 0xc0bcb8, 4), mesh = a.flat(0x6a7078), line = a.flat(0xd8d4c0);
+      // The walls, inside the edges of the building's ground, and a flat roof with a stone lip.
+      a.box(-8, 0, -8.5, 8, 7.2, 8.5, brick, a.tex('roof', 0xffffff, 4)); a.box(-8.2, 7.2, -8.7, 8.2, 7.6, 8.7, trim, a.tex('roof', 0xffffff, 4)); a.box(-3, 7.6, -4, 2, 8.4, 1, a.tex('steel', 0x8a9094, 2)); a.tube(5, 7.6, 3, 5, 11.6, 3, 0.05, dark, 0.03, 5); a.blob(5, 11.7, 3, 0.1, 0.1, 0.1, red, 1, 0, 6, 4);
+      // Front, back and both sides: a stone base, a band between the storeys and windows with their bars.
+      for (const [f, half, front, rear] of [[a.at(0, 0, -8.5, Math.PI), 8, true, false], [a.at(0, 0, 8.5, 0), 8, false, true], [a.at(-8, 0, 0, -Math.PI / 2), 8.5, false, false], [a.at(8, 0, 0, Math.PI / 2), 8.5, false, false]] as const) {
+        const door = front ? 0 : rear ? 5 : null;
+        for (const [p, q] of door === null ? [[-half, half]] : [[-half, door - 0.8], [door + 0.8, half]]) f.box(p, 0, 0, q, 0.9, 0.06, stone, stone, false);
+        f.box(-half, 3.45, 0, half, 3.75, 0.1, trim, trim, false);
+        for (let u = -half + 1.6; u <= half - 1.5; u += 2.55) for (const [y, h] of [[1.25, 1.6], [4.6, 1.7]] as const) {
+          if (y < 3 && door !== null && Math.abs(u - door) < 1.9) continue;
+          f.face(u - 0.66, y - 0.14, u + 0.66, y + h + 0.16, 0.07, trim); f.face(u - 0.52, y, u + 0.52, y + h, 0.085, (Math.round(u * 2) + y * 3) % 4 < 1 ? lit : glass);
+          for (const k of [-0.18, 0.18]) f.box(u + k - 0.015, y, 0.085, u + k + 0.015, y + h, 0.12, dark, dark, false);
+        }
+      }
+      // The front door's stone surround, the blue lamps and the badge over it.
+      for (const u of [-1.15, 0.75]) a.box(u, 0, -8.8, u + 0.4, 3, -8.5, trim); a.box(-1.35, 3, -8.95, 1.35, 3.4, -8.5, trim);
+      for (const u of [-1.55, 1.55]) { a.box(u - 0.06, 1.9, -8.75, u + 0.06, 2.1, -8.5, dark); a.blob(u, 2.35, -8.78, 0.2, 0.28, 0.2, lamp, 1, 0, 8, 6); a.box(u - 0.14, 2.62, -8.92, u + 0.14, 2.7, -8.64, dark); }
+      { const f = a.at(0, 0, -8.62, Math.PI); disc(f, 0, 4.9, 0.02, 0.62, 0.48, 0.08, gold, 6); disc(f, 0, 4.9, 0.05, 0.46, 0, 0.05, navy, 6); }
+      entrance(m, from, l, 8.65, 8.5, stone, 7.75, 8.28, 3.5); m.carve(from, x + 5 - 0.48, -1, z + 8.1, x + 5 + 0.48, y + 2.15, z + 8.7);
+      // The lot behind: tarmac, painted bays, and chain link on three sides with the way in on the east.
+      const z0 = 8.5, z1 = 8.5 + 9.3; a.quad([-9.6, 0.025, z1], [9.6, 0.025, z1], [9.6, 0.025, z0 + 0.1], [-9.6, 0.025, z0 + 0.1], tar);
+      for (const u of [-7.1, -2.9, 1.3, 5.5]) a.quad([u - 0.05, 0.035, z0 + 7.6], [u + 0.05, 0.035, z0 + 7.6], [u + 0.05, 0.035, z0 + 2.4], [u - 0.05, 0.035, z0 + 2.4], line);
+      const fence = (p0: number, q0: number, p1: number, q1: number) => {
+        const n = Math.ceil(Math.hypot(p1 - p0, q1 - q0) / 2.4); for (let i = 0; i <= n; i++) { const u = p0 + ((p1 - p0) * i) / n, v = q0 + ((q1 - q0) * i) / n; a.tube(u, 0, v, u, 2, v, 0.04, mesh, 0.04, 5); }
+        for (const h of [0.15, 0.6, 1.05, 1.5, 1.95]) a.tube(p0, h, q0, p1, h, q1, 0.018, mesh, 0.018, 3);
+        walls.add(x + Math.min(p0, p1) - 0.05, z + Math.min(q0, q1) - 0.05, x + Math.max(p0, p1) + 0.05, z + Math.max(q0, q1) + 0.05, 0, y + 2);
+      };
+      fence(-9.7, z0, -9.7, z1); fence(-9.7, z1, 9.7, z1); fence(9.7, z0 + 7.2, 9.7, z1);
+      break;
+    }
     case 'church': {
       const slate = a.tex('shingle', 0x8088a0, 3), wall = a.tex('brick', 0xc0b8a8, 3.2), glass = [0xd08050, 0x6090c8, 0xc8b050].map(c => a.flat(c, 0.8));
       a.box(-5, 0, -6, 5, 9, 12, wall); gable(a, -5, -6, 5, 12, 9, 5.4, slate, wall); a.box(-9, 0, 3, 9, 7, 8, wall); { const t = a.at(0, 0, 5.5, Math.PI / 2); gable(t, -2.5, -9, 2.5, 9, 7, 3.2, slate, wall); }
@@ -92,7 +124,7 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       entrance(m, from, l, 11.4, 6, a.tex('brick', 0xd8d0c0, 3.2, 0.35), 4.8, 11.8, 8.8); for (const s of [-1, 1]) { walls.add(x + s * 5, z + 3, x + s * 9, z + 8, 0, 7); walls.add(x + s * 0.6, z - 11, x + s * 2.8, z - 6, 0, 30); walls.add(x + s * 0.6, z - 12.1, x + s * 1.7, z - 11, 0, y + 0.45); } walls.add(x - 2.8, z - 11, x + 2.8, z - 6, y + 2.15, 30); break;
     }
     case 'obelisk': {
-      m.prism(ring(x, z, 11, 20), y, y + 0.04, { tex: 'paving', scale: 3 }); a.lathe(0, 0, [[6.7, 0], [6.7, 0.12], [6.4, 0.2], [6.4, 0.44], [6.65, 0.5], [6.65, 0.62], [5.9, 0.62], [5.9, 0.4]], stone, 20); m.prism(ring(x, z, 6, 20), y, y + 0.42, stone, { tex: 'water', scale: 4, color: 0xa0d0e0 });
+      m.prism(ring(x, z, Math.min(11, l.paved ?? 11), 20), y, y + 0.04, { tex: 'paving', scale: 3 }); a.lathe(0, 0, [[6.7, 0], [6.7, 0.12], [6.4, 0.2], [6.4, 0.44], [6.65, 0.5], [6.65, 0.62], [5.9, 0.62], [5.9, 0.4]], stone, 20); m.prism(ring(x, z, 6, 20), y, y + 0.42, stone, { tex: 'water', scale: 4, color: 0xa0d0e0 });
       const pale = a.tex('panel', 0xd8d0bc, 3); step(2.6, 0, 2.4, 0.9, stone); step(2.1, 0.9, 2.0, 1.6, stone); tower(1.6, 1.6, 3.3, pale, stone); step(1.6, 3.2, 1.85, 3.5, stone); tower(1.85, 3.5, 3.7, stone); step(1.15, 3.7, 0.72, 20.6, pale); step(0.72, 20.6, 0.02, 22.2, gold);
       for (const i of [0, 1, 2, 3]) { const f = side(i); f.face(-0.9, 1.95, 0.9, 2.95, 1.63, f.flat(0x6a5a38)); for (let k = 0; k < 4; k++) f.face(-0.7, 2.1 + k * 0.19, 0.7 - (k % 2) * 0.3, 2.17 + k * 0.19, 1.65, f.flat(0xc8a858)); for (const u of [-2.6, 2.6]) f.lathe(u, 4.4, [[0.09, 0.42], [0.06, 1.1], [0.05, 1.5], [0, 1.7]], f.flat(0xc8e0e8, 0.2), 6); }
       polyWalls(walls, ring(x, z, 6.5, 12), 0.7, 2.7); solid(2.4, 2.4, 22); break;

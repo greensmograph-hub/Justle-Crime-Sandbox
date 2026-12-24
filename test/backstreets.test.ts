@@ -10,7 +10,7 @@ import { Sim } from '../src/sim/sim';
 import type { State } from '../src/sim/sim';
 import { BACK_KEY, backDoor, backDoors, backStep, footing, meets } from '../src/world/backdoors';
 import { cutOff, lanes } from '../src/world/backyards';
-import { CURB, SIDEWALK, generateCity, lotFrame, type City } from '../src/world/city';
+import { CURB, SIDEWALK, generateCity, isDockHall, lotFrame, type City } from '../src/world/city';
 import { planOf, wayThrough } from '../src/world/interior';
 import { litter } from '../src/world/litter';
 import { put, street } from './street';
@@ -68,6 +68,8 @@ describe('back doors', () => {
       expect(walk({ u, v: f.d - 1 }), `${name} shut`).toBe(false);
       for (const q of g.doors.all.values()) if (q.lot === l.id) g.doors.set(q, true, p, true); Object.assign(p, from);
       const goal = { u: (hall.u0 + hall.u1) / 2, v: (hall.v0 + hall.v1) / 2 }; expect(walk({ u, v: f.d - 1 }), `${name} open`).toBe(true);
+      // The longshoremen's hall has no staff room: its back door opens straight into the warehouse.
+      if (isDockHall(l)) continue;
       for (let i = 0; i < 12; i++) { const [ox, oz] = f.at(0, 0), here = { u: (p.x - ox) * f.rx + (p.z - oz) * f.rz, v: (p.x - ox) * f.nx + (p.z - oz) * f.nz }, q = wayThrough(g.city, l.id, 0, here, goal, () => false); if (!q) break; expect(walk(q), `${name} step ${i}`).toBe(true); }
       expect(inside({ x0: Math.min(at(hall.u0, hall.v0).x, at(hall.u1, hall.v1).x), x1: Math.max(at(hall.u0, hall.v0).x, at(hall.u1, hall.v1).x), z0: Math.min(at(hall.u0, hall.v0).z, at(hall.u1, hall.v1).z), z1: Math.max(at(hall.u0, hall.v0).z, at(hall.u1, hall.v1).z) }, p, 0.4), `${name} hall`).toBe(true);
     }

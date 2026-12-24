@@ -2,6 +2,7 @@ import { Rng, dist2 } from '../core/rng';
 import { SIDEWALK, lotOf, lotPoint, type Block } from '../world/city';
 import { addressOf } from '../world/address';
 import { placeLevel, placeY, planOf, type Rect } from '../world/interior';
+import { stationGround } from '../world/precinct';
 import { fieldOffice } from './feds';
 import { crewAt, isHideout } from './rivals';
 import type { Sim } from './sim';
@@ -49,13 +50,13 @@ function clearing(sim: Sim, b: Block): { x: number; z: number } | null {
   const { city } = sim, rng = new Rng(city.seed ^ Math.imul(b.id + 1, 0x51ed270b)), e = CLEAR.edge;
   for (let t = 0; t < 60; t++) {
     const x = rng.range(b.x0 + e, b.x1 - e), z = rng.range(b.z0 + e, b.z1 - e), off = (l: { x0: number; x1: number; z0: number; z1: number }) => Math.max(l.x0 - x, x - l.x1, l.z0 - z, z - l.z1);
-    if (city.lots.some(l => off(l) < CLEAR.building) || city.landmarks.some(m => dist2(m.x, m.z, x, z) < 64) || city.billboards.some(m => dist2(m.x, m.z, x, z) < 36)) continue;
+    if (city.lots.some(l => off(l.mark === 'precinct' ? stationGround(l) : l) < CLEAR.building) || city.landmarks.some(m => dist2(m.x, m.z, x, z) < 64) || city.billboards.some(m => dist2(m.x, m.z, x, z) < 36)) continue;
     if (city.props.every(p => dist2(p.x, p.z, x, z) > CLEAR.thing ** 2)) return { x, z };
   }
   return null;
 }
 function outdoors(sim: Sim): Meet[] {
-  return sim.city.blocks.flatMap(b => { const at = b.kind === 'park' ? clearing(sim, b) : null; return at ? [{ venue: sim.city.landmarks.some(m => m.block === b.id) ? 'plaza' as const : 'park' as const, place: -1, ...at }] : []; });
+  return sim.city.blocks.flatMap(b => { const at = b.kind === 'park' && !b.plaza ? clearing(sim, b) : null; return at ? [{ venue: sim.city.landmarks.some(m => m.block === b.id) ? 'plaza' as const : 'park' as const, place: -1, ...at }] : []; });
 }
 /** Every place in town two gangs could meet. */
 export const venues = (sim: Sim): Meet[] => [...indoors(sim), ...outdoors(sim)];

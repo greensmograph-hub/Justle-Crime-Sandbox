@@ -87,6 +87,9 @@ kbd { display: inline-block; min-width: 22px; font: 20px/22px var(--font); text-
 #cash { position: absolute; right: 20px; top: 18px; min-width: 176px; padding: 6px 12px 8px; text-align: right; }
 #cash b { font-size: 40px; line-height: .9; color: var(--cash); }
 #dirty::after { content: " cash"; font-size: 20px; }
+#dirty { display: inline-block; transform-origin: right; }
+#dirty.gain { animation: gain .3s steps(4); }
+@keyframes gain { 30% { transform: scale(1.18); color: #fff; } }
 #bank { color: var(--bank); }
 #cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: var(--ink); box-shadow: 0 0 0 1px #000; }
 #prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 7px 12px 7px 8px; white-space: nowrap; }
@@ -150,6 +153,9 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #panel h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 9px; padding-left: 9px; border-left: 4px solid var(--tone); font-size: 30px; line-height: .75; text-transform: uppercase; }
 #panel h3 span { flex: none; font-size: 20px; line-height: 1.1; color: var(--ink-2); text-transform: none; }
 #panel p { margin: 0 0 7px; color: var(--ink-2); }
+#panel .rename { display: flex; gap: 6px; margin-bottom: 8px; }
+#panel .rename input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--fill); border: 1px solid var(--line); padding: 5px 8px; }
+#panel .rename button { border: 1px solid var(--line); background: var(--fill); padding: 5px 12px; }
 #panel p.total { font-size: 60px; line-height: 1; color: var(--tone); }
 #panel .act { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 6px 10px 7px; margin-bottom: 4px; border: 1px solid var(--line); background: var(--fill); }
 #panel .act > span { flex: 1; min-width: 0; }
@@ -246,19 +252,23 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 0 clamp(20px, 6vw, 90px) clamp(24px, 7vh, 70px); background: linear-gradient(to top, rgb(8 8 8 / .92), rgb(8 8 8 / .35) 60%, rgb(8 8 8 / .1)); backdrop-filter: grayscale(.35); }
 #menu h1 { margin: 0; font: clamp(120px, 24vw, 320px)/.62 var(--font); text-transform: uppercase; }
 #menu h1 span { display: block; margin-top: .06em; font-size: .5em; line-height: .62; color: var(--goal); }
-/* The painted name from ui/title.ts. Its width follows the window, both ways, so it never pushes the buttons off. */
-#menu h1.art { width: min(58vw, 82vh, 780px); font-size: 0; line-height: 0; }
-#menu h1.art .brick { display: block; width: 100%; margin-left: -2.5%; }
-#menu h1.art .goldbox { position: relative; container-type: inline-size; margin-top: -3%; margin-left: -2.5%; padding-bottom: 12%; }
-.goldbox canvas { display: block; width: 100%; }
-.goldbox .shine { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: var(--ratio); overflow: hidden; mask-size: 100% 100%; }
+/* The picture of the name, from ui/title.ts. It takes the room above the tagline, sized and placed as in the mockup:
+   about 60% of the window wide and a little right of center, or as much of that as the height allows. */
+#menu h1.art { flex: 1; min-height: 0; align-self: stretch; margin: 0 calc(-1 * clamp(20px, 6vw, 90px)); container-type: size; font-size: 0; line-height: 0; --beat: calc(60s / 92); }
+.logo { position: relative; width: min(60.7vw, (100cqh - 7.5vh + 24px) * 1015 / 680); aspect-ratio: 1015 / 680; margin: 7.5vh auto 0; left: 2.05vw; container-type: inline-size; }
+.logo canvas, .logo .shine { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo .shine { overflow: hidden; mask-size: 100% 100%; }
 .shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 100%; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .95) 50%, transparent 62%); animation: shine 2.6s linear infinite; }
-.goldbox .chain { position: absolute; left: 0; transform-origin: 50% 0; animation: swing 3.4s ease-in-out infinite alternate; }
-.goldbox b { position: absolute; width: 5cqw; aspect-ratio: 1; margin: -2.5cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark 2.6s ease-in-out infinite; }
+/* The chain swings from its two end rings: the line between them stays put. */
+.logo .chain { transform-origin: 19.9% 80.7%; animation: swing 3.4s ease-in-out infinite alternate; }
+.logo b { position: absolute; width: 4cqw; aspect-ratio: 1; margin: -2cqw; background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); animation: spark 2.6s ease-in-out infinite; }
+/* A soft swell on every beat of the menu music. */
+.art.beat .logo { animation: pulse var(--beat) ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: none; } 18% { transform: scale(1.014); } }
 @keyframes shine { from { transform: translateX(-70%); } 70%, to { transform: translateX(70%); } }
-@keyframes swing { from { transform: skewX(-2.4deg) scaleY(.97); } to { transform: skewX(2.4deg) scaleY(1.03); } }
+@keyframes swing { from { transform: rotate(-5.4deg) skewX(-2.4deg) scaleY(.97) rotate(5.4deg); } to { transform: rotate(-5.4deg) skewX(2.4deg) scaleY(1.03) rotate(5.4deg); } }
 @keyframes spark { 0%, 55%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
-@media (prefers-reduced-motion: reduce) { .shine i, .goldbox .chain, .goldbox b { animation: none; } .goldbox b { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shine i, .logo .chain, .logo b, .art.beat .logo { animation: none; } .logo b { opacity: 0; } }
 #menu p { margin: 30px 0 0; }
 #menu #small { margin-top: 16px; color: var(--ink-2); }
 #menuBody { max-width: 100%; }
@@ -356,6 +366,10 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #tour .sheetbox { display: flex; flex-direction: column; width: min(1040px, 96vw); height: min(760px, 94vh); background: var(--glass-deep); border: 1px solid var(--line); }
 #tour header, #tour footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; }
 #tour header { justify-content: space-between; }
+#tour .tabs { display: flex; gap: 6px; }
+#tour .tabs [aria-selected=true] { background: var(--goal); border-color: var(--goal); color: var(--on-ink); }
+#tour ul.run { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); }
+#tour section .expect { color: var(--ink-2); }
 #tour h1 { margin: 0; font-size: 40px; line-height: .85; color: var(--goal); }
 #tour header p, #tour footer p { margin: 0; color: var(--ink-2); }
 #tour footer p { flex: 1; min-width: 220px; }
@@ -387,6 +401,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #tourcard em.broken { color: var(--bad); }
 #tourcard p { margin: 5px 0 0; }
 #tourcard .expect { color: var(--ink-2); }
+#tourcard .fresh { color: var(--cash); }
 #tourcard small { display: block; margin-top: 8px; font-size: 20px; color: var(--ink-3); }
 #tourcard kbd { margin-right: 4px; }
 body:has(#panel:not([hidden])) #tourcard, body:has(#menu:not([hidden])) #tourcard { display: none; }

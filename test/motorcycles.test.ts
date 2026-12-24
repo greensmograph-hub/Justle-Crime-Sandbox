@@ -52,10 +52,24 @@ it('is ridden from the kerb, and a hard crash throws the rider and lays it down'
   const l = g.city.lots[g.city.home]; c.yaw = Math.atan2(c.x - (l.x0 + l.x1) / 2, c.z - (l.z0 + l.z1) / 2); c.vx = -Math.sin(c.yaw) * 16; c.vz = -Math.cos(c.yaw) * 16; c.speed = 16;
   const health = g.sim.state.health; play(g, 3, { z: -1 });
   expect(g.driving).toBeNull(); expect(c.down).toBe(true); expect(g.sim.state.health).toBeLessThan(health);
+  // Back on their feet, and neither has gone far.
+  expect(g.flung).toBeNull(); expect(Math.hypot(g.player.x - c.x, g.player.z - c.z)).toBeLessThan(9); expect(Math.hypot(c.vx, c.vz)).toBeLessThan(0.2);
 });
 it('leaves a loaded car as the player\'s own while they ride', () => {
   const g = scene(), bike = nearest(g), car = g.traffic.cars.find(c => !SPECS[c.kind].bike && c.kind !== 'wreck' && c.mode === 'parked')!;
   g.lastCar = car; g.sim.state.trunk = [{ item: 'soil', furn: null, n: 2 }];
   bike.stolen = bike.open = true; g.player.x = bike.x + Math.cos(bike.yaw) * -1.2; g.player.z = bike.z - Math.sin(bike.yaw) * -1.2; g.player.yaw = Math.atan2(bike.x - g.player.x, bike.z - g.player.z) + Math.PI; g.player.pitch = -0.6;
   g['aim'](); g.use(); expect(g.driving).toBe(bike); expect(g.lastCar).toBe(car); expect(g.sim.state.trunk).toHaveLength(1);
+});
+it('throws the rider through the air first, and takes no orders until they are up', () => {
+  const g = scene(), c = nearest(g);
+  c.stolen = c.open = true; g.player.x = c.x + Math.cos(c.yaw) * -1.2; g.player.z = c.z - Math.sin(c.yaw) * -1.2; g.player.yaw = Math.atan2(c.x - g.player.x, c.z - g.player.z) + Math.PI; g.player.pitch = -0.6;
+  g['aim'](); g.use(); const l = g.city.lots[g.city.home]; c.yaw = Math.atan2(c.x - (l.x0 + l.x1) / 2, c.z - (l.z0 + l.z1) / 2); c.vx = -Math.sin(c.yaw) * 16; c.vz = -Math.cos(c.yaw) * 16; c.speed = 16;
+  let high = 0; for (let t = 0; t < 1.2; t += 1 / 30) { play(g, 1 / 30, { z: -1 }); if (g.flung) high = Math.max(high, g.flung.y - g.ground(g.flung.x, g.flung.z)); }
+  expect(g.flung).not.toBeNull(); expect(high).toBeGreaterThan(0.8); g.use(); expect(g.driving).toBeNull();
+});
+it('does not slide its back wheel out under power', () => {
+  const c = bike('sportbike', 19); let most = 0;
+  for (let i = 0; i < 150; i++) { run(c, 1 / 60, { gas: 1, steer: 1 }); const s = Math.sin(c.yaw), k = Math.cos(c.yaw); most = Math.max(most, Math.abs(Math.atan2(c.vx * k - c.vz * s, -c.vx * s - c.vz * k))); }
+  expect(most).toBeLessThan(0.17);
 });

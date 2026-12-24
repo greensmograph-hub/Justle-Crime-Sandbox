@@ -9,7 +9,7 @@ import { Sim, type State } from '../src/sim/sim';
 import { contact, doorstep, workplace } from '../src/sim/smuggling';
 import { LEGACY } from '../src/sim/story';
 import { lotFrame, lotOf } from '../src/world/city';
-import { mainRoom, placeLevel, placeY, unitOf } from '../src/world/interior';
+import { mainRoom, placeLevel, placeY, planOf, roomsOf, unitOf } from '../src/world/interior';
 import { VIAS, landingOf } from '../src/world/landings';
 import { pass, put, street } from './street';
 
@@ -29,6 +29,28 @@ describe('the hall and the freight office', () => {
       expect(roomFor(s, 'rail')).not.toBe(roomFor(s, 'sea')); expect(introducers(s).length).toBe(HALL.friends + 1); expect(workplace(s, buyer(s))).toBe("the longshoremen's hall");
     }
   }, 60000);
+  it('give the hall a building of its own: a big warehouse with an office off it', () => {
+    let moved = 0;
+    for (const seed of SEEDS) {
+      const s = new Sim(seed), lot = s.state.x.hall.lot; if (lot < 0) continue; moved++;
+      const place = roomFor(s, 'sea'), rooms = roomsOf(s.city, place), main = mainRoom(s.city, place), plan = planOf(s.city, lot);
+      expect(lotOf(place), `${seed}`).toBe(lot); expect(buyer(s).lot).toBe(lot); expect(rooms.map(r => r.kind).sort()).toEqual(['breakroom', 'office', 'warehouse']);
+      expect((main.u1 - main.u0) * (main.v1 - main.v0), `${seed}`).toBeGreaterThan(60);
+      // No shared corridor or wall runs through it: no two rooms on the floor overlap.
+      const ground = plan.levels.find(l => l.n === 0)!.rooms;
+      for (const [i, a] of ground.entries()) for (const b of ground.slice(i + 1)) expect(a.u0 < b.u1 - 0.01 && a.u1 > b.u0 + 0.01 && a.v0 < b.v1 - 0.01 && a.v1 > b.v0 + 0.01, `${seed} ${a.kind} over ${b.kind}`).toBe(false);
+      // Nothing is left under the high roof, and nobody else has a place down there.
+      if (main.high) expect(plan.levels.find(l => l.n === 1)!.rooms.map(r => r.kind).sort()).toEqual(['corridor', 'stairs']);
+      expect([...plan.units.values()].filter(u => u.level === 0).map(u => u.place)).toEqual([place]);
+    }
+    expect(moved).toBeGreaterThan(SEEDS.length * 0.9);
+  }, 60000);
+  it('moves the hall of an earlier save into its building, with everything done there', () => {
+    const s = new Sim(7), x = s.state.x.hall; x.vouched = true; x.room = 2;
+    const old = JSON.parse(JSON.stringify(s.snapshot())) as State; delete (old.x.hall as Partial<State['x']['hall']>).lot; old.x.hall.rooms.sea = 12345; old.people[x.who].lot = 3;
+    const t = new Sim(old); expect(t.state.x.hall).toMatchObject({ lot: x.lot, who: x.who, vouched: true, room: 2, rooms: x.rooms }); expect(buyer(t).lot).toBe(x.lot);
+    const again = new Sim(JSON.parse(JSON.stringify(t.snapshot()))); expect(roomFor(again, 'sea')).toBe(roomFor(s, 'sea')); expect(roomsOf(again.city, roomFor(again, 'sea')).length).toBe(3);
+  });
   it('are added to an old save without touching what the player has there', () => {
     const s = new Sim(7), old = JSON.parse(JSON.stringify(s.snapshot())) as State, was = roomFor(s, 'sea'), who = VIAS.map(v => contact(s, v).id), id = buyer(s).id;
     old.people = old.people.filter(p => p.id !== id); for (const p of old.people) p.links = p.links.filter(l => l.id !== id); delete (old.x as Partial<State['x']>).hall;
@@ -61,7 +83,7 @@ describe('the people in them', () => {
   it('are at work indoors, clear of everything, with the door open day and night', () => {
     for (const seed of [19, 20, 21, 22]) for (const via of VIAS) {
       const { g, place } = inside(seed, via), who = via === 'sea' ? [contact(g.sim, 'sea'), buyer(g.sim)] : [contact(g.sim, 'rail')];
-      for (const p of who) { const a = g.crowd.list.filter(o => o.person === p); expect(a.length, `${seed} ${via}`).toBe(1); expect(g.walls.resolve({ x: a[0].x, z: a[0].z }, 0.3, a[0].y)).toBeFalsy(); }
+      for (const p of who) { const a = g.crowd.list.filter(o => o.person === p); expect(a.length, `${seed} ${via}`).toBe(1); if (p === buyer(g.sim) && g.sim.state.x.hall.lot >= 0) { const l = g.city.lots[lotOf(place)], o = roomsOf(g.city, place).find(r => r.kind === 'office')!, [x0, z0] = lotFrame(l).at(o.u0, o.v0), [x1, z1] = lotFrame(l).at(o.u1, o.v1); expect((a[0].x - x0) * (a[0].x - x1) <= 0 && (a[0].z - z0) * (a[0].z - z1) <= 0, `${seed} steward in the office`).toBe(true); } expect(g.walls.resolve({ x: a[0].x, z: a[0].z }, 0.3, a[0].y)).toBeFalsy(); }
       expect(atPost(g, g.crowd.list.find(o => o.person === who[0])!)).toBe(via);
       const doors = [...g.doors.all.values()].filter(d => d.lock?.kind === 'unit' && d.lock.place === place); expect(doors.length).toBeGreaterThan(0); for (const hour of [3, 14]) { g.sim.state.hour = hour; expect(doors.some(d => isLocked(g, d))).toBe(false); }
       for (let i = 0; i < 60; i++) { pass(g); hallPlay.step!(g, 1 / 30); } expect(g.crowd.list.filter(o => o.person === who[0]).length).toBe(1); expect(placeLevel(g.city, place)).toBeLessThan(3);

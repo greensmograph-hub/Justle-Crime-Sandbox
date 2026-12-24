@@ -10,7 +10,7 @@ import type { Item } from '../sim/data';
 /** What the renderer needs to know about a person. The extras decide how they dress and carry themselves. */
 export interface Body {
   x: number; y: number; z: number; yaw: number; look: number; walk: number; /** Above 1 while striking or shooting. */ swing: number; /** 0 standing, 1 on the floor. */ down: number;
-  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Riding a motorcycle, leaning this far with it. */ astride?: number; /** Seconds left of being spoken to. */ greet?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms, or a plain cardboard box. */ carries?: Load;
+  kind?: string; role?: string; /** Their first name, for people who aren't in the simulation. */ first?: string; gang?: number; person?: { first: string } | null; mode?: string; hp?: number; armed?: boolean; /** Lit by the lamps of the room they are in. */ indoors?: boolean; /** Height of the seat they are sitting on, or 0 when on their feet. */ seat?: number; /** Riding a motorcycle, leaning this far with it. */ astride?: number; /** Pitched forward about the hips this far: thrown off one. */ tumble?: number; /** Seconds left of being spoken to. */ greet?: number; /** Seconds left of nodding at a deal. */ nod?: number; /** Clothes that somebody chose for themself. */ wears?: Partial<Look>; /** Where and when they were first met, which decides how they dress. */ at?: Scene; /** The room they were put in. */ here?: { room?: Room }; /** Busy with their hands at something in front of them. */ working?: boolean; /** A weapon in their right hand. */ holds?: 'bat' | 'pistol'; /** Goods in a crate they are carrying in both arms, or a plain cardboard box. */ carries?: Load;
   /** What a feature has them do with their body: how they stand, both hands held out in front, hands in the air from 0 to 1, or a call. */ pose?: { clip?: Clip; aim?: boolean; raise?: number; phone?: boolean };
 }
 export type Load = Item | 'carton';
@@ -99,6 +99,8 @@ export class PeopleView {
     s.glance -= dt; if (near && !watch && s.glance < -GLANCE_REST && hash(b.look + 0.9) < CURIOUS) s.glance = GLANCE;
     const notice = !rides && near && (watch || s.glance > 0);
     p.gaze = damp(p.gaze, notice ? 0.92 : clip === 'fall' || rides ? 0 : 0.55, k); p.look = damp(p.look, notice ? Math.max(-1.05, Math.min(1.05, off)) : 0, k * 0.6); p.lookUp = damp(p.lookUp, notice ? Math.max(-0.4, Math.min(0.4, Math.atan2(up, far))) : 0, k * 0.6);
+    // Two quick dips of the head.
+    p.nod = b.nod ? Math.max(0, Math.sin(b.nod * 15.7)) * 0.32 : 0;
     p.aim = damp(p.aim, (b.armed || (b.pose?.aim && s.speed < 0.25)) && alive ? 1 : 0, k); p.aimPitch = damp(p.aimPitch, notice ? Math.atan2(up + 0.1, far) : 0, k) + (b.armed && s.act > 0 ? 0.05 : 0); p.phone = damp(p.phone, (b.pose ? b.pose.phone : s.call) && alive && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held' && s.speed < 2.4 ? 1 : 0, k * 0.5); p.fist = damp(p.fist, fighting || clip === 'punch' || b.holds === 'bat' ? 1 : 0, k);
     p.yield = damp(p.yield, b.mode === 'held' ? 1 : b.mode === 'stand' ? b.pose?.raise ?? 0 : 0, k);
     p.tend = damp(p.tend, b.working && alive && s.speed < 0.25 ? 1 : 0, k * 0.6); p.time += dt; if (b.working) p.phone = 0;
@@ -126,11 +128,11 @@ export class PeopleView {
     const count = [0, 0, 0]; this.triangles = 0; let shades = 0; this.carried.length = 0;
     for (const s of near) {
       const b = s.body!, slot = s.index, at = slot * ROW * 4, r = Math.sqrt(s.d2), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
-      solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at); if (b.astride) tip(d, at, b, b.astride);
+      solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at); if (b.astride) tip(d, at, b, Math.sin(b.yaw), Math.cos(b.yaw), b.astride, 0); if (b.tumble) tip(d, at, b, Math.cos(b.yaw), -Math.sin(b.yaw), -b.tumble, 0.9);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       if (s.load && s.pose.carry > 0.5) this.carried.push(this.inArms(s, b, d, at));
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
-      if (r < 40 && b.astride === undefined) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
+      if (r < 40 && b.astride === undefined && !b.tumble) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }
     this.lods.forEach((l, i) => { l.geo.instanceCount = count[i]; l.mesh.visible = count[i] > 0; if (count[i] > 0) l.slots.needsUpdate = true; });
     this.shade.count = shades; this.shade.visible = shades > 0;
@@ -146,10 +148,10 @@ export class PeopleView {
   /** Lets the next city start with nobody in it. */
   dispose() { this.shape.dispose(); this.pose.dispose(); }
 }
-/** Rolls a whole figure about the line along the ground that its motorcycle leans on. */
-function tip(d: Float32Array, at: number, b: Body, lean: number) {
-  const ax = Math.sin(b.yaw), az = Math.cos(b.yaw), c = Math.cos(lean), s = Math.sin(lean), t = 1 - c;
-  const R = [t * ax * ax + c, -s * az, t * ax * az, s * az, c, -s * ax, t * ax * az, s * ax, t * az * az + c], p = [b.x, b.y, b.z], col = [0, 0, 0];
+/** Turns a whole figure by `angle` about the level line (ax, az) that runs `up` metres over its feet. */
+function tip(d: Float32Array, at: number, b: Body, ax: number, az: number, angle: number, up: number) {
+  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+  const R = [t * ax * ax + c, -s * az, t * ax * az, s * az, c, -s * ax, t * ax * az, s * ax, t * az * az + c], p = [b.x, b.y + up, b.z], col = [0, 0, 0];
   for (let bone = 0; bone < BONES; bone++) {
     const o = at + bone * 12;
     for (let j = 0; j < 4; j++) {

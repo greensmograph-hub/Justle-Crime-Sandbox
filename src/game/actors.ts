@@ -357,6 +357,7 @@ export class Crowd {
       if (a.kind === 'goon' || a.kind === 'security') a.holds = a.mode === 'fight' && a.arms ? (shoots(a) ? 'pistol' : 'bat') : undefined;
       if (a.mode !== 'stand') { a.seat = 0; a.rest = NaN; }
       a.greet = Math.max(0, a.greet - dt);
+      if (a.nod) a.nod = Math.max(0, a.nod - dt);
       // Fresh from a run-in with the police, nobody starts it again.
       if (a.cowed) { a.cowed = Math.max(0, a.cowed - dt); if (a.cowed && a.mode === 'fight') a.mode = 'stand'; }
       if (a.swing > 1) a.swing = Math.max(1, a.swing - dt * 3);
@@ -407,6 +408,8 @@ export class Crowd {
   /** Breaking down a locked door, which everybody nearby hears coming. */
   private force(a: Actor, dt: number): boolean {
     const g = this.g, d = this.lockedDoor(a); if (!d) { a.bash = 0; return false; }
+    // Police carry the building's fob. The door shuts itself again.
+    if (d.lock!.kind === 'fob') { a.bash = 0; g.doors.set(d, true, a); g.sfx('latch', 1, d); return false; }
     a.yaw += wrapAngle(Math.atan2(-(d.x - a.x), -(d.z - a.z)) - a.yaw) * Math.min(1, dt * 9); const was = a.bash; a.bash += dt;
     if (Math.floor(was / 0.8) !== Math.floor(a.bash / 0.8) || !was) { a.swing = 2; g.sfx('ram', 1, d); }
     if (a.bash > FORCE) { a.bash = 0; a.via = null; g.unlocked.add(d.lock!.id); g.doors.set(d, true, a); g.sfx('crash', 0.5, d); g.hooks.toast('The police broke the door down', 'bad'); }
@@ -490,7 +493,10 @@ export class Crowd {
     }
     const up = want > here, low = levels.find(l => l.n === (up ? here : here - 1)), high = levels.find(l => l.n === (up ? here + 1 : here)); if (!low || !high) return false;
     // Two flights with a landing between them: up on the left, down on the right.
-    const mid = low.y + (high.y - low.y) / 2, L = k.u + 0.93, R = k.u + 2.17, turn = k.s0 + 2.98, path = [at(k.u + 1.5, k.s0 - 0.6, low.y), at(L, k.s1, low.y), at(L, k.s0 + 2.41, mid), at(L, turn, mid), at(R, turn, mid), at(R, k.s0 + 2.41, mid), at(R, k.s1, high.y), at(k.u + 1.5, k.s0 - 0.6, high.y)]; if (!up) path.reverse();
+    // A cellar dug deep has the pair of them twice over, as build.ts draws it.
+    const turns = high.y - low.y > 4 ? 2 : 1, rise = (high.y - low.y) / turns, L = k.u + 0.93, R = k.u + 2.17, turn = k.s0 + 2.98, path = [at(k.u + 1.5, k.s0 - 0.6, low.y)];
+    for (let i = 0; i < turns; i++) { const from = low.y + i * rise, mid = from + rise / 2; if (i) path.push(at(k.u + 1.5, k.s0 + 0.3, from)); path.push(at(L, k.s1, from), at(L, k.s0 + 2.41, mid), at(L, turn, mid), at(R, turn, mid), at(R, k.s0 + 2.41, mid), at(R, k.s1, from + rise)); }
+    path.push(at(k.u + 1.5, k.s0 - 0.6, high.y)); if (!up) path.reverse();
     if (own !== lot || dist2(a.x, a.z, path[0].x, path[0].z) > 0.2) return this.chase(a, path[0].x, path[0].z, speed, dt);
     const end = up ? high : low; a.stairs = { path, i: 1, end: end.n ? end.y : null }; a.via = null; return true;
   }

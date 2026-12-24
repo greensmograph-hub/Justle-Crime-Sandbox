@@ -7,7 +7,7 @@ import { clearance, hits, type Level, type Opening, type Plan, type Rect, type R
 
 export type Side = 'front' | 'back' | 'left' | 'right';
 export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number; /** Height of the seat under them, when they are sitting. */ seat?: number }
-export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer';
+export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer' | /** A police officer on duty indoors. */ 'officer';
 export type BoxSink = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => void;
 
 /** A clear piece of floor against a wall. x runs along the wall from 0 to w, z out into the room from 0 to d. */
@@ -35,6 +35,8 @@ export class Kit {
   readonly w: number; readonly d: number; people: PersonSpot[] = [];
   /** How brightly the room is lit, 0 to 1. Use it as the glow of every paint. */
   glow = 0.9;
+  /** What the room is finished in, for a decorator whose trim goes with it. */
+  skin?: Skin;
   /** Ceiling lamps, in lot metres, which the light of the room follows. */
   lamps: { u: number; v: number; y: number; size: number }[] = [];
   private taken: Rect[] = []; private slant?: Slant;
@@ -49,13 +51,20 @@ export class Kit {
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; return z;
+    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+  }
+  /** A floor of its own over this room, such as a balcony, `h` up. */
+  upstairs(h: number): Kit {
+    const z = new Kit({ ...this.room, high: this.ceil - h }, { ...this.level, y: this.level.y + h }, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
+    z.people = this.people; z.lamps = this.lamps; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
   get ceil() { return this.room.high ?? this.level.ceil; }
   /** The floor, or this room's share of it, holds so much already that extras are better left out. */
   get full() { return this.m.triangles > 9800 || this.m.triangles > this.limit + 900; }
+  /** Triangles on the floor so far, for a decorator whose centrepiece may go past the room's share. */
+  get drawn() { return this.m.triangles; }
   /** Whether this room has used up its share of the floor's detail. */
   get lite() { return this.m.triangles > this.limit; }
   /** A surface. Timber and cloth without a scale are taken to be furniture, and get a polished grain and an upholstery weave. */

@@ -1,0 +1,66 @@
+/**
+ * Game juice: the small answers a job gives back. Anything that happens in the world is queued here and
+ * src/render/juice.ts draws it, so later chains only have to ask for it. Nothing here changes the game.
+ */
+import type { Sfx } from '../audio';
+import type { At } from './acoustics';
+import type { Furn, Person } from '../sim/sim';
+import type { Play } from './features';
+import type { Game } from './game';
+
+export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark';
+export interface Puff { x: number; y: number; z: number; kind: PuffKind }
+/** More than this waiting means nobody is drawing them. */
+const WAITING = 8;
+
+export function puff(g: Game, at: { x: number; y: number; z: number }, kind: PuffKind) {
+  g.puffs.push({ x: at.x, y: at.y, z: at.z, kind });
+  if (g.puffs.length > WAITING) g.puffs.shift();
+}
+/** A burst over a piece of furniture, at a height above the floor, with its sound. */
+export function puffAt(g: Game, f: Furn, kind: PuffKind, up: number, sound?: Sfx, volume = 1) {
+  const p = g.furnPoint(f), at = { x: p.x, y: p.y + up, z: p.z };
+  puff(g, at, kind); if (sound) g.sfx(sound, volume, at);
+}
+
+/** Goods coming out of a machine. The weed chain has its own answer; the rest keep the till until their turn comes. */
+export function collected(g: Game, f: Furn) {
+  if (f.kind === 'oven') puffAt(g, f, 'steam', 1.05, 'shut', 0.7);
+  else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1, 'latch', 0.8);
+  else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1, 'latch', 0.8);
+  else g.sfx('cash');
+}
+
+/** Sounds that follow a moment later. */
+const later = new WeakMap<Game, { wait: number; name: Sfx; v: number; at?: At }[]>();
+function after(g: Game, wait: number, name: Sfx, v: number, at?: At) {
+  const list = later.get(g) ?? []; later.set(g, list);
+  if (list.length < 12) list.push({ wait, name, v, at });
+}
+
+/** Seconds a nod takes. */
+export const NOD = 0.8;
+
+/** Money changing hands: a bigger deal rings louder and is counted out longer. */
+export function paid(g: Game, total: number, at?: At) {
+  const size = Math.min(1, total / 600);
+  g.sfx('cash', 0.7 + 0.7 * size, at);
+  for (let i = 0, n = Math.floor(size * 7); i < n; i++) after(g, 0.14 + i * 0.07, 'tick', 0.9, at);
+}
+
+/** A sale in the street: the hand goes out, they nod, and their money comes across. */
+export function handOver(g: Game, p: Person, total: number) {
+  const a = g.crowd.list.find(q => q.person === p);
+  if (!a) { paid(g, total); return; }
+  const at = { x: a.x, y: a.y + 1.05, z: a.z };
+  a.greet = 2.5; a.nod = NOD; g.hooks.reach(false); paid(g, total, at);
+  g.bursts.push({ ...at, n: Math.round(Math.min(14, 3 + total / 20)), wait: 0.15 });
+  if (g.bursts.length > 6) g.bursts.shift();
+}
+
+export const juicePlay: Play = {
+  step(g, dt) {
+    const list = later.get(g); if (!list?.length) return;
+    for (let i = list.length - 1; i >= 0; i--) if ((list[i].wait -= dt) <= 0) { const s = list[i]; list.splice(i, 1); g.sfx(s.name, s.v, s.at); }
+  },
+};

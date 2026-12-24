@@ -1,0 +1,208 @@
+import * as M from '../../render/models';
+import { BALCONY } from '../../world/interior';
+import type { Kit, Side, Spot } from '../kit';
+import { CLUB_THEMES, type Theme } from '../themes';
+import { clubRooms, vipRoom } from './clubrooms';
+import { audience, headline, soundAndMerch, type Show } from './clubshows';
+import { arcade, pool, table, atTable } from './props';
+
+/**
+ * A cellar club, in any of its looks: a long bar, a roped platform for the big spenders, a corner of sofas, and at the far
+ * end a DJ with a dance floor, a live band, a cabaret or a card room. The trim on the walls goes with the theme.
+ */
+export interface Style { trim: number; lights: number[]; seat: number; leather: number; rope: number; post: number; carpet: number; wood: number }
+const STYLES: Record<Theme['id'], Style> = {
+  neon: { trim: 0x30a0ff, lights: [0xff4a70, 0x40c0ff, 0x8050ff], seat: 0x5a1c24, leather: 0x6a1426, rope: 0xa01830, post: 0xd8b050, carpet: 0x34141e, wood: 0x5a2c24 },
+  deco: { trim: 0xc89c48, lights: [0xffc060, 0xffe0a0, 0xff9840], seat: 0x6a1420, leather: 0x6a0c18, rope: 0x8c1020, post: 0xd8b050, carpet: 0x2c0c14, wood: 0x3a241a },
+  rave: { trim: 0xc040ff, lights: [0xd040ff, 0x30e0ff, 0x70ff40], seat: 0x26242c, leather: 0x1c1a22, rope: 0x8a30c8, post: 0xb0b4bc, carpet: 0x22202a, wood: 0x34323c },
+};
+export type Guests = (n: number) => number;
+const WALLS: Side[] = ['front', 'back', 'left', 'right'];
+
+/** What is fixed to the walls and ceiling. It takes no floor, so a player's own club keeps it. */
+function trim(k: Kit, look: Theme['id'], q: Style) {
+  const H = k.ceil, len = (s: Side) => (s === 'front' || s === 'back' ? k.w : k.d), strip = (s: Side, y: number, t: number, c: number, z = 0.03) => k.frame(s, 0, 0, len(s), 0.05).face(0, y, len(s), y + t, z, k.flat(c, 1));
+  if (look === 'neon') {
+    for (const s of WALLS) strip(s, Math.min(H, 2.7) - 0.3, 0.05, q.trim);
+    for (let u = 2; u < k.w - 1; u += 3.6) for (let v = 1.6; v < k.d - 1; v += 3) k.box(u, H - 0.04, v, u + 0.45, H - 0.02, v + 0.09, k.flat(0xff3040, 1));
+  } else if (look === 'deco') {
+    const gold = k.flat(q.trim, 0.85), dark = k.paint('grain', 0x2a1c14);
+    for (const s of WALLS) { strip(s, 0.02, 0.07, q.trim); strip(s, Math.min(H, 2.7) - 0.14, 0.09, q.trim); }
+    // Coffered beams, gilt underneath.
+    for (let u = 3; u < k.w - 1; u += 3.4) { k.box(u - 0.11, H - 0.2, 0, u + 0.11, H - 0.01, k.d, dark); k.box(u - 0.04, H - 0.215, 0, u + 0.04, H - 0.2, k.d, gold); }
+    for (let v = 2.6; v < k.d - 1; v += 3) k.box(0, H - 0.17, v - 0.09, k.w, H - 0.01, v + 0.09, dark);
+    for (const s of ['front', 'back'] as const) for (let a = 2.4; a < k.w - 2; a += 4.2) {
+      const f = k.frame(s, a, 0, 0.5, 0.1), y = Math.min(H, 2.7);
+      f.face(0.1, 0.07, 0.4, y - 0.34, 0.035, k.paint('grain', 0x40301c)); for (const x of [0.15, 0.24, 0.33]) f.face(x, 0.2, x + 0.025, y - 0.46, 0.045, gold); for (const [x0, h, t] of [[0.02, y - 0.34, 0.08], [0.07, y - 0.42, 0.08]]) f.face(x0, h, 0.5 - x0, h + t, 0.05, gold);
+    }
+    for (const s of ['front', 'back', 'left', 'right'] as const) for (let a = 0.9; a < len(s) - 1; a += 4.2) { const f = k.frame(s, a, 0, 0.3, 0.1); for (const [x, y, t] of [[0.02, 1.95, 0.07], [0.06, 1.86, 0.07], [0.1, 1.77, 0.07]]) f.face(x, y, 0.3 - x, y + t, 0.06, k.flat(0xffd890, 1)); }
+  } else {
+    const steel = k.paint('metal', 0x50505a, 1.5), duct = k.paint('steel', 0x9a9ca8, 1);
+    for (let u = 2.8; u < k.w - 1; u += 3.6) { k.box(u - 0.1, H - 0.24, 0, u + 0.1, H - 0.01, k.d, steel); k.box(u - 0.16, H - 0.26, 0, u + 0.16, H - 0.24, k.d, steel); }
+    k.box(0, H - 0.5, 0.35, k.w, H - 0.25, 0.75, duct); for (let u = 1; u < k.w; u += 1.8) k.box(u, H - 0.52, 0.33, u + 0.06, H - 0.23, 0.77, steel);
+    k.shape().tube(0, H - 0.34, k.d - 0.5, k.w, H - 0.34, k.d - 0.5, 0.045, k.flat(0x3a3a44), 0.045, 6);
+    for (const s of ['front', 'back'] as const) for (let a = 1.4, i = 0; a < k.w - 1; a += 3.6, i++) k.frame(s, a, 0, 0.2, 0.1).face(0.05, 1.05, 0.14, 2.05, 0.05, k.flat(i % 3 === 2 ? q.lights[1] : q.lights[0], 1));
+  }
+}
+
+/** The DJ's corner against a wall: the desk, stacks of speakers, what hangs behind and the lights over it. */
+function djBooth(k: Kit, s: Spot, look: Theme['id'], q: Style, high: number) {
+  const m = s.w / 2, a = s.art, black = k.flat(0x1c1a22), front = look === 'deco' ? k.flat(0x1c140e) : look === 'rave' ? k.paint('crate', 0x6a6a74) : black;
+  s.box(m - 0.9, 0, 0.75, m + 0.9, 1.02, 1.35, front, black);
+  if (look === 'deco') { for (let i = -3; i <= 3; i++) a.tube(m, 0.14, 1.37, m + i * 0.24, 0.85 - Math.abs(i) * 0.06, 1.37, 0.014, k.flat(q.trim, 0.9), 0.006, 4); s.face(m - 0.9, 0.95, m + 0.9, 1.02, 1.37, k.flat(q.trim, 1)); }
+  else s.face(m - 0.85, 0.12, m + 0.85, 0.18, 1.37, k.flat(q.lights[0], 1));
+  for (const x of [m - 0.7, m + 0.25]) { a.block(x, 1.02, 0.85, x + 0.45, 1.08, 1.27, k.flat(0x2a2a30)); a.lathe(x + 0.2, 1.08, [[0.15, 1.08], [0.15, 1.095], [0.05, 1.095], [0, 1.1]], [black, k.flat(0x101014), k.flat(q.lights[1], 1), black], 12); }
+  s.person(m, 0.45, 'staff');
+  for (const x of [m - 1.65, m + 1.05]) if (x >= -0.01 && x + 0.6 <= s.w + 0.01) { M.speaker(a, x, 0.05, 0.6, 1.0, 0.5); M.speaker(a.at(0, 1.0, 0), x + 0.05, 0.05, 0.5, 0.75, 0.45); s.solid(x, 0, 0, x + 0.6, 1.75, 0.55); }
+  if (look === 'deco') {
+    // A gilt sunburst behind the desk.
+    for (let i = -3; i <= 3; i++) { const h = 2.3 - Math.abs(i) * 0.16; s.face(m + i * 0.27 - 0.06, 1.1, m + i * 0.27 + 0.06, h, 0.04, k.flat(q.trim, 0.9)); s.face(m + i * 0.27 - 0.11, h, m + i * 0.27 + 0.11, h + 0.07, 0.045, k.flat(q.trim, 1)); }
+  } else {
+    s.face(m - 0.95, 1.35, m + 0.95, 2.15, 0.03, k.flat(0x14121a));
+    for (let i = 0; i < 11; i++) { const h = 0.12 + ((i * 7 + 3) % 6) * 0.1; s.face(m - 0.85 + i * 0.155, 1.42, m - 0.74 + i * 0.155, 1.42 + h, 0.05, k.flat(look === 'rave' ? q.lights[i % 2] : q.lights[i % 3], 1)); }
+  }
+  const y = Math.min(high, 3.4) - 0.22;
+  s.box(0.05, y, 1.5, s.w - 0.05, y + 0.08, 1.58, k.paint('metal', 0x6a6c76), undefined, false);
+  for (let i = 0; i < 4; i++) { const x = 0.25 + (i * (s.w - 0.5)) / 3; a.tube(x, y, 1.54, x, y - 0.18, 1.66, 0.06, k.flat(0x24262a), 0.09, 7); a.tube(x, y - 0.17, 1.65, x, y - 0.19, 1.67, 0.08, k.flat(q.lights[i % 3], 1), 0.08, 7, true); }
+}
+
+/** A lit patch of floor with people dancing on it. Nothing stands on it, and anybody may walk over it. */
+function danceFloor(k: Kit, u0: number, v0: number, u1: number, v1: number, q: Style, guests: Guests, lit = true) {
+  if (u1 - u0 < 1.4 || v1 - v0 < 1.4) return;
+  k.claim(u0, v0, u1, v1);
+  const n = Math.round((u1 - u0) / 1.1), m = Math.round((v1 - v0) / 1.1), w = (u1 - u0) / n, d = (v1 - v0) / m;
+  if (lit) for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) if ((a + b) % 2 === 0) k.box(u0 + a * w + 0.08, 0.022, v0 + b * d + 0.08, u0 + (a + 1) * w - 0.08, 0.03, v0 + (b + 1) * d - 0.08, k.flat(q.lights[(a * 2 + b) % 3], 0.5));
+  for (let i = guests(6); i--;) { const u = u0 + 0.35 + k.rng.next() * (u1 - u0 - 0.7), v = v0 + 0.35 + k.rng.next() * (v1 - v0 - 0.7); if (lit) k.person(u, v, 'dancer', k.rng.next() - 0.5, k.rng.next() - 0.5); else k.person(u, v, i % 2 ? 'dancer' : 'guest', k.room.deck ? 0 : 1, k.room.deck ? -1 : 0); }
+  k.light((u0 + u1) / 2, (v0 + v1) / 2, 2.3, 1);
+}
+
+/** A long bar with bottles behind it, stools in front and staff between. It is 1.9 deep, with the stools in 0.6 more. */
+function bar(k: Kit, s: Spot, q: Style, guests: Guests) {
+  const w = s.w, top = k.paint('grain', q.wood), lit = k.flat(q.trim, 1);
+  s.box(0, 0, 1.3, w, 1.08, 1.85, k.paint('grain', q.wood), k.paint('grain', q.wood));
+  for (const y of [0.15, 0.98]) s.face(0.05, y, w - 0.05, y + 0.05, 1.87, lit);
+  s.box(0, 0, 0, w, 0.9, 0.35, top); s.face(0.05, 0.95, w - 0.05, 2.1, 0.04, k.paint('bottles', 0xffffff, 1.2, 1));
+  for (let i = 0; i < Math.min(8, w * 2); i++) M.bottle(s.art, 0.25 + i * 0.45, 0.9, 0.2, k.rng.pick([0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0]), 0xe8e0c8, 0.28);
+  s.face(0, 2.1, w, 2.18, 0.08, lit); if (q === STYLES.deco) for (const [x, h] of [[0.5, 0.1], [0.3, 0.2], [0.12, 0.28]]) s.face(w / 2 - x, 2.1 + h, w / 2 + x, 2.18 + h, 0.07, lit);
+  for (let x = 0.4; x < w - 0.3; x += 0.85) M.stool(s.art, x, 2.1, 0.74, q.seat);
+  s.person(w * 0.3, 0.8, 'staff'); if (w > 4) s.person(w * 0.75, 0.8, 'staff');
+  for (let x = 0.4, i = 0; x < w - 0.3; x += 1.7, i++) if (guests(1)) s.sitter(x, 2.1, 'guest', 0, -1, 0.74);
+}
+
+/** A curved booth's worth of leather: a back and two ends round a low table with a bottle on ice. 2.2 by 1.5. */
+function sofas(k: Kit, s: Spot, look: Theme['id'], q: Style, guests: Guests) {
+  const p = k.paint('cloth', q.leather), a = s.art;
+  s.box(0, 0, 0, 2.2, 0.42, 0.5, p); s.box(0, 0.42, 0, 2.2, 1.05, 0.16, p);
+  for (const x of [0, 1.75]) { s.box(x, 0, 0.5, x + 0.45, 0.42, 1.4, p); s.box(x ? 2.04 : 0, 0.42, 0.16, x ? 2.2 : 0.16, 1.05, 1.4, p); }
+  if (look === 'rave') { s.face(0.45, 0.14, 1.75, 0.19, 0.52, k.flat(q.trim, 1)); }
+  a.lathe(1.1, 0.95, [[0.2, 0], [0.04, 0.04], [0.04, 0.6], [0.4, 0.62], [0.4, 0.66], [0, 0.66]], k.paint('grain', q.wood), 12); s.solid(0.75, 0, 0.62, 1.45, 0.66, 1.3);
+  a.lathe(1.02, 0.95, [[0.08, 0.66], [0.11, 0.84], [0.09, 0.83], [0, 0.8]], k.flat(0xd0d4dc), 8); M.bottle(a, 1.02, 0.72, 0.95, 0x2f6a3c, 0xe8e0c8, 0.3);
+  a.lathe(1.3, 1.05, [[0.05, 0.66], [0.008, 0.68], [0.008, 0.76], [0.035, 0.84], [0, 0.78]], k.flat(0xd8e8f0, 0.9), 7);
+  if (look !== 'neon') a.lathe(1.2, 0.75, [[0.05, 0.66], [0.02, 0.76], [0.08, 0.76], [0.05, 0.86], [0, 0.86]], k.flat(look === 'deco' ? 0xffc870 : q.lights[0], 1), 8);
+  if (guests(1)) s.sitter(0.65, 0.3, 'guest', 0, 1, 0.45); if (guests(1)) s.sitter(1.6, 0.3, 'guest', 0, 1, 0.45);
+}
+
+/** A rope on brass posts between two points, which nobody can walk through. */
+function rope(k: Kit, q: Style, u0: number, v0: number, u1: number, v1: number, y: number) {
+  const a = k.shape(), len = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.round(len / 1.15)), post = k.flat(q.post, 0.8), red = k.flat(q.rope, 0.7);
+  if (len < 0.3) return;
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + ((u1 - u0) * i) / n, v = v0 + ((v1 - v0) * i) / n;
+    a.lathe(u, v, [[0.11, y], [0.11, y + 0.03], [0.03, y + 0.05], [0.028, y + 0.92], [0.06, y + 0.96], [0, y + 1.01]], post, 7);
+    if (i < n) { const u2 = u0 + ((u1 - u0) * (i + 1)) / n, v2 = v0 + ((v1 - v0) * (i + 1)) / n, mu = (u + u2) / 2, mv = (v + v2) / 2; a.tube(u, y + 0.9, v, mu, y + 0.72, mv, 0.025, red, 0.025, 5); a.tube(mu, y + 0.72, mv, u2, y + 0.9, v2, 0.025, red, 0.025, 5); }
+  }
+  k.block(Math.min(u0, u1) - 0.04, Math.min(v0, v1) - 0.04, Math.max(u0, u1) + 0.04, Math.max(v0, v1) + 0.04, y + 1);
+}
+
+/** The VIP section: a low platform against the street wall or the one with the way in, roped off, with a gap to step up through. */
+function vipPlatform(k: Kit, u0: number, u1: number, depth: number, side: 'front' | 'back', look: Theme['id'], q: Style, guests: Guests) {
+  const h = 0.18, back = side === 'back', w = u1 - u0, v0 = back ? k.d - depth : 0, edge = back ? v0 + 0.1 : depth - 0.1, wall = back ? k.d - 0.1 : 0.1;
+  k.claim(u0 - 0.15, back ? v0 - 0.6 : 0, u1 + 0.15, back ? k.d : depth + 0.6);
+  k.box(u0, 0, v0, u1, h, v0 + depth, k.flat(0x141218), k.paint('cloth', q.carpet, 1.5), true);
+  const up = k.upstairs(h), n = w >= 4.8 ? 2 : 1, cell = w / n;
+  for (let i = 0; i < n; i++) sofas(up, up.frame(side, u0 + i * cell + (cell - 2.2) / 2, 0, 2.2, 1.5), look, q, guests);
+  // Ropes along the front and both ends, open in the middle of the front.
+  rope(k, q, u0 + 0.1, edge, u0 + w / 2 - 0.55, edge, h); rope(k, q, u0 + w / 2 + 0.55, edge, u1 - 0.1, edge, h);
+  for (const u of [u0 + 0.08, u1 - 0.08]) rope(k, q, u, Math.min(edge, wall), u, Math.max(edge, wall), h);
+  if (guests(1)) up.person(u0 + w / 2, back ? v0 + 0.55 : depth - 0.55, 'staff', 0, back ? 1 : -1);
+  k.light((u0 + u1) / 2, v0 + depth / 2, 2.2, 0.8);
+}
+/** Finds the platform a place: the longest that fits along a wall between two points, or false. */
+function placeVip(k: Kit, side: 'front' | 'back', from: number, to: number, depth: number, look: Theme['id'], q: Style, guests: Guests) {
+  for (const len of [5.4, 4.4, 3.4, 2.6]) for (let u = from; u + len <= to + 0.001; u += 0.4) {
+    if (!k.free(u, side === 'back' ? k.d - depth : 0, u + len, side === 'back' ? k.d : depth)) continue;
+    vipPlatform(k, u, u + len, depth, side, look, q, guests); return true;
+  }
+  return false;
+}
+
+/** A table with two chairs, out on the floor. */
+function tables(k: Kit, q: Style, n: number, guests: Guests) {
+  for (let i = 0; i < n; i++) { const c = k.middle(1.7, 0.7, 0.45); if (!c) return; table(k, c, q.seat, q.wood); if (guests(1)) atTable(c, 'guest', i); }
+}
+
+/** The pool corner: the table, and in a dive a machine or two beside it. */
+function poolCorner(k: Kit, look: Theme['id'], u1: number) {
+  for (let t = 0; t < 14; t++) { const u = 0.5 + k.rng.next() * Math.max(0, u1 - 3.3), v = 0.6 + k.rng.next() * Math.max(0, k.d - 2.5); if (!k.free(u - 0.45, v - 0.45, u + 2.75, v + 1.75)) continue; k.claim(u - 0.3, v - 0.3, u + 2.6, v + 1.6); pool(k, k.frame('back', u, k.d - v - 1.3, 2.3, 1.3)); break; }
+  if (look === 'neon') for (let i = 0; i < 3; i++) { const c = k.against(0.75, 0.8, 2, 0.7, ['left', 'front']); if (c) arcade(k, c); }
+  else if (look === 'rave') for (const c of [k.against(1.3, 0.1, 2.2, 0, ['left', 'front'])]) if (c) { const g = k.flat(q_green, 1), a = c.art; for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2; a.tube(0.65 + Math.cos(t) * 0.45, 1.6 + Math.sin(t) * 0.45, 0.05, 0.65 + Math.cos(t + 0.4) * 0.45, 1.6 + Math.sin(t + 0.4) * 0.45, 0.05, 0.022, g, 0.022, 4); } for (const x of [0.48, 0.77]) c.face(x, 1.68, x + 0.07, 1.82, 0.05, g); for (const [x0, y] of [[0.4, 1.46], [0.52, 1.39], [0.66, 1.39], [0.8, 1.46]]) c.face(x0, y, x0 + 0.12, y + 0.05, 0.05, g); }
+}
+const q_green = 0x80ff40;
+
+export function CLUB(k: Kit) {
+  const theme = CLUB_THEMES.find(t => t.wall === k.skin?.wall) ?? CLUB_THEMES[0], q = STYLES[theme.id];
+  // The way in stays clear before anything is built.
+  const door = k.level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.3 && o.u > k.room.u0 && o.u < k.room.u1);
+  const way = door ? door.u - k.room.u0 : k.w * 0.62; k.claim(way - 0.6, k.d - 2, way + 0.6, k.d);
+  // What this one puts on.
+  const show = k.rng.pick<Show>(['dj', 'live', 'cabaret', 'cards']);
+  // The band, the dealers and the rest of the staff count toward who fits, so fewer guests come to see them.
+  let room = show === 'dj' ? 10 : 7; const guests: Guests = n => { const m = Math.min(room, Math.max(0, n - (k.rng.chance(0.3) ? 1 : 0))); room -= m; return m; };
+  clubRooms(k, way, guests);
+  const two = !!k.room.deck;
+  // Structural columns down the middle of the big ones.
+  if (k.w > 13) for (const u of [k.w / 3, (k.w * 2) / 3]) { const v = k.d * 0.5; if (!k.free(u - 0.2, v - 0.2, u + 0.2, v + 0.2)) continue; k.claim(u - 0.2, v - 0.2, u + 0.2, v + 0.2); k.box(u - 0.2, 0, v - 0.2, u + 0.2, k.ceil, v + 0.2, theme.id === 'deco' ? k.paint('grain', 0x2a1c14) : k.paint('blockwork', 0x58545e, 1.6), undefined, true); for (const y of theme.id === 'deco' ? [0, k.ceil - 0.2] : [1.3]) k.box(u - 0.23, y, v - 0.23, u + 0.23, y + 0.1, v + 0.23, k.flat(q.trim, 1)); }
+  trim(k, theme.id, q);
+  for (let i = 0; i < 6; i++) k.lamp((((i % 3) + 0.5) * k.w) / 3, k.d * (i < 3 ? 0.28 : 0.72), 0.3, 0.3, q.lights[i % 3]);
+  if (door) { const e = k.frame('back', way - 0.5, 0, 1, 0.05); e.face(0.2, 2.25, 0.8, 2.45, 0.05, k.flat(0x40e070, 1)); }
+  // Yours is an empty cellar with its lights on. The rest is up to you.
+  if (k.bare) return;
+  if (door) k.person(way + 0.95, k.d - 0.45, 'staff', 0, -1);
+
+  const roomy = k.w >= 12.5 && k.d >= 7;
+  if (two) {
+    // Under the balcony: the bar, then the DJ or the stage, and booths along the rest of it.
+    const b = Math.min(3.8, k.w * 0.3); if (k.free(0.2, 0, 0.2 + b, 2.6)) { k.claim(0.2, 0, 0.2 + b, 2.6); bar(k, k.frame('front', 0.2, 0, b, 2.4), q, guests); }
+    if (show === 'dj') { const dj = k.against(3.4, 1.7, 0.7, 0.2, ['front']); if (dj) djBooth(k, dj, theme.id, q, k.room.deck! - 0.16); }
+    else headline(k, show, theme.id, q);
+    for (let i = 0; i < 3; i++) { const c = k.against(2.2, 1.5, 0.7, 0.2, ['front']); if (c) sofas(k, c, theme.id, q, guests); }
+  } else if (show !== 'dj') headline(k, show, theme.id, q);
+  // Roomy enough for two metres of platform and the floor besides.
+  const depth = k.d >= 7 ? 2.4 : 1.9;
+  if (two) placeVip(k, 'back', way + 1.2, k.w - 2.3, depth, theme.id, q, guests);
+  else {
+    // The widest keep a walled room as well as the platform.
+    if (k.w >= 17 && k.d >= 7) vipRoom(k, 0, 3.6, 3, 'right', guests);
+    // At the near end of the street wall, or failing that between the way in and the far end.
+    if (!placeVip(k, 'front', 0.3, k.w * 0.55, depth, theme.id, q, guests)) placeVip(k, 'back', way + 1.2, k.w - 2.3, depth, theme.id, q, guests);
+  }
+  if (two) {
+    if (show === 'dj' || show === 'live') danceFloor(k, k.w * 0.34, BALCONY + 0.8, Math.min(k.w - 2.4, k.w * 0.66), Math.min(k.d - 1, BALCONY + 4.6), q, guests, show === 'dj');
+    k.claim(0, BALCONY - 0.7, k.w, BALCONY + 0.8);
+    if (show === 'cabaret' || show === 'cards') audience(k, show, q, guests);
+    if (show !== 'cards') poolCorner(k, theme.id, k.w * 0.34);
+  } else {
+    // The DJ or the show at the far end, the floor in front, and the bar along the wall beside them.
+    const deep = Math.min(5.5, Math.max(2, k.w * 0.28)), end = show === 'dj' ? 2.1 : show === 'cards' ? 2.1 : 2.6;
+    if (show === 'dj') { const dj = k.against(Math.min(3.4, k.d - 0.6), 1.7, 2.4, 0.3, ['right']); if (dj) djBooth(k, dj, theme.id, q, k.ceil); }
+    if (show === 'dj' || show === 'live') danceFloor(k, k.w - end - deep, k.d >= 7 ? 2.7 : 2.4, k.w - end, k.d - 0.8, q, guests, show === 'dj');
+    const b = Math.min(4.6, Math.max(2.6, k.w * 0.28)), at = Math.max(0.3, k.w - 2.6 - deep - b * 0.6);
+    let placed = false; for (let t = 0; t < 8 && !placed; t++) { const u = Math.max(0.2, Math.min(k.w - b - 2, at - t * 0.6)); if (k.free(u, 0, u + b, 2.5)) { k.claim(u, 0, u + b, 2.5); bar(k, k.frame('front', u, 0, b, 2.4), q, guests); placed = true; } }
+    for (let i = 0; i < (roomy && show === 'dj' ? 2 : 1); i++) { const c = k.against(2.2, 1.5, 0.7, 0.4, ['front', 'left']); if (c) sofas(k, c, theme.id, q, guests); }
+    if (show === 'cabaret' || show === 'cards') audience(k, show, q, guests);
+    if (show !== 'cards' && k.drawn < 10600) poolCorner(k, theme.id, k.w * 0.5);
+  }
+  if (show === 'live') soundAndMerch(k, q, guests);
+  if (show === 'dj' || (show === 'live' && k.drawn < 10600))
+    tables(k, q, Math.round((k.w * k.d) / 60) + 1, guests);
+}

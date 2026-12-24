@@ -4,6 +4,7 @@ import type { Biz, Person } from '../sim/sim';
 import type { Panel, Row, View } from './panel';
 import type { Tone } from './tone';
 import { artScreen } from './art';
+import { decorScreen } from './decor';
 import { craftScreen } from './craft';
 import { cashScreen } from './cash';
 import { fedsScreen } from './feds';
@@ -18,8 +19,10 @@ import { crewScreen } from './crew';
 import { frontsScreen } from './fronts';
 import { rivalsScreen } from './rivals';
 import { roughScreen } from './rough';
+import { cornersScreen } from './corners';
 import { hangoutsScreen } from './hangouts';
 import { leaseScreen } from './lease';
+import { namesScreen } from './names';
 import { talentScreen } from './talent';
 import { clubsScreen } from './clubs';
 import { routesScreen } from './routes';
@@ -55,12 +58,13 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [leaseScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
+export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
   clubsScreen,
+  cornersScreen,
   routesScreen,
   smugglingScreen, hallScreen,
   schemesScreen,
@@ -68,5 +72,5 @@ export const SCREENS: Screen[] = [leaseScreen, needsScreen, heistScreen, fedsScr
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen,
 ];

@@ -2,6 +2,52 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.69.0
+
+- The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.
+- The weed chain has more feel to it. Soil, water, leaves and steam fly as you work, the hand-work picture shakes on a slip and stamps your result, and a street sale ends with a nod, flying bills and cash that rings longer the bigger the deal.
+- Moldy plants give off glowing sick-green motes, so you can spot them across a room.
+- The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.
+- Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
+- Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
+- An arrest leaves you at the front desk, facing the door.
+- Older saves get the station too. Nothing you own moves or changes. Where no block is open (mostly Small cities), it goes in the Memorial park, beside the obelisk. A city with room for neither keeps the old lobby station.
+- Test tour: "The police station house".
+- Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
+- Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
+- You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
+- Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
+- A place with its power cut, or one you are locked out of, is dark inside.
+- An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
+- Redecorate the places you own or rent. On the phone, under Empire, "Walls and floors" gives each one a choice of nine wall and floor pairs, the three club looks among them. Each costs cash once for each place (more for a bigger one), and going back is free.
+- Test tour: "New walls and floors".
+- The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
+- Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
+- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
+- Cellar clubs have a long bar, a roped VIP platform, sofas and tables, and each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- A cellar club puts on one of four things: a DJ and dance floor, a live band, a cabaret with a grand piano and a singer, or a card room with gaming tables, slot machines and a cashier cage.
+- A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
+- Test tour: "Washrooms, balconies and VIP rooms".
+- Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
+- Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
+- You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
+- Test tour: "Fobs for tall buildings".
+- Eating has a sound, a quick crunchy chew.
+- Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
+- You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
+- A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
+- Sewing machines have their own steady stitching sound.
+- Abandoned cars are now the rusted car model.
+- Muscle cars, off-roaders, limousines and sport bikes now lock by key fob. No slim jim or hot-wiring: you need a fob scanner, $900 at a phone shop or chop shop, and copy the code off the dial. Dragging the driver out of one in traffic still works.
+- Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
+- Test tour: "Cars with key fobs" and "Fob locks on your places".
+- Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
+- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick brings in the most cash but costs the most to stock and draws the most police.
+- A corner only buys so much in a day, and selling there brings the price down in its district. The estimate on the phone counts that, and what police take, over the week to come.
+- Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
+- Your seller stands on the corner during their hours, with customers coming and going.
+- Test tour: "Selling on a corner".
+
 ## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.
@@ -172,7 +218,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs come to you too. If you have a guard at a place, a manager or a captain, a gang that wants to talk tells them, and they tell you. Before you answer you can have it looked into, send money ahead, or take that person with you, or turn it down.
 - An angry gang may mean to jump you at the table. Going alone into that is a fight.
 - Test tour: new check "A gang asks for you".
-
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 

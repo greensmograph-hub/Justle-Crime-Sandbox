@@ -2,7 +2,7 @@ import { buyer, roomFor } from '../sim/hall';
 import type { Person } from '../sim/sim';
 import { contact, runs } from '../sim/smuggling';
 import { lotOf } from '../world/city';
-import { mainRoom, placeLevel, placeY } from '../world/interior';
+import { mainRoom, placeLevel, placeY, roomsOf } from '../world/interior';
 import { VIAS } from '../world/landings';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -23,8 +23,12 @@ function staff(g: Game, s: Staff) {
       const a = g.crowd.list.find(o => o.person === p); if (a && (a.mode === 'down' || a.mode === 'flee')) s.away.set(p.id, AWAY);
       return !(a && a.place === place) && !(a && a.mode === 'down') && !(s.away.get(p.id)! > 0);
     }); if (!out.length) continue;
-    const l = g.city.lots[lot], y = placeY(g.city, place), taken = g.crowd.list.filter(a => a.place === place), spots = spotsIn(g, l, mainRoom(g.city, place), y, who.length + taken.length).filter(q => taken.every(a => Math.hypot(a.x - q.x, a.z - q.z) > 0.7));
-    out.forEach(([p, role], i) => { const q = spots[i]; if (q) settle(g, p, lot, n, place, role, q, y, Math.atan2(q.x - g.player.x, q.z - g.player.z)); });
+    // The hall steward works out of the office, where there is one. Everybody else is out on the floor.
+    const l = g.city.lots[lot], y = placeY(g.city, place), office = roomsOf(g.city, place).find(r => r.kind === 'office');
+    for (const [p, role] of out) {
+      const taken = g.crowd.list.filter(a => a.place === place), q = spotsIn(g, l, (role === 'hall steward' && office) || mainRoom(g.city, place), y, who.length + taken.length).find(q => taken.every(a => Math.hypot(a.x - q.x, a.z - q.z) > 0.7));
+      if (q) settle(g, p, lot, n, place, role, q, y, Math.atan2(q.x - g.player.x, q.z - g.player.z));
+    }
   }
 }
 /** Which way in this person runs, if the player is standing with them in their room, where business is done. */

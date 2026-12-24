@@ -1,3 +1,4 @@
+import { eatAny } from './sim/street';
 import { ChatterView } from './ui/chatter';
 import { ballistic } from './game/ballistics';
 import { TracerView } from './render/tracers';
@@ -7,6 +8,7 @@ import { openRest } from './ui/rest';
 import { openShelf } from './ui/shelf';
 import { openCasherSafe, openGuard } from './ui/safe';
 import { BankView } from './render/bankfx';
+import { JuiceView } from './render/juice';
 import { SecurityView } from './render/security';
 import * as THREE from 'three';
 import './style.css';
@@ -21,12 +23,15 @@ import { Ambience } from './game/ambience';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
-import { buildCity, cullCity, growCity } from './render/cityMesh';
+import { husksOf } from './render/cars';
+import { buildCity, cullCity, growCity, paintShops } from './render/cityMesh';
+import { wornAt } from './sim/decor';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
 import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
+import { flungBody, flungCamera } from './game/thrown';
 import { riders } from './render/riders';
 import { CarView } from './render/cars';
 import { EnvelopeView } from './render/envelopes';
@@ -41,9 +46,12 @@ import { droneMesh } from './render/drones';
 import { CampaignView } from './render/campaign';
 import { onRacks } from './sim/cash';
 import { CrateView, RoomView } from './render/furniture';
+import { dark } from './sim/lease';
 import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
 import { CreatureView } from './render/creatures';
+import { DustView } from './render/dust';
+import { neglected } from './world/rundown';
 import { nameGangs } from './render/wardrobe';
 import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms } from './render/light';
@@ -55,11 +63,12 @@ import { Sim, onStill, turf, type State } from './sim/sim';
 import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
-import { saveSlot, TOUR_SAVE } from './tour/store';
+import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
+import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
-import { dressTitle } from './ui/title';
+import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { CityMap } from './ui/map';
 import { Panel } from './ui/panel';
@@ -69,8 +78,8 @@ import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
-let touring = false;
-const store = { get: (key = saveSlot(touring)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring), v); } catch { /* private mode: play on without saving */ } } };
+let touring = false, inRun = false;
+const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true, chatter: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -84,9 +93,9 @@ const grind = (c: Car | null) => (c ? Math.max(c.skid, lostTires(c.harm) ? Math.
 /** Everything that belongs to one city. Thrown away when you start another. */
 class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
-  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
+  private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
-  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private banks = new BankView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -104,10 +113,10 @@ class Session {
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
-    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
-    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
+    this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', worn: p => wornAt(this.game.sim, p), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
     this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); } });
@@ -115,7 +124,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.tracers.group, this.fumes.mesh, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.campaign.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.tracers.group, this.fumes.mesh, this.dust.points, camera);
   }
   show(f: () => void) { release(); f(); }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
@@ -160,12 +169,13 @@ class Session {
     camera.rotation.order = 'YXZ'; if (menu !== null || d.on || g.driving) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
+    else if (g.flung) { plainLens(camera); flungCamera(g, camera, dt); }
     else if (g.driving) driveCamera(g, camera, dt);
     else walkCamera(g, camera);
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    cullCity(this.city, eye, far); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); paintShops(this.city, l => wornAt(g.sim, l)); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);
@@ -173,18 +183,22 @@ class Session {
     }
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies);
+    if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
-    this.crates.update(s.crates, this.people.carried); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt);
-    this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); }
+    this.rooms.spin(dt, lot => dark(g.sim, lot));
+    this.crates.update(s.crates, this.people.carried); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt);
+    this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); this.ghostRoom.spin(dt); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || d.on || !!g.fallen || menu !== null || scoped, g.ads);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.flung || d.on || !!g.fallen || menu !== null || scoped, g.ads);
     this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
+    const here = lit?.inside && !d.on && menu === null ? this.interiors.room(lit.lot.id, p.x, p.y, p.z) : null;
+    psx.dust = this.dust.update(eye, !!here && neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned'), dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     this.chatter.update(g, camera, canvas.getBoundingClientRect(), options.chatter && menu === null && !d.on && !scoped && !g.fallen && !!$('panel').hidden && !!$('minigame').hidden);
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
@@ -215,14 +229,28 @@ function begin(sim: Sim | null) {
   }
   enter();
 }
-function enter() { playing = true; audio.menu(null); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
+function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
-  touring = true;
+  // A run being left is saved first, under its own key.
+  if (playing && inRun) session.save();
+  touring = true; inRun = !!sim.state.x.trial.id;
   session.game.endMini('quit'); session.panel.close(); held.clear(); $('toasts').replaceChildren();
   session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
 }
 function jump(c: Check) { swap(tourSim(c.go!)); setScene(session.game, c.go!); enter(); }
+function startRun(s: Scenario) {
+  const sim = tourSim(s.start); beginRun(sim, s); swap(sim); setScene(session.game, s.start); enter();
+  toast(`${s.title}: ${s.goal.text.toLowerCase()}. F1 shows the tasks.`);
+}
+function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
+/** Twice a second, ticks off the tasks of a scenario. */
+let lookAt = 0;
+function watchRun(dt: number) {
+  if (!inRun || (lookAt -= dt) > 0) return; lookAt = 0.5;
+  const met = advanceRun(session.game.sim);
+  tour.progress(met);
+}
 function resumeTour() { const t = store.get(TOUR_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
 
 addEventListener('resize', resize);
@@ -230,7 +258,7 @@ document.addEventListener('pointerlockchange', () => { $('lock').hidden = docume
 document.addEventListener('pointerlockerror', () => { free = true; });
 addEventListener('mousemove', e => {
   // If the browser refuses to capture the mouse, holding the button and dragging still works.
-  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen) return;
+  if (!playing || session.panel.isOpen || tour.isOpen || (document.pointerLockElement !== canvas && !(free && e.buttons)) || session.game.fallen || session.game.flung) return;
   if (session.game.mini) { session.game.mini.game.move(e.movementX, e.movementY); return; }
   const o = session.game.drone.on ? session.game.drone : session.game.player;
   // A closer view turns more slowly, so a far target is no harder to stay on.
@@ -247,16 +275,18 @@ canvas.addEventListener('mousedown', e => {
 // The right button aims, so it opens no menu over the game.
 addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.preventDefault(); });
 addEventListener('keydown', e => {
+  // Letters typed into a text box are not controls.
+  if (e.target instanceof HTMLInputElement && e.target.type === 'text') { if (e.code === 'Escape') session.panel.close(); return; }
   if (!ready || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
-  if (e.repeat || g.fallen) return;
+  if (e.repeat || g.fallen || g.flung) return;
   if (open) { if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); } return; }
   if (g.mini) { if (e.code === 'Escape') g.endMini('quit'); else g.mini.game.key(e.code, true); return; }
   held.add(e.code);
   switch (e.code) {
     case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
-    case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': g.say(g.sim.eat()); break;
+    case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': { const r = eatAny(g.sim); if (r.ok) g.sfx('chew'); g.say(r); break; }
     case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
     case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;
@@ -270,7 +300,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) session.step(dt); else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
@@ -279,10 +309,11 @@ let saved: State | null = null;
 try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
 const prefs = loadPrefs();
 psx.lines = prefs.lines; audio.muted = !prefs.sound;
-await dressTitle($('menu').querySelector('h1')!);
+const title = $('menu').querySelector('h1')!; await dressTitle(title);
+let stopTime = () => {};
 // The desktop app may play at once. A browser holds sound back until the first click or key.
 const beat = new BeatWorker();
-beat.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => { if (!playing) audio.menu(e.data); beat.terminate(); };
+beat.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => { if (!playing) { audio.menu(e.data); stopTime = keepTime(title, () => audio.menuTime()); } beat.terminate(); };
 audio.unlock();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (!playing) audio.unlock(); });
 /** Moves the loading bar on, and gives the page a chance to show it before the next piece of work holds everything up. */
@@ -296,6 +327,11 @@ await loading(0.3, 'Building the city');
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed(`justle-${Math.floor(Math.random() * 1000)}`)));
 const tour = new Tour({
   jump, resume: resumeTour, playing: () => playing, touring: () => touring, say: text => toast(text),
+  start: startRun, carryOn: carryOnRun,
+  run: () => {
+    const sim = session.game.sim, scenario = inRun ? runOf(sim) : undefined;
+    return scenario ? { scenario, done: sim.state.x.trial.done, day: Math.floor((sim.now() - sim.state.x.trial.from) / 24) + 1, have: scenario.goal.have(sim), lines: runLines(sim) } : null;
+  },
   shown: open => { if (open) release(); else grab(); },
   // Menu checks need the title screen. From inside a tour game that means saving and reloading.
   menu: part => { if (!playing) menu.show(part, true); else { session.save(); sessionStorage.setItem('justle-tour-menu', part); location.reload(); } },

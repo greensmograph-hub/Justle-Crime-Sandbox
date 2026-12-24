@@ -7,6 +7,7 @@ import type { Furn } from '../sim/sim';
 import type { Game, Near, Target } from './game';
 import { tasks, type Marker } from './markers';
 import { craftPlay } from './craft';
+import { juicePlay } from './juice';
 import { cashPlay } from './cash';
 import { fedsPlay } from './feds';
 import { gamblingPlay } from './gambling';
@@ -40,6 +41,8 @@ import { leasePlay } from './lease';
 import { talentPlay } from './talent';
 import { deliveriesPlay } from './deliveries';
 import { pestsPlay } from './pests';
+import { cornersPlay } from './corners';
+import { fobPlay } from './fob';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -60,7 +63,7 @@ export interface Play {
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetPlay, gamblingPlay,
+export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
   missionsPlay, stashPlay,
   crewPlay,
   frontsPlay,
@@ -73,7 +76,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, streetP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

@@ -144,6 +144,8 @@ Every business has a brand worked out from the city seed. Nothing about it is sa
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
 
+The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $3,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there.
+
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
 
@@ -322,7 +324,12 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 - **Rent** is the upkeep plus 3% of the price a day, with a deposit of two days.
 - **Debts** are whole bills the bank could not cover. Three days' worth may be owed; then a rented place is chained, and an owned unit goes dark (`dark`: nothing there runs or earns). Owing more than ten days forecloses it.
-- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`.
+- **Locked out**, the place is chained and emptied 48 hours later. A new way into a unit must respect `chained`. Cutting the chain takes bolt cutters in the hand (`cuttersOut`).
+- **A dark place** is also drawn with its lights off (`src/render/security.ts`).
+
+## Place names and porch theft
+
+`src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
 ## Police help
 
@@ -396,7 +403,7 @@ All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city wi
 ## Bank heists and federal agents
 Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`, the screens in `src/ui/`, and every number in `HEIST` and `FEDS` in `src/sim/data.ts`.
 - Every city has a main bank, with a strongroom, an alarm cabinet and up to six steel boxes in its basement. New games (`options.banks`) also get small branches and check cashers, placed in buildings that had no business so nothing else moves. Teller drawers, cashboxes, safes, gold and guards are in `HEIST`. A guard asks anybody standing behind the counter to leave (`src/game/guard.ts`). Check cashers' safes open by ear (`SafeWork` in `bankwork.ts`) or with a drill; what moves at these places is drawn by `src/render/bankfx.ts`.
-- Arrests and knockouts wake you in the lobby of Central Booking or the clinic (`lot.civic`, two tall buildings near home, whose ground floor nobody can own).
+- Arrests wake you at Central Booking and knockouts at the clinic (`lot.civic`). The clinic is the lobby of a tall building near home. Central Booking is a station house (`src/world/precinct.ts`, rooms in `src/interiors/rooms/precinct.ts`) on the open block nearest home, or where none is open, to one side of the Memorial park (`landmark.paved` draws the obelisk's paving in); a city with room for neither keeps it in a lobby. It is added at the end of `city.lots` after however many finished construction sites a save already had (`state.station.after`), so no lot changes its number.
 - Each bank has a strongroom, an alarm cabinet and steel boxes. `strongroom`, `strongboxes` and `ALARM` in `src/world/interior.ts` say where they are, so the rooms and the game always agree. The bank keeps office hours; its cash machine works all night.
 - A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
 - The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
@@ -491,7 +498,27 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 `src/sim/hangouts.ts`, with the rooms in `src/interiors/rooms/hangouts.ts` and the people in `src/game/hangouts.ts`. The pool hall and the gaming den are ground floor warehouses that nobody else claims, saved by place id and fitted out through `hangoutRooms`, so city generation is untouched. A hustle crew is a `CornerCrew` with `hustle` set: it holds no corner (`crewAt` skips it), its `corner` only names a district and is its key, and it does the works marked `hustle` in `rough.ts`. It is found on the local board (needs a computer) or in the den, never by gossip.
 
 ### Your own pool hall and gaming den
-`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good.
+`src/sim/talent.ts`, with the people in `src/game/talent.ts`, the screen in `src/ui/talent.ts`, the furniture in `src/render/hangout.ts` and every number in `TALENT` and `FURN` in `src/sim/data.ts`. Checked by `test/talent.test.ts`. A pool table makes a place the player owns a hall, an arcade cabinet or LAN desk a den; tables, clubs and machines can share the room. Each takes table money, stows it there as cash at closing, and draws street people looking for work. A night or a game is one look: two show how good they are, three whether they will rob or inform (a camera takes one off). Signing puts muscle on as a guard, hustlers as runners and hackers on cyber, at a higher crew level if they are good. Most evenings a corner crew is at a hall from 6 PM (`guestsOn`, worked out from the day, so nothing is saved). Punching a bag of the player's (`hitBag`) five times warms them up (`BAG` in `src/sim/needs.ts`).
+
+## Corners
+
+Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/ui/corners.ts` the phone, and `src/game/corners.ts` the seller and customers. `test/cornerselling.test.ts` checks them (`corners.test.ts` is about buildings on slanted corners).
+
+- One runner to a corner, selling one product from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
+- Prices come from `ITEMS` and the market. `SELL` only says what a corner's crowd pays against that, when they are out and which districts suit them. Brick is sold as chips (`chip`). Vapes also follow `trend`, which is worked out from the day and the seed.
+- A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
+- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops and arrests.
+- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Over 30 days in 4 cities:
+
+| A day | Weed | Vapes | Brick chips |
+| --- | --- | --- | --- |
+| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
+| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
+| 1 corner | $207, $119 | $337, $196 | $566, $196 |
+| 8 corners across town | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+
+- `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
+- `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
@@ -509,6 +536,10 @@ After City of Gangsters. Rules are in `src/sim/upgrades.ts`, the workbench and h
 - **Improved machines** turn out a quarter more. `skillFor` says which skill it takes. Skills never lock the ordinary machine. `better` travels with a machine when it is boxed up, so anything that moves furniture has to pass it on.
 - **Extra goods** come in whole units. What is left over waits in `part` on the machine, and what filters save waits in `saved`, so nothing is lost to rounding.
 - **Side goods:** a shop the player owns outright makes a line of its own every few days (`SIDE`, picked by `sideOf` from the seed). They go on a rack there while it holds less than two rounds, and otherwise wait for pick up. After two rounds the shop stops until somebody comes.
+
+## Walls and floors
+
+Places the player owns or rents can be redecorated (`src/sim/decor.ts`, menu in `src/ui/decor.ts`). `THEMES` is the list of wall and floor pairs; a new look is one more line there. Rooms above the street take the theme as they are built (`src/interiors/build.ts`). A street shop's inside is part of its block's mesh, so `paintShops` in `src/render/cityMesh.ts` redraws just those faces in place.
 
 ## Weapons
 `WEAPONS` in `src/sim/arms.ts` says what each one does, `src/render/held.ts` has the models and `src/ui/icons.ts` the pictures. Keys 2 and 3 are the slots for something to swing and a gun; pressing one again changes to the next. All guns share `state.weapons.ammo`. Hand one out with `giveWeapon`. A price of 0 keeps it out of pawn shops.

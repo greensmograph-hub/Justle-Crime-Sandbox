@@ -7,6 +7,7 @@ import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
 import { leaveCar } from './drive';
 import type { Game } from './game';
+import { fling } from './thrown';
 import type { Ride } from '../sim/needs';
 
 export interface Car extends Motion { harm: Harm;
@@ -21,6 +22,8 @@ export interface LooseTire { kind: CarKind; color: number; x: number; y: number;
 export interface Mark { x: number; y: number; z: number; yaw: number; len: number; t: number }
 /** Cars come and go no nearer than this. */
 const FAR = 140;
+/** How hard a motorcycle has to hit, in m/s straight into something, to throw its rider. */
+const THROWN = 5.5;
 const LANE = 2, PUFFS = 110, TIRES = 12, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
@@ -39,6 +42,7 @@ export class Traffic {
     g.city.parked.forEach((s, i) => {
       let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
       if ((i * 7 + g.city.seed) % 13 === 4) kind = bikeFor(i + g.city.seed);
+      if (s.kind) kind = s.kind;
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
     for (let i = this.drivers(); i > 0; i--) this.join(i);
@@ -198,6 +202,7 @@ export class Traffic {
     const g = this.g, s = SPECS[c.kind], n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
     let hit = 0, at = { o: 0, nx: 0, nz: 0 }; const others = new Map<Car, { hit: number; o: number; nx: number; nz: number }>();
     this.wheels(c);
+    const going = { vx: c.vx, vz: c.vz };
     for (let i = 0; i < n; i++) {
       driveCar(c, s, pedals, dt / n);
       for (const o of ends(c)) {
@@ -224,7 +229,7 @@ export class Traffic {
       for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
       if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
       joltCargo(g, c, hit);
-      if (s.bike) { if (hit > 8 && g.driving === c) this.thrown(c, hit); }
+      if (s.bike) { if (hit > THROWN && g.driving === c) this.thrown(c, hit, going.vx, going.vz); else c.spin *= 0.35; } // a knock does not send a bike spinning
       else if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.second) * dt) this.ignite(c);
@@ -236,8 +241,10 @@ export class Traffic {
     if (c.mode === 'traffic') { const a = this.g.crowd.make('civ', c.x + Math.cos(c.yaw) * -1.3, c.z + Math.sin(c.yaw) * 1.3, null); a.mode = 'flee'; a.hold = 10; c.mode = 'parked'; c.knocked = true; }
     c.down = true;
   }
-  /** A hard crash on a motorcycle puts the player on the road. */
-  private thrown(c: Car, hit: number) { leaveCar(this.g); c.down = true; this.g.hooks.toast('You came off the bike', 'bad'); this.g.hurtPlayer(Math.round((hit - 6) * 2.5)); }
+  /** A crash on a motorcycle sends the player over the bars. The bike drops where it hit instead of sliding away. */
+  private thrown(c: Car, hit: number, vx: number, vz: number) {
+    const g = this.g; leaveCar(g); fling(g, c, vx, vz); c.down = true; c.vx *= 0.2; c.vz *= 0.2; c.spin *= 0.2; g.hooks.toast('You came off the bike', 'bad'); g.hurtPlayer(Math.max(3, Math.round((hit - 6) * 2.5)));
+  }
   /** One hard knock, `o` metres ahead of the middle, from a surface facing (nx, nz): dents, glass and tires. */
   knock(c: Car, hit: number, o: number, nx: number, nz: number) {
     const g = this.g, s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), x = clamp(-(nx * cs - nz * sn), -1, 1), z = clamp((-o - ((nx * sn + nz * cs) * s.wide) / 2) / (s.len / 2), -1, 1), near = dist2(c.x, c.z, g.player.x, g.player.z);

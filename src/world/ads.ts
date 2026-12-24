@@ -140,7 +140,7 @@ export function displaysOf(city: City): Displays {
   }
   // Fly posters and tags on blank walls that face open ground, and old painted adverts on brick that shows over a lower neighbour.
   for (const l of lots) {
-    if (l.mark || l.slant || l.yard || l.civic) continue;
+    if (l.mark || l.slant || l.yard || l.civic || l.former) continue;
     const kind = kindOf(city, l), wealth = wealthOf(kind), d = districtAt(l.block), f = lotFrame(l), rough = { downtown: 0.12, suburb: 0.08, rowhouse: 0.35, oldtown: 0.7, projects: 0.9, industrial: 0.8 }[kind], faded = facadeOf(city, l)[0] === 'brick' ? { downtown: 0.4, suburb: 0, rowhouse: 0.4, oldtown: 0.75, projects: 0.4, industrial: 0.75 }[kind] : 0;
     for (const end of [0, 1] as const) {
       if (city.type && kind === 'projects' && l.id % 7 === 3 && end) continue; // this one has a mural
