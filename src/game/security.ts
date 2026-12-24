@@ -277,7 +277,8 @@ export function rummage(g: Game, q: Cache & { stash: Stash }) {
 export const closedPlace = (g: Game, place: number) => { const b = g.sim.bizAt(place); return !!b && b.faction !== 0 && (b.status === 'shut' || g.sim.isClosed(b)); };
 const wasOpen = new WeakSet<Actor>();
 /** Whether somebody has any business in the room they are in at this hour. */
-const offHours = (g: Game, a: Actor) => closedPlace(g, a.place) || (!!a.here && !inRoom(a.here.role, a.here.room, g.sim.state.hour, a.here.id));
+// The station house is never off duty.
+const offHours = (g: Game, a: Actor) => closedPlace(g, a.place) || (!!a.here && a.here.role !== 'officer' && !inRoom(a.here.role, a.here.room, g.sim.state.hour, a.here.id));
 /** Sends the people in closed businesses, offices and empty homes away, and brings them back when it is time. */
 function hours(g: Game) {
   const s = live(g);

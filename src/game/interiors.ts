@@ -97,7 +97,7 @@ export class Interiors {
     if (cut) {
       const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
       if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
-      uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); if (l.mark && l.mark !== 'clocktower') uniforms.uShaft.value.set(0, 0, -1, -1); else uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
+      uniforms.uLot.value.set(l.x0, l.z0, l.x1, l.z1); if (l.mark && l.mark !== 'clocktower' && l.mark !== 'precinct') uniforms.uShaft.value.set(0, 0, -1, -1); else uniforms.uShaft.value.set(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
     } else { uniforms.uLot.value.set(0, 0, -1, -1); uniforms.uShaft.value.set(0, 0, -1, -1); }
   }
   /** Closes the stairwell above and below the floors that are loaded, so nobody sees out through the gap. */
