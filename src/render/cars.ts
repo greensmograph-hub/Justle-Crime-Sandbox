@@ -61,6 +61,7 @@ export class CarView {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
     for (const c of t.cars) {
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
+      if (SPECS[c.kind].pedal) continue; // see bicycles.ts
       const s = SPECS[c.kind], k = KIND[c.kind], id = this.ids[c.kind], skin = k.skins[c.color % k.skins.length];
       G.makeRotationY(c.yaw).setPosition(c.x, c.y, c.z);
       if (s.bike) { this.bike(c, d > NEAR && c.mode !== 'player', skin, night, t.clock, alert); continue; }

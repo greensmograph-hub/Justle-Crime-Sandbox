@@ -159,6 +159,7 @@ export class Ambience {
   private traffic(list: Emitter[]) {
     const { ears, g } = this, mine = g.driving;
     for (const c of g.traffic.cars) {
+      if (SPECS[c.kind].pedal) continue;
       if (c === mine || c.mode === 'parked' || c.harm.burnt) continue;
       const dx = c.x - ears.x, dz = c.z - ears.z, d = Math.hypot(dx, dz); if (d > 60) continue;
       const v = Math.hypot(c.vx, c.vz), away = ((c.vx - (mine?.vx ?? 0)) * dx + (c.vz - (mine?.vz ?? 0)) * dz) / (d || 1);
