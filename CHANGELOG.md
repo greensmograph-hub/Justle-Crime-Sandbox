@@ -10,7 +10,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
 - Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
 - An arrest leaves you at the front desk, facing the door.
-- Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
+- Older saves get the station too. Nothing you own moves or changes. Where no block is open (mostly Small cities), it goes in the Memorial park, beside the obelisk. A city with room for neither keeps the old lobby station.
 - Test tour: "The police station house".
 - Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.

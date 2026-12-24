@@ -72,4 +72,19 @@ describe('the station house', () => {
       }
     }
   });
+
+  it('goes beside the obelisk where no block is open, and leaves the rest of the park', () => {
+    // A Small coast city whose every park holds a landmark.
+    const make = () => generateCity(3049036332, 5, 'coast', true, true, 'metro', null, true, true), was = make(), now = make(), l = placePrecinct(now)!;
+    const obelisk = now.landmarks.find(m => m.kind === 'obelisk')!, block = now.blocks[obelisk.block], g = stationGround(l);
+    expect(l.block).toBe(obelisk.block);
+    expect(block.plaza).toBeFalsy();
+    expect(g.x0 > block.x0 && g.x1 < block.x1 && g.z0 > block.z0 && g.z1 < block.z1).toBe(true);
+    expect(Math.max(g.x0 - obelisk.x, obelisk.x - g.x1)).toBeGreaterThanOrEqual(6.9);
+    expect(now.lots.slice(0, -1).map(q => [q.id, q.x0, q.z0, q.biz, q.civic === 'police' ? '' : q.name])).toEqual(was.lots.map(q => [q.id, q.x0, q.z0, q.biz, q.civic === 'police' ? '' : q.name]));
+    for (const p of now.props) expect(p.x > g.x0 && p.x < g.x1 && p.z > g.z0 && p.z < g.z1).toBe(false);
+    // The trees on the far side of the obelisk stay.
+    const far = (p: { kind: string; x: number; z: number }) => p.kind === 'tree' && Math.abs(p.x - obelisk.x) < block.x1 - block.x0 && (p.x - obelisk.x) * (obelisk.x - l.x0) > 0 && p.z > block.z0 && p.z < block.z1;
+    expect(now.props.filter(far)).toEqual(was.props.filter(far));
+  });
 });
