@@ -120,20 +120,23 @@ export class Screens {
     const { sim } = this.g, s = sim.state, k = sim.kind(b), spec = BIZ[k], rows: Row[] = [], mine = b.faction === 0, gang = b.faction > 0, d = sim.district(b.lot);
     rows.push({ h: 'Talk' }, { label: 'Catch up', note: 'Trust +2', off: p.chatDay === s.day, run: () => sim.chat(p) }, ...(gang ? [] : this.jobRows(p, b.lot)));
     if (spec.sells.length) rows.push({ h: 'Buy supplies', tone: 'goal' }, ...spec.sells.map(i => {
-      const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
-      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
+      const spare = sim.spare(b, i), own = sim.uses(b).includes(i), n = Math.min(ITEMS[i].crate, spare), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
+      return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: ${own ? 'none to spare' : 'sold out'}`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${spare} ${own ? 'to spare' : 'in stock'}`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
     }));
     if (SCANNER.at.includes(k) && !gang) rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'pager', label: hasScanner(sim) ? 'Fob scanner: owned' : 'Fob scanner', note: `${money(SCANNER.price)} · Copies the code of a key fob, for the cars that lock by one`, off: hasScanner(sim), run: () => buyScanner(sim) });
     if (k === 'garden') rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'cutters', label: hasWeapon(sim, 'cutters') ? 'Bolt cutters: owned' : 'Bolt cutters', note: `${money(WEAPONS.cutters.price)} · ${WEAPONS.cutters.note}`, off: hasWeapon(sim, 'cutters'), run: () => { const r = buyWeapon(sim, 'cutters'); if (r.ok) this.g.weapon = slotOf('cutters'); return r; } }, ...dollyRows(this.g, k));
     else { const tools = dollyRows(this.g, k); if (tools.length) rows.push({ h: 'Tools', tone: 'goal' }, ...tools); }
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
-    if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) });
+    const sale = (i: Item, trusted: boolean): Row => {
+      const have = sim.carrying(i), want = b.demand[i] ?? 0;
+      return { icon: i, label: `${ITEMS[i].name}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
+    };
+    // Supplies are only listed while they are short of them.
+    const short = sim.uses(b).filter(i => (b.demand[i] ?? 0) > 0);
+    if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) }, ...short.map(i => sale(i, sim.canSupply(b))));
     else if (!gang) {
       const trusted = sim.canDeal(b);
-      rows.push({ h: trusted ? 'Sell' : 'They might buy, once they trust you', tone: 'cash' }, ...(Object.keys(spec.buys) as Item[]).map(i => {
-        const have = sim.carrying(i), want = b.demand[i] ?? 0;
-        return { icon: i, label: `${ITEMS[i].name}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
-      }));
+      rows.push({ h: trusted ? 'Sell' : 'They might buy, once they trust you', tone: 'cash' }, ...[...Object.keys(spec.buys) as Item[], ...short].map(i => sale(i, trusted)));
       if (trusted) rows.push({ row: (Object.keys(TIERS) as Tier[]).map(t => ({ label: TIERS[t].label, on: sim.tierOf(b) === t, note: `trust ${signed(TIERS[t].rel)}`, run: () => sim.setTier(b, t) })) });
     }
     if (k === 'garage' || k === 'chop') {
