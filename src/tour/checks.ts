@@ -842,9 +842,9 @@ export const CHECKS: Check[] = [
         },
         place: (g: Game) => byCorner(g, at),
       }; })() },
-    { id: 'guard-kit', title: 'Cheap muscle and good muscle', todo: 'Your new guard is watching this corner with nothing in their hands. Open Empire (Tab), find your crew and pick the guard. Read how good they are and the pay. Hand them your bat, then take it back and buy them a revolver. Open Empire, find this corner and look at the lookout.', expect: 'A new guard reads Green, still Green with a bat and Solid with a revolver, the share of sweeps they spot and the daily pay go up with it, and what you hand over leaves your pockets and comes back when you take it. The corner card gives the same figure.',
+    { id: 'guard-kit', title: 'Cheap muscle and good muscle', todo: 'Your new guard is watching this corner with nothing in their hands. Open Empire (Tab), find your crew and pick the guard. Read how good they are and the pay. Hand them your bat, then take it back and hand them your revolver. Open Empire, find this corner and look at the lookout.', expect: 'A new guard reads Green, still Green with a bat and Solid with a revolver, the share of sweeps they spot and the daily pay go up with it, and what you hand over leaves your pockets and comes back when you take it. The corner card gives the same figure.',
       go: (() => { let at = -1; return {
-        sim: (s: Sim) => { const { at: c, seller } = cornerSet(s, 'weed'); at = c; const w = hands(s, 1)[0]; s.assign(w, 'guard', seller.post); postLookout(s, c, w); s.state.weapons.bat = true; },
+        sim: (s: Sim) => { const { at: c, seller } = cornerSet(s, 'weed'); at = c; const w = hands(s, 1)[0]; s.assign(w, 'guard', seller.post); postLookout(s, c, w); s.state.weapons.bat = true; giveWeapon(s, 'snub'); },
         place: (g: Game) => byCorner(g, at),
       }; })() },
     { id: 'corner-gangs', title: 'A corner a gang sells on', todo: 'This corner belongs to a gang, and they have been selling on it for a while. Watch from here, then open Rivals (Tab) and find what they sell.', expect: 'Their seller stands in gang clothes with customers of their own, in the hours their product sells. The corner has turned relaxed, trendy or rough to match, and Rivals names the product and how many corners they sell on.',

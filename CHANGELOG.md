@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
+- Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
+- A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.
+
 ## 0.72.0
 
 - Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.

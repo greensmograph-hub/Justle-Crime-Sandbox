@@ -26,6 +26,11 @@ describe('a small sale in the street', () => {
     expect(g.wanted).toBe(0); wait(10); expect(g.wanted).toBe(0);
     wait(HANDSALE.wait); expect(g.wanted).toBe(1);
   });
+  it('brings no extra officers, unless something worse happens', () => {
+    const cops = () => { g.crowd.list = []; const { populate } = Object.getPrototypeOf(g.crowd) as { populate(this: unknown): void }; for (let i = 0; i < 40; i++) populate.call(g.crowd); return g.crowd.list.filter(a => a.kind === 'cop').length; };
+    sell(scene(1), 0); wait(HANDSALE.wait + 1); expect(g.wanted).toBe(1); expect(g.petty).toBe(true);
+    const few = cops(); g.setWanted(1); expect(g.petty).toBe(false); expect(cops()).toBeGreaterThan(few);
+  });
   it('is forgotten once the player has left', () => {
     sell(scene(3), 0); g.player.x += HANDSALE.clear + 5; wait(HANDSALE.wait * 2);
     expect(g.wanted).toBe(0);

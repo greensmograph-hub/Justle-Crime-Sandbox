@@ -12,7 +12,7 @@ describe('how good a guard is', () => {
   it('goes up with experience and with what they carry, and the wage with it', () => {
     const { s, p } = set(), green = gradeOf(s, p), cheap = s.wage(p); expect(gradeWord(green)).toBe('Green');
     s.state.weapons.bat = true; expect(equip(s, p, 'bat').ok).toBe(true); expect(gradeOf(s, p)).toBeGreaterThan(green); expect(s.wage(p)).toBeGreaterThan(cheap); expect(s.state.weapons.bat).toBe(false);
-    arrivesKnowing(s, p, 5, 'careful', 0); expect(equip(s, p, 'pistol', true).ok).toBe(true); expect(gradeWord(gradeOf(s, p))).toBe('Seasoned'); expect(s.state.dirty).toBe(1400); expect(s.state.weapons.bat).toBe(true);
+    arrivesKnowing(s, p, 5, 'careful', 0); expect(equip(s, p, 'pistol').ok).toBe(false); s.state.weapons.pistol = true; expect(equip(s, p, 'pistol').ok).toBe(true); expect(gradeWord(gradeOf(s, p))).toBe('Seasoned'); expect(s.state.weapons.pistol).toBe(false); expect(s.state.weapons.bat).toBe(true);
     expect(s.wage(p)).toBeGreaterThan(cheap * 1.4); expect(s.bend('fight', p)).toBeGreaterThan(1.6);
   });
   it('says what they would be before they are hired or armed', () => {
