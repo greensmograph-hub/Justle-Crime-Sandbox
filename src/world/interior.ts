@@ -240,6 +240,8 @@ function plan(city: City, l: Lot): Plan {
   if (hasLobby(l)) { const r = room('lobby', WALL, WALL, R, k.c0); merge(r, level.rooms[1]); door('street', w / 2, WALL / 2, 'u', 1.2); }
   else if (isDockHall(l)) {
     // The longshoremen's hall has the whole ground floor, back to the yard: the warehouse, and beside it the office and the men's room.
+    // The corridor stops at the stairs, or it would run through the warehouse.
+    for (const r of level.rooms) if (r.kind === 'corridor') r.u1 = 2.75;
     const lobby = room('passage', WALL, WALL, 2.75, k.c0); merge(lobby, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
     const id = unit('warehouse', l.id), a = R - (w < 14 ? HALL_OFFICE.small : HALL_OFFICE.w), mid = WALL + HALL_OFFICE.d, main = room('warehouse', 2.87, WALL, a - 0.12, k.back, id);
     door('unit', 2.81, (WALL + k.c0) / 2, 'v', 1.05, DOOR_H, id); if (l.floors > 1) main.high = levelY(1) + 2.9 - level.y;

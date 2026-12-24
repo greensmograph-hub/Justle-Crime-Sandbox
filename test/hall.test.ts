@@ -36,6 +36,9 @@ describe('the hall and the freight office', () => {
       const place = roomFor(s, 'sea'), rooms = roomsOf(s.city, place), main = mainRoom(s.city, place), plan = planOf(s.city, lot);
       expect(lotOf(place), `${seed}`).toBe(lot); expect(buyer(s).lot).toBe(lot); expect(rooms.map(r => r.kind).sort()).toEqual(['breakroom', 'office', 'warehouse']);
       expect((main.u1 - main.u0) * (main.v1 - main.v0), `${seed}`).toBeGreaterThan(60);
+      // No shared corridor or wall runs through it: no two rooms on the floor overlap.
+      const ground = plan.levels.find(l => l.n === 0)!.rooms;
+      for (const [i, a] of ground.entries()) for (const b of ground.slice(i + 1)) expect(a.u0 < b.u1 - 0.01 && a.u1 > b.u0 + 0.01 && a.v0 < b.v1 - 0.01 && a.v1 > b.v0 + 0.01, `${seed} ${a.kind} over ${b.kind}`).toBe(false);
       // Nothing is left under the high roof, and nobody else has a place down there.
       if (main.high) expect(plan.levels.find(l => l.n === 1)!.rooms.map(r => r.kind).sort()).toEqual(['corridor', 'stairs']);
       expect([...plan.units.values()].filter(u => u.level === 0).map(u => u.place)).toEqual([place]);
