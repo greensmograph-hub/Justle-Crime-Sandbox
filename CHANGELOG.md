@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.
 - Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
 - Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
 - An arrest leaves you at the front desk, facing the door.
@@ -208,7 +209,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs come to you too. If you have a guard at a place, a manager or a captain, a gang that wants to talk tells them, and they tell you. Before you answer you can have it looked into, send money ahead, or take that person with you, or turn it down.
 - An angry gang may mean to jump you at the table. Going alone into that is a fight.
 - Test tour: new check "A gang asks for you".
-
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 

@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -65,6 +65,7 @@ export const roomsOf = (city: City, place: number) => planOf(city, lotOf(place))
 /** The biggest room of a place: where people stand, loot lies and deliveries make sense. */
 export const mainRoom = (city: City, place: number) => roomsOf(city, place).reduce((a, b) => (area(b) > area(a) ? b : a));
 /** How much deeper a two-storey club is dug, how high its balcony is, and how far that comes out from the street wall. */
+export const HALL_OFFICE = { w: 4.5, small: 3.5, d: 6 };
 export const CLUB_DROP = 2.4, DECK = 2.55, BALCONY = 2.6, WASH = { w: 3.4, d: 3 }, STAIR = { w: 1.25, run: 3.3 };
 /** Cellars that stay one storey, and ones with no corner free for a washroom, because of what is in a game saved before either. */
 const low = new WeakSet<Lot>(), unwashed = new WeakSet<Lot>();
@@ -238,7 +239,18 @@ function plan(city: City, l: Lot): Plan {
     if (rest && !beside!.store) lease(...rest);
   }
   if (hasLobby(l)) { const r = room('lobby', WALL, WALL, R, k.c0); merge(r, level.rooms[1]); door('street', w / 2, WALL / 2, 'u', 1.2); }
-  else {
+  else if (isDockHall(l)) {
+    // The longshoremen's hall has the whole ground floor, back to the yard: the warehouse, and beside it the office and the men's room.
+    // The corridor stops at the stairs, or it would run through the warehouse.
+    for (const r of level.rooms) if (r.kind === 'corridor') r.u1 = 2.75;
+    const lobby = room('passage', WALL, WALL, 2.75, k.c0); merge(lobby, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+    const id = unit('warehouse', l.id), a = R - (w < 14 ? HALL_OFFICE.small : HALL_OFFICE.w), mid = WALL + HALL_OFFICE.d, main = room('warehouse', 2.87, WALL, a - 0.12, k.back, id);
+    door('unit', 2.81, (WALL + k.c0) / 2, 'v', 1.05, DOOR_H, id); if (l.floors > 1) main.high = levelY(1) + 2.9 - level.y;
+    room('office', a, WALL, R, mid, id); door('inner', a - 0.06, mid - 1.2, 'v'); room('breakroom', a, mid + 0.12, R, k.back, id); door('inner', a - 0.06, mid + 1.2, 'v');
+    for (const b of baysIn(l)) level.openings.push({ u: b.u, v: WALL / 2, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key });
+    // The back door opens into the warehouse.
+    backWay(level); for (const o of level.openings) if (o.type === 'back') o.place = id;
+  } else {
     const r = room('passage', WALL, WALL, PASSAGE - 0.15, k.c0); merge(r, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
     if (up) lease(PASSAGE, R);
     else if (shed) {
@@ -254,8 +266,7 @@ function plan(city: City, l: Lot): Plan {
       else home(R - PASSAGE < 5 ? 'studio' : 'flat', PASSAGE, R, l.id);
     }
   }
-  intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
-  backWay(level);
+  if (!isDockHall(l)) { intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); backWay(level); }
 
   /**
    * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
@@ -297,6 +308,13 @@ function plan(city: City, l: Lot): Plan {
   const smart = l.floors > 2 && (use === 'offices' ? rng.chance(0.5) : style === 'downtown' || (l.floors > 4 && rng.chance(0.5))), tall = smart ? tallOf(l) : null;
   for (let n = 1; n < l.floors; n++) {
     open(n, 2.9);
+    // The longshoremen's hall reaches up through the next floor, so only the landing is left there.
+    if (n === 1 && isDockHall(l)) {
+      level.rooms = level.rooms.filter(r => r.kind === 'stairs'); level.openings = level.openings.filter(o => o.u < 2.75);
+      room('corridor', WALL, k.c0, 2.75, k.c1); door(null, 1.55, k.s0 - 0.06, 'u', 2.4);
+      skip(() => { if (use === 'offices') suites(false); else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b)); split(bx, R, 4, () => { unit('studio'); }); });
+      continue;
+    }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;
     // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
     const taken = n === 1 && (up > 0 || shed === 'hall'), normal = () => {

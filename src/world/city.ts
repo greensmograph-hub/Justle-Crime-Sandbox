@@ -257,12 +257,16 @@ export const besideId = (l: Lot, n: number) => 80000 + n * 1000 + l.id;
 
 /** How an industrial building without a shop uses its ground floor: one hall two floors high, a row of small units, or one open floor. */
 export type Shed = 'hall' | 'row' | 'floor';
-export const shedOf = (l: Lot): Shed | null => { if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
+/** The building by the pier that is the longshoremen's hall: one big warehouse with its office. Which it is is in the save, see sim/hall.ts. */
+const dockHalls = new WeakSet<Lot>();
+export const keepDockHall = (l: Lot) => { dockHalls.add(l); };
+export const isDockHall = (l: Lot) => dockHalls.has(l);
+export const shedOf = (l: Lot): Shed | null => { if (dockHalls.has(l)) return l.floors > 1 ? 'hall' : 'floor'; if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
 /** The units in the row, along the front. Halls and open floors are one. A long hall has an office above its far end, over a lower part. */
 export function shedUnits(l: Lot): [number, number][] {
   const end = lotFrame(l).w - WALL, W = end - PASSAGE, n = shedOf(l) === 'row' ? Math.min(4, Math.floor((W + 0.12) / 5.2)) : 1, w = (W - (n - 1) * 0.12) / n; return Array.from({ length: n }, (_, i) => [PASSAGE + i * (w + 0.12), PASSAGE + i * (w + 0.12) + w]);
 }
-export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w - WALL; return shedOf(l) === 'hall' && end - PASSAGE >= 14 ? end - 5 : null; };
+export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w - WALL; return !dockHalls.has(l) && shedOf(l) === 'hall' && end - PASSAGE >= 14 ? end - 5 : null; };
 export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
