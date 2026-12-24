@@ -10,6 +10,8 @@ import type { Furn, Person, Role } from '../sim/sim';
 import { CURB, SIDEWALK, entryU, lotFrame, lotOf, outwardYaw } from '../world/city';
 import { placeLevel } from '../world/interior';
 import { onRoad } from '../sim/routes';
+import { cornerOf } from '../sim/corners';
+import { sellingNow } from './corners';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -77,8 +79,10 @@ export function beat(g: Game, p: Person): { work: Furn[]; racks: Furn[] } {
   return { work: [], racks };
 }
 const role = (p: Person) => p.crew === 'operator' || p.crew === 'runner' || p.crew === 'manager' || p.crew === 'hacker';
+/** Out on a corner instead, see corners.ts. */
+const selling = (g: Game, p: Person) => p.crew === 'runner' && cornerOf(g.sim, p) >= 0;
 /** Whether they should be at their post. They don't all turn up, or leave, in the same minute. */
-const due = (g: Game, p: Person) => role(p) && onClock(g.sim, p, g.sim.state.hour - (p.id % 5) * 0.06);
+const due = (g: Game, p: Person) => role(p) && !selling(g, p) && onClock(g.sim, p, g.sim.state.hour - (p.id % 5) * 0.06);
 const named = (f: Furn) => spoken(f.kind);
 /** Whether this is somebody who goes round at their work, and whether this figure is one already doing so. */
 export const walks = role;
@@ -160,7 +164,7 @@ function move(g: Game, r: Roster, id: number, h: Hand, dt: number) {
   // Hurt or frightened, they are on their own.
   if (a.mode !== 'stand') { a.errand = a.working = false; a.carries = undefined; r.hands.delete(id); r.away.set(id, 30); return; }
   a.working = false; a.carries = undefined;
-  const wanted = due(g, p), bye = role(p) ? 'Heading home' : 'Heading off';
+  const wanted = due(g, p), bye = role(p) && !selling(g, p) ? 'Heading home' : 'Heading off';
   if (!wanted && !h.leaving) { h.leaving = true; h.load = undefined; h.spent = h.work = 0; h.goal = { ...wayIn(g, h.post), yaw: 0, furn: null }; h.doing = bye; }
   else if (wanted && (h.leaving || p.post !== h.post || p.crew !== h.role)) {
     // Moved somewhere in walking distance, they walk there. Anywhere else, they leave first.
@@ -217,7 +221,7 @@ export const postsPlay: Play = {
   home(g) { rosters.delete(g); },
 };
 /** What a worker in sight is doing just now, or nothing for one who is somewhere else. */
-export const doing = (g: Game, p: Person) => rosters.get(g)?.hands.get(p.id)?.doing ?? '';
+export const doing = (g: Game, p: Person) => rosters.get(g)?.hands.get(p.id)?.doing ?? sellingNow(g, p.id);
 export const jobLabel = (g: Game, p: Person) => {
   const j = jobOf(g.sim, p); if (!j) return '';
   return j.chain ? ASSIGN.chains.find(c => c.id === j.chain)?.name ?? '' : `${j.at?.length ?? 0} picked`;

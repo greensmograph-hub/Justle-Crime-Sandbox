@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
+- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick pays the most and brings the most police.
+- Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
+- Your seller stands on the corner during their hours, with customers coming and going.
+- Test tour: "Selling on a corner".
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.

@@ -973,11 +973,15 @@ export class Sim {
     }
     s.jobs = s.jobs.filter(j => !j.done);
   }
+  /** What sellers leave on the racks at a place: two batches of anything the machines there still need. */
+  keptBack(lot: number) {
+    const keep: Partial<Record<Item, number>> = {};
+    for (const f of this.furnIn(lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
+    return keep;
+  }
   /** Runners work a real route: stock comes from their post, buyers must trust you and still want goods. */
   private runRoute(p: Person) {
-    const from = this.bizAt(p.post) ?? this.home(), s = this.state, keep: Partial<Record<Item, number>> = {};
-    // Leave two batches of anything the machines here still need.
-    for (const f of this.furnIn(from.lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
+    const from = this.bizAt(p.post) ?? this.home(), s = this.state, keep = this.keptBack(from.lot);
     for (const item of [...PRODUCTS].sort((a, b) => ITEMS[b].price - ITEMS[a].price)) {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && !this.isClosed(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];

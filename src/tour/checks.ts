@@ -65,10 +65,12 @@ import { brandOf } from '../world/brands';
 import { displaysOf, type Hung } from '../world/ads';
 import { brandingOf, kindOf } from '../world/branding';
 import { liveAds } from '../sim/adverts';
+import { openCorner } from '../sim/corners';
+import { gather, standOf } from '../game/corners';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, blockAt, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type DistrictKind, type LandmarkKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, blockAt, entryU, groundHeight, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type DistrictKind, type LandmarkKind, type Lot } from '../world/city';
 import { backDoors } from '../world/backdoors';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, lineup, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
@@ -705,6 +707,17 @@ export const CHECKS: Check[] = [
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
       }; })() },
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
+  ]),
+  ...group('New 19: corners', [
+    { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
+      go: (() => { let at = -1; return {
+        sim: (s: Sim) => { s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), p = hands(s, 1)[0]; at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 }); s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(p, 'runner', b.lot); openCorner(s, at, p, 'weed'); cash(s, 1000); },
+        place: (g: Game) => {
+          // On the pavement a few steps along from them, on whichever side is clear.
+          const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * 4.2, z: q.z + sz * k * 4.2 })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
+          stand(g, { ...o, y: groundHeight(g.city, o.x, o.z) }); gather(g); face(g, q);
+        },
+      }; })() },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },

@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { CREW, POSTS, POST_KEYS, SKILLS, SKILL_KEYS, bail, bailCost, callDoctor, doctorCost, hoursToFit, memberOf, missing, nextLevel, plight, promote, supportFamily, teach } from '../sim/crew';
 import { clockText } from '../sim/schedule';
+import { cornerOf } from '../sim/corners';
 import { money, type Person, type Sim } from '../sim/sim';
 import type { Screen } from './features';
 import type { Row } from './panel';
@@ -14,8 +15,8 @@ export const title = (sim: Sim, p: Person) => { const m = memberOf(sim, p); retu
 /** What to say about somebody in a list: trouble first, then anything waiting for the player. */
 export function standing(sim: Sim, p: Person): string {
   const m = memberOf(sim, p), bad = plight(sim, p); if (bad) return bad;
-  const on = clockText(sim, p);
-  return `${title(sim, p)}, ${p.crew} at ${sim.lotName(p.post)}${on ? `, ${on}` : ''}${bodyOf(sim, p).waiting ? ' · wants a word' : ['', ' · tired', ' · worn out'][fatigueOf(bodyOf(sim, p).energy)]}${m.points ? ' · ready to learn' : m.level >= CREW.captain && !m.captain ? ' · could be a captain' : ''}`;
+  const on = clockText(sim, p), corner = cornerOf(sim, p);
+  return `${title(sim, p)}, ${corner >= 0 ? `selling on ${sim.city.corners[corner].name}` : `${p.crew} at ${sim.lotName(p.post)}`}${on ? `, ${on}` : ''}${bodyOf(sim, p).waiting ? ' · wants a word' : ['', ' · tired', ' · worn out'][fatigueOf(bodyOf(sim, p).energy)]}${m.points ? ' · ready to learn' : m.level >= CREW.captain && !m.captain ? ' · could be a captain' : ''}`;
 }
 
 /** How a crew member's row is coloured: red in jail, orange too hurt to work, yellow hurt but working. The note says which. */
