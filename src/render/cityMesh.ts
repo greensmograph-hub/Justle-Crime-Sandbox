@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { outOfTown } from '../world/country';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
@@ -484,16 +484,19 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
   const faces: Face[] = [], face = (floor: boolean, p: V3, e1: V3, e2: V3, shade: number) => faces.push({ at: m.verts, floor, p, e1, e2, len: Math.hypot(...e1), tall: Math.hypot(...e2), shade });
   shops.set(l.id, { mesh: null, faces, look, height: top - y, on: '' });
+  // A body shop's walls and ceiling go on up: the inside of the front above the windows, too.
+  const high = highBay(l) ? BAY_CEIL : top;
   const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
   const lined = (p: readonly [number, number, number], e: [number, number, number], len: number, y0: number, y1: number, m: Paint, k: number) => m.scale ? { p, e, u: len / m.scale, v: (y1 - y0) / m.scale, y0, y1, m, k } : { p, e, u: len / 3, v: (y1 - y0) / (top - y), y0, y1, m, k };
   for (const q of [
-    lined(P(a, y, 0), S(N, D), D, y, top, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, top, inside, 0.9),
+    lined(P(a, y, 0), S(N, D), D, y, high, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, high, inside, 0.9),
+    ...(high > top ? [lined(P(b, top, 0.06), S(R, a - b), b - a, top, high, inside, 0.9), lined(P(a, top, D), S(R, b - a), b - a, top, high, inside, 0.95)] : []),
     // The back wall has a staff door in it.
     lined(P(a, y, D), S(R, e0 - a), e0 - a, y, top, back, 0.95), lined(P(e1, y, D), S(R, b - e1), b - e1, y, top, inside, 0.95), lined(P(e0, y + DOOR_H, D), S(R, e1 - e0), e1 - e0, y + DOOR_H, top, inside, 0.95),
   ]) { face(false, q.p, q.e, up(q.y1 - q.y0), q.k); m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k); }
   face(true, P(a, y + 0.02, 0), S(R, b - a), S(N, D), 1);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
-  m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
+  m.quad(P(a, high, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
   if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: cloth }, 0.95);
   const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
   storefront(l, {
