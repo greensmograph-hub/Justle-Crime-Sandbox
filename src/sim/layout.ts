@@ -1,4 +1,4 @@
-import { houseOf, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { houseOf, keepDockHall, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
 import { FURN } from './data';
 import type { Feature } from './features';
@@ -84,4 +84,6 @@ export function settleOld(city: City, s: State) {
     }).map(l => l.id);
   }
   for (const id of x.clubs) { keepClub(city.lots[id], !x.unwashed!.includes(id)); replan(city, id); }
+  // The longshoremen's hall, once it has moved into its building.
+  const dock = s.x.hall?.lot; if (dock !== undefined && dock >= 0) { keepDockHall(city.lots[dock]); replan(city, dock); }
 }

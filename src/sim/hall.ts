@@ -1,13 +1,18 @@
 import { money } from '../core/money';
 import { Rng, dist2 } from '../core/rng';
-import { lotOf, lotPoint } from '../world/city';
-import { mainRoom, type UnitKind } from '../world/interior';
+import { isSettled, keepDockHall, lotFrame, lotOf, lotPoint, onLot, type Lot } from '../world/city';
+import { hotelsOf } from '../world/hotels';
+import { mainRoom, planOf, replan, type UnitKind } from '../world/interior';
 import { landingOf, VIAS, type Via } from '../world/landings';
 import { ITEMS, SMUGGLING, type Item } from './data';
 import type { Feature } from './features';
-import { dealt } from './feds';
+import { officeAt } from './council';
+import { dealt, fieldOffice } from './feds';
+import { hangoutAt } from './hangouts';
+import { numbers } from './layout';
 import { contraband } from './laws';
 import { apart, newcomer, unitsNear } from './missions';
+import { lairAt, stashAt } from './rivals';
 import type { Person, Result, Sim } from './sim';
 import { contact, have, spendFrom, type Source } from './smuggling';
 import { noteSold, OWN } from './tally';
@@ -19,6 +24,7 @@ import { noteSold, OWN } from './tally';
  */
 export interface Hall {
   /** The two rooms, by place id: the hall by the pier and the freight office by the station. */ rooms: Record<Via, number>;
+  /** The building that is all the hall's, or -1 where none would do and the hall is a room in somebody else's. */ lot: number;
   /** Who buys for the union, by person id, and whether somebody has introduced the player. */ who: number; vouched: boolean;
   /** Barrels there is room for right now. */ room: number;
 }
@@ -27,6 +33,8 @@ export const HALL = {
   pays: 1.3, /** Barrels they take at most, and how many are empty again each morning. */ room: 4, drinks: 1,
   /** Shopkeepers near the hall who know the buyer. */ friends: 4,
   /** What the rooms are picked from: how far to look, floor space it should have, and metres that one flight of stairs counts for. */
+  /** The building the hall takes over: how far from the pier it may be, and the narrowest and the widest that counts. */
+  site: { far: 170, narrow: 12, wide: 24, floors: 4 },
   sea: { kinds: ['warehouse'] as UnitKind[], space: 45 }, rail: { kinds: ['warehouse', 'office'] as UnitKind[], space: 25 }, far: 160, stairs: 40,
 };
 export const ROOMS: Record<Via, string> = { sea: "Longshoremen's hall", rail: 'Freight office' };
@@ -46,6 +54,30 @@ function find(sim: Sim, via: Via): number {
     if (all.length) return all.reduce((a, b) => (b.off < a.off ? b : a)).place;
   }
   return -1;
+}
+
+/**
+ * A building near the pier for the hall to take over whole: as wide as there is, two floors or more so the roof is high, and then
+ * the closest. Never one with a shop or a house in it, or anything of anybody's: the player's, another feature's, or the save's.
+ */
+function siteFor(sim: Sim): number {
+  const { city, state: s } = sim, q = landingOf(city, 'sea').contact, { far, narrow, wide, floors } = HALL.site, used = numbers(s), hotels = new Set(hotelsOf(city).map(h => h.lot)), office = fieldOffice(sim);
+  const taken = new Set([...s.biz.filter(b => b.faction === 0).map(b => lotOf(b.lot)), ...s.furn.map(f => lotOf(f.lot))]);
+  const off = (l: Lot) => { const p = lotPoint(l, 0); return Math.sqrt(dist2(p.x, p.z, q.x, q.z)); };
+  const fit = city.lots.filter(l => {
+    if (!l.id || l.id === city.home || l.biz || l.slant || l.mark || l.civic || l.yard || l.grown || isSettled(l) || hotels.has(l.id) || taken.has(l.id)) return false;
+    if (l.floors > floors || lotFrame(l).w < narrow || off(l) >= far) return false;
+    if (s.crates.some(c => onLot(l, c.x, c.z)) || (s.at && onLot(l, s.at.x, s.at.z))) return false;
+    const plan = planOf(city, l.id);
+    return ![...plan.units.values()].some(u => u.kind === 'penthouse' || u.place === office || lairAt(sim, u.place) || hangoutAt(sim, u.place) !== null || stashAt(sim, u.place) || officeAt(sim, u.place) !== null || (u.place >= 1000 && used.has(u.place)));
+  });
+  const score = (l: Lot) => (l.floors > 1 ? 1000 : 0) + Math.min(wide, lotFrame(l).w) * 20 - off(l);
+  return fit.length ? fit.reduce((a, b) => (score(b) > score(a) ? b : a)).id : -1;
+}
+/** Gives the hall its building. A save from before it had one moves there with everything the player has done with the hall. */
+function moveIn(sim: Sim) {
+  const x = of(sim), lot = x.lot < 0 ? siteFor(sim) : -1; if (lot < 0) return;
+  x.lot = x.rooms.sea = lot; keepDockHall(sim.city.lots[lot]); replan(sim.city, lot); if (x.who >= 0) buyer(sim).lot = lot;
 }
 
 // ---------- the buyer ----------
@@ -82,7 +114,7 @@ export function sellBarrels(sim: Sim, k: Item, barrels: number, src: Source): Re
 
 /** The rooms and the buyer are added to every city once, saved games included. */
 function arrive(sim: Sim) {
-  const s = sim.state, x = of(sim); for (const v of VIAS) if (x.rooms[v] < 0) x.rooms[v] = find(sim, v);
+  const s = sim.state, x = of(sim); moveIn(sim); for (const v of VIAS) if (x.rooms[v] < 0) x.rooms[v] = find(sim, v);
   if (x.who >= 0) return;
   const lot = roomFor(sim, 'sea'), p = newcomer(sim, new Rng(s.seed ^ 0x51c0a7e9), lot), dock = contact(sim, 'sea'); p.job = 'owner'; x.who = p.id;
   const near = s.people.filter(o => o.job === 'owner' && sim.bizAt(o.lot)?.owner === o.id).sort((a, b) => apart(sim, a.lot, lot) - apart(sim, b.lot, lot)).slice(0, HALL.friends);
@@ -90,7 +122,7 @@ function arrive(sim: Sim) {
 }
 
 export const hall = {
-  fresh: (): Hall => ({ rooms: { rail: -1, sea: -1 }, who: -1, vouched: false, room: HALL.room }),
+  fresh: (): Hall => ({ rooms: { rail: -1, sea: -1 }, lot: -1, who: -1, vouched: false, room: HALL.room }),
   ready: arrive,
   day(sim) { const x = of(sim); x.room = Math.min(HALL.room, x.room + HALL.drinks); },
 } satisfies Feature<Hall>;
