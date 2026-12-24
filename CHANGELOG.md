@@ -4,6 +4,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Bust up jobs. People who trust you a little may pay you to wreck a business: smash its two pieces of equipment and go back for the money. Hurt somebody in there and you get half.
+- Every business has equipment you can break, with your hands, a weapon or a gun, job or no job. The owner loses a great deal of trust in you, and police come if anybody sees.
+- A wrecked shop shuts for the day, does less trade while things are broken, and pays for new ones out of its till. A poor shop stays broken longer, and may go under.
+- Corner crews can be sent to bust a place up, or to collect a debt you are owed or were asked to collect. You get most of the money.
+- Smashing up a shop that refused to pay you protection now leaves its equipment broken too.
+- Test tour: "Bust up a place".
 - Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
 - Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
 - Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.

@@ -1,6 +1,7 @@
 import { dist2 } from '../core/rng';
 import { wrong } from './rescue';
 import { canPush, grit, push, settle, tillOf, waiting } from '../sim/fronts';
+import { breakAll } from '../sim/breaking';
 import { money } from '../core/money';
 import { ENERGY, tire } from '../sim/needs';
 import { is } from '../sim/persona';
@@ -54,6 +55,8 @@ function blow(g: Game, s: Live, spot: Spot) {
   s.piles.push({ x: spot.x + (dx / d) * out, y: levelY(shopLevel(l)) + 0.005, z: spot.z + (dz / d) * out, turn: Math.random() * 6, lot: j.b.lot }); if (s.piles.length > 24) s.piles.shift();
   if (j.spots.some(o => o.left > 0)) return;
   s.job = null; const r = push(g.sim, j.b, 1 + (g.weapon === 2 ? 0.5 : 0)); g.hooks.toast(r.text, r.ok ? 'good' : 'bad'); calm(j.clerk);
+  // Their equipment goes with the rest. `push` has taken the trust and the money already, so neither is taken twice.
+  breakAll(g.sim, 'shop', j.b.lot, 'crew', true);
 }
 function calm(a: Actor | null) { if (a?.mode === 'held') a.mode = 'stand'; }
 /** Walking out half way through settles nothing, and the owner still remembers. */

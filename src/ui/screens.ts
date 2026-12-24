@@ -1,4 +1,5 @@
 import { TUNE, grade } from '../sim/tune';
+import { bustText, hoursFor as bustHours } from '../sim/bust';
 import { hotStage } from '../sim/hotcar';
 import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { dollyRows } from './dolly';
@@ -311,6 +312,7 @@ export class Screens {
     rows.push(...ordersRows(this.g, this.panel, () => this.phone()));
     for (const p of sim.crew()) rows.push({ label: sim.name(p), ...troubleTone(sim, p), note: `${report(sim, p)}${p.crew === 'operator' && jobLabel(this.g, p) ? ` · ${jobLabel(this.g, p).toLowerCase()}` : ''}`, run: () => { this.panel.open(() => this.crewCard(p)); } });
     if (s.jobs.length) rows.push({ h: 'Jobs', tone: 'goal', n: s.jobs.length }, ...s.jobs.map(j => ({ label: sim.jobText(j), note: `${money(j.pay)} · ${Math.max(0, Math.round(j.due - sim.now()))}h left`, run: () => { this.mark(j.target); return 'Marked on your map.'; } })));
+    if (s.x.bust.jobs.length) rows.push({ h: 'Places to bust up', tone: 'bad', n: s.x.bust.jobs.length }, ...s.x.bust.jobs.map(j => ({ label: bustText(sim, j), note: j.done ? `Get paid · ${money(j.pay)}` : `${money(j.pay)} · ${bustHours(sim, j)}h left`, run: () => { this.mark(j.done ? s.people[j.giver].lot : j.lot); return 'Marked on your map.'; } })));
     const done = Math.min(s.goal, sim.goals.length), next = sim.goals[done];
     rows.push({ h: 'Goals', tone: 'goal' }, { meters: [{ label: 'Done', n: done, of: sim.goals.length, value: `${done} / ${sim.goals.length}`, tone: 'goal' }] }, ...(next ? [{ mem: ['now', next.text] as [string, string] }] : []),
       { tip: sim.goals.map((q, i) => `${i < s.goal ? '✓' : '·'} ${q.text}`).join('\n') });

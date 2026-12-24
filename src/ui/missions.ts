@@ -1,4 +1,5 @@
 import type { Game } from '../game/game';
+import { BUST, bustFrom, bustText, bustWhy, claimBust, hoursFor as bustHours, offerBust, takeBust } from '../sim/bust';
 import { carOutside, takeCar } from '../game/missions';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
@@ -48,6 +49,7 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
   else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
+  rows.push(...bustRows(g, panel, p));
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
   const offer = offerFrom(sim, p); if (typeof offer === 'string') { if (p.rel >= 0) rows.push({ label: 'Ask about something bigger', note: offer, off: true, run: () => {} }); return rows; }
   rows.push({ label: 'Ask about something bigger', tone: 'goal', note: `${bigText(sim, offer)}`, run: () => page(panel, back => ({
@@ -55,6 +57,20 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
       { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) markJob(g, j); } return r; } },
       { label: 'No thanks', run: () => { back(); return 'No harm done.'; } }],
   })) }); return rows;
+}
+/** Paying to have a business smashed up, see src/sim/bust.ts. */
+function bustRows(g: Game, panel: Panel, p: Person): Row[] {
+  const { sim } = g, mine = bustFrom(sim, p);
+  if (mine) return [{ label: bustText(sim, mine), note: mine.done ? `Get paid · ${money(mine.pay)}` : `${money(mine.pay)} · ${bustHours(sim, mine)}h left`, tone: 'goal', off: !mine.done, run: () => { const r = claimBust(sim, mine); if (r.ok) g.sfx('cash'); return r; } }];
+  // People nobody trusts yet are not asked, so the row stays out of the way until it matters.
+  const offer = offerBust(sim, p); if (typeof offer === 'string') return [];
+  return [{ label: 'Want anybody\'s place busted up?', tone: 'bad', note: bustText(sim, offer), run: () => page(panel, back => ({
+    title: `${p.first} wants a place busted up`, tone: 'bad', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'bad' }, { p: `"${bustWhy(offer)}" ${bustText(sim, offer)}.` },
+      { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(offer.pay)}. You have ${BUST.hours} hours. Do it yourself, or send a corner crew.` },
+      { p: `The risk: police if anybody sees, and the owner will not forgive you. Hurt somebody in there and you get half. If you miss it: ${p.first} trusts you less (-${BUST.missed}). Saying no costs nothing.` },
+      { label: "Yes, I'll do it", main: true, run: () => { const r = takeBust(sim, p), j = bustFrom(sim, p); if (r.ok) { back(); if (j) mark(g, j.lot); } return r; } },
+      { label: 'No thanks', note: 'Costs you nothing', run: () => { back(); return 'No harm done.'; } }],
+  })) }];
 }
 /** A small job put to the player, to take or leave. */
 function workView(g: Game, p: Person, j: Job, back: () => void): View {
