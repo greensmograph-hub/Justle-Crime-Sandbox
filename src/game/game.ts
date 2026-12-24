@@ -57,7 +57,7 @@ import { abandonRaid, beside, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean; /** The right button is held. */ aim?: boolean }
-export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; reach?: number; /** Something to push rather than take. */ door?: boolean }
+export interface Target { x: number; y: number; z: number; label: string; act: () => void; alt?: { label: string; act: () => void }; /** A third thing, on its own key, for what must never happen by accident. */ extra?: { label: string; act: () => void }; reach?: number; /** Something to push rather than take. */ door?: boolean }
 /** The police drone: how far off it can pick the player out, how fast it flies, and how long it hunts once it has lost them. */
 const DRONE = { sight: 14, speed: 5, gives: 14 };
 /** Whether a point is within r metres of the player. */
@@ -346,6 +346,7 @@ export class Game {
   }
   use() { if (this.fallen || this.flung) return; if (this.riding) rideKeys(this).act(); else if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
   useAlt() { if (this.riding && !this.fallen) { rideKeys(this).alt?.act(); return; } if (!this.fallen && !this.flung && !this.driving && !this.drone.on) this.target?.alt?.act(); }
+  useExtra() { if (!this.fallen && !this.flung && !this.driving && !this.riding && !this.drone.on) this.target?.extra?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
