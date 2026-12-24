@@ -37,7 +37,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## After the war for the city
 
-The war for the city is built (README "The war for the city"). Leaving the country, serving years in prison and handing the game to a crew member are not. They have **one hook**: push an entry to `WAYS_OUT` in `src/sim/war.ts`. The phone offers it while `windowOpen(sim)` is true, the four days after the war. A way that ends the story calls `closeWindow(sim)`; otherwise the warrant comes when the window shuts and the game goes on as usual. `aftermath(sim)` says how the war ended and who ran it. Until one exists, a lawyer is the only answer to the warrant.
+The war for the city is built (README "The war for the city"). Leaving the country, serving years in prison and handing the game to a crew member are not. They have **one hook**: push an entry to `WAYS_OUT` in `src/sim/war.ts`. The phone offers it while `windowOpen(sim)` is true, the four days after the war. A way that ends the story calls `closeWindow(sim)`; otherwise, when the window shuts, there is a warrant if the file is still 90 or more, and the game goes on as usual. `aftermath(sim)` says how the war ended and who ran it. Until one exists, a lawyer or burning the file is the only answer.
 
 ## Next for the gang agent
 

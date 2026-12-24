@@ -5,7 +5,8 @@ import { seal, shopsOf, outfitOf } from '../src/sim/rivals';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
 import { Sim } from '../src/sim/sim';
 import { FEDS } from '../src/sim/data';
-import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, curfew, enemies, flashWon, forces, odds, parley, sendMen, warNow, windowOpen } from '../src/sim/war';
+import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, curfew, daysLeft, enemies, flashWon, forces, odds, parley, sendMen, warNow, warrantComing, windowOpen } from '../src/sim/war';
+import { burnFile, evidence, payLawyer } from '../src/sim/feds';
 import { rivalsScreen } from '../src/ui/rivals';
 import { warRows } from '../src/ui/war';
 import { street, put } from './street';
@@ -63,11 +64,31 @@ describe('the war for the city', () => {
   it('lets a crew that runs it come apart under the strain', () => {
     const { s, c, r } = ready(); begin(s, c, 'crew'); r.loyalty = 15; day(s); expect(aftermath(s)!.outcome).toBe('lost'); expect(r.standing).not.toBe('with');
   });
-  it('gives a few days at the top of the federal list, then a warrant, and the game goes on', () => {
-    const { s, c } = ready(); begin(s, c, 'you'); warNow(s)!.score = WAR.win; s.advance(2);
-    expect(windowOpen(s)).toBe(true); expect(s.state.x.feds.file).toBeGreaterThanOrEqual(WAR.top); expect(WAYS_OUT).toEqual([]);
-    for (let i = 0; i <= WAR.window; i++) day(s);
-    expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(true); day(s); day(s); expect(s.state.day).toBeGreaterThan(WAR.window);
+  /** A war just won, with an operation loud enough that an ordinary day adds to the file. */
+  function loud() {
+    const k = ready(); begin(k.s, k.c, 'you'); warNow(k.s)!.score = WAR.win; k.s.advance(2); expect(k.s.state.x.feds.file).toBe(WAR.top); return k.s;
+  }
+  const noisy = (s: Sim) => day(s, () => { s.state.heat.fill(100); s.state.x.feds.last = s.now(); });
+  it('gives the full 4 days at the top of the federal list, then a warrant, and the game goes on', () => {
+    const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window); expect(WAYS_OUT).toEqual([]);
+    for (let i = 1; i < WAR.window; i++) { noisy(s); expect(s.state.x.feds.indicted).toBe(false); expect(windowOpen(s)).toBe(true); }
+    s.advance(22); expect(s.state.x.feds.indicted).toBe(false);
+    s.advance(3); expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(true); day(s); day(s); expect(s.state.day).toBeGreaterThan(WAR.window);
+  });
+  it('is stopped by paying the lawyer in those days', () => {
+    const s = loud(); s.state.bank = FEDS.lawyer.cost; noisy(s); expect(payLawyer(s).ok).toBe(true); expect(warrantComing(s)).toBe(false);
+    for (let i = 0; i < WAR.window; i++) noisy(s); expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(false); expect(s.state.x.feds.hold).toBeUndefined();
+  });
+  it('is stopped by burning their file in those days', () => {
+    const s = loud(); noisy(s); s.state.hand = { item: 'file', n: 1, furn: null }; expect(burnFile(s).ok).toBe(true); expect(warrantComing(s)).toBe(false);
+    for (let i = 0; i < WAR.window; i++) noisy(s); expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(false);
+  });
+  it('still comes if new crimes put the file back after the lawyer', () => {
+    const s = loud(); s.state.bank = FEDS.lawyer.cost; payLawyer(s); evidence(s, 'robbery', 'A bank, the week after'); expect(warrantComing(s)).toBe(true); expect(s.state.x.feds.indicted).toBe(false);
+    for (let i = 0; i < WAR.window; i++) day(s); expect(s.state.x.feds.indicted).toBe(true);
+  });
+  it('signs no warrant while the war is still on', () => {
+    const { s, c } = ready(); begin(s, c, 'you'); evidence(s, 'robbery', 'In the middle of it', 10); expect(s.state.x.feds.file).toBeLessThan(100); expect(s.state.x.feds.indicted).toBe(false);
   });
   it('loads a save from before it, and keeps a war across a save', () => {
     const copy = (q: Sim) => JSON.parse(JSON.stringify(q.snapshot()));

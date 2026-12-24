@@ -1,8 +1,9 @@
 import type { Game } from '../game/game';
+import { FEDS } from '../sim/data';
 import { money, type Sim } from '../sim/sim';
 import { the } from '../sim/rivals';
 import { called } from '../sim/rise';
-import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, enemies, forces, odds, parley, payChest, pickTarget, sendMen, warNow, windowOpen, type By } from '../sim/war';
+import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, enemies, forces, odds, parley, payChest, pickTarget, sendMen, warNow, windowOpen, daysLeft, warrantComing, type By } from '../sim/war';
 import { lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row } from './panel';
@@ -12,7 +13,12 @@ import { sideTone } from './tone';
 const asked = new WeakMap<Game, { corner: number; by: By } | null>();
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), near5 = (n: number) => `${Math.round(n * 20) * 5}%`;
 const going = (n: number) => (n >= WAR.edge ? 'Going your way' : n <= -WAR.edge ? 'Going badly' : 'In the balance');
-const left = (sim: Sim) => Math.max(0, aftermath(sim)!.due - sim.state.day);
+const inDays = (sim: Sim) => `${daysLeft(sim)} ${daysLeft(sim) === 1 ? 'day' : 'days'}`;
+/** Where the window stands: whether the warrant is coming, and what would stop it. */
+function standing(sim: Sim) {
+  const f = sim.state.x.feds; if (f.indicted) return `There is a warrant for you already. A lawyer can still get it thrown out.`;
+  return warrantComing(sim) ? `You are at the top of the federal list. In ${inDays(sim)} there is a warrant, unless you get the file under ${WAR.warrant}. It is at ${Math.round(f.file)}.` : `The file is down to ${Math.round(f.file)}. As it stands they cannot get a warrant signed. They ask in ${inDays(sim)}.`;
+}
 
 /** Offering it, with a warning to say yes to. */
 function offer(g: Game): Row[] {
@@ -52,16 +58,17 @@ function running(g: Game): Row[] {
   return rows;
 }
 function after(g: Game): Row[] {
-  const { sim } = g, a = aftermath(sim)!, n = left(sim);
+  const { sim } = g, a = aftermath(sim)!;
   return [{ h: 'After the war', tone: a.outcome === 'lost' ? 'bad' : 'cash', n: a.outcome }, { p: `${a.text}.` },
-    ...(windowOpen(sim) ? [{ p: `You are at the top of the federal list, with ${n} ${n === 1 ? 'day' : 'days'} before there is a warrant.` },
+    ...(windowOpen(sim) ? [{ p: standing(sim) },
       ...WAYS_OUT.map(way => { const off = way.off?.(sim); return { label: way.label, note: off ?? way.note, off: !!off, run: () => way.take(sim) }; }),
-      { tip: 'A lawyer, a clean house and the Feds page are what you have for now.' }] : [])];
+      { tip: `A lawyer on the Feds page takes ${FEDS.lawyer.off} off, and burning their file takes ${FEDS.file.off}. New crimes put it back.` }] : [])];
 }
 export const warRows = (g: Game): Row[] => (warNow(g.sim) ? running(g) : aftermath(g.sim) ? after(g) : offer(g));
 export const warScreen: Screen = {
   hud(g) {
     const w = warNow(g.sim); if (w) return [{ text: `War for the city, day ${g.sim.state.day - w.since + 1}: ${going(w.score).toLowerCase()}`, tone: 'bad' }];
-    return windowOpen(g.sim) ? [{ text: `Federal warrant in ${left(g.sim)} ${left(g.sim) === 1 ? 'day' : 'days'}`, tone: 'bad' }] : [];
+    if (!windowOpen(g.sim) || g.sim.state.x.feds.indicted) return [];
+    return [warrantComing(g.sim) ? { text: `Federal warrant in ${inDays(g.sim)}`, tone: 'bad' } : { text: `Warrant held off, ${inDays(g.sim)} to go`, tone: 'cash' }];
   },
 };

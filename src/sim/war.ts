@@ -26,7 +26,7 @@ export const WAR = {
   /** A crate of guns for the crew, the most that helps, and what buying a gang off starts at. */ crate: 800, crates: 4, buyoff: 3000,
   /** What a crew asks for when it runs the war, and how often. */ chest: 600, every: 2,
   /** The federal file when the player runs it, when a crew does, what each day adds to that, and the day their name comes out. */ named: 55, quiet: 30, creeps: 4, exposed: 3,
-  /** Where the file stands once it is over, and the days before the warrant. */ top: 96, window: 4,
+  /** Where the file stands once it is over, the days before they ask for a warrant, and what the file must still be for a judge to sign it. */ top: 96, window: 4, warrant: 90,
   /** What winning pays, the share of the beaten gangs' savings, and how many of their shops become the player's. */
   reward: { you: { cash: 8000, share: 0.6, shops: 3 }, crew: { cash: 3000, share: 0.3, shops: 1 } },
   /** Share of the cash on the player that goes when it is lost. */ spoils: { you: 0.3, crew: 0.15 },
@@ -40,7 +40,7 @@ export interface War {
   /** Corners fought over, which look it for a while after. */ fought: number[]; /** What the player had done before it began, to count only what they do now. */ seen: { fallen: number; takeovers: number; lairs: number };
   log: string[];
 }
-export interface Aftermath { outcome: Outcome; by: By; day: number; /** The day the warrant comes, unless a way out was taken first. */ due: number; closed: boolean; text: string }
+export interface Aftermath { outcome: Outcome; by: By; day: number; /** The hour the agents go for a warrant, unless a way out was taken first. */ due: number; closed: boolean; text: string }
 export interface Wars { now: War | null; over: Aftermath | null }
 
 /**
@@ -55,7 +55,17 @@ const of = (sim: Sim): Wars => sim.state.x.war, cap = (s: string) => s[0].toUppe
 export const warNow = (sim: Sim) => of(sim)?.now ?? null;
 export const aftermath = (sim: Sim) => of(sim)?.over ?? null;
 export const windowOpen = (sim: Sim) => !!aftermath(sim) && !aftermath(sim)!.closed;
-export const closeWindow = (sim: Sim) => { const a = aftermath(sim); if (a) a.closed = true; };
+export const closeWindow = (sim: Sim) => { const a = aftermath(sim); if (a) a.closed = true; delete sim.state.x.feds.hold; };
+/** Whole days left, counting the one under way. */
+export const daysLeft = (sim: Sim) => Math.max(0, Math.ceil(((aftermath(sim)?.due ?? 0) - sim.now()) / 24));
+/** Whether a judge would sign the warrant with the file as it is now. */
+export const warrantComing = (sim: Sim) => sim.state.x.feds.file >= WAR.warrant;
+/** The days are up. A lawyer or a fire in their file room can have left them too little to go on. */
+function due(sim: Sim) {
+  const coming = warrantComing(sim); closeWindow(sim);
+  if (coming) pressFile(sim, 100, 'The war for the city, start to finish');
+  else if (!sim.state.x.feds.indicted) sim.say('The agents went for a warrant and the judge sent them away. The file stays open', 'good');
+}
 /** Shops shut early while the war is on. */
 export const curfew = (sim: Sim) => !!warNow(sim) && (sim.state.hour >= WAR.shut || sim.state.hour < WAR.open);
 /** Officers more in the street while the war is on. */
@@ -97,7 +107,7 @@ export function begin(sim: Sim, c: CornerCrew, by: By): Result {
   const why = barred(sim, c, by); if (why) return no(why);
   const r = crewOf(sim, c.corner)!.r, s = sim.state, side = sides(sim), stats = s.stats;
   const w: War = { by, crew: c.corner, since: s.day, sides: side, score: 0, target: 1, crates: 0, help: 0, helped: -1, flash: null, ask: null, asked: s.day, named: by === 'you', fought: [], seen: { fallen: stats.fallen ?? 0, takeovers: stats.takeovers ?? 0, lairs: stats.lairs ?? 0 }, log: [] };
-  of(sim).now = w; r.war = true; r.trouble = null; r.offer = null; sim.bump('cityWars');
+  of(sim).now = w; s.x.feds.hold = 'war'; r.war = true; r.trouble = null; r.offer = null; sim.bump('cityWars');
   w.target = strongest(sim, w)!.gang;
   if (by === 'you') { for (const o of list(sim, w, 'against')) startWar(sim, o.gang, `${the(sim, o.gang)} are coming for you and ${called(sim, c)}`); pressFile(sim, WAR.named, 'You started a war for the city, under your own name'); }
   else pressFile(sim, WAR.quiet, `Talk that somebody is behind ${called(sim, c)}`);
@@ -203,9 +213,7 @@ function fight(sim: Sim, w: War, c: CornerCrew, r: Rise) {
   w.help = 0;
 }
 function day(sim: Sim) {
-  const x = of(sim), a = x.over;
-  if (a && !a.closed && sim.state.day >= a.due) { a.closed = true; pressFile(sim, 100, 'The war for the city, start to finish'); }
-  const w = x.now; if (!w) return; const q = crewOf(sim, w.crew); if (!q) { finish(sim, 'lost', 'There is nobody left to fight it'); return; }
+  const x = of(sim), w = x.now; if (!w) return; const q = crewOf(sim, w.crew); if (!q) { finish(sim, 'lost', 'There is nobody left to fight it'); return; }
   const { c, r } = q, s = sim.state, n = s.day - w.since;
   if (w.ask && sim.now() >= w.ask.until) { w.ask = null; like(r, -8); note(sim, w, `You left ${called(sim, c)} short of money`, 'bad'); }
   fight(sim, w, c, r); like(r, w.by === 'crew' ? -2 : -1);
@@ -223,6 +231,7 @@ function day(sim: Sim) {
 }
 /** What the player does in person counts, and a peace agreed at a table takes a gang out of it. */
 function hour(sim: Sim) {
+  if (windowOpen(sim) && sim.now() >= aftermath(sim)!.due) due(sim);
   const w = warNow(sim); if (!w) return; const stats = sim.state.stats;
   for (const [k, each] of [['fallen', WAR.fallen], ['takeovers', WAR.takeover], ['lairs', WAR.lair]] as const) { const now = stats[k] ?? 0; if (now > w.seen[k]) { w.score += (now - w.seen[k]) * each; w.seen[k] = now; } }
   for (const o of list(sim, w, 'against')) if (dealWith(sim, o.gang, 'peace') || dealWith(sim, o.gang, 'pact')) stepOut(sim, w, o.gang, 'made peace with you');
@@ -275,10 +284,10 @@ function finish(sim: Sim, outcome: Outcome, why: string) {
   for (const o of foes) { o.war = 0; o.score = 0; s.hostility[o.gang] = Math.min(s.hostility[o.gang], 30); if (outcome === 'settled' && !dealWith(sim, o.gang, 'peace')) seal(sim, o.gang, 'peace', 0); }
   // The corners that saw the fighting are left with boarded windows and bills, and heal like any other.
   for (const q of w.fought) s.x.corners.moods[q] = { relaxed: 0, trendy: 0, rough: outcome === 'lost' ? 100 : Math.max(CORNERS.shows + 20, 70) };
-  x.over = { outcome, by: w.by, day: s.day, due: s.day + WAR.window, closed: false, text };
+  x.over = { outcome, by: w.by, day: s.day, due: sim.now() + WAR.window * 24, closed: false, text };
   sim.bump(`cityWar:${outcome}`); sim.report(text); sim.say(text, outcome === 'lost' ? 'bad' : 'good');
-  pressFile(sim, WAR.top, 'The war for the city. You are at the top of their list');
-  sim.say(`You are at the top of the federal list. You have about ${WAR.window} days before there is a warrant`, 'bad');
+  const feds = s.x.feds; feds.hold = 'window'; pressFile(sim, WAR.top, 'The war for the city. You are at the top of their list'); if (!feds.indicted) feds.file = WAR.top;
+  sim.say(`You are at the top of the federal list. You have ${WAR.window} days to get the file under ${WAR.warrant}, or there is a warrant`, 'bad');
 }
 
 export const war: Feature<Wars> = { fresh: (): Wars => ({ now: null, over: null }), day, hour };

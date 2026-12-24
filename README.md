@@ -728,7 +728,7 @@ The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `sr
 - **Each morning** there is one fight (`odds`): a win wrecks one of their shops and the crew may take its corner, a loss costs the crew a corner. Guns, guards, allies and the crew's muscle move the odds. Shops shut from 7 PM, three more officers are about and heat rises.
 - **What the player does.** Clears the day's flashpoint, puts their people down, takes shops, empties safehouses, buys guns, sends guards, buys a gang off, or agrees a peace at the ordinary sit-down table.
 - **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
-- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to the top, and after 4 days there is a warrant (`aftermath`, `windowOpen`).
+- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
 - **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
 
 ## Fronts and protection
