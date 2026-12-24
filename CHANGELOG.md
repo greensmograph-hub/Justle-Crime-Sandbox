@@ -12,15 +12,18 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Taxis go out to the county and back. The tunnel is $20 on top of the fare and takes 20 minutes. To get home, call one from the phone; it takes a while to come out.
 - Crew vans on a route go out to the county and back through the tunnel.
 - The county is only drawn up the first time you go there, so the city loads faster.
-- Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.
-- Shopkeepers who keep it clean no longer ask for anything crooked. No weed orders, parcels, debt collecting, bust up jobs or stolen cars from them. They still ask for legal goods, a loan, or help guarding the shop.
-- Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.
 - Body shops and chop shops are in warehouse spaces now, with a ceiling two floors high and lamps hung low. Where you already had something on the floor above one, that building stays as it was.
 - The blocky cars indoors are gone. Cars on the hoists, the stripped shells in chop shops and the car on your own lift are the same models that drive around town. On your lift it loses its wheels, then its doors, as the stripping goes.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
 - Rent comes into the bank each morning, less upkeep. Ask late payers at their door, take what is theirs against what they owe, or give them notice. Pipes burst, pests cut the rent until you spray, and insurance is there if you want it.
 - A new scenario, Landlord.
+
+## 0.70.3
+
+- Bust up jobs now take a relationship. Somebody offers one only after you have collected three debts for them and they trust you (20). Friendly shopkeepers ask you to collect more often until you have. Jobs you already accepted stay.
+- Shopkeepers who keep it clean no longer ask for anything crooked. No weed orders, parcels, debt collecting, bust up jobs or stolen cars from them. They still ask for legal goods, a loan, or help guarding the shop.
+- Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.
 
 ## 0.70.2
 
