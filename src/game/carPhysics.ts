@@ -1,6 +1,7 @@
 import { clamp } from '../core/rng';
 import { isBike, KIND } from '../render/vehicles';
 import type { Harm } from '../sim/damage';
+import { PART_KEYS, boostOf, type Tune } from '../sim/tune';
 
 /**
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
@@ -11,7 +12,7 @@ export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'tax
 export type CarKind = (typeof KINDS)[number] | 'wreck';
 export interface CarSpec {
   name: string; /** Metres. */ len: number; wide: number; tall: number; /** Wheel centres from the middle, front and back, and their radius. */ front: number; back: number; wheel: number;
-  /** m/s². */ power: number; /** m/s. */ top: number; grip: number; /** 1 is a saloon. */ mass: number; /** How far the body leans. */ soft: number; /** 0 easy to steal, 1 hard. */ lock: number; /** Two wheels: it leans into a bend and can throw you. */ bike: boolean;
+  /** m/s². */ power: number; /** m/s. */ top: number; grip: number; /** 1 is a saloon. */ mass: number; /** How far the body leans. */ soft: number; /** 0 easy to steal, 1 hard. */ lock: number; /** Two wheels: it leans into a bend and can throw you. */ bike: boolean; /** m/s² on the brakes, when they are not the usual ones. */ stop?: number;
 }
 /** Sizes come from the models, so what you see is what you hit. */
 const spec = (kind: CarKind, name: string, power: number, top: number, grip: number, mass: number, soft: number, lock: number): CarSpec => { const { len, wide, tall, front, back, r } = KIND[kind]; return { name, len, wide, tall, front, back, wheel: r, power, top, grip, mass, soft, lock, bike: isBike(kind) }; };
@@ -24,6 +25,15 @@ export const SPECS: Record<CarKind, CarSpec> = {
   roadster: spec('roadster', 'street bike', 9, 32, 15.2, 0.4, 0.7, 0.15), sportbike: spec('sportbike', 'sport bike', 11.5, 39, 16.2, 0.4, 0.55, 0.6), steambike: spec('steambike', 'steam bike', 7.6, 28, 14.8, 0.55, 0.8, 0.4),
 };
 
+/** The same car with the work done to it, worked out once for each set of parts. */
+const made = new Map<string, CarSpec>();
+export function specWith(kind: CarKind, t: Tune | undefined): CarSpec {
+  if (!t?.parts && !t?.tuned) return SPECS[kind];
+  const key = `${kind} ${PART_KEYS.map(p => t.parts?.[p] ?? 0).join('')} ${t.tuned ?? 0}`, had = made.get(key); if (had) return had;
+  const s = SPECS[kind], b = boostOf(t), out = { ...s, power: s.power * b.power, top: s.top * b.top, grip: s.grip * b.grip, soft: s.soft * b.soft, stop: STOP * b.stop };
+  if (made.size > 40) made.clear(); made.set(key, out); return out;
+}
+
 export interface Motion {
   kind: CarKind; x: number; z: number; yaw: number; /** World velocity, and turning speed in radians a second, left positive. */ vx: number; vz: number; spin: number;
   /** Forward speed, m/s. */ speed: number; /** Front wheel angle, right positive. */ steer: number;
@@ -33,7 +43,7 @@ export interface Motion {
 }
 export interface Pedals { gas: number; steer: number; handbrake: boolean; burnout: boolean }
 
-const STEP = 1 / 120;
+const STEP = 1 / 120, /** What ordinary brakes do, in m/s². */ STOP = 11.5;
 /** A wheel running on its bare rim, against one with its tire. */
 export const RIM = { /** Its size. */ size: 0.7, /** Grip its axle loses. */ grip: 0.5, /** Drive a back one loses. */ drive: 0.12, /** Drag in m/s², standing and for each m/s. */ drag: 0.2, scrape: 0.05, /** Radians the car steers towards it by itself. */ pull: 0.035 };
 /** Side force from a tyre: climbs to a peak, then fades once it lets go. `x` is slip as a share of the peak. */
@@ -61,7 +71,7 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   const power = c.harm?.burnt ? 0 : s.power * (1 - c.damage * 0.45) * (1 - RIM.drive * (lost[2] + lost[3]));
   let drive = 0, slow = 0.25 + 0.0035 * u * u + rims * (RIM.drag + RIM.scrape * Math.abs(u)), spinning = 0;
   if (p.burnout && u > -1) { drive = power * 0.95 * Math.max(0, 1 - u / (s.top * 0.6)); spinning = Math.max(0, 1 - u / 16); }
-  else if (c.braking) slow += 11.5;
+  else if (c.braking) slow += s.stop ?? STOP;
   else if (p.gas > 0) drive = power * p.gas * Math.max(0, 1 - (u / s.top) ** 2) + 0.0035 * u * u;
   else if (p.gas < 0) drive = -power * 0.7 * Math.max(0, 1 + u / 9);
   else slow += 1.3;

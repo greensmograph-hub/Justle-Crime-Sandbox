@@ -12,6 +12,7 @@ import { ROOMS, roomAt } from '../sim/hall';
 import type { Shelf } from './security';
 import { PLAYS, type Play } from './features';
 import { keepRide } from './needs';
+import type { Bay } from './tune';
 import { specOf, INK_TANK, spoken } from '../sim/data';
 import { powerShort } from '../sim/power';
 import { hitPower, toughness, ENERGY, arrestTerms, restFor, soil, tire, type RestSpot } from '../sim/needs';
@@ -57,7 +58,7 @@ export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
-  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void;
 }
 
 
@@ -69,7 +70,7 @@ export class Game {
   player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0, /** Camera lag after a step up or down, so stairs feel smooth. */ lag: 0 };
   /** How the player's body moves on foot. */
   readonly body = new Walker();
-  driving: Car | null = null; lastCar: Car | null = null;
+  driving: Car | null = null; lastCar: Car | null = null; /** The player's car while it is being worked on, with the view on it. */ bay: Bay | null = null;
   /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
   aiming = false; ads = 0;
   rounds: Round[] = []; impacts: Impact[] = []; shots: Shot[] = [];

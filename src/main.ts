@@ -16,6 +16,8 @@ import './style.css';
 import { RADIO_STATIONS, carry, createAudio } from './audio';
 import { clamp, hashSeed } from './core/rng';
 import { driveCamera } from './game/drive';
+import { bayCamera, closeUp, leaveBay } from './game/tune';
+import { openWorkshop } from './ui/tune';
 import { PLAYS } from './game/features';
 import type { Car } from './game/traffic';
 import { lostTires } from './sim/damage';
@@ -102,11 +104,12 @@ class Session {
   private crates = new CrateView(material); private dollies = new DollyView(material); private corners = new CornerView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
-    this.panel = new Panel($('panel'), () => grab(), ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
+    this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     nameGangs(sim.city.gangs);
     this.game = new Game(sim, {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
+      workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
       fade: t => {
@@ -170,10 +173,11 @@ class Session {
   draw(dt: number, menu: number | null) {
     const g = this.game, p = g.player, s = g.sim.state, d = g.drone;
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
-    camera.rotation.order = 'YXZ'; if (menu !== null || d.on || g.driving) plainLens(camera);
+    camera.rotation.order = 'YXZ'; if (!g.bay || menu !== null) closeUp(camera); if (menu !== null || d.on || g.driving) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
     else if (d.on) { camera.position.set(d.x, d.y, d.z); camera.rotation.set(d.pitch, d.yaw, 0); }
     else if (g.flung) { plainLens(camera); flungCamera(g, camera, dt); }
+    else if (g.bay) { bayCamera(g, camera, dt, this.panel.isOpen); }
     else if (g.driving) driveCamera(g, camera, dt);
     else walkCamera(g, camera);
     camera.updateMatrixWorld();
@@ -197,7 +201,7 @@ class Session {
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.flung || d.on || !!g.fallen || menu !== null || scoped, g.ads, this.dollies.bar);
+    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.flung || d.on || !!g.fallen || !!g.bay || menu !== null || scoped, g.ads, this.dollies.bar);
     this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
