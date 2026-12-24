@@ -7,9 +7,19 @@ import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
 import { isStraight } from '../sim/straight';
 import type { Sim } from '../sim/sim';
-import { lotPoint } from '../world/city';
-import { atHome, type Check, type Jump } from './checks';
-import { face, home, owner, shops } from './stage';
+import { EXPORT, introduce, keeper, yardOf } from '../sim/exporter';
+import { lotPoint, outwardYaw } from '../world/city';
+import { add } from '../sim/bicycles';
+import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
+import { pushIn } from '../sim/pressure';
+import { backed, bossOfCrew, stageName } from '../sim/rise';
+import { borders } from '../sim/rivals';
+import { giveWeapon } from '../sim/arms';
+import { GANGS } from '../sim/data';
+import { seeCrew } from '../sim/unlocks';
+import { nameWord } from '../sim/racing';
+import { atHome, byCorner, byCrew, byRaces, raceNight, type Check, type Jump } from './checks';
+import { face, front, furnish, home, own, owner, shop, shops, stand } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -26,12 +36,19 @@ const planters = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'planter' &
 const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (sim.has(p.lot, 'filter') || sim.has(p.lot, 'camera')));
 const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
 
+const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
+const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
+const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
+const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
+const order = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('order', id, title, todo, expect, done);
+/** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
+const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
     brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
-    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you, and taxis you can wave down or call from the Order page. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
     goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
@@ -46,6 +63,7 @@ export const SCENARIOS: Scenario[] = [
       place: g => {
         atHome(g); face(g, g.furnPoint(g.sim.state.furn.find(f => f.kind === 'planter' && f.lot === g.city.home)!));
         const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw); standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+        const kerb = front(home(g.sim), 2.6, 3); add(g.sim, { grade: 0, x: kerb.x, z: kerb.z, yaw: outwardYaw(home(g.sim)) + Math.PI / 2, fit: { frame: 5, basket: true } });
         const garden = shops(g.sim, (_, k) => k === 'garden')[0];
         if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: soil, seeds, water' };
       },
@@ -54,6 +72,7 @@ export const SCENARIOS: Scenario[] = [
       weed('plant', 'Plant a crop', 'Empty your planter when it is ready, then load it with soil, seeds and water. Plant by hand if you like.', 'The planting game runs, the plant shows as growing with hours left, and the grow light comes on.', s => stat(s, 'sown') > 0),
       weed('spray', 'Spray a plant', 'Buy fertilizer spray at the garden supply, then look at a growing plant: pump the bottle and mist the leaves.', 'The mist game runs and takes hours off the crop. The plant says "Sprayed today", and a second spray that day burns it.', s => stat(s, 'sprayed') > 0),
       weed('wheels', 'Fetch supplies on the hand truck', 'Push the hand truck by your door to the garden supply (it is marked) and buy two or more crates.', 'What you buy goes straight on it, and one trip brings home what took four.', s => s.state.x.dolly.list.some(t => loadOf(s, t).length > 1)),
+      weed('taxi', 'Take a taxi', 'Wave down one with a lit roof sign, or call one on the phone (Tab, Order). Pick a place on the map and ride or skip there.', 'You see the fare before you agree. A loaded hand truck or a crate in your arms won\'t go in, but what is in your pockets will. Tip well if the driver notices it.', s => stat(s, 'taxiRides') > 0),
       weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
       weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
       weed('street', 'Sell on the street', 'Talk to somebody out on the pavement and sell them a little.', 'The offer says how risky it is. They take one to three, once a day each, at street price. If somebody watching calls the police you get a warning and time to walk away. An officer who sees it wants you at once.', s => stat(s, 'weedStreet') > 0),
@@ -64,7 +83,7 @@ export const SCENARIOS: Scenario[] = [
       weed('goal', `Sell ${money(WEED_GOAL)} of weed`, 'Keep the grow running until the sales add up. Watch what it costs and what you lose.', 'The goal ticks over, and the Scenarios tab shows days taken, money in and out, and losses.', s => stat(s, 'weedCash') >= WEED_GOAL),
     ],
     numbers: s => {
-      const costs = [['Supplies', 'paidSupplies'], ['Equipment', 'paidGear'], ['Grow lights', 'paidLights'], ['Wages and hiring', 'paidWages'], ['Fines', 'paidFines']] as const, spent = costs.reduce((n, [, k]) => n + stat(s, k), 0);
+      const costs = [['Supplies', 'paidSupplies'], ['Equipment', 'paidGear'], ['Grow lights', 'paidLights'], ['Wages and hiring', 'paidWages'], ['Taxis', 'paidTaxi'], ['Fines', 'paidFines']] as const, spent = costs.reduce((n, [, k]) => n + stat(s, k), 0);
       return [
         ['Weed grown', `${stat(s, 'weedGrown')}`], ['Fertilizer sprays', `${stat(s, 'sprayed')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
         ...costs.map(([label, k]): [string, string] => [label, money(stat(s, k))]),
@@ -72,6 +91,136 @@ export const SCENARIOS: Scenario[] = [
         ['Lost to mold, pests and dry soil', `${stat(s, 'weedSpoiled')} weed`], ['Plants cut by thieves', `${stat(s, 'plantsStolen')}`], ['Taken by police', `${stat(s, 'weedSeized')} weed`],
       ];
     },
+  },
+  {
+    id: 'reno', title: 'Fixer-upper',
+    brief: 'You have a shop of your own and your flat, and both look tired. Give each a new look, any way you like. The tasks walk the whole job: materials, the work by hand, the work by crew.',
+    kit: '$1,500 in your pocket, a shop that is yours, your flat, and one person ready to work for you. Rival gangs are calm.',
+    goal: { text: 'Finish two renovations', want: 2, have: s => stat(s, 'renovated'), show: n => `${n}`, par: 3 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 1500 },
+      sim: s => {
+        const b = own(s, shops(s, (_, k) => ['corner', 'laundry', 'video', 'diner'].includes(k))[0]);
+        b.closedUntil = 0;
+        const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
+        p.rel = s.trustFor('hire', p) + 30; p.met = true;
+        s.state.hour = 10;
+      },
+      place: g => {
+        atHome(g);
+        const garden = shops(g.sim, (_, k) => k === 'garden')[0];
+        if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: paint, tiles, lumber, bricks' };
+      },
+    },
+    tasks: [
+      reno('plan', 'Plan a new look', 'Open the phone (Tab), Empire, and under "Walls and floors" pick your shop or your flat, then a look.', 'The page lists what the job takes and where to get it. Nothing on the walls changes yet.', s => stat(s, 'renoPlanned') > 0),
+      reno('materials', 'Get the materials in', 'Buy crates at the garden supply and carry them to the ladder, have them sent round from the phone, or lift some off a building site.', 'The job counts them off and says when it has everything.', s => stat(s, 'renoStocked') > 0),
+      reno('hand', 'Do a wall yourself', 'Go to the ladder and press E. Paint it, or lay it piece by piece.', 'One wall changes, the coat takes a few hours to set, and the place is closed until the job is done.', s => stat(s, 'renoByHand') > 0),
+      reno('crew', 'Put somebody on it', 'Hire the person who knows you (Tab, People) and post them at a place with work planned. Sleep a while.', 'The walls go up one at a time without you, over about a day, and the floor last.', s => stat(s, 'renoByCrew') > 0),
+      reno('goal', 'Finish two renovations', 'Do up both places. Watch what it costs, and what the shop loses while it is closed.', 'Both wear their new looks, and the shop earns again the next morning.', s => stat(s, 'renovated') >= 2),
+    ],
+    numbers: s => [
+      ['Places done up', `${stat(s, 'renovated')}`], ['Walls and floors by hand', `${stat(s, 'renoByHand')}`], ['By crew', `${stat(s, 'renoByCrew')}`],
+      ['Supplies', money(stat(s, 'paidSupplies'))], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Deliveries sent round', `${stat(s, 'renoSent')}`], ['Lifted off sites', `${stat(s, 'renoLifted')}`],
+      ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ],
+    },
+    {
+    id: 'corner', title: 'Two corners',
+    brief: 'You hold two corners. One is running, but a gang sells right next to your seller and the money looks light. The other one is empty. Sort out the first, open the second, and take $3,000 in the street.',
+    kit: '$900 in your pocket, a corner store of yours with weed, vapes and Brick chips on the shelf, one runner already selling, and three people ready to work for you. Gangs are calm, apart from the one on your corner. Police behave as usual.',
+    goal: { text: `Take ${money(CORNER_GOAL)} on your corners`, want: CORNER_GOAL, have: s => stat(s, 'cornerCash'), show: money, par: 6 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 900 },
+      sim: s => {
+        const b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), at = s.lot(b).corner, crew = s.state.people.filter(p => p.job === 'street' && !p.crew && p.lot < 1000).slice(0, 4), [seller, ...rest] = crew;
+        furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 70, vapes: 40, chip: 70 }); s.state.hour = 15; s.assign(seller, 'runner', b.lot); seller.met = true; seller.rel = 14;
+        for (const p of rest) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+        // The shop's own corner, and the one beside it, which its name reaches.
+        for (const c of [at, s.city.corners[at].adj[0]]) s.state.influence[c] = s.state.influence[c].map((_, f) => (f ? 0 : 9));
+        openCorner(s, at, seller, 'weed'); pushIn(s, at, 1); pitchAt(s, at)!.skim = { on: true, kept: 160, day: s.state.day - 3, told: true, caught: false };
+      },
+      place: g => byCorner(g, worked(g.sim)[0]),
+    },
+    tasks: [
+      corner('count', 'Check the count', 'Open your corner on the phone (Tab, Empire) and check the count. Then decide what to do about your seller.', 'You learn how much is missing. A warning brings half of it back and keeps them honest for a while. Letting them go frees the corner.', s => stat(s, 'counts') > 0),
+      corner('rivals', 'Get the gang off your corner', 'Knock their seller down, post a guard, or agree to the sit-down they want and make a deal.', 'Their seller is gone, a message says why, and your seller gets the whole trade back.', s => stat(s, 'seenOff') > 0),
+      corner('lookout', 'Post a lookout', 'Hire one of the people who know you (Tab, People), make them a guard, and post them on the corner.', 'They stand on the corner in their hours. When police sweep it you get a message, and hear a whistle if you are near.', s => Object.keys(s.state.x.corners.looks).length > 0),
+      corner('second', 'Open your second corner', 'Hire another runner, post them at your shop, and put them on the corner next door. Pick what suits the area.', 'Both corners show under Empire with what they took today, and both sellers stand in the street.', s => worked(s).length > 1),
+      corner('both', 'Sell two products on one corner', 'Pick something to sell beside the first product, and change it.', 'Customers for both turn up, and the card shows what is left of each. The corner buys no more in all, but each price falls more slowly.', s => worked(s).some(c => goodsOf(pitchAt(s, c)!).length > 1)),
+      corner('turn', 'Turn a corner', 'Keep selling for a few days until a corner turns relaxed, trendy or rough. Then walk round it.', 'A message says what it is becoming. New paper is on the walls, or windows are boarded up, more people stand about, and the shops there gain or lose.', s => worked(s).some(c => lookOf(s, c))),
+      corner('goal', `Take ${money(CORNER_GOAL)} on your corners`, 'Keep both corners supplied and staffed until the money adds up. Watch what police, rivals and your own people cost you.', 'The goal ticks over, and the Scenarios tab shows days taken, money in, and losses.', s => stat(s, 'cornerCash') >= CORNER_GOAL),
+    ],
+    numbers: s => [
+      ['Sold on corners', `${stat(s, 'cornerSales')} for ${money(stat(s, 'cornerCash'))}`], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ['Kept by sellers', money(stat(s, 'skimmed'))], ['Police sweeps', `${stat(s, 'sweeps')}, ${stat(s, 'dodged')} of them seen coming`], ['Taken in sweeps', `${stat(s, 'sweptGoods')} goods`], ['Gangs that pushed in', `${stat(s, 'pushed')}, ${stat(s, 'seenOff')} gone again`],
+    ],
+  },
+  {
+    id: 'crew', title: 'From one corner',
+    brief: 'A crew of a few people stands on one corner, and its leader has started to trust you. Get behind them and help them along until they are a small gang. They decide for themselves, and they can turn on you.',
+    kit: '$900 in your pocket, a corner store of yours with weed on the shelf, a planter and what it needs, a pistol and a bat, and two people ready to work for you. Other gangs live next door to the crew, and behave as usual.',
+    goal: { text: 'Raise a crew to a small gang', want: 2, have: furthest, show: n => ['Corner crew', 'Known crew', 'Small gang'][n], par: 21 },
+    start: {
+      locked: true, options: { rivals: 1, cash: 900 },
+      sim: s => {
+        const all = s.state.x.rivals.crews.filter(c => !c.hustle && c.state === 'here'), c = all.find(q => GANGS.some(f => borders(s, q.corner, f))) ?? all[0], p = bossOfCrew(s, c), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video'));
+        seeCrew(s, c.corner); p.met = true; p.rel = 12; furnish(s, b.lot, 'shelf'); b.store.weed = 60; s.state.hour = 15; giveWeapon(s, 'bat'); giveWeapon(s, 'pistol', 36);
+        for (const q of s.state.people.filter(o => o.job === 'street' && !o.crew && o.lot < 1000).slice(0, 2)) { q.rel = s.trustFor('hire', q) + 2; q.met = true; }
+      },
+      place: g => { const c = g.sim.state.x.rivals.crews.find(q => !q.hustle && bossOfCrew(g.sim, q).met)!; byCrew(g, c); },
+    },
+    tasks: [
+      crew('back', 'Get behind them', 'Talk to the leader and choose "I want to help you grow".', 'They keep running things their way, and you get a tenth of what they make. They show up under Rivals on the phone (Tab).', s => stat(s, 'backed') > 0),
+      crew('supply', 'Sell them what they sell on', 'On the phone, under Rivals, pick what they collect every morning and from which place of yours. Then sleep.', 'The goods leave your shelf each morning and money comes in. Run out two mornings in a row and they take it badly.', s => stat(s, 'crewSupply') > 0),
+      crew('gear', 'Lend them a weapon', 'Give them your pistol or your bat.', 'Their Muscle goes up, and they hold their ground more often. You can ask for it back, and they mind.', s => stat(s, 'crewGear') > 0),
+      crew('advice', 'Give advice', 'Tell them to lie low, save, or push for the next corner. You can do it every other day.', 'They listen more often the more they think of you. Sense goes up either way.', s => stat(s, 'crewAdvice') > 0),
+      crew('known', 'See them get a name', 'Keep tipping, supplying and helping for about a week and a half.', 'A message says what they are called. They have a second corner, more people and clothes that match, and their own color on the map.', s => furthest(s) > 0),
+      crew('help', 'Be there when it counts', 'When a gang leans on them, send guards or money from the phone, or go there and tell the gang to leave.', 'They hold more often with help, and think more of you even if they lose. Do nothing and it is the other way round.', s => stat(s, 'crewHelped') > 0),
+      crew('goal', 'Raise them to a small gang', 'Keep at it until they have three corners. Watch your cut: over 20% wears them down.', 'They become a small gang with a seat when gangs sit down. Gangs ask a little less of you from then on.', s => furthest(s) > 1),
+    ],
+    numbers: s => { const [b] = backed(s); return [
+      ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
+    ]; },
+  },
+  {
+    id: 'race', title: 'Quarter mile',
+    brief: 'You own a slow little car and know where people race tonight. Win $1,000 at the meets, any way you like: race, bet, drive for somebody, or work on the car. There is a meet most nights, somewhere different each time.',
+    kit: '$250 in your pocket, a hatchback of your own, and nobody there knows your name. A garage and a chop shop will work on the car. Police, sore losers and everything else behave as usual.',
+    goal: { text: `Be ${money(RACE_GOAL)} up at the races`, want: RACE_GOAL, have: s => Math.max(0, stat(s, 'racing')), show: money, par: 7 },
+    start: { locked: true, options: { rivals: 0, cash: 250 }, sim: s => { raceNight(s, { kind: 'hatch', tune: { paint: 3, parts: {} } }, () => !s.state.x.racing.meet!.trouble); }, place: g => byRaces(g, 'racehost') },
+    tasks: [
+      race('first', 'Win a race', 'Talk to a driver, compare the two times, and race. Respect costs nothing.', 'Good hands beat a slightly faster car. The odds are better against a quick one.', s => stat(s, 'racesWon') > 0),
+      race('bet', 'Bet on somebody else', 'Talk to whoever holds the money, pick a driver and watch the race.', 'You see the race from the fence. Favorites pay little, and long shots pay well.', s => stat(s, 'raceBets') > 0),
+      race('car', 'Work on your car', 'Take it to a garage or a chop shop by day and fit an engine part.', 'Your time in the comparison goes down.', s => !!s.state.x.needs.ride?.tune?.parts?.engine),
+      race('name', 'Become a face they know', 'Keep turning up and winning. Garages, chop shops, gas stations and street crews hear where the next meet is.', 'From then on you hear about meets by yourself, by 6 PM. Bigger bets open up.', s => s.state.x.racing.name >= 12),
+      race('second', 'Go to a second meet', 'Find out where the next one is and race there.', 'It is in another place, with some other drivers.', s => stat(s, 'races') > 0 && s.state.day > 1 && s.state.x.racing.last > 1 && !!s.state.x.racing.meet?.raced.length),
+      race('goal', 'Be $1,000 up', 'Everything won and lost at meets counts, bets and all.', 'There is only so much to win in one night, so it takes a few.', s => stat(s, 'racing') >= RACE_GOAL),
+    ],
+    numbers: s => [['Won and lost at the races', money(stat(s, 'racing'))], ['Races', `${stat(s, 'races')}, won ${stat(s, 'racesWon')}`], ['Bets on others', `${stat(s, 'raceBets')}`], ['Your name there', `${Math.round(s.state.x.racing.name)}, ${nameWord(s.state.x.racing.name)}`], ['Cars won and lost', `${stat(s, 'carsWon')} and ${stat(s, 'carsLost')}`], ['Driven for others', `${stat(s, 'drives')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)]],
+    },
+    {
+    id: 'order', title: 'Made to order',
+    brief: 'The Exporter has a list and you have a name to make. Find one car on it, take it without anybody noticing, and bring it to the quay without a scratch.',
+    kit: '$300 in your pocket, a fob scanner, and an introduction to the Exporter. Gangs are calm. Police, trackers and owners behave as usual.',
+    goal: { text: 'Deliver one listed car clean', want: 1, have: s => stat(s, 'exportClean'), show: n => `${n} car${n === 1 ? '' : 's'}`, par: 2 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 300 },
+      sim: s => { s.state.stats.cars = EXPORT.proof; s.state.x.fobs.scanner = true; s.state.hour = 9; introduce(s, s.state.people[0], true); s.state.x.unlocks.all = true; },
+      place: g => { const l = home(g.sim), y = yardOf(g.city); stand(g, front(l, 1.6)); face(g, front(l, 1.6, 12)); g.waypoint = { x: y.x, z: y.z, label: 'The Exporter' }; },
+    },
+    tasks: [
+      order('meet', 'Meet the Exporter', 'Go to the lot on the quay, marked on your map, and talk to them. The list is on your phone too (Tab, Empire).', 'They tell you how it works, and the list shows what each car is, where it might be and what it pays.', s => !!keeper(s)?.met),
+      order('find', 'Find a car on the list', 'Put one on your map and go there. Stand in front of the car and look it over.', 'It is where the list says, in that color. The look tells you it is the one.', s => stat(s, 'wantSeen') > 0 || stat(s, 'wantTaken') > 0),
+      order('take', 'Take it', 'Wait until nobody is looking, then break in.', 'A message says it is the one on the list.', s => stat(s, 'wantTaken') > 0),
+      order('sweep', 'Look for a tracker', 'Park somewhere quiet, stand in front of the car and look for a tracker.', 'The scanner says it is clean, or you have a few seconds to find what is calling home.', s => stat(s, 'swept') > 0),
+      order('goal', 'Deliver one listed car clean', 'Drive it to the lot without a chase or a scratch, within about 8 hours of taking it. Step out and talk to the Exporter.', 'They pay the full price, $1,500 or more, and stamp the list.', s => stat(s, 'exportClean') > 0),
+    ],
+    numbers: s => [
+      ['Paid by the Exporter', `${money(stat(s, 'exportPay'))} for ${stat(s, 'exported')}`], ['Clean deliveries', `${stat(s, 'exportClean')}`], ['Listed cars taken', `${stat(s, 'wantTaken')}`], ['Trackers found', `${stat(s, 'trackers')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+    ],
   },
 ];
 export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);

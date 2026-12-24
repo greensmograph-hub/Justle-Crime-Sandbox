@@ -6,7 +6,7 @@ import { isBike, KIND } from './vehicles';
 
 type Mesh = readonly number[]; // where it starts in the data, corners, indices
 /** Every car shape and skin in the game, unpacked from src/render/carData.ts. */
-export interface CarModels { kinds: Record<CarKind, Shape>; crate: THREE.BufferGeometry; skins: Uint8Array; layers: number }
+export interface CarModels { kinds: Record<CarKind, Shape>; crate: THREE.BufferGeometry; skins: Uint8Array; layers: number; /** How bright the paint of each skin is, 0 to 1. New paint keeps the shading by dividing by it. */ coat: number[] }
 export interface Shape {
   /** Shut up tight, without its wheels. */ whole: THREE.BufferGeometry; /** With holes where the doors and trunk were, and what shows through them. */ open: THREE.BufferGeometry; inside: THREE.BufferGeometry | null; parts: THREE.BufferGeometry[]; wheel: THREE.BufferGeometry | null;
   /** The shut car with its wheels on, for a distance. */ far: THREE.BufferGeometry; /** A motorcycle's side stand. */ stand?: THREE.BufferGeometry | null;
@@ -44,7 +44,7 @@ export async function loadCars(): Promise<CarModels> {
   BIKE_META.layers.forEach(([pic, pal], l) => {
     for (let i = 0, o = (layers.length + l) * size * 4; i < size; i++, o += 4) { const c = BIKE_META.palettes + pal + bytes2[BIKE_META.pictures + pic * size + i] * 3; skins[o] = bytes2[c]; skins[o + 1] = bytes2[c + 1]; skins[o + 2] = bytes2[c + 2]; skins[o + 3] = 255; }
   });
-  return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length };
+  return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length, coat: findPaint(skins, layers.map(l => l[0]), layers.length + BIKE_META.layers.length) };
 }
 /** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
 const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8 };
@@ -60,6 +60,24 @@ function glaze(skin: Uint8Array, panes: number[][]) {
     let inside = true; for (let i = 0; i < p.length && inside; i += 2) { const j = (i + 2) % p.length; inside = (p[j] - p[i]) * (y - p[i + 1]) - (p[j + 1] - p[i + 1]) * (x - p[i]) >= -1e-6; }
     const o = (y * SKIN + x) * 4, [r, g, b] = [skin[o], skin[o + 1], skin[o + 2]]; if (inside && Math.max(r, g, b) < 66 && Math.max(r, g, b) - Math.min(r, g, b) < 12) skin[o + 3] = 0;
   }
+}
+/**
+ * Which pixels are paint. The pack sells each car in several colors, so whatever differs between those is paint, and what
+ * stays the same is glass, chrome, lamps and rubber. Marked in the fourth byte: 255 paint, 0 glass, 190 the rest.
+ */
+function findPaint(skins: Uint8Array, pictures: number[], count: number): number[] {
+  const size = SKIN * SKIN * 4, coat = Array<number>(count).fill(0.5), sets = new Map<string, number[]>(), add = (key: string, l: number) => { const s = sets.get(key); if (!s) sets.set(key, [l]); else if (!s.includes(l)) s.push(l); };
+  for (const [kind, k] of Object.entries(KIND)) for (const l of k.skins) add(isBike(kind) ? kind : `${pictures[l]}`, l);
+  for (const set of sets.values()) {
+    const sum = set.map(() => 0); let n = 0;
+    for (let o = 0; o < size; o += 4) {
+      let apart = 0; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (const l of set) { const v = skins[l * size + o + c]; if (v < lo) lo = v; if (v > hi) hi = v; } apart = Math.max(apart, hi - lo); }
+      const glass = skins[set[0] * size + o + 3] === 0, paint = !glass && apart > 22; if (paint) n++;
+      set.forEach((l, i) => { const at = l * size + o; if (!glass) skins[at + 3] = paint ? 255 : 190; if (paint) sum[i] += Math.max(skins[at], skins[at + 1], skins[at + 2]); });
+    }
+    if (n) set.forEach((l, i) => { coat[l] = Math.max(0.08, sum[i] / n / 255); });
+  }
+  return coat;
 }
 /** Positions are whole numbers of half millimetres, with a spare fourth place that keeps them aligned. */
 function geometry(pos: Int16Array, uv: Uint16Array, idx: Uint16Array, light: Uint8Array) {

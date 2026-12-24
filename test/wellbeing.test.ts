@@ -54,7 +54,10 @@ describe('crew meals, looks and pay', () => {
     const [s, p] = worker(7, 'runner'); run(s, 1); const plain = cutOf(s, p); body(s, p).clean = 0.4; expect(cutOf(s, p)).toBeLessThan(plain); expect(cleanUp(s, p).ok).toBe(true); expect(cutOf(s, p)).toBeGreaterThan(plain);
   });
   it('asks for more pay when it never sleeps, which ends when it goes home', () => {
-    const [s, p] = worker(11); let days = 0; while (!body(s, p)?.waiting && days++ < 60) run(s, 24); expect(bodyOf(s, p).waiting).toBe(true); expect(days).toBeGreaterThan(3);
+    const [s, p] = worker(11); let days = 0; 
+    // Being hurt by a gang means resting, so none has a grudge here.
+    while (!body(s, p)?.waiting && days++ < 60) for (let i = 0; i < 24; i++) { s.state.hostility.fill(0); run(s, 1); }
+    expect(bodyOf(s, p).waiting).toBe(true); expect(days).toBeGreaterThan(3);
     const was = s.wage(p); expect(answerRaise(s, p, true).ok).toBe(true); expect(s.wage(p)).toBeGreaterThan(was); setShift(s, p, 'day'); s.advance(24); expect(bodyOf(s, p).raise).toBe(false);
   });
   it('starts older saves rested, and leaves no record of whoever has gone', () => {

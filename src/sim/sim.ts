@@ -1,7 +1,8 @@
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
+import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
-import type { HotCar } from './hotcar';
 import { covered, owedOf } from './seize';
+import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
@@ -12,7 +13,7 @@ import { nameShops } from '../world/shopnames';
 import { addressOf } from '../world/address';
 import { settleOld } from './layout';
 import { regrow } from './growth';
-import { placePrecinct } from '../world/precinct';
+import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
@@ -52,6 +53,9 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 import { customName } from './names';
 import { leave } from './porch';
+import { watching } from './pressure';
+import { called, helper, standsBy } from './rise';
+import { helpedRival } from './turning';
 import { expectAt, whereLives } from './visits';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
@@ -89,9 +93,9 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
-  station?: { after: number };
+  station?: { after: number; small?: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
   /** Places you have saved on the map. */
   pins?: { x: number; z: number; label: string }[];
@@ -104,7 +108,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'fert'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -152,9 +156,9 @@ export class Sim {
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city); placePrecinct(this.city);
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true); nameShops(this.city); placePrecinct(this.city); placeStations(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
-      this.state = this.populate(seedOrState); this.state.station = { after: 0 }; this.state.x.story = { ...story.fresh(), ...start };
+      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0 }; this.state.x.story = { ...story.fresh(), ...start };
     } else {
       this.state = seedOrState;
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced); if (this.options.branded) nameShops(this.city); settleOld(this.city, seedOrState); regrow(this.city, seedOrState);
@@ -863,14 +867,14 @@ export class Sim {
   wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post) * (shiftOf(this, p) === 'all' ? 1 : SCHEDULE.pay)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
   /** Guards on their shift at a place. */
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p)); }
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
   crime(district: number, amount: number, by?: Person) {
     amount *= this.bend('heat', by);
     const bribed = this.state.bribedUntil[district] > this.now();
-    this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (bribed ? 0.4 : 1), 0, 100);
+    this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (policed(this.city, district) ? POLICING.heat : 1) * (bribed ? 0.4 : 1), 0, 100);
     onCrime(this, district, amount);
   }
   /** What any officer takes to look away for three days. A sergeant's deal lasts longer: see precinct.ts. */
@@ -926,7 +930,7 @@ export class Sim {
     if (this.state.gangCash[g] < total) return no("They can't cover that much today.");
     this.spend(k, n); this.state.dirty += total; noteSold(this, OWN, k, n, total); this.state.gangCash[g] -= total; this.bump('sales'); this.bump('earned', total);
     this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 4);
-    dealt(this, k, n);
+    dealt(this, k, n); helpedRival(this, g);
     return ok(`Sold ${n} in bulk for ${money(total)}.`);
   }
   /** Bail out a struggling shop. */
@@ -945,7 +949,7 @@ export class Sim {
     if (car.harm?.fire) return no('Not while it is on fire.');
     const lift = this.freeLift(b);
     if (lift) {
-      if (trackedCar(this, b.lot)) { this.bump('cars'); return ok('There was a tracker in it. Police took the car back and are asking questions. A signal scanner would have found it.'); }
+      if (car.tracker === 'live' ? !this.furnIn(b.lot).some(f => f.kind === 'scanner') && (this.crime(this.district(b.lot), 25), true) : !car.tracker && trackedCar(this, b.lot)) { this.bump('cars'); return ok('There was a tracker in it. Police took the car back and are asking questions. A signal scanner would have found it.'); }
       lift.load.ride = (lift.load.ride ?? 0) + 1; this.work(lift, 0); this.crime(this.district(b.lot), 5); this.bump('cars'); this.bump('started');
       return ok(`On the lift. ${lift.load.ride ? `${lift.load.ride} waiting behind it.` : `Parts in ${Math.ceil(lift.left)} hours.`}`);
     }
@@ -1149,12 +1153,12 @@ export class Sim {
   /** Settle a raid. If you weren't there, your guards decide it. */
   resolveRaid(defended: boolean) {
     const r = this.state.raid; if (!r) return;
-    const b = this.bizAt(r.biz)!, guards = this.guards(b);
+    const b = this.bizAt(r.biz)!, guards = this.guards(b), h = helper(this), friend = h && called(this, h.c);
     this.state.raid = null;
-    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands)) {
+    if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands + standsBy(this))) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
-      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : ' by your guards'}`, 'good');
+      this.say(`The raid on ${this.lotName(b.lot)} was beaten back${defended ? '' : guards.length ? ' by your guards' : friend ? ` by ${friend}` : ''}`, 'good'); if (!defended && guards.length && friend) this.say(`${friend[0].toUpperCase()}${friend.slice(1)} turned up to help them`, 'good');
       if (defended) for (const p of guards) learn(this, p, CREW.learn.raid, 'fights'); else fought(this, guards, true, this.lotName(b.lot));
       return;
     }

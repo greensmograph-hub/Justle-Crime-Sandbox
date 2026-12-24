@@ -17,6 +17,8 @@ import { AlarmWork, DrillWork, SafeWork } from './bankwork';
 import type { Play } from './features';
 import type { Game, Near, Target } from './game';
 import type { Car } from './traffic';
+import { listening } from './gear';
+import { TUNE } from '../sim/tune';
 
 /** How far you have to get before the job counts as done. */
 const AWAY = 70;
@@ -233,4 +235,4 @@ function bore(g: Game, i: number) {
   });
 }
 /** How long the police keep looking before they drop a star, in seconds. */
-export const patience = (g: Game) => (g.sim.state.x.heist.manhunt > g.sim.now() ? HEIST.patience : 14);
+export const patience = (g: Game) => (g.sim.state.x.heist.manhunt > g.sim.now() ? HEIST.patience : 14) * (listening(g) ? TUNE.shake : 1);

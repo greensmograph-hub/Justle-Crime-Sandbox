@@ -2,19 +2,27 @@ import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
 import { bustle } from '../sim/schedule';
 import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
-import { KINDS, RIM, SPECS, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
+import { PEDALED } from '../render/vehicles';
+import { KINDS, RIM, SPECS, specWith, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
+import { outNow, TAXI } from '../sim/taxi';
+import { laneOf } from './lanes';
+import { spareDrivers } from './taxi';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
 import { leaveCar } from './drive';
 import type { HotCar } from '../sim/hotcar';
+import type { Mark as CarMark } from '../sim/exporter';
 import type { Game } from './game';
 import { fling } from './thrown';
+import { bump, cycleSpec, ridersOut, type Cycle } from './bicycles';
 import type { Ride } from '../sim/needs';
+import { TUNE, grade, type Tune } from '../sim/tune';
 
 export interface Car extends Motion { harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
-  /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** How long it has been stolen. Only on a car the player took. */ hot?: HotCar; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
-  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number;
+  /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** How long it has been stolen. Only on a car the player took. */ hot?: HotCar; /** What sets this one apart: on a list, watched, tracked. */ mark?: CarMark; /** Corners its driver keeps going round, instead of wandering. */ beat?: number[]; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
+  /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune; /** The station its speakers play while nobody drives it, counted from 1. */ loud?: number; /** What a bicycle is and looks like. */ bicycle?: Cycle;
+  /** A working taxi: who drives it, see sim/taxi.ts. Its roof sign is lit unless it is `taken`, and `held` while it is there for the player. `dolly`: the hand truck in its trunk. */ cab?: { driver: number; taken: boolean; held?: boolean; dolly?: number };
 }
 /** Smoke and tyre marks, kept as plain numbers for the renderer. */
 export interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; dark: boolean; /** Against the size of tyre smoke. */ size?: number; /** Something other than smoke. Sparks and glass fall. */ kind?: 'flame' | 'spark' | 'glass' }
@@ -25,10 +33,10 @@ export interface Mark { x: number; y: number; z: number; yaw: number; len: numbe
 const FAR = 140;
 /** How hard a motorcycle has to hit, in m/s straight into something, to throw its rider. */
 const THROWN = 5.5;
-const LANE = 2, PUFFS = 110, TIRES = 12, MARKS = 260;
+const MIDDLE = 2, /** Bicycles keep out to the side. */ EDGE = 2.7, PUFFS = 110, TIRES = 12, MARKS = 260;
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
-const DRIVEN = MIX.filter(k => k !== 'wreck');
+const DRIVEN = MIX.filter(k => k !== 'wreck' && k !== 'taxi');
 /** Motorcycles take the place of a car here and there, street bikes most often. */
 const BIKES: CarKind[] = ['roadster', 'sportbike', 'roadster', 'steambike'];
 const bikeFor = (n: number) => BIKES[Math.abs(n) % BIKES.length];
@@ -38,6 +46,7 @@ const LONG = 5.1;
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
   cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; tires: LooseTire[] = []; clock = 0;
+  /** The car the view is on while it is worked on. Others that stop in front of the view are left out of the picture. */ shown: Car | null = null; /** The one the player rides in the back of, seen from inside. */ inside: Car | null = null;
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
     g.city.parked.forEach((s, i) => {
@@ -47,24 +56,32 @@ export class Traffic {
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
     for (let i = this.drivers(); i > 0; i--) this.join(i);
+    for (let i = ridersOut(g); i > 0; i--) this.join(i, 0, PEDALED[i % 2]);
     const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
-    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined }); this.cars.push(c); this.look(c, s.harm); }
+    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
   }
   /** How many are out driving: 22 in a city of 7 by 7 blocks, the same crowding at other sizes, and fewer by night. */
   private drivers() { const { roadX, roadZ } = this.g.city; return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
   /** Puts another car on a random stretch of road, at least this far from the player. */
-  private join(i: number, clear = 0) {
-    const { g } = this, [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length]);
+  private join(i: number, clear = 0, rides?: CarKind) {
+    // Taxis make up their own number, with a driver each.
+    const { g } = this, cabs = this.cars.filter(c => c.cab).length, off = spareDrivers(g, this.cars), spare = !rides && cabs < outNow(g.sim, g.city) ? off[Math.floor(Math.random() * off.length)] : undefined;
+    const [a, b] = g.city.edges[Math.floor(Math.random() * g.city.edges.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, rides ?? (spare === undefined ? i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length] : 'taxi')); if (spare !== undefined) c.cab = { driver: spare, taken: Math.random() < TAXI.taken };
     Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
     this.choose(c);
-    const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), t = 0.2 + Math.random() * 0.6;
+    const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to, c), t = 0.2 + Math.random() * 0.6;
     c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
     if (!clear || dist2(c.x, c.z, g.player.x, g.player.z) > clear * clear) this.cars.push(c);
   }
   /** The roads fill up in the morning and empty at night, one car at a time and well out of sight. */
   private flow() {
-    const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked), want = this.drivers();
-    if (out.length < want) this.join(Math.floor(Math.random() * 1000), FAR); else if (out.length > want) { const c = out.find(q => dist2(q.x, q.z, p.x, p.z) > FAR * FAR); if (c) this.cars = this.cars.filter(q => q !== c); }
+    this.flowOf(false, this.drivers()); this.flowOf(true, ridersOut(this.g));
+  }
+  private flowOf(pedal: boolean, want: number) {
+    const { player: p } = this.g, out = this.cars.filter(c => c.mode === 'traffic' && !c.knocked && !c.mark && SPECS[c.kind].pedal === pedal), n = Math.floor(Math.random() * 1000), gone = (c: Car) => dist2(c.x, c.z, p.x, p.z) > FAR * FAR, cabs = out.filter(c => c.cab && gone(c));
+    // Out of sight, taxis pick people up and drop them off, and go home when there are too many.
+    if (!pedal && cabs.length) { const c = cabs[Math.floor(Math.random() * cabs.length)]; if (Math.random() < 0.05) c.cab!.taken = Math.random() < TAXI.taken; if (this.cars.filter(q => q.cab).length > outNow(this.g.sim, this.g.city)) { this.cars = this.cars.filter(q => q !== c); return; } }
+    if (out.length < want) this.join(n, FAR, pedal ? PEDALED[n % 2] : undefined); else if (out.length > want) { const c = out.find(q => !q.cab && gone(q)); if (c) this.cars = this.cars.filter(q => q !== c); }
   }
   /** Gives a car the damage it was saved with, or a likely look for its number, and sets it down on the wheels it has. */
   look(c: Car, harm?: Harm) { const was = lostTires(c.harm); c.harm = harm ?? harmFor(c.damage, c.color); if (was + lostTires(c.harm)) this.settle(c); return c; }
@@ -75,11 +92,11 @@ export class Traffic {
   }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
-  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage }); this.cars.push(c); return this.look(c, r.harm); }
+  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); this.cars.push(c); return this.look(c, r.harm); }
   /** The nearest parked car whose place at the kerb the player's own could take. */
   kerb(kind: string): Car | undefined {
     const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
-    return this.cars.filter(c => c.mode === 'parked' && !c.stolen && !c.open && !c.knocked && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
+    return this.cars.filter(c => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.open && !c.knocked && !c.cab && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
   }
   /** Parks the player's own car in that place. */
   bring(r: Ride, spot: Car): Car { const old = this.bought(); this.cars = this.cars.filter(c => c !== spot && c !== old); return this.mine(r, spot); }
@@ -89,13 +106,29 @@ export class Traffic {
     for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
     const c = Object.assign(this.make(x + fx * at, z + fz * at, yaw, Math.floor(x + z) & 7, kind), { stolen: true, open: true }); this.cars.push(c); return c;
   }
-  /** Puts a car at the kerb, or null when another one is in the way. */
-  park(x: number, z: number, yaw: number, kind: CarKind, color = 0): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && dist2(o.x, o.z, x, z) < 23)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
-  private lane(a: number, b: number): [number, number] {
+  /** Puts a car at the kerb, or null when another one is in the way. `gap` is how near the next one may be, less for bays side by side. */
+  park(x: number, z: number, yaw: number, kind: CarKind, color = 0, gap = 4.8): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && !SPECS[o.kind].pedal && dist2(o.x, o.z, x, z) < gap * gap)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
+  /** Stands a bicycle somewhere. */
+  cycle(x: number, z: number, yaw: number, kind: CarKind, bicycle: Cycle, damage = 0): Car { const c = Object.assign(this.make(x, z, yaw, 0, kind), { bicycle, damage, turnF: 0, turnR: 0 }); this.cars.push(c); return c; }
+  /** Somebody rides away on one from here, into the traffic. */
+  rideOff(x: number, z: number, kind: CarKind, bicycle: Cycle) {
+    const { corners } = this.g.city, from = corners.reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a)), to = from.adj.map(n => corners[n]).reduce((a, b) => (dist2(b.x, b.z, x, z) < dist2(a.x, a.z, x, z) ? b : a));
+    const c = Object.assign(this.make(x, z, Math.atan2(-(to.x - from.x), -(to.z - from.z)), 0, kind), { bicycle, mode: 'traffic' as const, from: from.id, to: to.id, leg: 1 as const }); this.choose(c); this.cars.push(c);
+  }
+  private lane(a: number, b: number, c: Car): [number, number] {
+    const LANE = SPECS[c.kind].pedal ? EDGE : MIDDLE;
     const A = this.g.city.corners[a], B = this.g.city.corners[b], l = Math.hypot(B.x - A.x, B.z - A.z);
     return [(-(B.z - A.z) / l) * LANE, ((B.x - A.x) / l) * LANE];
   }
-  private choose(c: Car) { const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
+  /** A taxi with this driver, there for the player. */
+  addCab(x: number, z: number, yaw: number, driver: number): Car { const c = Object.assign(this.make(x, z, yaw, 0, 'taxi'), { cab: { driver, taken: false, held: true } }); this.cars.push(c); return c; }
+  /** Pulls out from the curb and drives on with the rest. */
+  rejoin(c: Car) { const l = laneOf(this.g.city, c); Object.assign(c, { mode: 'traffic', path: undefined, from: l.a, to: l.b, leg: 1, stuck: 0, y: 0, pitch: 0, roll: 0 }); swing(c, () => true, false); this.choose(c); }
+  /** Sets somebody driving round and round these corners. */
+  circle(c: Car, beat: number[]) {
+    const [a, b] = beat, A = this.g.city.corners[a], B = this.g.city.corners[b], [ox, oz] = this.lane(a, b, c); Object.assign(c, { mode: 'traffic', beat, from: a, to: b, leg: 1, speed: 6, y: 0, x: A.x + (B.x - A.x) * 0.3 + ox, z: A.z + (B.z - A.z) * 0.3 + oz, yaw: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }); this.choose(c);
+  }
+  private choose(c: Car) { if (c.beat) { c.next = c.beat[(c.beat.indexOf(c.to) + 1) % c.beat.length]; return; } const o = this.g.city.corners[c.to].adj.filter(n => n !== c.from); c.next = o[Math.floor(Math.random() * o.length)] ?? c.from; }
 
   update(dt: number) {
     const { city, player: p } = this.g; if (Math.floor(this.clock) !== Math.floor(this.clock + dt)) this.flow(); this.clock += dt;
@@ -108,11 +141,11 @@ export class Traffic {
       if (c.mode === 'route') { this.driven(c, dt); continue; }
       if (c.mode !== 'traffic') continue;
       // Leg 1 runs down the block to the stop line; leg 0 crosses the junction into the next lane.
-      const A = city.corners[c.from], B = city.corners[c.to], [ox, oz] = this.lane(c.from, c.to), l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
+      const A = city.corners[c.from], B = city.corners[c.to], [ox, oz] = this.lane(c.from, c.to, c), l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l;
       const tx = c.leg ? B.x - ux * 6 + ox : A.x + ux * 6 + ox, tz = c.leg ? B.z - uz * 6 + oz : A.z + uz * 6 + oz, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
       if (d < 1.2 || (c.leg && dx * ux + dz * uz < 0)) { if (c.leg) { c.from = c.to; c.to = c.next; c.leg = 0; this.choose(c); } else c.leg = 1; continue; }
-      let want = c.leg ? 8.5 : 5;
-      const s = SPECS[c.kind], close = dist2(c.x, c.z, p.x, p.z) < 90 * 90; if (close && this.blocked(c)) want = 0;
+      const s = SPECS[c.kind]; let want = s.pedal ? 5.5 : c.leg ? 8.5 : 5;
+      const close = dist2(c.x, c.z, p.x, p.z) < 90 * 90; if (close && this.blocked(c)) want = 0; else if (close && !s.pedal) want = this.behind(c, want);
       c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 6) want = 3;
       const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
       c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5)); c.braking = want < c.speed - 0.5;
@@ -138,7 +171,7 @@ export class Traffic {
     let want = Math.min(12, 1 + Math.sqrt(8 * left), path.length > 1 && d < 10 ? 5 : 12);
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), s = SPECS[c.kind];
     const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 6 && Math.abs(rx * fz - rz * fx) < half; };
-    if (blocked(p.x, p.z, 1.4) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.4))) want = 0;
+    if (c.cab ? this.blocked(c) : blocked(p.x, p.z, 1.4) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.4))) want = 0;
     c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 3) want = 3; // they don't wait long
     const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 6), m = Math.min(d, c.speed * dt);
     c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.8)); c.braking = want < was - 0.5;
@@ -146,10 +179,16 @@ export class Traffic {
     c.vx = (dx / (d || 1)) * c.speed; c.vz = (dz / (d || 1)) * c.speed; c.x += (dx / (d || 1)) * m; c.z += (dz / (d || 1)) * m; c.y = groundHeight(this.g.city, c.x, c.z);
     c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
   }
+  /** Drivers stay behind a bicycle, at its pace. */
+  private behind(c: Car, want: number) {
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+    for (const o of this.cars) if (o.mode === 'traffic' && SPECS[o.kind].pedal) { const rx = o.x - c.x, rz = o.z - c.z, f = rx * fx + rz * fz; if (f > 0 && f < 11 && Math.abs(rx * fz - rz * fx) < 1.6) want = Math.min(want, Math.max(0, o.speed + (f - 6) * 0.6)); }
+    return want;
+  }
   /** Somebody or something is right in front of this car. */
   blocked(c: Car) {
     const p = this.g.player, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), ahead = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 7.5 && Math.abs(rx * fz - rz * fx) < half; };
-    return ahead(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && ahead(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && ahead(a.x, a.z, 1.2));
+    return ahead(p.x, p.z, 1.6) || this.cars.some(o => o !== c && o.mode !== 'parked' && !(o.mode === 'traffic' && SPECS[o.kind].pedal) && ahead(o.x, o.z, 1.5)) || this.g.crowd.list.some(a => a.mode !== 'down' && ahead(a.x, a.z, 1.2));
   }
   /** A car of the crew's, wherever it is. */
   crewCar(id: number, x: number, z: number, yaw: number, kind: CarKind, color: number): Car { const c = Object.assign(this.make(x, z, yaw, color, kind), { stolen: true, open: true, crew: id }); this.cars.push(c); return c; }
@@ -200,7 +239,7 @@ export class Traffic {
   }
   /** One frame of the player's car. */
   drive(c: Car, pedals: Pedals, dt: number) {
-    const g = this.g, s = SPECS[c.kind], n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
+    const g = this.g, s = c.bicycle ? cycleSpec(c) : specWith(c.kind, c.tune), n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
     let hit = 0, at = { o: 0, nx: 0, nz: 0 }; const others = new Map<Car, { hit: number; o: number; nx: number; nz: number }>();
     this.wheels(c);
     const going = { vx: c.vx, vz: c.vz };
@@ -217,7 +256,7 @@ export class Traffic {
             const nx = dx / d, nz = dz / d, me = s.mass, it = SPECS[e.kind].mass, k = (reach - d) / (me + it), vx = c.vx, vz = c.vz;
             c.x += nx * k * it; c.z += nz * k * it; e.x -= nx * k * me; e.z -= nz * k * me;
             const h = bounce(c, o, nx, nz, e.vx, e.vz, it / (me + it)); if (h > hit) { hit = h; at = { o, nx, nz }; } if (h > (others.get(e)?.hit ?? 0)) others.set(e, { hit: h, o: oe, nx: -nx, nz: -nz }); bounce(e, oe, -nx, -nz, vx, vz, me / (me + it));
-            e.knocked = true; if (!e.stolen && e.mode === 'parked' && hit > 4 && e.alarm <= 0) e.alarm = 9;
+            e.knocked = true; if (!e.stolen && e.mode === 'parked' && hit > 4 && e.alarm <= 0 && !SPECS[e.kind].pedal) e.alarm = 9;
           }
         }
       }
@@ -225,15 +264,16 @@ export class Traffic {
     for (const [e, h] of others) if (h.hit > 3.5 && e.dent <= 0) { this.knock(e, h.hit, h.o, h.nx, h.nz); if (SPECS[e.kind].bike) this.topple(e); }
     if (hit > 3.5 && c.dent <= 0) {
       g.sfx('crash', clamp(hit / 13, 0.25, 1)); const was = c.damage; this.knock(c, hit, at.o, at.nx, at.nz);
-      if (was < FIRE.from && c.damage >= FIRE.from) g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
+      if (!s.pedal && was < FIRE.from && c.damage >= FIRE.from) g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
       if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.knock)) this.ignite(c);
-      for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
+      if (!s.pedal) for (let i = 0; i < 4; i++) this.puff(c.x - Math.sin(c.yaw) * s.front, 0.6, c.z - Math.cos(c.yaw) * s.front, true, 0.5);
       if (hit > 10) swing(c, trunk, true, 5); // the lid flies up
       joltCargo(g, c, hit);
       if (s.bike) { if (hit > THROWN && g.driving === c) this.thrown(c, hit, going.vx, going.vz); else c.spin *= 0.35; } // a knock does not send a bike spinning
       else if (hit > 12) g.hurtPlayer(Math.round((hit - 11) * 1.6));
     }
     if (c.stolen && Math.random() < fireOdds(c.damage, FIRE.second) * dt) this.ignite(c);
+    if (s.pedal) { bump(g, c, dt); return; }
     this.trail(c, dt); this.runOver(c);
   }
   /** A motorcycle goes over. Whoever was riding it in traffic picks themself up and runs. */
@@ -244,14 +284,14 @@ export class Traffic {
   }
   /** A crash on a motorcycle sends the player over the bars. The bike drops where it hit instead of sliding away. */
   private thrown(c: Car, hit: number, vx: number, vz: number) {
-    const g = this.g; leaveCar(g); fling(g, c, vx, vz); c.down = true; c.vx *= 0.2; c.vz *= 0.2; c.spin *= 0.2; g.hooks.toast('You came off the bike', 'bad'); g.hurtPlayer(Math.max(3, Math.round((hit - 6) * 2.5)));
+    const g = this.g; leaveCar(g); fling(g, c, vx, vz); c.down = true; c.vx *= 0.2; c.vz *= 0.2; c.spin *= 0.2; g.hooks.toast('You came off the bike', 'bad'); g.hurtPlayer(SPECS[c.kind].pedal ? Math.min(6, Math.round(hit * 0.5)) : Math.max(3, Math.round((hit - 6) * 2.5)));
   }
   /** One hard knock, `o` metres ahead of the middle, from a surface facing (nx, nz): dents, glass and tires. */
   knock(c: Car, hit: number, o: number, nx: number, nz: number) {
     const g = this.g, s = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), x = clamp(-(nx * cs - nz * sn), -1, 1), z = clamp((-o - ((nx * sn + nz * cs) * s.wide) / 2) / (s.len / 2), -1, 1), near = dist2(c.x, c.z, g.player.x, g.player.z);
     c.dent = 0.35; c.damage = Math.min(1, c.damage + ((hit - 3.5) * 0.013) / Math.max(0.8, s.mass));
     // Drivers who keep to their lane, and the crew, always have four tires.
-    const broke = batter(c.harm, s, c.damage, hit, x, z, !s.bike && (c.mode === 'player' || c.mode === 'parked'));
+    const broke = batter(c.harm, s, c.damage, hit, x, z, !s.bike && !grade(c.tune, 'flats') && (c.mode === 'player' || c.mode === 'parked'));
     if (s.bike) c.harm.glass.fill(0);
     if (!s.bike && broke.glass.length && near < 900) {
       g.sfx('glass', 1, { x: c.x, z: c.z }); const w = this.spot(c, (x * s.wide) / 2, s.tall * 0.75, (z * s.len) / 4);
@@ -261,10 +301,11 @@ export class Traffic {
   }
   /** A bullet into a car. `lx` is metres right of its middle and `lz` metres behind it. */
   shoot(c: Car, bite: number, lx: number, lz: number, at: { pane?: number; low?: boolean }) {
-    const s = SPECS[c.kind], was = c.damage, x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
-    const hit = shot(c.harm, s, was, bite / Math.max(0.8, s.mass), x, z, at, c.kind !== 'wreck' && !s.bike && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
+    const s = SPECS[c.kind], was = c.damage, plate = grade(c.tune, 'armor'), x = clamp(lx / (s.wide / 2), -1, 1), z = clamp(lz / (s.len / 2), -1, 1);
+    const hit = shot(c.harm, s, was, (bite * TUNE.armor[plate]) / Math.max(0.8, s.mass), x, z, plate > 1 ? { low: at.low } : at, c.kind !== 'wreck' && !s.bike && !grade(c.tune, 'flats') && (c.mode === 'player' || c.mode === 'parked')); c.damage = hit.damage;
     if (hit.glass >= 0) { this.g.sfx('glass', 0.7, { x: c.x, z: c.z }); const w = this.spot(c, lx, s.tall * 0.75, lz); for (let i = 0; i < 5; i++) this.bit('glass', w.x, w.y, w.z, 2, 0.8); }
     if (hit.tire >= 0) this.shed(c, hit.tire);
+    if (s.pedal) return;
     if (!c.stolen && c.mode === 'parked' && c.alarm <= 0) c.alarm = 9;
     if (was < FIRE.from && c.damage >= FIRE.from && c === this.g.driving) this.g.hooks.toast('The engine is smoking badly. It could catch fire', 'bad');
     if (Math.random() < fireOdds(c.damage, FIRE.knock / 8)) this.ignite(c);
@@ -290,7 +331,7 @@ export class Traffic {
     const floor = groundHeight(this.g.city, t.x, t.z) + r * Math.cos(t.lean) + r * 0.3 * Math.sin(t.lean); if (t.y < floor) { t.y = floor; t.vy = t.vy < -1 ? -t.vy * 0.45 : 0; }
   }
   ignite(c: Car) {
-    if (c.harm.fire || c.harm.burnt) return; c.harm.fire = 0.01;
+    if (c.harm.fire || c.harm.burnt || SPECS[c.kind].pedal) return; c.harm.fire = 0.01;
     if (c === this.g.driving) this.g.hooks.toast('The engine is on fire. Stop, get out and save what you can', 'bad');
   }
   /** An engine fire: it eats what is left of the car, burns whoever stays in it, and leaves a shell. */

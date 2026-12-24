@@ -3,7 +3,7 @@
 /*
  * Dark glass with bold colours that each mean one thing: green for cash and gains, gold for the bank, red for danger, police and contraband,
  * orange for goals and what you can do next, blue for you and your people, pink, teal, lime and tan for the four rival gangs, purple for online work.
- * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1 to .gang4, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
+ * Add a class named after a tone (.cash, .bank, .bad, .goal, .you, .gang1 to .gang4, .crew1 to .crew5 for crews the player backs, .net, .plain) to set --tone. src/ui/tone.ts has the same colours.
  * Never rely on hue alone: keep a shape, pattern, sign or word beside it.
  * Near-black glass, thin grey frames, corner brackets around whatever is active, a short bar before each heading.
  * Shared pieces for anything new, such as mini games (#minigame is already a panel): .ui-panel, .ui-title, .ui-hint, .ui-bar, .ui-track, kbd.
@@ -13,7 +13,7 @@
   --ink: #fff; --ink-2: #c4c4c4; --ink-3: #8f8f8f; --on-ink: #0a0a0a;
   --glass: rgb(8 8 8 / .82); --glass-deep: rgb(8 8 8 / .86); --fill: rgb(255 255 255 / .07); --line: rgb(255 255 255 / .26);
   --font: "Jersey 10", "Arial Narrow", Arial, sans-serif;
-  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --gang3: #d6ee4a; --gang4: #d2a070; --net: #a97bff; --tone: #fff;
+  --cash: #45e36b; --bank: #ffcb2e; --bad: #ff5252; --goal: #ff9420; --you: #3d9bff; --gang1: #ff4fa0; --gang2: #18dcc0; --gang3: #d6ee4a; --gang4: #d2a070; --crew1: #f08a6c; --crew2: #8fc1ff; --crew3: #a8dc8c; --crew4: #e3a3e8; --crew5: #e8cf7a; --net: #a97bff; --tone: #fff;
 }
 * { box-sizing: border-box; }
 .cash { --tone: var(--cash); }
@@ -25,6 +25,11 @@
 .gang2 { --tone: var(--gang2); }
 .gang3 { --tone: var(--gang3); }
 .gang4 { --tone: var(--gang4); }
+.crew1 { --tone: var(--crew1); }
+.crew2 { --tone: var(--crew2); }
+.crew3 { --tone: var(--crew3); }
+.crew4 { --tone: var(--crew4); }
+.crew5 { --tone: var(--crew5); }
 .net { --tone: var(--net); }
 .plain { --tone: #fff; }
 .worth { color: var(--tone); }
@@ -361,6 +366,14 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .craft kbd { margin-right: 4px; }
 .theft kbd { margin-right: 4px; }
 
+/* A race */
+#minigame:has(.race) { width: min(980px, 94vw); }
+.race canvas { display: block; width: 100%; aspect-ratio: 960 / 430; margin: 8px 0; border: 1px solid var(--line); background: #000; }
+.race .keys { display: block; margin: 0; }
+.race kbd { margin: 0 4px 0 12px; }
+.race kbd:first-child { margin-left: 0; }
+.race .says { min-height: 1.4em; }
+
 /* The test tour: the list over everything, and the card that stays up while testing. */
 #tour { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgb(0 0 0 / .6); }
 #tour .sheetbox { display: flex; flex-direction: column; width: min(1040px, 96vw); height: min(760px, 94vh); background: var(--glass-deep); border: 1px solid var(--line); }
@@ -508,3 +521,26 @@ span.chips { margin: 4px 0 0; }
 /* One line under each button on the phone, the rest when it is pointed at. */
 #panel:has(nav) .act:not(.tile) small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 #panel:has(nav) .act:is(:hover, :focus-visible) small { -webkit-line-clamp: unset; }
+
+/* Working on a car: a column at the left, and the car beside it */
+#panel.bay { left: 20px; top: 20px; transform: none; width: min(430px, 94vw); height: calc(100vh - 40px); max-height: none; }
+#panel.bay h2 { font-size: 32px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+#panel .swatches button { width: 38px; height: 30px; border: 1px solid var(--line); }
+#panel .swatches button:hover { border-color: var(--ink); }
+#panel .swatches button[aria-pressed=true] { outline: 3px solid var(--goal); outline-offset: 1px; }
+#panel .swatches .none { background: linear-gradient(to top right, transparent 46%, var(--bad) 46% 54%, transparent 54%), var(--fill); }
+
+/* The Exporter's list: one typed sheet, stamped as the cars come in */
+#panel .wantlist { margin: 2px 0 9px; padding: 10px 14px 8px; background: #ece7d8; color: #1b1a17; box-shadow: 0 3px 0 #b9b29c; }
+#panel .wantlist > b { display: block; padding-bottom: 5px; border-bottom: 2px solid #1b1a17; font-size: 24px; line-height: 1; color: inherit; }
+.want { position: relative; display: grid; grid-template-columns: 34px 1fr auto; gap: 11px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #a59d86; }
+.want:last-child { border-bottom: 0; }
+.want i { height: 24px; border: 2px solid #1b1a17; }
+.want strong, .want span { display: block; line-height: 1.1; }
+.want strong { font-weight: 400; font-size: 21px; }
+.want span { color: #57523f; }
+.want em { font-style: normal; font-size: 23px; font-variant-numeric: tabular-nums; }
+.want u { position: absolute; right: -6px; top: 50%; padding: 1px 9px 2px; background: #ece7d8; border: 3px solid #b3261e; color: #b3261e; font-size: 21px; line-height: 1.1; text-decoration: none; text-transform: uppercase; transform: translateY(-50%) rotate(-7deg); }
+.want.done u { border-color: #1f6b3a; color: #1f6b3a; }
+.want.gone { opacity: .55; }

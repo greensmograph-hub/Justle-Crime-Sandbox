@@ -17,8 +17,11 @@ import { streetScreen } from './street';
 import { personaScreen } from './persona';
 import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
+import { gradeScreen } from './grade';
 import { frontsScreen } from './fronts';
 import { rivalsScreen } from './rivals';
+import { riseScreen } from './rise';
+import { racesScreen } from './races';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
 import { hangoutsScreen } from './hangouts';
@@ -35,9 +38,14 @@ import { upgradesScreen } from './upgrades';
 import { storyScreen } from './story';
 import { risksScreen } from './risks';
 import { dollyScreen } from './dolly';
+import { bicyclesScreen } from './bicycles';
 import { pestsScreen } from './pests';
 import { wellbeingScreen } from './wellbeing';
+import { tuneScreen } from './tune';
 import { hotcarScreen } from './hotcar';
+import { exporterScreen } from './exporter';
+import { carworkScreen } from './carwork';
+import { taxiScreen } from './taxi';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
@@ -63,11 +71,12 @@ export interface Screen {
 }
 export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
   missionsScreen,
-  wellbeingScreen, crewScreen,
+  wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
+  riseScreen,
   clubsScreen,
-  cornersScreen,
+  cornersScreen, racesScreen,
   routesScreen,
   smugglingScreen, hallScreen,
   schemesScreen,
@@ -75,5 +84,5 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, dollyScreen, visitsScreen, hotcarScreen,
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen,
 ];

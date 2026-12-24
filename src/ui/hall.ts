@@ -2,7 +2,7 @@ import { atHand } from '../game/smuggling';
 import type { Game } from '../game/game';
 import type { BizKind } from '../world/city';
 import { BIZ, RARE, SMUGGLING, ITEMS, type Item } from '../sim/data';
-import { HALL, ROOMS, barrel, bringIn, buyer, canVouch, hallPrice, hallShut, introducers, roomFor, sellBarrels } from '../sim/hall';
+import { HALL, ROOMS, barrel, bringIn, buyMarble, buyer, marblePrice, canVouch, hallPrice, hallShut, introducers, roomFor, sellBarrels } from '../sim/hall';
 import { RARE_TRADE, buyRare, daysLeft, rareBuyers, rareCost, rareLeft, rareOn, rareRoom, rareShut, rareWanted, sellRare } from '../sim/rare';
 import { depots, have, workplace, type Source } from '../sim/smuggling';
 import { money, type Biz, type Person } from '../sim/sim';
@@ -33,7 +33,8 @@ function offPhone(g: Game): Row[] {
 function buyRows(g: Game): Row[] {
   const { sim } = g, why = rareShut(sim);
   if (!sim.state.x.hall.vouched) return [];
-  return [{ h: 'Off the ship', tone: 'goal' }, ...(why ? [{ p: why }] : rareLeft(sim).map((k): Row => { const cost = rareCost(sim, k); return { icon: k, label: `Crate of ${ITEMS[k].crate} ${lower(k)} · ${money(cost)}`, note: `Usually ${money(ITEMS[k].price)} each, and only from here`, off: sim.state.dirty < cost, run: () => { const at = g.ahead(0.7), r = buyRare(sim, k, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } }; }))];
+  const stone: Row = { icon: 'marble', label: `Crate of ${ITEMS.marble.crate} marble slabs · ${money(marblePrice(sim))}`, note: 'For doing a place up', off: sim.state.dirty < marblePrice(sim), run: () => { const at = g.ahead(0.7), r = buyMarble(sim, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } };
+  return [{ h: 'Stone', tone: 'plain' }, stone, { h: 'Off the ship', tone: 'goal' }, ...(why ? [{ p: why }] : rareLeft(sim).map((k): Row => { const cost = rareCost(sim, k); return { icon: k, label: `Crate of ${ITEMS[k].crate} ${lower(k)} · ${money(cost)}`, note: `Usually ${money(ITEMS[k].price)} each, and only from here`, off: sim.state.dirty < cost, run: () => { const at = g.ahead(0.7), r = buyRare(sim, k, at); if (r.ok) { g.settle(at.x, at.z); g.sfx('cash'); } return r; } }; }))];
 }
 /** Selling to the steward, from hands, pockets and the car, or from a rack by driver. */
 function sellRows(g: Game): Row[] {

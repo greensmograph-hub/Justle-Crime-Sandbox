@@ -5,6 +5,7 @@ import { looksAway } from '../sim/precinct';
 import { crossed } from '../sim/rivals';
 import { MUGGED, CAUGHT, keep, mugged, nerveOf, rollPockets, rollWorn, standOff, touchOf, waryOf, type Mark, type Thing } from '../sim/street';
 import { lookFor } from '../render/peopleLooks';
+import { POLICING, policed } from '../world/precinct';
 import { say } from './chatter';
 import { PocketView } from '../ui/pockets';
 import type { Play } from './features';
@@ -18,7 +19,7 @@ interface Live {
   /** The mugging going on: seconds to the next thing, what is still to come, how close they are to breaking, and how long nobody has kept an eye on them. */
   mug: { a: Actor; next: number; left: Thing[]; got: number; panic: number; lapse: number } | null;
   /** People on their way to tell the police: when, who, and where it happened. */ calls: { t: number; a: Actor; x: number; y: number; z: number }[];
-  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a: Actor; x: number; z: number; y: number } | null;
+  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a?: Actor; x: number; z: number; y: number } | null;
 }
 const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { pick: null, look: 0, mug: null, calls: [], tip: null }); return s; };
@@ -139,16 +140,18 @@ export function sold(g: Game, risk: SaleRisk) {
   const s = live(g), p = g.player; g.sim.crime(g.corner().district, HANDSALE.heat);
   if (risk.level === 'seen') { g.setWanted(1); return; }
   if (s.tip || g.wanted || Math.random() >= risk.chance) return;
-  const a = risk.who[Math.floor(Math.random() * risk.who.length)], t = HANDSALE.wait;
-  s.tip = { t, a, x: p.x, y: p.y, z: p.z };
-  say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
-  g.hooks.toast(`Somebody is calling the police. Get away from here in the next ${Math.round(t)} seconds`, 'bad');
+  const a = risk.who[Math.floor(Math.random() * risk.who.length)]; callIn(g, p, 'Somebody is calling the police', a); say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
+}
+/** Somebody rings the police about the player, who has a few seconds to get clear of the spot. Without `a` the caller is out of reach. */
+export function callIn(g: Game, at: { x: number; y: number; z: number }, what: string, a?: Actor) {
+  const s = live(g); if (s.tip || g.wanted) return; const t = HANDSALE.wait * (policed(g.city, g.corner().district) ? POLICING.response : 1);
+  s.tip = { t, a, x: at.x, y: at.y, z: at.z }; g.hooks.toast(`${what}. Get away from here in the next ${Math.round(t)} seconds`, 'bad');
 }
 function tipStep(g: Game, dt: number) {
   const s = live(g), c = s.tip!;
   if (g.wanted) { s.tip = null; return; }
   if (dist2(c.x, c.z, g.player.x, g.player.z) > HANDSALE.clear ** 2) { s.tip = null; g.hooks.toast('You got clear before the police came', 'good'); return; }
-  if (c.a.mode === 'down') { s.tip = null; return; }
+  if (c.a?.mode === 'down') { s.tip = null; return; }
   if ((c.t -= dt) > 0) return;
   s.tip = null; g.setWanted(1); g.crowd.tip(c);
 }

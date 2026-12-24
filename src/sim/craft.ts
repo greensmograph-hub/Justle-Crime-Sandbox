@@ -11,7 +11,7 @@ import type { Furn, Sim } from './sim';
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
 
 /** The jobs there are to do by hand. */
-export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist';
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist' | /** Renovating, see reno.ts. */ 'roll' | 'lay';
 /** The job a running batch offers on each machine. */
 export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', dryer: 'weigh', kneader: 'knead', cutting: 'cut', kiln: 'pack', trap: 'harvest', dome: 'load' };
 export const CRAFT = {

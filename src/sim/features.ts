@@ -43,16 +43,25 @@ import { growth } from './growth';
 import { pests } from './pests';
 import { grow } from './grow';
 import { decor } from './decor';
+import { reno } from './reno';
 import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
 import { dolly } from './dolly';
+import { bicyclesPart } from './bicycles';
 import { trial } from './trial';
+import { grade } from './grade';
 import { corners } from './corners';
+import { rise } from './rise';
 import { visits } from './visits';
+import { racing } from './racing';
 import { hotcar } from './hotcar';
+import { exporter } from './exporter';
+import { carwork } from './carwork';
+import { cartrouble } from './cartrouble';
 import { breaking } from './breaking';
 import { bust } from './bust';
+import { taxi } from './taxi';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -121,10 +130,10 @@ export const FEATURES = {
   layout, tally, lease, growth,
   // After everything that takes a room for itself.
   council,
-  hangouts, talent, art,
-  pests, grow, names, porch, dolly, fobs, decor, trial, visits, hotcar, breaking, bust,
+  hangouts, talent, art, bicycles: bicyclesPart,
+  pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble,
   // After everything else somebody on the payroll may be out doing.
-  corners,
+  corners, rise, racing,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

@@ -1,5 +1,6 @@
 import { awaited } from '../sim/visits';
 import { hurtInShop } from './breaking';
+import { POLICING, policed } from '../world/precinct';
 import { watched } from '../sim/hotcar';
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
@@ -13,6 +14,7 @@ import { away, memberOf, wound } from '../sim/crew';
 import { gait } from '../sim/wellbeing';
 import { bustle, outHours, within, working } from '../sim/schedule';
 import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
+import { watching } from '../sim/pressure';
 import type { Faction, Gang, Person } from '../sim/sim';
 import type { Thing } from '../sim/street';
 import { Paths } from './paths';
@@ -199,7 +201,7 @@ export class Crowd {
         if (off) return !skipped && !goHome(this.g, a);
         if (sim.isClosed(b)) return false;
         if (a.kind === 'clerk') return b.owner === a.person?.id && this.upstairs(a.lot) !== false;
-        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && working(sim, a.person));
+        if (a.kind === 'guard') return a.mode === 'down' || (a.person?.crew === 'guard' && a.person.post === a.lot && working(sim, a.person) && watching(sim, a.person) < 0);
         // Named members go home when their hours are up, once nobody is looking.
         return b.faction === a.gang && (!a.person || a.mode === 'down' || a.mode === 'fight' || d < 400 || postedAt(sim, b).some(m => m.who === a.person!.id));
       }
@@ -230,7 +232,7 @@ export class Crowd {
     }
     const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
     for (let i = civs, most = Math.round(28 * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
-    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2 + (watched(this.g.sim, this.g.corner().district) ? 1 : 0)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
+    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2 + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
   hurt(a: Actor, dmg: number, byPlayer: boolean) {
@@ -383,7 +385,7 @@ export class Crowd {
           if (Number.isNaN(a.rest)) a.rest = a.yaw;
           if (a.greet > 0 || (a.kind === 'goon' && d2 < 20 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 40)) this.face(a, dt); else a.yaw += wrapAngle(a.rest - a.yaw) * Math.min(1, dt * 3);
         }
-        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && a.kept !== 'talk' && a.kept !== 'bolt' && !a.kept?.startsWith('hand') && !atPeace(g.sim, a.gang as Gang) && !g.sheltered()) a.mode = 'fight';
+        if (a.kind === 'goon' && d2 < 64 && Math.abs(a.y - p.y) < 1.5 && g.sim.state.hostility[a.gang] > 60 && a.kept !== 'talk' && a.kept !== 'bolt' && !a.kept?.startsWith('hand') && !a.kept?.startsWith('race') && !atPeace(g.sim, a.gang as Gang) && !g.sheltered()) a.mode = 'fight';
       }
       if (a.kind === 'cop' && g.wanted > 0 && a.mode !== 'fight') { a.mode = 'fight'; a.via = null; a.hunt = null; }
       if (a.kind === 'cop' && (a.mode === 'fight' || a.back)) { const q = this.shutOut(a); if (q) { a.x = q.x; a.z = q.z; a.floor = a.stairs = a.via = null; } }

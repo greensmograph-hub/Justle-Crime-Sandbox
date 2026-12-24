@@ -342,6 +342,27 @@ A hand truck moves up to four crates on foot, before there is a car with a trunk
 - **Theft** is the porch's (`tempt` in `src/sim/porch.ts`): outside, out of sight and loaded, it loses the top crate at a time after a warning. The truck itself is never stolen.
 - **Crew** can't use one yet. `Dolly.by` takes a person's id for when they do.
 
+## Taxis
+
+Between walking and a car of one's own. Fares, drivers and what they put up with are in `src/sim/taxi.ts` (`TAXI`), the way there in `src/game/lanes.ts`, waving, calling and riding in `src/game/taxi.ts`, the map and the meter in `src/ui/taxi.ts`, the back seat in `src/render/cabin.ts`. Checked by `test/taxi.test.ts`.
+
+- **Getting one.** Taxis in the traffic have a `cab` on their `Car`: who drives, and whether it is taken. A free one has a lit roof sign and can be waved down (`passing`, `wave`). One called from the Order page sets off from out of sight and always comes; after 60 seconds on the way it is simply put at the curb. About 40% as many are out from 10 PM to 5 AM.
+- **The way there** (`drive`) keeps right and goes round the block rather than turn in the road, so the player gets out on the side of the door. That can be longer than walking, so the fare is by the shortest way along the streets, not by what the taxi drives.
+- **Skipping** (`skip`) moves the clock on through `sim.advance` by the distance left at `TAXI.pace`, so deliveries, jobs and everything else due in that time happen as usual.
+- **Fares** are $5 plus $1 for every 40 m, and half as much again late at night. Typical trips over five cities, by day:
+
+| Way there | Fare | Late | Ride | Walk (4 m/s) | Sprint (6.6 m/s) |
+| --- | --- | --- | --- | --- | --- |
+| 120 m | $8 | $12 | 26 s | 30 s | 18 s |
+| 200 m | $10 | $15 | 37 s | 49 s | 30 s |
+| 300 m | $13 | $19 | 45 s | 76 s | 46 s |
+| 390 m | $15 | $22 | 53 s | 98 s | 59 s |
+| 480 m, across town | $17 | $25 | 60 s | 119 s | 72 s |
+
+- **Drivers** are nine people who join `state.people` on the first ride with them, at the end, so nobody else's number changes. Trust, memory and heat work on them as on anybody. What they notice (`glance`), tips, running off and robbery are in `settle`, `stiff` and `shaken`; a driver at -10 trust or less won't take the player.
+- **A ride under way** is `x.taxi.trip`. A save made during one goes on from the same place; one made in a taxi that has not set off puts the player beside it.
+- **For later:** `takings` counts every fare paid. A taxi company the player owns can start from there and from `drivers`.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.
@@ -430,7 +451,7 @@ All in `src/game/actors.ts`, checked by `test/police.test.ts` in a whole city wi
 ## Bank heists and federal agents
 Rules are in `src/sim/heist.ts` and `src/sim/feds.ts`, the street in `src/game/`, the screens in `src/ui/`, and every number in `HEIST` and `FEDS` in `src/sim/data.ts`.
 - Every city has a main bank, with a strongroom, an alarm cabinet and up to six steel boxes in its basement. New games (`options.banks`) also get small branches and check cashers, placed in buildings that had no business so nothing else moves. Teller drawers, cashboxes, safes, gold and guards are in `HEIST`. A guard asks anybody standing behind the counter to leave (`src/game/guard.ts`). Check cashers' safes open by ear (`SafeWork` in `bankwork.ts`) or with a drill; what moves at these places is drawn by `src/render/bankfx.ts`.
-- Arrests wake you at Central Booking and knockouts at the clinic (`lot.civic`). The clinic is the lobby of a tall building near home. Central Booking is a station house (`src/world/precinct.ts`, rooms in `src/interiors/rooms/precinct.ts`) on the open block nearest home, or where none is open, to one side of the Memorial park (`landmark.paved` draws the obelisk's paving in); a city with room for neither keeps it in a lobby. It is added at the end of `city.lots` after however many finished construction sites a save already had (`state.station.after`), so no lot changes its number.
+- Arrests wake you at Central Booking and knockouts at the clinic (`lot.civic`). The clinic is the lobby of a tall building near home. Central Booking is a station house (`src/world/precinct.ts`; a small one, `substation`, where the full one has no room, and branches of it in bigger cities, see `POLICING`; added after `state.station.small` built sites; rooms in `src/interiors/rooms/precinct.ts`) on the open block nearest home, or where none is open, to one side of the Memorial park (`landmark.paved` draws the obelisk's paving in); a city with room for neither keeps it in a lobby. It is added at the end of `city.lots` after however many finished construction sites a save already had (`state.station.after`), so no lot changes its number.
 - Each bank has a strongroom, an alarm cabinet and steel boxes. `strongroom`, `strongboxes` and `ALARM` in `src/world/interior.ts` say where they are, so the rooms and the game always agree. The bank keeps office hours; its cash machine works all night.
 - A job runs from the first wire cut or the alarm until the player is 70 m away and not wanted. `heistClock` counts in real seconds. Money comes out as `loot` crates, which are traced for three days.
 - The alarm and drill games are plain rules in `src/game/bankwork.ts`, drawn by `src/ui/bankwork.ts`.
@@ -485,9 +506,72 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 
 A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
 
+### The Exporter, wanted cars and stripping
+
+The rules are in `src/sim/exporter.ts` (the contact, the list, prices), `carwork.ts` (stripping, new identities, saved parts, customers) and `cartrouble.ts` (bait, a boss's car, carjackers). The street halves have the same names in `src/game/`, with `tracker.ts` and `strip.ts`, and the lot is drawn by `src/render/exporter.ts`. All heat is `hotStage`; there is no second clock.
+
+- **The lot** is on a quiet stretch of quay in every city, older saves included (`yardOf`). A chop shop owner who trusts the player, or a gang boss at a sit-down, makes the introduction after `EXPORT.proof` stolen cars. The Exporter can be killed, and now and then dies anyway. Somebody less friendly takes over after a few days and pays less.
+- **The list** comes every four days with two cars, or three once they like the player. `spotsFor` finds a real place for each: a kerb or driveway in a better area, a tower's garage behind a fob (`garageDoor`), or an owner who drives round one block at known hours and stops for coffee (`Car.beat`). `offerFor` is the price: any scratch, a chase, and heat from "police are looking for it" on each take a share.
+- **`Car.mark`** is what sets one car apart: its list entry and color, a tracker, a chase, new papers, bait, a gang boss, or a customer's order. It is saved with the car the player drives, and older saves have none.
+- **Trackers.** `onTracked` decides when a car is taken. A live one brings police to wherever the car stands for `TRACKER.calls` hours. `Sweep` in `theft.ts` is the fob scanner's game with a time limit, and a chop shop looks for $90.
+- **Finishing a car.** Hand it over as it is, strip it, or give it a new identity in a garage of the player's own (two days, out of the street). New papers hold for half a day, and then the ordinary clock runs again.
+- **Stripping** (`Strip`) takes parts off in an order that makes sense, two cars a day at most. A neat job on a better car saves one good part, which fits the player's own car whatever steps it skips. An operator at level 2 posted in the shop can do it instead, and customers' jobs too.
+- **Trouble** is planted at most once every several days. Everything can be seen coming: "Look it over" from in front of a car says what is wrong with it. A boss's car can be put back, and carjackers never keep the player's car.
+- **Customers** leave cars at the player's garage for paint, rims, dents or a tune-up, with the mini-games from "Working on your own car". It is paid into the bank.
+
+What thirty days bring, from the lists and prices in the game (`thirty days` in `test/exporter.test.ts`; how often each thief slips up is assumed, and the garage and the $900 scanner are not counted):
+
+| Thief, 30 days | Parts | Chop shops | Listed cars | Customers | Lost to police | Left over |
+| --- | --- | --- | --- | --- | --- | --- |
+| Careless: five cars a day, rough, often chased | $6,300 | $5,500 | $13,600 | $0 | $7,200 | **$18,100** |
+| Average: three cars a day, a few scratches | $9,100 | $8,200 | $20,700 | $2,000 | $4,400 | **$35,700** |
+| Careful: one ordinary car a day, clean work | $5,500 | $0 | $32,600 | $5,800 | $300 | **$43,600** |
+
+### Working on your own car
+
+- `src/sim/tune.ts` has everything that can be done to the car the player bought: the lists (`PAINTS`, `RIMS`, `TINTS`, `NEONS`, `PARTS`), prices (`TUNE`), and `restyle`, `fitPart` and `tuneUp`. The result is kept on the car as `Ride.tune`. All of it is optional, so stock cars and older saves have none.
+- `carShow(kind, damage, bought, tune)` is the one number for how showy a car is. Style reads it, and Flash should too.
+- `specWith(kind, tune)` in `carPhysics.ts` gives the car as it drives with its parts. Only the player's own car has any.
+- `findPaint` in `carModels.ts` works out which pixels of a skin are paint by comparing the colors a car is sold in, and marks them in the skin's fourth byte. The shader in `cars.ts` puts new paint, stripes, tint and rims on from the same small table as the dents, so none of it costs a mesh, a texture or a draw call. Neon is two of the soft squares that lamps use.
+- Extras are more entries in `PARTS`, listed in `GEAR_KEYS`: sound system, hidden compartment, armor, run-flat tires and scanner. `src/game/gear.ts` is what they do in the street: the scanner tags officers (`listening` also shortens a chase), a loud car draws heat in quiet streets at night, and `Car.loud` is the station a parked car plays, which `ambience.ts` turns into a sound with a place. Armor and run-flats are read where bullets and knocks land (`traffic.ts`, `ballistics.ts`).
+- `searchCar` runs with every arrest in or beside the player's car. It takes from the trunk by the same rule as the arrest difficulty takes from the player, less `TUNE.hidden` crates.
+- Repairs by hand are `Dents` and `Wheel` in `gear.ts`, drawn by `src/ui/mend.ts`, for any car the player has. What they do to the damage is in `damage.ts` (`beatOut`, `newWheel`), so the faults still add up. The spare is used once (`Harm.spent`) until the car is repaired.
+- `src/game/tune.ts` has the view round the car (`g.bay`) and the rules of the two jobs by hand, `Spray` and `Timing`. `src/ui/tune.ts` has the workshop screen and draws the jobs. A look being tried on is only on `Car.tune`, and `leaveBay` puts back what was paid for.
+
 ### Motorcycles
 
 `roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+
+### Drag racing
+
+- **The driving** is in `src/sim/dragrace.ts`, with its numbers in `STRIP`. A `Runner` is one car on the strip and a `Driver` is somebody else at the wheel, with a skill from 0 to 1. `machine` presses the cars closer together than they are in the streets, so that hands decide more than the engine. It runs without a screen: `runRace` does a whole race, `timeOf` says how long a car takes.
+- **The meet** is in `src/sim/racing.ts`, with its numbers in `RACING`. `plan` decides at noon whether and where there is one tonight (8 PM to 2 AM). It draws from its own random numbers (`state.x.racing.seed`), so nothing else in the city changes because of it. `agree` puts up the stake and `settle` ends the race. Anything won passes through `gain`, which stops at `RACING.cap` a night. A race left by closing the game counts as lost.
+- **Odds.** A win pays more against a quicker car, and less the better the player has been doing (`form`).
+- **Driving for somebody** uses what was there: a gang must trust the player (`chain.ts`), a loss becomes a daily debt (`barter.ts`), a thrown race that comes out costs word and may call for a sit-down, and crews remember a loss that is not covered (`rise.ts`).
+- **In the street**, `src/game/races.ts` parks the cars, puts people beside them when nobody is looking, and takes them away again. Everybody it brings has a `kept` that starts with `race`.
+- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake and sounds. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge and lights. A mini-game with `still` stops the city's clock.
+- **What it earns**, over 30 days in 4 cities, about 23 meets each, racing for cash as long as the odds look good:
+
+| Car | Poor (skill 0.15) | Average (0.5) | Good (0.85) |
+| --- | --- | --- | --- |
+| Big saloon, as bought | -$4,875 | $1,744 | $10,950 |
+| Big saloon, engine 2, tires 1 | -$4,461 | $3,985 | $15,129 |
+| Muscle car, race engine | -$2,325 | $9,560 | $16,290 |
+| Sport bike, as bought | -$2,379 | $1,363 | $4,155 |
+
+  The best of these is about $540 a day. Eight corners net $900 to $1,000 a day.
+
+### Bicycles
+
+`oldbike`, `citybike` and `racebike` are car kinds with `pedal` set in their `CarSpec`: driven, parked and crashed by the car code, with no engine, fuel, lights, alarm, radio or trunk, and never the player's car. Anything that picks a car from the street should skip kinds with `pedal`.
+
+- The model is `tools/models/PSX_Bike.zip`, "PSX Bicycle" by Sulphur Matrix (https://sulphur-matrix.itch.io/psx-bicylcle). The project's owner checked its license and reports it as CC0. The zip holds no license text, and none was seen on the page on 2026-12-24. Its readme credits textures to "Tiny Texture Pack 1" by Screaming Brain Studios. `python3 tools/build-bicycle.py` turns it into `src/render/bicycleData.ts`, which is all the game loads.
+- `src/sim/bicycles.ts` has who owns which, prices (`GRADES`, `DRESS`, `EXTRAS`), theft (`BICYCLE`), the basket, bringing one indoors, and the player's own shop (`TRADE`). State is `sim.state.x.bicycles`. Up to four are kept.
+- `src/game/bicycles.ts` has riding (`pedalStep`), the hop, the bell, people stepping aside (`bump`), the ones at racks, stealing and cutting chains. Legs push, so sprinting spends energy, and grass slows any without knobby tires. Riding on the pavement raises no heat; stealing one does.
+- `src/render/bicycles.ts` draws every bicycle from shared instanced parts in the world's own material, with a plainer one past 26 m. `src/render/pedaling.ts` puts the feet on the pedals.
+- The store (`BIZ.cycles`) takes over one or two ordinary shops the first time a game or save is loaded (`choose`), so city generation, lot ids and old saves stay as they were. The shop it was is kept in `lot.was`.
+- An unlocked bicycle is safe for three hours outside, then has a 4.5% chance an hour of being stolen, 0.4% with a lock, and more at night. Nothing is taken within 30 m of the player, from indoors, or with a guard at the door.
+- The player's own shop: a frame jig (pipes and paint into frames), an assembly stand (frames and parts into bicycles), a truing stand and a rack. Any place of theirs with a rack and a street door sells, a bicycle store best, 9 AM to 7 PM, to the bank. People in the street can be offered one too.
 
 ## Sound
 
@@ -518,11 +602,35 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 - **City rankings** (`src/sim/ranks.ts`): the player against every gang they know of, by money, sales in the last seven days, corners and people. Gangs' sales are worked out once a day from their open shops, how rich the streets are and how many people they have (`RANKS` in `src/sim/data.ts`), and their figures are rounded to what the street would know.
 - **The people** (`src/sim/nemesis.ts`): everybody in a gang has a file with a job (`JOBS`), a strong point, a weak spot, a level and a grudge. Losing a job costs the gang something until `fill` moves a soldier up. Somebody put down in the street may live (`livesOn`) and come back with a scar, and whoever puts the player down goes up a level (`triumph`). The file also keeps what the player knows, added by `spot`, `learn` and `dig`, and read by `known`. `src/game/nemesis.ts` is the street side, `src/ui/board.ts` the corkboard's screen and `src/render/board.ts` the photos on it. Numbers are in `NEMESIS`. Checked by `test/nemesis.test.ts`.
 - **Deals** (`DEALS`) are made there: keep apart, no attacks, or war together. `terms` sets prices from anger, temper, the player's word and how a war is going. Anything that hurts a gang goes through `crossed`, and any shop that becomes the player's through the `claimed` hook, which is where deals get broken.
-- **Corner crews** hold one corner and never grow. `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
+- **Corner crews** hold one corner, and only the ones the player backs grow (see "Crews that grow"). `crewBars` decides whether the player may sell there. Rival gangs can't open on their corner either.
 - **What corner crews do for money** (`src/sim/rough.ts`): `WORK` lists the jobs, each with a low base chance and what a gun, something to swing, a car or phones adds. `skill` differs between crews and grows with practice and trust, and `settle` adds a day's luck the player never sees. What was lent comes back only if the job works. A failed job can put a crew off the street (`laidUp`), and a gang may find out who paid. A held corner counts through the `turf` hook. The player learns of a crew by walking into it, from somebody who trusts them (`askCrew`), or when a friend brings it up. Checked by `test/rough.test.ts`.
 - An officer who picks up a gang member calls `pinch`.
 - People a feature puts in the street itself carry `kept`, so `populate` leaves them alone.
 
+
+### Crews that grow
+
+The player can get behind a crew and help it from one corner to a small gang. `src/sim/rise.ts` has the growing and the help (numbers in `RISE`), `src/sim/turning.ts` what sours it and what can be done (numbers in `TURNING`), `src/ui/rise.ts` the phone, the talk and the table, and `src/game/rise.ts` the street. `test/rise.test.ts` checks them.
+
+- `x.rise.crews` has one `Rise` for each crew the player ever backed, by the crew's own corner, and nothing for the others, so games where nobody is backed play out as before. It stays after a crew is gone. **`crewRecords(sim)` is the short version for the endings:** stage, loyalty, standing, shape, trade, corners and clients.
+- **Stages:** corner crew, known crew (a name, a color, two or three corners), small gang (three to five corners and a seat at sit-downs, `seatOf`). `growthOf` says how fast and why not. It takes help lately (`care`, which fades), loyalty and days, and stops when nobody looks after them. `beaten` costs growth and the last corner. They pick their corners themselves (`nextCorner`).
+- **Help:** `tip`, `lend`, `advise`, `handGoods`, `supplyFrom` (they collect every morning, two empty mornings break the deal) and the jobs in `rough.ts` (`jobDone`). `shape` is what it makes of them: muscle, cash or sense.
+- **Trouble:** a gang next door may lean on them (`attacked`). The player has `RISE.wait` hours to send guards or cash, or to go there and knock down the two who came. `settleTrouble` ends it either way.
+- **Turning:** `driftOf` is loyalty on an ordinary day, `grudges` why they are unhappy. Below each of `TURNING.signs` a sign shows, at least two days apart: they pay late, stop answering, are seen with another gang. Then `turn` picks an end by what they were made into: they quit, attack, talk to police or join a gang. `askSit` and `putTo` are the table (the same one bosses use, in `src/game/sitdown.ts`), next to `setCut`, `matchOffer`, `newBoss`, `cutOff`, `goToWar` and `strike`.
+- **Hustle crews** have clients instead of corners. `kit` counts what they were given, and the most of it makes them hackers, forgers or hype sellers (`TRADES`). Stages are hustle crew, known outfit, syndicate.
+- **Friends:** `helper` is a grown, loyal street crew. It sends two people to a fight in the street, helps hold off raids (`standsBy`) and gets the player home when they go down.
+- **In the street** newer members are ordinary people in the crew's clothes (`DRESS`), and fighters once it is war. The leader and the first friend dress as before.
+- **Balance:** a crew must pay less than the same corners would, run directly (about $100 to $180 net each, see Corners). Over 60 days in 3 cities, looked after every day with a $50 tip, weed and some advice:
+
+| A day | Corner crew | Known crew | Small gang |
+| --- | --- | --- | --- |
+| Reached after | | 8 to 14 days | 10 to 18 more |
+| Cut at 10% | $12 | $24 | $68 |
+| Cut at 20% | $23 | $49 | $136 |
+| Cut at 30% | $38 | $97 | $199 |
+| Weed they buy, before its cost | $28 | $52 | $115 |
+
+With a tip every other day and no goods, they get a name after 20 to 34 days, and a small gang after about 50, if at all. A cut of 30% or 40% with little help makes them turn after 10 to 15 days. Hustle crews take as long, and pay $9, $28 and $98 at 20%.
 
 ### Hustle crews and hangouts
 
@@ -533,23 +641,34 @@ Rules are in `src/sim/rivals.ts`, the street in `src/game/rivals.ts`, the screen
 
 ## Corners
 
-Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/ui/corners.ts` the phone, and `src/game/corners.ts` the seller and customers. `test/cornerselling.test.ts` checks them (`corners.test.ts` is about buildings on slanted corners).
+Selling in the street on a corner the player holds. `src/sim/corners.ts` has the rules (numbers in `SELL` and `CORNERS`), `src/sim/pressure.ts` what can go wrong and what helps (numbers in `RISK`), `src/ui/corners.ts` the phone, `src/game/corners.ts` the people, and `src/render/corners.ts` the walls. `test/cornerselling.test.ts` and `test/cornerrisks.test.ts` check them (`corners.test.ts` is about buildings on slanted corners).
 
-- One runner to a corner, selling one product from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
+- One runner to a corner, selling one product, or two (`second`), from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
 - Prices come from `ITEMS` and the market. `SELL` only says what a corner's crowd pays against that, when they are out and which districts suit them. Brick is sold as chips (`chip`). Vapes also follow `trend`, which is worked out from the day and the seed.
 - A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
-- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops and arrests.
-- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Over 30 days in 4 cities:
+- **Two products** draw `CORNERS.both` of their usual crowd each and share the same daily limit, so they pay about what one does, but each price falls more slowly and the corner turns both ways. `CLASH` and `CORNERS.wary` are for Brick, whose crowd keeps the others away.
+- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops, sweeps and arrests. It doesn't know about skimming.
+- **Balance:** without police or rivals, eight corners across town net about $1,100 a day after wages and stock (chips counted at $16, weed at $2 and vapes at $7.30). Trouble takes a good part of that and guards win some of it back. Over 30 days in 16 cities, one product, with the count checked whenever the money looks light when guarded:
 
-| A day | Weed | Vapes | Brick chips |
+| Eight corners, a day | Weed | Vapes | Brick chips |
 | --- | --- | --- | --- |
-| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
-| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
-| 1 corner | $207, $119 | $337, $196 | $566, $196 |
-| 8 corners across town | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+| No police, rivals or skimming | $1,058 | $1,094 | $1,200 |
+| Nobody on the lookout | $712 | $713 | $491 |
+| Cheap lookouts (level 1, unarmed) | $792 | $845 | $886 |
+| Middle (level 3, bat) | $794 | $856 | $917 |
+| Top (level 5, pistol) | $883 | $885 | $963 |
+
+Corners bunched in one district earn little or lose money, chips worst: police heat does that.
 
 - `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
-- `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
+- **Police sweeps** (`sweep`) get likelier with heat. They cost goods, and sometimes the seller. A **lookout** is a guard posted on a corner (`x.corners.looks`), who then no longer guards the door. While they are at work they cover their corner and the ones next to it. A sweep they spot costs two hours, and police stop the seller less (`RISK.eyes`). How often they spot it is their grade. One they miss costs goods and the money taken that day.
+- **Gangs push in** (`pushIn`, `x.corners.press`) on corners next to their own places, more often when they are angry. They take 40% of the trade, gain turf through the `turf` hook and, if nobody stands up to them, beat up the seller. A good lookout or guard at the player's places on that corner makes it less likely (`RISK.watched`), and they, a deal at a sit-down (`outfit.wants` is set so that they ask for one) or the player's fists end it.
+- **Guard grade** (`sim/grade.ts`): from 0 to 0.95, out of level, the careful skill and a bat or pistol. It sets the wage, the odds of spotting a sweep, how much a push is put off and how hard they fight in a raid. `GRADED` has one line, for guards. Another kind of worker gets a line there and reads `gradeOf` where its work is worked out.
+- **Skimming** (`skimOdds`) comes from low trust, character and a raise nobody answered. The seller keeps 15%, a message says the money looks light after two days, and `checkCount` finds out. Checking somebody honest costs a little trust.
+- **Gangs' own corners:** `wareOf` gives each gang one product from the seed, `gangOn` says which corners it sells on, and those turn like the player's, up to `RISK.theirs`. Known gangs show it on the Rivals page.
+- **What you see:** `CornerView` pastes bills and boards windows in one draw call, rebuilt only when a corner turns or the player has walked on. `wallsAt` finds the clear wall. Crowds grow with the mood, up to 7 round a seller.
+- **Feel:** `quickHand` in `src/game/juice.ts` is a deal between two other people, seen up close. The `whistle` sound comes from the lookout.
+- `standsOf` finds clear bits of pavement for the seller, a lookout and a rival; `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

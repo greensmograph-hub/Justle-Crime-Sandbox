@@ -1,7 +1,9 @@
 import { inSlot } from '../sim/arms';
-import { ENERGY, buyRide, carStyle, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
+import { ENERGY, buyRide, fatigue, fleet, me, rest, tire, valet } from '../sim/needs';
 import type { Result } from '../sim/sim';
+import { carShow } from '../sim/tune';
 import type { Play } from './features';
+import { SPECS } from './carPhysics';
 import type { Game } from './game';
 
 /** How near the player's car has to be for people to know whose it is. */
@@ -28,11 +30,11 @@ export const needsPlay: Play = {
   step(g, dt) {
     const s = me(g.sim), b = g.body, foot = !g.driving && !g.drone.on;
     if (foot && b.grounded && b.rush > 0.4 && !b.slide && fleet(g.sim) === 1) tire(g.sim, ENERGY.sprint * dt);
-    if ((!foot || b.speed < 0.2) && s.energy < ENERGY.breath) rest(g.sim, Math.min(ENERGY.breathe * dt, ENERGY.breath - s.energy));
+    const legs = !!g.driving && SPECS[g.driving.kind].pedal && Math.abs(g.driving.speed) > 0.5; if ((!foot || b.speed < 0.2) && !legs && s.energy < ENERGY.breath) rest(g.sim, Math.min(ENERGY.breathe * dt, ENERGY.breath - s.energy));
     const now = fatigue(g.sim); if (now > was) g.hooks.toast(now > 1 ? "You're worn out. No sprinting or climbing until you rest" : "You're getting tired. Your hands are less steady", 'bad'); was = now;
     if ((look -= dt) > 0) return; look = 0.5;
     const mine = [g.driving, g.lastCar, g.traffic.bought()].filter(c => c && Math.hypot(c.x - g.player.x, c.z - g.player.z) < SEEN);
-    s.car = Math.max(0, ...mine.map(c => carStyle(c!.kind, c!.damage, !!c!.bought)));
+    s.car = Math.max(0, ...mine.map(c => carShow(c!.kind, c!.damage, !!c!.bought, c!.tune)));
   },
   home(g) { if (!inSlot(g.sim, g.weapon)) g.weapon = 0; },
 };

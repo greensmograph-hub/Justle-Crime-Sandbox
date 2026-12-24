@@ -5,7 +5,7 @@
  */
 import { Rng, hashSeed } from '../core/rng';
 import { BRANDS, brandOf, type BrandId } from './brands';
-import { lotFrame, shopLevel, wealthOf, type BizKind, type City, type DistrictKind, type Lot, type Wealth } from './city';
+import { isStation, lotFrame, shopLevel, wealthOf, type BizKind, type City, type DistrictKind, type Lot, type Wealth } from './city';
 import { hotelsOf } from './hotels';
 import type { Logo, Place } from './logos';
 import { corporationOf, officeTenants } from './tenants';
@@ -35,13 +35,13 @@ const FORMS: Record<DistrictKind, [Form, number][]> = {
 /** Some trades lean one way wherever they are. A missing one counts as 1. */
 const LEAN: Partial<Record<BizKind, Partial<Record<Form, number>>>> = {
   bar: { neon: 4, hand: 0 }, arcade: { neon: 5, painted: 0.4, hand: 0 }, tattoo: { neon: 3 }, liquor: { neon: 2.5, letters: 0.3 }, records: { neon: 1.6, hand: 1.5 }, diner: { neon: 1.6 }, gym: { hand: 0.4 }, jewelry: { letters: 4, hand: 0, painted: 0.5 }, bank: { letters: 9, neon: 0, hand: 0, lightbox: 0 },
-  garage: { hand: 1.6, neon: 0 }, chop: { hand: 3, neon: 0, letters: 0 }, barber: { painted: 2 }, checks: { lightbox: 5, letters: 0, neon: 2 }, miner: { neon: 0, hand: 0, lightbox: 0.5 }, clicks: { neon: 0, hand: 0 }, render: { neon: 0.5, hand: 0 }, phones: { lightbox: 3 }, gas: { lightbox: 9 },
+  cycles: { painted: 2, hand: 1.5 }, garage: { hand: 1.6, neon: 0 }, chop: { hand: 3, neon: 0, letters: 0 }, barber: { painted: 2 }, checks: { lightbox: 5, letters: 0, neon: 2 }, miner: { neon: 0, hand: 0, lightbox: 0.5 }, clicks: { neon: 0, hand: 0 }, render: { neon: 0.5, hand: 0 }, phones: { lightbox: 3 }, gas: { lightbox: 9 },
 };
 const WORN: Record<DistrictKind, [number, number]> = { downtown: [0, 0.3], suburb: [0, 0.35], rowhouse: [0.1, 0.65], oldtown: [0.2, 0.85], projects: [0.35, 1], industrial: [0.4, 1] };
 /** The word on a sign that sticks out over the pavement. */
 export const WORD: Partial<Record<BizKind, string>> = {
   corner: 'DELI', garden: 'SEEDS', print: 'COPIES', bar: 'BAR', diner: 'EAT', laundry: 'WASH', pawn: 'PAWN', garage: 'AUTO', barber: 'CUTS', phones: 'PHONES', video: 'VIDEO', streetwear: 'WEAR', jewelry: 'GOLD', chop: 'PARTS', bank: 'BANK', checks: 'CASH',
-  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', gallery: 'ART', render: 'FX', clicks: 'WEB', miner: 'DATA',
+  gas: 'GAS', liquor: 'LIQUOR', gym: 'GYM', tattoo: 'TATTOO', records: 'RECORDS', arcade: 'ARCADE', gallery: 'ART', cycles: 'BIKES', render: 'FX', clicks: 'WEB', miner: 'DATA',
 };
 const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glass: string[] }>> = {
   corner: { slogans: ['Open when they aren\'t', 'You forgot the milk', 'Everything but the change', 'We know your sandwich'], awning: ['COLD DRINKS · SNACKS · PHONE CARDS', 'SANDWICHES · COFFEE · MILK', 'GROCERIES · ICE · NEWSPAPERS'], glass: ['HOT COFFEE', 'COLD SODA', 'SANDWICHES', 'PHONE CARDS'] },
@@ -67,6 +67,7 @@ const LINES: Partial<Record<BizKind, { slogans: string[]; awning: string[]; glas
   tattoo: { slogans: ['Think it over first', 'It only hurts today', 'Mom will get used to it', 'Spelling checked twice'], awning: ['CUSTOM WORK · COVER-UPS'], glass: ['WALK-INS', 'COVER-UPS', 'OVER 18 ONLY'] },
   records: { slogans: ['Louder in here', 'Flip through it', 'You had to be there', 'We heard them first'], awning: ['NEW · USED · RARE'], glass: ['WE BUY LPs', 'TAPES', 'IMPORTS'] },
   arcade: { slogans: ['One more game', 'Bring quarters', 'Beat the machine', 'Loud on purpose'], awning: ['GAMES · PRIZES · SODA'], glass: ['4 PLAYS 1.00', 'PINBALL', 'PRIZES'] },
+  cycles: { slogans: ['Two wheels, no gas', 'It is all downhill from here', 'Never sit in traffic again', 'We put air in anything'], awning: ['BICYCLES · PARTS · REPAIRS', 'NEW · USED · FIXED WHILE YOU WAIT'], glass: ['USED BIKES', 'FLATS FIXED', 'LOCKS'] },
   gallery: { slogans: ['Look closer', 'Somebody will love it', 'Art holds its value', 'No touching'], awning: ['PAINTINGS · PRINTS · OPENINGS'], glass: ['BY APPT.', 'NEW WORK', 'OPENINGS'] },
   bank: { slogans: ['Slow and steady', 'Your money sleeps here', 'Behind every door, a thicker door'], awning: [], glass: [] },
   checks: { slogans: ['Paid is paid', 'Money before Monday', 'We cash what they won\'t'], awning: ['CHECKS CASHED · BILLS PAID'], glass: ['CHECKS CASHED', 'BILLS PAID', 'MONEY ORDERS'] },
@@ -119,7 +120,7 @@ export function brandingOf(city: City, l: Lot): Branding {
 function work(city: City, l: Lot): Branding {
   const r = new Rng((city.seed ^ Math.imul(l.id + 11, 0x9e3779b1)) >>> 0), kind = kindOf(city, l), wealth: Wealth = wealthOf(kind), chain = brandOf(l) ? chainLook(l.brand!) : null, lines = l.biz ? LINES[l.biz] : undefined, [w0, w1] = WORN[kind];
   const pairs = wealth === 2 ? [...SMART, ...SMART, ...LOUD] : wealth === 0 ? [...LOUD, ...PLAIN] : [...PLAIN, ...SMART, ...LOUD], logo: Logo = l.civic ?? (l.biz as Place | null) ?? 'star', firm = !l.biz && !l.civic ? corporationOf(city, l) : null;
-  const own: Look = firm ? firmLook(firm.name) : l.civic ? { board: l.civic === 'police' ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
+  const own: Look = firm ? firmLook(firm.name) : l.civic || isStation(l) ? { board: l.civic === 'police' || isStation(l) ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
     : l.biz === 'bank' ? { board: 0x1f3d30, ink: 0xe8d090, accent: 0xb89850, lettering: 'serif', caps: true, logo: 'bank', frame: 'ring', slogan: LINES.bank!.slogans[city.seed % 3] }
     : (() => { const [board, ink, accent] = r.pick(pairs); return { board, ink, accent, lettering: r.weighted(TYPES), caps: r.chance(0.62), logo, frame: r.weighted<Frame>([['bare', 3], ['disc', 2], ['tile', 1], ['ring', 1]]), slogan: r.pick(lines?.slogans ?? ['']) }; })();
   const lean = (l.biz && LEAN[l.biz]) || {}, picked = r.weighted(FORMS[kind].map(([f, n]): [Form, number] => [f, n * (lean[f] ?? 1)])), form: Form = chain?.form ?? (l.civic || firm || !l.biz ? 'letters' : l.biz === 'bank' ? 'letters' : picked);
@@ -132,4 +133,4 @@ function work(city: City, l: Lot): Branding {
   };
 }
 /** Buildings that carry a name of their own on the front although they are no business of their own: public ones, hotels, and the seats of corporations. */
-export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }
+export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || isStation(l) || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }

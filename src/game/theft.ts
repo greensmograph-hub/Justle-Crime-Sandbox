@@ -88,7 +88,7 @@ export class Scan extends Job {
     super(); this.need = lock < 0.7 ? 2 : 3; this.tight = (0.045 - lock * 0.02) * steady; this.roll();
   }
   /** The code moves to another part of the band, well away from the dial. */
-  private roll() { const x = 0.05 + this.rand() * 0.5; this.at = Math.abs(x - this.dial) < 0.2 ? x + 0.4 : x; }
+  protected roll() { const x = 0.05 + this.rand() * 0.5; this.at = Math.abs(x - this.dial) < 0.2 ? x + 0.4 : x; }
   slide(dx: number) { if (!this.held) this.shift(dx * 0.0011); }
   nudge(dir: number) { this.dir = dir; }
   private shift(d: number) { this.dial = clamp(this.dial + d, 0, 1); }
@@ -102,4 +102,11 @@ export class Scan extends Job {
     this.held = false; this.copy = this.off = 0;
     if (++this.got >= this.need) { this.sounds.push('done'); this.finish('won', 0.45); } else { this.sounds.push('pickup'); this.roll(); }
   }
+}
+
+/** Feeling for a tracker with the same scanner, before it calls home. The signal is weaker, and the clock is running. */
+export class Sweep extends Scan {
+  static readonly TIME = 16; left = Sweep.TIME;
+  constructor(lock: number, rand: () => number = Math.random, steady = 1) { super(lock, rand, steady); }
+  protected tick(dt: number) { this.left = Math.max(0, this.left - dt); if (!this.left) { this.sounds.push('alert'); this.finish('lost', 0.5); return; } super.tick(dt); }
 }

@@ -1,4 +1,4 @@
-import { WALL, frontDoors, houseOf, lotFrame, own, skeleton, type City, type Lot, type Prop, type Strip } from './city';
+import { isStation, WALL, frontDoors, houseOf, lotFrame, own, skeleton, type City, type Lot, type Prop, type Strip } from './city';
 
 /**
  * Back doors. Most buildings have one, out of the staff room behind the stairs and into the yard. Which ones, and where,
@@ -47,7 +47,7 @@ export function backDoor(city: City, lot: number): number | undefined { let m = 
 export const stationBackDoor = (w: number) => w - 3;
 export function backDoorsOf(city: City, lot: number): { u: number; place: number; key: number }[] {
   const l = city.lots[lot], house = houseOf(l);
-  if (l.mark === 'precinct') return [{ u: stationBackDoor(lotFrame(l).w), place: -1, key: BACK_KEY(lot) }];
+  if (isStation(l)) return [{ u: stationBackDoor(lotFrame(l).w), place: -1, key: BACK_KEY(lot) }];
   if (!house) { const u = backDoor(city, lot); return u === undefined ? [] : [{ u, place: -1, key: BACK_KEY(lot) }]; }
   const { w } = lotFrame(l), from = staffRoom(l);
   if (house === 'single') return [{ u: (from + w - WALL - (l.floors > 1 ? 0 : 2.5)) / 2, place: l.id, key: BACK_KEY(lot) }];

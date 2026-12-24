@@ -14,7 +14,7 @@ export const GRID = 7;
 export const ROAD_HALF = 5, SIDEWALK = 3, CURB = 0.15, GROUND_FLOOR = 3.6, FLOOR = 3.2, SHOP_DEPTH = 7;
 
 export type DistrictKind = 'downtown' | 'oldtown' | 'projects' | 'industrial' | 'rowhouse' | 'suburb';
-export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'gallery' | 'home';
+export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry' | 'pawn' | 'garage' | 'barber' | 'phones' | 'video' | 'streetwear' | 'jewelry' | 'chop' | 'miner' | 'clicks' | 'render' | 'bank' | 'checks' | 'gas' | 'liquor' | 'gym' | 'tattoo' | 'records' | 'arcade' | 'gallery' | 'cycles' | 'home';
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
@@ -51,7 +51,7 @@ export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
 export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 }, cityhall: { half: 13, front: 8, back: 10, floors: 1, h: 11 },
-  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 }, precinct: { half: 8, front: 8.5, back: 8.5, floors: 1, h: 7.6 } } as const;
+  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 }, precinct: { half: 8, front: 8.5, back: 8.5, floors: 1, h: 7.6 }, substation: { half: 6, front: 6, back: 6, floors: 1, h: 5.4 } } as const;
 
 export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
@@ -68,7 +68,7 @@ export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: 
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
 export interface Rail { axis: 'x' | 'z'; at: number; line: number; columns: { x: number; z: number }[]; station: number }
-export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | 'cityhall' | 'precinct' | Compound;
+export type LandmarkKind = 'clocktower' | 'church' | 'obelisk' | 'gasholder' | 'powerplant' | 'lighthouse' | 'mast' | 'crane' | 'theater' | 'museum' | 'capitol' | 'mill' | 'market' | 'observatory' | 'ferris' | 'arch' | 'fountain' | 'watertower' | 'cityhall' | 'precinct' | 'substation' | Compound;
 /** `y` is the height the landmark stands on. */
 export interface Landmark { kind: LandmarkKind; name: string; x: number; z: number; y: number; block: number; /** On compounds: the ground it covers. */ w?: number; d?: number; /** How far the obelisk's paving reaches, where something stands close by. */ paved?: number }
 /** An advert board. x, z is the middle of its face and y its lower edge. */
@@ -136,10 +136,12 @@ export function lotPoint(l: Lot, v: number): { x: number; z: number } {
 }
 /** Walls are this thick on the street side, and a service passage this wide runs beside every shop to the stairs. */
 export const WALL = 0.35, PASSAGE = 2.6;
+/** A police station house, the full one or a small one. */
+export const isStation = (l: Lot) => l.mark === 'precinct' || l.mark === 'substation';
 /** Depths of the shared skeleton at the back of every building: the corridor from c0 to c1, then stairs, lift and back rooms from s0. */
 export function skeleton(l: Lot) {
   // Slanted buildings have their stairs right behind the street door instead, where they are deepest.
-  if (l.slant || (l.mark && l.mark !== 'precinct')) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
+  if (l.slant || (l.mark && !isStation(l))) return { c0: WALL, c1: 1.75, s0: 1.87, s1: 2.32, back: 5.42, u: core(l) };
   const { d } = lotFrame(l), s0 = d - 3.9; return { c0: s0 - 1.52, c1: s0 - 0.12, s0, s1: s0 + 0.45, back: d - WALL, u: 0 };
 }
 /** How far along the front the stairs start. They keep to the square end of a slanted building, which may be on the right. */
@@ -288,7 +290,7 @@ export const SUFFIX: Record<BizKind, string[]> = {
   bar: ['Tavern', 'Lounge', 'Bar'], diner: ['Diner', 'Grill', 'Kitchen'], laundry: ['Laundromat', 'Wash & Fold'],
   pawn: ['Pawn', 'Cash & Gold'], garage: ['Auto', 'Body Shop'], barber: ['Barbers', 'Cuts'], bank: ['Savings Bank'], checks: ['Check Cashing', 'Money Express', 'Cash Advance'],
   streetwear: ['Threads', 'Drip', 'Outfitters'], jewelry: ['Jewelers', 'Gold & Ice'], chop: ['Auto Salvage', 'Used Parts'], miner: ['Data Works', 'Hash House'], clicks: ['Web Marketing', 'Traffic Co'], render: ['Render House', 'Digital FX'],
-  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], gallery: ['Gallery'], home: ['Your place'],
+  gas: ['Gas'], liquor: ['Liquors', 'Wine & Spirits', 'Bottle Shop'], gym: ['Gym', 'Iron House', 'Boxing Club'], tattoo: ['Tattoo', 'Ink & Steel'], records: ['Records', 'Vinyl'], arcade: ['Arcade', 'Fun Palace'], gallery: ['Gallery'], cycles: ['Cycles', 'Bikes'], home: ['Your place'],
 };
 
 /** The same seed, size, map, type and home always build the same city. `homeKind` asks for a home in that kind of district. */

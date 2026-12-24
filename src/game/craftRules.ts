@@ -295,6 +295,44 @@ export class Load extends Job {
   }
 }
 
+/** Paints a wall with a roller. It runs dry, and is filled again from the tray on the left. */
+export class Roll extends Job {
+  static readonly COLS = 14; static readonly ROWS = 7; static readonly LIMIT = 40;
+  readonly coat: boolean[] = Array(Roll.COLS * Roll.ROWS).fill(false); load = 1; time = 0; covered = 0; private dry = 0;
+  /** Where the wall starts, across. Left of it is the tray. */ static readonly WALL = 0.17;
+  constructor(hand = 1, random: () => number = Math.random) { super(hand, random); this.x = 0.2; }
+  get share() { return this.covered / this.coat.length; }
+  protected run(dt: number) {
+    this.time += dt; this.dry -= dt;
+    if (this.held && this.x < Roll.WALL) { if (this.load < 1) this.sounds.push('pour'); this.load = Math.min(1, this.load + dt * 2.5); }
+    else if (this.held) {
+      const cx = ((this.x - Roll.WALL) / (1 - Roll.WALL)) * Roll.COLS, cy = this.y * Roll.ROWS, r = 0.75 * (0.7 + 0.3 * this.hand);
+      for (let j = 0; j < Roll.ROWS; j++) for (let i = 0; i < Roll.COLS; i++) {
+        const at = j * Roll.COLS + i; if (this.coat[at] || Math.abs(i + 0.5 - cx) > r || Math.abs(j + 0.5 - cy) > r * 1.5) continue;
+        if (this.load <= 0) { if (this.dry <= 0) { this.dry = 0.6; this.sounds.push('slip'); } continue; }
+        this.coat[at] = true; this.covered++; this.load = Math.max(0, this.load - 1 / 30); if (this.covered % 6 === 0) this.sounds.push('drip');
+      }
+    }
+    // Slow work sets unevenly.
+    if (this.share >= 0.97 || this.time >= Roll.LIMIT) this.finish(this.share * (1 - Math.max(0, this.time - 16) / 80));
+  }
+}
+/** Lays planks, bricks or tiles: each one swings over its place, and goes down where it is when you press. */
+export class Lay extends Job {
+  static readonly PIECES = 10; static readonly LIMIT = 40;
+  /** How far off each piece went down, -1 to 1. */ readonly off: number[] = []; time = 0; private phase: number; private rest = 0; private total = 0;
+  constructor(hand = 1, random: () => number = Math.random) { super(hand, random); this.phase = random() * 6.28; this.room = 0.2 * (0.5 + hand / 2); }
+  readonly room: number;
+  /** Where the piece in hand is, -1 to 1, with its place at 0. */
+  get swing() { return Math.sin(this.phase); }
+  protected tap(down: boolean) {
+    if (!down || this.rest > 0) return;
+    const off = this.swing, good = Math.max(0, Math.min(1, 1.4 - Math.abs(off) / this.room / 1.6)); this.off.push(off); this.total += good; this.rest = 0.2; this.sounds.push(good > 0.6 ? 'pin' : good > 0.2 ? 'hit' : 'slip');
+    if (this.off.length >= Lay.PIECES) this.finish(this.total / Lay.PIECES);
+  }
+  protected run(dt: number) { this.time += dt; this.rest -= dt; this.phase += dt * (2.4 + this.off.length * 0.22); if (this.time >= Lay.LIMIT) this.finish(this.total / Lay.PIECES); }
+}
+
 /** A patch of the canopy: where it is, and how much spray has landed on it. */
 export interface Leaf { x: number; y: number; dose: number }
 /** Pumps the bottle, then mists the leaves. An even pass over all of them is what counts; lingering burns them. */
@@ -337,9 +375,10 @@ const JOBS: Record<Task, (hand: number) => Job> = {
   mist: h => new Mist(h),
   sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
   knead: h => new Knead(h), cut: h => new Cut(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
+  roll: h => new Roll(h), lay: h => new Lay(h),
 };
 export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer' };
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
 /** What the player is asked to do, by machine. */
 export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', cutting: 'Cut it yourself', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${TITLE[task].toLowerCase()}`);

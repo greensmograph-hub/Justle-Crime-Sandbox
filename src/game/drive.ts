@@ -8,16 +8,20 @@ import { KIND } from '../render/vehicles';
 import type { Game, Input, Near, Target } from './game';
 import { SlimJim, WireUp } from './theft';
 import type { Car } from './traffic';
+import { grade } from '../sim/tune';
 import { dexterity } from '../sim/needs';
 import { fobCar, hasScanner } from '../sim/fobs';
 import { scanFob } from './scan';
+import { pedalStep } from './bicycles';
 import { alarmOdds } from '../sim/hotcar';
 import { took } from './hotcar';
+import { nose } from './cartrouble';
+import { robbed, stepOut } from './taxi';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
 export function enterCar(g: Game, c: Car) {
   if (c.mode === 'traffic') {
-    const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
+    robbed(g, c); const law = c.kind === 'police' || c.kind === 'riot', a = g.crowd.make(law ? 'cop' : 'civ', c.x + Math.cos(c.yaw) * -1.8, c.z + Math.sin(c.yaw) * 1.8, null); a.mode = law ? 'fight' : 'flee'; a.hold = 10;
     c.open = true; c.mode = 'parked'; c.speed = c.vx = c.vz = c.spin = 0; c.knocked = false; takeCar(g, c); if (law) g.setWanted(2); g.commit(7); c.seen = true; // the driver saw it, so it is reported at once
   }
   sitIn(g, c);
@@ -29,6 +33,7 @@ const keeps = (g: Game, c: Car) => SPECS[c.kind].bike && !!g.lastCar && g.lastCa
 function sitIn(g: Game, c: Car) {
   c.down = false;
   swing(c, () => true, false); swing(c, frontDoor(-1), true, 0.35, 0.8); // the door you came in by falls shut behind you
+  if (c.loud) { g.radio = c.loud; c.loud = undefined; }
   c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined && !keeps(g, c)) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
@@ -66,17 +71,18 @@ function alarm(g: Game, c: Car) { c.alarm = 12; g.sfx('horn'); g.hooks.toast('Yo
 /** Too fast to step out. */
 const JUMP = 5;
 export function leaveCar(g: Game, asked = false) {
-  const c = g.driving; if (!c) return;
+  if (g.riding) stepOut(g); const c = g.driving; if (!c) return;
   if (asked && Math.hypot(c.vx, c.vz) > JUMP) { g.hooks.toast('Slow down first', 'bad'); return; }
   const w = SPECS[c.kind].wide / 2 + 0.8;
   // The driver's side, or the other one when that is against a wall.
   for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) { swing(c, frontDoor(Math.sign(s)), true, 0.7, 0.7); break; } }
   g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = g.ground(g.player.x, g.player.z);
+  if (asked && g.radio && grade(c.tune, 'sound')) c.loud = g.radio; // the speakers play on
   c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** One frame at the wheel. */
 export function driveStep(g: Game, i: Input, dt: number) {
-  const p = g.player, c = g.driving!;
+  const p = g.player, c = g.driving!; if (SPECS[c.kind].pedal) { behind = false; pedalStep(g, i, dt); return; }
   g.traffic.drive(c, { gas: c.stolen ? -i.z : 0, steer: i.x, handbrake: i.brake, burnout: i.run && c.stolen && !c.harm.burnt }, dt);
   if (c.hinges && Math.hypot(c.vx, c.vz) > 2.5) swing(c, isDoor, false); // doors blow shut
   if (g.driving !== c) return; // the crash put the player in hospital
@@ -88,7 +94,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
   /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
   const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || c.cab?.held || !near(c.x, c.z, 5)) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     if (spec.bike && both) continue; // no trunk, and both hands are needed to ride
@@ -105,6 +111,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     }
     if (Math.abs(along) > spec.len / 2 + 0.9 || Math.abs(across) > spec.wide / 2 + 2.3) continue;
     if (both) { if (own) out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: word, act: () => { swing(c, trunk, true, 1.6); stow(); } }); continue; }
+    if (along < -spec.len / 2 + 0.2 && Math.abs(across) < spec.wide / 2 + 0.3 && nose(c)) continue; // see cartrouble.ts, tracker.ts and carwork.ts
     // Beside it: the nearest door on this side.
     if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);

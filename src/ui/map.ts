@@ -7,6 +7,8 @@ import { TONES, sideTone } from './tone';
 import { ART, type Place } from '../world/logos';
 import { knownCrew, knownGang, seenHolder } from '../sim/unlocks';
 import type { Gang } from '../sim/data';
+import { riseOf } from '../sim/rise';
+import { crewTone } from './rise';
 import { route } from '../game/route';
 import type { Game } from '../game/game';
 
@@ -185,7 +187,7 @@ export class CityMap {
       if (b.faction === 0 || b.faction > 0 && knownGang(sim, b.faction as Gang)) dot(p.x, p.z, b.faction ? 'rival' : 'yours', 6, TONES[sideTone(b.faction)]); else if (known) dot(p.x, p.z, b.status === 'shut' ? 'shut' : 'known', 4);
     }
     for (const lot of show('jobs') ? waiting(sim) : []) { const n = tillOf(sim, lot), p = lotPoint(this.city.lots[lotOf(lot)], -1); if (n >= 20 || n < 0) dot(p.x, p.z, 'envelope', 5, n < 0 ? TONES.bad : undefined); }
-    for (const c of show('rivals') ? sim.state.x.rivals.crews.filter(q => knownCrew(sim, q.corner)) : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3); dot(p.x, p.z, 'crew', 5); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
+    for (const c of show('rivals') ? sim.state.x.rivals.crews.filter(q => knownCrew(sim, q.corner)) : []) if (c.state === 'here') { const p = lotPoint(this.city.lots[c.lot], -3), r = riseOf(sim, c), ink = r?.stage ? TONES[crewTone(r)] : undefined; dot(p.x, p.z, 'crew', 5, ink); for (const q of r && !c.hustle ? r.more : []) dot(this.city.corners[q].x, this.city.corners[q].z, 'crew', 5, ink); } else if (c.state === 'beaten' && c.stash >= 0) { const p = lotPoint(this.city.lots[lotOf(c.stash)], 3); dot(p.x, p.z, 'lair', 6); }
     for (const o of show('rivals') ? sim.state.x.rivals.outfits : []) if (o.found && !o.looted) { const p = lotPoint(this.city.lots[lotOf(o.lair)], 3); dot(p.x, p.z, 'lair', 8, TONES[sideTone(o.gang)]); }
     for (const j of show('jobs') ? sim.state.jobs : []) { const p = lotPoint(this.city.lots[lotOf(j.target)], 0); dot(p.x, p.z, 'job', 7); }
     for (const p of show('jobs') ? errands(sim) : []) { dot(p.x, p.z, 'job', 7); }
@@ -193,6 +195,7 @@ export class CityMap {
     for (const q of sim.state.pins ?? []) dot(q.x, q.z, 'pin', 6);
     if (game.waypoint) dot(game.waypoint.x, game.waypoint.z, 'goal', 8);
     if (game.lastCar && !game.driving) dot(game.lastCar.x, game.lastCar.z, 'car', 5);
+    for (const b of sim.state.x.bicycles.list) if (b.id !== sim.state.x.bicycles.on) dot(b.x, b.z, 'car', 3.5, TONES.you);
     if (show('police') && game.police.on) dot(game.police.x, game.police.z, 'cop', 5);
     for (const v of sim.state.x.routes.vans) dot(v.x, v.z, 'car', v.run ? 5 : 3.5, TONES.you);
     for (const a of game.crowd.list) if (a.tagged && a.mode !== 'down' && show(a.kind === 'cop' ? 'police' : 'rivals')) dot(a.x, a.z, a.kind === 'cop' ? 'cop' : 'goon', 4, a.kind === 'cop' ? undefined : TONES[sideTone(a.gang)]);

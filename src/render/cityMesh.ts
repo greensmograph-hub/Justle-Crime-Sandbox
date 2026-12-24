@@ -1,3 +1,4 @@
+import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
 import * as terrain from './terrain';
 import * as THREE from 'three';
@@ -129,7 +130,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
 
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const shops: Shops = new Map(); group.userData.shops = shops;
-  const { marks, heaps } = litter(city), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
+  const swept = yardOf(city), kept = (q: { x: number; z: number }) => !inYard(swept, q.x, q.z, 0.8), mess = litter(city), marks = mess.marks.filter(kept), heaps = mess.heaps.filter(kept), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   /** Props no block has drawn yet. */
   const loose = new Set(city.props);
@@ -372,13 +373,17 @@ type V3 = readonly [number, number, number];
 /** A shop's inside walls and floor in its block's mesh, what they came with, and which theme they wear now. */
 interface ShopSkin { mesh: THREE.Mesh | null; faces: Face[]; look: ReturnType<typeof shopLook>; height: number; on: string }
 type Shops = Map<number, ShopSkin>;
-/** Puts each shop's theme on its walls and floor, or takes it off again. Cheap when nothing has changed. */
-export function paintShops(group: THREE.Group, worn: (lot: number) => { id: string; wall: Omit<Paint, 'glow'>; floor: Omit<Paint, 'glow'> } | undefined) {
+/** Which of the four walls a face belongs to, from the way it runs. */
+const sideOf = (q: Face) => (Math.abs(q.e1[0]) > Math.abs(q.e1[2]) ? (q.e1[0] > 0 ? 0 : 1) : q.e1[2] > 0 ? 2 : 3);
+type Coat = { wall: Omit<Paint, 'glow'>; floor: Omit<Paint, 'glow'> } | undefined;
+/** Puts each shop's theme on its walls and floor, or takes it off again, a side at a time. Cheap when nothing has changed. */
+export function paintShops(group: THREE.Group, key: (lot: number) => string, coat: (lot: number, side: number) => Coat) {
   for (const [lot, s] of group.userData.shops as Shops) {
-    const theme = worn(lot), id = theme?.id ?? ''; if (id === s.on || !s.mesh) continue;
+    const id = key(lot); if (id === s.on || !s.mesh) continue;
     s.on = id;
     const geo = s.mesh.geometry, names = ['uv', 'color', 'aData'] as const;
     for (const q of s.faces) {
+      const theme = coat(lot, q.floor ? 4 : sideOf(q));
       const paint: Paint = theme ? { ...(q.floor ? theme.floor : theme.wall), glow: s.look.glow * (q.floor ? 0.9 : 1) } : q.floor ? { ...s.look.floor, glow: s.look.glow * 0.9 } : { ...s.look.wall, glow: s.look.glow };
       const k = paint.scale || 3, m = new MeshBuilder();
       m.quad(q.p, q.e1, q.e2, q.len / k, q.floor || (!theme && paint.scale) ? q.tall / k : q.tall / s.height, paint, q.shade);

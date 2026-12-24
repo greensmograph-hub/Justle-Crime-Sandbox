@@ -2,6 +2,81 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.70.0
+
+- Drag racing. Most nights people with cars meet up somewhere in town, in a different place each time. Garages, chop shops, gas stations and street crews hear where. Once people there know you, you are told by 6 PM.
+- A race is a quarter mile in its own window, with your own car as you made it. Hold the revs in the green, go on the light, change up at each green band and use the boost once. Better parts help, but bad shifting still loses. Going early loses too, and so does an engine left in the red. Motorcycles race each other.
+- Race for respect, for cash or car against car. You see what they drive and how good they are first, and the game warns you plainly before you put up your own car. Win a car and you keep it or sell it on the spot. There is only so much to win in one night.
+- Bet on the other races and watch them, or take the bets yourself once people know you.
+- A gang that trusts you, or a crew you back, may ask you to drive for them. They bring the car and the money. Win and you get a share and more trust. Lose and you owe them. Drive for one gang too often and you count as theirs. Somebody may pay you to lose, and that can come out.
+- Things go wrong at a meet now and then: police, somebody who won't pay, a car that was tampered with, or a race that was sold. Look your car over before you race it, and listen to the crowd.
+- Test tour: "A night at the races", "A race for a car" and "Drive for a gang", and a scenario, "Quarter mile".
+- The Exporter: somebody on the quay who ships cars overseas and wants a few exact ones. Prove yourself with ordinary stolen cars, and a chop shop owner who trusts you or a gang boss at the table will put in a word. Every four days there is a new list on your phone with a model, a color, a deadline and a price.
+- Wanted cars are really out there: at the curb or in a driveway in a better area, behind a tower's garage door, or driven by an owner with habits. A perfect one pays $1,500 or more. A chase, a scratch or too much heat cuts the price.
+- Three ways to finish a stolen car. Deliver it, take it apart, or give it a new identity: two days in your own garage for $220, and the Exporter buys any car with new papers.
+- Take a car apart yourself, in the right order, for parts. A careful job on a better car saves one good part to fit to your own. An experienced operator in your garage can do it for you.
+- Better cars may carry a tracker that brings police wherever you stop. Find it with the fob scanner before it calls home, or pay a chop shop to look.
+- Look a car over from the front before you take it. Some are left out by the police, and one now and then belongs to a gang boss, who gives you a few hours to put it back.
+- A very showy car of your own can draw carjackers when you stop. Drive off, or go and get it back from where they leave it.
+- Customers bring cars to a garage you own for paint, rims, dents and tuning. It is honest money, paid into the bank.
+- A new scenario on the test tour, "Made to order": find, take and deliver one listed car clean.
+- Bust up jobs. People who trust you a little may pay you to wreck a business: smash its two pieces of equipment and go back for the money. Hurt somebody in there and you get half.
+- Every business has equipment you can break, with your hands, a weapon or a gun, job or no job. The owner loses a great deal of trust in you, and police come if anybody sees.
+- A wrecked shop shuts for the day, does less trade while things are broken, and pays for new ones out of its till. A poor shop stays broken longer, and may go under.
+- Corner crews can be sent to bust a place up, or to collect a debt you are owed or were asked to collect. You get most of the money.
+- Smashing up a shop that refused to pay you protection now leaves its equipment broken too.
+- Test tour: "Bust up a place".
+- A debt you can't get out of somebody in person can be made up in goods. Whatever you take of value from a debtor's business or home counts against what they owe. A collection job is done and paid the moment it is covered. For somebody who owes your gambling house, you get the money and their debt goes down. Businesses that have closed down can come up for collection jobs too, and there are always enough valuables inside. Breaking in still counts as breaking in.
+- Test tour: "A debt at a place that closed down".
+- Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
+- A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.
+- Make it yours: frame, fork, rims, tires, saddle and spoke lights, a basket for 1 crate, a lock, better gears and brakes, knobby tires, mudguards, axle pegs and cards in the spokes. You see it on your bicycle before you pay.
+- Bicycles stand at racks and other people ride them. You can steal one, with bolt cutters if it is chained, and yours can be stolen. A lock makes that rare, and so does wheeling it inside.
+- Run your own bicycle shop. Weld frames on a jig, build bicycles on an assembly stand, true the wheels and put them on a rack. Buyers come in by day and ride off on them. Work on your own bicycle there at half price, take one apart, or sell one to somebody in the street.
+- Test tour: "Riding a bicycle", "The bicycle store", "Taking one, and losing one" and "Your own bicycle shop". The Grow house game starts with an old bicycle outside.
+- Taxis you can ride. Wave down one with a lit roof sign, or call one from the Order page on the phone. One always comes, and fewer are about late at night.
+- Pick a building on the map, your marker, a job or one of your places, and see the fare before you agree. Ride along and look around, ask to stop early, or skip ahead while the clock moves on.
+- Drivers talk about the ward you are in, and now and then pass on a rumor. They won't take crates, a loaded hand truck, or anybody the police are after. If they notice something illegal on you, a good tip keeps them quiet.
+- You can run off without paying or take the driver's money. A robbed driver stays home for two days.
+- Test tour: "Waving down a taxi", "Calling a taxi at night", "Skipping the ride" and "What a driver notices". The Grow house scenario has a taxi task.
+- Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
+- Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
+- Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
+- A good looking car adds to your style, and part of the work counts when you trade the car in.
+- Test tour: "Work on your own car".
+- More for the car you bought: a sound system that plays on when you step out and is heard down the street, a hidden compartment in the trunk, armor, tires that never come off and a police scanner that marks officers on your map while you drive. T by the car turns the music on and off. Late at night in quiet neighborhoods, loud music gets the police called.
+- Police who arrest you in or beside your car now search the trunk too, and take what they would take off you. What is in a hidden compartment stays there, the most illegal crates first.
+- Fix a car with your own hands. Every car has a spare wheel: tighten the nuts across from each other and stop in the green. At a garage or chop shop you can hammer the dents out by swinging as the ring meets the dent, on a stolen car as well where they don't ask for papers.
+- Test tour: "A loud car with something to hide" and "Fix a car with your own hands".
+- There is a small police station house too. A city with no room for the full one gets it as Central Booking, so no new city keeps police in a lobby.
+- Bigger cities get branch stations in other districts, one in a Medium city and two in a Large one, older saves included where there is room. In a branch's district an extra officer walks the beat, police answer alarms a quarter sooner, and crimes draw 10% more heat.
+- Fixed: the back door of the police station now shows in the wall where it opens.
+- Guards are only as good as their experience and what they carry, and are paid to match. A new, unarmed one costs far less than before and stops part of the trouble. Hand one your bat or pistol, or buy them one, from their card. The card and the hiring line show how good they are first.
+- As a corner lookout a better guard spots more police sweeps and puts rivals off more. Sweeps and rivals hit harder than before, and a sweep nobody spots takes half the day's money off your seller too. Corners pay more a sale to go with it.
+- The estimate on a corner now counts the custom that comes as the corner gets known.
+- Test tour: "Cheap muscle and good muscle".
+- You can get behind a crew and help it grow. A corner crew becomes a known crew with a name, a color and more corners, and then a small gang with a seat when gangs sit down. It takes weeks of looking after them, and they decide for themselves.
+- What you give a crew shapes it. Guns make them feared, goods make them rich, advice makes them last. You get a cut you set yourself, and they can buy from one of your places every morning.
+- Gangs lean on crews you back. Send guards or money, or go there and tell the gang to leave.
+- Crews can turn on you, over a big cut, a broken promise, help that never came, business with their enemy or a better offer. They pay late first, then stop answering, then are seen with another gang. After that they quit, attack, talk to police or change sides. Lower the cut, sit down with them, back a new boss, cut them off or go to war.
+- Treat a crew well and it turns up when you are in a fight, helps hold your places in a raid, and gets you home when you go down.
+- Hustle crews grow in clients. Computers and phone parts make hackers, printers and cards make forgers, phones and SIM cards make hype sellers.
+- Test tour: "A crew on its way up", "A gang leaning on your crew", "A crew that has had enough" and "What a hustle crew becomes". The Scenarios tab has a new game, "From one corner".
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
+- Test tour: "People animation".
+- Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
+- Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
+- Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
+- A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
+- You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
+- Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
+- Gangs push in on corners near their own places, set up a seller beside yours and take part of the trade. Post a guard, knock their seller down, or sit down with them and make a deal.
+- Sellers who don't trust you may keep some of the money. When it looks light, check the count on the corner's card, then warn them or let them go.
+- Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
+- Stand near a deal and you catch the nods, the bills and the quiet cash.
+- Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+
 ## 0.69.5
 
 - A debt you can't get out of somebody in person can be made up in goods. Whatever you take of value from a debtor's business or home counts against what they owe. A collection job is done and paid the moment it is covered. For somebody who owes your gambling house, you get the money and their debt goes down. Businesses that have closed down can come up for collection jobs too, and there are always enough valuables inside. Breaking in still counts as breaking in.

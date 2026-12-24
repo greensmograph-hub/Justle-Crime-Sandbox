@@ -7,6 +7,7 @@ import type { Feature } from './features';
 import { breakDeals, crewsHere, die, learnLair, low, outfitOf, person, shopsOf, the, type CornerCrew } from './rivals';
 import { hallText } from './hangouts';
 import { dig } from './nemesis';
+import { edge, jobDone } from './rise';
 import { FLEET, haul, load, vanOf, type Van } from './routes';
 import type { Person, Result, Sim } from './sim';
 import { knownCrew, knownGang, seeCrew } from './unlocks';
@@ -60,10 +61,10 @@ const hottest = (sim: Sim) => sim.state.heat.reduce((a, h, d, all) => (h > all[a
 const boss = (sim: Sim, c: CornerCrew): Person => sim.state.people[c.boss];
 
 // ---------- odds ----------
-/** How good a crew is at this, before anything the player lends them. It differs between crews and grows with practice and trust. */
+/** How good a crew is at this, before anything the player lends them. It differs between crews and grows with practice, trust and the size of the crew. */
 export function skill(sim: Sim, c: CornerCrew, w: Work) {
   const p = boss(sim, c), rng = new Rng(p.look ^ Math.imul(Object.keys(WORK).indexOf(w) + 1, 0x35c9a1)), nerve = rng.range(-ROUGH.nerve, ROUGH.nerve), done = of(sim).done[c.corner] ?? 0;
-  return WORK[w].base * (1 + nerve * 2) + clamp(p.rel / 100, 0, 1) * ROUGH.trust + Math.min(ROUGH.practice, done * 0.03);
+  return WORK[w].base * (1 + nerve * 2) + clamp(p.rel / 100, 0, 1) * ROUGH.trust + Math.min(ROUGH.practice, done * 0.03) + edge(sim, c, w);
 }
 const helps = (w: Work, has: Gear[]) => { const g = WORK[w].gear; return has.reduce((n, k) => n + (k === 'swing' && has.includes('gun') ? 0 : g[k] ?? 0), 0); };
 /** The chance as the player hears it. The day adds or takes a little that nobody can see coming. */
@@ -140,8 +141,8 @@ function settle(sim: Sim, c: CornerCrew, j: Outing) {
   const s = sim.state, { rng } = sim, p = boss(sim, c), x = of(sim), district = sim.city.corners[c.corner].district, back = lent(j), returned = back.length ? `. You have ${list(back)} back` : '';
   if (rng.chance(clamp(odds(sim, c, j.work, carried(j)) + rng.range(-ROUGH.luck, ROUGH.luck), 0.05, 0.95))) {
     // Somebody else may have got there first. They still want their things back where they were.
-    if (j.errand) { const said = runErrand(sim, j.errand); giveBack(sim, j); if (said === null) { sim.say(`${p.first}'s people found the job already over${returned}`, 'info'); return; } x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; sim.feel(p, 3, 'A job for you went well'); sim.say(`${p.first}: ${said}${returned}`, 'good'); return; }
-    x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; giveBack(sim, j); sim.feel(p, 3, 'A job for you went well');
+    if (j.errand) { const said = runErrand(sim, j.errand); giveBack(sim, j); if (said === null) { sim.say(`${p.first}'s people found the job already over${returned}`, 'info'); return; } x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; sim.feel(p, 3, 'A job for you went well'); jobDone(sim, c, true); sim.say(`${p.first}: ${said}${returned}`, 'good'); return; }
+    x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; giveBack(sim, j); sim.feel(p, 3, 'A job for you went well'); jobDone(sim, c, true);
     if (j.work === 'hit') {
       const o = outfitOf(sim, j.gang as Gang), prey = o.members.filter(m => !m.boss); if (!prey.length) { sim.say(`${p.first} found nobody to go after${returned}`, 'info'); return; }
       const m = prey.find(q => q.who === s.x.nemesis.mark) ?? rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15; sim.say(`${p.first} got to ${name}${returned}`, 'good');
@@ -163,7 +164,7 @@ function settle(sim: Sim, c: CornerCrew, j: Outing) {
     }
     if (j.gang) traced(sim, j.gang); return;
   }
-  const lost = back.length ? ` ${cap(list(back))} ${back.length > 1 || /s$/.test(back[0]) ? 'are' : 'is'} gone` : '', roll = rng.next();
+  const lost = back.length ? ` ${cap(list(back))} ${back.length > 1 || /s$/.test(back[0]) ? 'are' : 'is'} gone` : '', roll = rng.next(); jobDone(sim, c, false);
   if (roll < 0.4) { x.out[c.corner] = sim.now() + ROUGH.hurt * 24; sim.say(c.hustle ? `${p.first}'s people got traced, and are lying low for ${ROUGH.hurt} days.${lost}` : `${p.first}'s people took a beating, and are off the street for ${ROUGH.hurt} days.${lost}`, 'bad'); }
   else if (roll < 0.65) { x.out[c.corner] = sim.now() + ROUGH.jailed * 24; sim.crime(district, 8); sim.say(`Police picked up ${p.first} on your job. They are out in ${ROUGH.jailed} days, and that district is watching you.${lost}`, 'bad'); }
   else if (roll < 0.85) sim.say(`${p.first} lost their nerve, and your money with it.${lost}`, 'bad');

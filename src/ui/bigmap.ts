@@ -33,6 +33,7 @@ export interface Round {
   /** Whether a van can call at this building. */ can(lot: Lot): boolean;
   /** A building was clicked, or a spot where there is nothing. */ add(lot: Lot | undefined): void;
   /** A numbered stop was clicked. */ open(i: number): void;
+  /** What the pointer says over a building that will do. Left out, it talks about a van's stops. */ hint?: string;
 }
 type Flag = { text: string; tone?: Tone };
 /** The card by the pointer. `district` is the area it is in, shown under its own heading. */
@@ -57,7 +58,7 @@ export class BigMap {
   private stops: ReturnType<Round['stops']> = []; private line: [number, number][] = []; private spots: ReturnType<Round['spots']> = []; private filters = false;
   private running = false; private held = new Set<string>(); private last = 0;
 
-  constructor(private g: Game, private map: CityMap, private planning = false) {
+  constructor(private g: Game, private map: CityMap, private planning = false, how = 'Click a building to add a stop · Click a number for its orders · Drag to move · Scroll to zoom') {
     this.cv.setAttribute('aria-label', `City map. Drag to move, scroll to zoom, ${planning ? 'click a building to add a stop' : 'click to set a marker'}, right-click to save a pin.`);
     this.tip.hidden = true;
     const tools = el('div', 'tools', press('+', () => this.zoomBy(1.4)), press('−', () => this.zoomBy(1 / 1.4)), press('Whole city', () => this.whole()), press('Find me', () => this.findMe()));
@@ -65,7 +66,7 @@ export class BigMap {
       this.el.classList.add('plan'); this.side.hidden = true;
       const b = press('Filters', () => { this.filters = !this.filters; this.side.hidden = !this.filters; b.setAttribute('aria-pressed', String(this.filters)); }); b.setAttribute('aria-pressed', 'false'); tools.append(b);
     }
-    this.view.append(this.cv, tools, el('div', 'how', planning ? 'Click a building to add a stop · Click a number for its orders · Drag to move · Scroll to zoom' : 'Drag to move · Scroll to zoom · Click for a marker · Right-click for a pin'), this.tip);
+    this.view.append(this.cv, tools, el('div', 'how', planning ? how : 'Drag to move · Scroll to zoom · Click for a marker · Right-click for a pin'), this.tip);
     this.el.append(this.view, this.side);
     this.cv.onpointerdown = e => { if (e.button !== 0) return; this.cv.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, moved: false }; };
     this.cv.onpointermove = e => {
@@ -265,9 +266,9 @@ export class BigMap {
     const p = this.mouse; if (!p || this.drag?.moved) { this.tip.hidden = true; this.cv.style.cursor = this.drag ? 'grabbing' : ''; return; }
     const b = this.base(p), x = b.x / this.map.k + this.map.x0, z = b.y / this.map.k + this.map.z0, l = this.g.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
     const under = l ?? this.g.city.lots.find(q => onLot(q, x, z)), r = this.round, i = r ? this.near(this.stops, p) : -1, spot = r && i < 0 ? this.near(this.spots, p) : -1;
-    const card: Card | null = i >= 0 ? { title: this.stops[i].name, type: `Stop ${i + 1}${this.stops[i].off ? ', skipped' : ''}`, flags: [], facts: [], hint: 'Click for its orders' }
+    const card: Card | null = i >= 0 ? { title: this.stops[i].name, type: `Stop ${i + 1}${this.stops[i].off ? ', skipped' : ''}`, flags: [], facts: [], hint: r!.hint ? '' : 'Click for its orders' }
       : spot >= 0 ? { title: this.spots[spot].name, type: '', flags: [], facts: [], hint: 'Click to add a stop' } : this.about(p, under, { x, z });
-    if (card && r && i < 0 && spot < 0 && under) card.hint = r.can(under) ? 'Click to add a stop' : 'Nothing for a van to do here';
+    if (card && r && i < 0 && spot < 0 && under) card.hint = r.can(under) ? r.hint ?? 'Click to add a stop' : 'Nothing for a van to do here';
     this.tip.hidden = !card; this.cv.style.cursor = (r ? i >= 0 || spot >= 0 || (!!under && r.can(under)) : !!l || !!this.pinUnder(p)) ? 'pointer' : '';
     if (!card) return;
     const key = JSON.stringify(card);

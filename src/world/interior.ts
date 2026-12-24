@@ -359,6 +359,7 @@ function name(p: Plan) {
 /** The landmarks you can go inside. Each is one big room, except for the clock tower, which has a stair up past its keepers' rooms to the back of the clock. */
 function marked(l: Lot): Plan {
   if (l.mark === 'precinct') return stationHouse(l);
+  if (l.mark === 'substation') return smallStation(l);
   const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
@@ -406,6 +407,20 @@ function stationHouse(l: Lot): Plan {
   room('captain', office, desk + 0.12, R, front); door('inner', office - 0.06, front - 1.2, 'v');
   room('interrogation', 2.87, k.s0, 8.6, k.back); door('inner', 4.2, k.s0 - 0.06, 'u');
   room('staff', 8.72, k.s0, R, k.back); door('staff', 10.2, k.s0 - 0.06, 'u');
+  level.openings.push({ u: stationBackDoor(w), v: d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) });
+  return p;
+}
+
+/** A small station: the front desk and holding cell inside the street door, an interrogation room and a locker room past the hall. */
+function smallStation(l: Lot): Plan {
+  const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() };
+  const level: Level = { n: 0, y: levelY(0), ceil: 3.1, rooms: [], openings: [] }; p.levels.push(level);
+  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + 100 + level.openings.length }); };
+  room('frontdesk', WALL, WALL, R, k.c0 - 0.12); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  room('corridor', WALL, k.c0, R, k.c1); door(null, w / 2, k.c0 - 0.06, 'u', 1.8);
+  room('interrogation', WALL, k.s0, 5.8, k.back); door('inner', 3.2, k.s0 - 0.06, 'u');
+  room('staff', 5.92, k.s0, R, k.back); door('staff', 7.4, k.s0 - 0.06, 'u');
   level.openings.push({ u: stationBackDoor(w), v: d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) });
   return p;
 }
