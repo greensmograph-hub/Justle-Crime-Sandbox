@@ -1,6 +1,6 @@
 import type { Game } from '../game/game';
 import { BIZ } from '../sim/data';
-import { CORNERS, GOODS, MOODS, SELL, closeCorner, cornerOf, held, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, shiftWorth, supply, swing, trendWord, worked, type Good, type Mood } from '../sim/corners';
+import { CORNERS, GOODS, MOODS, SELL, closeCorner, cornerOf, held, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, forecast, mostOf, supply, swing, trendWord, wants, worked, type Good, type Mood } from '../sim/corners';
 import { clock, shiftText } from '../sim/schedule';
 import { money, type Person, type Sim } from '../sim/sim';
 import type { Screen } from './features';
@@ -26,7 +26,7 @@ function card(g: Game, panel: Panel, corner: number, back: () => void): View {
   const pick = now, who = all.find(p => p.id === pick.who), S = SELL[pick.good], same = q?.who === pick.who && q?.good === pick.good, why = who && refuses(sim, who);
   if (q) {
     const p = sim.state.people[q.who], left = supply(sim, p, q.good).n;
-    rows.push({ h: 'Selling now', tone: 'cash', n: SELL[q.good].name }, { pairs: [['Seller', `${sim.name(p)}, ${onCorner(sim, p) ? 'out there now' : shiftText(sim, p)}`], ['Today', `${q.today.n} sold for ${money(q.today.took)}`], ['Yesterday', `${q.last.n} sold for ${money(q.last.took)}`], ['Left to sell', left ? `${left} at ${sim.lotName(p.post)}` : `Nothing at ${sim.lotName(p.post)}`]] });
+    rows.push({ h: 'Selling now', tone: 'cash', n: SELL[q.good].name }, { pairs: [['Seller', `${sim.name(p)}, ${onCorner(sim, p) ? 'out there now' : shiftText(sim, p)}`], ['Today', `${q.today.n} sold for ${money(q.today.took)}`], ['Yesterday', `${q.last.n} sold for ${money(q.last.took)}`], ['Corner wants', wants(sim, corner, q.good) ? `${wants(sim, corner, q.good)} more today, of about ${Math.round(mostOf(sim, corner, q.good))}` : 'No more today'], ['Left to sell', left ? `${left} at ${sim.lotName(p.post)}` : `Nothing at ${sim.lotName(p.post)}`]] });
   }
   rows.push({ h: 'What to sell', tone: 'goal' }, { seg: GOODS.map(k => ({ label: SELL[k].name, on: pick.good === k, run: () => { pick.good = k; } })) }, { p: `${S.crowd}.` },
     { chips: [{ text: cap(fit(sim, corner, pick.good)), tone: S.fits[kindOf(sim, corner)] >= 0.9 ? 'cash' : 'bad' }, { text: `Busiest ${clock(S.peak[0])} to ${clock(S.peak[1])}` }, { text: `Turns the corner ${S.mood}`, tone: TONE[S.mood] }, ...(pick.good === 'vapes' ? [{ text: trendWord(sim), tone: 'net' as const }] : [])] },
@@ -34,7 +34,11 @@ function card(g: Game, panel: Panel, corner: number, back: () => void): View {
   rows.push({ h: 'Who stands there', tone: 'you' });
   if (!all.length) rows.push({ p: 'You need a runner. Make somebody on your crew one, and post them at a place of yours with a rack.' });
   for (const p of all) { const at = cornerOf(sim, p), no = refuses(sim, p), n = supply(sim, p, pick.good).n; rows.push({ label: sim.name(p), on: pick.who === p.id, note: no ?? `${cap(shiftText(sim, p))} · ${at >= 0 && at !== corner ? `sells on ${name(sim, at)} now` : `${n} ${S.name.toLowerCase()} on the racks at ${sim.lotName(p.post)}`}`, off: !!no, run: () => { pick.who = p.id; } }); }
-  if (who && !why) rows.push({ p: `With enough to sell, about ${about(shiftWorth(sim, corner, pick.good, who))} a day after ${who.first}'s share.` }, { label: same ? 'Already selling' : q ? 'Change it' : `Put ${who.first} on the corner`, main: true, off: same, note: same ? `${who.first} is on it` : 'They stop selling to shops while they do this', run: () => openCorner(sim, corner, who, pick.good) });
+  if (who && !why) {
+    const f = forecast(sim, corner, pick.good, who), sold = Math.round(f.sold), lost = Math.round(f.lost);
+    rows.push({ p: `With enough to sell, about ${about(f.took)} a day for ${sold} ${S.name.toLowerCase()}, after ${who.first}'s share.` }, { tip: `An average over the next week. It counts the price falling as you sell${lost ? `, about ${lost} a day taken by police and the time ${who.first} loses to them` : ' and police stops'}. It leaves out ${who.first}'s wage of ${money(sim.wage(who))} a day and what the goods cost you.` });
+    rows.push( { label: same ? 'Already selling' : q ? 'Change it' : `Put ${who.first} on the corner`, main: true, off: same, note: same ? `${who.first} is on it` : 'They stop selling to shops while they do this', run: () => openCorner(sim, corner, who, pick.good) });
+  }
   if (q) rows.push({ label: 'Take them off the corner', note: 'Back to selling to shops', run: () => closeCorner(sim, corner) });
   const shops = sim.state.biz.filter(b => b.lot < 1000 && b.owner >= 0 && b.status !== 'shut' && sim.lot(b).corner === corner);
   rows.push({ h: 'The corner', tone: look ? TONE[look] : 'plain', n: look ? cap(look) : 'Ordinary' }, { meters: MOODS.map(m => ({ label: cap(m), n: moodOf(sim, corner, m), of: 100, value: String(Math.round(moodOf(sim, corner, m))), tone: TONE[m] })) },

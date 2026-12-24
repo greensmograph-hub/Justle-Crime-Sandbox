@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cornersPlay, sellingNow, standOf } from '../src/game/corners';
 import { schedulePlay } from '../src/game/schedule';
-import { CORNERS, closeCorner, cornerOf, cornerPrice, customers, kindOf, lookOf, moodOf, openCorner, pitchAt, refuses, shiftWorth, supply, swing, trend, type Good } from '../src/sim/corners';
+import { CORNERS, closeCorner, cornerOf, cornerPrice, customers, forecast, kindOf, lookOf, moodOf, mostOf, openCorner, pitchAt, refuses, supply, swing, trend, wants, type Good } from '../src/sim/corners';
 import { Sim, type Biz, type State } from '../src/sim/sim';
 import { FURN } from '../src/sim/data';
 import { furnish, own, shop } from '../src/tour/stage';
@@ -66,12 +66,41 @@ describe('selling on corners', () => {
   it('ends when the corner is lost, and saves carry it', () => {
     const { s, c, p } = set(new Sim(4)); s.state.x.corners.moods[c] = { relaxed: 40, trendy: 0, rough: 0 };
     const back = new Sim(copy(s)); expect(pitchAt(back, c)?.who).toBe(p.id); expect(lookOf(back, c)).toBe('relaxed');
-    const old = copy(s); delete (old.x as unknown as Record<string, unknown>).corners; expect(new Sim(old).state.x.corners).toEqual({ pitches: {}, moods: {} });
+    const old = copy(s); delete (old.x as unknown as Record<string, unknown>).corners; expect(new Sim(old).state.x.corners).toEqual({ pitches: {}, moods: {}, had: {} });
     keep(s, c, false); s.advance(1.01); expect(s.state.x.corners.pitches[c]).toBeUndefined(); expect(cornerOf(s, p)).toBe(-1);
   });
-  it('earns more than nothing and less than a fortune in every kind of district', () => {
-    const { s, p } = set(new Sim(4), null), worth = s.city.corners.filter(c => c.adj.length).flatMap(c => (['weed', 'vapes', 'chip'] as const).map(k => shiftWorth(s, c.id, k, p)));
-    expect(Math.min(...worth)).toBeGreaterThan(50); expect(Math.max(...worth)).toBeLessThan(6000);
+  it('brings the price down as it sells, and stops once the corner has had enough for the day', () => {
+    const { s, b, c, p } = set(new Sim(4), 'chip', 4000), d = s.city.corners[c].district, was = s.state.market[d].chip!, most = Math.round(mostOf(s, c, 'chip')); s.state.hour = 0.5;
+    let most1 = 0; for (let h = 0; h < 23; h++) { keep(s, c); s.state.heat.fill(0); s.advance(1); most1 = Math.max(most1, pitchAt(s, c)!.today.n); }
+    expect(most1).toBe(most); expect(wants(s, c, 'chip')).toBe(0); expect(s.state.market[d].chip!).toBeLessThan(was);
+    // Neither another product nor another seller finds fresh customers there on the same day.
+    expect(openCorner(s, c, p, 'weed').ok).toBe(true); expect(wants(s, c, 'weed')).toBe(0); const weed = b.store.weed; s.advance(0.3); expect(b.store.weed).toBe(weed);
+    keep(s, c); s.advance(3); expect(wants(s, c, 'weed')).toBeGreaterThan(0);
+  });
+  it('says about what a seller will bring in, police included', () => {
+    for (const good of ['weed', 'vapes', 'chip'] as const) {
+      let said = 0, took = 0; for (const seed of [4, 7, 11, 23]) { const { s, b, c, p } = set(new Sim(seed), good); said += forecast(s, c, good, p).took * 7; const bump = s.bump.bind(s); s.bump = (k, n) => { if (k === 'earned') took += n ?? 1; bump(k, n); }; for (let h = 0; h < 168; h++) { keep(s, c); b.store[good] = 200; if (!pitchAt(s, c) && p.crew === 'runner') openCorner(s, c, p, good); s.advance(1); } }
+      expect(took / said, good).toBeGreaterThan(0.7); expect(took / said, good).toBeLessThan(1.4);
+    }
+    const { s, c, p } = set(new Sim(4), null), d = s.city.corners[c].district, calm = forecast(s, c, 'chip', p); s.state.heat[d] = 90; const hot = forecast(s, c, 'chip', p); expect(hot.took).toBeLessThan(calm.took); expect(hot.lost).toBeGreaterThan(calm.lost);
+  });
+  it('keeps eight corners in a similar range, about $900 a day after wages and stock', () => {
+    const cost = { weed: 2, vapes: 7.3, chip: 16 };
+    for (const good of ['weed', 'vapes', 'chip'] as const) {
+      let net = 0; const D = 28, seeds = [4, 23];
+      for (const seed of seeds) {
+        const s = new Sim(seed), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), crew = s.state.people.filter(q => q.job === 'street').slice(-8), cs: number[] = [s.lot(b).corner]; furnish(s, b.lot, 'shelf'); for (const p of crew) s.assign(p, 'runner', b.lot);
+        // Spread across town: one to a district, then round again.
+        for (let i = 0; cs.length < 8; i++) for (let k = 0; k < s.city.districts.length && cs.length < 8; k++) { const c = s.city.corners.filter(q => q.district === k && q.adj.length)[i]?.id; if (c !== undefined && !cs.includes(c)) cs.push(c); }
+        const bump = s.bump.bind(s); s.bump = (k, n) => { if (k === 'earned') net += n ?? 1; bump(k, n); };
+        for (let h = 0; h < D * 24; h++) {
+          cs.forEach((c, i) => { keep(s, c); if (crew[i].crew !== 'runner') s.assign(crew[i], 'runner', b.lot); if (!pitchAt(s, c)) openCorner(s, c, crew[i], good); }); b.store[good] = 150; s.state.dirty = 5000; const day = s.state.day; s.advance(1);
+          // Anything bigger is a thief at the racks, not a sale.
+          const used = 150 - b.store[good]; if (used < 60) net -= used * cost[good]; if (s.state.day !== day) net -= s.payroll();
+        }
+      }
+      const each = net / D / seeds.length; expect(each, good).toBeGreaterThan(650); expect(each, good).toBeLessThan(1200);
+    }
   });
 });
 

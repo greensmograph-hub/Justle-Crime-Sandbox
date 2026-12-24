@@ -39,7 +39,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
 - Test tour: "Cars with key fobs" and "Fob locks on your places".
 - Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
-- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick pays the most and brings the most police.
+- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick brings in the most cash but costs the most to stock and draws the most police.
+- A corner only buys so much in a day, and selling there brings the price down in its district. The estimate on the phone counts that, and what police take, over the week to come.
 - Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
 - Your seller stands on the corner during their hours, with customers coming and going.
 - Test tour: "Selling on a corner".

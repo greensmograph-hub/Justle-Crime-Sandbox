@@ -1,4 +1,4 @@
-import { SELL, customers, onCorner, pitchAt, supply, worked, type Good } from '../sim/corners';
+import { SELL, customers, onCorner, pitchAt, supply, wants, worked, type Good } from '../sim/corners';
 import type { RackName } from '../render/wardrobe';
 import { CURB, ROAD_HALF, SIDEWALK, blockAt, groundHeight, lotFrame, lotPoint, onLot } from '../world/city';
 import { shopDoor } from '../world/fixtures';
@@ -62,8 +62,8 @@ function buyers(g: Game, s: Live, corner: number, at: Stand, man: Actor | null, 
     loosen(b.a); b.a.title = undefined; b.a.use = undefined; g.crowd.walkOff(b.a, at.lot);
   }
   s.buyers.set(corner, stay); const there = stay.filter(b => b.a.kept !== COMMUTE); if (man) man.working = there.some(b => b.t < 4);
-  const wait = (s.next.get(corner) ?? 0) - dt; s.next.set(corner, wait); if (!man || man.kept === COMMUTE || wait > 0 || !supply(sim, sim.state.people[q.who], q.good).n) return;
-  const busy = customers(sim, corner, q.good), want = Math.min(MOST, Math.max(1, Math.round(busy * 0.8))); if (stay.length >= want) return;
+  const wait = (s.next.get(corner) ?? 0) - dt; s.next.set(corner, wait); if (!man || man.kept === COMMUTE || wait > 0 || !wants(sim, corner, q.good) || !supply(sim, sim.state.people[q.who], q.good).n) return;
+  const busy = customers(sim, corner, q.good), want = Math.min(MOST, Math.max(1, Math.round(busy * 1.5))); if (stay.length >= want) return;
   // In a loose half ring in front of the seller, each on a spot of their own.
   for (let i = 0; i < 5; i++) {
     const turn = at.yaw + [0.5, -0.6, 1.15, -1.25, 0][i], r = 1.35 + (i % 2) * 0.3, x = at.x - Math.sin(turn) * r, z = at.z - Math.cos(turn) * r, spot = { x, z };
@@ -71,7 +71,7 @@ function buyers(g: Game, s: Live, corner: number, at: Stand, man: Actor | null, 
     const a = g.crowd.make('civ', x, z, null, at.lot), yaw = Math.atan2(-(at.x - x), -(at.z - z)); a.y = groundHeight(g.city, x, z);
     Object.assign(a, { kept: `${key(corner)}b`, tx: x, tz: z, yaw, rest: yaw, title: C.title, at: { ...a.at, dress: C.dress }, pose: { clip: (['talk', 'wait', 'idle'] as const)[a.look % 3] }, use: () => g.hooks.toast(C.says[a.look % C.says.length]) });
     if (!s.now && !comeIn(g, a)) { drop(g, [a]); return; }
-    stay.push({ a, t: 12 + Math.random() * 22 }); s.next.set(corner, (14 / Math.max(0.4, busy)) * (0.6 + Math.random())); return;
+    stay.push({ a, t: 12 + Math.random() * 22 }); s.next.set(corner, (8 / Math.max(0.4, busy)) * (0.6 + Math.random())); return;
   }
 }
 /** The seller's hours are over, or they were taken off the corner: they walk home, and whoever was waiting wanders off. */

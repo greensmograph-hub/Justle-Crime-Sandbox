@@ -504,6 +504,17 @@ Selling in the street on a corner the player holds. `src/sim/corners.ts` has the
 
 - One runner to a corner, selling one product from the racks where they are posted. They leave what the machines there need (`sim.keptBack`) and stop selling to shops while they do it. Police may stop them, more often the hotter the district, and gangs may ambush them, as on any run.
 - Prices come from `ITEMS` and the market. `SELL` only says what a corner's crowd pays against that, when they are out and which districts suit them. Brick is sold as chips (`chip`). Vapes also follow `trend`, which is worked out from the day and the seed.
+- A corner buys at most `mostOf` in a day. `x.corners.had` is the share of that used up, whoever sold and whatever it was, so swapping products or sellers finds no new customers. Each sale also lowers the district's price through `sim.glut`, at a quarter (`CORNERS.push`) of what the same sale to a shop does.
+- `forecast` is the estimate on the phone: a week hour by hour, with the falling price, the heat selling brings, police stops and arrests.
+- **Balance target:** eight corners across town net about $900 a day after wages and stock, for each product (chips counted at $16, weed at $2 and vapes at $7.30). Over 30 days in 4 cities:
+
+| A day | Weed | Vapes | Brick chips |
+| --- | --- | --- | --- |
+| 1 runner to shops that trust you | $822 taken, $569 net | $1,342, $745 | $1,063, -$263 |
+| 8 runners to shops that trust you | $1,243, $418 | $1,560, $421 | $1,503, -$921 |
+| 1 corner | $207, $119 | $337, $196 | $566, $196 |
+| 8 corners across town | $1,720, $954 | $1,918, $904 | $4,273, $1,014 |
+
 - `x.corners.moods` holds how relaxed, trendy and rough each corner has become, out of 100, and nothing for an ordinary one. `swing` is what that does to a shop's takings. It reaches the player's places through `bend('income')` and `bend('property')`, and everybody else's tills in `day`.
 - `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
 
