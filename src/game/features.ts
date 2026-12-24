@@ -58,6 +58,7 @@ import { carworkPlay } from './carwork';
 import { cartroublePlay } from './cartrouble';
 import { breakingPlay, type Hittable } from './breaking';
 import { taxiPlay } from './taxi';
+import { flashPlay } from './flash';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -80,7 +81,7 @@ export interface Play {
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
+export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
   missionsPlay, stashPlay,
   crewPlay,
   frontsPlay,

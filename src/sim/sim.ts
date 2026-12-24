@@ -5,6 +5,7 @@ import { tradeLeft } from './shopfit';
 import { covered, owedOf } from './seize';
 import type { HotCar } from './hotcar';
 import { GROW_HOURS } from './data';
+import { withYou } from './flash';
 import { sow } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
@@ -868,7 +869,7 @@ export class Sim {
   wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post) * (shiftOf(this, p) === 'all' ? 1 : SCHEDULE.pay)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
   /** Guards on their shift at a place. */
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0); }
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0 && !withYou(this, p)); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */

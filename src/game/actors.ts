@@ -396,7 +396,7 @@ export class Crowd {
     }
     // Your guards take on anyone attacking nearby.
     for (const w of this.list) if (w.kind === 'guard' && w.mode !== 'down') {
-      const foe = this.list.find(a => a.kind === 'goon' && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
+      const foe = this.list.find(a => (a.kind === 'goon' || (a.role === 'mugger' && w.kept === 'escort')) && a.mode === 'fight' && dist2(a.x, a.z, w.x, w.z) < 225);
       if (foe) { const gap = Math.hypot(foe.x - w.x, foe.z - w.z); if (gap > 1) this.go(w, foe, 4, dt); if (gap < 1.6 && g.walls.clear(w.x, w.z, foe.x, foe.z, w.y) && (w.hold -= dt) <= 0) { w.hold = 0.8; w.swing = 2; this.hurt(foe, 16, false); if (foe.mode !== 'down' && Math.random() < 0.6) { foe.swing = 2; this.hurt(w, HITBACK, false); } } }
     }
   }

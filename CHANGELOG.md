@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
+- It draws trouble too, and how much depends on where you are. Downtown takes a lot of showing off; the projects take very little. Muggers and carjackers go by it, and police may stop you and go through your pockets.
+- Dress down and change back with one button, lock your jewelry away, or look at one of your guards and press X to have them walk with you. A better guard puts robbers off more.
+- A new scenario, Dressed to be seen.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.
 - Rent comes into the bank each morning, less upkeep. Ask late payers at their door, take what is theirs against what they owe, or give them notice. Pipes burst, pests cut the rent until you spray, and insurance is there if you want it.
