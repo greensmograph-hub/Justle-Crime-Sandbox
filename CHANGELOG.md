@@ -9,6 +9,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - An arrest leaves you at the front desk, facing the door.
 - Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
 - Test tour: "The police station house".
+- Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
+- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
+- A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
+- Test tour: "Washrooms, balconies and VIP rooms".
 
 ## 0.68.0
 

@@ -9,7 +9,7 @@ import type { CeilingLamp } from '../render/light';
 import { uniforms } from '../render/psx';
 import { CURB, GROUND_FLOOR, MARKS, WALL, entryU, frontDoors, lotFrame, lotHeight, onLot, shopCentre, shopDepth, shopSpan, skeleton, slice, baysIn, streetShop, vacant, type City, type Lot } from '../world/city';
 import { GROUND_TOP, slantOf } from '../world/facade';
-import { DOOR_H, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
+import { DOOR_H, floorY, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
 interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; triangles: number; caches: Cache[]; /** Which rooms were the player's when it was built. */ mine: string }
@@ -140,6 +140,6 @@ export class Interiors {
     this.unload(a, n); this.load(a, n); for (const k of open) { const d = this.doors.all.get(k); if (d) this.doors.set(d, true, undefined, true); }
   }
   /** Where the lift lets you out on a floor. */
-  landing(lot: number, n: number) { const l = this.city.lots[lot], f = lotFrame(l), q = liftOf(l), [x, z] = f.at(q.outU, q.outV), [bx, bz] = f.at(q.u, q.v); return { x, y: levelY(n), z, /** The call button. */ button: { x: bx, z: bz } }; }
+  landing(lot: number, n: number) { const l = this.city.lots[lot], f = lotFrame(l), q = liftOf(l), [x, z] = f.at(q.outU, q.outV), [bx, bz] = f.at(q.u, q.v); return { x, y: floorY(this.city, lot, n), z, /** The call button. */ button: { x: bx, z: bz } }; }
   clear() { for (const id of [...this.active.keys()]) this.drop(id); }
 }
