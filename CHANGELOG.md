@@ -7,6 +7,7 @@ until the next app update gives them a number.
 
 ## Unreleased
 
+- Selling to somebody in the street no longer brings a wanted star every time. The offer shows the risk and why. Somebody watching may call the police, and you have about 20 seconds to get clear. Only an officer who sees the sale wants you at once.
 - People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
 - Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
 - Test tour: "People animation".
