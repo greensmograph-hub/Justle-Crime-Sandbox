@@ -1,3 +1,4 @@
+import { eatAny } from './sim/street';
 import { ChatterView } from './ui/chatter';
 import { ballistic } from './game/ballistics';
 import { TracerView } from './render/tracers';
@@ -21,6 +22,7 @@ import { Ambience } from './game/ambience';
 import { Interiors } from './game/interiors';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
+import { husksOf } from './render/cars';
 import { buildCity, cullCity, growCity } from './render/cityMesh';
 import { Doors } from './render/doors';
 import { planOf } from './world/interior';
@@ -104,7 +106,7 @@ class Session {
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
-    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned', arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
@@ -256,7 +258,7 @@ addEventListener('keydown', e => {
   held.add(e.code);
   switch (e.code) {
     case 'KeyE': g.use(); break; case 'KeyX': g.useAlt(); break; case 'KeyG': g.toss(0.5); break; case 'KeyR': g.turn = (g.turn + 1) % 4; break; case 'KeyF': g.toggleDrone(); break;
-    case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': g.say(g.sim.eat()); break;
+    case 'KeyV': g.say(g.sim.pocketHeld()); break; case 'KeyQ': { const r = eatAny(g.sim); if (r.ok) g.sfx('chew'); g.say(r); break; }
     case 'Digit1': g.weapon = 0; break; case 'Digit2': g.draw(1); break; case 'Digit3': g.draw(2); break;
     case 'KeyT': if (g.driving) { g.radio = (g.radio + 1) % (RADIO_STATIONS.length + 1); toast(g.radio ? RADIO_STATIONS[g.radio - 1] : 'Radio off'); } break;
     case 'Tab': session.show(() => session.screens.phone()); break; case 'KeyM': session.show(() => session.screens.phone('Map')); break;

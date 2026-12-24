@@ -7,7 +7,7 @@
  * src/game/ambience.ts and hums.ts what there is to hear, and it all arrives here as plain numbers.
  */
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
-  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip'
+  | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'snip' | 'chew'
   /** A computer: its mouse, starting up, a warning and new mail. */
   | 'click' | 'boot' | 'alert' | 'mail'
   /** What lives in the city besides people, and a ball on asphalt. */
@@ -226,6 +226,17 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   // Three rising pips.
   mail: { level: 0.12, variants: 1, bend: 0, gap: 0.4, wave: () => close(normal(make(0.6, t => chime(t, 1046.5, 0.07) + chime(t - 0.1, 1318.5, 0.07) + chime(t - 0.2, 1568, 0.16)))) },
   snip: { level: 0.2, variants: 3, bend: 0.1, wave: () => { const f = band(4300, 2.5); return close(normal(make(0.12, t => f(rnd()) * (0.5 * decay(t, 0.01) + decay(t - 0.045, 0.008))))); } },
+  // Three quick bites: a dry crunch that breaks into crumbs, then the soft chew closing on it.
+  chew: { level: 0.3, variants: 3, bend: 0.08, gap: 0.25, wave: () => {
+    const crisp = band(2600, 1.1), soft = low(650), bites = [0, 0.17 + rnd() * 0.02, 0.33 + rnd() * 0.02];
+    let crumb = 0;
+    return close(normal(make(0.52, t => {
+      let crunch = 0, chewy = 0;
+      for (const [i, at] of bites.entries()) { crunch += decay(t - at, 0.022) * (1 - i * 0.22); chewy += decay(t - at - 0.06, 0.03) * Math.min(1, Math.max(0, t - at - 0.04) * 80); }
+      if (rnd() > 0.985) crumb = 1; crumb *= 0.96;
+      return crisp(rnd()) * crunch * (0.6 + 2.2 * crumb) + soft(rnd()) * chewy * 2.4;
+    })));
+  } },
   deny: { level: 0.1, variants: 1, bend: 0, gap: 0.1, wave: () => {
     const f = low(1500);
     return close(normal(make(0.26, t => f((t * 165) % 1 < 0.5 ? 1 : -1) * (t < 0.08 || (t > 0.12 && t < 0.24) ? 1 : 0))));
@@ -422,6 +433,14 @@ const BEDS = {
   tv: () => { const a = talker(118, 0.86), b = talker(205, 0.86), h = low(260), hiss = low(3000); return half(loop(9, t => { const x = t % 4.5 < 2.6 ? a() : b(); return x - h(x) + hiss(rnd()) * 0.03; }, 0.8)); },
   /** A washing machine: water over the drum, a load that drops, and the motor. */
   washer: () => { const f = low(700), g = low(120); return half(loop(4.8, t => { const u = (t % 1.2) / 1.2, turn = Math.sin(Math.PI * u) ** 2, n = rnd(); return f(n) * (0.25 + turn) + g(n) * 5 * decay((t + 0.35) % 1.2, 0.07) + 0.12 * Math.sin(TAU * 100 * t) * (0.4 + turn); }, 0.8)); },
+  /** A sewing machine at a steady run: the needle punching through cloth thirteen times a second, over a midtone motor. */
+  stitch: () => {
+    const punch = band(1100, 1.6), back = band(620, 3), motor = band(420, 2), RATE = 13;
+    return loop(3, t => {
+      const u = (t % (1 / RATE));
+      return punch(rnd()) * decay(u, 0.007) * 2.2 + back(rnd() * decay(u - 0.036, 0.009)) * 1.5 + Math.sin(TAU * 190 * u) * decay(u, 0.009) * 0.4 + motor(rnd()) * 0.22 + 0.05 * Math.sin(TAU * 240 * t);
+    }, 0.8);
+  },
   /** Racks of computers: more air than machine. */
   fans: () => { const f = low(2400), g = low(200), b = band(640, 3); return loop(4, t => { const n = rnd(), x = f(n); return x - g(x) * 0.6 + b(n) * 0.25 + 0.07 * Math.sin(TAU * 236 * t) + 0.05 * Math.sin(TAU * 243.5 * t) + 0.03 * Math.sin(TAU * 472 * t); }, 0.7); },
   /** A burner roaring behind an iron door. */

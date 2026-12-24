@@ -2,6 +2,15 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Eating has a sound, a quick crunchy chew.
+- Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
+- You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
+- A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
+- Sewing machines have their own steady stitching sound.
+- Abandoned cars are now the rusted car model.
+
 ## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.

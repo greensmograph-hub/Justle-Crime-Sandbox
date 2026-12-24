@@ -541,5 +541,5 @@ export const TALENT = {
   /** What signing somebody on costs, by how good they are. */ sign: [80, 200, 420],
   /** The share with something wrong with them, the days before it shows, and what each catch costs. */ bad: 0.22, after: [2, 4] as [number, number], take: 300, file: 8,
   /** Odds each night of trouble, with nothing watching and with a camera. A guard on shift stops it. */ trouble: 0.09, watched: 0.02,
-  /** Odds a crew the player knows drops by of an evening, and the trust it brings. */ visit: 0.25, trust: 2,
+  /** Odds a corner crew spends an evening at a pool hall, or a hustle crew the player knows looks in at a den, and the trust it brings. */ crew: 0.7, visit: 0.25, trust: 2,
 };
