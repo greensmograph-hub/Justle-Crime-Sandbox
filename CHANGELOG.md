@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.72.0
 
 - Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.
 - As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Clean places stay pest-free; neglected places draw rats and roaches once dirt gets high, and they stay until sprayed (returning after spray wears off if the place is still dirty). A filthy shop loses a few customers.
