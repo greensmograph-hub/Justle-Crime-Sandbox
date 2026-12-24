@@ -12,7 +12,7 @@ import { standsOf } from './corners';
 import type { Play } from './features';
 import type { Game } from './game';
 import { NOD, paid } from './juice';
-import { beside, outside } from './rivals';
+import { beside, corners, outside } from './rivals';
 import { unseen } from './schedule';
 
 /**
@@ -83,6 +83,6 @@ export const risePlay: Play = {
   home(g) { live(g).hunt = HUNT[1]; },
 };
 /** Puts everybody in place at once, for the test tour. */
-export function crewsOut(g: Game) { live(g).think = 0; risePlay.step!(g, 0.5); }
+export function crewsOut(g: Game) { corners(g); live(g).think = 0; risePlay.step!(g, 0.5); }
 /** The seller on a crew's corner was knocked down. They know who did it. */
 export function sellerDown(g: Game, c: CornerCrew, r: Rise) { if (r.standing === 'with') { like(r, -14); g.hooks.toast(`${called(g.sim, c)[0].toUpperCase()}${called(g.sim, c).slice(1)} will hear about this`, 'bad'); } }

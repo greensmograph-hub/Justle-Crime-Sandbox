@@ -36,7 +36,7 @@ export function outside(g: Game, lot: number, side: number, gang: 0 | Gang, key:
 const away = (g: Game, lot: number) => { const q = lotPoint(g.city.lots[lotOf(lot)], 0); return Math.sqrt(dist2(q.x, q.z, g.player.x, g.player.z)); };
 
 /** A crew's leader and a friend, in front of the shop on their corner. */
-function corners(g: Game) {
+export function corners(g: Game) {
   for (const c of g.sim.state.x.rivals.crews) {
     const key = `crew${c.corner}`, d = away(g, c.lot), there = kept(g, key).filter(a => a.mode !== 'down'), hours = hallOf(g.sim) < 0 ? JOBS.corner : JOBS.street;
     // Hustle crews are never on the pavement, and at night the others are at the pool hall, see hangouts.ts.

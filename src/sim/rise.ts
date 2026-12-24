@@ -47,7 +47,7 @@ export const RISE = {
   /** Points a day toward the next stage out of 100: with a little help, for each point of care, and by stage. */ base: 3, pace: [1.45, 0.85] as const, /** Fewest days at each stage. */ least: [5, 8] as const,
   /** How much help they remember, what fades in a day, and what each kind adds. */ care: 10, fade: 0.12, less: 0.3, tip: 1, gear: 4, job: 3, supply: 0.6, advice: 1.5, kit: 3,
   /** Below this loyalty nothing grows. */ sulk: 35,
-  /** What one corner brings a crew in a day, and one client a hustle crew. */ corner: 170, client: 16, /** Clients to begin with, and the most at each stage. */ clients: [3, 9, 26] as const,
+  /** What one corner brings a crew in a day, and one client a hustle crew. */ corner: 130, client: 16, /** Clients to begin with, and the most at each stage. */ clients: [3, 9, 26] as const,
   /** Corners a crew holds when it reaches each stage, and the most then. */ corners: [1, 2, 3] as const, most: [1, 3, 5] as const,
   /** Units each corner takes off the player in a day, and what they pay of the usual price. */ buys: 3, pays: 0.6,
   /** Money for a tip. */ tipCost: 50, /** Days advice lasts, and between two pieces of it. */ plan: 4, advise: 2,
@@ -139,7 +139,7 @@ export function tip(sim: Sim, c: CornerCrew): Result {
 /** The cheapest gun or bat the player can spare. They keep it for as long as they are with the player. */
 export function lend(sim: Sim, c: CornerCrew, slot: 'gun' | 'swing'): Result {
   const r = riseOf(sim, c), k = spareGear(sim)[slot]; if (!r) return no('You are not behind them.'); if (!answers(r)) return no(sour); if (!k) return no(slot === 'gun' ? `You need a gun and ${ROUGH.rounds} rounds.` : 'You have nothing to swing.');
-  dropWeapon(sim, k); if (slot === 'gun') sim.state.weapons.ammo -= ROUGH.rounds; r.lent.push(k); shaped(r, 'muscle', slot === 'gun' ? 22 : 9); tended(r, RISE.gear * (slot === 'gun' ? 1 : 0.5)); like(r, slot === 'gun' ? 3 : 1); return ok(`They have your ${WEAPONS[k].name.toLowerCase()} now. People will step aside for them.`);
+  dropWeapon(sim, k); if (slot === 'gun') sim.state.weapons.ammo -= ROUGH.rounds; r.lent.push(k); sim.bump('crewGear'); shaped(r, 'muscle', slot === 'gun' ? 22 : 9); tended(r, RISE.gear * (slot === 'gun' ? 1 : 0.5)); like(r, slot === 'gun' ? 3 : 1); return ok(`They have your ${WEAPONS[k].name.toLowerCase()} now. People will step aside for them.`);
 }
 /** Asks for one of the player's weapons back. */
 export function takeBack(sim: Sim, c: CornerCrew): Result {
@@ -149,7 +149,7 @@ export function takeBack(sim: Sim, c: CornerCrew): Result {
 /** Advice is free, and they do what they like with it. Those who trust the player listen more often. */
 export function advise(sim: Sim, c: CornerCrew, is: Plan): Result {
   const r = riseOf(sim, c); if (!r) return no('You are not behind them.'); if (!answers(r)) return no(sour); if (sim.state.day - r.advised < RISE.advise) return no('They heard you the last time. Give it a day or two.');
-  r.advised = sim.state.day; shaped(r, 'sense', 7); tended(r, RISE.advice); like(r, 0.5);
+  r.advised = sim.state.day; sim.bump('crewAdvice'); shaped(r, 'sense', 7); tended(r, RISE.advice); like(r, 0.5);
   if (!sim.rng.chance(0.25 + r.loyalty / 130)) return ok('They nod. You can tell they will do it their own way.');
   r.plan = { is, until: sim.now() + RISE.plan * 24 }; return ok(is === 'low' ? '"Quiet it is. For a few days."' : is === 'save' ? '"Yeah. We should be putting some away."' : '"About time. We know just the place."');
 }
@@ -200,10 +200,11 @@ export function nextCorner(sim: Sim, c: CornerCrew): number {
   if (near.length) return near.sort((a, b) => SELL[k].fits[kindOf(sim, b)] - SELL[k].fits[kindOf(sim, a)] || a - b)[0];
   const far = all.filter(q => free(q.id)).sort((a, b) => dist2(a.x, a.z, at.x, at.z) - dist2(b.x, b.z, at.x, at.z))[0]; return far?.id ?? -1;
 }
-const SURNAMES = ['Nine', 'Union', 'Saints', 'Ravens', 'Regulars'], FIRMS = ['Systems', 'Works', 'Exchange', 'Supply', 'Partners'];
+const SURNAMES = ['Nine', 'Kings', 'Saints', 'Ravens', 'Regulars'], FIRMS = ['Systems', 'Works', 'Exchange', 'Supply', 'Partners'];
 function nameFor(sim: Sim, c: CornerCrew, r: Rise) { return c.hustle ? `${cap(c.hustle)} ${FIRMS[r.color]}` : `${sim.city.corners[c.corner].name.split(/ (?:&|and|\/) /)[0].replace(/ (St|Ave|Rd|Blvd|Pl|Ln|Dr|Way)\.?$/, '')} ${SURNAMES[r.color]}`; }
 function takeCorner(sim: Sim, c: CornerCrew, r: Rise) { const q = nextCorner(sim, c); if (q < 0) return false; r.more.push(q); sim.say(`${cap(called(sim, c))} took ${sim.city.corners[q].name}`, 'info'); return true; }
-function stageUp(sim: Sim, c: CornerCrew, r: Rise) {
+/** Up a stage, with the corners and the name that go with it. */
+export function stageUp(sim: Sim, c: CornerCrew, r: Rise) {
   const was = called(sim, c); r.stage++; r.grown = 0; r.up = sim.state.day; r.name ||= nameFor(sim, c, r); like(r, 5); sim.bump('crewStages');
   if (c.hustle) r.clients = Math.max(r.clients, RISE.clients[r.stage - 1] + 1); else while (turfOf(sim, c).length < RISE.corners[r.stage] && takeCorner(sim, c, r));
   const p = bossOfCrew(sim, c), t = tradeOf(r), text = r.stage === 1 ? (c.hustle ? `${c.hustle} go by the ${r.name} now${t ? `, and people know them as ${TRADES[t].label.toLowerCase()}` : ''}` : `${cap(was)} have a name now: the ${r.name}. ${sim.name(p)} runs them`) : c.hustle ? `The ${r.name} have clients all over the city` : `The ${r.name} are a gang of their own now, and ${sim.name(p)} gets a seat when gangs sit down`;
@@ -231,7 +232,7 @@ export function attacked(sim: Sim, c: CornerCrew, g: Gang) {
 /** How it went. `helped` is whether the player did anything. */
 export function settleTrouble(sim: Sim, c: CornerCrew, r: Rise, won: boolean, helped: boolean) {
   const t = r.trouble; if (!t) return; r.trouble = null; const who = called(sim, c), vow = r.vows.help !== undefined && sim.now() < r.vows.help;
-  if (helped) { like(r, won ? 9 : 4); tended(r, 2); delete r.grudges.help; } else { r.grudges.help = sim.state.day; if (vow) { delete r.vows.help; broke(sim, c, r, 'You promised to be there'); } else like(r, won ? -6 : -13); }
+  if (helped) { sim.bump('crewHelped'); like(r, won ? 9 : 4); tended(r, 2); delete r.grudges.help; } else { r.grudges.help = sim.state.day; if (vow) { delete r.vows.help; broke(sim, c, r, 'You promised to be there'); } else like(r, won ? -6 : -13); }
   if (won) sim.say(`${cap(who)} saw ${low(sim, t.gang)} off${helped ? ', with your help' : ' on their own. They noticed you weren\'t there'}`, helped ? 'good' : 'info'); else { beaten(sim, c, r); sim.say(`${the(sim, t.gang)} beat up ${who}${helped ? '. At least you tried' : '. Nobody came to help them'}`, 'bad'); }
 }
 /** Odds that they hold, with guards or money from the player, or with neither. */
