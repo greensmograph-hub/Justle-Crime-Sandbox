@@ -137,8 +137,8 @@ export function order(sim: Sim, place: number): { lines: { item: Item; n: number
     // Goods already on their way are not ordered twice.
     const coming = sim.state.crates.reduce((n, c) => n + (c.porch?.lot === place && c.item === item ? c.n : 0), 0);
     let want = j.need[item]! - coming; if (want <= 0) continue;
-    const shops = sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.offline(b) && BIZ[sim.kind(b)].sells.includes(item) && (b.stock[item] ?? 0) > 0).sort((a, b) => sim.shelfPrice(a, item) - sim.shelfPrice(b, item));
-    for (const b of shops) { const n = Math.min(want, b.stock[item]!); lines.push({ item, n, from: b.lot }); cost += n * sim.shelfPrice(b, item); want -= n; if (!want) break; }
+    const shops = sim.state.biz.filter(b => b.faction <= 0 && b.status !== 'shut' && !sim.offline(b) && BIZ[sim.kind(b)].sells.includes(item) && sim.spare(b, item) > 0).sort((a, b) => sim.shelfPrice(a, item) - sim.shelfPrice(b, item));
+    for (const b of shops) { const n = Math.min(want, sim.spare(b, item)); lines.push({ item, n, from: b.lot }); cost += n * sim.shelfPrice(b, item); want -= n; if (!want) break; }
     if (want) return null;
   }
   return lines.length ? { lines, cost } : null;

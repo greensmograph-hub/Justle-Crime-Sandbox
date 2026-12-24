@@ -340,15 +340,16 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
       let put = 0; for (const k of o.item ? [o.item] : ITEM_KEYS) { const a = Math.floor(Math.min(v.cargo[k] ?? 0, sim.storeRoom(b), o.rule === 'upto' ? o.n - b.store[k] : Infinity)); if (a < 1) continue; v.cargo[k]! -= a; b.store[k] += a; put += a; }
       if (put) did(`Unloaded ${put}`); else said.push(sim.storeRoom(b) < 1 ? 'The racks are full' : 'Nothing to unload');
     } else if (o.do === 'sell') {
-      if (!sim.canDeal(b)) { said.push('They would not deal'); continue; }
-      let sum = 0, sold = 0; for (const k of o.item ? [o.item] : (Object.keys(BIZ[sim.kind(b)].buys) as Item[])) { const a = Math.floor(Math.min(v.cargo[k] ?? 0, b.demand[k] ?? 0)); if (a < 1) continue; v.cargo[k]! -= a; const took = sim.handOver(p, b, k, a, ROUTES.share + cutOf(sim, p) - 0.85); noteSold(sim, OWN, k, a, took); sum += took; sold += a; }
+      const honest = sim.canDeal(b) ? null : sim.canSupply(b) ? sim.uses(b) : [];
+      if (honest && !honest.length) { said.push('They would not deal'); continue; }
+      let sum = 0, sold = 0; for (const k of (o.item ? [o.item] : sim.wantsFrom(b)).filter(q => !honest || honest.includes(q))) { const a = Math.floor(Math.min(v.cargo[k] ?? 0, b.demand[k] ?? 0)); if (a < 1) continue; v.cargo[k]! -= a; const took = sim.handOver(p, b, k, a, ROUTES.share + cutOf(sim, p) - 0.85); noteSold(sim, OWN, k, a, took); sum += took; sold += a; }
       if (!sold) { said.push('Nothing they wanted'); continue; }
       v.cash += sum; r.today += sum; r.total += sum; did(`Sold ${sold} for ${money(sum)}`); learn(sim, p, CREW.learn.sale, 'sales');
       // Shops like a delivery that turns up when it should.
       if (b.faction === -1 && b.dealDay !== s.day) { b.dealDay = s.day; sim.feel(s.people[b.owner], TIERS[sim.tierOf(b)].rel, 'Your van came by, as agreed'); }
     } else if (o.do === 'buy' && b.faction <= 0) {
       let got = 0; for (const k of o.item ? [o.item] : BIZ[sim.kind(b)].sells.filter(q => !MATERIALS.includes(q))) {
-        const each = sim.shelfPrice(b, k), a = Math.floor(Math.min(b.stock[k] ?? 0, roomIn(v), v.cash / each, o.rule === 'upto' ? o.n - (v.cargo[k] ?? 0) : Infinity)); if (a < 1) continue;
+        const each = sim.shelfPrice(b, k), a = Math.floor(Math.min(sim.spare(b, k), roomIn(v), v.cash / each, o.rule === 'upto' ? o.n - (v.cargo[k] ?? 0) : Infinity)); if (a < 1) continue;
         b.stock[k]! -= a; v.cash -= a * each; b.till += a * each * 0.4; v.cargo[k] = (v.cargo[k] ?? 0) + a; got += a;
       }
       if (got) did(`Bought ${got}`); else said.push(v.cash < 5 ? 'No cash to buy with' : 'Nothing bought');

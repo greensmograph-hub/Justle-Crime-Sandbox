@@ -1,4 +1,5 @@
 import { Rng } from '../core/rng';
+import type { Airport } from '../world/airport';
 import { CURB, ROAD_HALF, SEA, lotFrame, shoreRect, type Block, type City, type Lot, type Strip } from '../world/city';
 import { BORE, TUNNEL, bore, inward, shoreOf, type Country, type Crop } from '../world/country';
 import { lotHeight } from '../world/city';
@@ -88,6 +89,7 @@ export function wild(m: CityBuilder, city: City, b: Block, walls: Colliders) {
     const j = c.jetty; m.box(j.x0, CURB - 0.15, j.z0, j.x1, CURB + 0.02, j.z1, PLANK); for (let z = j.z0 + 3; z < j.z1; z += 4) for (const x of [j.x0 + 0.1, j.x1 - 0.1]) m.box(x - 0.09, SEA, z - 0.09, x + 0.09, 0.7, z + 0.09, PLANK);
     return;
   }
+  if (c.airport?.block === b.id) { airfield(m, c.airport, b, walls); return; }
   const farm = c.farms.find(f => f.block === b.id); if (!farm) { flat(b, { ...GRASS, color: 0x98a070 }); return; }
   for (const s of around(b, [...farm.dirt, ...farm.fields])) flat(s, GRASS); for (const s of farm.dirt) flat(s, DIRT);
   for (const s of farm.fields) {
@@ -113,4 +115,33 @@ export function barnTop(m: MeshBuilder, l: Lot, walls: Colliders | null, color: 
     a.quad(P(e, y + 0.1, n), P(e, y + 0.1, r), P(c, top + 0.12, r), P(c, top + 0.12, n), tin); a.quad(P(e, y, r), P(e, y, n), P(c, top, n), P(c, top, r), { ...PLANK, color: 0x806c54 }); }
   a.box(c - 1.1, 0.3, 0, c + 1.1, 2.4, 0.06, trim); a.box(c - 0.95, 0.45, 0.02, c + 0.95, 2.25, 0.09, { tex: 'wood', scale: 2, color: 0x8a5a44 }); a.tube(c, top - 0.35, 0, c, top - 0.35, 1.5, 0.09, PLANK, 0.09, 4);
   if (!walls) return; const H = lotHeight(l), solid = (u0: number, v0: number, u1: number, v1: number) => { const [x0, z0] = f.at(u0, v0), [x1, z1] = f.at(u1, v1); walls.add(x0, z0, x1, z1, H, H + up); }; solid(0, 0, T, d); solid(w - T, 0, w, d); solid(0, 0, w, T); solid(0, d - T, w, d);
+}
+
+/** The airfield: a terminal, a fence with one gate, a tower, an open hangar, a runway and two small planes. */
+function airfield(m: CityBuilder, a: Airport, b: Block, walls: Colliders) {
+  const flat = (s: Strip, p: Paint, y = CURB) => sheet(m, s, y, 40, p.scale ?? 4, { ...p, tint: CUT }), tarmac: Paint = { tex: 'asphalt', scale: 5, color: 0xa8a8a4 }, wall: Paint = { tex: 'panel', scale: 3, color: 0xc8c4b8 }, tin: Paint = { tex: 'metal', scale: 2.4, color: 0x8c969c }, glass = flatPaint(0x9ac8d8, 0.35), white = flatPaint(0xe8e8e0), red = flatPaint(0xb83c30);
+  const solid = (s: Strip, y0: number, y1: number, p: Paint, stop = true) => { m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); if (stop) walls.add(s.x0, s.z0, s.x1, s.z1, 0, y1); };
+  // Paving: the forecourt, the freight apron, the apron before the hangar and the runway, with grass round them.
+  const paved = [a.freight, a.runway, { x0: a.terminal.x0 - 4, x1: a.gate.x1 + 3, z0: b.z0, z1: a.airside.z0 }, { x0: a.hangar.x0 - 4, x1: a.hangar.x1 + 2, z0: a.hangar.z0 - 8, z1: a.hangar.z1 }];
+  for (const s of around(b, paved)) flat(s, { ...GRASS, color: 0xa8b080 }); for (const s of paved) flat(s, tarmac);
+  for (let x = a.runway.x0 + 3; x < a.runway.x1 - 5; x += 9) { const z = (a.runway.z0 + a.runway.z1) / 2; m.box(x, CURB, z - 0.2, x + 4, CURB + 0.02, z + 0.2, white); }
+  for (const [x0, z0, x1, z1] of [[a.freight.x0, a.freight.z0, a.freight.x1, a.freight.z0 + 0.2], [a.freight.x0, a.freight.z1 - 0.2, a.freight.x1, a.freight.z1], [a.freight.x0, a.freight.z0, a.freight.x0 + 0.2, a.freight.z1]]) m.box(x0, CURB, z0, x1, CURB + 0.02, z1, flatPaint(0xf0d060));
+  // The terminal, with a ticket window and doors that are not open to anybody on foot.
+  const t = a.terminal; solid(t, CURB, 4.2, wall); solid({ x0: t.x0 - 0.3, x1: t.x1 + 0.3, z0: t.z0 - 1.6, z1: t.z0 }, 3.1, 3.3, tin, false);
+  for (let x = t.x0 + 2; x < t.x1 - 2; x += 5) m.box(x, CURB + 0.9, t.z0 - 0.06, x + 3, CURB + 2.6, t.z0, glass);
+  const f = new Shape(m, (t.x0 + t.x1) / 2, 0, t.z0, -1, 0, 0, -1, 0, false, false); letters(f, 'COUNTY AIRFIELD', 0, 3.75, 0.08, 0.6, flatPaint(0xffffff, 0.7));
+  // Chain link posts and two rails round the airside, open only at the gate.
+  const s = a.airside, run = (x0: number, z0: number, x1: number, z1: number) => { const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0; for (let d = 0; d < len; d += 3) m.box(along ? x0 + d : x0, CURB, along ? z0 : z0 + d, (along ? x0 + d : x0) + 0.12, CURB + 2.3, (along ? z0 : z0 + d) + 0.12, tin); for (const y of [0.5, 1.4, 2.2]) m.box(x0, CURB + y, z0, along ? x1 : x0 + 0.06, CURB + y + 0.06, along ? z0 + 0.06 : z1, tin); walls.add(x0, z0, along ? x1 : x0 + 0.15, along ? z0 + 0.15 : z1, 0, CURB + 2.3); };
+  run(s.x0, s.z0, a.gate.x0, s.z0); run(a.gate.x1, s.z0, s.x1, s.z0); run(s.x0, s.z1, s.x1, s.z1); run(s.x0, s.z0, s.x0, s.z1); run(s.x1, s.z0, s.x1, s.z1);
+  for (const x of [a.gate.x0, a.gate.x1]) solid({ x0: x - 0.15, x1: x + 0.15, z0: s.z0 - 0.15, z1: s.z0 + 0.15 }, CURB, 3, { tex: 'hazard', scale: 0.6 });
+  solid({ x0: a.gate.x0 - 0.15, x1: a.gate.x1 + 0.15, z0: s.z0 - 0.08, z1: s.z0 + 0.08 }, 2.7, 3, { tex: 'hazard', scale: 0.6 }, false);
+  // Tower, hangar and planes.
+  const w = a.tower; solid(w, CURB, 11, wall); solid({ x0: w.x0 - 0.8, x1: w.x1 + 0.8, z0: w.z0 - 0.8, z1: w.z1 + 0.8 }, 11, 13, glass, false); solid({ x0: w.x0 - 1, x1: w.x1 + 1, z0: w.z0 - 1, z1: w.z1 + 1 }, 13, 13.4, tin, false);
+  const h = a.hangar; for (const q of [{ ...h, x1: h.x0 + 0.3 }, { ...h, x0: h.x1 - 0.3 }, { ...h, z0: h.z1 - 0.3 }]) solid(q, CURB, 6, tin); solid(h, 6, 6.3, tin, false);
+  // Posts with cameras on them, watching the gate and the freight.
+  for (const [x, z] of [[a.gate.x0 - 3, s.z0 - 0.6], [a.freight.x0 - 0.6, a.freight.z0 + 1], [s.x0 + 1, s.z1 - 1]]) { solid({ x0: x - 0.08, x1: x + 0.08, z0: z - 0.08, z1: z + 0.08 }, CURB, 4.5, tin); m.box(x - 0.2, 4.5, z - 0.35, x + 0.2, 4.75, z + 0.2, white); m.box(x - 0.08, 4.55, z - 0.4, x + 0.08, 4.68, z - 0.35, red); }
+  for (const [x, z] of [[h.x0 + 12, h.z0 + 8], [a.runway.x0 + 12, a.runway.z0 + 4]]) {
+    solid({ x0: x - 0.6, x1: x + 0.6, z0: z - 3.5, z1: z + 3.5 }, CURB + 0.8, CURB + 1.9, white); m.box(x - 5.5, CURB + 1.9, z - 1.4, x + 5.5, CURB + 2.05, z + 0.2, white); m.box(x - 2, CURB + 1.4, z + 2.8, x + 2, CURB + 1.5, z + 3.5, white); m.box(x - 0.08, CURB + 1.9, z + 2.6, x + 0.08, CURB + 3.2, z + 3.5, red);
+    for (const [wx, wz] of [[-0.9, -1], [0.9, -1], [0, 2.6]]) m.box(x + wx - 0.15, CURB, z + wz - 0.3, x + wx + 0.15, CURB + 0.8, z + wz + 0.3, flatPaint(0x202020));
+  }
 }

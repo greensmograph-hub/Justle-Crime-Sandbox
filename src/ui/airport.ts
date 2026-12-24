@@ -1,0 +1,33 @@
+import { money } from '../core/money';
+import { SPECS } from '../game/carPhysics';
+import { hotStage } from '../sim/hotcar';
+import { staffOf, type Staff } from '../game/airport';
+import { gone } from '../game/exporter';
+import type { Game } from '../game/game';
+import { AIRPORT, abroadPay, airPrice, handlerPaid, payHandler, sendByAir, sendRoom, sendable, shipCar, shipRefusal } from '../sim/airport';
+import { ITEMS } from '../sim/data';
+import { inStrip } from '../world/airport';
+import type { Screen } from './features';
+import type { Row, View } from './panel';
+
+function freight(g: Game): Row[] {
+  const { sim } = g, a = g.city.country!.airport!, c = g.lastCar, here = !!c && !c.bought && !g.driving && inStrip(a.freight, c.x, c.z);
+  if (!here) return [{ p: 'Leave a car inside the yellow lines and come and see me.' }];
+  const car = { damage: c.damage, harm: c.harm, seen: !!c.seen, wanted: g.wanted, heat: c.hot ? hotStage(sim, c.hot, !!c.seen) : 0, tracker: c.mark?.tracker, bike: SPECS[c.kind].bike }, why = shipRefusal(sim, car), [lo, hi] = abroadPay(car);
+  return [{ label: 'Send this car abroad', main: !why, off: !!why, note: why ?? `${money(lo)} to ${money(hi)} · papers ${money(AIRPORT.papers)}`, run: () => { const r = shipCar(sim, car); if (r.ok) gone(g, c); return r; } }];
+}
+function handler(g: Game): Row[] {
+  const { sim } = g, paid = handlerPaid(sim), goods = sendable(sim);
+  return [{ label: 'Pay for today', note: paid ? 'Paid. Security will not look in your bag' : `${money(AIRPORT.handler)} · your bag goes through unsearched, and he sends goods out`, off: paid || sim.state.dirty < AIRPORT.handler, main: !paid, run: () => payHandler(sim) },
+    { h: 'Send by air', tone: 'cash', n: `${sendRoom(sim)} more today` }, ...(goods.length ? goods.map((k): Row => { const n = Math.min(sim.carrying(k), sendRoom(sim)); return { label: `${ITEMS[k].name} × ${n}`, note: money(airPrice(k, n)), icon: k, off: !paid || !n, run: () => sendByAir(sim, k) }; }) : [{ p: 'Bring something that would not get past customs.' }])];
+}
+const ROWS: Record<Staff, { title: string; say: string; rows?: (g: Game) => Row[] }> = {
+  security: { title: 'Airport security', say: 'No guns past this gate, and bags get searched. The fence has cameras, and the people behind them are federal.' },
+  clerk: { title: 'Ticket counter', say: 'Commuter flights, and a connection to anywhere for whoever has a passport in a good enough name. You have no reason to leave yet.' },
+  pilot: { title: 'Private hangar', say: 'I fly people who would rather not queue. It costs more than a ticket and I ask less. Come back when you need to be gone.' },
+  handler: { title: 'Baggage handler', say: 'Everything goes through my hands before it goes anywhere.', rows: handler },
+  freight: { title: 'Air freight', say: 'Cars go out crated, one a day. Clean papers, no questions abroad.', rows: freight },
+};
+const meet = (g: Game, who: Staff): View => { const q = ROWS[who]; return { title: q.title, tone: 'goal', rows: [{ p: q.say }, ...(q.rows?.(g) ?? [])] }; };
+
+export const airportScreen: Screen = { meet: (g, a) => { const who = staffOf(a); return who ? meet(g, who) : null; } };
