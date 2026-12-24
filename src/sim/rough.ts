@@ -71,7 +71,7 @@ const carried = (j: Outing): Gear[] => [...(j.gun ? ['gun' as const] : []), ...(
 // ---------- what the player can lend ----------
 /** The cheapest one the player has, so they don't hand over their best. */
 export function spareGear(sim: Sim) {
-  const cheap = (slot: 'gun' | 'melee') => weaponsOwned(sim, slot).sort((a, b) => (WEAPONS[a].price || 999) - (WEAPONS[b].price || 999))[0] ?? null;
+  const cheap = (slot: 'gun' | 'melee') => weaponsOwned(sim, slot).filter(k => k !== 'cutters').sort((a, b) => (WEAPONS[a].price || 999) - (WEAPONS[b].price || 999))[0] ?? null;
   return { gun: sim.state.weapons.ammo >= ROUGH.rounds ? cheap('gun') : null, swing: cheap('melee'), car: haul(sim).vans.filter(v => !v.run && !v.taken && v.wear < 0.9 && !load(v) && !v.cash).sort((a, b) => FLEET[a.kind].cost - FLEET[b.kind].cost)[0] ?? null, phones: sim.carrying('burners') >= ROUGH.phones, parts: sim.carrying('parts') >= ROUGH.parts, discs: sim.carrying('discs') >= ROUGH.discs };
 }
 /** Gangs they could be sent after. */

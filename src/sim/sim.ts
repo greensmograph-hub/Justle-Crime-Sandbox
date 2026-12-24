@@ -45,6 +45,8 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
+import { customName } from './names';
+import { leave } from './porch';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
@@ -56,7 +58,7 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number } }
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean } }
 export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
@@ -305,6 +307,7 @@ export class Sim {
   /** A business in a building that has just gone up, see growth.ts. */
   addShop(b: Biz) { this.state.biz.push(b); this.bizByLot.set(b.lot, b); }
   lotName(id: number) {
+    const own = customName(this, id); if (own) return own;
     const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
     return u ? `${specOf(u).label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
   }
@@ -950,7 +953,7 @@ export class Sim {
     runOnline(this, h);
     for (const o of s.orders) {
       o.eta -= h;
-      if (o.eta <= 0) { s.crates.push({ id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
+      if (o.eta <= 0) { const c: Crate = { id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }; leave(this, c, o.lot); s.crates.push(c); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
     }
     s.orders = s.orders.filter(o => o.eta > 0);
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.max(0, s.heat[i] - 0.9 * POLICE[this.options.police].cool * h);

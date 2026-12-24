@@ -39,6 +39,14 @@ export function weaponShape(m: MeshBuilder, weapon: WeaponId | null) {
     // The claw: over the top and down again.
     const C = [[0.44, 0], [0.485, -0.012], [0.505, -0.045], [0.49, -0.082], [0.46, -0.105]]; for (let i = 1; i < C.length; i++) a.tube(0, C[i - 1][0], C[i - 1][1], 0, C[i][0], C[i][1], 0.0125, i > 2 ? worn : red, i === 4 ? 0.006 : 0.0125, 6);
   }
+  if (weapon === 'cutters') { // long red handles and short jaws
+    const red = a.flat(0x9a2f28, 0), grip = a.flat(0x24262a, 0);
+    for (const s of [-1, 1]) {
+      a.tube(s * 0.028, -0.17, 0, 0, 0.26, 0, 0.011, red, 0.011, 6); a.tube(s * 0.029, -0.18, 0, s * 0.02, -0.06, 0, 0.0145, grip, 0.0145, 8);
+      a.tube(0, 0.26, 0, -s * 0.022, 0.31, 0, 0.012, steel, 0.012, 6); a.tube(-s * 0.022, 0.31, 0, -s * 0.004, 0.37, 0, 0.012, steel, 0.004, 6);
+    }
+    a.tube(0, 0.26, -0.016, 0, 0.26, 0.016, 0.014, dark, 0.014, 8, true);
+  }
   if (weapon === 'baton') {
     a.tube(0, -0.12, 0, 0, 0.47, 0, 0.016, dark, 0.016, 10); a.tube(0, 0.47, 0, 0, 0.485, 0, 0.016, dark, 0.008, 10); a.tube(0, -0.135, 0, 0, -0.12, 0, 0.012, dark, 0.02, 10);
     for (let i = 0; i < 5; i++) a.tube(0, -0.09 + i * 0.035, 0, 0, -0.084 + i * 0.035, 0, 0.0175, steel, 0.0175, 10);
