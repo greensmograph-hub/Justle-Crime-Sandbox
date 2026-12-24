@@ -6,6 +6,7 @@ import type { Feature } from './features';
 import { is } from './persona';
 import { SHOPFIT, equipmentOf, smashable } from './shopfit';
 import type { Person, Result, Sim } from './sim';
+import { keepsClean } from './straight';
 
 /**
  * "Bust up" jobs: somebody pays to have a business's equipment destroyed. The breaking itself is in breaking.ts and
@@ -34,7 +35,7 @@ export const bustWhy = (j: Bust) => WHY[j.why];
 export function offerBust(sim: Sim, p: Person): Bust | string {
   const s = sim.state, x = of(sim);
   if (bustFrom(sim, p)) return 'You already have a job like that from them.';
-  if (p.job === 'gang' || p.job === 'gone' || p.crew) return `${p.first} has nothing for you.`;
+  if (p.job === 'gang' || p.job === 'gone' || p.crew || keepsClean(sim, p)) return `${p.first} has nothing for you.`;
   if (p.rel < BUST.trust) return `Needs ${BUST.trust} trust`;
   if ((x.rest[p.id] ?? 0) > s.day) return `Ask again in ${x.rest[p.id] - s.day} days`;
   if (x.jobs.length >= BUST.most) return 'You have enough on your plate';
