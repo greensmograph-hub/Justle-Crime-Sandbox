@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LAND, askers, buyBuilding, cantEvict, check, forSale, giveNotice, landOf, landlord, letTo, priceOf, rentFor, setSuper } from '../src/sim/landlord';
+import { LAND, askers, buyBuilding, cantEvict, check, included, forSale, giveNotice, landOf, landlord, letTo, priceOf, rentFor, setSuper } from '../src/sim/landlord';
+import { accountOf, lease, rentUnit } from '../src/sim/lease';
 import { jobAt, planRepair, reno, workStep } from '../src/sim/reno';
 import { Sim } from '../src/sim/sim';
 import { livesAt } from '../src/sim/visits';
+import { planOf } from '../src/world/interior';
 
 const bought = (seed = 7) => {
   const sim = new Sim(seed); sim.state.bank = 20000; sim.state.dirty = 5000;
@@ -40,5 +42,24 @@ describe('the apartment building', () => {
     sim.state.hour = 12; landlord.shift!(sim, p); expect(jobAt(sim, place)).toBeDefined();
     for (let i = 0; i < 400 && jobAt(sim, place); i++) { sim.state.hour = 12; reno.flow!(sim, 0.5); }
     expect(landOf(sim).flats[place].fixed).toBe(true);
+  });
+});
+
+describe('the stores in the building', () => {
+  const stores = (sim: Sim, lot: number) => [...planOf(sim.city, lot).units.values()].filter(u => u.kind === 'lockup' || u.kind === 'warehouse').map(u => u.place);
+  it('come with it, with nothing to pay', () => {
+    const { sim, lot } = bought(), list = stores(sim, lot); expect(list.length).toBeGreaterThan(0);
+    for (const p of list) { expect(sim.bizAt(p)?.faction).toBe(0); expect(included(sim, p)).toBe(true); expect(sim.buyFlat(p).ok).toBe(false); }
+    const bank = sim.state.bank; lease.day!(sim); for (const p of list) expect(accountOf(sim, p)).toBeUndefined();
+    expect(sim.state.bank).toBe(bank);
+  });
+  it('are handed over in a save from before, and a lease on one ends with the deposit back', () => {
+    const sim = new Sim(7); sim.state.bank = 20000; const lot = forSale(sim)[0], [first] = stores(sim, lot);
+    expect(rentUnit(sim, first).ok).toBe(true); expect(buyBuilding(sim, lot).ok).toBe(true); expect(accountOf(sim, first)).toBeUndefined(); expect(sim.bizAt(first)?.faction).toBe(0);
+    // As 0.71.0 left it: the building bought, the stores not handed over.
+    for (const p of stores(sim, lot)) sim.removePlace(p);
+    const loaded = new Sim(structuredClone(sim.state));
+    for (const p of stores(loaded, lot)) expect(loaded.bizAt(p)?.faction).toBe(0);
+    const n = loaded.state.biz.length; landlord.ready!(loaded); expect(loaded.state.biz.length).toBe(n);
   });
 });
