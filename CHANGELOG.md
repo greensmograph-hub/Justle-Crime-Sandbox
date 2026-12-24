@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.70.2
 
 - People standing about no longer walk on the spot while they talk or argue. Their arms and head still gesture; their feet stay put.
 
