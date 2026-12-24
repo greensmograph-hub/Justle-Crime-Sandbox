@@ -194,6 +194,17 @@ describe('people', () => {
     expect(new Set(slots.map(s => s.stand)).size).toBeGreaterThanOrEqual(3);
     expect(new Set(slots.map(s => s.talkClip)).size).toBe(3);
   });
+  it('keeps the feet still under gestures taken from somebody walking about', () => {
+    const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 5); cam.updateMatrixWorld();
+    for (const clip of ['talk3', 'argue'] as const) {
+      const list: Body[] = [{ x: 0, y: 0, z: 0, yaw: 0, look: 7, walk: 0, swing: 0, down: 0, kind: 'civ', pose: { clip } }];
+      for (let f = 0; f < 30; f++) view.update(list, cam, 1 / 60);
+      const { pose } = (view as unknown as { at: Map<Body, { pose: Pose }> }).at.get(list[0])!;
+      expect(pose.b.clip, clip).toBe('idle');
+      expect(pose.upper!.b.clip, clip).toBe(clip);
+      expect(pose.upper!.weight, clip).toBeGreaterThan(0.5);
+    }
+  });
   it('grounds planted feet with low slide during walk, stop, and run', () => {
     const DT = 1 / 60, FOOTL = bone('footL'), TOEL = bone('toeL'), FOOTR = bone('footR'), TOER = bone('toeR');
     const markers = [FOOTL, TOEL, FOOTR, TOER];
