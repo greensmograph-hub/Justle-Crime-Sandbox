@@ -13,6 +13,7 @@ const KINDS: Record<PuffKind, { n: number; colors: number[]; size: number; sprea
   leaf: { n: 18, colors: [0x5fae45, 0x3f7a30, 0xa6d86a], size: 0.04, spread: 0.9, rise: 1.2, fall: 3, life: 0.9, from: 0 },
   steam: { n: 14, colors: [0xd8d4cc, 0xb8b4ac], size: 0.05, spread: 0.25, rise: 0.7, fall: -0.25, life: 0.9, from: 0 },
   mist: { n: 24, colors: [0xbfeee4, 0x8fd8c8, 0xffffff], size: 0.016, spread: 0.55, rise: 0.25, fall: 0.9, life: 0.8, from: 0 },
+  paper: { n: 6, colors: [0xf4f0e0, 0xc8b890, 0x8aa878], size: 0.03, spread: 0.55, rise: 0.8, fall: 3.5, life: 0.5, from: 0 },
   spark: { n: 12, colors: [0xfff2b0, 0xc8e88a, 0xffffff], size: 0.018, spread: 0.8, rise: 0.9, fall: 2.5, life: 0.45, from: 0 },
 };
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; fall: number; grow: boolean }

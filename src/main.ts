@@ -8,6 +8,7 @@ import { FumesView } from './render/fumes';
 import { clock } from './game/steam';
 import { openRest } from './ui/rest';
 import { openShelf } from './ui/shelf';
+import { popFound, searchBar } from './ui/search';
 import { openCasherSafe, openGuard } from './ui/safe';
 import { BankView } from './render/bankfx';
 import { JuiceView } from './render/juice';
@@ -128,6 +129,7 @@ class Session {
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
       cycles: (lot, id) => this.show(() => openCycles(this.game, this.panel, lot, id)),
       taxi: () => this.show(() => openTaxi(this.game, this.panel)), workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
+      search: s => searchBar(s), found: took => popFound(took),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
       safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
       fade: t => {

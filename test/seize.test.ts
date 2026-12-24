@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markTaken, ownedIn, pocketWare, worthOf } from '../src/sim/burglary';
+import { hasOwed, pocketWare, search } from '../src/sim/burglary';
 import { covered, owedOf, placeOf, seize } from '../src/sim/seize';
 import { Sim, type Job } from '../src/sim/sim';
 
@@ -10,9 +10,8 @@ const setUp = (status: 'free' | 'shut') => {
   sim.state.jobs.push(job);
   return { sim, at, job, giver };
 };
-const takeAll = (sim: Sim, place: number) => {
-  for (const q of ownedIn(sim, place)) { if (!seize(sim, place, worthOf(q.thing.kind, q.thing.cash), q.thing.kind)) continue; markTaken(sim, place, q.id); }
-};
+const spot = (place: number, kind: 'register' | 'counter', id: number) => ({ key: place, id, kind });
+const takeAll = (sim: Sim, place: number) => { search(sim, spot(place, 'register', 1900)); search(sim, spot(place, 'counter', 1901)); };
 
 describe('a debt made up in goods', () => {
   it('a closed down business always has enough to cover it, and the job pays on the spot', () => {
@@ -20,13 +19,14 @@ describe('a debt made up in goods', () => {
       const { sim, at, job, giver } = setUp(status), cash = sim.state.dirty;
       takeAll(sim, at.lot);
       expect(covered(job)).toBe(true); expect(job.got).toBeGreaterThanOrEqual(owedOf(job));
-      expect(sim.state.dirty).toBe(cash + 110); // the pay, not the goods
+      // The pay, not the goods. Money found once it is covered is the player's.
+      if (status === 'shut') expect(sim.state.dirty).toBe(cash + 110); else expect(sim.state.dirty).toBeGreaterThanOrEqual(cash + 110);
       expect(sim.jobFrom(giver)).toBeUndefined();
     }
   });
   it('nothing more is planted or set aside once it is covered', () => {
     const { sim, at } = setUp('shut'); takeAll(sim, at.lot);
-    expect(ownedIn(sim, at.lot)).toEqual([]);
+    expect(hasOwed(sim, spot(at.lot, 'register', 1900)) || hasOwed(sim, spot(at.lot, 'counter', 1901))).toBe(false);
     expect(seize(sim, at.lot, 40, 'Ring')).toBeNull();
   });
   it('shelf goods count at their price', () => {

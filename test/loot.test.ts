@@ -26,7 +26,7 @@ describe('furniture and racks', () => {
     console.log(all, Object.fromEntries(kinds), Object.fromEntries(rooms), stuck.length, stuck.slice(0, 10));
     for (const k of ['drawers', 'wardrobe', 'cupboard', 'fridge', 'rack', 'locker']) expect(kinds.get(k) ?? 0, k).toBeGreaterThan(0);
     for (const r of ['stock', 'warehouse']) expect(rooms.get(r) ?? 0, r).toBeGreaterThan(0);
-    expect(rooms.get('shop') ?? 0).toBe(0);
+    expect(rooms.get('shop') ?? 0).toBeGreaterThan(0);
     expect(stuck.length / all).toBeLessThan(0.1);
   });
   it('gives up what is in it once, until it is restocked', () => {
