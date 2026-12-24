@@ -10,7 +10,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
 - The title screen's logo now matches the mockup: tilted, with deep block sides, brick and graffiti, banded gold and a braided chain. It hops and swells on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
-- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
+- Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
+- Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
 - Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
