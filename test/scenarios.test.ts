@@ -5,6 +5,8 @@ import { setScene, tourSim } from '../src/tour/run';
 import { loadMarks, REAL_SAVE, saveSlot, TOUR_SAVE } from '../src/tour/store';
 import { Sim } from '../src/sim/sim';
 import { street } from './street';
+import { decorPlaces } from '../src/sim/decor';
+import { planLook, sendRound } from '../src/sim/reno';
 
 const weed = SCENARIOS[0];
 const build = () => { const sim = tourSim(weed.start); beginRun(sim, weed); const g = street(0, sim); setScene(g, weed.start); return g; };
@@ -48,4 +50,13 @@ describe('test tour scenarios', () => {
     s.advance(30); expect(runLines(s)[0]).toBe('Goal reached on day 1 (0 hours in)');
   });
   it('leaves an ordinary game without a scenario', () => { const s = new Sim(5); expect(advanceRun(s)).toEqual([]); expect(runLines(s)).toEqual([]); });
+  it('can finish the fixer-upper with what it starts with', () => {
+    const fixer = SCENARIOS.find(q => q.id === 'reno')!, s = tourSim(fixer.start); beginRun(s, fixer); setScene(street(0, s), fixer.start);
+    expect(advanceRun(s)).toEqual([]);
+    const places = decorPlaces(s); expect(places).toHaveLength(2);
+    // Somebody sells every material in the two plain looks, the cash covers both, and there is a site to lift from.
+    for (const lot of places) { expect(planLook(s, lot, 'fresh').ok).toBe(true); const had = s.state.dirty; expect(sendRound(s, lot).ok).toBe(true); expect(s.state.dirty).toBeLessThan(had); }
+    expect(s.city.landmarks.some(m => m.kind === 'site')).toBe(true);
+    expect(advanceRun(s).map(t => t.id)).toEqual(['reno.plan']);
+  });
 });

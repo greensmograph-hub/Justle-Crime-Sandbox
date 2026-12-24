@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
+- Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
+- Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
+
 ## 0.69.0
 
 - The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.

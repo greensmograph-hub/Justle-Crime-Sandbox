@@ -121,6 +121,17 @@ function arrive(sim: Sim) {
   for (const o of [dock, ...near]) { p.links.push({ id: o.id, good: true }); o.links.push({ id: p.id, good: true }); }
 }
 
+// ---------- stone off the boats ----------
+/** What a crate of marble costs. The steward sells it to anybody who has been introduced. */
+export const marblePrice = (sim: Sim) => Math.round((ITEMS.marble.price * ITEMS.marble.crate * sim.bend('cost', buyer(sim))) / 10) * 10;
+export function buyMarble(sim: Sim, at: { x: number; y: number; z: number }): Result {
+  if (!of(sim).vouched) return no(`"I don't know you. Come back with somebody who does."`);
+  if (buyer(sim).rel < 0) return no(`${buyer(sim).first} won't deal with you after what you did.`);
+  const cost = marblePrice(sim); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`);
+  sim.state.dirty -= cost; sim.give({ item: 'marble', furn: null, n: ITEMS.marble.crate }, at);
+  return ok(`A crate of ${ITEMS.marble.crate} marble slabs.`);
+}
+
 export const hall = {
   fresh: (): Hall => ({ rooms: { rail: -1, sea: -1 }, lot: -1, who: -1, vouched: false, room: HALL.room }),
   ready: arrive,
