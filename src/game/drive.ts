@@ -8,6 +8,8 @@ import type { Game, Input, Near, Target } from './game';
 import { SlimJim, WireUp } from './theft';
 import type { Car } from './traffic';
 import { dexterity } from '../sim/needs';
+import { fobCar, hasScanner } from '../sim/fobs';
+import { scanFob } from './scan';
 
 /** The player and cars: getting in, driving, the view from behind, and what can be done with one from outside. */
 export function enterCar(g: Game, c: Car) {
@@ -28,11 +30,23 @@ function sitIn(g: Game, c: Car) {
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
 export function breakIn(g: Game, c: Car) {
+  if (fobCar(c.kind)) { fobIn(g, c); return; }
   // Nothing to force on a motorcycle: straight to the wires.
   if (SPECS[c.kind].bike && !c.open) { c.open = true; if (g.commit(7)) c.seen = true; }
   if (c.open) { sitIn(g, c); hotWire(g, c); return; }
   g.startMini(new HotWire(new SlimJim(SPECS[c.kind].lock, Math.random, dexterity(g.sim)), n => g.sfx(n)), o => {
     if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); } else if (o === 'lost') alarm(g, c);
+  });
+}
+/** A car that locks by fob. The scanner's copy opens it and starts it, so there are no wires. */
+function fobIn(g: Game, c: Car) {
+  const run = () => { sitIn(g, c); takeCar(g, c); };
+  if (c.open) { run(); return; }
+  if (!hasScanner(g.sim)) { g.sfx('tick'); g.hooks.toast(`The ${SPECS[c.kind].name} locks by key fob. You need a fob scanner, sold at phone and chop shops`, 'bad'); return; }
+  scanFob(g, SPECS[c.kind].lock, o => {
+    if (o === 'lost') alarm(g, c);
+    if (o !== 'won') return;
+    c.open = true; if (g.commit(7)) c.seen = true; run(); g.hooks.toast(`The ${SPECS[c.kind].name} takes your copy of its fob`, 'good');
   });
 }
 function hotWire(g: Game, c: Car) {
@@ -88,7 +102,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
     if (c.harm.burnt) { out.push({ x: c.x, y: c.y + 0.9, z: c.z, reach: 3.4, label: 'Burned out. It will not drive', act: () => g.hooks.toast('Nothing left to drive. A garage still pays a little for the shell', 'bad') }); continue; }
     const side = Math.sign(across) || 1, door = partsOf(c.kind).filter(q => isDoor(q) && q.side === side).sort((a, b) => Math.abs(a.z! - along) - Math.abs(b.z! - along))[0], open = door && isOpen(c, q => q === door);
     const label = spec.bike ? own || c.stolen ? c.down ? 'Stand it up and ride' : 'Ride' : c.mode === 'traffic' ? 'Drag the rider off' : `Steal the ${spec.name}`
-      : own || c.stolen ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : c.open ? 'Hot-wire the car' : `Break into the ${spec.name}`;
+      : own || c.stolen ? 'Drive' : c.mode === 'traffic' ? 'Drag the driver out' : c.open ? 'Hot-wire the car' : fobCar(c.kind) ? `Break into the ${spec.name} (key fob)` : `Break into the ${spec.name}`;
     const at = Math.abs(across) > spec.wide / 2 && door ? spot((side * spec.wide) / 2, 0.95, Math.max(-spec.len / 2, Math.min(spec.len / 2, along))) : { x: c.x, y: c.y + 0.9, z: c.z };
     out.push({ ...at, reach: 3.4, label, act: () => (c.stolen || c.mode === 'traffic' ? enterCar(g, c) : breakIn(g, c)), alt: door && free && c.mode === 'parked' ? { label: open ? 'Shut the door' : 'Open the door', act: () => { if (!open) g.sfx('door'); swing(c, q => q === door, !open); } } : undefined });
   }

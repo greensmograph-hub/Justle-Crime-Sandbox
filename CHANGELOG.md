@@ -4,6 +4,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.
+- Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
+- Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
+- An arrest leaves you at the front desk, facing the door.
+- Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
+- Test tour: "The police station house".
 - Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
@@ -15,7 +21,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The title screen's logo follows the mockup's lean and size, drawn sharp in the game: brick and graffiti with deep block sides, banded gold and a chain. It shines, swings and pulses softly on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. The widest one-storey clubs have a walled VIP room.
-- Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- Cellar clubs have a long bar, a roped VIP platform, sofas and tables, and each comes in one of three looks: neon dive, gold art deco or industrial rave.
+- A cellar club puts on one of four things: a DJ and dance floor, a live band, a cabaret with a grand piano and a singer, or a card room with gaming tables, slot machines and a cashier cage.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
 - Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
@@ -28,6 +35,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
 - Sewing machines have their own steady stitching sound.
 - Abandoned cars are now the rusted car model.
+- Muscle cars, off-roaders, limousines and sport bikes now lock by key fob. No slim jim or hot-wiring: you need a fob scanner, $900 at a phone shop or chop shop, and copy the code off the dial. Dragging the driver out of one in traffic still works.
+- Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
+- Test tour: "Cars with key fobs" and "Fob locks on your places".
 - Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
 - Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick pays the most and brings the most police.
 - Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
@@ -204,7 +214,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs come to you too. If you have a guard at a place, a manager or a captain, a gang that wants to talk tells them, and they tell you. Before you answer you can have it looked into, send money ahead, or take that person with you, or turn it down.
 - An angry gang may mean to jump you at the table. Going alone into that is a fight.
 - Test tour: new check "A gang asks for you".
-
 - The police help when you are attacked and have done nothing: an officer who sees or hears it comes over, or a bystander calls. Attackers run or are put on the ground. Hit or rob them first, or have a weapon out, and you are on your own.
 - Test tour: new check "Police step in when you are attacked".
 

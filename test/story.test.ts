@@ -1,3 +1,4 @@
+import { placePrecinct } from '../src/world/precinct';
 import { describe, expect, it } from 'vitest';
 import { hashSeed } from '../src/core/rng';
 import { buildLevel } from '../src/interiors/build';
@@ -16,13 +17,15 @@ import { planOf } from '../src/world/interior';
 // Taken again when City Hall got a square of its own: apart from that square, each city was checked to be the same as before.
 const PRINTS = [69778216, 1079246885, 1360151765, 1764782672, 699695308], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
 const start = (s: Partial<Start>): Start => ({ ...PLAIN, ...s }), copy = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
+/** The city as a game has it, with the station house built. */
+const housed = (c: City) => { placePrecinct(c); return c; };
 const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '', biz: l.was ?? l.biz, was: undefined })) });
 
 describe('city types', () => {
   it('leave every city from before them exactly as it was', () => { expect([1, 9, 77, 7920, 23758].map(n => print(generateCity(n)))).toEqual(PRINTS); });
   it('build whole cities, the same one every time, with every kind of district and somewhere for everything', () => {
     for (const type of CITY_KEYS) for (let seed = 1; seed <= 8; seed++) {
-      const at = `${type} ${seed}`, sim = new Sim(seed, start({ city: type })), c = sim.city; if (seed < 3) expect(bare(generateCity(seed, 7, 'classic', true, true, type, null, true, true)), at).toBe(bare(c));
+      const at = `${type} ${seed}`, sim = new Sim(seed, start({ city: type })), c = sim.city; if (seed < 3) expect(bare(housed(generateCity(seed, 7, 'classic', true, true, type, null, true, true))), at).toBe(bare(c));
       expect(new Set(c.districts.map(d => d.kind)).size, at).toBe(6); expect(new Set(c.districts.map(d => d.name)).size, at).toBe(c.districts.length);
       for (const k of ['bar', 'garden', 'bank', 'chop', 'jewelry']) expect(c.lots.some(l => l.biz === k), `${at} ${k}`).toBe(true);
       expect(fieldOffice(sim), at).toBeGreaterThanOrEqual(0); expect(sim.state.x.rivals.outfits.length, at).toBe(4); expect(sim.state.x.missions.hotels.length, at).toBeGreaterThan(0);
@@ -60,7 +63,7 @@ describe('starts', () => {
   });
   it('come back the same from a save, and a save from before them stays as it was', () => {
     const s = new Sim(33, start({ city: 'capital', from: 'projects', past: 'hustler' })); s.advance(30); const t = copy(s); expect(bare(t.city)).toBe(bare(s.city)); expect(tale(t)).toEqual(tale(s));
-    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(generateCity(33, 7, 'classic', true, true, 'metro', null, true, true))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
+    const old = JSON.parse(JSON.stringify(new Sim(33).snapshot())) as State; delete (old.x as Partial<State['x']>).story; old.day = 40; const back = new Sim(old); expect(bare(back.city)).toBe(bare(housed(generateCity(33, 7, 'classic', true, true, 'metro', null, true, true)))); expect(tale(back).city).toBe('metro'); expect(back.crew().length).toBe(0); back.advance(24);
   });
 });
 

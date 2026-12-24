@@ -26,7 +26,7 @@ export function tenantOf(city: City, place: number): Tenant | null {
 export function lessee(city: City, place: number): Tenant | null {
   if (place < 1000) return null;
   const l = city.lots[lotOf(place)], u = unitOf(city, place);
-  if (u?.kind !== 'office' || l.mark || l.civic || isWhole(l)) return null;
+  if (u?.kind !== 'office' || l.mark || l.civic || l.former || isWhole(l)) return null;
   const firm = corporationOf(city, l);
   if (firm && u.level >= firm.from && u.level <= firm.to) return { place, suite: u.name, name: firm.name };
   if (!rented(l, place)) return null;
