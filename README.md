@@ -591,6 +591,8 @@ New games have a county outside town (`options.country`; older saves leave it ou
 - **The suburbs** are left out of town and `FILLS` says what goes in their place: rowhouses, then old town. Somebody whose home neighborhood is the suburbs keeps them in town.
 - **The tunnel** is `src/game/tunnel.ts`, with its times in `TUNNEL_RIDE`. Going through moves the clock, clears the street and brings new traffic. It is shut while the player is wanted. A motorcycle goes through in a car's time.
 - **Taxis** go both ways. The cab drives to the mouth, comes out the other side and drives on (`cross` in `src/game/taxi.ts`). The tunnel adds `TAXI.tunnel` to the fare and takes `TAXI.tunnelHours`. No cabs cruise the county, so one has to be called from the phone, and takes `TAXI.away` hours longer to come.
+- **Meshes** of the county are built on the first visit (`visitCounty` in `src/render/cityMesh.ts`). At load its builders run dry (`MeshBuilder.dry`), so its walls and window panes are there from the start.
+- **Crew vans** go through too: `way` in `src/sim/routes.ts` marks the hop from one mouth to the other, and the van spends 20 minutes in between.
 - **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
 - **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
 

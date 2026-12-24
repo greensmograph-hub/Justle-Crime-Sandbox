@@ -33,7 +33,7 @@ import { rideCamera } from './game/taxi';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
 import { husksOf } from './render/cars';
-import { buildCity, cullCity, growCity, paintShops } from './render/cityMesh';
+import { buildCity, cullCity, growCity, paintShops, visitCounty } from './render/cityMesh';
 import { wornAt } from './sim/decor';
 import { coatKey, coatOf } from './sim/reno';
 import { RenoView } from './render/reno';
@@ -209,7 +209,8 @@ class Session {
     camera.updateMatrixWorld();
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
-    cullCity(this.city, eye, far); useLamps(outOfTown(g.city, eye.x)); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    const away = outOfTown(g.city, eye.x); if (away) this.shadows.grow(visitCounty(this.city));
+    cullCity(this.city, eye, far); useLamps(away); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {
       if ((a.x - eye.x) ** 2 + (a.z - eye.z) ** 2 < 110 * 110) bodies.push(a);

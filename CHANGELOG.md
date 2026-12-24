@@ -8,6 +8,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The suburbs are out there now, and more of the city stands where they were. If you start as somebody from the suburbs, you still have them in town. Games you have already started keep their city.
 - The county is on the map beside the city, with directions through the tunnel. It has its own police heat and a sheriff, few people and cars, and no gangs so far.
 - Taxis go out to the county and back. The tunnel is $20 on top of the fare and takes 20 minutes. To get home, call one from the phone; it takes a while to come out.
+- Crew vans on a route go out to the county and back through the tunnel.
+- The county is only drawn up the first time you go there, so the city loads faster.
 - People standing about no longer walk on the spot while they talk or argue. Their arms and head still gesture; their feet stay put.
 - You can buy a run-down apartment building with money in the bank (Empire, once you have $3,000 there). Each flat needs repairs with lumber, bricks and pipes, done like a renovation: by your hand at the ladder or by a superintendent from your crew.
 - People ask after an empty flat. What they say is a hint; $40 tells you who pays on time, who is late, who breaks things and who wants to grow weed in there. A higher offer is usually the warning.

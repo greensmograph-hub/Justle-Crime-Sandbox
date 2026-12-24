@@ -147,6 +147,8 @@ export class SunShadows {
     for (const m of city.children) if (m instanceof THREE.Mesh && m.userData.shade) this.add(this.scene, m);
     this.scene.add(this.rooms); this.scene.matrixWorldAutoUpdate = false;
   }
+  /** Takes on whatever of these throws a shadow, for meshes built after the game started. */
+  grow(meshes: THREE.Object3D[]) { for (const m of meshes) if (m instanceof THREE.Mesh && m.userData.shade) { this.add(this.scene, m); this.key = ''; } this.scene.updateMatrixWorld(true); }
   private add(to: THREE.Object3D, m: THREE.Mesh) { const s = new THREE.Mesh(m.geometry, this.mat); s.matrixAutoUpdate = false; to.add(s); }
   /** Call before drawing. `home` is the building the player is in, if any. */
   update(gl: THREE.WebGLRenderer, p: { x: number; z: number }, home: { id: number; x0: number; z0: number; x1: number; z1: number } | null) {
