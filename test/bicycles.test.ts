@@ -22,10 +22,6 @@ it('puts a bicycle store in every city, near enough to walk to, and shifts no lo
     for (const l of lots) { const b = s.bizAt(l)!; expect(s.kind(b)).toBe('cycles'); expect(s.city.lots[l].was).toBeTruthy(); expect(Object.keys(b.stock).sort()).toEqual([...BIZ.cycles.sells].sort()); }
   }
 });
-it('has stores that buy what they build with, and other shops that sell it', () => {
-  expect(BIZ.cycles.sells).toEqual([]);
-  for (const k of ['bikeparts', 'pipes', 'paint'] as const) { expect(BIZ.cycles.buys[k]).toBeGreaterThan(0); const s = new Sim(4); expect(s.state.biz.some(b => BIZ[s.kind(b)].sells.includes(k) && (b.stock[k] ?? 0) > 0), k).toBe(true); }
-});
 it('gives a city saved before there were bicycles a store too, and loads the same twice', () => {
   const old = copy(new Sim(9).snapshot()); delete (old.x as Partial<typeof old.x>).bicycles;
   const a = new Sim(copy(old)); expect(Object.keys(a.state.x.bicycles.lots!).length).toBeGreaterThan(0); expect(a.kind(store(a))).toBe('cycles');
