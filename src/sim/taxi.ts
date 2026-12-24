@@ -5,6 +5,7 @@
 import { Rng, clamp } from '../core/rng';
 import { makeNamer } from '../world/names';
 import type { City } from '../world/city';
+import { outOfTown } from '../world/country';
 import { ITEMS, ITEM_KEYS, type Gang, type Item } from './data';
 import { loadOf, pushed } from './dolly';
 import type { Feature } from './features';
@@ -16,6 +17,7 @@ import { knownGang } from './unlocks';
 
 export const TAXI = {
   /** Dollars to sit down, metres to the dollar after that, and how much more late at night. */ start: 5, per: 40, late: 1.5, night: [22, 5] as Hours,
+  /** On top of that for a ride through the tunnel, the hours it takes, and how much longer a taxi takes to come out to the county. */ tunnel: 20, tunnelHours: 1 / 3, away: 0.35,
   /** Metres a second from door to door, corners and all. Skipping ahead moves the clock on by the way left at this speed. */ pace: 8.5,
   /** Hours on the clock until a called one sets off, and how much longer when every driver is off. One real second is 0.05 hours. */ wait: [0.3, 0.7], relief: 0.6,
   /** Real seconds one waits at the curb. */ stays: 60,
@@ -42,7 +44,7 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 export const taxis = (sim: Sim) => sim.state.x.taxi;
 export const isLate = (sim: Sim) => within(sim.state.hour, TAXI.night);
 /** The whole fare for this many metres by street, at this time of day. */
-export const fareFor = (metres: number, late: boolean) => Math.round((TAXI.start + metres / TAXI.per) * (late ? TAXI.late : 1));
+export const fareFor = (metres: number, late: boolean, tunnel = false) => Math.round((TAXI.start + metres / TAXI.per + (tunnel ? TAXI.tunnel : 0)) * (late ? TAXI.late : 1));
 /** What the meter shows part of the way there. */
 export const meter = (t: Trip) => { const first = Math.min(t.fare, TAXI.start); return Math.min(t.fare, Math.floor(first + (t.fare - first) * clamp(t.done, 0, 1))); };
 export const goodTip = (fare: number) => Math.max(TAXI.least, Math.round(fare * TAXI.tip));
@@ -61,7 +63,7 @@ export function outNow(sim: Sim, city: City) {
 /** The driver as somebody the player knows. They join the city's people on the first ride, at the end of the list, so everybody else keeps their number. */
 export function driverOf(sim: Sim, i: number): Person | null {
   const d = taxis(sim).drivers[i]; if (!d) return null; if (d.who >= 0) return sim.state.people[d.who];
-  const rng = new Rng((sim.state.seed ^ Math.imul(i + 1, 0x3c6ef35f)) >>> 0), names = makeNamer(rng), id = sim.state.people.length, homes = sim.city.lots.filter(l => !l.grown && !l.biz && !l.mark && !l.civic);
+  const rng = new Rng((sim.state.seed ^ Math.imul(i + 1, 0x3c6ef35f)) >>> 0), names = makeNamer(rng), id = sim.state.people.length, homes = sim.city.lots.filter(l => !sim.city.corners[l.corner].roads && !l.grown && !l.biz && !l.mark && !l.civic);
   const p: Person = { id, first: names.first(), last: names.surname(), family: 20000 + id, job: 'owner', lot: rng.pick(homes.length ? homes : sim.city.lots).id, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: true, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
   sim.state.people.push(p); d.who = id; return p;
 }
@@ -88,7 +90,7 @@ export function callTaxi(sim: Sim, at: { x: number; z: number }, wanted = false)
   const t = taxis(sim); if (t.trip) return no("You're sitting in one."); if (t.call) return no('One is on its way already.');
   if (wanted) return no('"Not with the police after you." They hang up.');
   const free = onDuty(sim).filter(i => !wary(sim, i)), driver = free.length ? sim.rng.pick(free) : -1;
-  t.call = { x: at.x, z: at.z, driver, due: sim.now() + sim.rng.range(TAXI.wait[0], TAXI.wait[1]) + (driver < 0 ? TAXI.relief : 0) };
+  t.call = { x: at.x, z: at.z, driver, due: sim.now() + sim.rng.range(TAXI.wait[0], TAXI.wait[1]) + (driver < 0 ? TAXI.relief : 0) + (outOfTown(sim.city, at.x) ? TAXI.away : 0) };
   return ok(driver < 0 ? '"Everybody is off. I\'ll send somebody over from across town."' : '"A few minutes. Wait by the curb."');
 }
 export function cancelCall(sim: Sim): Result { taxis(sim).call = null; return ok('"Suit yourself."'); }

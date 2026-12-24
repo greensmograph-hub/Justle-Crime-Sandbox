@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -229,10 +229,10 @@ function plan(city: City, l: Lot): Plan {
   });
   open(0, shop ? 2.75 : 3.1);
   if (shop) {
-    const D = shopDepth(l), [a, b] = shopSpan(l); room('shop', a, 0, b, D, l.id); door(null, shopCentre(l), 0, 'u', b - a);
+    const D = shopDepth(l), [a, b] = shopSpan(l), high = highBay(l) ? BAY_CEIL - level.y : undefined; room('shop', a, 0, b, D, l.id).high = high; door(null, shopCentre(l), 0, 'u', b - a);
     door('staff', b - 0.9, D + 0.06, 'u');
     if (k.c0 - D > 1) {
-      const back = room('stock', a, D + 0.12, b, front, l.id); intoHall(back, 'staff', -1, a + 1);
+      const back = room('stock', a, D + 0.12, b, front, l.id); back.high = high; intoHall(back, 'staff', -1, a + 1);
       // A strip too narrow to let is the shop's own storeroom, open to the one behind.
       if (rest && beside!.store) { const side = room('stock', rest[0], WALL, rest[1], front, l.id), v0 = back.v0, w = back.v1 - v0; door(null, rest[0] < a ? side.u1 + 0.06 : b + 0.06, v0 + w / 2, 'v', w); }
     }
@@ -317,7 +317,7 @@ function plan(city: City, l: Lot): Plan {
     }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;
     // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
-    const taken = n === 1 && (up > 0 || shed === 'hall'), normal = () => {
+    const taken = n === 1 && (up > 0 || shed === 'hall' || highBay(l)), normal = () => {
       if (use === 'offices') suites(top);
       else if (use === 'lofts' || (top && style === 'oldtown' && rng.chance(0.4))) split(WALL, R, 12, (a, b) => home('loft', a, b));
       else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b));

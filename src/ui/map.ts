@@ -11,8 +11,11 @@ import { riseOf } from '../sim/rise';
 import { crewTone } from './rise';
 import { route } from '../game/route';
 import type { Game } from '../game/game';
+import { outOfTown } from '../world/country';
 
-const PAL = { water: '#0c2f4d', hill: '#5a4a30', slope: '#6d5c3a', road: '#4a4a4e', block: '#242427', lot: '#333338', shop: '#74747c', park: '#1f4a2a' };
+const PAL = { water: '#0c2f4d', hill: '#5a4a30', slope: '#6d5c3a', road: '#4a4a4e', block: '#242427', lot: '#333338', shop: '#74747c', park: '#1f4a2a', field: '#4e4a26', wood: '#1a3d24', dirt: '#5a4630' };
+/** Metres of open water or hillside drawn between town and the county, which is really much further off. */
+const BETWEEN = 80;
 
 /** Kinds of mark the full map can switch off. The raid, your marker, your pins and your own vehicles always show. */
 export type Layer = 'yours' | 'rivals' | 'people' | 'jobs' | 'turf' | 'police' | 'names';
@@ -89,23 +92,35 @@ export function badge(kind: Place, size: number) {
 /** The street plan never changes, so it is painted once and reused by the minimap and the phone. */
 export class CityMap {
   readonly base = document.createElement('canvas'); readonly k = 2; readonly x0: number; readonly z0: number;
+  /** Where the county starts on the map, and how far it has been moved to stand there. */ private at = Infinity; private shift = 0;
   constructor(private city: City) {
     // Wide enough for the streets plus whatever reaches out into the water.
-    const all = [...city.blocks, ...city.dock.piers], ex = city.roadX, ez = city.roadZ;
+    const all = [...city.blocks.filter(b => !outOfTown(city, b.x0)), ...city.dock.piers], ex = city.roadX, ez = city.roadZ;
     const X0 = ex[0] - 5, X1 = ex[ex.length - 1] + 5, Z0 = ez[0] - 5, Z1 = ez[ez.length - 1] + 5;
     const edge = city.ringed ? 34 : 7;
     this.x0 = Math.min(X0, ...all.map(b => b.x0)) - edge; this.z0 = Math.min(Z0, ...all.map(b => b.z0)) - edge;
     const w = Math.max(X1, ...all.map(b => b.x1)) + edge - this.x0, h = Math.max(Z1, ...all.map(b => b.z1)) + edge - this.z0;
-    this.base.width = Math.ceil(w * this.k); this.base.height = Math.ceil(h * this.k);
-    const g = this.base.getContext('2d')!, r = (c: string, x0: number, z0: number, x1: number, z1: number) => { g.fillStyle = c; g.fillRect((x0 - this.x0) * this.k, (z0 - this.z0) * this.k, (x1 - x0) * this.k, (z1 - z0) * this.k); };
-    r(PAL.water, this.x0, this.z0, this.x0 + w, this.z0 + h);
+    // The county stands to the east of town, a little way off, with the tunnel between them as a dashed line.
+    const far = city.country; let W = w, H = h;
+    if (far) {
+      const v = 26, last = far.roadX.length - 1, deep = far.roadZ[far.roadZ.length - 1] - far.roadZ[0] + v * 2; this.at = this.x0 + w + BETWEEN - v; this.shift = far.roadX[0] - v - this.at;
+      W = this.at - this.x0 + far.roadX[last] - far.roadX[0] + v * 2; if (deep > h) { this.z0 -= (deep - h) / 2; H = deep; }
+    }
+    this.base.width = Math.ceil(W * this.k); this.base.height = Math.ceil(H * this.k);
+    const g = this.base.getContext('2d')!, r = (c: string, x0: number, z0: number, x1: number, z1: number) => { const [a, b] = this.px(x0, z0); g.fillStyle = c; g.fillRect(a, b, (x1 - x0) * this.k, (z1 - z0) * this.k); }, top = this.z0 + (H - h) / 2;
+    g.fillStyle = PAL.water; g.fillRect(0, 0, this.base.width, this.base.height);
     if (city.ringed) {
       // Hills past every side but the quay's.
       const s = city.dock.side;
-      r(PAL.hill, s === 2 ? X0 : this.x0, s === 0 ? Z0 : this.z0, s === 3 ? X1 : this.x0 + w, s === 1 ? Z1 : this.z0 + h);
+      r(PAL.hill, s === 2 ? X0 : this.x0, s === 0 ? Z0 : top, s === 3 ? X1 : this.x0 + w, s === 1 ? Z1 : top + h);
+    }
+    if (far) {
+      const v = 26, X = far.roadX, Z = far.roadZ, x1 = X[X.length - 1], z1 = Z[Z.length - 1]; r(PAL.wood, X[0] - v, Z[0] - v, x1 + v, z1 + v); r(PAL.road, X[0] - 5, Z[0] - 5, x1 + 5, z1 + 5);
+      const [p, q] = far.gates.map(t => city.corners[t.corner]).map(c => this.px(c.x, c.z)); g.save(); g.strokeStyle = '#8a8a92'; g.lineWidth = 7; g.setLineDash([16, 12]); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); g.restore();
     }
     r(PAL.road, X0, Z0, X1, Z1);
-    for (const b of city.blocks) r(b.kind === 'park' ? PAL.park : PAL.block, b.x0, b.z0, b.x1, b.z1);
+    for (const b of city.blocks) r(b.kind === 'park' ? PAL.park : b.kind === 'wood' || b.kind === 'lake' ? PAL.wood : b.kind === 'field' ? PAL.field : PAL.block, b.x0, b.z0, b.x1, b.z1);
+    if (far) { for (const f of far.farms) for (const s of f.dirt) r(PAL.dirt, s.x0, s.z0, s.x1, s.z1); g.fillStyle = PAL.water; g.beginPath(); far.lake.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); const j = far.jetty; r(PAL.dirt, j.x0, j.z0, j.x1, j.z1); }
     for (const p of city.dock.piers) r(PAL.block, p.x0, p.z0, p.x1, p.z1);
     for (const t of city.water) r(PAL.water, t.x0, t.z0, t.x1, t.z1);
     for (const t of city.high) r(PAL.hill, t.x0, t.z0, t.x1, t.z1);
@@ -118,7 +133,9 @@ export class CityMap {
   }
   /** Draws a building that went up after the map was made. */
   add(l: Lot) { const g = this.base.getContext('2d')!; g.fillStyle = l.biz ? PAL.shop : PAL.lot; const [x, z] = this.px(l.x0 + 0.3, l.z0 + 0.3); g.fillRect(x, z, (l.x1 - l.x0 - 0.6) * this.k, (l.z1 - l.z0 - 0.6) * this.k); }
-  px(x: number, z: number): [number, number] { return [(x - this.x0) * this.k, (z - this.z0) * this.k]; }
+  px(x: number, z: number): [number, number] { return [(x - (outOfTown(this.city, x) ? this.shift : 0) - this.x0) * this.k, (z - this.z0) * this.k]; }
+  /** The place in the world under a point of the map. */
+  world(px: number, py: number) { const x = px / this.k + this.x0; return { x: x >= this.at ? x + this.shift : x, z: py / this.k + this.z0 }; }
   /** Turf, the way to your marker, your places, the raid and tagged threats, in base-map pixels. */
   overlay(g: CanvasRenderingContext2D, game: Game, scale: number) { this.turf(g, game, scale); this.marks(g, game, scale); }
   /**
@@ -133,9 +150,9 @@ export class CityMap {
     const reach = (r: number[], i: number) => [i ? (r[i - 1] + r[i]) / 2 : -Infinity, i < r.length - 1 ? (r[i] + r[i + 1]) / 2 : Infinity];
     const edge = new Path2D(), pieces: { f: number; x: number; y: number; w: number; h: number }[] = [];
     for (const b of city.blocks) {
-      if (b.kind === 'water' || b.kind === 'hill') continue;
+      if (b.kind === 'water' || b.kind === 'hill' || outOfTown(city, b.x0)) continue;
       for (const c of city.corners) {
-        const f = held[c.id]; if (f < 0) continue;
+        const f = held[c.id]; if (f < 0 || c.roads) continue;
         const [l, r] = reach(X, c.i), [t, d] = reach(Z, c.j), x0 = Math.max(b.x0, l), x1 = Math.min(b.x1, r), z0 = Math.max(b.z0, t), z1 = Math.min(b.z1, d);
         if (x1 - x0 < 0.5 || z1 - z0 < 0.5) continue;
         const [a, e] = this.px(x0, z0), [p, q] = this.px(x1, z1); pieces.push({ f, x: a, y: e, w: p - a, h: q - e });
@@ -234,7 +251,7 @@ export class CityMap {
   }
   /** What is at this point of the full map? */
   pick(px: number, py: number) {
-    const x = px / this.k + this.x0, z = py / this.k + this.z0, l = this.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
+    const { x, z } = this.world(px, py), l = this.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
     if (!l) return { x, z, label: 'Marked spot' };
     if (l.civic) return { ...lotPoint(l, 0), label: l.name };
     return { ...lotPoint(l, 0), label: l.biz === 'home' ? 'Home' : `${l.name} (${BIZ[l.biz!].label.toLowerCase()}${shopLevel(l) ? ', 2nd floor' : ''})` };

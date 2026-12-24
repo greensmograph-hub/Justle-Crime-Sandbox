@@ -21,7 +21,7 @@ describe('exclusive deals', () => {
     expect(all).toBeGreaterThan(60); expect(yes / all).toBeGreaterThan(0.25); expect(yes / all).toBeLessThan(0.75);
   });
   it('make a shop want more and pay more, and run out', () => {
-    const { s, shops } = friendly(3), b = shops[0], k = Object.keys(BIZ[s.kind(b)].buys)[0] as Item, was = s.price(b, k); tie(s, b); expect(s.price(b, k)).toBeGreaterThan(was); expect(appetite(s, b.lot)).toBe(TIED.wants); expect(daysLeft(s, b.lot)).toBe(TIED.days); expect(canRenew(s, b.lot)).toBe(false);
+    const { s, shops } = friendly(4), b = shops[0], k = Object.keys(BIZ[s.kind(b)].buys)[0] as Item, was = s.price(b, k); tie(s, b); expect(s.price(b, k)).toBeGreaterThan(was); expect(appetite(s, b.lot)).toBe(TIED.wants); expect(daysLeft(s, b.lot)).toBe(TIED.days); expect(canRenew(s, b.lot)).toBe(false);
     s.advance(24 * 5); expect(b.demand[k]!).toBeGreaterThan(BIZ[s.kind(b)].buys[k]!); s.feed.length = 0; boss(s, b).rel = 60; s.advance(24 * (TIED.days - 5) - 6); expect(isTied(s, b.lot)).toBe(true); expect(canRenew(s, b.lot)).toBe(true); expect(s.feed.some(f => f.text.includes('one more day'))).toBe(true);
     s.advance(8); expect(isTied(s, b.lot)).toBe(false); expect(s.state.x.tied.until[b.lot]).toBeUndefined(); expect(s.feed.some(f => f.text.includes('is over'))).toBe(true); s.advance(24); expect(b.demand[k]!).toBeLessThanOrEqual(BIZ[s.kind(b)].buys[k]!);
   });

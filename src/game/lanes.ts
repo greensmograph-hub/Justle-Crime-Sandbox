@@ -1,4 +1,5 @@
 import { ROAD_HALF, type City } from '../world/city';
+import { roadsAt } from '../world/country';
 
 /** Driving by the rules: on the right, round the block instead of across the road, and up to the curb on the side the door is on. Taxis use it. */
 export type Spot = { x: number; z: number };
@@ -16,7 +17,7 @@ const lane = (city: City, a: number, b: number, p: Spot): Lane & { off: number }
 /** A point of a street, `out` metres to the right of its middle. */
 export const pointOn = (l: Lane, along = l.along, out = LANE): Spot => ({ x: l.x + l.ux * along - l.uz * out, z: l.z + l.uz * along + l.ux * out });
 export const yawOf = (l: Lane) => Math.atan2(-l.ux, -l.uz);
-const nearest = (city: City, p: Spot, cost: (l: Lane & { off: number }) => number) => { let best!: Lane, low = Infinity; for (const c of city.corners) for (const b of c.adj) { const l = lane(city, c.id, b, p), n = cost(l); if (n < low) { low = n; best = l; } } return best; };
+const nearest = (city: City, p: Spot, cost: (l: Lane & { off: number }) => number) => { let best!: Lane, low = Infinity; for (const c of city.corners) for (const b of roadsAt(c)) { const l = lane(city, c.id, b, p), n = cost(l); if (n < low) { low = n; best = l; } } return best; };
 /** The street a car is on, in the direction it faces. */
 export const laneOf = (city: City, c: Spot & { yaw: number }) => nearest(city, c, l => l.off + 8 * (1 + Math.sin(c.yaw) * l.ux + Math.cos(c.yaw) * l.uz));
 /** The street in front of a door, in the direction that has the door on its right. */
@@ -28,7 +29,7 @@ function streets(city: City, from: Lane, to: Lane): [number, number][] {
   const n = city.corners.length, key = (a: number, b: number) => a * n + b, far = new Map<number, number>(), back = new Map<number, number>(), done = new Set<number>(), goal = key(to.a, to.b), first = key(from.a, from.b);
   const spread = (k: number, d: number) => {
     const a = Math.floor(k / n), b = k % n, B = city.corners[b];
-    for (const c of B.adj) { const C = city.corners[c], q = key(b, c), e = d + Math.hypot(C.x - B.x, C.z - B.z) + (c === a && B.adj.length > 1 ? 400 : 0); if (e < (far.get(q) ?? Infinity)) { far.set(q, e); back.set(q, k); } }
+    for (const c of roadsAt(B)) { const C = city.corners[c], q = key(b, c), e = d + Math.hypot(C.x - B.x, C.z - B.z) + (c === a && roadsAt(B).length > 1 ? 400 : 0); if (e < (far.get(q) ?? Infinity)) { far.set(q, e); back.set(q, k); } }
   };
   spread(first, 0);
   for (;;) {

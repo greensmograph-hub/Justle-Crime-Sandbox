@@ -7,6 +7,7 @@ import { type Part } from './carData';
 import { KIND } from './vehicles';
 import { SKIN, UNIT, wheelSpots, type CarModels } from './carModels';
 import { LIGHT } from './light';
+import type { IndoorCar } from './indoorCars';
 import { uniforms } from './psx';
 import { NEONS, PAINTS, RIMS, STRIPES, TINTS, boostOf } from '../sim/tune';
 
@@ -26,6 +27,8 @@ export class CarView {
   readonly group = new THREE.Group();
   /** Burnt out husks that never move, lying where the city left them: their walls are part of the city's. */
   husks: Husk[] = [];
+  /** Cars in body shops and on lifts, set each frame. */
+  indoors: readonly IndoorCar[] = [];
   private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
   private table = new Float32Array(HARMED * COLS * 4); private harmTex = new THREE.DataTexture(this.table, COLS, HARMED, THREE.RGBAFormat, THREE.FloatType);
   private coat: number[];
@@ -98,6 +101,16 @@ export class CarView {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > far * far || dx * look.x + dz * look.z < -7) continue;
       G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z); this.put(this.ids.wreck.far, G, KIND.wreck.skins[0]);
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(SPECS.wreck.wide * 1.32, SPECS.wreck.len * 1.14, 1)), 0x000000, 0.62, 2);
+    }
+    for (const q of this.indoors) {
+      const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR || dx * look.x + dz * look.z < -7) continue;
+      const k = KIND[q.kind], id = this.ids[q.kind], s = SPECS[q.kind], skin = k.skins[q.color % k.skins.length];
+      G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z).multiply(T.makeScale(q.size, q.size, q.size));
+      if (q.stage === 'stripped') { this.put(id.open, G, skin); this.put(id.inside, G, 0); } else this.put(id.whole, G, skin);
+      if (q.stage === 'whole' || q.stage === 'jacked') for (const [i, w] of wheelSpots(q.kind).entries()) {
+        if (q.stage === 'jacked' && i === 0) continue;
+        this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z)).multiply(T.makeRotationY(w.x > 0 ? Math.PI : 0)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin);
+      }
     }
     for (const q of t.tires) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR) continue; const r = SPECS[q.kind].wheel, k = KIND[q.kind];

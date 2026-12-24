@@ -1,3 +1,4 @@
+import { waysAt } from '../src/world/country';
 import { describe, expect, it } from 'vitest';
 import { FURN } from '../src/sim/data';
 import type { Game } from '../src/game/game';
@@ -67,7 +68,7 @@ describe('planned routes', () => {
     const { s, r, home } = yard(), b = buyer(s); home.store.weed = 40; addStop(s, r, home.lot); addStop(s, r, b.lot); go(s, r); quiet(s, 1.3); const t = new Sim(JSON.parse(JSON.stringify(s.snapshot()))); quiet(s, 9); quiet(t, 9); expect(JSON.stringify(t.state.x.routes)).toBe(JSON.stringify(s.state.x.routes));
   });
   it('go by road, whatever the way', () => {
-    for (const seed of [1, 7920]) { const s = new Sim(seed), { corners } = s.city; for (let i = 0; i < 60; i++) { const a = pointOf(s, (i * 7) % s.city.lots.length), path = way(s.city, a, pointOf(s, (i * 13 + 5) % s.city.lots.length)), ids = path.slice(0, -1).map(([x, z]) => corners.find(c => c.x === x && c.z === z)!); expect(path.length).toBeLessThan(20); ids.forEach((c, k) => { if (k) expect(c.adj).toContain(ids[k - 1].id); }); } }
+    for (const seed of [1, 7920]) { const s = new Sim(seed), { corners } = s.city; for (let i = 0; i < 60; i++) { const a = pointOf(s, (i * 7) % s.city.lots.length), path = way(s.city, a, pointOf(s, (i * 13 + 5) % s.city.lots.length)), ids = path.slice(0, -1).flatMap(([x, z]) => corners.find(c => c.x === x && c.z === z) ?? []); /* the tunnel's two mouths aren't corners */ expect(path.length).toBeLessThan(20); ids.forEach((c, k) => { if (k) expect(waysAt(s.city, c)).toContain(ids[k - 1].id); }); } }
   });
   it('can be drafted from what a place makes', () => {
     const { s, r, home } = yard(), b = buyer(s); home.store.weed = 60; draft(s, r, home.lot); expect(r.stops[0].at).toBe(home.lot); expect(r.stops.some(x => x.at === b.lot && x.orders[0].do === 'sell')).toBe(true); go(s, r); quiet(s, 20); expect(r.total).toBeGreaterThan(100);
@@ -106,7 +107,7 @@ describe('vans in the street', () => {
   const step = (g: Game, seconds: number, each?: () => void) => { for (let i = 0; i < seconds * 30; i++) { g.sim.tick(1 / 30); g.traffic.update(1 / 30); routesPlay.step!(g, 1 / 30); each?.(); } };
   it('stay on the road, clear of the buildings, and end up parked', () => {
     const { g, s, r, v } = setUp(); g.traffic.cars = g.traffic.cars.filter(c => c.mode === 'parked'); step(g, 0.1); const c = carOf(g, v)!; expect(c.mode).toBe('parked'); expect(startRoute(s, r).ok).toBe(true); let far = 0, inside = 0, top = 0, was = { x: c.x, z: c.z }, first = 0;
-    step(g, 90, () => { if (first++ > 60) { top = Math.max(top, Math.hypot(c.x - was.x, c.z - was.z) * 30); far = Math.max(far, Math.hypot(c.x - v.x, c.z - v.z)); } was = { x: c.x, z: c.z }; if (s.city.lots.some(l => c.x > l.x0 && c.x < l.x1 && c.z > l.z0 && c.z < l.z1)) inside++; });
+    step(g, 90, () => { if (first++ > 60) { top = Math.max(top, Math.hypot(c.x - was.x, c.z - was.z) * 30); far = Math.max(far, Math.hypot(c.x - v.x, c.z - v.z)); } was = { x: c.x, z: c.z }; if (s.city.lots.some(l => !l.slant && c.x > l.x0 && c.x < l.x1 && c.z > l.z0 && c.z < l.z1)) inside++; });
     expect(inside).toBe(0); expect(far).toBeLessThan(9); expect(top).toBeLessThan(16); expect(r.total).toBeGreaterThan(0);
     stopRoute(s, r); step(g, 90); expect(v.run).toBe(null); expect(c.mode).toBe('parked'); expect(g.traffic.cars.filter(o => o !== c && o.mode === 'parked' && Math.hypot(o.x - c.x, o.z - c.z) < 3)).toHaveLength(0);
   });

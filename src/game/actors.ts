@@ -1,3 +1,4 @@
+import { outOfTown } from '../world/country';
 import { awaited } from '../sim/visits';
 import { hurtInShop } from './breaking';
 import { POLICING, policed } from '../world/precinct';
@@ -74,7 +75,7 @@ const FORCE = 2.4;
 const CLOSE = 18;
 
 /** Blocks with pavement round them: not water, not hillside. */
-const streets = (blocks: Block[]) => blocks.filter(b => b.kind !== 'water' && b.kind !== 'hill');
+const streets = (blocks: Block[]) => blocks.filter(b => !['water', 'hill', 'field', 'wood', 'lake'].includes(b.kind));
 /** Everyone near the player. People further off exist only in the simulation. */
 export class Crowd {
   list: Actor[] = [];
@@ -164,7 +165,7 @@ export class Crowd {
   private spawnWalker(kind: 'civ' | 'cop', near: number, far: number) {
     const { city, player: p, sim } = this.g;
     for (let t = 0; t < 8; t++) {
-      const open = streets(city.blocks), b = open[Math.floor(Math.random() * open.length)], c = Math.floor(Math.random() * 4), [x, z] = this.cornerPoint(b, c), d = Math.sqrt(dist2(x, z, p.x, p.z));
+      const out = outOfTown(city, p.x), open = streets(city.blocks).filter(q => outOfTown(city, q.x0) === out), b = open[Math.floor(Math.random() * open.length)], c = Math.floor(Math.random() * 4), [x, z] = this.cornerPoint(b, c), d = Math.sqrt(dist2(x, z, p.x, p.z));
       if (d < near || d > far) continue;
       const ahead = ((x - p.x) * -Math.sin(p.yaw) + (z - p.z) * -Math.cos(p.yaw)) / d;
       if (ahead > 0.5 && d < 60) continue;
@@ -231,7 +232,7 @@ export class Crowd {
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
-    for (let i = civs, most = Math.round(28 * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
+    for (let i = civs, most = Math.round((outOfTown(city, p.x) ? 9 : 28) * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2 + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
