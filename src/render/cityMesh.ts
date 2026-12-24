@@ -1,11 +1,13 @@
 import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
+import { barnTop, county, countyArea, mouth, round, tunnel, wild } from './country';
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { outOfTown } from '../world/country';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
@@ -39,6 +41,8 @@ const TINTS: Record<string, number[]> = {
   industrial: [0x8c9698, 0xa8765c, 0x7c8a78, 0xb0a088], rowhouse: [0xd8c8a0, 0x9cb0a4, 0xb87a68, 0xc8bcb0, 0x8c9cac],
   suburb: [0xe8e4d8, 0xb8c8c4, 0xd8c8a8, 0xc8a090, 0xa8b4c4, 0xc8d0b0],
 };
+/** Barns are red, or were. */
+const BARNS = [0xb84a3a, 0xa8443a, 0x98605a, 0xc8c0b0];
 /** The wall colours of a district in this city. */
 const tintsOf = (city: City, kind: DistrictKind) => (city.type && PALETTES[city.type]?.[kind]) || TINTS[kind];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -70,9 +74,19 @@ export function shopLayout(l: Lot) {
   return { clerk: at(shopCentre(l), D - 1.1), counter: at(shopCentre(l), D - 2.6), door: at(shopCentre(l), 0), depth: D };
 }
 
+/** Takes windows and does nothing with them: they were registered when the county was run dry. */
+const NO_GLASS = { add: () => -1, drop() {} } as unknown as Glass;
+
+/** Builds the county's meshes, if they aren't built yet, and returns what is new in the group. */
+export const visitCounty = (city: THREE.Group): THREE.Object3D[] => (city.userData.visit as () => THREE.Object3D[])();
+
 export function buildCity(city: City, material: THREE.Material, walls: Colliders, glass: Glass): THREE.Group {
   const group = new THREE.Group();
-  const mesh = (b: MeshBuilder) => { const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
+  const mesh = (b: MeshBuilder) => { if (b.dry) return new THREE.Mesh(); const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
+  // The county is out of sight from town, so its meshes wait for the first visit. Its walls and windows can't wait, so each
+  // part is run dry at once, which registers them, and again for the picture when somebody gets there.
+  const county_: ((dry: boolean) => void)[] = [], builder = (dry: boolean) => Object.assign(new CityBuilder(), { dry }), pen = (dry: boolean) => Object.assign(new MeshBuilder(), { dry });
+  const later = (part: (dry: boolean) => void) => { part(true); county_.push(part); };
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
 
   // Ground, water and sea wall.
@@ -93,7 +107,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const { dock } = city, seawall = (s: Strip, y: number) => { ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
   if (!shaped) for (const side of [0, 1, 2, 3] as const) {
     const [a, b] = side < 2 ? [X0 - 1, X1 + 1] : [Z0, Z1];
-    for (const [t0, t1] of side === dock.side ? [[a, dock.t0], [dock.t1, b]] : [[a, b]]) if (t1 - t0 > 0.1) seawall(shoreRect(city, side, t0, 0, t1, 1), 1);
+    for (const [t0, t1] of side === dock.side ? [[a, dock.t0], [dock.t1, b]] : round(a, b, mouth(city, side))) if (t1 - t0 > 0.1) seawall(shoreRect(city, side, t0, 0, t1, 1), 1);
   }
   // The quay has a low kerb, open where a pier runs out.
   const shore = (t0: number, q0: number, t1: number, q1: number) => shoreRect(city, dock.side, t0, q0, t1, q1), Q = DOCK_DEPTH, onX = dock.side < 2;
@@ -122,10 +136,21 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   /** Paving is kept clean downtown and has been left to darken elsewhere. */
   const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, suburb: 0xf4f0e8, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
+  if (city.country) tunnel(ground, city, 0, road, walls);
   const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
   if (markings.triangles) {
     const markMat = material instanceof THREE.ShaderMaterial ? worldMaterial() : material.clone(); markMat.polygonOffset = true; markMat.polygonOffsetFactor = -1; markMat.polygonOffsetUnits = -2;
     const markMesh = new THREE.Mesh(markings.build(), markMat); markMesh.matrixAutoUpdate = false; markMesh.frustumCulled = false; group.add(markMesh);
+    // The county has ground of its own, which is hidden from town, and the other way round.
+    if (city.country) {
+      const at = countyArea(city.country);
+      later(dry => {
+        const c = builder(dry), lines = pen(dry), stops = dry ? walls : new Colliders(); county(c, lines, city, road, stops); tunnel(c, city, 1, road, stops);
+        const far = mesh(c); far.userData.shade = true; show(far, at);
+        if (!dry) { const paint = new THREE.Mesh(lines.build(), markMat); paint.matrixAutoUpdate = false; group.add(paint); show(paint, at); }
+      });
+      const town = { x0: X0 - 160, x1: X1 + 160, z0: Z0 - 160, z1: Z1 + 160 }; show(land, town); show(markMesh, town);
+    }
   }
 
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
@@ -135,12 +160,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   /** Props no block has drawn yet. */
   const loose = new Set(city.props);
   // One mesh per block, so off-screen blocks cost nothing.
-  for (const b of city.blocks) {
-    let m = new CityBuilder(); const kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
+  const drawBlock = (b: Block, dry: boolean, walls: Colliders, glass: Glass) => {
+    let m = builder(dry); const kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
     // Where a building is going up, or has, the ground and the site are drawn apart so they can be drawn again.
     const site = city.landmarks.find(l => l.kind === 'site' && l.block === b.id), grows = !!site || city.lots.some(l => l.grown && l.block === b.id);
     const slabMark = m.mark, hasSlab = !!b.cut || b.kind === 'built' || b.kind === 'dock';
     if (b.kind === 'hill') terrain.hill(m, city, b);
+    else if (b.kind === 'field' || b.kind === 'wood' || b.kind === 'lake') wild(m, city, b, walls);
     else if (b.kind === 'water') { /* drawn with the ground */ }
     else if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
     else if (city.life && b.kind === 'built' && (b.yard || kind === 'suburb')) gardens(m, city, b, slab);
@@ -160,8 +186,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
     let soil: THREE.Mesh | undefined;
-    if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = new CityBuilder(); }
-    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
+    if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = builder(dry); }
+    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), l.barn ? BARNS : tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
     for (const l of city.landmarks) if (l.block === b.id && l !== site) landmark(m, l, city, walls);
     if (site) { const own = new CityBuilder(), kept = recording(walls); landmark(own, site, city, kept.walls); const q = mesh(own); show(q, b); q.userData.shade = true; growing.sites.set(b.id, { meshes: [q], boxes: kept.boxes, soil: soil! }); }
     else if (soil) growing.sites.set(b.id, { meshes: [], boxes: [], soil });
@@ -170,12 +196,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (b.kind !== 'dock' && (rail.axis === 'z' ? b.i : b.j) === rail.line) { const k = rail.axis === 'z' ? b.j : b.i; viaduct(m, rail, railLines[k], railLines[k + 1], walls, (x, z) => terrain.floor(city, x, z)); }
     const pier = city.dock.piers.find(p => p.block === b.id), within = (p: Prop, s: Strip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
     const main = mesh(m); show(main, b); main.userData.shade = true;
-    for (const l of city.lots) if (l.block === b.id && !l.grown) { const q = shops.get(l.id); if (q) q.mesh = main; }
+    for (const l of city.lots) if (l.block === b.id && !l.grown) { const q = shops.get(l.id); if (q && !dry) q.mesh = main; }
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id && !l.grown), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
-      const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
+      const d = pen(dry); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
+      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, l.barn ? BARNS : tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
+        if (l.barn) { barnTop(d, l, lite ? null : walls, color, lite); continue; }
         if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
         roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
@@ -183,18 +210,22 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     }
     if (lod.full || lod.lite) lods.push(lod);
     for (const l of city.lots) if (l.grown && l.block === b.id) raise(l);
-  }
+  };
+  for (const b of city.blocks) if (outOfTown(city, b.x0)) later(dry => drawBlock(b, dry, dry ? walls : new Colliders(), dry ? glass : NO_GLASS)); else drawBlock(b, false, walls, glass);
   // Alleys lie between blocks, and what stands in them is drawn an alley at a time. Whatever is still left stands on its own.
   const inside = (p: Prop, a: Strip) => p.x >= a.x0 && p.x <= a.x1 && p.z >= a.z0 && p.z <= a.z1, rest = [...loose];
   const strays = city.alleys.map(a => ({ at: a, props: rest.filter(p => inside(p, a) && loose.delete(p)) }));
   for (const p of loose) strays.push({ at: { x0: p.x, z0: p.z, x1: p.x, z1: p.z }, props: [p] });
   for (const { at, props } of strays) {
-    const lod: LodPair = { at, near: false };
-    for (const lite of [false, true]) {
-      const d = new MeshBuilder(); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, false, lite);
-      if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; }
-    }
-    if (lod.full || lod.lite) lods.push(lod);
+    const draw = (dry: boolean) => {
+      const lod: LodPair = { at, near: false };
+      for (const lite of [false, true]) {
+        const d = pen(dry); for (const p of props) streetProp(d, p, lite || (!dry && outOfTown(city, at.x0)) ? new Colliders() : walls, false, lite);
+        if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; }
+      }
+      if (lod.full || lod.lite) lods.push(lod);
+    };
+    if (outOfTown(city, at.x0)) later(draw); else draw(false);
   }
 
   const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city);
@@ -218,6 +249,11 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       posted = paint(); group.add(...posted);
     }
     return added;
+  };
+  group.userData.visit = () => {
+    if (!county_.length) return [];
+    const before = group.children.length; for (const part of county_.splice(0)) part(false);
+    return group.children.slice(before);
   };
   return group;
 
@@ -448,16 +484,19 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   // Each business has its own surfaces. A surface without a scale covers a wall once from floor to ceiling.
   const faces: Face[] = [], face = (floor: boolean, p: V3, e1: V3, e2: V3, shade: number) => faces.push({ at: m.verts, floor, p, e1, e2, len: Math.hypot(...e1), tall: Math.hypot(...e2), shade });
   shops.set(l.id, { mesh: null, faces, look, height: top - y, on: '' });
+  // A body shop's walls and ceiling go on up: the inside of the front above the windows, too.
+  const high = highBay(l) ? BAY_CEIL : top;
   const [a, b] = shopSpan(l), e0 = b - 0.9 - 0.475, e1 = e0 + 0.95, back: Paint = look.back ? { ...look.back, glow } : inside, fs = look.floor.scale ?? 3;
   const lined = (p: readonly [number, number, number], e: [number, number, number], len: number, y0: number, y1: number, m: Paint, k: number) => m.scale ? { p, e, u: len / m.scale, v: (y1 - y0) / m.scale, y0, y1, m, k } : { p, e, u: len / 3, v: (y1 - y0) / (top - y), y0, y1, m, k };
   for (const q of [
-    lined(P(a, y, 0), S(N, D), D, y, top, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, top, inside, 0.9),
+    lined(P(a, y, 0), S(N, D), D, y, high, inside, 0.8), lined(P(b, y, D), S(N, -D), D, y, high, inside, 0.9),
+    ...(high > top ? [lined(P(b, top, 0.06), S(R, a - b), b - a, top, high, inside, 0.9), lined(P(a, top, D), S(R, b - a), b - a, top, high, inside, 0.95)] : []),
     // The back wall has a staff door in it.
     lined(P(a, y, D), S(R, e0 - a), e0 - a, y, top, back, 0.95), lined(P(e1, y, D), S(R, b - e1), b - e1, y, top, inside, 0.95), lined(P(e0, y + DOOR_H, D), S(R, e1 - e0), e1 - e0, y + DOOR_H, top, inside, 0.95),
   ]) { face(false, q.p, q.e, up(q.y1 - q.y0), q.k); m.quad(q.p, q.e, up(q.y1 - q.y0), q.u, q.v, q.m, q.k); }
   face(true, P(a, y + 0.02, 0), S(R, b - a), S(N, D), 1);
   m.quad(P(a, y + 0.02, 0), S(R, b - a), S(N, D), (b - a) / fs, D / fs, { ...look.floor, glow: glow * 0.9 });
-  m.quad(P(a, top, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
+  m.quad(P(a, high, D), S(R, b - a), S(N, -D), 2, 2, { tex: 'white', color: look.ceil ?? 0xd8d2c4, glow }, 0.8);
   if (hasAwning(l)) m.quad(P(a, 2.75, -1.2), S(R, b - a), add(S(N, 1.2), up(0.35)), (b - a) / 2, 1, { tex: 'awning', color: cloth }, 0.95);
   const M = new THREE.Matrix4(), solids = (u0: number, v0: number, u1: number, v1: number) => [...f.at(a + u0, v0), ...f.at(a + u1, v1)] as const;
   storefront(l, {

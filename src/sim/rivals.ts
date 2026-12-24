@@ -134,7 +134,7 @@ export function posts(sim: Sim, o: Outfit) {
   rest.forEach((m, i) => { m.post = shops.length && (i || rest.length < 3) ? shops[(i + (shops.length > 1 ? 1 : 0)) % shops.length].lot : -1; });
 }
 function settle(sim: Sim, rng: Rng, g: Gang) {
-  const { state: s, city } = sim, held = s.biz.filter(b => b.faction >= 0), open = s.biz.filter(b => b.faction === -1 && b.status === 'free' && b.owner >= 0 && sim.kind(b) !== 'bank' && !s.people[b.owner].met && !s.people[b.owner].crew && gap(sim, b.lot, city.home) > 95);
+  const { state: s, city } = sim, held = s.biz.filter(b => b.faction >= 0), open = s.biz.filter(b => b.faction === -1 && b.status === 'free' && b.owner >= 0 && sim.kind(b) !== 'bank' && !city.corners[sim.lot(b).corner].roads && !s.people[b.owner].met && !s.people[b.owner].crew && gap(sim, b.lot, city.home) > 95);
   if (!open.length) return;
   const room = (b: Biz) => Math.min(...held.map(h => gap(sim, h.lot, b.lot) * (h.faction ? 1 : 0.8))), seat = open.reduce((a, b) => (room(b) > room(a) ? b : a));
   for (const b of open.sort((a, c) => gap(sim, a.lot, seat.lot) - gap(sim, c.lot, seat.lot)).slice(0, 3)) {
@@ -155,7 +155,7 @@ function ready(sim: Sim) {
     r.outfits.push(o); o.lair = hideout(sim, rng, shopsOf(sim, g)[0]?.lot ?? city.home, true);
     join(sim, rng, o, true); for (let i = 0; i < RIVALS.start[g - 1]; i++) join(sim, rng, o); posts(sim, o);
   }
-  const spots = rng.shuffle(city.corners.filter(c => { const shops = s.biz.filter(b => sim.lot(b).corner === c.id); return shops.filter(b => b.status === 'free').length > 1 && shops.every(b => b.faction === -1 && !s.people[b.owner]?.met && sim.kind(b) !== 'bank' && gap(sim, b.lot, city.home) > 110) && sim.control(c.id) < 0; }));
+  const spots = rng.shuffle(city.corners.filter(c => { if (c.roads) return false; const shops = s.biz.filter(b => sim.lot(b).corner === c.id); return shops.filter(b => b.status === 'free').length > 1 && shops.every(b => b.faction === -1 && !s.people[b.owner]?.met && sim.kind(b) !== 'bank' && gap(sim, b.lot, city.home) > 110) && sim.control(c.id) < 0; }));
   for (const c of spots) {
     if (r.crews.length >= RIVALS.crews) break; if (r.crews.some(q => c.adj.includes(q.corner))) continue;
     const lot = rng.pick(s.biz.filter(b => sim.lot(b).corner === c.id && b.status === 'free')).lot, stash = hideout(sim, rng, lot, false); if (stash < 0) continue;

@@ -61,7 +61,7 @@ function planner(g: Game, panel: Panel, r: Route, picked?: Stop): HTMLElement {
   const { sim } = g, add = (at: Stop['at']) => addStop(sim, r, at);
   m.round = {
     stops: () => r.stops.map(s => ({ ...pointOf(sim, s.at), name: stopName(sim, s.at), off: !!s.off, picked: s === picked })),
-    line: () => { const on = r.stops.filter(s => !s.off); if (on.length < 2) return []; const a = pointOf(sim, on[0].at); return [[a.x, a.z], ...on.flatMap((s, i) => way(g.city, pointOf(sim, s.at), pointOf(sim, on[(i + 1) % on.length].at)))]; },
+    line: () => { const on = r.stops.filter(s => !s.off); if (on.length < 2) return []; const a = pointOf(sim, on[0].at); return [[a.x, a.z], ...on.flatMap((s, i) => way(g.city, pointOf(sim, s.at), pointOf(sim, on[(i + 1) % on.length].at)).map(([x, z]): [number, number] => [x, z]))]; },
     spots: () => STOPS.filter(h => (h.open?.(sim) ?? true) && !r.stops.some(s => s.at === h.id)).map(h => ({ ...h.point(sim), name: h.name(sim), add: () => panel.act(() => add(h.id)) })),
     can: l => ordersAt(sim, l.id).length > 0,
     add: l => panel.act(() => (l ? add(l.id) : { ok: false, text: 'Nothing there to call at. Shops and your own places work.' })),

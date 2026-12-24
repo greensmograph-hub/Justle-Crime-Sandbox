@@ -46,6 +46,7 @@ export const LONGEST = 24;
 export function nameShops(city: City): City {
   const rng = new Rng(city.seed ^ 0x3b9ac9f), names = makeNamer(rng), used = new Set(city.lots.map(l => l.name)), decks = new Map<BizKind, string[]>();
   for (const l of city.lots) {
+    if (l.block >= 0 && city.blocks[l.block].district === city.country?.district) continue; // the shops out in the county come with names of their own
     const ends = l.biz ? END[l.biz] : undefined; if (!ends || brandOf(l) || l.id === city.home) continue;
     let deck = decks.get(l.biz!); if (!deck) decks.set(l.biz!, (deck = rng.shuffle([...(OWN[l.biz!] ?? [])])));
     const end = rng.pick(ends), corner = city.corners[l.corner], how = rng.next();

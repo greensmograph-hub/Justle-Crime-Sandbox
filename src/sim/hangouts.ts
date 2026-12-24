@@ -77,7 +77,7 @@ function arrive(sim: Sim) {
   if (x.den < 0 || r.crews.some(c => c.hustle)) return;
   const rng = new Rng(s.seed ^ 0x2c9f1a3), names = makeNamer(rng), lot = lotOf(x.den), at = lotPoint(city.lots[lot], 0);
   // Each counts as living in a district of its own near the den, under a number no corner crew has.
-  const free = city.corners.filter(c => !r.crews.some(q => q.corner === c.id)).sort((a, b) => dist2(a.x, a.z, at.x, at.z) - dist2(b.x, b.z, at.x, at.z));
+  const free = city.corners.filter(c => !c.roads && !r.crews.some(q => q.corner === c.id)).sort((a, b) => dist2(a.x, a.z, at.x, at.z) - dist2(b.x, b.z, at.x, at.z));
   HUSTLE.handles.slice(0, free.length).forEach((handle, i) => {
     const id = s.people.length;
     s.people.push({ id, first: names.first(), last: names.surname(), family: 20000 + id, job: 'gang', lot: x.den, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 });
