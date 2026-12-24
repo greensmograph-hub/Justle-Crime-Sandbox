@@ -5,6 +5,7 @@ import { ITEMS, POCKET, type Item } from './data';
 import type { Feature } from './features';
 import { HOURS, clock, within } from './schedule';
 import type { Biz, Person, Sim } from './sim';
+import { collecting, seize, valuables } from './seize';
 import { FINDS, LOOT_ROOM, keep, type Find, type Thing } from './street';
 
 /**
@@ -58,11 +59,22 @@ export function whose(sim: Sim, place: number) {
   const u = unitOf(sim.city, place); return u ? `belongs to ${u.name}` : "somebody's";
 }
 
+/** Ids of valuables left for a debt, far from those of anything else. */
+const PLANTED = 10_000_000;
+/** What something counts for against a debt. */
+export const worthOf = (ware: Ware, cash = 0) => cash + (ware in ITEMS ? ITEMS[ware as Item].price : FINDS[ware as Find].value);
 /** `u` and `v` are how far across and back in the room it lies, 0 to 1. */
 export interface Owned { id: number; thing: Thing; u: number; v: number }
 /** The things still lying in a place. Nothing in the player's own places is anybody else's. */
 export function ownedIn(sim: Sim, place: number): Owned[] {
-  const b = sim.bizAt(place), s = sim.state; if (b && (b.faction === 0 || b.status === 'shut' || sim.kind(b) === 'bank' || sim.kind(b) === 'home')) return [];
+  const b = sim.bizAt(place), s = sim.state; if (b && (b.faction === 0 || sim.kind(b) === 'bank' || sim.kind(b) === 'home')) return [];
+  // A place with a debt to collect has enough lying about to cover it, shut down or not.
+  const job = collecting(sim, place), planted: Owned[] = [];
+  if (job) {
+    const had = s.x.burglary.taken[place]?.ids ?? [], list = valuables(job, k => FINDS[k].value);
+    list.forEach((thing, i) => { const id = PLANTED + job.id * 20 + i; if (!had.includes(id)) planted.push({ id, thing, u: ((i * 3) % list.length + 0.5) / list.length, v: (i * 0.37 + 0.2) % 1 }); });
+  }
+  if (b?.status === 'shut') return planted;
   const gone = s.x.burglary.taken[place], rng = new Rng((s.seed ^ Math.imul(place + 11, 0x2c1b3c6d)) >>> 0);
   const list = b ? LYING[sim.kind(b)] ?? AT_HOME : AT_HOME, n = rng.int(1, 3), out: Owned[] = [];
   const skip = gone && s.day - gone.day < RESTOCK ? gone.ids : [];
@@ -71,7 +83,7 @@ export function ownedIn(sim: Sim, place: number): Owned[] {
     const u = (id + rng.range(0.2, 0.8)) / n, v = rng.range(0, 1);
     if (!skip.includes(id)) out.push({ id, thing: { kind, cash }, u, v });
   }
-  return out;
+  return [...out, ...planted];
 }
 /** One kind of thing a shop has out on its shelves: goods the player can use and sell on, or small things for the pawnbroker. */
 export type Ware = Item | Find;
@@ -99,6 +111,8 @@ export function shelfStock(sim: Sim, place: number, shelf: number): Unit[] {
 /** Puts one thing off a shelf in the player's pockets. Says no when there is no room, and then it stays on the shelf. */
 export function pocketWare(sim: Sim, place: number, unit: Unit): { ok: boolean; text: string } {
   const { ware } = unit, name = wareName(ware).toLowerCase();
+  const owed = seize(sim, place, worthOf(ware), wareName(ware));
+  if (owed) { markTaken(sim, place, unit.id); return { ok: true, text: owed }; }
   if (ware in ITEMS) {
     if (sim.pocketUsed() >= POCKET) return { ok: false, text: 'Your pockets are full.' };
     sim.state.bag[ware as Item]++;
@@ -152,9 +166,11 @@ function cashIn(sim: Sim, ware: Ware, id: number) {
 }
 /** Goes through a piece of furniture and pockets what is in it. What there is no room for stays where it is. */
 export function search(sim: Sim, at: Stash): { ok: boolean; text: string; took: Ware[]; cash: number } {
-  const from = FURNISHING[at.kind], stock = stashStock(sim, at), took: Ware[] = [], names: string[] = []; let cash = 0;
+  const from = FURNISHING[at.kind], stock = stashStock(sim, at), took: Ware[] = [], names: string[] = []; let cash = 0, owed = '';
   for (const unit of stock) {
     const { ware } = unit, c = cashIn(sim, ware, unit.id);
+    const aside = seize(sim, at.key, worthOf(ware, c), wareName(ware));
+    if (aside) { markTaken(sim, at.key, unit.id); took.push(ware); owed = aside; continue; }
     if (ware === 'bills' || ware === 'coins') { keep(sim, { kind: ware, cash: c }, null); markTaken(sim, at.key, unit.id); cash += c; }
     else if (ware === 'wallet' || ware === 'purse') { if (!pocketWare(sim, at.key, unit).ok) continue; sim.state.dirty += c; cash += c; names.push(wareName(ware).toLowerCase()); }
     else { if (!pocketWare(sim, at.key, unit).ok) continue; names.push(wareName(ware).toLowerCase()); }
@@ -162,7 +178,8 @@ export function search(sim: Sim, at: Stash): { ok: boolean; text: string; took: 
   }
   if (!stock.length) return { ok: true, text: `Nothing worth taking in ${from}`, took, cash };
   if (!took.length) return { ok: false, text: `No room for what is in ${from}`, took, cash };
-  return { ok: true, text: `In ${from}: ${[...(cash ? [`$${cash}`] : []), ...names].join(', ')}`, took, cash };
+  const mine = [...(cash ? [`$${cash}`] : []), ...names].join(', ');
+  return { ok: true, text: [owed, mine && `In ${from}: ${mine}`].filter(Boolean).join('. '), took, cash };
 }
 export function markTaken(sim: Sim, place: number, id: number) {
   const t = sim.state.x.burglary.taken, old = t[place];

@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A debt you can't get out of somebody in person can be made up in goods. Whatever you take of value from a debtor's business or home counts against what they owe. A collection job is done and paid the moment it is covered. For somebody who owes your gambling house, you get the money and their debt goes down. Businesses that have closed down can come up for collection jobs too, and there are always enough valuables inside. Breaking in still counts as breaking in.
+- Test tour: "A debt at a place that closed down".
 - Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
 - Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
 - A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.
