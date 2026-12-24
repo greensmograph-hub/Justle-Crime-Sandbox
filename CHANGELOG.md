@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.68.0
 
 - Weed takes 3 days to grow instead of 16 hours, through seedling, leafy and flowering stages, and gives 26 instead of 20. A new game's plant starts half grown.
 - Water plants every day. Let one go dry and it grows slowly and gives less, and past most of a day dry it comes out as dry weed, which sells for less and can't be used in machines.
