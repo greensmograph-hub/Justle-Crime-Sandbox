@@ -85,7 +85,7 @@ describe('crew on the floor', () => {
 
 describe('crowding', () => {
   it('counts only those on duty, and feeds the federal file', () => {
-    const { s, b } = works(4, []), room = roomForCrew(s, b), them = hands(s, room + 3);
+    const { s, b } = works(4, []), room = roomForCrew(s, b), them = hands(s, room + 3); s.state.furn = s.state.furn.filter(f => f.kind !== 'planter'); // nothing growing at home, so only the crowd is on file
     for (const p of them) s.assign(p, 'idle', b.lot); expect(crowded(s)).toEqual([]);
     for (const p of them) s.assign(p, 'guard', b.lot); expect(crowded(s)).toEqual([{ b, over: 3 }]);
     s.state.dirty = 1e5; const file = () => s.state.x.feds.file; s.advance(72); expect(file()).toBeGreaterThan(5); expect(s.state.x.feds.proof[0]).toContain('Too many people'); expect(s.state.x.posts.told).toContain(b.lot);

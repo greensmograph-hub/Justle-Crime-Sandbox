@@ -10,6 +10,10 @@ Start here if you are an agent or a person picking up work on Justle. `README.md
 - Pull `justle-next` before you start and again before you merge. Work on your own branch, in small tested changes. Never push over another agent's branch, and never force push a shared one.
 - The Claude project merges its own threads' work. The gang agent and Gemini do not merge on their own: the gang agent merges a branch only when the owner says so, and Gemini's are reviewed (see below).
 
+## Known failing
+
+Since weed was slowed to 3 days, most checks in `test/balance.test.ts` fail: every route reaches day 30 with about half the money it had. The owner has not yet chosen whether to keep that pace, so the targets are unchanged.
+
 ## Who has what
 
 The owner split the new design (production chains, street selling, cars, new areas) between two Claude agents.
@@ -17,7 +21,7 @@ The owner split the new design (production chains, street selling, cars, new are
 | Who | What |
 | --- | --- |
 | The Claude agent that built the gangs ("the gang agent") | **Next: the three jobs below.** Corners and crews that grow; cars, racing and the Exporter; the countryside and the airport. Also still its own: crew posts and schedules (`src/sim/posts.ts`, `src/game/posts.ts`), schedules and needs for everybody, gangs, clubs, smuggling, politics, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
-| The Claude project (several threads) | **The economy:** slower, riskier production starting with weed (being built now), the other production chains including Brick and Sparkle, their supply contacts and cartels, the Flash system, legal businesses, federal prison and the endings. Also gambling, the Tab menu, the map screen, addresses and offices, banks, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
+| The Claude project (several threads) | **The economy:** slower, riskier production starting with weed (done: `src/sim/grow.ts`), then the other production chains including Brick and Sparkle, their supply contacts and cartels, the Flash system, legal businesses, federal prison and the endings. Also gambling, the Tab menu, the map screen, addresses and offices, banks, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
 | Gemini (Antigravity, on the owner's PC) | Flickering geometry and textures, then rendering performance, mostly in `src/render/`. It pushes `gemini/` branches and does not merge: the Claude project reviews and merges them |
 
 Only the Claude project installs builds on the owner's PC.

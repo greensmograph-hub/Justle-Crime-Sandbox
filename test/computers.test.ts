@@ -59,7 +59,7 @@ describe('break-ins', () => {
     const s = new Sim(9), [a, b] = put(s, 'computer', 2); s.state.bank = 15; s.state.dirty = 100;
     for (let i = 0; i < 3; i++) expect(addAntivirus(s, a.id).ok).toBe(true);
     expect(addAntivirus(s, a.id).ok).toBe(false); expect([s.state.bank, s.state.dirty]).toEqual([0, 85]); expect(unprotected(s).map(f => f.id)).toEqual([b.id]);
-    s.advance(24); expect(s.state.dirty).toBe(55);
+    s.advance(24); expect(s.state.dirty).toBe(47); // levels, and the light over the plant at home
     expect(cutAntivirus(s, a.id).ok).toBe(true); expect(avLevel(a)).toBe(2); expect(cutAntivirus(s, b.id).ok).toBe(false);
     s.state.dirty = 5; s.state.bank = 0; s.advance(24); expect(avLevel(a)).toBe(0);
   });

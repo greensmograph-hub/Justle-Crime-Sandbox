@@ -18,7 +18,7 @@ import type { Biz, Person, Result, Sim } from './sim';
  * the everyday signs of a large operation, it empties slowly, and as it fills they do more: watch your places, turn
  * people close to you, choke your bank, search and seize, and in the end come for you.
  */
-export type Proof = 'parcel' | 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found';
+export type Proof = 'parcel' | 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found' | 'power';
 export interface Feds {
   /** 0 to 100. */ file: number; /** The most stages they ever reached, so the player hears of each once. */ told: number; /** They have looked into you before. */ known: boolean;
   /** What is in the file, newest first. */ proof: string[]; /** Hour of the last serious crime. */ last: number;
@@ -88,7 +88,7 @@ export function conductSearch(sim: Sim) {
   const { goods, machines, cash } = evidenceAt(sim, b), found = goods + machines.length > 0 || cash >= 500, name = sim.lotName(b.lot); f.searched = { lot: r.lot, found, n: f.searched.n + 1 };
   if (!found) { add(sim, -FEDS.clean); sim.report(`Federal agents searched ${name} and left with nothing`); sim.say(`Agents searched ${name} and found nothing. Their case took a beating`, 'good'); return; }
   const seized = cash >= 500 ? loseCash(sim, b.lot, true) : 0; const gone = new Set(cratesIn(sim, b.lot)); s.crates = s.crates.filter(c => !gone.has(c)); const safe = hiddenGoods(sim, b); for (const k of ITEM_KEYS) if (contraband(sim, k)) b.store[k] = safe[k] ?? 0;
-  for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (contraband(sim, k)) m.load[k] = 0; if (shady(sim, m.kind)) { m.left = 0; m.done = 0; m.extra = 0; } }
+  for (const m of s.furn) if (m.lot === b.lot) { for (const k of Object.keys(m.load) as Item[]) if (contraband(sim, k)) m.load[k] = 0; if (shady(sim, m.kind)) { m.left = 0; m.done = 0; m.extra = 0; delete m.shake; delete m.was; } }
   const den = s.x.gambling.dens[b.lot]; if (den?.open) { loseBank(sim, b.lot); den.crowd = 0; den.shutUntil = Math.max(den.shutUntil, sim.now() + 48); for (const g of s.x.gambling.regulars) if (g.den === b.lot) g.here = false; }
   const taken = machines.slice(0, 3); s.furn = s.furn.filter(m => !taken.includes(m)); b.wash = 0; b.closedUntil = Math.max(b.closedUntil, sim.now() + 24);
   for (const p of sim.crew()) if (p.post === b.lot && working(sim, p) && (p.crew === 'operator' || p.crew === 'manager')) { arrest(sim, p); break; }

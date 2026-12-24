@@ -254,18 +254,22 @@ The framework for anything that produces: it is an object placed in a space the 
 
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
-- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 16 game hours. Soil stays wet for 10 hours, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
+- `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 3 game days. Soil stays wet for a day, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
 - `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Harvest` (crystal tank) and `Load` (inhaler press). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
 - **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. The `cutting` table cuts a Brick into `CHIPS.per` pocket-sized `chip`s (its recipe; the job by hand is `Cut` in `src/game/craftRules.ts`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which grows best in the cool of night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
+## Growing weed
+
+`src/sim/grow.ts` (numbers in `GROW`) is what a crop costs and risks while it grows: $8 a day for each grow light, mold that spreads between crowded plants without fans, pests (the ordinary ones, see `pests.ts`), police and then agents noticing more than 8 lamps in one place, and thieves going for farms near harvest. A plant let go dry comes out as `shake` (dry weed), which shops that take weed also buy. Smell is in `risks.ts`: a carbon filter covers 4 plants or machines. A planter begun under the old rules carries no `crop` mark and finishes as it would have. `test/grow.test.ts` checks all of it.
+
 ## Crew
 
 Who works on what and how many a place can hide are in `src/sim/crew.ts` (numbers in `CREW`), what they do in sight in `src/game/crew.ts`, and their card's rows in `src/ui/crew.ts`. `test/crew.test.ts` checks them.
 
-- The simulation does the earning. An operator only runs the machines `looksAfter` gives them; with nothing chosen that is all of them.
+- The simulation does the earning. An operator only runs the machines `looksAfter` gives them; with nothing chosen that is all of them, and never more than 5 (`HANDFUL` in `src/sim/posts.ts`).
 - To walk anybody somewhere, through doors, in and out of buildings and up stairs, call `crowd.travel(actor, spot, speed, dt)` every frame until it answers true. They have to be in `stand` mode.
 
 ## Schedules
