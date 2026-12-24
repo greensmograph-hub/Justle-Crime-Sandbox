@@ -2,6 +2,7 @@
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
  */
+import { forSale } from '../sim/landlord';
 import { standOne } from '../game/dolly';
 import { loadOf } from '../sim/dolly';
 import { money } from '../core/money';
@@ -37,6 +38,7 @@ const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (
 const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
 
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
+const RENT_GOAL = 1000, land = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('land', id, title, todo, expect, done);
 const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
@@ -126,7 +128,35 @@ export const SCENARIOS: Scenario[] = [
       ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ],
     },
-    {
+  {
+    id: 'land', title: 'Landlord',
+    brief: 'You have money in the bank and nothing that earns while you sleep. Buy a run-down building, get its flats fit to live in, pick who moves in, and collect the rent.',
+    kit: '$11,000 in the bank, $1,500 in your pocket, and one person ready to work for you, who can be your superintendent. Rival gangs are calm. Pipes burst and tenants behave as they will.',
+    goal: { text: `Take ${money(RENT_GOAL)} in rent`, want: RENT_GOAL, have: s => stat(s, 'rentIn'), show: money, par: 9 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 1500 },
+      sim: s => {
+        s.state.bank = 11000; s.state.hour = 10;
+        const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
+        p.rel = s.trustFor('hire', p) + 2; p.met = true;
+      },
+      place: g => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; },
+    },
+    tasks: [
+      land('buy', 'Buy a building', 'Open the phone (Tab), Empire, and under "Run-down buildings for sale" buy one.', 'It costs clean money from the bank, and every flat in it needs work.', s => stat(s, 'buildings') > 0),
+      land('repair', 'Repair a flat', 'Pick a flat on the Empire page and plan the repairs. Have the materials sent round or carry them in, then work at the ladder.', 'Four walls and the floor, and the flat is clean and fit to live in.', s => stat(s, 'repaired') > 0),
+      land('super', 'Make somebody superintendent', 'Hire the person who knows you (Tab, People) and, on their card, make them superintendent.', 'They repair the other flats once the materials are there, spray pests and notice things.', s => !!s.state.x.landlord && s.state.x.landlord.super >= 0),
+      land('check', 'Look into somebody', 'On a repaired flat, pay to look into one of the people asking.', 'You learn whether they pay on time, break things or want the flat for a grow.', s => stat(s, 'checked') > 0),
+      land('let', 'Let a flat', 'Give somebody the keys.', 'They live there. Knock and they answer.', s => stat(s, 'lettings') > 0),
+      land('goal', `Take ${money(RENT_GOAL)} in rent`, 'Fill the building and keep it in repair. Ask late payers at the door, and put out whoever will not pay.', 'Rent arrives each morning, less upkeep.', s => stat(s, 'rentIn') >= RENT_GOAL),
+    ],
+    numbers: s => [
+      ['Rent taken', money(stat(s, 'rentIn'))], ['Upkeep and insurance', money(stat(s, 'paidUpkeep'))], ['Materials sent round', money(stat(s, 'paidSupplies'))], ['Paid for the building', money(stat(s, 'paidProperty'))],
+      ['Flats repaired', `${stat(s, 'repaired')}`], ['Lettings', `${stat(s, 'lettings')}`], ['Breakages', `${stat(s, 'breakages')}, grows busted ${stat(s, 'growBusts')}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+    ],
+  },
+  {
     id: 'corner', title: 'Two corners',
     brief: 'You hold two corners. One is running, but a gang sells right next to your seller and the money looks light. The other one is empty. Sort out the first, open the second, and take $3,000 in the street.',
     kit: '$900 in your pocket, a corner store of yours with weed, vapes and Brick chips on the shelf, one runner already selling, and three people ready to work for you. Gangs are calm, apart from the one on your corner. Police behave as usual.',

@@ -3,6 +3,7 @@ import { lotOf, lotPoint } from '../world/city';
 import { BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
 import { decorPlaces, hasPaid, themeOf, wornAt, type Theme } from './decor';
 import { memberOf } from './crew';
+import { emptyFlat, flatAt, landOf, needsRepair, repaired, superOf, tidy } from './landlord';
 import type { Feature } from './features';
 import { dark, inPlace } from './lease';
 import { leave } from './porch';
@@ -14,7 +15,8 @@ import { count, listGoods, type Goods } from './upgrades';
  * Renovation jobs: a new look for a place takes materials and labor. The look is picked on the phone, the materials are
  * carried in, taken off the racks or sent round, and then somebody does the work, one wall at a time and the floor last: the
  * player by hand, or crew posted there. While work is under way the place is closed to customers.
- * Repairs, tenants and rents come later. `finish` is what they will read for how well a place was done.
+ * A repair to a flat in the player's apartment building is the same kind of job, see landlord.ts, which reads `finish` for
+ * how well a place was done.
  */
 export const RENO = {
   /** Four walls and the floor. */ steps: 5,
@@ -39,20 +41,30 @@ const kinds = (g: Goods) => (Object.keys(g) as Item[]).filter(k => g[k]! > 0);
 export const jobAt = (sim: Sim, place: number): Reno | undefined => sim.state.x?.reno?.jobs[place];
 /** Walls and floor done so far, 0 to 5. */
 export const stepOf = (j: Reno) => Math.min(RENO.steps, Math.floor(j.done + 1e-9));
-export const lookName = (id: string | null) => themeOf(id ?? undefined)?.name ?? 'As it came';
+export const lookName = (id: string | null) => (id === REPAIR ? 'Repairs' : themeOf(id ?? undefined)?.name ?? 'As it came');
+export const REPAIR = 'repair';
+/** Where work can be going on: the player's own places, and the flats they let. */
+const worked = (sim: Sim, place: number) => decorPlaces(sim).includes(place) || !!flatAt(sim, place);
+/** Where materials are kept: the place's own racks, or those at home for a flat. */
+const racks = (sim: Sim, place: number) => sim.bizAt(place) ?? sim.bizAt(sim.city.home)!;
 
 /** How much more than an ordinary place this one takes, from its floor space. */
 const size = (sim: Sim, place: number) => Math.min(2, Math.max(0.5, sim.space(place) / 60));
 export function needsFor(sim: Sim, place: number, id: string | null): Goods {
   if (id !== null && hasPaid(sim, place, id)) return {};
-  const base = id === null ? { paint: 4 } : themeOf(id)!.needs, k = size(sim, place);
+  // A flat that has only had something broken takes less than one that was let go.
+  const base = id === REPAIR ? (flatAt(sim, place)?.fixed ? { lumber: 2, pipes: 2 } : { lumber: 4, bricks: 5, pipes: 3 }) : id === null ? { paint: 4 } : themeOf(id)!.needs, k = size(sim, place);
   return Object.fromEntries(Object.entries(base).map(([item, n]) => [item, Math.max(1, Math.round(n! * k))]));
 }
 export const stepHours = (sim: Sim, place: number) => RENO.hours[0] + (RENO.hours[1] - RENO.hours[0]) * ((size(sim, place) - 0.5) / 1.5);
 
 // ---------- who sees to it ----------
 /** Crew posted at a place and on shift. They pick up a brush. */
-export const painters = (sim: Sim, place: number): Person[] => sim.state.people.filter(p => p.crew && p.crew !== 'idle' && p.post === place && working(sim, p)).sort((a, b) => memberOf(sim, b).level - memberOf(sim, a).level).slice(0, RENO.hands);
+export function painters(sim: Sim, place: number): Person[] {
+  // In the apartment building it is the superintendent's work.
+  if (flatAt(sim, place)) { const s = superOf(sim); return s && working(sim, s) ? [s] : []; }
+  return sim.state.people.filter(p => p.crew && p.crew !== 'idle' && p.post === place && p.id !== landOf(sim).super && working(sim, p)).sort((a, b) => memberOf(sim, b).level - memberOf(sim, a).level).slice(0, RENO.hands);
+}
 const pace = (sim: Sim, team: Person[]) => team.reduce((n, p) => n + 1 + RENO.level * (memberOf(sim, p).level - 1), 0);
 /** Hours until the crew there would be done, or null with nobody to do it. */
 export function hoursLeft(sim: Sim, place: number): number | null {
@@ -64,7 +76,7 @@ export const closedForWork = (sim: Sim, place: number) => { const j = jobAt(sim,
 
 // ---------- the job ----------
 function fromRacks(sim: Sim, place: number) {
-  const j = jobAt(sim, place), b = sim.bizAt(place); if (!j || !b) return 0; let n = 0;
+  const j = jobAt(sim, place), b = racks(sim, place); if (!j) return 0; let n = 0;
   for (const k of kinds(j.need)) n += take(j, k, b.store[k], a => { b.store[k] -= a; });
   return n;
 }
@@ -86,18 +98,25 @@ function fromFloor(sim: Sim, place: number) {
 function stocked(sim: Sim, place: number) { const j = jobAt(sim, place); if (j && !j.stocked && !count(j.need)) { j.stocked = true; sim.bump('renoStocked'); } }
 /** Why a look can't be planned here, or null. */
 export function cantPlan(sim: Sim, place: number, id: string | null): string | null {
-  if (!decorPlaces(sim).includes(place)) return 'You need to own or rent the place.';
+  if (!decorPlaces(sim).includes(place) && !(flatAt(sim, place)?.fixed && emptyFlat(sim, place))) return flatAt(sim, place) ? 'Repair it, and do it while nobody lives there.' : 'You need to own or rent the place.';
   if (id !== null && !themeOf(id)) return 'No such look.';
   const j = jobAt(sim, place); if (j) return j.done > 0 ? 'Finish the work that is under way first.' : j.theme === id ? 'That is the plan already.' : count(j.needs) > count(j.need) ? 'Call the planned job off first.' : null;
   return (wornAt(sim, place)?.id ?? null) === id ? 'Already like that.' : null;
 }
 export function planLook(sim: Sim, place: number, id: string | null): Result {
   const why = cantPlan(sim, place, id); if (why) return no(why);
+  return start(sim, place, id);
+}
+export function planRepair(sim: Sim, place: number): Result {
+  if (!needsRepair(sim, place)) return no('Nothing needs repair.'); if (jobAt(sim, place)) return no('Work is planned here already.');
+  return start(sim, place, REPAIR);
+}
+function start(sim: Sim, place: number, id: string | null): Result {
   const needs = needsFor(sim, place, id);
   sim.state.x.reno.jobs[place] = { theme: id, needs, need: { ...needs }, done: 0, again: 0, quality: 0, best: 0 };
   sim.bump('renoPlanned'); fromRacks(sim, place); fromFloor(sim, place); stocked(sim, place);
   const { need } = jobAt(sim, place)!;
-  return ok(count(need) ? `${lookName(id)} is planned. It takes ${listGoods(need)}.` : `${lookName(id)} is planned and everything is here. Do it yourself, or post crew here.`);
+  return ok(count(need) ? `${lookName(id)} ${id === REPAIR ? 'are' : 'is'} planned. It takes ${listGoods(need)}.` : `${lookName(id)} ${id === REPAIR ? 'are' : 'is'} planned and everything is here. Do it yourself, or post crew here.`);
 }
 /** Hands over what the player holds, what stands on the floor and what lies on the racks. */
 export function deliver(sim: Sim, place: number): Result {
@@ -141,7 +160,7 @@ export function sendRound(sim: Sim, place: number): Result {
 }
 /** Calls a job off. Walls already done go back, and materials that were handed over go on the racks. */
 export function callOff(sim: Sim, place: number): Result {
-  const j = jobAt(sim, place), b = sim.bizAt(place); if (!j || !b) return no('No work is planned here.');
+  const j = jobAt(sim, place), b = racks(sim, place); if (!j) return no('No work is planned here.');
   // Whatever has already gone up on the walls is spent.
   const left = 1 - j.done / RENO.steps;
   for (const k of kinds(j.needs)) b.store[k] += Math.floor((j.needs[k]! - (j.need[k] ?? 0)) * left);
@@ -164,16 +183,17 @@ export function workStep(sim: Sim, place: number, score: number): Result {
 }
 function finish(sim: Sim, place: number) {
   const j = jobAt(sim, place)!, d = sim.state.x.decor;
+  if (j.theme === REPAIR) { delete sim.state.x.reno.jobs[place]; repaired(sim, place); return; }
   if (j.theme === null) delete d.on[place]; else d.on[place] = j.theme;
   sim.state.x.reno.finish[place] = Math.min(1, j.quality / RENO.steps);
   // A skilled hand wastes less.
-  const b = sim.bizAt(place); if (b && j.best > 1) for (const k of kinds(j.needs)) b.store[k] += Math.floor(j.needs[k]! * RENO.spare * (j.best - 1));
+  const b = racks(sim, place); if (j.best > 1) for (const k of kinds(j.needs)) b.store[k] += Math.floor(j.needs[k]! * RENO.spare * (j.best - 1));
   delete sim.state.x.reno.jobs[place];
   sim.bump('built'); sim.bump('renovated'); sim.say(`${lookName(j.theme)} finished at ${sim.lotName(place)}`, 'good');
 }
 /** Somebody working among the goods may talk about them. */
 function gossip(sim: Sim, place: number, team: Person[]) {
-  const b = sim.bizAt(place)!, hot = ITEM_KEYS.some(k => ITEMS[k].illegal && b.store[k] >= 1); if (!hot) return;
+  const b = sim.bizAt(place); if (!b) return; const hot = ITEM_KEYS.some(k => ITEMS[k].illegal && b.store[k] >= 1); if (!hot) return;
   const loose = team.find(p => p.rel < RENO.trust); if (!loose || !sim.rng.chance(RENO.talks)) return;
   sim.crime(sim.district(place), 3); sim.say(`${loose.first} saw what you keep at ${sim.lotName(place)}, and has been talking`, 'bad');
 }
@@ -198,8 +218,8 @@ export const reno = {
     for (const key in jobs) {
       const place = Number(key), j = jobs[place];
       // A place that is no longer the player's takes its job with it.
-      if (!decorPlaces(sim).includes(place)) { delete jobs[place]; continue; }
-      if (count(j.need) && fromRacks(sim, place) + fromFloor(sim, place) && !count(j.need)) stocked(sim, place), sim.say(`Everything for ${lookName(j.theme).toLowerCase()} is at ${sim.lotName(place)}`);
+      if (!worked(sim, place)) { delete jobs[place]; continue; }
+      if (count(j.need) && fromRacks(sim, place) + fromFloor(sim, place) && !count(j.need)) stocked(sim, place), sim.say(`Everything for ${j.theme === REPAIR ? 'the repairs' : lookName(j.theme).toLowerCase()} is at ${sim.lotName(place)}`);
     }
   },
   bend(sim, what, _p, lot) {
@@ -213,5 +233,5 @@ export function coatOf(sim: Sim, place: number, side: number): Theme | undefined
   const j = jobAt(sim, place);
   return j && side < stepOf(j) ? themeOf(j.theme ?? undefined) : wornAt(sim, place);
 }
-/** Changes whenever any side of a place does. */
-export const coatKey = (sim: Sim, place: number) => { const j = jobAt(sim, place), on = wornAt(sim, place)?.id ?? ''; return j && stepOf(j) ? `${on}>${j.theme}:${stepOf(j)}` : on; };
+/** Changes whenever any side of a place does, or a flat is repaired or let. */
+export const coatKey = (sim: Sim, place: number) => { const j = jobAt(sim, place), on = `${wornAt(sim, place)?.id ?? ''}${tidy(sim, place) ? `+${emptyFlat(sim, place) ? 'empty' : 'let'}` : ''}`; return j && stepOf(j) ? `${on}>${j.theme}:${stepOf(j)}` : on; };

@@ -44,6 +44,7 @@ import { pests } from './pests';
 import { grow } from './grow';
 import { decor } from './decor';
 import { reno } from './reno';
+import { landlord } from './landlord';
 import { fobs } from './fobs';
 import { names } from './names';
 import { porch } from './porch';
@@ -131,7 +132,7 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art, bicycles: bicyclesPart,
-  pests, grow, names, porch, dolly, fobs, decor, reno, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble,
+  pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, racing,
   // Last, so it sees what everything else has set up.

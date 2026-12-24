@@ -1,3 +1,5 @@
+import { emptyFlat, flatAt } from '../sim/landlord';
+import { jobAt } from '../sim/reno';
 import { pushed } from '../sim/dolly';
 import { stashOpen } from './stash';
 import { READER_SAYS, readerLocked } from './fob';
@@ -40,6 +42,8 @@ export function isLocked(g: Game, d: Door): boolean {
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
   if (k.kind === 'unit' && (roomAt(g.sim, k.place) || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
+  // The landlord has keys to an empty flat, and to one being worked on.
+  if (k.kind === 'unit' && (emptyFlat(g.sim, k.place) || (flatAt(g.sim, k.place) && jobAt(g.sim, k.place)))) return false;
   // Somebody who called about pests lets you in.
   if (k.kind === 'unit' && !b && callAt(g.sim, k.place)?.taken) return false;
   // Somebody whose lease ran out while they were in there can still walk out.
