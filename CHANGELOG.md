@@ -2,13 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.71.0
 
 - Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
 - It draws trouble too, and how much depends on where you are. Downtown takes a lot of showing off; the projects take very little. Muggers and carjackers go by it, and police may stop you and go through your pockets.
 - Dress down and change back with one button, lock your jewelry away, or look at one of your guards and press X to have them walk with you. A better guard puts robbers off more.
 - A new scenario, Dressed to be seen.
-- Fixed: spraying a plant with fertilizer is now your choice. It has its own key (Z), says whether the can is yours or off the racks, and backing out before misting uses nothing.
 - A small airfield in the county, in new games: security that keeps your guns and searches your bag, a baggage handler who gets goods past it and flies them out, and a freight agent who sends stolen cars abroad. Nobody sells a way out of the country yet.
 - Life out in the county: a motorcycle club and a liquor family to pay, sell to or be robbed by, a sheriff who notices strangers, a room to lie low in at the roadhouse, and city heat that fades three times as fast while you are out of town. Barns hide bigger grows.
 - There is a county outside town, in new games. A tunnel at the edge of the city leads to it: drive, ride or walk in, and you come out among farms, barns, woods, a lake, a gas station, a roadhouse and a few shops. It takes 20 minutes by car, 45 by bicycle and an hour and a half on foot. The police shut the tunnel while they are after you.
