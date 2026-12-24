@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Redecorate the places you own or rent. On the phone, under Empire, "Walls and floors" gives each one a choice of six wall and floor pairs. Each costs cash once for each place (more for a bigger one), and going back is free.
+- Test tour: "New walls and floors".
 - The title screen's logo now matches the mockup: tilted, with deep block sides, brick and graffiti, banded gold and a braided chain. It hops and swells on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
