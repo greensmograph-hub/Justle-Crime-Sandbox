@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Weed packaging. A new bagging table turns 8 weed into 8 bags in an hour, by you or your operators. Bags pay more than loose bud and people on the street buy them; loose bud is mostly turned down.
+- Every weed product now says how showy it is: loose and dry weed are Low key, bags and cured jars Noticed, edibles Flashy. You see it where you carry and sell them. Edibles draw more buyers and more police, and come in loud foil pouches.
+- A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.
+- Cured jars and edibles can be sold by hand in the street. Corners sell bags first, then jars and edibles, and loose weed only when there is nothing else.
+- Bagging by hand: buds bounce in, each bag wobbles, and a heat sealer claps it shut.
 - Flash. What you wear and the car beside you now show how showy you are: Low key, Noticed, Flashy or Loud. It is on the You page (Tab) once you turn a head, and in the corner of the screen. Looking the part makes people keener to deal and to work for you, pays a little better, gets you more conversation at evenings out and earns respect on your corners.
 - It draws trouble too, and how much depends on where you are. Downtown takes a lot of showing off; the projects take very little. Muggers and carjackers go by it, and police may stop you and go through your pockets.
 - Dress down and change back with one button, lock your jewelry away, or look at one of your guards and press X to have them walk with you. A better guard puts robbers off more.
