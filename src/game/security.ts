@@ -1,3 +1,4 @@
+import { isIn, livesAt } from '../sim/visits';
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
 import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
@@ -278,7 +279,8 @@ export const closedPlace = (g: Game, place: number) => { const b = g.sim.bizAt(p
 const wasOpen = new WeakSet<Actor>();
 /** Whether somebody has any business in the room they are in at this hour. */
 // The station house is never off duty.
-const offHours = (g: Game, a: Actor) => closedPlace(g, a.place) || (!!a.here && a.here.role !== 'officer' && !inRoom(a.here.role, a.here.room, g.sim.state.hour, a.here.id));
+// Whoever really lives there keeps their own hours, the same ones they are out on the street.
+const offHours = (g: Game, a: Actor) => a.role === 'resident' && a.person && livesAt(g.sim, a.person) === a.place ? !isIn(g.sim, a.person) : closedPlace(g, a.place) || (!!a.here && a.here.role !== 'officer' && !inRoom(a.here.role, a.here.room, g.sim.state.hour, a.here.id));
 /** Sends the people in closed businesses, offices and empty homes away, and brings them back when it is time. */
 function hours(g: Game) {
   const s = live(g);

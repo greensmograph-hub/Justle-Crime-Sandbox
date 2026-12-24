@@ -49,6 +49,7 @@ import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS,
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
 import { customName } from './names';
 import { leave } from './porch';
+import { expectAt, whereLives } from './visits';
 export type Faction = 0 | Gang; // 0 is the player
 export type { Gang };
 export type Role = 'idle' | 'guard' | 'runner' | 'operator' | 'manager' | 'hacker';
@@ -389,7 +390,8 @@ export class Sim {
     if (p.favors < 1) return no(`${p.first} doesn't owe you a favor.`);
     p.favors--; this.bump('intros');
     this.feel(q, 12, `${p.first} vouched for you`, false); vouchHall(this, q);
-    return ok(`${p.first} makes a call. ${this.name(q)} will hear you out.`);
+    expectAt(this, q); const home = whereLives(this, q);
+    return ok(`${p.first} makes a call. ${this.name(q)} will hear you out.${home ? ` They live at ${home}.` : ''}`);
   }
   coolHeat(p: Person, district: number): Result {
     if (p.favors < 1) return no('No favor to call in.');
