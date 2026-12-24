@@ -1,3 +1,4 @@
+import { inTheOpen } from '../sim/dolly';
 import { dist2 } from '../core/rng';
 import { CASH } from '../sim/data';
 import { evidence, stageOf } from '../sim/feds';
@@ -8,11 +9,13 @@ import type { Game } from './game';
 /** Seconds of being seen with it before a load goes in somebody's notebook. */
 const NOTICE = 20;
 const seen = new WeakMap<Game, number>();
+/** Crates of it in your arms, or on the hand truck you push. */
+const inArms = (g: Game) => inTheOpen(g.sim).reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0);
 /** How much cash is moving in plain sight: in your arms on the street, or in the trunk you are driving about. A trunk hides most of it. */
 export function exposed(g: Game) {
   const s = g.sim.state, p = g.player;
   if (g.driving) return s.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) / 3;
-  return s.hand?.item === 'cash' && !g.roomAt(p.x, p.z, p.y) ? s.hand.n : 0;
+  const n = inArms(g); return n && !g.roomAt(p.x, p.z, p.y) ? n : 0;
 }
 /** Large parcels of cash moving about draw federal attention, once they are looking, or if a police officer gets a good look. */
 export const cashPlay: Play = {
@@ -27,4 +30,4 @@ export const cashPlay: Play = {
     g.hooks.toast(`Somebody noted the ${money(s(g))} you are hauling about`, 'bad');
   },
 };
-const s = (g: Game) => (g.driving ? g.sim.state.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) : g.sim.state.hand?.n ?? 0);
+const s = (g: Game) => (g.driving ? g.sim.state.trunk.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) : inArms(g));

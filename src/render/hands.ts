@@ -73,12 +73,12 @@ export class HandsView {
     for (const [m, b] of [[this.tool, tool], [this.cargo, cargo]] as const) { m.geometry.dispose(); m.visible = b.triangles > 0; m.geometry = b.build(); }
   }
 
-  update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean, ads = 0) {
+  update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean, ads = 0, /** The bar of a hand truck, as up from the eyes and ahead of them (ahead is negative), to put both hands on. */ bar: { y: number; z: number } | null = null) {
     this.ads = this.weapon === 2 ? ads : 0;
     this.group.visible = !hidden; this.clock += dt; this.hit += dt; this.touch += dt; this.calm += dt;
-    this.want = held ? `h${held.item ?? held.furn}` : `w${id ?? ''}`; this.held = held; const k = (r: number) => 1 - Math.exp(-r * dt);
+    this.want = held ? `h${held.item ?? held.furn}` : bar ? 'bar' : `w${id ?? ''}`; this.held = held; const k = (r: number) => 1 - Math.exp(-r * dt);
     if (hidden) { this.raise = 0; return; }
-    if (this.want !== this.shown) { this.raise = this.shown ? Math.max(0, this.raise - dt * 8) : 0; if (!this.raise) { this.weapon = weapon; this.id = id; this.swap(); } } else this.raise = Math.min(1, this.raise + dt * 5);
+    if (this.want !== this.shown) { this.raise = this.shown ? Math.max(0, this.raise - dt * 8) : 0; if (!this.raise) { this.weapon = weapon; this.id = bar && !held ? null : id; this.swap(); } } else this.raise = Math.min(1, this.raise + dt * 5);
 
     // The hands trail a little behind the eyes.
     const s = this.sway, turn = Math.atan2(Math.sin(p.yaw - s.yaw), Math.cos(p.yaw - s.yaw)), nod = p.pitch - s.pitch; s.yaw = p.yaw; s.pitch = p.pitch;
@@ -88,8 +88,11 @@ export class HandsView {
     this.stowed += ((busy || climb ? 0 : run) - this.stowed) * k(busy ? 30 : 9);
     if (full) for (const i of [0, 1]) hold(next[i], i ? flip(CARRY) : CARRY, i, 'open'); else this.armed(w);
     let speed = busy ? 60 : 24;
+    // Both hands stay on the bar wherever the eyes turn.
+    const push = !full && !!bar && this.shown === 'bar';
+    if (push) { const cs = Math.cos(p.pitch), sn = Math.sin(p.pitch), y = bar.y * cs + bar.z * sn, z = bar.z * cs - bar.y * sn; for (const i of [0, 1]) { const grip: Pose = [0.17, y + 0.035, z + 0.085, -0.25 - p.pitch, 0.06, 0.05]; hold(next[i], i ? flip(grip) : grip, i, 'grip'); } speed = 60; }
     // Sprinting: arms pump, one with each foot. A gun points at the ground and a bat rides on the shoulder.
-    if (this.stowed > 0.01 && !full) {
+    if (this.stowed > 0.01 && !full && !push) {
       const f = Math.cos(p.bob), pump = (q: number): Pose => [0.24, -0.25 + q * 0.07, -0.33 - q * 0.12, 0.35 + q * 0.5, 0.25, -1.2];
       const swing = body.slide > 0 ? [add(GUARD, 0.06, 0.05, 0.02), flip(add(GUARD, 0.1, -0.1, 0.1))] : [pump(f), flip(pump(-f))];
       if (w === 2) swing[0] = [0.2, -0.25 + f * 0.02, -0.36, -0.55, 0.75, -1.35]; if (w === 1) swing[0] = [0.27, -0.27 + f * 0.03, -0.34, 0.9, 0.1, -1.2];
@@ -101,19 +104,19 @@ export class HandsView {
       blendArm(next[1], hold(aside, flip(palm), 1, 'open'), up); if (!w) blendArm(next[0], hold(aside, palm, 0, 'open'), up); else { next[0].wrist.y -= 0.12 * up; next[0].elbow.y -= 0.12 * up; }
     }
     // Reaching out to use something with the left hand.
-    const reach: Clip = this.push ? 'push' : 'grab', span = clipLength(reach) / 1.5, touching = this.touch < span && !busy && !full && !climb;
+    const reach: Clip = this.push ? 'push' : 'grab', span = clipLength(reach) / 1.5, touching = this.touch < span && !busy && !full && !climb && !push;
     if (touching) blendArm(next[1], playClip(aside, reach, 1, this.touch * 1.5), Math.min(1, this.touch / 0.08, (span - this.touch) / 0.12));
 
     // The wrist tips a bat forward, most of all as it lands.
     const cock = w === 1 ? 0.3 + (busy ? 0.75 * Math.sin(Math.min(1, this.hit / 0.32) * Math.PI) : 0) : 0; this.tool.rotation.y += (-cock - this.tool.rotation.y) * k(40);
 
-    const still = 1 - 0.9 * this.ads, down = 1 - this.raise * this.raise * (3 - 2 * this.raise), air = body.grounded || climb ? 0 : Math.max(-1, Math.min(1, p.vy / 6)), breath = Math.sin(this.clock * 1.7) * 0.0025;
+    const still = push ? 0 : 1 - 0.9 * this.ads, down = 1 - this.raise * this.raise * (3 - 2 * this.raise), air = body.grounded || climb ? 0 : Math.max(-1, Math.min(1, p.vy / 6)), breath = Math.sin(this.clock * 1.7) * 0.0025;
     const x = (Math.sin(p.bob) * 0.011 * gait - s.x * 0.035) * still, y = ((1 + Math.cos(p.bob * 2)) * -0.008 * gait + breath + body.dip * 0.35 - air * 0.025 - s.y * 0.03) * still - down * 0.42;
     LEAN.setFromEuler(TURN.set((body.dip * 0.6 - s.y * 0.07) * still - down * 0.5, s.x * 0.09 * still, s.x * 0.05 * still));
     this.now.forEach((a, i) => {
       blendArm(a, next[i], k(speed)); const d = this.drawn[i]; blendArm(d, a, 1); d.elbow.sub(a.wrist).applyQuaternion(LEAN).add(a.wrist); d.turn.premultiply(LEAN); OFF.set(x, y, 0); d.wrist.add(OFF); d.elbow.add(OFF);
     });
-    this.arms.shown[1] = full || w !== 1 || this.stowed > 0.05 || !!climb || touching; this.arms.pose(this.drawn);
+    this.arms.shown[1] = full || push || w !== 1 || this.stowed > 0.05 || !!climb || touching; this.arms.pose(this.drawn);
     const l = this.drawn[1]; this.watch.scale.setScalar(this.arms.shown[1] ? 1 : 0); AXIS.subVectors(l.elbow, l.wrist).normalize(); this.watch.position.copy(l.wrist).addScaledVector(AXIS, 0.004);
     // Along the forearm, with its face on the back of the wrist.
     UP.set(0, 1, 0).applyQuaternion(l.turn).addScaledVector(AXIS, -UP.dot(AXIS)).normalize(); SIDE.crossVectors(UP, AXIS); this.watch.quaternion.setFromRotationMatrix(BASIS.makeBasis(SIDE, UP, AXIS));

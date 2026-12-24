@@ -12,6 +12,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'click' | 'boot' | 'alert' | 'mail'
   /** Somebody's fingers in their mouth: trouble is coming. */
   | 'whistle'
+  /** Small hard wheels and a loose steel frame. */
+  | 'rattle'
   /** What lives in the city besides people, and a ball on asphalt. */
   | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
@@ -198,6 +200,11 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const f = low(1100), thud = sweep(150, 62, 0.02), second = 0.1 + rnd() * 0.02;
     const one = (t: number) => (t < 0 ? 0 : thud(t) * decay(t, 0.035) + 0.35 * Math.sin(TAU * 420 * t) * decay(t, 0.012));
     return close(normal(make(0.32, t => one(t) + 0.35 * one(t - second) + f(rnd()) * 1.2 * (decay(t, 0.03) + 0.3 * decay(t - second, 0.02)))));
+  } },
+  // Three loose knocks of a steel frame over the grit under its wheels.
+  rattle: { level: 0.07, variants: 4, bend: 0.12, wave: () => {
+    const f = band(1500, 0.8), g = band(3100, 5), knocks = [0, 0.05 + rnd() * 0.025, 0.12 + rnd() * 0.03];
+    return close(normal(make(0.24, t => f(rnd()) * 0.8 * Math.sin(Math.PI * Math.min(1, t / 0.24)) + knocks.reduce((n, k, i) => n + (t < k ? 0 : (1 - i * 0.25) * decay(t - k, 0.012) * (g(rnd()) * 2 + Math.sin(TAU * 610 * (t - k)))), 0))));
   } },
   // Latch, a short hinge creak, then the frame.
   door: { level: 0.3, variants: 2, bend: 0.05, wave: () => {
@@ -710,7 +717,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);

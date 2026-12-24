@@ -1,3 +1,5 @@
+import { bringAlong, letGo } from './dolly';
+import { inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
 import { rentUnit } from '../sim/lease';
 import { collected, type Puff } from './juice';
 import { startle } from './animals';
@@ -162,6 +164,7 @@ export class Game {
   }
   /** Down they go. The clinic comes once they have hit the ground. */
   private knockOut() {
+    letGo(this);
     const text = this.sim.downed(); this.rounds = []; this.shots = []; this.impacts = []; leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0; this.target = null; this.ghost = null;
     this.fallen = { t: 0, text }; this.sfx('punch');
   }
@@ -183,6 +186,7 @@ export class Game {
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
   }
   private respawn(text: string, at: Civic) {
+    letGo(this);
     abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
     leaveCar(this); this.flung = null; this.drone.on = false; this.wanted = 0; this.cuffing = 0;
     this.crowd.list = []; const where = this.wake(at); for (const f of PLAYS) f.home?.(this); this.hooks.fade(`${text}\n${where}`); this.hooks.save();
@@ -191,12 +195,13 @@ export class Game {
 
   // ---------- hands ----------
   /** Takes out what is in a slot. Pressing its key again changes to the next weapon that fits there. */
-  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
+  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; letGo(this); if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
   /** The button is still down, which only matters to guns that keep firing. */
-  hold() { const id = this.sim.state.hand ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
+  hold() { const id = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
     if (this.fallen || this.flung || this.drone.on || this.driving || this.mini) return;
     const s = this.sim.state;
+    if (letGo(this)) return;
     if (s.hand) {
       if (s.hand.furn && this.ghost) {
         const g = this.ghost;
@@ -238,6 +243,7 @@ export class Game {
     }
   }
   toss(power: number) {
+    if (letGo(this)) return;
     const p = this.player, c = this.sim.drop(this.ahead(0.7)); if (!c) return;
     this.flying.set(c.id, { vx: -Math.sin(p.yaw) * power, vy: power > 1 ? 1.5 + p.pitch * 4 : 0, vz: -Math.cos(p.yaw) * power });
     this.sfx('drop', 0.6);
@@ -257,23 +263,23 @@ export class Game {
   }
   private support(c: Crate) {
     let h = this.walls.top(c.x, c.z, c.y + 0.3, this.ground(c.x, c.z));
-    for (const o of this.sim.state.crates) if (o !== c && Math.abs(o.y - c.y) < 2 && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + CRATE_HALF * (o.furn ? 2.3 : 1.7); if (t <= c.y + 0.3 && t > h) h = t; }
+    for (const o of this.sim.state.crates) if (o !== c && o.on === undefined && Math.abs(o.y - c.y) < 2 && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + CRATE_HALF * (o.furn ? 2.3 : 1.7); if (t <= c.y + 0.3 && t > h) h = t; }
     return h;
   }
   /** Wake crates resting on something that just moved. */
-  settle(x: number, z: number) { for (const c of this.sim.state.crates) if (dist2(c.x, c.z, x, z) < 9 && !this.flying.has(c.id)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 }); }
+  settle(x: number, z: number) { for (const c of this.sim.state.crates) if (c.on === undefined && dist2(c.x, c.z, x, z) < 9 && !this.flying.has(c.id)) this.flying.set(c.id, { vx: 0, vy: 0, vz: 0 }); }
 
   // ---------- what can I use ----------
   furnPoint(f: Furn) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v); return { x, y: placeY(this.city, f.lot), z }; }
   targets(): Target[] {
-    const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r;
+    const p = this.player, out: Target[] = [], s = this.sim.state, near = (x: number, z: number, r: number) => dist2(x, z, p.x, p.z) < r * r, push = pushed(this.sim), top = push && loadOf(this.sim, push).at(-1), arms = s.hand ?? top;
     for (const a of this.crowd.list) if (a.mode !== 'down' && a.mode !== 'fight' && a.mode !== 'held' && !a.raider && a.kind !== 'security' && a.role !== 'mugger' && near(a.x, a.z, a.kind === 'clerk' ? 3.6 : 2.4))
       out.push({ x: a.x, y: a.y + 1.4, z: a.z, reach: a.kind === 'clerk' ? 3.8 : 2.6, label: `Talk to ${a.title ?? (a.person && !a.nest ? this.sim.name(a.person) : a.role === 'agent' ? 'the agent' : a.kind === 'cop' ? 'the officer' : a.nest ? a.person?.met ? this.sim.name(a.person) : `the ${a.role}` : a.gang || a.kind !== 'goon' ? 'the lookout' : 'one of the crew')}`, act: () => { a.greet = 2.5; if (a.use) a.use(); else this.hooks.talk(a); }, alt: PLAYS.reduce<Target['alt'] | null>((t, f) => t ?? f.person?.(this, a) ?? null, null) ?? undefined });
-    for (const c of s.crates) if (near(c.x, c.z, 2.2)) {
+    for (const c of s.crates) if (c.on === undefined && near(c.x, c.z, 2.2)) {
       const name = this.sim.heldName(c).toLowerCase();
       const lift = () => { if (this.say(this.sim.pickUp(c.id))) this.settle(c.x, c.z); };
       // Small change can go straight into your pockets.
-      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `Pick up ${c.furn ? `${FURN[c.furn].name} (boxed)` : name}`, act: lift, ...(c.item === 'cash' && !s.hand && pocketRoom(this.sim) >= 1 ? { alt: { label: 'Pocket it', act: () => { lift(); this.say(pocketCash(this.sim)); this.settle(c.x, c.z); } } } : c.item === 'strongbox' ? { alt: { label: 'Crack it open', act: () => crackBox(this, c) } } : {}) });
+      out.push({ x: c.x, y: c.y + 0.25, z: c.z, label: `${push && c.item !== 'handtruck' ? 'Load' : 'Pick up'} ${c.furn ? `${FURN[c.furn].name} (boxed)` : name}`, act: lift, ...(c.item === 'cash' && !s.hand && !push && pocketRoom(this.sim) >= 1 ? { alt: { label: 'Pocket it', act: () => { lift(); this.say(pocketCash(this.sim)); this.settle(c.x, c.z); } } } : c.item === 'strongbox' ? { alt: { label: 'Crack it open', act: () => crackBox(this, c) } } : {}) });
     }
     const box = (f: Furn) => ({ label: 'Box it up', act: () => { const q = this.furnPoint(f); if (this.say(this.sim.unplace(f.id))) this.settle(q.x, q.z); } });
     for (const f of s.furn) {
@@ -282,7 +288,7 @@ export class Game {
       const own = PLAYS.reduce<ReturnType<NonNullable<Play['furn']>>>((o, k) => o ?? k.furn?.(this, f, t) ?? null, null);
       if (own) out.push({ ...t, alt: box(f), ...own });
       else if (r) {
-        const wants = s.hand?.item && r.needs[s.hand.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
+        const wants = arms?.item && r.needs[arms.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
         const lack = Object.keys(r.needs).filter(k => !f.load[k as keyof typeof ITEMS]).map(k => ITEMS[k as keyof typeof ITEMS].name.toLowerCase()).join(', ');
         const ink = f.load.dtgink ?? 0, tank = f.kind === 'press' ? ` · ink ${ink}/${INK_TANK}${ink === 0 ? ', empty' : ink === 1 ? ', running low' : ''}` : '';
         const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
@@ -290,8 +296,8 @@ export class Game {
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
         else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) collected(this, f); } });
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
-      } else if (f.kind === 'shelf') out.push({ ...t, label: s.hand?.item ? 'Put on the rack' : 'Open the rack', act: () => (s.hand?.item ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
-      else if (f.kind === 'safe') out.push({ ...t, label: s.hand ? 'Put in the safe' : 'Open the safe', act: () => (s.hand ? this.say(this.sim.load(f)) : this.hooks.rack(f)), alt: box(f) });
+      } else if (f.kind === 'shelf') out.push({ ...t, label: arms?.item ? 'Put on the rack' : 'Open the rack', act: () => (arms?.item ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
+      else if (f.kind === 'safe') out.push({ ...t, label: arms ? 'Put in the safe' : 'Open the safe', act: () => (arms ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
       else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
@@ -344,7 +350,7 @@ export class Game {
   }
   /** Floors the lift stops at, top first. */
   stops(lot: number) { const p = planOf(this.city, lot); return p.levels.filter(l => l.n < p.lot.floors).map(l => ({ n: l.n, shut: floorShut(this, lot, l.n), label: l.n < 0 ? 'Basement' : l.n ? `Floor ${l.n + 1}` : 'Ground floor', note: [...(p.lot.biz && l.n === shopLevel(p.lot) ? [this.sim.lotName(lot)] : []), ...[...p.units.values()].filter(u => u.level === l.n).map(u => { const firm = tenantOf(this.city, u.place), room = roomAt(this.sim, u.place), own = customName(this.sim, u.place); if (own) return `${u.name} ${own}`; return officeAt(this.sim, u.place) !== null ? `${u.name} Council office` : room ? ROOMS[room] : firm ? `${u.name} ${firm.name}` : `${specOf(u).label} ${u.name}`; })].slice(0, 4).join(', ') })).reverse(); }
-  ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); this.sfx('door'); this.hooks.fade(''); }
+  ride(lot: number, n: number) { const q = this.interiors.landing(lot, n); Object.assign(this.player, q, { vy: 0, lag: 0 }); this.interiors.update(this.player); bringAlong(this); this.sfx('door'); this.hooks.fade(''); }
   toggleDrone() {
     const d = this.drone, p = this.player;
     if (d.on) { d.on = false; return; }
@@ -373,9 +379,8 @@ export class Game {
     const circling = !spotted && d.lost > 1.5, a = d.lost * 0.9;
     const dx = d.at.x + (circling ? Math.cos(a) * 9 : 0) - d.x, dz = d.at.z + (circling ? Math.sin(a) * 9 : 0) - d.z, l = Math.hypot(dx, dz) || 1, v = Math.min(spotted && l < 5 ? 0 : DRONE.speed, l / Math.max(dt, 1e-3)) * dt;
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
-    const h = this.sim.state.hand;
     if (spotted && this.wanted) this.seen();
-    if (spotted && h?.item && contraband(this.sim, h.item)) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
+    if (spotted && inTheOpen(this.sim).some(h => h.item && contraband(this.sim, h.item))) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
     if (d.lost > DRONE.gives) { d.on = false; d.wait = 30; this.hooks.toast('The drone lost you', 'good'); }
     else if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
   }
@@ -420,7 +425,7 @@ export class Game {
     const p = this.player;
     if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
-    const held = this.sim.state.hand ? null : inSlot(this.sim, this.weapon);
+    const held = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon);
     this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
     if (this.aiming) i = { ...i, run: false };
