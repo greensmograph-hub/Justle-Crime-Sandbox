@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
 - You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
 - Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
 - A place with its power cut, or one you are locked out of, is dark inside.
