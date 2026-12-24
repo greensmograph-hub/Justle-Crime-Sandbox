@@ -33,7 +33,7 @@ function washroom(k: Kit, r: Rect, way: number) {
  * A walled room for guests who pay to be apart, against the back of the floor `k` stands on, from u0 to u1. Its doorway is
  * in the side wall at `door`, and it has a long window to look out of. It gets a booth, and people in it if `guests` says so.
  */
-function vipRoom(k: Kit, u0: number, u1: number, d: number, door: 'left' | 'right', guests: (n: number) => number) {
+export function vipRoom(k: Kit, u0: number, u1: number, d: number, door: 'left' | 'right', guests: (n: number) => number) {
   const h = Math.min(2.6, k.ceil), wall = k.paint('cloth', 0x5a1830, 0.8), gold = k.flat(0xd8b050, 1), x = door === 'left' ? u0 : u1 - WALL, far = door === 'left' ? u1 - WALL : u0;
   k.claim(u0, 0, u1, d); k.claim(door === 'left' ? u0 - 0.8 : u1, d - 1.5, door === 'left' ? u0 : u1 + 0.8, d);
   solid(k, far, 0, 0, far + WALL, h, d, wall);
@@ -82,10 +82,4 @@ export function clubRooms(k: Kit, way: number, guests: (n: number) => number) {
   const fixed = clubFixed(k.plan.lot, k.room);
   if (fixed.wash) washroom(k, local(k, fixed.wash), way);
   if (k.room.deck && fixed.stairs) balcony(k, k.room.deck, local(k, fixed.stairs), guests);
-  // A roomy club on one floor keeps a room or two apart for the big spenders.
-  else if (!k.bare && k.w >= 10 && k.d >= 7 && k.rng.chance(0.7)) {
-    const bouncer = (u: number) => { if (guests(1)) k.person(u, 3.55, 'staff', 0, 1); };
-    vipRoom(k, k.w - 3.6, k.w, 3, 'left', guests); bouncer(k.w - 3.95);
-    if (k.w >= 17) { vipRoom(k, 0, 3.6, 3, 'right', guests); bouncer(3.95); }
-  }
 }
