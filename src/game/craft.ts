@@ -1,13 +1,13 @@
 import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, yieldOf, type Task } from '../sim/craft';
 import { FURN, ITEMS, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
-import { stageOf } from '../sim/grow';
+import { feed, sprayable, sprayedToday, stageOf } from '../sim/grow';
 import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
 import { collected, puffAt } from './juice';
-import { VERB, newJob, titleOf } from './craftRules';
+import { Mist, VERB, newJob, titleOf } from './craftRules';
 import type { Play } from './features';
 import type { Game } from './game';
 
@@ -30,6 +30,23 @@ const water = (g: Game, f: Furn) => {
   if (!g.sim.carrying('water') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. The garden supply sells it.' }); return; }
   start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); puffAt(g, f, 'water', 0.42, 'pour', 1.2); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
 };
+/** A can of fertilizer spray to hand: in your pockets or hands, or on the racks of this place. */
+const cans = (g: Game, lot: number) => g.sim.carrying('fert') + (g.sim.bizAt(lot)?.store.fert ?? 0);
+/** Uses a can on a plant, yours first, and shows what came of it. */
+function sprayed(g: Game, f: Furn, cover: number, scorched: boolean) {
+  const { sim } = g;
+  if (sim.carrying('fert') > 0) sim.spend('fert', 1); else sim.bizAt(f.lot)!.store.fert--;
+  const again = sprayedToday(sim, f), out = feed(sim, f, cover, scorched);
+  puffAt(g, f, 'mist', 0.95, 'pour'); g.hooks.strike();
+  g.hooks.toast(again ? 'Twice in one day burned it. There will be less, and some of it dry.' : out.burned ? `Soaked in one spot: some leaves burned. ${out.hours} hours off.` : `${out.hours} hours off. ${out.hours >= 7 ? 'A good even mist.' : 'The mist was patchy.'}`, out.burned || again ? 'bad' : 'good');
+  g.hooks.save();
+}
+/** Pumping the bottle and misting by hand. Once any has left the nozzle the can is used, however you leave. */
+function mist(g: Game, f: Furn) {
+  if (g.mini) return;
+  const job = newJob('mist', dexterity(g.sim)) as Mist;
+  g.startMini(new CraftView(job, 'mist', f.kind, titleOf('mist', f.kind), (n, v) => g.sfx(n, v)), () => { if (job.used && g.sim.state.furn.includes(f) && sprayable(f) && cans(g, f.lot)) sprayed(g, f, job.cover, job.scorched); });
+}
 const empty = (g: Game, f: Furn, score: number) => { if (g.say(g.sim.collect(f, g.ahead(0.7), score))) { if (f.kind === 'planter') { puffAt(g, f, 'leaf', 0.7, 'snip'); puffAt(g, f, 'soil', 0.4, 'drop', 0.7); } else collected(g, f); } };
 
 /** When each game last let off smoke. */
@@ -52,7 +69,8 @@ export const craftPlay: Play = {
     const recipe = FURN[f.kind].recipe, task = TASK[f.kind]; if (!recipe || !task) return null;
     const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
     const room = keys.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < recipe.needs[k]! * 3);
-    const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}` : '';
+    const fed = plant && sprayable(f) && sprayedToday(sim, f), spray = plant && sprayable(f) && cans(g, f.lot) > 0;
+    const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}${sprayable(f) ? (fed ? ' · Sprayed today' : ' · Not sprayed today') : ''}` : '';
     const left = `${plant ? stageOf(1 - f.left / recipe.hours) : recipe.verb}, ${Math.ceil(f.left)}h left${ails}`;
     // Loading a planter goes straight on to planting it.
     const load = { label: `Load ${name}`, act: () => {
@@ -67,9 +85,13 @@ export const craftPlay: Play = {
     if (f.done || f.left <= 0) return null;
     // Dry soil comes before anything else. A pump or a crew sees to it while the racks have water.
     if (plant && !(watered(sim, f) && rackWater(sim, f.lot)) && wetness(f) < CRAFT.thirsty) return { label: `Water the plants · ${sim.carrying('water') || rackWater(sim, f.lot) ? left : 'You need water'}`, act: () => water(g, f), alt };
-    if (canWork(f)) return { label: `${VERB[f.kind]} · ${left}`, act: () => work(g, f), alt };
+    // The day's spray comes before the work by hand, which stays on the other button.
+    if (spray && !fed) return { label: `Spray with fertilizer · ${left}`, act: () => mist(g, f), alt: alt ?? (canWork(f) ? { label: VERB[f.kind]!, act: () => work(g, f) } : undefined) };
+    // A second spray is there for whoever wants it, and says what it does.
+    const burn = spray ? { label: 'Spray again (burns it)', act: () => sprayed(g, f, 1, false) } : undefined;
+    if (canWork(f)) return { label: `${VERB[f.kind]} · ${left}`, act: () => work(g, f), alt: alt ?? burn };
     // A growing plant always says how it is doing.
-    if (plant) return { label: left, act: () => { g.hooks.toast(left); }, alt };
+    if (plant) return { label: left, act: () => { g.hooks.toast(left); }, alt: alt ?? burn };
     return null;
   },
 };

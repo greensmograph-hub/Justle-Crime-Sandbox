@@ -64,6 +64,7 @@ export const SCENARIOS: Scenario[] = [
     },
     tasks: [
       weed('plant', 'Plant a crop', 'Empty your planter when it is ready, then load it with soil, seeds and water. Plant by hand if you like.', 'The planting game runs, the plant shows as growing with hours left, and the grow light comes on.', s => stat(s, 'sown') > 0),
+      weed('spray', 'Spray a plant', 'Buy fertilizer spray at the garden supply, then look at a growing plant: pump the bottle and mist the leaves.', 'The mist game runs and takes hours off the crop. The plant says "Sprayed today", and a second spray that day burns it.', s => stat(s, 'sprayed') > 0),
       weed('wheels', 'Fetch supplies on the hand truck', 'Push the hand truck by your door to the garden supply (it is marked) and buy two or more crates.', 'What you buy goes straight on it, and one trip brings home what took four.', s => s.state.x.dolly.list.some(t => loadOf(s, t).length > 1)),
       weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
       weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
@@ -77,7 +78,7 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => {
       const costs = [['Supplies', 'paidSupplies'], ['Equipment', 'paidGear'], ['Grow lights', 'paidLights'], ['Wages and hiring', 'paidWages'], ['Fines', 'paidFines']] as const, spent = costs.reduce((n, [, k]) => n + stat(s, k), 0);
       return [
-        ['Weed grown', `${stat(s, 'weedGrown')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
+        ['Weed grown', `${stat(s, 'weedGrown')}`], ['Fertilizer sprays', `${stat(s, 'sprayed')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
         ...costs.map(([label, k]): [string, string] => [label, money(stat(s, k))]),
         ['Sales less costs', money(stat(s, 'weedCash') - spent)], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
         ['Lost to mold, pests and dry soil', `${stat(s, 'weedSpoiled')} weed`], ['Plants cut by thieves', `${stat(s, 'plantsStolen')}`], ['Taken by police', `${stat(s, 'weedSeized')} weed`],

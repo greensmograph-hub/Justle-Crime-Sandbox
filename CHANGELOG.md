@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.

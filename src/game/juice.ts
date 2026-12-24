@@ -8,7 +8,7 @@ import type { Furn, Person } from '../sim/sim';
 import type { Play } from './features';
 import type { Game } from './game';
 
-export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark';
+export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist';
 export interface Puff { x: number; y: number; z: number; kind: PuffKind }
 /** More than this waiting means nobody is drawing them. */
 const WAITING = 8;
