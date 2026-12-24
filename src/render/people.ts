@@ -30,7 +30,7 @@ const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   index: number; d2: number;
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; legs: number; pose: Pose; seed: number;
-  x: number; z: number; yaw: number; yawRate: number; speed: number; fresh: boolean; swing: number; act: number; stagger: number; hp: number; stand: Clip; stride: Clip; talkClip: Clip; habit?: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number; footLock: Float32Array;
+  x: number; z: number; yaw: number; yawRate: number; speed: number; fresh: boolean; swing: number; act: number; stagger: number; hp: number; stand: Clip; stride: Clip; talkClip: Clip; habit?: Clip; /** The upper-body clip last asked for, so that a one-off plays once each time it is asked. */ asked?: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number; footLock: Float32Array;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -57,10 +57,10 @@ export class PeopleView {
   private claim(b: Body): Slot | null {
     let s = this.at.get(b); if (s) return s;
     s = this.slots.find(q => q.used < this.frame - 1);
-    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), legs: 1, footLock: new Float32Array(12), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
+    if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), legs: 1, footLock: new Float32Array(13), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look); s.footLock.fill(0);
-    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, yaw: b.yaw, yawRate: 0, speed: 0, legs: 1, fresh: true, load: undefined, swing: 0, act: 0, stagger: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h, stand: 'idle', stride: 'walk', talkClip: 'talk', habit: undefined });
+    Object.assign(s, { body: b, ready: false, key: '', seed: h, x: b.x, z: b.z, yaw: b.yaw, yawRate: 0, speed: 0, legs: 1, fresh: true, load: undefined, swing: 0, act: 0, stagger: 0, hp: b.hp ?? 0, blink: h * 4, idle: h * 6, call: false, glance: -GLANCE_REST * h, stand: 'idle', stride: 'walk', talkClip: 'talk', habit: undefined, asked: undefined });
     s.pose = { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 0, upper: { a: { clip: 'idle', t: h * 5 }, b: { clip: 'idle', t: 0 }, mix: 1, weight: 0 }, phone: 0, aim: 0, aimPitch: 0, fist: 0, look: 0, lookUp: 0, gaze: 0.5, hurt: 0, seed: h, sit: b.seat ? 1 : 0, seat: b.seat ?? 0, busy: 0, yield: 0, tend: 0, time: 0, carry: 0, footLock: s.footLock };
     return s;
   }
@@ -78,7 +78,7 @@ export class PeopleView {
     s.stand = b.role === 'dancer' ? 'dance' : idles[Math.floor(h * 131) % idles.length];
     s.talkClip = talks[Math.floor(h * 173) % talks.length];
     const social = b.role === 'guest' && (b.here?.room === 'club' || b.at?.trade === 'bar' || b.at?.trade === 'diner');
-    s.habit = tough || b.kind === 'cop' ? (h > 0.45 ? 'crossArms' : undefined) : social ? (h > 0.4 ? 'drink' : s.talkClip) : undefined;
+    s.habit = social ? (h > 0.4 ? 'drink' : s.talkClip) : undefined;
     s.call = (b.kind === 'civ' || b.role === 'worker') && hash(b.look + 0.7) < 0.12;
     if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.45) s.stand = s.talkClip;
     // Colours and cuts never change, so they are written once, after the bones.
@@ -87,18 +87,20 @@ export class PeopleView {
   /** Chooses what a person's body is doing from how they are moving and what they are up to. */
   private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {
     const p = s.pose, dx = b.x - s.x, dz = b.z - s.z, gone = Math.hypot(dx, dz), moved = gone >= 0.0005 && gone < 2 ? gone : 0, step = dt > 0 && gone < 2 ? moved / dt : 0; s.x = b.x; s.z = b.z;
-    s.yawRate = dt > 0 && !s.fresh ? wrap(b.yaw - s.yaw) / dt : 0; s.yaw = b.yaw;
+    // Capped and smoothed, so that somebody who is snapped round in one frame doesn't shuffle their feet for it.
+    s.yawRate = dt > 0 && !s.fresh ? damp(s.yawRate, Math.max(-3, Math.min(3, wrap(b.yaw - s.yaw) / dt)), 1 - Math.exp(-dt * 8)) : 0; s.yaw = b.yaw;
     if (s.fresh || gone >= 2) s.footLock.fill(0);
+    s.footLock[12] = Math.min(dt, 0.05);
     s.speed = s.fresh ? step : damp(s.speed, step, 1 - Math.exp(-dt * 10)); if (gone < 2) s.idle += dt;
     const alive = b.down ? 0 : 1;
     if (b.hp !== undefined && b.hp < s.hp && alive) { p.hurt = 1; if (!b.down && s.act <= 0) s.stagger = length('stagger') / 1.4; }
     if (b.hp !== undefined) s.hp = b.hp; p.hurt = Math.max(0, p.hurt - dt * 3.2); s.stagger = Math.max(0, s.stagger - dt);
-    const movedFwd = -(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)), backing = step > 0.25 && movedFwd < -0.25 * step;
+    const movedFwd = -(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)), backing = step > 0.25 && movedFwd < -0.25 * moved;
     const fighting = b.mode === 'fight' && !b.armed && b.kind !== 'cop'; let clip: Clip;
     if (b.down > 0) clip = 'fall'; else if (b.swing > 1 && s.swing <= b.swing - 0.2 && !b.armed) { clip = 'punch'; s.act = length('punch') / 1.7; s.stagger = 0; }
     else if (s.act > 0) clip = 'punch';
-    else if (s.stagger > 0 && !b.seat) clip = 'stagger';
-    else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = backing ? 'stepBack' : s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else if (Math.abs(s.yawRate) > 0.45 && !b.seat) clip = 'turnSpot'; else clip = b.pose?.clip ?? s.stand;
+    else if (s.stagger > 0 && !b.seat && s.speed <= 0.25) clip = 'stagger';
+    else if (s.speed > 2.4) clip = 'run'; else if (s.speed > 0.25) clip = backing ? 'stepBack' : s.stride; else if (fighting) clip = 'box'; else if (b.mode === 'flee') clip = 'scared'; else if (Math.abs(s.yawRate) > 0.45 && !b.seat && !b.working && !b.pose?.clip && s.stand !== 'dance') clip = 'turnSpot'; else clip = b.pose?.clip ?? s.stand;
     const rides = b.astride !== undefined; if (rides) { clip = 'idle'; s.speed = 0; p.astride = 1; } else p.astride = 0;
     if (b.swing > 1 && b.armed && s.swing <= b.swing - 0.2) s.act = 0.12;
     s.swing = b.swing; s.act = Math.max(0, s.act - dt);
@@ -126,27 +128,28 @@ export class PeopleView {
     const laden = !!b.carries && alive > 0 && !b.working && !b.seat && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held';
     s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
     if (rides) p.phone = 0;
-    if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = rides || b.role === 'worker' ? 1 : (b.pose?.clip ?? s.stand) === 'talk' ? 0.35 : 0;
+    if (b.seat) p.seat = b.seat; p.sit = damp(p.sit, b.seat && alive ? 1 : 0, k * 0.7); p.busy = rides || b.role === 'worker' ? 1 : (b.pose?.clip ?? s.stand).startsWith('talk') ? 0.35 : 0;
     // Layered upper-body clip: plays smoothly across the spine while standing, walking, or seated, unless hands are busy with an overlay.
     const u = p.upper!;
-    const upperBlocked = !alive || rides || b.mode === 'fight' || b.mode === 'held' || b.mode === 'flee' || s.act > 0 || s.stagger > 0 || p.aim > 0.05 || p.carry > 0.05 || p.tend > 0.05 || p.yield > 0.05 || p.phone > 0.05;
+    const upperBlocked = !alive || rides || !!b.holds || !!b.armed || b.mode === 'fight' || b.mode === 'held' || b.mode === 'flee' || s.act > 0 || s.stagger > 0 || p.aim > 0.05 || p.carry > 0.05 || p.tend > 0.05 || p.yield > 0.05 || p.phone > 0.05;
     let wantUpper: Clip | undefined = upperBlocked ? undefined : b.pose?.upper;
     if (!upperBlocked && !wantUpper) {
       if (b.greet && b.greet > 0) wantUpper = b.greet > 2.2 && s.seed > 0.5 ? 'wave' : s.talkClip;
       else if (s.habit && s.speed < 2.2 && b.role !== 'dancer' && b.role !== 'worker') {
         const cycle = (s.idle + s.seed * 17) % 9;
-        if (s.habit === 'crossArms' ? cycle < 6 : cycle < 3.4) wantUpper = s.habit;
+        if (cycle < 3.4) wantUpper = s.habit;
       }
     }
-    if (wantUpper) {
-      if (wantUpper !== u.b.clip) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; u.b.clip = wantUpper; u.b.t = wantUpper === 'wave' || wantUpper === 'shrug' || wantUpper === 'point' || wantUpper === 'drink' || wantUpper === 'handOver' ? 0 : s.idle * 0.9 + s.seed * 7; u.b.once = wantUpper === 'wave' || wantUpper === 'shrug' || wantUpper === 'point' || wantUpper === 'drink' || wantUpper === 'handOver'; u.mix = u.weight < 0.05 ? 1 : 0; }
-      u.mix = Math.min(1, u.mix + dt / 0.24); u.a.t += dt; u.b.t += dt;
-      if (u.mix >= 1) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; }
-      u.weight = damp(u.weight, b.pose?.upper ? (b.pose.upperWeight ?? 1) : 0.9, k * 0.7);
-    } else {
-      u.a.t += dt; u.b.t += dt;
-      u.weight = damp(u.weight, 0, k * 0.8);
-    }
+    const once = wantUpper === 'wave' || wantUpper === 'shrug' || wantUpper === 'point' || wantUpper === 'drink' || wantUpper === 'handOver';
+    if (wantUpper && wantUpper !== u.b.clip) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; u.b.clip = wantUpper; u.b.t = once ? 0 : s.idle * 0.9 + s.seed * 7; u.b.once = once; u.mix = u.weight < 0.05 ? 1 : 0; }
+    else if (once && wantUpper !== s.asked) u.b.t = 0; // asked again
+    s.asked = wantUpper;
+    u.mix = Math.min(1, u.mix + dt / 0.24); u.a.t += dt; u.b.t += dt;
+    if (u.mix >= 1) { u.a.clip = u.b.clip; u.a.t = u.b.t; u.a.once = u.b.once; }
+    // A one-off lets go of the body when it has played through.
+    // The wave's take ends with both arms going up, so it is let go of early.
+    const shown = wantUpper && !(once && u.b.t >= length(wantUpper) - (wantUpper === 'wave' ? 0.5 : 0));
+    u.weight = damp(u.weight, shown ? (b.pose?.upper ? (b.pose.upperWeight ?? 1) : 0.9) : 0, k * (shown ? 0.7 : 0.8));
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
   }
   update(list: Body[], camera: THREE.Camera, dt: number) {

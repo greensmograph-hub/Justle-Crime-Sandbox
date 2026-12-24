@@ -66,10 +66,12 @@ import { brandOf } from '../world/brands';
 import { displaysOf, type Hung } from '../world/ads';
 import { brandingOf, kindOf } from '../world/branding';
 import { liveAds } from '../sim/adverts';
+import { openCorner } from '../sim/corners';
+import { gather, standOf } from '../game/corners';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
-import { CURB, ROAD_HALF, SIDEWALK, blockAt, entryU, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type DistrictKind, type LandmarkKind, type Lot } from '../world/city';
+import { CURB, ROAD_HALF, SIDEWALK, blockAt, entryU, groundHeight, lotFrame, lotOf, lotPoint, onLot, outwardYaw, shopLevel, streetShop, type BizKind, type City, type DistrictKind, type LandmarkKind, type Lot } from '../world/city';
 import { backDoors } from '../world/backdoors';
 import { MAPS, type MapKind } from '../world/terrain';
 import { counter, crate, face, front, furnish, home, lineup, own, owner, park, pavement, person, shop, shops, stand, standBy, type Spot } from './stage';
@@ -156,7 +158,7 @@ function rented(out: boolean, owned = false): Jump {
 }
 /** A few steps back from a building's street door, far enough to read the number over it. */
 const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
-const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
+export const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
 const cash = (sim: Sim, n: number, bank = 0) => { sim.state.dirty = n; sim.state.bank = bank; };
 const roof = (map: MapKind): Jump => ({ options: { map }, sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) });
 const trusting = (sim: Sim, rel: number, favors: number, ...kinds: Parameters<typeof shop>[1][]) => {
@@ -674,7 +676,7 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [...Array.from({ length: 6 }, (_, i) => ({ kind: 'cop' as const, look: 40 + i * 13 })), ...Array.from({ length: 3 }, (_, i) => ({ kind: 'cop' as const, role: 'agent', look: 90 + i * 17 })), ...Array.from({ length: 5 }, (_, i) => ({ kind: 'security' as const, look: 200 + i * 19 }))]) } },
     { id: 'street-dress', title: 'People dressed for the place and the hour', todo: 'From left to right stand people from downtown, old town, the projects, the docks and the row houses, by day in front and by night behind.', expect: 'Office clothes downtown and party clothes there after dark, artists in old town, streetwear in the projects, work clothes by the docks. Faces, hair, height and build differ from one to the next, and everybody is an adult.',
       go: { sim: s => { s.state.hour = 12; }, place: g => lineup(g, [12, 23].flatMap(hour => (['downtown', 'oldtown', 'projects', 'industrial', 'rowhouse'] as const).flatMap(district => [0, 1].map(i => ({ kind: 'civ' as const, look: hour * 100 + district.length * 31 + i * 7, at: { district, hour } }))))) } },
-    { id: 'people-animation', title: 'People animation', todo: 'Watch the busy street outside at midday. Walk up close to passers-by as they walk, stop, turn and chat, and step into a bar or diner to watch seated patrons.', expect: 'Planted feet stay steady on the pavement without skating when walking, stopping or turning. Nearby people vary their walk style, stance and upper-body habits (talking, waving, shrugging, crossing arms, drinking) smoothly across the spine while standing, walking or seated. Everyone is an adult.',
+    { id: 'people-animation', title: 'People animation', todo: 'Watch the busy street outside at midday. Walk up close to passers-by as they walk, stop, turn and chat, and step into a bar or diner to watch seated patrons.', expect: 'Planted feet stay steady on the pavement without skating when walking, stopping or turning. Nearby people vary their walk style, stance and upper-body habits (talking, waving, drinking) smoothly across the spine while standing, walking or seated. Everyone is an adult.',
       go: { sim: s => { s.state.hour = 12; }, place: (g: Game) => { const l = g.sim.lot(shop(g.sim, 'diner', 'bar', 'corner')); pavement(g, l); } } },
   ]),
   ...group('New 16: renting', [
@@ -712,6 +714,17 @@ export const CHECKS: Check[] = [
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
       }; })() },
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
+  ]),
+  ...group('New 19: corners', [
+    { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
+      go: (() => { let at = -1; return {
+        sim: (s: Sim) => { s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), p = hands(s, 1)[0]; at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 }); s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(p, 'runner', b.lot); openCorner(s, at, p, 'weed'); cash(s, 1000); },
+        place: (g: Game) => {
+          // On the pavement a few steps along from them, on whichever side is clear.
+          const q = standOf(g, at)!, [sx, sz] = [Math.cos(q.yaw), -Math.sin(q.yaw)], spots = [1, -1].map(k => ({ x: q.x + sx * k * 4.2, z: q.z + sz * k * 4.2 })), clear = (o: { x: number; z: number }) => !!blockAt(g.city, o.x, o.z) && g.walls.clear(o.x, o.z, q.x, q.z, CURB) && !g.walls.resolve({ ...o }, 0.35, CURB), o = spots.find(clear) ?? spots[0];
+          stand(g, { ...o, y: groundHeight(g.city, o.x, o.z) }); gather(g); face(g, q);
+        },
+      }; })() },
   ]),
   ...group('Getting around', [
     { id: 'parkour', title: 'Sprinting, climbing and sliding', todo: 'Hold Shift and run at the low wall ahead, then hold Space to climb it. Sprint on open ground and press C to slide. Jump a few times.', expect: 'You pull up over the wall without snagging, the slide carries you and ducks your view, and energy drops a little.', go: { place: g => { if (!ledge(g)) pavement(g, home(g.sim)); } } },

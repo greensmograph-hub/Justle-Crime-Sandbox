@@ -362,6 +362,8 @@ export const FRONTS = {
   /** Smashing up a shop: what it costs the owner, days until the fear is gone, and hours it takes the crew. */ damage: 120, memory: 5, errand: 3,
 };
 export const WAGE = 60;
+/** How far selling a dollar's worth of something brings its price down in the district. */
+export const GLUT = 0.0004;
 export const BRIBE = 220;
 /** What a garage pays for a stolen car, low to high. */
 export const CHOP_PAY: [number, number] = [230, 390];

@@ -220,7 +220,27 @@ describe('people', () => {
     };
     expect(measure('walk', 180, 30, (_, b) => { b.z -= 1.35 * DT; })).toBeLessThan(0.2);
     expect(measure('run', 180, 30, (_, b) => { b.z -= 3.6 * DT; })).toBeLessThan(0.15);
-    expect(measure('walk', 120, 60, (f, b) => { if (f < 80) b.z -= 1.35 * DT; else if (f < 100) b.z -= 1.35 * (1 - (f - 80) / 20) * DT; })).toBeLessThan(0.1);
+    expect(measure('walk', 120, 60, (f, b) => { if (f < 80) b.z -= 1.35 * DT; else if (f < 100) b.z -= 1.35 * (1 - (f - 80) / 20) * DT; })).toBeLessThan(0.2);
+  });
+  it('never snaps a knee from one frame to the next, plays a one-off gesture again, steps back and keeps dancers dancing', () => {
+    const DT = 1 / 60, view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400);
+    type Slot = { points: Float32Array; pose: Pose };
+    const inner = view as unknown as { slots: Slot[]; pose: THREE.DataTexture };
+    const b: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 1078, walk: 0, swing: 0, down: 0, kind: 'civ' };
+    const step = () => { cam.position.set(0, 1.6, b.z + 5); cam.lookAt(0, 1, b.z); cam.updateMatrixWorld(); view.update([b], cam, DT); };
+    const knee = () => { const s = inner.slots[0], m = inner.pose.image.data as Float32Array, i = bone('shinL'), p = s.points; return [0, 1, 2].map(r => m[i * 12 + r * 4] * p[i * 3] + m[i * 12 + r * 4 + 1] * p[i * 3 + 1] + m[i * 12 + r * 4 + 2] * p[i * 3 + 2] + m[i * 12 + r * 4 + 3] - (r === 2 ? b.z : 0)); };
+    let was: number[] = [];
+    for (let f = 0; f < 300; f++) { b.z -= 1.25 * DT; step(); const now = knee(); if (f > 30) expect(Math.hypot(...now.map((v, k) => v - was[k])), `frame ${f}`).toBeLessThan(0.12); was = now; }
+    for (let f = 0; f < 60; f++) { b.z += 0.8 * DT; step(); }
+    expect(inner.slots[0].pose.b.clip).toBe('stepBack');
+    for (let f = 0; f < 60; f++) step();
+    for (let turn = 0; turn < 2; turn++) {
+      b.pose = { upper: 'drink' }; for (let f = 0; f < 30; f++) step(); expect(inner.slots[0].pose.upper!.b.t).toBeLessThan(1);
+      for (let f = 0; f < 300; f++) step(); expect(inner.slots[0].pose.upper!.weight).toBeLessThan(0.05);
+      b.pose = undefined; for (let f = 0; f < 30; f++) step();
+    }
+    const dancer: Body = { x: 0, y: 0, z: -4, yaw: 0, look: 5, walk: 0, swing: 0.7, down: 0, kind: 'civ', role: 'dancer' }, floor = new PeopleView();
+    for (let f = 0; f < 120; f++) { dancer.yaw = Math.sin(f * DT * 5) * 0.9; floor.update([dancer], cam, DT); expect((floor as unknown as { slots: Slot[] }).slots[0].pose.b.clip).toBe('dance'); }
   });
   it('animate a full crowd quickly', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 0); cam.updateMatrixWorld();

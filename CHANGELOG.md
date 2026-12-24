@@ -4,17 +4,20 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, pointing, shrugging, crossing arms, drinking, handing things over) while standing, walking or seated.
-- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back and stagger when hit.
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
 - Test tour: "People animation".
 
+## 0.69.0
+
+- The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.
 - The weed chain has more feel to it. Soil, water, leaves and steam fly as you work, the hand-work picture shakes on a slip and stamps your result, and a street sale ends with a nod, flying bills and cash that rings longer the bigger the deal.
 - Moldy plants give off glowing sick-green motes, so you can spot them across a room.
 - The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.
 - Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
 - Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
 - An arrest leaves you at the front desk, facing the door.
-- Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
+- Older saves get the station too. Nothing you own moves or changes. Where no block is open (mostly Small cities), it goes in the Memorial park, beside the obelisk. A city with room for neither keeps the old lobby station.
 - Test tour: "The police station house".
 - Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.
@@ -44,6 +47,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Muscle cars, off-roaders, limousines and sport bikes now lock by key fob. No slim jim or hot-wiring: you need a fob scanner, $900 at a phone shop or chop shop, and copy the code off the dial. Dragging the driver out of one in traffic still works.
 - Key fob lock, a new piece under Protect on the phone ($650). Where one stands, burglars get in about a third as often, and a gang raid takes longer to get there and is more likely to fail.
 - Test tour: "Cars with key fobs" and "Fob locks on your places".
+- Corners. Put a runner on a corner you hold and pick what they sell: weed, vapes or Brick (as chips). Look under Empire on the phone once a corner is yours, or on a runner's card.
+- Each product draws its own crowd, in the districts and hours that suit it. Weed is steady, vapes follow the trend from day to day, and Brick brings in the most cash but costs the most to stock and draws the most police.
+- A corner only buys so much in a day, and selling there brings the price down in its district. The estimate on the phone counts that, and what police take, over the week to come.
+- Selling changes the corner over some days. Weed makes it relaxed, which helps corner stores, diners, gas stations and liquor stores. Vapes make it trendy, which helps electronics, records, clothes, video stores and arcades. Brick makes it rough, which hurts every shop there but makes property cheaper. It wears off slowly once you stop, roughness slowest.
+- Your seller stands on the corner during their hours, with customers coming and going.
+- Test tour: "Selling on a corner".
 
 ## 0.68.0
 

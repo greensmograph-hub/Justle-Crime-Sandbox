@@ -22,7 +22,7 @@ export interface Pose {
   /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number;
-  /** Optional persistent stance-foot lock state (12 floats: 6 per foot [w, lockX, lockZ, state, marker, prevH]). */ footLock?: Float32Array;
+  /** What each planted foot is held by, kept between frames: offset, pin, planted and on the toe for each foot, then the seconds since the last frame. */ footLock?: Float32Array;
 }
 /** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
 export const UPPER_W = new Float32Array(BONES);
@@ -146,7 +146,7 @@ function arc(ax: number, ay: number, az: number, bx: number, by: number, bz: num
 }
 
 /** Exact analytical 2-bone leg IK in body-local space targeting ankle position (tx, ty, tz). */
-function legIK(J: Float32Array, thigh: number, shin: number, foot: number, toe: number, tx: number, ty: number, tz: number, lockW: number) {
+function legIK(J: Float32Array, thigh: number, shin: number, foot: number, toe: number, tx: number, ty: number, tz: number) {
   const hx = P[thigh * 3], hy = P[thigh * 3 + 1], hz = P[thigh * 3 + 2];
   const kx = P[shin * 3], ky = P[shin * 3 + 1], kz = P[shin * 3 + 2];
   const fx = P[foot * 3], fy = P[foot * 3 + 1], fz = P[foot * 3 + 2];
@@ -156,26 +156,22 @@ function legIK(J: Float32Array, thigh: number, shin: number, foot: number, toe: 
   if (l1 < 1e-4 || l2 < 1e-4) return;
   let rx = tx - hx, ry = ty - hy, rz = tz - hz;
   let d = Math.hypot(rx, ry, rz);
-  const dMin = Math.max(0.05, Math.abs(l1 - l2) + 0.015), dMax = (l1 + l2) * 0.996;
+  const dMin = Math.max(0.05, Math.abs(l1 - l2) + 0.015), dMax = Math.max(Math.hypot(fx - hx, fy - hy, fz - hz), (l1 + l2) * 0.996);
   if (d < 1e-5) return;
   if (d > dMax) { const sc = dMax / d; rx *= sc; ry *= sc; rz *= sc; d = dMax; }
   else if (d < dMin) { const sc = dMin / d; rx *= sc; ry *= sc; rz *= sc; d = dMin; }
   const rdx = rx / d, rdy = ry / d, rdz = rz / d;
 
-  // Pole plane perpendicular to target dir, derived from original knee offset (fallback: forward -z).
-  let ox = ux, oy = uy, oz = uz;
-  let proj = ox * rdx + oy * rdy + oz * rdz;
-  let px = ox - rdx * proj, py = oy - rdy * proj, pz = oz - rdz * proj;
-  let pl = Math.hypot(px, py, pz);
-  if (pl < 0.025) {
-    // Straight leg: bend knee toward the thigh's local forward (-z)
-    rotVec(thigh, 0, 0, -1);
-    ox = Q2[0]; oy = Q2[1]; oz = Q2[2];
-    proj = ox * rdx + oy * rdy + oz * rdz;
-    px = ox - rdx * proj; py = oy - rdy * proj; pz = oz - rdz * proj;
-    pl = Math.hypot(px, py, pz);
-    if (pl < 1e-4) return;
-  }
+  // Which way the knee points: as the clip has it, leaning on the thigh's own forward (-z) so that a straight or
+  // slightly over-straight leg never folds backwards.
+  rotVec(thigh, 0, 0, -1);
+  const af = Q2[0] * rdx + Q2[1] * rdy + Q2[2] * rdz, ax = Q2[0] - rdx * af, ay = Q2[1] - rdy * af, az = Q2[2] - rdz * af, al = Math.hypot(ax, ay, az) || 1;
+  const proj = ux * rdx + uy * rdy + uz * rdz;
+  let px = ux - rdx * proj, py = uy - rdy * proj, pz = uz - rdz * proj;
+  if (px * ax + py * ay + pz * az < 0) { px = 0; py = 0; pz = 0; }
+  px += (ax / al) * 0.03; py += (ay / al) * 0.03; pz += (az / al) * 0.03;
+  const pl = Math.hypot(px, py, pz);
+  if (pl < 1e-4) return;
   px /= pl; py /= pl; pz /= pl;
 
   const cosA = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
@@ -218,90 +214,34 @@ function legIK(J: Float32Array, thigh: number, shin: number, foot: number, toe: 
   P[toe * 3] = nfx + Q2[0]; P[toe * 3 + 1] = nfy + Q2[1]; P[toe * 3 + 2] = nfz + Q2[2];
 }
 
-/** Pins planted feet in world XZ using analytical 2-bone IK to stop sliding during gaits, starts, stops, and turns. */
-function applyFootLock(fl: Float32Array, J: Float32Array, tall: number, x: number, z: number, yaw: number, rise: number, active: boolean) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
-  const maxDrift = 0.50 * tall, maxDriftSq = maxDrift * maxDrift;
+/** How far a planted foot may be held back from where its clip has it, in metres, and how fast that pull may change, in metres a second. */
+const HOLD = 0.09, PULL = 2.5;
+/**
+ * Holds planted feet still on the ground. Each foot keeps a small offset from where its clip puts it, which grows while the foot is planted and
+ * melts away while it swings. The offset only ever changes a little each frame, so a leg can never snap.
+ */
+function footHold(fl: Float32Array, J: Float32Array, tall: number, x: number, z: number, yaw: number, rise: number, active: boolean) {
+  if (!active) { fl.fill(0, 0, 12); return; }
+  const c = Math.cos(yaw), s = Math.sin(yaw), most = HOLD * tall, step = PULL * fl[12];
   for (let side = 0; side < 2; side++) {
-    const o = side * 6;
-    if (!active) { fl[o] *= 0.7; fl[o + 3] = 0; continue; }
-    const thigh = side ? THIGHR : THIGHL, shin = side ? SHINR : SHINL, foot = side ? FOOTR : FOOTL, toe = side ? TOER : TOEL;
-    const fh = P[foot * 3 + 1] - J[foot * 3 + 1] + rise;
-    const th = P[toe * 3 + 1] - J[toe * 3 + 1] + rise;
-    const minH = Math.min(fh, th);
-    const state = fl[o + 3]; // 0=uninit, 1=air, 2=planted, 3=drift-release cooldown
-    const prevH = fl[o + 5];
-    let marker = fl[o + 4];
-    let nextState = state;
-
-    // World coords of heel (foot) and toe
-    const fwx = x + k * (c * P[foot * 3] + s * P[foot * 3 + 2]);
-    const fwz = z + k * (c * P[foot * 3 + 2] - s * P[foot * 3]);
-    const twx = x + k * (c * P[toe * 3] + s * P[toe * 3 + 2]);
-    const twz = z + k * (c * P[toe * 3 + 2] - s * P[toe * 3]);
-
-    if (state === 0) {
-      if (minH < 0.032) {
-        marker = th < fh ? 1 : 0;
-        fl[o + 1] = marker ? twx : fwx;
-        fl[o + 2] = marker ? twz : fwz;
-        fl[o + 4] = marker;
-        fl[o] = 1;
-        nextState = 2;
-      } else {
-        nextState = 1;
-        fl[o] = 0;
-      }
-    } else if (state === 2) {
-      // Currently planted: follow heel-to-toe roll and release when lifted or overstretched
-      if (marker === 0 && th < fh - 0.008 && th < 0.025) {
-        marker = 1;
-        fl[o + 1] = twx;
-        fl[o + 2] = twz;
-        fl[o + 4] = 1;
-      }
-      const cwx = marker ? twx : fwx, cwz = marker ? twz : fwz;
-      const dx = cwx - fl[o + 1], dz = cwz - fl[o + 2];
-      if (minH > 0.048) nextState = 1;
-      else if (dx * dx + dz * dz > maxDriftSq) nextState = 3;
-    } else if (state === 3) {
-      if (minH > 0.035) nextState = 1;
-      else if (fl[o] <= 0.01) {
-        // Re-anchor smoothly at current rest spot once completely faded out
-        marker = th < fh ? 1 : 0;
-        fl[o + 1] = marker ? twx : fwx;
-        fl[o + 2] = marker ? twz : fwz;
-        fl[o + 4] = marker;
-        nextState = 2;
-      }
-    } else {
-      if (minH < 0.028 && (prevH >= 0.028 || fl[o] <= 0.02)) {
-        marker = th < fh ? 1 : 0;
-        fl[o + 1] = marker ? twx : fwx;
-        fl[o + 2] = marker ? twz : fwz;
-        fl[o + 4] = marker;
-        nextState = 2;
-      }
+    const o = side * 6, thigh = side ? THIGHR : THIGHL, shin = side ? SHINR : SHINL, foot = side ? FOOTR : FOOTL, toe = side ? TOER : TOEL;
+    const fh = P[foot * 3 + 1] - J[foot * 3 + 1] + rise, th = P[toe * 3 + 1] - J[toe * 3 + 1] + rise, low = Math.min(fh, th);
+    const was = fl[o + 4] > 0, planted = low < (was ? 0.048 : 0.032), ball = planted && ((was && fl[o + 5] > 0) || th < fh - 0.008) ? 1 : 0, at = ball ? toe : foot;
+    // Where the sole is in the world before any hold.
+    const wx = x + tall * (c * P[at * 3] + s * P[at * 3 + 2]), wz = z + tall * (c * P[at * 3 + 2] - s * P[at * 3]);
+    let tx = 0, tz = 0;
+    if (planted) {
+      // A fresh step, or the weight rolling onto the toe, is pinned where the foot is drawn now, so nothing jumps.
+      if (!was || ball !== fl[o + 5]) { fl[o + 2] = wx + fl[o]; fl[o + 3] = wz + fl[o + 1]; }
+      tx = fl[o + 2] - wx; tz = fl[o + 3] - wz;
+      const d = Math.hypot(tx, tz);
+      if (d > most) { tx *= most / d; tz *= most / d; fl[o + 2] = wx + tx; fl[o + 3] = wz + tz; }
     }
-
-    fl[o + 3] = nextState;
-    fl[o + 5] = minH;
-    let w = fl[o];
-    if (nextState === 2) w = state === 0 ? 1 : Math.min(1, w + 0.5);
-    else w = Math.max(0, w - 0.14);
-    fl[o] = w;
-    if (w < 0.01) continue;
-
-    // Convert locked world anchor into body-local XZ
-    const dx = (fl[o + 1] - x) / k, dz = (fl[o + 2] - z) / k;
-    const lx = c * dx - s * dz, lz = s * dx + c * dz;
-    // Target ankle so the locked marker (heel or toe) lands directly on (lx, lz)
-    const ox = marker ? P[toe * 3] - P[foot * 3] : 0;
-    const oz = marker ? P[toe * 3 + 2] - P[foot * 3 + 2] : 0;
-    const tx = P[foot * 3] + (lx - ox - P[foot * 3]) * w;
-    const tz = P[foot * 3 + 2] + (lz - oz - P[foot * 3 + 2]) * w;
-    const ty = P[foot * 3 + 1];
-    legIK(J, thigh, shin, foot, toe, tx, ty, tz, w);
+    fl[o + 4] = planted ? 1 : 0; fl[o + 5] = ball;
+    const dx = tx - fl[o], dz = tz - fl[o + 1], d = Math.hypot(dx, dz), m = d > step ? step / d : 1;
+    fl[o] += dx * m; fl[o + 1] += dz * m;
+    if (Math.abs(fl[o]) + Math.abs(fl[o + 1]) < 0.003) continue;
+    legIK(J, thigh, shin, foot, toe, P[foot * 3] + (c * fl[o] - s * fl[o + 1]) / tall, P[foot * 3 + 1], P[foot * 3 + 2] + (s * fl[o] + c * fl[o + 1]) / tall);
   }
 }
 
@@ -387,7 +327,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   joints(J, legs);
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
   const running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03, rise = p.sit > 0.01 ? lift + (seatY - P[1] - lift) * p.sit : lift;
-  if (p.footLock) applyFootLock(p.footLock, J, tall, x, z, yaw, rise, detail === 0 && falling < 0.01 && p.sit < 0.01 && !p.astride);
+  if (p.footLock) footHold(p.footLock, J, tall, x, z, yaw, rise, detail === 0 && falling < 0.01 && p.sit < 0.01 && !p.astride);
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
   for (let b = 0; b < BONES; b++) {
     const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
