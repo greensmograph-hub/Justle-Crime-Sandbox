@@ -26,6 +26,7 @@ import { clubsPlay } from './clubs';
 import { routesPlay } from './routes';
 import { smugglingPlay } from './smuggling';
 import { hallPlay } from './hall';
+import { wholesalePlay } from './wholesale';
 import { schemesPlay } from './schemes';
 import { upgradesPlay } from './upgrades';
 import { storyPlay } from './story';
@@ -93,7 +94,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, craftPl
   sitdownPlay, nemesisPlay, deliveriesPlay,
   clubsPlay,
   routesPlay,
-  smugglingPlay, hallPlay,
+  smugglingPlay, hallPlay, wholesalePlay,
   schemesPlay,
   upgradesPlay,
   storyPlay,

@@ -1,3 +1,4 @@
+import { flatAt, inBuilding } from '../sim/landlord';
 import { TUNE, grade } from '../sim/tune';
 import { bustText, hoursFor as bustHours } from '../sim/bust';
 import { hotStage } from '../sim/hotcar';
@@ -235,6 +236,8 @@ export class Screens {
     const u = unitOf(this.g.city, k.place)!, spec = specOf(u), firm = tenantOf(this.g.city, k.place);
     if (chained(sim, k.place)) { this.panel.open(() => ({ title: customName(sim, k.place) ?? `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: cuttersOut(sim, this.g.weapon) ? 'Police who see you will come over' : hasWeapon(sim, 'cutters') ? 'Close this and press 2 until your bolt cutters are in your hand' : 'You need bolt cutters. Garden supply stores sell them', off: !cuttersOut(sim, this.g.weapon), run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
     if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
+    // Nothing in the player's own building is let or sold to them a second time.
+    if (inBuilding(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: flatAt(sim, k.place) ? 'Your tenant lives here · Locked' : 'Your building · Somebody else has this one', rows: [...(flatAt(sim, k.place) ? [] : [{ p: 'It is yours once they are gone.' }]), pick, warn] })); return; }
     const rent = () => rentOf(sim, k.place);
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Locked · ${sim.space(k.place)} m²`, rows: [
       pick,
