@@ -15,6 +15,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Cellar clubs are laid out with a DJ and dance floor at the far end, a long bar, a roped VIP platform, sofas, a pool table and tables. Each comes in one of three looks: neon dive, gold art deco or industrial rave.
 - A cellar club you already own, or have things in, keeps its size. It gets the washroom if nothing of yours is in that corner.
 - Test tour: "Washrooms, balconies and VIP rooms".
+- Skyscrapers, and about half of the other buildings of nine floors or more, have fob readers. Some lock every floor above the ground, the rest the top half. The lift does not stop at a locked floor, and the stair door there only opens from the floor side. It cannot be picked.
+- Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
+- You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
+- Test tour: "Fobs for tall buildings".
 - Eating has a sound, a quick crunchy chew.
 - Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
 - You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
