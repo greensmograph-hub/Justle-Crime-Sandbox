@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.70.0
 
 - Drag racing. Most nights people with cars meet up somewhere in town, in a different place each time. Garages, chop shops, gas stations and street crews hear where. Once people there know you, you are told by 6 PM.
 - A race is a quarter mile in its own window, with your own car as you made it. Hold the revs in the green, go on the light, change up at each green band and use the boost once. Better parts help, but bad shifting still loses. Going early loses too, and so does an engine left in the red. Motorcycles race each other.
