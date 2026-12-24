@@ -29,7 +29,7 @@ export const SPECS: Record<CarKind, CarSpec> = {
 const made = new Map<string, CarSpec>();
 export function specWith(kind: CarKind, t: Tune | undefined): CarSpec {
   if (!t?.parts && !t?.tuned) return SPECS[kind];
-  const key = `${kind} ${PART_KEYS.map(p => t.parts?.[p] ?? 0).join('')} ${t.tuned ?? 0}`, had = made.get(key); if (had) return had;
+  const key = `${kind} ${[...PART_KEYS, 'armor' as const].map(p => t.parts?.[p] ?? 0).join('')} ${t.tuned ?? 0}`, had = made.get(key); if (had) return had;
   const s = SPECS[kind], b = boostOf(t), out = { ...s, power: s.power * b.power, top: s.top * b.top, grip: s.grip * b.grip, soft: s.soft * b.soft, stop: STOP * b.stop };
   if (made.size > 40) made.clear(); made.set(key, out); return out;
 }

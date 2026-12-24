@@ -9,7 +9,7 @@ export interface Dent { /** Where on the car, -1 to 1: left to right and nose to
 export interface Harm {
   dents: Dent[]; /** Windscreen, back window, left and right side: 0 whole, 1 cracked, 2 smashed. */ glass: number[];
   /** Front left, front right, back left, back right: 0 firm, 1 gone. In between it wobbles. */ tires: number[];
-  /** Seconds the engine has been burning, 0 when it is not. */ fire: number; /** Burned out: a shell that never drives again without a repair. */ burnt: boolean;
+  /** Seconds the engine has been burning, 0 when it is not. */ fire: number; /** Burned out: a shell that never drives again without a repair. */ burnt: boolean; /** The spare wheel has been used. */ spent?: boolean;
 }
 export const fresh = (): Harm => ({ dents: [], glass: [0, 0, 0, 0], tires: [0, 0, 0, 0], fire: 0, burnt: false });
 
@@ -80,6 +80,16 @@ export function harmFor(damage: number, seed: number): Harm {
   if (damage > 0.3) h.glass[r.int(0, 3)] = 1; if (damage > 0.6) h.glass[r.int(0, 3)] = 2;
   return h;
 }
+
+// ---------- put right by hand ----------
+/** Damage that is dents and scrapes, not something broken or missing. */
+export const bodywork = (damage: number, h: Harm) => Math.max(0, damage - parts(h));
+/** Hammers the dents out. A perfect job leaves only scrapes. Returns the damage now. */
+export function beatOut(damage: number, h: Harm, score: number): number {
+  const left = 1 - 0.95 * clamp(score, 0, 1); for (const d of h.dents) d.deep *= left; h.dents = h.dents.filter(d => d.deep > 0.02); return parts(h) + bodywork(damage, h) * left;
+}
+/** Puts a wheel back on. One with badly set nuts is loose from the start. Returns the damage now. */
+export function newWheel(damage: number, h: Harm, i: number, score: number): number { h.tires[i] = score > 0.6 ? 0 : 0.75 - score * 0.4; return Math.max(parts(h), damage - SHARE.tire); }
 
 export interface Fault { what: string; /** Out of 1, like the damage. */ share: number }
 const TIMES = ['', 'One', 'Two', 'Three', 'Four'];

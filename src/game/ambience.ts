@@ -12,6 +12,7 @@ import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
 import { surfaceAt } from './move';
 import { steamSounds } from './steam';
+import { grade } from '../sim/tune';
 
 /**
  * What there is to hear in the city at any moment. Everything that sounds is a point with a loudness. The loudest few
@@ -19,6 +20,8 @@ import { steamSounds } from './steam';
  */
 /** Most things that sound at once, and how many ways through the city are worked out each time, twenty times a second. */
 const LOUDEST = 14, TRACES = 5;
+/** What each grade of a car's sound system puts out into the street. */
+const SPEAKERS = [{ level: 0.16, ref: 4, reach: 40 }, { level: 0.3, ref: 7, reach: 90 }, { level: 0.42, ref: 11, reach: 150 }];
 /** Fainter than this and nobody would miss it. */
 const FAINT = 0.0009;
 
@@ -159,6 +162,8 @@ export class Ambience {
   private traffic(list: Emitter[]) {
     const { ears, g } = this, mine = g.driving;
     for (const c of g.traffic.cars) {
+      // Speakers left on in a parked car carry further the bigger they are.
+      const up = c.loud && c !== mine && !c.harm.burnt ? grade(c.tune, 'sound') : 0; if (up) list.push({ id: 'speakers', loop: `radio${c.loud! - 1}` as Emitter['loop'], x: c.x, y: 1, z: c.z, ...SPEAKERS[up - 1] });
       if (c === mine || c.mode === 'parked' || c.harm.burnt) continue;
       const dx = c.x - ears.x, dz = c.z - ears.z, d = Math.hypot(dx, dz); if (d > 60) continue;
       const v = Math.hypot(c.vx, c.vz), away = ((c.vx - (mine?.vx ?? 0)) * dx + (c.vz - (mine?.vz ?? 0)) * dz) / (d || 1);

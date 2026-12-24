@@ -7,6 +7,7 @@ import type { Actor } from './actors';
 import type { Game } from './game';
 import { SPECS } from './carPhysics';
 import type { Car } from './traffic';
+import { TUNE, grade } from '../sim/tune';
 
 export const GRAVITY = 9.8;
 /** Metres a second, the distance the sights are set to, the field of view down them, and how far the top of the sights stands above the grip. */
@@ -136,7 +137,7 @@ export function flyRounds(g: Game, dt: number) {
     const ride = you && g.driving; if (ride) { const q = throughCar(ride, r.x, r.y, r.z, sx, sy, sz); g.traffic.shoot(ride, r.bite, q?.lx ?? 0, q?.lz ?? 0, q ?? {}); }
     if (who) hits.set(who, (hits.get(who) ?? 0) + (Math.abs(y - who.y - HEAD.at) < HEAD.size ? r.head : r.damage) * force);
     if (flyer) drone++;
-    if (you) hurt += r.damage;
+    if (you) hurt += r.damage * TUNE.armor[grade(g.driving?.tune, 'armor')];
     const floor = !who && !you && !flyer && !wall && r.vy < 0 && y < g.ground(x, z);
     if (who || you || flyer || wall || floor) { if (!you) queue(g.impacts, { x, y: floor ? g.ground(x, z) : y, z, dx: sx / len, dy: sy / len, dz: sz / len, on: who ? 'body' : car || flyer ? 'car' : 'solid' }); return false; }
     r.x = x; r.y = y; r.z = z; r.far = far; r.vy -= GRAVITY * dt;

@@ -3,9 +3,10 @@ import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import type { MiniGame, Outcome } from '../game/minigame';
 import { Spray, Timing, carAt, enterBay, sprayIt, timeIt, tryOn } from '../game/tune';
+import { bare, beat, boltOn, dented, lends, outside } from '../game/gear';
 import { me } from '../sim/needs';
 import { money } from '../sim/sim';
-import { FINISHES, NEONS, PAINTS, PARTS, PART_KEYS, RIMS, STRIPES, TINTS, TUNE, chopOnly, fitPart, lookPrice, newPaint, partPrice, restyle, tunePrice, tuneStyle, tuneUp, works, type Color, type Look, type Tune } from '../sim/tune';
+import { FINISHES, GEAR_KEYS, NEONS, PAINTS, PARTS, PART_KEYS, RIMS, STRIPES, TINTS, TUNE, chopOnly, fitPart, fits, lookPrice, newPaint, partPrice, restyle, tunePrice, tuneStyle, tuneUp, works, type Color, type Look, type Part, type Tune } from '../sim/tune';
 import type { Screen } from './features';
 import type { Action, Panel, Row, View } from './panel';
 import { TONES } from './tone';
@@ -48,10 +49,11 @@ export function openWorkshop(g: Game, panel: Panel, lot: number, says = '') {
     if (chop || t.neon !== undefined) rows.push({ h: 'Neon', tone: 'you', n: want.neon === undefined ? 'None' : NEONS[want.neon].name }, swatches(panel, 'Neon', chop ? NEONS : [NEONS[t.neon!]], chop || want.neon === undefined ? want.neon : 0, 'None', i => set({ neon: chop || i === undefined ? i : t.neon })), { tip: 'Shows best after dark.' });
     const more = Math.round(tuneStyle({ ...want, coat: paint ? TUNE.hiredCoat : t.coat }) - tuneStyle(t));
     rows.push({ h: 'The new look', tone: 'goal', n: more ? `Style ${more > 0 ? '+' : ''}${more}` : undefined }, ...buy());
-    rows.push({ h: 'Parts', tone: 'net' }, ...PART_KEYS.map((p): Action => {
+    const part = (p: Part): Action => {
       const at = t.parts?.[p] ?? 0, next = PARTS[p].steps[at], street = !!next && chopOnly(p, at + 1) && !chop, price = next ? partPrice(sim, b, bike, p, at + 1) : 0;
-      return { label: next ? `${next.name} · ${money(price)}` : `${PARTS[p].name}: the best there is`, note: next ? street ? 'Not street legal. Chop shops fit it' : `${PARTS[p].name}, ${next.does}` : PARTS[p].steps[at - 1].does, off: !next || street || cash < price, run: () => { const r = fitPart(sim, b, bike, p); tryOn(g, want); return r; } };
-    }));
+      return { label: next ? `${next.name} · ${money(price)}` : `${PARTS[p].name}: the best there is`, note: next ? street ? 'Not street legal. Chop shops fit it' : PARTS[p].name === next.name ? next.does[0].toUpperCase() + next.does.slice(1) : `${PARTS[p].name}, ${next.does}` : PARTS[p].steps[at - 1].does, off: !next || street || cash < price, run: () => { const r = fitPart(sim, b, bike, p); tryOn(g, want); return r; } };
+    };
+    rows.push({ h: 'Parts', tone: 'net' }, ...PART_KEYS.map(part), { h: 'Extras', tone: 'net' }, ...GEAR_KEYS.filter(p => fits(p, bike)).map(part), { tip: 'Police who arrest you by your car search the trunk. What is in a hidden compartment stays there, the most illegal crates first.' });
     const now = t.tuned ?? 0, price = tunePrice(sim, b, bike);
     rows.push({ h: 'Tune-up', tone: 'net', n: `${Math.round(now * 100)}%` }, { label: `Have them tune the engine · ${money(price)}`, note: `Sets it to ${TUNE.hiredTune * 100}%`, off: cash < price || now >= TUNE.hiredTune, run: () => { const r = tuneUp(sim, b, bike); tryOn(g, want); return r; } },
       { label: 'Tune it yourself', note: 'Free, and it can end up better than theirs', off: now > 0.99, run: () => { panel.close(); timeIt(g, b, car); } }, { tip: 'A well tuned engine pulls up to 6% harder. New engine parts have to be tuned again.' });
@@ -60,10 +62,17 @@ export function openWorkshop(g: Game, panel: Panel, lot: number, says = '') {
 }
 
 export const tuneScreen: Screen = {
-  shop(g, b, _p, panel) {
-    const { sim } = g, ride = me(sim).ride; if (!ride || !works(sim, b)) return [];
+  shop(g, b, p, panel) {
+    const { sim } = g, ride = me(sim).ride, rows: Row[] = [], c = outside(g, b);
+    if (c && lends(g, b, c)) {
+      const back = () => { const a = g.crowd.list.find(q => q.person === p); if (a && !g.fallen && !g.cuffing) g.hooks.talk(a); }, pay = (n: number, go: () => void) => () => { if (sim.state.dirty < n) return 'Not enough cash.'; sim.state.dirty -= n; panel.close(); go(); return ''; }, body = dented(c), off = bare(c) >= 0;
+      if (body || off) rows.push({ h: `Fix the ${SPECS[c.kind].name} yourself`, tone: 'you', n: `${Math.round((1 - c.damage) * 100)}% condition` });
+      if (body) rows.push({ label: `Hammer the dents out · ${money(TUNE.filler)}`, note: 'You pay for the filler. A straighter car sells for more', off: sim.state.dirty < TUNE.filler, run: pay(TUNE.filler, () => beat(g, c, back)) });
+      if (off) rows.push({ label: `Put a wheel on · ${money(TUNE.wheel)}`, note: 'Tighten the nuts across from each other', off: sim.state.dirty < TUNE.wheel, run: pay(TUNE.wheel, () => boltOn(g, c, back)) });
+    }
+    if (!ride || !works(sim, b)) return rows;
     const near = !!carAt(g, b), name = SPECS[ride.kind as keyof typeof SPECS].name;
-    return [{ h: 'Your car', tone: 'you' }, { icon: 'car', label: `Work on your ${name}`, note: near ? 'Paint, rims, parts and a tune-up' : 'Park it out front first', off: !near, run: () => openWorkshop(g, panel, b.lot) }];
+    return [...rows, { h: 'Your car', tone: 'you' }, { icon: 'car', label: `Work on your ${name}`, note: near ? 'Paint, rims, parts, sound, armor and a tune-up' : 'Park it out front first', off: !near, run: () => openWorkshop(g, panel, b.lot) }];
   },
 };
 

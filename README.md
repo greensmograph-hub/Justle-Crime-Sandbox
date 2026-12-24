@@ -471,6 +471,9 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `carShow(kind, damage, bought, tune)` is the one number for how showy a car is. Style reads it, and Flash should too.
 - `specWith(kind, tune)` in `carPhysics.ts` gives the car as it drives with its parts. Only the player's own car has any.
 - `findPaint` in `carModels.ts` works out which pixels of a skin are paint by comparing the colors a car is sold in, and marks them in the skin's fourth byte. The shader in `cars.ts` puts new paint, stripes, tint and rims on from the same small table as the dents, so none of it costs a mesh, a texture or a draw call. Neon is two of the soft squares that lamps use.
+- Extras are more entries in `PARTS`, listed in `GEAR_KEYS`: sound system, hidden compartment, armor, run-flat tires and scanner. `src/game/gear.ts` is what they do in the street: the scanner tags officers (`listening` also shortens a chase), a loud car draws heat in quiet streets at night, and `Car.loud` is the station a parked car plays, which `ambience.ts` turns into a sound with a place. Armor and run-flats are read where bullets and knocks land (`traffic.ts`, `ballistics.ts`).
+- `searchCar` runs with every arrest in or beside the player's car. It takes from the trunk by the same rule as the arrest difficulty takes from the player, less `TUNE.hidden` crates.
+- Repairs by hand are `Dents` and `Wheel` in `gear.ts`, drawn by `src/ui/mend.ts`, for any car the player has. What they do to the damage is in `damage.ts` (`beatOut`, `newWheel`), so the faults still add up. The spare is used once (`Harm.spent`) until the car is repaired.
 - `src/game/tune.ts` has the view round the car (`g.bay`) and the rules of the two jobs by hand, `Spray` and `Timing`. `src/ui/tune.ts` has the workshop screen and draws the jobs. A look being tried on is only on `Car.tune`, and `leaveBay` puts back what was paid for.
 
 ### Motorcycles
