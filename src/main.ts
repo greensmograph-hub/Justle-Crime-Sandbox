@@ -71,6 +71,8 @@ import { HandsView } from './render/hands';
 import { PeopleView, type Body } from './render/people';
 import { CreatureView } from './render/creatures';
 import { DustView } from './render/dust';
+import { DirtView } from './render/dirt';
+import { dirtDust } from './sim/dirt';
 import { neglected } from './world/rundown';
 import { nameGangs } from './render/wardrobe';
 import { CabView } from './render/cabin';
@@ -122,7 +124,7 @@ class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
-  private crates = new CrateView(material); private dollies = new DollyView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private exporter = new ExporterView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private cab = new CabView(material); private dust = new DustView(); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private crates = new CrateView(material); private dollies = new DollyView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private exporter = new ExporterView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private cab = new CabView(material); private dust = new DustView(); private dirt = new DirtView(material); private banks = new BankView(material); private juice = new JuiceView(); private reno = new RenoView(material); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -154,7 +156,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.reno.mesh, this.tracers.group, this.fumes.mesh, this.cab.mesh, this.dust.points, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.reno.mesh, this.dirt.mesh, this.tracers.group, this.fumes.mesh, this.cab.mesh, this.dust.points, camera);
   }
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
@@ -223,7 +225,7 @@ class Session {
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
-    this.dollies.update(g, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.exporter.update(g, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g);
+    this.dollies.update(g, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.exporter.update(g, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g); this.dirt.update(g);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); this.ghostRoom.spin(dt); }
     this.myDrone.visible = false; this.copDrone.visible = g.police.on; this.copDrone.position.set(g.police.x, g.police.y, g.police.z); this.copDrone.rotation.y = g.police.yaw;
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
@@ -234,7 +236,8 @@ class Session {
     this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
     const here = lit?.inside && !d.on && menu === null ? this.interiors.room(lit.lot.id, p.x, p.y, p.z) : null;
-    psx.dust = this.dust.update(eye, !!here && neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned' || tidy(g.sim, q)), dt);
+    const dustLevel = !here ? 0 : Math.max(neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned' || tidy(g.sim, q)) ? 1 : 0, dirtDust(g.sim, here.room.place));
+    psx.dust = this.dust.update(eye, dustLevel, dt);
     psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
     this.chatter.update(g, camera, canvas.getBoundingClientRect(), options.chatter && menu === null && !d.on && !scoped && !g.fallen && !!$('panel').hidden && !!$('minigame').hidden);
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }

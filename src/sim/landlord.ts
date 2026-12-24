@@ -10,6 +10,7 @@ import { memberOf } from './crew';
 import type { Feature } from './features';
 import { fieldOffice } from './feds';
 import { roomAt } from './hall';
+import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
 import { LEASE } from './lease';
 import { pestsAt, sendPestControl } from './pests';
@@ -69,7 +70,7 @@ export function flatsOf(sim: Sim, lot: number): number[] {
   if (!rundown(sim.city, l) || l.biz || l.former || l.slant || lot === sim.city.home) return [];
   // Stores on the ground floor stay as they were. Anything else in the building rules it out.
   const all = [...planOf(sim.city, lot).units.values()].filter(u => u.kind !== 'lockup' && u.kind !== 'warehouse');
-  if (all.some(u => !HOMES.has(u.kind) || vacant(l, u.place) || tenantOf(sim.city, u.place) || sim.bizAt(u.place) || roomAt(sim, u.place) || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null || lairAt(sim, u.place) || u.place === fieldOffice(sim))) return [];
+  if (all.some(u => !HOMES.has(u.kind) || vacant(l, u.place) || tenantOf(sim.city, u.place) || sim.bizAt(u.place) || roomAt(sim, u.place) || wholesaleAt(sim, u.place) >= 0 || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null || lairAt(sim, u.place) || u.place === fieldOffice(sim))) return [];
   return all.length >= LAND.flats[0] && all.length <= LAND.flats[1] ? all.map(u => u.place) : [];
 }
 export const priceOf = (sim: Sim, lot: number) => Math.round((flatsOf(sim, lot).length * LAND.perFlat * sim.bend('property', undefined, lot)) / 100) * 100;

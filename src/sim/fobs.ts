@@ -8,6 +8,7 @@ import { officeAt } from './council';
 import { fieldOffice } from './feds';
 import { hangoutAt } from './hangouts';
 import { roomAt } from './hall';
+import { wholesaleAt } from './wholesale';
 import { tipped } from './missions';
 import { callAt } from './pests';
 import { lairAt } from './rivals';
@@ -48,7 +49,7 @@ export function floorOpen(sim: Sim, lot: number, n: number): boolean {
   const l = sim.city.lots[lot]; if (!fobFloor(l, n) || hasFob(sim, lot)) return true;
   const s = sim.state;
   if (s.furn.some(f => lotOf(f.lot) === lot && planOf(sim.city, lot).units.get(f.lot)?.level === n) || s.crates.some(c => onLot(l, c.x, c.z) && levelAt(c.y) === n)) return true;
-  return awaitedOn(sim, lot, n) || [...planOf(sim.city, lot).units.values()].some(({ place, level }) => level === n && (roomAt(sim, place) !== null || officeAt(sim, place) !== null || hangoutAt(sim, place) !== null
+  return awaitedOn(sim, lot, n) || [...planOf(sim.city, lot).units.values()].some(({ place, level }) => level === n && (roomAt(sim, place) !== null || wholesaleAt(sim, place) >= 0 || officeAt(sim, place) !== null || hangoutAt(sim, place) !== null
     || !!callAt(sim, place)?.taken || !!lairAt(sim, place)?.found || place === fieldOffice(sim) || s.x.missions.party?.place === place || tipped(sim, place)));
 }
 

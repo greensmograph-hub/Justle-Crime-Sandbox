@@ -33,6 +33,7 @@ import { clubsScreen } from './clubs';
 import { routesScreen } from './routes';
 import { smugglingScreen } from './smuggling';
 import { hallScreen } from './hall';
+import { wholesaleScreen } from './wholesale';
 import { tiedScreen } from './tied';
 import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
@@ -41,6 +42,7 @@ import { risksScreen } from './risks';
 import { dollyScreen } from './dolly';
 import { bicyclesScreen } from './bicycles';
 import { pestsScreen } from './pests';
+import { dirtScreen } from './dirt';
 import { wellbeingScreen } from './wellbeing';
 import { tuneScreen } from './tune';
 import { hotcarScreen } from './hotcar';
@@ -81,10 +83,10 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   clubsScreen,
   cornersScreen, racesScreen,
   routesScreen,
-  smugglingScreen, hallScreen,
+  smugglingScreen, hallScreen, wholesaleScreen,
   schemesScreen,
   upgradesScreen,
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen];

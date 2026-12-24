@@ -1,3 +1,5 @@
+import { heatOf } from '../sim/packaging';
+import type { Item } from '../sim/data';
 import type { Actor } from './actors';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { dexterity } from '../sim/needs';
@@ -132,7 +134,7 @@ export function saleRisk(g: Game, buyer: Actor, item: string): SaleRisk {
   if (cops.length) return { level: 'seen', chance: 1, why: 'an officer can see you', who: cops };
   const who = g.crowd.list.filter(a => a.kind !== 'cop' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && near(a, HANDSALE.by));
   if (!who.length) return { level: 'none', chance: 0, why: 'nobody else is watching', who };
-  const chance = Math.min(HANDSALE.most, who.length * HANDSALE.each * (item === 'chip' ? HANDSALE.chips : 1) * (g.localHeat() > HANDSALE.hot ? 1.5 : 1));
+  const chance = Math.min(HANDSALE.most, who.length * HANDSALE.each * (item === 'chip' ? HANDSALE.chips : heatOf(item as Item)) * (g.localHeat() > HANDSALE.hot ? 1.5 : 1));
   return { level: chance < 0.2 ? 'low' : 'high', chance, why: who.length === 1 ? '1 person watching' : `${who.length} people watching`, who };
 }
 /** Goods have changed hands. `risk` is what saleRisk said as the player chose to sell. */

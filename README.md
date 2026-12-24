@@ -274,6 +274,10 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 - **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. The `cutting` table cuts a Brick into `CHIPS.per` pocket-sized `chip`s (its recipe; the job by hand is `Cut` in `src/game/craftRules.ts`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which grows best in the cool of night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
 
+## Packaging weed
+
+`src/sim/packaging.ts` gives each weed product a showiness level, named after Flash's levels (the product's own, separate from the player's), and says who takes it in the street, how much of a corner's weed crowd comes for it and how much the police care. `bagger` (the bagging table) is an ordinary machine: 8 weed in, 8 `baggies` out in an hour. Somebody offered loose or dry weed usually says no. Shops that take weed also take bags. A corner's weed seller reaches for bags, then jars, edibles, loose and dry weed. `test/packaging.test.ts` checks it.
+
 ## Growing weed
 
 `src/sim/grow.ts` (numbers in `GROW`) is what a crop costs and risks while it grows: $8 a day for each grow light, mold that spreads between crowded plants without fans, pests (the ordinary ones, see `pests.ts`), police and then agents noticing more than 8 lamps in one place, and thieves going for farms near harvest. A plant let go dry comes out as `shake` (dry weed), which shops that take weed also buy. Smell is in `risks.ts`: a carbon filter covers 4 plants or machines. A planter begun under the old rules carries no `crop` mark and finishes as it would have. `test/grow.test.ts` checks all of it.
@@ -575,6 +579,19 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 | Sport bike, as bought | -$2,379 | $1,363 | $4,155 |
 
   The best of these is about $540 a day. Eight corners net $900 to $1,000 a day.
+
+### Shop supplies
+
+Shops with `uses` in `BIZ` (`src/sim/data.ts`) work with some of what they sell. Each night they use some and may get a delivery (`SUPPLY`, `economy` in `src/sim/sim.ts`). They sell only what is over a fifth of a full shelf (`sim.spare`), and a shelf of their own supplies holds three crates. Under half they buy it from the player at list price. A shop that ran out loses up to a quarter of a day's income. Other shops, and the player's own, work as before.
+
+### Wholesalers
+
+`src/sim/wholesale.ts`, state `sim.state.x.wholesale`: the two places those deliveries come from (`HOUSES`), each a warehouse or office with somebody in it. Between them they carry every `uses` item; a new one has to be added to one of them.
+
+- They sell crates at 75% of the list price, three of each good a day (`WHOLESALE`), to a player who has a shop or a shopkeeper's good word. The word is asked of an owner the player supplies or could, at deal-level trust.
+- That owner notices the player selling supplies to their shop, and hears of half the sales to their friends'. How they take it is their `stanceOf`: loyal ones lose a lot of trust and will not agree to it, greedy ones want 20% of each sale, easygoing ones hardly mind. Saying so first avoids the loss of trust, except with a loyal one, and anybody with a grudge gets the player shut out for 8 days.
+- Holding one up (bat or pistol) takes three crates, stops its deliveries for 3 days, raises what its shops pay by 30% and shuts the player out for 10.
+- Not built: robbing a delivery van on the road.
 
 ### Bicycles
 

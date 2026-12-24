@@ -20,6 +20,7 @@ import { sites } from '../world/growth';
 import { giveFob } from '../sim/fobs';
 import { fobFrom } from '../world/fobs';
 import { pests, pestsAt } from '../sim/pests';
+import { dirtSpots, setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
 import { placeLevel } from '../world/interior';
 import { LEASE, inPlace, lease, rentUnit } from '../sim/lease';
@@ -672,6 +673,8 @@ export const CHECKS: Check[] = [
       go: staffed(['shelf', 'bed'], ['guard']) },
     { id: 'gh-brick', title: 'Making Brick', todo: 'Load the clay kneader with ember clay, then the block kiln with the slabs and bond paper. Try working a batch by hand.', expect: 'The kneader makes raw slabs and the kiln makes Brick. It sells for much more than weed and draws federal attention.',
       go: staffed(['kneader', 'kiln', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { clay: 24, paper: 4 }); s.state.hand = { item: 'clay', furn: null, n: 6 }; }, 'kneader') },
+    { id: 'bagging', title: 'Bagging weed', todo: 'You are holding a crate of weed at your bagging table. Press E to load it, then E again to bag it by hand: hold to drop buds in and let go at the line. After an hour, E again to collect, then look at what you carry and offer somebody a bag.', expect: 'The table takes 8 weed a batch and gives 8 bags, more after clean work. A puff of crumbs and the sealer snaps as you collect. Bagged weed says Noticed, loose weed Low key and edibles Flashy, where you carry and sell them.',
+      go: staffed(['bagger', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { weed: 16 }); s.state.hand = { item: 'weed', furn: null, n: 8 }; }, 'bagger') },
     { id: 'cutting-table', title: 'The cutting table', todo: 'You are holding a crate of Brick at your cutting table. Press E to load it, then E again to cut it yourself: start at the top of each dashed line and hold the button while you draw the blade down it. After two hours, E again to collect.', expect: 'The table takes 2 Brick a batch and holds up to 6, and gives 10 Brick chips each batch, up to 3 more after clean cuts. The cutting game asks for four cuts. V and the storage rack no longer break Brick by hand. An operator posted here works the table from the racks. Order one from the phone, under Machines.',
       go: staffed(['cutting', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { brick: 4 }); s.state.hand = { item: 'brick', furn: null, n: 4 }; }, 'cutting') },
     { id: 'brick-chips', title: 'Brick chips for small deals', todo: 'You have chips in your pockets and more on the rack. Go outside, talk to somebody in the street and offer them chips.', expect: 'People in the street buy 1 to 3 chips at a time, once a day each. Laundromats and garages buy them too.',
@@ -799,8 +802,25 @@ export const CHECKS: Check[] = [
       go: { sim: (s: Sim) => { const lot = s.city.home; s.home().store.water = 12; [60, 48, 40].forEach((left, i) => { const f = i ? furnish(s, lot, 'planter') : s.state.furn.find(f => f.kind === 'planter' && f.lot === lot); if (f) Object.assign(f, { left, crop: true, wet: 1, care: 0.5 }); }); s.state.hand = null; Object.assign(s.state.bag, { fert: 6, soil: 0, seeds: 0, water: 0 }); s.state.hour = 13; s.state.x.pests.clear[lot] = s.state.day + 4; }, place: (g: Game) => { atHome(g); const f = g.sim.state.furn.find(f => f.lot === g.city.home && f.kind === 'planter')!, q = g.furnPoint(f); standBy(g, { x: q.x, y: CURB, z: q.z }, t => !!t.extra, CURB); } } },
     { id: 'pests', title: 'Rats, roaches and pest control', todo: 'You own this run-down place and it has rats and roaches. Look at one and press E. Then open Empire (Tab): under Pest control, say yes to a call and go spray it, or send your crew member from their card, or keep them on it.', expect: 'Vermin scurry about the floor and keep away from your feet. One can clears the whole place. Calls are marked once you say yes, the flat lets you in, and the pay is in cash. Corner stores and garden supplies sell spray.',
       go: (() => { let lot = -1; return {
-        sim: (s: Sim) => { s.state.wealth = s.state.wealth.map(() => 0.8); const b = shops(s, (b, k) => ['corner', 'video', 'diner', 'bar', 'pawn', 'barber'].includes(k) && !!pestsAt(s, b.lot)?.rats)[0]; lot = own(s, b).lot; cash(s, 500); s.state.hour = 12; s.state.bag.bugspray = 4; s.assign(hands(s, 1)[0], 'guard', lot); s.state.x.pests.calls = []; s.state.x.pests.filled = 0; pests.day(s); },
+        sim: (s: Sim) => { s.state.wealth = s.state.wealth.map(() => 0.8); const b = shops(s, (b, k) => ['corner', 'video', 'diner', 'bar', 'pawn', 'barber'].includes(k) && !!pestsAt(s, b.lot)?.rats)[0]; lot = own(s, b).lot; setDirt(s, lot, 100); cash(s, 500); s.state.hour = 12; s.state.bag.bugspray = 4; s.assign(hands(s, 1)[0], 'guard', lot); s.state.x.pests.calls = []; s.state.x.pests.filled = 0; pests.day(s); },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 0.7), [tx, tz] = f.at((r.u0 + r.u1) / 2, r.v1), q = { x, z }, y = placeY(g.city, lot); stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z }); face(g, { x: tx, z: tz, y }); },
+      }; })() },
+    { id: 'dirt-cleaning', title: 'Dirt, stains and cleaning', todo: 'This shop of yours is filthy from running machines and foot traffic, and has pests. Look at a stain by the door or a machine and press E to mop it for a couple of seconds. Spray the pests, then open Empire (Tab) to check the dirt meter and assign your crew member to keep the shop clean.', expect: 'Brown dust hangs in the air and stains sit near the door and machines, with cobwebs up in the corners. Mopping kicks up dust with a soft swish, clears each stain with a bright shine, and fades the dust out as dirt drops. Once clean, pests stay away and full custom returns.',
+      go: (() => { let lot = -1; return {
+        sim: (s: Sim) => {
+          const b = own(s, shop(s, 'corner', 'diner', 'laundry', 'video')); lot = b.lot;
+          const p1 = furnish(s, lot, 'planter'); if (p1) Object.assign(p1, { left: 24, crop: true, wet: 1 });
+          const o1 = furnish(s, lot, 'oven'); if (o1) o1.left = 2;
+          setDirt(s, lot, 100); s.state.x.dirt.tool = 'mop'; s.state.bag.bugspray = 3; cash(s, 500); s.state.hour = 12;
+          s.assign(hands(s, 1)[0], 'guard', lot);
+        },
+        place: (g: Game) => {
+          const l = g.sim.lot(g.sim.bizAt(lot)!), r = mainRoom(g.city, lot), f = lotFrame(l), y = placeY(g.city, lot);
+          const [x, z] = f.at((r.u0 + r.u1) / 2, r.v0 + 1.4), q = { x, z };
+          stand(g, { x, y, z }); g.walls.resolve(q, 0.35, y); stand(g, { x: q.x, y, z: q.z });
+          const spots = dirtSpots(g.sim, lot).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z));
+          if (spots[0]) face(g, { x: spots[0].x, y: y + 0.05, z: spots[0].z });
+        },
       }; })() },
     { id: 'rundown', title: 'Rundown rooms', todo: 'Go into this building in the projects. Walk the hall and go into a flat.', expect: 'Windows are boarded up with gaps between the planks, cobwebs sit in the corners, walls, floors and ceilings are stained, and brown dust hangs in the air. Outside, the dust is gone. A room you own is clean.', go: finest({ size: 9 }, (g, l) => (rundown(g.city, l) && !l.biz ? l.floors : 0), 'A rundown building') },
     { id: 'landlord', title: 'Your own apartment building', todo: 'You have money in the bank. Open Empire (Tab), and under "Run-down buildings for sale" mark one, walk there and buy it. Plan the repairs on a flat, have the materials sent round, and do the walls at the ladder. Give the keys to somebody who is asking, then sleep.', expect: 'The flat is grimy until it is repaired and clean after. Applicants say something about themselves, and $40 tells you what they are really like. Rent comes into the bank each morning with a till sound. A late payer owes, and can be asked at the door or given notice.',

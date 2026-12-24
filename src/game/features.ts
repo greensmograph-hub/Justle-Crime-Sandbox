@@ -26,6 +26,7 @@ import { clubsPlay } from './clubs';
 import { routesPlay } from './routes';
 import { smugglingPlay } from './smuggling';
 import { hallPlay } from './hall';
+import { wholesalePlay } from './wholesale';
 import { schemesPlay } from './schemes';
 import { upgradesPlay } from './upgrades';
 import { storyPlay } from './story';
@@ -41,6 +42,7 @@ import { leasePlay } from './lease';
 import { talentPlay } from './talent';
 import { deliveriesPlay } from './deliveries';
 import { pestsPlay } from './pests';
+import { dirtPlay } from './dirt';
 import { cornersPlay } from './corners';
 import { risePlay } from './rise';
 import { racesPlay } from './races';
@@ -92,12 +94,12 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, craftPl
   sitdownPlay, nemesisPlay, deliveriesPlay,
   clubsPlay,
   routesPlay,
-  smugglingPlay, hallPlay,
+  smugglingPlay, hallPlay, wholesalePlay,
   schemesPlay,
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

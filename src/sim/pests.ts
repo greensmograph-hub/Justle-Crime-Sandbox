@@ -6,8 +6,10 @@ import { tenantOf } from '../world/tenants';
 import { officeAt } from './council';
 import { away } from './crew';
 import { roomAt } from './hall';
+import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
 import { flatAt, flats } from './landlord';
+import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sprayHold } from './dirt';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
 import { onClock } from './schedule';
@@ -41,7 +43,14 @@ const luck = (sim: Sim, place: number, what: string) => new Rng(hashSeed(`${sim.
 export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number } | null {
   const l = sim.city.lots[lotOf(place)];
   if (place < 0 || !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
-  if (sim.state.day < (pestsOf(sim).clear[place] ?? 0) || luck(sim, place, 'has') >= chance(sim, place)) return null;
+  if (sim.state.day < (pestsOf(sim).clear[place] ?? 0)) return null;
+  if (isDirtPlace(sim, place)) {
+    if (!hasDirtPests(sim, place)) return null;
+    const d = Math.max(dirtAt(sim, place), DIRT.pestAt);
+    const rats = Math.max(1, Math.floor(((d - 40) / 60) * 3 + luck(sim, place, 'rats') * 2));
+    return { rats, bugs: 2 + Math.floor((d / 100) * 6 + luck(sim, place, 'bugs') * 3) };
+  }
+  if (luck(sim, place, 'has') >= chance(sim, place)) return null;
   const rats = wealth(sim, place) <= PESTS.rats ? Math.floor(luck(sim, place, 'rats') * 3.5) : 0;
   return { rats, bugs: 3 + Math.floor(luck(sim, place, 'bugs') * 6) };
 }
@@ -63,7 +72,9 @@ function treat(sim: Sim, place: number, by: Person | null): string {
     const b = sim.bizAt(place), owner = keeper ?? (call && b && b.owner >= 0 ? sim.state.people[b.owner] : undefined);
     if (owner) sim.feel(owner, PESTS.trust, `${by ? 'Your people' : 'You'} got rid of their pests`);
   }
-  P.clear[place] = sim.state.day + PESTS.holds + Math.round(3 * wealth(sim, place));
+  const hold = PESTS.holds + Math.round(3 * wealth(sim, place));
+  clearInfested(sim, place);
+  P.clear[place] = sim.state.day + (isDirtPlace(sim, place) ? sprayHold(sim, place, hold) : hold);
   P.calls = P.calls.filter(c => c.place !== place);
   if (pay) { sim.state.dirty += pay; sim.bump('earned', pay); sim.bump('pestjobs'); }
   return `${by ? by.first : 'You'} cleared the pests out of ${where}${pay ? ` for ${money(pay)}` : ''}`;
@@ -114,7 +125,7 @@ function callerIn(sim: Sim, lot: number, r: Rng): { place: number; who: string }
   for (const u of planOf(sim.city, lot).units.values()) {
     if (sim.bizAt(u.place) || flatAt(sim, u.place) || (u.kind !== 'flat' && u.kind !== 'studio' && u.kind !== 'loft' && u.kind !== 'office')) continue;
     // Rooms that are somebody else's already: the hall, a council office, a den.
-    if (roomAt(sim, u.place) || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
+    if (roomAt(sim, u.place) || wholesaleAt(sim, u.place) >= 0 || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
     if (u.kind === 'office' && !tenantOf(sim.city, u.place)) continue;
     found.push({ place: u.place, who: tenantOf(sim.city, u.place)?.name ?? 'The tenant' });
   }
