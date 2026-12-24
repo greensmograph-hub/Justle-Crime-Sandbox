@@ -70,8 +70,8 @@ export function yardOf(city: City): Yard {
 /** A place on the lot: metres along the shore and out to sea from its middle. */
 export const onYard = (y: Yard, u: number, v: number) => ({ x: y.x + y.rx * u + y.sx * v, z: y.z + y.rz * u + y.sz * v });
 export const inYard = (y: Yard, x: number, z: number, more = 0) => { const dx = x - y.x, dz = z - y.z; return Math.abs(dx * y.rx + dz * y.rz) < y.wide / 2 + more && Math.abs(dx * y.sx + dz * y.sz) < y.deep / 2 + more; };
-/** Nothing is stacked on it, or in the way in. Runs before the city is drawn. */
-function sweep(city: City) {
+/** Nothing is stacked on it, or in the way in. Runs before the city is drawn, and leaves the city as the seed makes it for everybody else. */
+export function sweep(city: City) {
   const y = yardOf(city), way = { ...y, ...onYard(y, 0, -y.deep / 2 - 7), wide: 4.6, deep: 15 }, gone = city.props.filter(p => p.kind !== 'bollard' && (inYard(y, p.x, p.z, p.kind === 'container' ? 3.4 : 0.6) || inYard(way, p.x, p.z)));
   if (gone.length) { const set = new Set(gone); city.props.splice(0, city.props.length, ...city.props.filter(p => !set.has(p))); }
 }
@@ -175,7 +175,6 @@ export function beaten(sim: Sim) { of(sim).shut = sim.now() + EXPORT.hurt; }
 
 export const exporter = {
   fresh: (): Exporter => ({ who: -1, mean: false, vouched: false, since: 0, list: [], seq: 0, next: 0, shut: 0 }),
-  ready: sim => sweep(sim.city),
   hour(sim) {
     const x = of(sim), now = sim.now(); if (!x.vouched) return;
     for (const w of x.list) if (w.state === 'open' && w.due <= now) w.state = 'gone';

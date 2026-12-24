@@ -1,3 +1,4 @@
+import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { bringAlong, letGo } from './dolly';
 import { inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
@@ -106,7 +107,7 @@ export class Game {
   mini: Running | null = null;
 
   constructor(readonly sim: Sim, readonly hooks: Hooks) {
-    this.city = sim.city; this.crowd = new Crowd(this);
+    this.city = sim.city; sweep(this.city); this.crowd = new Crowd(this);
     const l = this.city.lots[this.city.home], p = lotPoint(l, 1.6), yaw = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][l.face];
     this.home = { ...p, yaw };
     Object.assign(this.player, sim.state.at ?? this.home);

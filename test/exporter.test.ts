@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPORT, MODELS, introduce, inYard, keeper, newList, of, offerFor, handOver, onYard, out, spotsFor, turnedAway, yardOf, type Mark } from '../src/sim/exporter';
+import { EXPORT, MODELS, introduce, inYard, keeper, newList, of, offerFor, handOver, onYard, out, spotsFor, sweep, turnedAway, yardOf, type Mark } from '../src/sim/exporter';
 import { CARWORK, addOrder, deliverOrder, fitSalvage, finishRework, setStripping, startRework, stripped, of as workOf, yieldOf } from '../src/sim/carwork';
 import { TROUBLE, bossRepaid, bossRobbed, jackOdds, of as troubleOf } from '../src/sim/cartrouble';
 import { CHOP_PAY, CHOP_SHOP_BONUS, ITEMS, carWorth } from '../src/sim/data';
@@ -27,7 +27,7 @@ const chop = (s: Sim) => { const b = s.state.biz.find(q => s.kind(q) === 'chop')
 
 describe('the Exporter', () => {
   it('has a lot on the quay in every city, with nothing stacked on it', () => {
-    for (let i = 0; i < 14; i++) { const { city } = new Sim(i * 77 + 3), y = yardOf(city); expect(city.blocks[y.block].kind).toBe('dock'); expect(city.props.filter(p => p.kind !== 'bollard' && inYard(y, p.x, p.z)).length).toBe(0); }
+    for (let i = 0; i < 14; i++) { const { city } = new Sim(i * 77 + 3), y = yardOf(city); sweep(city); expect(city.blocks[y.block].kind).toBe('dock'); expect(city.props.filter(p => p.kind !== 'bollard' && inYard(y, p.x, p.z)).length).toBe(0); }
   });
   it('is only met through somebody who vouches, after proof', () => {
     const s = new Sim(1), p = s.state.people.find(q => q.job === 'owner')!; p.rel = 90; expect(introduce(s, p).ok).toBe(false); s.state.stats.cars = EXPORT.proof; p.rel = 0; expect(introduce(s, p).ok).toBe(false); p.rel = EXPORT.trust; expect(introduce(s, p).ok).toBe(true); expect(keeper(s)).toBeTruthy(); expect(of(s).list.length).toBe(EXPORT.few);
