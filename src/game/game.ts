@@ -1,3 +1,4 @@
+import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { bringAlong, letGo } from './dolly';
 import { inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
 import { rentUnit } from '../sim/lease';
@@ -27,7 +28,7 @@ import { contraband } from '../sim/laws';
 import { looksAway } from '../sim/precinct';
 import { WEAPONS, cycle, inSlot } from '../sim/arms';
 import { customName } from '../sim/names';
-import { onStill, Sim, type Crate, type Furn, type Result } from '../sim/sim';
+import { onStill, Sim, type Crate, type Furn, type Result , type Person } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
 import type { Sfx, Surface } from '../audio';
@@ -389,11 +390,15 @@ export class Game {
   // ---------- rooms ----------
   /** People who live or work on a floor turn up when it loads. Residents are the same people the simulation knows. */
   arrive(nest: string, lot: number, spots: PersonSpot[]) {
-    const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id)), folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id));
+    const f = lotFrame(this.city.lots[lot]), busy = new Set(this.crowd.list.map(a => a.person?.id));
+    // Those who live in this building go to their own homes, or are out. Anybody else fills the other places.
+    const folk = this.sim.state.people.filter(p => p.job === 'street' && !p.crew && !busy.has(p.id) && !awaited(this.sim, p) && !(homeLotOf(this.sim, p) === lot && livesAt(this.sim, p) !== null));
+    const own = new Map<number, Person[]>(), homeOf = (place: number) => { let l = own.get(place); if (!l) own.set(place, (l = place < 0 ? [] : residentsOf(this.sim, place).filter(p => !busy.has(p.id) && isIn(this.sim, p)).sort((a, b) => Number(awaited(this.sim, b)) - Number(awaited(this.sim, a))))); return l; };
     spots.forEach((s, i) => {
-      const [x, z] = f.at(s.u, s.v), who = s.role !== 'officer' && folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null, a = s.role === 'officer' ? this.crowd.make('cop', x, z, null) : this.crowd.make('resident', x, z, who, lot);
+      const [x, z] = f.at(s.u, s.v), room = this.interiors.room(lot, x, s.y, z)?.room, place = room?.place ?? -1;
+      const who = s.role === 'officer' ? null : (s.role === 'resident' ? homeOf(place).shift() : undefined) ?? (folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null), a = s.role === 'officer' ? this.crowd.make('cop', x, z, null) : this.crowd.make('resident', x, z, who, lot);
       a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
-      const room = this.interiors.room(lot, x, s.y, z)?.room; a.place = room?.place ?? -1; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
+      a.place = place; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
     });
   }
   leave(nest: string) { this.crowd.list = this.crowd.list.filter(a => a.nest !== nest); const [lot, n] = nest.split(':').map(Number); for (const p of this.unlocked) if (lotOf(p) === lot && placeLevel(this.city, p) === n) this.unlocked.delete(p); }

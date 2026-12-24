@@ -42,6 +42,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
 
+## 0.69.3
+
+- You can knock on the door of any home. Whoever is in comes to the door and talks, so you can reach people, hire them included, without breaking in. "Can I come in?" gets you asked inside once they know you a little. Walk in without being asked and they call the police.
+- Everybody on the street now has one home of their own, and is there when they are not out. A contact who names somebody gives you the address and the door, and that person waits in for a day and a half.
+- A door nobody answers tells you when they are usually back. Late at night, or with the police after you, people keep the door shut. The lock, renting and buying are on X.
+- Test tour: "Knocking on a door".
+
 ## 0.69.2
 
 - Hand trucks: $60 at a garden supply, garage or pawn shop. One moves up to four crates on foot, stacked where you can see them, and what you buy in a shop lands straight on it. Boxed furniture takes two spaces.
