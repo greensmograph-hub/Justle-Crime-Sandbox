@@ -45,7 +45,7 @@ export function tasks(g: Game): Marker[] {
   // A place chained up over unpaid bills, until it is emptied.
   for (const { place, account } of accounts(sim)) if (account.out !== undefined && !inside(g, place)) add(doorway(g, lotOf(place)), 'danger');
   // A sit-down: the door from outside, the table once in.
-  const t = x.rivals.talk;
+  const t = x.rivals.talk ?? x.rise.talk;
   if (t && !t.met) { const y = meetY(sim, t); add(t.place < 0 ? { x: t.x, y: 1.6, z: t.z } : inside(g, t.place) ? { x: t.x, y: (y ?? 0) + 1.6, z: t.z } : doorway(g, t.place), 'meet'); }
   // Crates that were dropped off for the player and have not been moved, and what has landed by train or boat.
   for (const c of s.crates) if (c.drop && dist2(c.x, c.z, c.drop.x, c.drop.z) < 1) add({ x: c.x, y: c.y + 0.9, z: c.z }, 'pickup');

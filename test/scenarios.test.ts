@@ -6,7 +6,9 @@ import { loadMarks, REAL_SAVE, saveSlot, TOUR_SAVE } from '../src/tour/store';
 import { Sim } from '../src/sim/sim';
 import { held, openCorner, pitchAt, worked } from '../src/sim/corners';
 import { checkCount, postLookout, pressAt, warnSeller } from '../src/sim/pressure';
-import { knownGang } from '../src/sim/unlocks';
+import { knownCrew, knownGang } from '../src/sim/unlocks';
+import { advise, back, lend, riseOf, sendCash, supplyFrom, tip } from '../src/sim/rise';
+import { matchOffer } from '../src/sim/turning';
 import { street } from './street';
 import { decorPlaces } from '../src/sim/decor';
 import { planLook, sendRound } from '../src/sim/reno';
@@ -60,6 +62,12 @@ describe('test tour scenarios', () => {
     expect(advanceRun(s).map(t => t.id.split('.')[1])).toEqual(['count', 'lookout', 'second', 'both']); expect(s.crew()).toHaveLength(3);
     let day = 0; for (let h = 0; h < 24 * 20 && !day; h++) { s.advance(1); if (!pitchAt(s, next[0]) && r.crew === 'runner' && held(s).includes(next[0])) openCorner(s, next[0], r, 'chip'); if (advanceRun(s).some(t => t.id === 'corner.goal')) day = h / 24; }
     expect(day).toBeGreaterThan(3); expect(day).toBeLessThan(18); expect(runLines(s).join('\n')).toContain('Sold on corners');
+  });
+  it('lets a crew grow from one corner to a small gang in about the days it says', () => {
+    const run = SCENARIOS.find(q => q.id === 'crew')!, g = build(run), s = g.sim; expect(advanceRun(s)).toEqual([]); expect(s.state.dirty).toBe(900); const c = s.state.x.rivals.crews.find(q => !q.hustle && s.state.people[q.boss].met)!; expect(knownCrew(s, c.corner)).toBe(true); expect(g.crowd.list.some(a => a.person?.id === c.boss)).toBe(true);
+    const shop = s.state.biz.find(b => b.faction === 0 && b.store.weed === 60)!; expect(back(s, c).ok).toBe(true); expect(supplyFrom(s, c, shop.lot, 'weed').ok).toBe(true); expect(lend(s, c, 'gun').ok).toBe(true); expect(advise(s, c, 'low').ok).toBe(true); s.advance(24); expect(advanceRun(s).map(t => t.id.split('.')[1])).toEqual(['back', 'supply', 'gear', 'advice']);
+    const r = riseOf(s, c)!; let day = 0; for (let d = 2; d < 45 && !day; d++) { s.state.health = 100; shop.store.weed = Math.max(shop.store.weed, 30); tip(s, c); if (d % 3 === 0) advise(s, c, 'low'); if (r.trouble) sendCash(s, c); if (r.offer) matchOffer(s, c); s.advance(24); if (advanceRun(s).some(t => t.id === 'crew.goal')) day = d; }
+    expect(day).toBeGreaterThan(13); expect(day).toBeLessThan(36); expect(runLines(s).join('\n')).toContain('Small gang');
   });
   it('leaves an ordinary game without a scenario', () => { const s = new Sim(5); expect(advanceRun(s)).toEqual([]); expect(runLines(s)).toEqual([]); });
   it('can finish the fixer-upper with what it starts with', () => {
