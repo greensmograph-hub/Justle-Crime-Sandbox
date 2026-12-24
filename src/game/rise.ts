@@ -42,7 +42,7 @@ function people(g: Game, c: CornerCrew, r: Rise) {
     if (there.length && (!on || far > FAR) && !there.some(a => a.mode === 'fight' && far < FAR) && (far > FAR || there.every(a => unseen(g, a)))) g.crowd.list = g.crowd.list.filter(a => a.kept !== key || a.mode === 'down');
   };
   put(`more${c.corner}`, up && r.stage > 0, d, () => Array.from({ length: r.stage }, (_, i) => { const at = beside(g, c.lot, 2.1 - i * 1.2, 1.9 + i * 0.3), a = member(g, c, r, at.x, at.z, c.lot); a.kept = `more${c.corner}`; a.yaw = a.rest = at.yaw + (i ? -0.7 : 0.8); a.pose = { clip: i ? 'talk' : 'wait' }; return a; }));
-  put(`guest${r.gang}of${c.corner}`, up && r.sign === 3 && r.gang > 0 && r.standing === 'with', d, () => { const a = outside(g, c.lot, 4, r.gang as Gang, `guest${r.gang}of${c.corner}`, 2.9); a.yaw += Math.PI; a.title = 'somebody from another gang'; a.pose = { clip: 'talk' }; return [a]; });
+  put(`stray${r.gang}of${c.corner}`, up && r.sign === 3 && r.gang > 0 && r.standing === 'with', d, () => { const a = outside(g, c.lot, 4, r.gang as Gang, `stray${r.gang}of${c.corner}`, 2.9); a.yaw += Math.PI; a.title = 'somebody from another gang'; a.pose = { clip: 'talk' }; return [a]; });
   for (const corner of c.hustle ? [] : r.more) { const at = standsOf(g, corner)[1]; if (!at) continue; put(`more${c.corner}at${corner}`, up, Math.hypot(at.x - g.player.x, at.z - g.player.z), () => { const a = member(g, c, r, at.x, at.z, at.lot); Object.assign(a, { kept: `more${c.corner}at${corner}`, yaw: at.yaw, rest: at.yaw, pose: { clip: 'wait' } }); return [a]; }); }
 }
 /** Two from the gang that is after them, until the player or the crew deals with it. */
@@ -58,7 +58,7 @@ function leaning(g: Game, c: CornerCrew, r: Rise) {
 function war(g: Game, s: Live, list: { c: CornerCrew; r: Rise }[], dt: number) {
   const p = g.player, foes = list.filter(({ c, r }) => r.standing === 'war' && !c.hustle && !laidUp(g.sim, c)); if (!foes.length || g.mini || g.drone.on || g.sheltered()) return;
   const keys = new Set(foes.flatMap(({ c }) => [`crew${c.corner}`, `more${c.corner}`, ...turfOf(g.sim, c).flatMap(q => [`own${q}`, `more${c.corner}at${q}`])]));
-  for (const a of g.crowd.list) if (a.kept && keys.has(a.kept) && a.mode === 'stand' && Math.abs(a.y - p.y) < 1.5 && dist2(a.x, a.z, p.x, p.z) < SIGHT ** 2) { a.pose = undefined; a.mode = 'fight'; }
+  for (const a of g.crowd.list) if (a.kept && keys.has(a.kept) && a.mode === 'stand' && Math.abs(a.y - p.y) < 1.5 && dist2(a.x, a.z, p.x, p.z) < SIGHT ** 2) { a.pose = undefined; a.mode = a.kind === 'goon' ? 'fight' : 'flee'; }
   if (g.wanted || g.driving || g.sim.state.raid?.active || g.roomAt(p.x, p.z, p.y) || (s.hunt -= dt) > 0) return;
   s.hunt = HUNT[0] + Math.random() * (HUNT[1] - HUNT[0]); const { c, r } = foes[Math.floor(Math.random() * foes.length)], at = g.crowd.streetPoint(p.x, p.z, 24);
   for (let i = 0; i < 2 + (r.stage > 1 ? 1 : 0); i++) { const q = { x: at.x + (i - 1) * 0.9, z: at.z }; g.walls.resolve(q, 0.35, 0.15); const a = g.crowd.goon(q.x, q.z, 0, -1); a.kept = 'hunt'; a.arms = !i && r.shape.muscle > 30 ? 'pistol' : 'bat'; a.mode = 'fight'; }

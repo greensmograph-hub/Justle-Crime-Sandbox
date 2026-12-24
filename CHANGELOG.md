@@ -11,6 +11,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Treat a crew well and it turns up when you are in a fight, helps hold your places in a raid, and gets you home when you go down.
 - Hustle crews grow in clients. Computers and phone parts make hackers, printers and cards make forgers, phones and SIM cards make hype sellers.
 - Test tour: "A crew on its way up", "A gang leaning on your crew", "A crew that has had enough" and "What a hustle crew becomes". The Scenarios tab has a new game, "From one corner".
+- Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
+- Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
+- Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
 - A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
 - You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
 - Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
@@ -19,9 +22,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
-- Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
-- Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
-- Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
 
 ## 0.69.0
 
