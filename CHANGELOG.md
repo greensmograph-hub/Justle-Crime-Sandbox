@@ -10,6 +10,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
 - A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
 - Buildings you already own keep as they were.
+
+## 0.72.0
+
+- Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.
+- As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Clean places stay pest-free; neglected places draw rats and roaches once dirt gets high, and they stay until sprayed (returning after spray wears off if the place is still dirty). A filthy shop loses a few customers.
+- Corner stores and garden supplies sell a cheap broom ($10) and mop ($18). Look at a dirty spot and press E for a couple of seconds to clear it with dust puffs and a clean shine, or tell a crew member on their card to keep the place they are posted at clean (they improve with experience).
+- Test tour: "Dirt, stains and cleaning" check, and a short "Clean house" scenario where a filthy shop draws pests and cleaning fixes it.
 - Weed packaging. A new bagging table turns 8 weed into 8 bags in an hour, by you or your operators. Bags pay more than loose bud and people on the street buy them; loose bud is mostly turned down.
 - Every weed product now says how showy it is: loose and dry weed are Low key, bags and cured jars Noticed, edibles Flashy. You see it where you carry and sell them. Edibles draw more buyers and more police, and come in loud foil pouches.
 - A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.

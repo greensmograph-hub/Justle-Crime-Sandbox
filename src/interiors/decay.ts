@@ -7,7 +7,8 @@ export interface Hole { a: number; b: number; y0: number; y1: number; door: bool
 export type Card = (x0: number, x1: number, y0: number, y1: number, off: number, p: Paint, mirror?: boolean, tilt?: number) => void;
 
 const WEB = 0.75;
-const web = (glow: number): Paint => ({ tex: 'web', color: 0xd8d4c8, glow, tint: 5 });
+export const webPaint = (glow: number): Paint => ({ tex: 'web', color: 0xd8d4c8, glow, tint: 5 });
+const web = webPaint;
 export const stainPaint = (r: Rng, glow: number): Paint => ({ tex: 'stain', color: r.pick([0x6a5030, 0x50402c, 0x3c382c, 0x7a5c34]), glow: glow * 0.9, tint: 5 });
 
 /** Planks nailed across one window. */
