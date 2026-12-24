@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Taxis you can ride. Wave down one with a lit roof sign, or call one from the Order page on the phone. One always comes, and fewer are about late at night.
+- Pick a building on the map, your marker, a job or one of your places, and see the fare before you agree. Ride along and look around, ask to stop early, or skip ahead while the clock moves on.
+- Drivers talk about the ward you are in, and now and then pass on a rumor. They won't take crates, a loaded hand truck, or anybody the police are after. If they notice something illegal on you, a good tip keeps them quiet.
+- You can run off without paying or take the driver's money. A robbed driver stays home for two days.
+- Test tour: "Waving down a taxi", "Calling a taxi at night", "Skipping the ride" and "What a driver notices". The Grow house scenario has a taxi task.
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.
@@ -37,6 +42,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs sell on corners of their own, each gang its own product, and turn them relaxed, trendy or rough. Rivals on the phone says what they sell.
 - Stand near a deal and you catch the nods, the bills and the quiet cash.
 - Test tour: "Corners that have changed", "A corner in trouble" and "A corner a gang sells on". The Scenarios tab has a new game, "Two corners".
+
+## 0.69.3
+
+- You can knock on the door of any home. Whoever is in comes to the door and talks, so you can reach people, hire them included, without breaking in. "Can I come in?" gets you asked inside once they know you a little. Walk in without being asked and they call the police.
+- Everybody on the street now has one home of their own, and is there when they are not out. A contact who names somebody gives you the address and the door, and that person waits in for a day and a half.
+- A door nobody answers tells you when they are usually back. Late at night, or with the police after you, people keep the door shut. The lock, renting and buying are on X.
+- Test tour: "Knocking on a door".
 
 ## 0.69.2
 

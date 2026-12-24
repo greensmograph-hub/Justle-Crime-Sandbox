@@ -19,7 +19,7 @@ interface Live {
   /** Stopping or waiting for the player, or the one they are in. */ cab: Car | null; here: boolean; /** Seconds of coming, or of waiting. */ t: number;
   /** Ones the player has just left, until they pull out. */ off: { c: Car; t: number }[];
   /** Metres of this ride in all, seconds until the driver says something, and the last sum on the meter. */ total: number; talk: number; shown: number;
-  /** The view: leaning into turns, and nodding when the car brakes. */ lean: number; nod: number; was: number;
+  /** The last thing the driver said by the way. */ said?: string; /** The view: leaning into turns, and nodding when the car brakes. */ lean: number; nod: number; was: number;
 }
 const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let l = games.get(g); if (!l) games.set(g, (l = { cab: null, here: false, t: 0, off: [], total: 1, talk: 3, shown: 0, lean: 0, nod: 0, was: 0 })); return l; };
@@ -80,6 +80,11 @@ function dispatch(g: Game) {
   const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : a.adj.map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
   const best = ways.sort((a, b) => Number(a.seen) - Number(b.seen) || Math.abs(a.long - 90) - Math.abs(b.long - 90))[0], c = g.traffic.addCab(best.c.x, best.c.z, best.c.yaw, at.driver);
   hold(g, c); l.t = 0; c.speed = 6; headFor(g, c, stop);
+}
+/** Puts a taxi waiting at the curb by the player, or a free one driving toward them down the street. For the test tour. */
+export function bringCab(g: Game, waiting: boolean): Car {
+  const at = laneAt(g.city, g.player), stop = waiting ? pullUp(g, null, at) : null, l = stop?.lane ?? { ...at, along: Math.max(stopRange(at)[0], at.along - 45) }, q = pointOn(l, l.along, stop?.out), c = g.traffic.addCab(q.x, q.z, yawOf(l), onDuty(g.sim)[0] ?? 0);
+  if (waiting) { c.mode = 'parked'; c.speed = 0; hold(g, c); const s = live(g); s.here = true; s.t = 0; } else { c.cab!.taken = false; g.traffic.rejoin(c); } return c;
 }
 /** Back into the traffic, free for somebody else. */
 function sendOff(g: Game, c: Car, wait = 0) { const l = live(g); if (l.cab === c) l.cab = null; l.off.push({ c, t: wait }); }
@@ -178,7 +183,7 @@ function rideOn(g: Game, dt: number) {
     t.done = clamp(1 - lengthOf(c, c.path ?? []) / l.total, t.done, 1); const n = meter(t); if (n !== l.shown) { l.shown = n; g.sfx('tick', 0.45); }
     if (t.done > 0.4) look(g); if (g.wanted) { says(g, 'Is that for you? I\'m pulling over.', 'bad'); stopHere(g); }
   }
-  if ((l.talk -= dt) <= 0) { l.talk = 11 + Math.random() * 8; says(g, chatter(g.sim, t, g.corner().district)); }
+  if ((l.talk -= dt) <= 0) { l.talk = 11 + Math.random() * 8; l.said = chatter(g.sim, t, g.corner().district, l.said); says(g, l.said); }
 }
 /** The one that is coming, or waiting. */
 function expect(g: Game, dt: number) {

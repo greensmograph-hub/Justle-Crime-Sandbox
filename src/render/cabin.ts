@@ -27,7 +27,7 @@ function build() {
   a.box(-0.82, 0.5, -1.05, 0.82, 0.9, -0.76, dark); a.box(-0.6, 0.9, -1.0, -0.14, 0.96, -0.8, black);
   for (let i = 0; i < 14; i++) { const p = (n: number) => { const t = (n / 14) * Math.PI * 2; return [-0.36 + Math.cos(t) * 0.18, 0.86 + Math.sin(t) * 0.16, -0.62 - Math.sin(t) * 0.07] as const; }, [x0, y0, z0] = p(i), [x1, y1, z1] = p(i + 1); a.tube(x0, y0, z0, x1, y1, z1, 0.014, black, 0.014, 5); }
   a.box(-0.52, 0.85, -0.63, -0.2, 0.88, -0.61, black); a.box(-0.13, 1.36, -0.46, 0.13, 1.43, -0.44, black); a.quad([-0.12, 1.37, -0.435], [0.12, 1.37, -0.435], [0.12, 1.42, -0.435], [-0.12, 1.42, -0.435], a.flat(0x6d7f8c));
-  a.box(-0.09, 0.9, -0.9, 0.13, 1.0, -0.78, black); a.box(-0.03, 0.62, -0.77, 0.12, 0.7, -0.75, a.flat(0x5a7a52, 0.5));
+  a.box(-0.17, 0.9, -0.9, 0.05, 1.0, -0.78, black); a.box(-0.03, 0.62, -0.77, 0.12, 0.7, -0.75, a.flat(0x5a7a52, 0.5));
   return m.build();
 }
 /** Seven bars to a number, as on any meter. */
@@ -35,7 +35,7 @@ const BARS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc'
 const BAR: Record<string, [number, number, number, number]> = { a: [0, 1, 1, 1], b: [1, 0.5, 1, 1], c: [1, 0, 1, 0.5], d: [0, 0, 1, 0], e: [0, 0, 0, 0.5], f: [0, 0.5, 0, 1], g: [0, 0.5, 1, 0.5] };
 function digits(n: number) {
   const m = new MeshBuilder(), a = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false), red = a.flat(0xff4a30, 1), text = String(n).padStart(3, ' ');
-  [...text].forEach((c, i) => { if (c !== ' ') for (const b of BARS[+c]) { const [x0, y0, x1, y1] = BAR[b], x = -0.055 + i * 0.052, w = 0.004; a.quad([x + x0 * 0.032 - w, 0.925 + y0 * 0.052 - w, -0.777], [x + x1 * 0.032 + w, 0.925 + y0 * 0.052 - w, -0.777], [x + x1 * 0.032 + w, 0.925 + y1 * 0.052 + w, -0.777], [x + x0 * 0.032 - w, 0.925 + y1 * 0.052 + w, -0.777], red); } });
+  [...text].forEach((c, i) => { if (c !== ' ') for (const b of BARS[+c]) { const [x0, y0, x1, y1] = BAR[b], x = -0.135 + i * 0.052, w = 0.004; a.quad([x + x0 * 0.032 - w, 0.925 + y0 * 0.052 - w, -0.777], [x + x1 * 0.032 + w, 0.925 + y0 * 0.052 - w, -0.777], [x + x1 * 0.032 + w, 0.925 + y1 * 0.052 + w, -0.777], [x + x0 * 0.032 - w, 0.925 + y1 * 0.052 + w, -0.777], red); } });
   return m.build();
 }
 

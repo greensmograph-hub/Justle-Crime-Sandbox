@@ -157,11 +157,11 @@ export function rumor(sim: Sim, t: Trip): string | null {
   return rng.pick(out)();
 }
 /** A line for the ward they are driving through. */
-export function chatter(sim: Sim, t: Trip, district: number): string {
+export function chatter(sim: Sim, t: Trip, district: number, last = ''): string {
   if (sim.rng.chance(TAXI.rumor)) { const r = rumor(sim, t); if (r) return r; }
   const s = sim.state, d = sim.city.districts[district], lines = [...(WARD[d.kind] ?? []), ...(WARD[d.kind] ?? []), ...SMALL, ...(isLate(sim) ? [...LATE, ...LATE] : [])];
   if (s.heat[district] > 35) lines.push(...Array<string>(4).fill(`Police all over ${d.name} this week. Somebody has been busy.`)); if (s.wealth[district] < 0.75) lines.push(`${d.name} is hurting. Another shop shut on my way here.`);
-  return sim.rng.pick(lines);
+  return sim.rng.pick(lines.filter(l => l !== last));
 }
 
 export const taxi = {

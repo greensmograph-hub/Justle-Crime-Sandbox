@@ -342,6 +342,27 @@ A hand truck moves up to four crates on foot, before there is a car with a trunk
 - **Theft** is the porch's (`tempt` in `src/sim/porch.ts`): outside, out of sight and loaded, it loses the top crate at a time after a warning. The truck itself is never stolen.
 - **Crew** can't use one yet. `Dolly.by` takes a person's id for when they do.
 
+## Taxis
+
+Between walking and a car of one's own. Fares, drivers and what they put up with are in `src/sim/taxi.ts` (`TAXI`), the way there in `src/game/lanes.ts`, waving, calling and riding in `src/game/taxi.ts`, the map and the meter in `src/ui/taxi.ts`, the back seat in `src/render/cabin.ts`. Checked by `test/taxi.test.ts`.
+
+- **Getting one.** Taxis in the traffic have a `cab` on their `Car`: who drives, and whether it is taken. A free one has a lit roof sign and can be waved down (`passing`, `wave`). One called from the Order page sets off from out of sight and always comes; after 60 seconds on the way it is simply put at the curb. About 40% as many are out from 10 PM to 5 AM.
+- **The way there** (`drive`) keeps right and goes round the block rather than turn in the road, so the player gets out on the side of the door. That can be longer than walking, so the fare is by the shortest way along the streets, not by what the taxi drives.
+- **Skipping** (`skip`) moves the clock on through `sim.advance` by the distance left at `TAXI.pace`, so deliveries, jobs and everything else due in that time happen as usual.
+- **Fares** are $5 plus $1 for every 40 m, and half as much again late at night. Typical trips over five cities, by day:
+
+| Way there | Fare | Late | Ride | Walk (4 m/s) | Sprint (6.6 m/s) |
+| --- | --- | --- | --- | --- | --- |
+| 120 m | $8 | $12 | 26 s | 30 s | 18 s |
+| 200 m | $10 | $15 | 37 s | 49 s | 30 s |
+| 300 m | $13 | $19 | 45 s | 76 s | 46 s |
+| 390 m | $15 | $22 | 53 s | 98 s | 59 s |
+| 480 m, across town | $17 | $25 | 60 s | 119 s | 72 s |
+
+- **Drivers** are nine people who join `state.people` on the first ride with them, at the end, so nobody else's number changes. Trust, memory and heat work on them as on anybody. What they notice (`glance`), tips, running off and robbery are in `settle`, `stiff` and `shaken`; a driver at -10 trust or less won't take the player.
+- **A ride under way** is `x.taxi.trip`. A save made during one goes on from the same place; one made in a taxi that has not set off puts the player beside it.
+- **For later:** `takings` counts every fare paid. A taxi company the player owns can start from there and from `drivers`.
+
 ## Police help
 
 `src/game/rescue.ts`. When somebody swings or shoots at a player who has done nothing to them, an officer who sees or hears it comes over, or somebody nearby rings it in. The attackers break off and run, and one who is caught is put on the ground without being hurt. A player who hit or robbed them first (`wrong`), has a weapon out or is wanted gets no help. Call `wrong` from any new way of starting trouble with somebody.

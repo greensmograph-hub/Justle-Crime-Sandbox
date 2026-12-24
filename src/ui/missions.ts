@@ -2,6 +2,7 @@ import type { Game } from '../game/game';
 import { carOutside, takeCar } from '../game/missions';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
+import { homeLotOf, livesAt } from '../sim/visits';
 import { HOTEL, deskOf, hotelPrice, orderSize, quitHotel, signHotel, tastesOf } from '../sim/hotels';
 import { BIG, bigFrom, bigPlace, bigSpot, bigText, bigWhy, claimBig, dropFor, dropOff, giveBig, handCar, hoursLeft, offerFrom, rewardText, rewardsOf, takeBig, tipped, type Big } from '../sim/missions';
 import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, partyName, partyOn, partyWhen, thankHost } from '../sim/parties';
@@ -25,7 +26,7 @@ function page(panel: Panel, view: (back: () => void) => View) {
 // ---------- favors ----------
 export function favorRows(g: Game, panel: Panel, p: Person, district: number): Row[] {
   const { sim } = g; if (p.favors < 1) return []; const who = sim.introductions(p), heat = sim.state.heat[district];
-  const intro = (q: Person): Action => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? workplace(sim, q) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'owner') { const d = doorstep(sim, q); g.waypoint = { x: d.x, z: d.z, label: workplace(sim, q) }; } return r; } });
+  const intro = (q: Person): Action => ({ label: `Introduce me to ${sim.name(q)}`, note: q.job === 'owner' ? workplace(sim, q) : 'street', run: () => { const r = sim.introduce(p, q); if (r.ok && q.job === 'street' && livesAt(sim, q) !== null) g.waypoint = { ...lotPoint(g.city.lots[homeLotOf(sim, q)], 0), label: `${q.first}'s home` }; if (r.ok && q.job === 'owner') { const d = doorstep(sim, q); g.waypoint = { x: d.x, z: d.z, label: workplace(sim, q) }; } return r; } });
   const ask = (): Row => ({ label: 'Ask for something else', note: 'Buyers, sellers, workers, places, events', run: () => page(panel, back => {
     /** Uses the favor, marks what came of it, and goes back to the conversation. */
     const call = (f: () => Found) => () => { const r = f(); if (r.lot !== undefined) mark(g, r.lot); if (r.ok) back(); return r; };

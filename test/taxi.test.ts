@@ -4,6 +4,7 @@ import { enterCar } from '../src/game/drive';
 import { drive, laneAt, lengthOf, pointOn, yawOf } from '../src/game/lanes';
 import { cabFor, doorOf, getIn, holdUp, passing, payUp, quote, rideKeys, runOff, setOff, skip, stopHere, wave } from '../src/game/taxi';
 import { add, board } from '../src/sim/dolly';
+import { ITEM_KEYS } from '../src/sim/data';
 import { SHOWROOM } from '../src/sim/needs';
 import { Sim } from '../src/sim/sim';
 import { TAXI, agree, callTaxi, driverOf, fareFor, glance, goodTip, hoursFor, meter, onDuty, outNow, refusal, settle, shaken, taxis, wary } from '../src/sim/taxi';
@@ -75,7 +76,7 @@ describe('a taxi in the street', () => {
     expect(cabFor(g)!.here).toBe(true); expect(Math.hypot(c.x - g.player.x, c.z - g.player.z)).toBeLessThan(26); getIn(g, c); expect(g.riding).toBe(c);
   });
   it('comes when it is called, and drives trips all over town without getting stuck', () => {
-    const g = seated(3); g.sim.state.bag = {}; g.sim.state.dirty = 5000; g.sim.options.day = 48000; // the clock nearly stands still, so that it stays day
+    const g = seated(3); for (const k of ITEM_KEYS) g.sim.state.bag[k] = 0; g.sim.state.dirty = 5000; g.sim.options.day = 48000; // the clock nearly stands still, so that it stays day
     const list = shops(g), rows: string[] = []; expect(rideKeys(g).label).toBe('Get out');
     for (const k of [0.15, 0.95, 0.4, 0.99, 0.65]) {
       if (!g.riding) { callTaxi(g.sim, g.player); taxis(g.sim).call!.due = 0.0001 + g.sim.now(); run(g, 90, () => !!cabFor(g)?.here); getIn(g, cabFor(g)!.car); }
@@ -84,7 +85,6 @@ describe('a taxi in the street', () => {
       expect(taxis(g.sim).trip!.there, l.name).toBe(true); expect(Math.hypot(g.player.x - end.x, g.player.z - end.z), rows.at(-1)).toBeLessThan(30); expect(meter(taxis(g.sim).trip!)).toBe(q.fare);
       const cash = g.sim.state.dirty; payUp(g, 'exact'); expect(cash - g.sim.state.dirty).toBe(q.fare); expect(g.riding).toBeNull(); expect(groundHeight(g.city, g.player.x, g.player.z)).toBeGreaterThan(0); run(g, 4);
     }
-    console.log(rows.join('\n'));
   });
   it('skips the ride, and the clock and everything due move on', () => {
     const g = seated(3), l = shops(g).at(-1)!, q = quote(g, to(g, l)); g.sim.state.dirty = 100; g.sim.state.orders.push({ furn: 'lamp', lot: g.city.home, eta: q.hours * 0.9 }); setOff(g, to(g, l)); const was = g.sim.now(), crates = g.sim.state.crates.length;

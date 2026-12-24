@@ -1,3 +1,4 @@
+import { awaited } from '../sim/visits';
 import { POLICING, policed } from '../world/precinct';
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
@@ -168,7 +169,7 @@ export class Crowd {
       let who: Person | null = null;
       if (kind === 'civ') {
         const busy = new Set(this.list.map(a => a.person?.id));
-        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id) && within(sim.state.hour, outHours(q))).sort((q, r) => { const m = lotPoint(city.lots[lotOf(q.lot)], 0), n = lotPoint(city.lots[lotOf(r.lot)], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
+        const locals = sim.state.people.filter(q => q.job === 'street' && !q.crew && !busy.has(q.id) && within(sim.state.hour, outHours(q)) && !awaited(sim, q)).sort((q, r) => { const m = lotPoint(city.lots[lotOf(q.lot)], 0), n = lotPoint(city.lots[lotOf(r.lot)], 0); return dist2(m.x, m.z, x, z) - dist2(n.x, n.z, x, z); });
         who = locals[Math.floor(Math.random() * Math.min(12, locals.length))] ?? null;
       }
       const a = this.make(kind, x, z, who); a.block = b.id; a.corner = c; a.mode = 'walk'; this.wander(a);

@@ -1,3 +1,5 @@
+import { houseOf, frontDoors } from '../world/city';
+import { expectAt, homeLotOf, livesAt } from '../sim/visits';
 import { rundown } from '../world/rundown';
 import { finish } from '../sim/growth';
 import { sites } from '../world/growth';
@@ -20,7 +22,7 @@ import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
 import { standAt } from '../game/politics';
-import { FURN, GANGS, type FurnKind, type Gang } from '../sim/data';
+import { FURN, GANGS, ITEM_KEYS, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, rankName, streetPosts } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
@@ -72,6 +74,7 @@ import { liveAds } from '../sim/adverts';
 import { SELL, openCorner, pitchAt, type Good } from '../sim/corners';
 import { postLookout, pushIn, theirCorners, wareOf } from '../sim/pressure';
 import { gather, standOf } from '../game/corners';
+import { bringCab, getIn, setOff } from '../game/taxi';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
@@ -163,6 +166,8 @@ function rented(out: boolean, owned = false): Jump {
 /** A few steps back from a building's street door, far enough to read the number over it. */
 const doorway = (find: (s: Sim) => Lot): Jump => ({ place: g => { const l = find(g.sim), at = (out: number) => { const f = lotFrame(l), [x, z] = f.at(entryU(l), -out); return { x, z }; }; stand(g, { ...at(3.4), y: 0.02 }); face(g, { ...at(0), y: CURB + 2.1 }); } });
 export const atHome = (g: Game) => { stand(g, { ...lotPoint(home(g.sim), 1.6), y: CURB }); face(g, lotPoint(home(g.sim), 6)); };
+/** Nothing in the player's pockets. */
+const bare = (s: Sim) => { for (const k of ITEM_KEYS) s.state.bag[k] = 0; };
 const cash = (sim: Sim, n: number, bank = 0) => { sim.state.dirty = n; sim.state.bank = bank; };
 const roof = (map: MapKind): Jump => ({ options: { map }, sim: s => { s.state.drone = true; }, place: g => pavement(g, home(g.sim)) });
 const trusting = (sim: Sim, rel: number, favors: number, ...kinds: Parameters<typeof shop>[1][]) => {
@@ -380,6 +385,20 @@ function inShop(g: Game, kind: FurnKind, which: (f: Furn) => boolean = () => tru
   stand(g, front(l, -1.5)); if (!standBy(g, { ...q, y: q.y + 0.02 + FURN[kind].h * 0.6 }, t => t.label.includes(FURN[kind].name) || t.label.includes(FURN[kind].name.toLowerCase()), q.y)) face(g, q);
 }
 
+/** On the step of a duplex, where somebody looking for work is expecting the player. */
+function knockOn(): Jump {
+  let who = -1;
+  return { options: { size: 9 }, sim: s => {
+    s.state.hour = 13; cash(s, 500);
+    const duplex = s.city.lots.find(l => houseOf(l) === 'duplex' && s.state.people.some(p => p.job === 'street' && !p.crew && p.lot === l.id)) ?? s.city.lots.find(l => houseOf(l) === 'duplex'), street = s.state.people.filter(p => p.job === 'street' && !p.crew);
+    const p = street.find(q => q.lot === duplex?.id) ?? street[0]; if (duplex) p.lot = duplex.id;
+    p.met = true; p.rel = s.trustFor('hire', p); who = p.id; expectAt(s, p);
+  }, place: g => {
+    const p = g.sim.state.people[who], l = g.city.lots[homeLotOf(g.sim, p)], place = livesAt(g.sim, p)!, door = frontDoors(l).find(q => q.place === place), [x, z] = lotFrame(l).at(door?.u ?? entryU(l), -1);
+    stand(g, { x, y: CURB, z }); const d = door && g.doors.all.get(door.key); if (d) face(g, d); mark(g, l, `${p.first}'s home`);
+  } };
+}
+
 // ---------- scenes for what came over from GitHub ----------
 const hands = (sim: Sim, n: number) => sim.state.people.filter(p => p.job === 'street' && !p.crew).slice(0, n);
 /** A runner of the player's selling on a corner of theirs, with enough on the racks. */
@@ -571,6 +590,7 @@ export const CHECKS: Check[] = [
     { id: 'fob-cars', title: 'Cars with key fobs', todo: 'A muscle car is at the kerb. Press E at it and work the fob scanner: turn the dial to the peak, then hold Space. A phone shop or chop shop sells the scanner if you start without one.', expect: 'No slim jim and no wires. The scanner copies the code in two or three parts, the car starts, and three mistakes set off the alarm. Ordinary cars still take the slim jim and wires.', go: { place: g => { g.sim.state.x.fobs.scanner = true; const l = home(g.sim); park(g, l, 'coupe'); stand(g, front(l, SIDEWALK - 1)); face(g, front(l, SIDEWALK + 1.3)); } } },
     { id: 'fob-locks', title: 'Fob locks on your places', todo: 'Your safehouse has a key fob lock standing in it. Look at it, then find it under Protect on the Order page of the phone.', expect: 'The lock costs $650 and can be boxed and moved like other equipment. Where one stands, break-ins are much rarer and raids take longer to get in.', go: { sim: s => { cash(s, 2000); furnish(s, s.home().lot, 'fobdoor'); }, place: g => inShop(g, 'fobdoor') } },
     { id: 'city-suburbs', title: 'The suburbs', todo: 'Walk down the street and find a house with one front door and one with two. Go in, walk through to the kitchen and out of the back door, then look upstairs.', expect: 'A single family house has one front door into the living room, a kitchen with a door to a fenced yard, and bedrooms upstairs. A duplex has a front door at each end and is split down the middle. Front and back doors are locked like any home, unless the place is yours.', go: finest({ size: 9 }, (_, l) => (l.yard && !l.biz ? 1 : 0), 'A house in the suburbs') },
+    { id: 'knock', title: 'Knocking on a door', todo: 'A contact has sent you to somebody looking for work who lives in one half of a duplex. Press E to knock, hire them on the doorstep or ask to come in first. Then leave, and knock again at another home.', expect: 'The prompt names who lives there. They open the door and talk, "Can I come in?" gets you asked in, and nobody calls the police. "Come work for me" is on the card. Walk away and the door shuts and locks. At other homes somebody may answer, or you are told when they are usually back.', go: knockOn() },
     { id: 'city-lofts', title: 'Loft penthouses', todo: 'Take the lift one floor below the top and go into the penthouse. Then find another with a different layout.', expect: 'The ceiling is two floors high, with windows high up. A loft penthouse has brick and timber and hanging lamps. An open-plan one has a kitchen island and pale stone in one big room. A loft one has 2 or 3 bedrooms off the great room, and an open-plan one 3 or 4 in the widest buildings. Both cost more to buy and rent than the old kind.', go: finest({ size: 9 }, (g, l) => ([...planOf(g.city, l.id).units.values()].some(u => u.grade === 'loft') ? l.floors : 0), 'A loft penthouse') },
     { id: 'city-oldtown', title: 'Districts that look different', todo: 'Start in the old town, then walk or drive through three other districts. The map names them.', expect: 'Each kind of district has a look of its own: shutters and stepped gables here, bay windows in the row houses, balconies on the projects, saw-tooth roofs and stacks by the factories. Abandoned cars on empty lots are rusted shells.', go: finest({}, (g, l) => (g.city.districts[g.city.blocks[l.block].district].kind === 'oldtown' && l.biz ? l.floors : 0), 'The old town') },
     { id: 'city-gas', title: 'A gas station', todo: 'Walk under the canopy, look at the pumps and price sign, and go into the shop. Then drive a car through.', expect: 'The pumps, canopy and sign carry one brand, and the shop is open to walk into and sells goods like other shops.', go: sight('canopy', {}, 12) },
@@ -765,6 +785,16 @@ export const CHECKS: Check[] = [
         },
         place: (g: Game) => byCorner(g, at, 9),
       }; })() },
+  ]),
+  ...group('New 21: taxis', [
+    { id: 'taxi-wave', title: 'Waving down a taxi', todo: 'A free taxi is coming down your street, with its roof sign lit. Look at it and press E. When it stops, press E to get in the back, click a building on the map, look at the fare and press Go. Look around, and press E to stop early.', expect: 'It pulls in at the curb near you. The fare shows before you agree. The meter ticks, the driver talks, and it keeps to its side of the road, waits behind other cars and never gets stuck. Stopping early costs only what the meter shows. Taxis that are taken have a dark sign and drive past.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 200); bare(s); }, place: g => { pavement(g, home(g.sim)); face(g, bringCab(g, false)); } } },
+    { id: 'taxi-call', title: 'Calling a taxi at night', todo: 'It is 1 AM and few taxis are about. Open the phone (Tab), Order, and call one. Wait by the curb. Then ask for the marked place.', expect: 'One always comes, within about a minute, even when none was near. The fare is half as much again after 10 PM. Your marker, jobs and own places are listed under the map with their fares.',
+      go: { sim: s => { s.state.hour = 1; cash(s, 200); bare(s); }, place: g => { pavement(g, home(g.sim)); const b = shops(g.sim, (_, k) => k === 'garden')[0]; if (b) mark(g, g.sim.lot(b), g.sim.lotName(b.lot)); } } },
+    { id: 'taxi-skip', title: 'Skipping the ride', todo: 'You are in the back, on the way to a shop across town. Note the time, then press X to skip ahead. Pay the fare.', expect: 'The screen goes dark for a moment and you are at the curb by the shop\'s door. The clock has moved on by about what the trip takes, and jobs and deliveries due in that time have happened. You get out on the pavement side.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 200); bare(s); }, place: g => { const h = home(g.sim), from = lotPoint(h, 0); pavement(g, h); getIn(g, bringCab(g, true)); const far = shops(g.sim, () => true).map(b => ({ b, q: lotPoint(g.sim.lot(b), 0) })).sort((a, b) => Math.hypot(b.q.x - from.x, b.q.z - from.z) - Math.hypot(a.q.x - from.x, a.q.z - from.z))[0]; setOff(g, { ...far.q, label: g.sim.lotName(far.b.lot) }); } } },
+    { id: 'taxi-catch', title: 'What a driver notices', todo: 'You carry a lot of weed and a taxi is waiting. Ride somewhere near. If the driver says something about it, pay without a tip, and on another ride with a good one. Then try running off, taking their money, and dragging one out from the street.', expect: 'Without a good tip, a driver who saw it trusts you less, the area heats up a little and they may call the police. A good tip settles it. Running off is a small crime, and a driver you cheated or robbed won\'t take you again. A robbed one stays home for two days. With the police after you nobody stops.',
+      go: { sim: s => { s.state.hour = 13; cash(s, 400); s.state.bag.weed = 25; }, place: g => { pavement(g, home(g.sim)); face(g, bringCab(g, true)); } } },
   ]),
   ...group('Getting around', [
     { id: 'crew-grown', title: 'A crew on its way up', todo: 'You back this crew, and they are one night from being a small gang. Look at them, talk to the leader and try everything under "Help them along". Open Rivals (Tab) and look at their card and what they buy. Then sleep one night and come back to this corner.', expect: 'Whoever joined them later dresses alike, and each other corner has a seller and customers. The card shows loyalty, how far they have come, and what they pay. After the night a message says they are a small gang, there are more of them, and the first time you walk up they whistle and wave you over.',
