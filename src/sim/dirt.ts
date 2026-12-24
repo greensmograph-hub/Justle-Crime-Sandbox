@@ -4,10 +4,13 @@ import { WALL, lotFrame, lotOf, streetShop, within } from '../world/city';
 import { shopDoor } from '../world/fixtures';
 import { placeLevel, placeY, planOf, type Level, type Room } from '../world/interior';
 import { openAt } from './burglary';
+import { cornerOf } from './corners';
 import { learn, memberOf, away } from './crew';
 import { FURN } from './data';
 import type { Feature } from './features';
 import { inPlace } from './lease';
+import { watching } from './pressure';
+import { onRoad } from './routes';
 import { onClock, working } from './schedule';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
@@ -23,9 +26,11 @@ export interface Dirt {
   level: Record<number, number>;
   /** Spot ids freshly scrubbed in each place so they stay visually clear until dirt builds back up. */
   scrubbed: Record<number, string[]>;
+  /** Owned/rented places where pests have arrived and remain until sprayed (even if mopped). */
+  infested: Record<number, true>;
   /** Cheap cleaning tool owned by the player, or null. */
   tool: CleanTool | null;
-  /** Crew member id -> place they are told to keep clean. */
+  /** Crew member id -> place they are told to keep clean (must match their current post). */
   cleaners: Record<number, number>;
   /** Hours each crew member has spent cleaning, which makes them faster and more thorough. */
   exp: Record<number, number>;
@@ -42,22 +47,24 @@ export const CLEAN_TOOLS: Record<CleanTool, { name: string; price: number; secon
 const MESSY_MACHINES = new Set<Furn['kind']>(['planter', 'oven', 'still', 'kiln', 'kneader', 'lift', 'bikejig', 'crucible', 'cutting', 'strip']);
 
 export const DIRT = {
-  /** Tiny dust settling in an empty, idle place, per hour (~0.48/day). */
-  idle: 0.02,
+  /** Tiny dust settling in an empty, idle place, per hour (~0.24/day). */
+  idle: 0.01,
   /** Running machines per hour: regular recipe, messy recipe, and always-on rigs/nodes. */
-  machine: 0.25,
-  messy: 0.42,
-  runs: 0.12,
+  machine: 0.07,
+  messy: 0.09,
+  runs: 0.04,
   /** Foot traffic per hour: shop customers (scaled by footfall while open), working crew, and venue visitors. */
-  customers: 0.55,
-  worker: 0.16,
-  visitor: 0.09,
-  visitorCap: 1.4,
-  /** Waste per hour: uncollected finished batches, moldy/damaged plants, loose crates on the floor, and pests present. */
-  uncollected: 0.22,
-  mold: 0.45,
-  crate: 0.07,
-  crateCap: 0.56,
+  customers: 0.36,
+  worker: 0.08,
+  visitor: 0.06,
+  visitorCap: 0.8,
+  /** Waste per hour: uncollected finished batches, moldy/damaged plants, and loose crates on the floor. */
+  uncollected: 0.08,
+  mold: 0.25,
+  crate: 0.02,
+  crateCap: 0.16,
+  /** Dirt level at which pests move into an unsprayed player place. */
+  pestAt: 70,
   /** Filthy shop customer penalty: starts above `filthy`, up to `customerLoss` (15%) at 100. */
   filthy: 60,
   customerLoss: 0.15,
@@ -91,16 +98,45 @@ export const dirtPlaces = (sim: Sim): Biz[] => sim.state.biz.filter(b => b.facti
 /** Current dirt level of a place, 0 to 100. Clean (0) when absent or not tracked. */
 export const dirtAt = (sim: Sim, place: number): number => (isDirtPlace(sim, place) ? clamp(dirtOf(sim)?.level[place] ?? 0, 0, 100) : 0);
 
-/** Sets dirt directly (0..100), keeping scrubbed spots consistent. */
+/** Whether pest spray is currently keeping pests out of this place. */
+const sprayed = (sim: Sim, place: number): boolean => sim.state.day < (sim.state.x.pests?.clear[place] ?? 0);
+
+/** Whether pests have moved into this player-owned/rented place and have not yet been sprayed out. */
+export const isInfested = (sim: Sim, place: number): boolean =>
+  isDirtPlace(sim, place) && !!dirtOf(sim)?.infested?.[place];
+
+/** Latches an active infestation once dirt reaches DIRT.pestAt while unsprayed. */
+function latchPests(sim: Sim, place: number, level = dirtAt(sim, place)) {
+  if (level >= DIRT.pestAt && isDirtPlace(sim, place) && !sprayed(sim, place)) {
+    (dirtOf(sim).infested ??= {})[place] = true;
+  }
+}
+
+/** Clears a latched infestation when a place is sprayed or vacated. */
+export function clearInfested(sim: Sim, place: number) {
+  const inf = dirtOf(sim)?.infested;
+  if (inf) delete inf[place];
+}
+
+/**
+ * Whether an unsprayed player-owned or rented place currently has pests.
+ * A clean place never gets them. Once dirt passes DIRT.pestAt, pests arrive and stay until sprayed
+ * (even if the place is then mopped). After spray wears off, they return only if it is still dirty.
+ */
+export const hasDirtPests = (sim: Sim, place: number): boolean =>
+  isDirtPlace(sim, place) && !sprayed(sim, place) && (isInfested(sim, place) || dirtAt(sim, place) >= DIRT.pestAt);
+
+/** Sets dirt directly (0..100), keeping scrubbed spots and latched pest state consistent. */
 export function setDirt(sim: Sim, place: number, value: number) {
-  const D = dirtOf(sim), v = clamp(value, 0, 100);
+  const D = dirtOf(sim), was = D.level[place] ?? 0, v = clamp(value, 0, 100);
+  latchPests(sim, place, was);
   if (v <= 0) { delete D.level[place]; delete D.scrubbed[place]; }
   else {
-    const was = D.level[place] ?? 0;
     D.level[place] = v;
     if (v > was + 15) delete D.scrubbed[place];
     if (v >= 20) D.seen = true;
   }
+  latchPests(sim, place, v);
 }
 
 /** Human-readable dirt word for UI and status lines. */
@@ -130,26 +166,14 @@ export const dirtFootfall = (sim: Sim, lot: number): number => {
 };
 
 /**
- * Chance that a player-owned or rented place has pests at this dirt level.
- * Almost none when clean (0 at spotless, ~1-2% under 20), rising sharply when dirty and very likely when filthy.
- */
-export function dirtPestChance(d: number): number {
-  const x = clamp(d, 0, 100);
-  if (x <= 5) return 0;
-  if (x < 20) return 0.02 * ((x - 5) / 15);
-  return Math.min(1, 0.02 + 0.98 * Math.pow((x - 20) / 80, 1.35));
-}
-
-/**
  * How many days pest spray holds in a player-owned place: full duration when clean,
- * only 1-2 days when filthy so pests return unless the place is cleaned.
+ * shorter when still dirty so pests return once spray wears off unless the place is cleaned.
  */
 export function sprayHold(sim: Sim, place: number, baseDays: number): number {
   const d = dirtAt(sim, place);
-  if (d < 25) return baseDays + 2;
-  if (d < 50) return Math.max(2, Math.round(baseDays * 0.6));
-  if (d < 75) return 2;
-  return 1;
+  if (d < DIRT.pestAt) return baseDays + 2;
+  if (d < 90) return 4;
+  return 3;
 }
 
 // ---------- buildup ----------
@@ -188,9 +212,8 @@ export function dirtRates(sim: Sim, place: number): DirtRates {
     const d = sim.district(place), baseFoot = clamp(s.wealth[d] * (1 - s.heat[d] / 160), 0.3, 1.8);
     traffic += DIRT.customers * baseFoot;
   }
-  const D = dirtOf(sim);
   for (const p of s.people) {
-    if (p.crew && p.crew !== 'idle' && p.post === place && working(sim, p) && D.cleaners[p.id] !== place) {
+    if (p.crew && p.crew !== 'idle' && p.post === place && working(sim, p) && cleaningPlace(sim, p) !== place) {
       traffic += DIRT.worker;
     }
   }
@@ -230,6 +253,8 @@ export function cleanSpot(sim: Sim, place: number, spotId: string): Result {
   if (!tool) return no('You need a broom or mop. Corner stores and garden supplies sell them.');
   const was = dirtAt(sim, place);
   if (was <= 0) return no('This place is already clean.');
+  // Mopping clears dirt, not pests that have already moved in — those still need spray.
+  latchPests(sim, place, was);
   const spec = CLEAN_TOOLS[tool];
   let next = Math.max(0, was - spec.clear);
   if (next < DIRT.snapClean) next = 0;
@@ -248,11 +273,23 @@ export function cleanSpot(sim: Sim, place: number, spotId: string): Result {
 }
 
 // ---------- crew cleaning ----------
-/** Which place this crew member is told to keep clean, or null. */
+/** Which place this crew member is told to keep clean (only the place they are posted at), or null. */
 export const cleaningPlace = (sim: Sim, p: Person): number | null => {
+  if (!p.crew || p.crew === 'idle') return null;
   const place = dirtOf(sim).cleaners[p.id];
-  return place !== undefined && isDirtPlace(sim, place) ? place : null;
+  return place !== undefined && place === p.post && isDirtPlace(sim, place) ? place : null;
 };
+
+/** Whether a crew member is actually on site at their post and free to clean right now. */
+const atPostToClean = (sim: Sim, p: Person): boolean =>
+  !away(sim, p) &&
+  onClock(sim, p) &&
+  !onRoad(sim, p) &&
+  cornerOf(sim, p) < 0 &&
+  watching(sim, p) < 0 &&
+  !sim.state.x.pests.errands[p.id] &&
+  !sim.state.x.fronts.errands[p.id] &&
+  sim.state.x.flash?.escort !== p.id;
 
 /** The crew members currently told to keep this place clean. */
 export const cleanersAt = (sim: Sim, place: number): Person[] =>
@@ -280,7 +317,9 @@ export function setCleaner(sim: Sim, p: Person, place: number | null): Result {
     delete D.cleaners[p.id];
     return ok(`${p.first} is off cleaning duty.`);
   }
+  if (p.crew === 'idle') return no(`${p.first} is on their day off. Post them at a place first.`);
   if (!isDirtPlace(sim, place)) return no('You do not own or rent that place.');
+  if (p.post !== place) return no(`${p.first} is posted at ${sim.lotName(p.post)}. Post them at ${sim.lotName(place)} first.`);
   D.cleaners[p.id] = place;
   D.seen = true;
   return ok(`${p.first} will keep ${sim.lotName(place)} clean during their shift.`);
@@ -291,6 +330,7 @@ export function forgetPlace(sim: Sim, place: number) {
   const D = sim.state.x?.dirt; if (!D) return;
   delete D.level[place];
   delete D.scrubbed[place];
+  if (D.infested) delete D.infested[place];
   for (const id of Object.keys(D.cleaners)) if (D.cleaners[+id] === place) delete D.cleaners[+id];
 }
 
@@ -413,30 +453,33 @@ export function dirtSpots(sim: Sim, place: number): DirtSpot[] {
 }
 
 export const dirt = {
-  fresh: (): Dirt => ({ level: {}, scrubbed: {}, tool: null, cleaners: {}, exp: {}, seen: false }),
+  fresh: (): Dirt => ({ level: {}, scrubbed: {}, infested: {}, tool: null, cleaners: {}, exp: {}, seen: false }),
   hour(sim) {
     const D = dirtOf(sim);
     // 1. Dirt accumulates in every owned or rented place.
     for (const b of dirtPlaces(sim)) {
       const rate = dirtRates(sim, b.lot).total;
-      if (rate <= 0) continue;
-      const was = D.level[b.lot] ?? 0, next = clamp(was + rate, 0, 100);
-      D.level[b.lot] = next;
-      if (next >= 25) D.seen = true;
-      // As fresh dirt accumulates, old scrubbed spots gradually dirty over again.
-      const list = D.scrubbed[b.lot];
-      if (list?.length && Math.floor(next / 12) > Math.floor(was / 12)) {
-        list.shift();
-        if (!list.length) delete D.scrubbed[b.lot];
+      const was = D.level[b.lot] ?? 0, next = rate > 0 ? clamp(was + rate, 0, 100) : was;
+      if (rate > 0) {
+        D.level[b.lot] = next;
+        if (next >= 25) D.seen = true;
+        // As fresh dirt accumulates, old scrubbed spots gradually dirty over again.
+        const list = D.scrubbed[b.lot];
+        if (list?.length && Math.floor(next / 12) > Math.floor(was / 12)) {
+          list.shift();
+          if (!list.length) delete D.scrubbed[b.lot];
+        }
       }
+      latchPests(sim, b.lot, next);
     }
-    // 2. Crew assigned to keep a place clean scrub it on their shift, getting better with experience.
+    // 2. Crew posted at a place and told to keep it clean scrub it on their shift, getting better with experience.
     for (const key of Object.keys(D.cleaners)) {
       const id = Number(key), p = sim.state.people[id], place = D.cleaners[id];
-      if (!p?.crew || !isDirtPlace(sim, place)) { delete D.cleaners[id]; continue; }
-      if (away(sim, p) || !onClock(sim, p)) continue;
+      if (!p?.crew || p.crew === 'idle' || p.post !== place || !isDirtPlace(sim, place)) { delete D.cleaners[id]; continue; }
+      if (!atPostToClean(sim, p)) continue;
       const was = D.level[place] ?? 0, floor = cleanFloor(sim, p);
       if (was <= floor) continue;
+      latchPests(sim, place, was);
       const next = Math.max(floor, was - cleanRate(sim, p)), removed = was - next;
       if (next <= 0) { delete D.level[place]; delete D.scrubbed[place]; }
       else D.level[place] = next;
@@ -449,15 +492,21 @@ export const dirt = {
   },
   day(sim) {
     const D = dirtOf(sim);
+    for (const b of dirtPlaces(sim)) latchPests(sim, b.lot);
     for (const k of Object.keys(D.level)) if (!isDirtPlace(sim, Number(k))) { delete D.level[Number(k)]; delete D.scrubbed[Number(k)]; }
-    for (const id of Object.keys(D.cleaners)) { const p = sim.state.people[Number(id)]; if (!p?.crew || !isDirtPlace(sim, D.cleaners[Number(id)])) delete D.cleaners[Number(id)]; }
+    if (D.infested) for (const k of Object.keys(D.infested)) if (!isDirtPlace(sim, Number(k))) delete D.infested[Number(k)];
+    for (const id of Object.keys(D.cleaners)) {
+      const p = sim.state.people[Number(id)], place = D.cleaners[Number(id)];
+      if (!p?.crew || p.crew === 'idle' || p.post !== place || !isDirtPlace(sim, place)) delete D.cleaners[Number(id)];
+    }
   },
   claimed(sim, b) {
-    // A newly bought or rented place starts clean.
+    // A newly bought or rented place starts clean and pest-free.
     if (b.status === 'owned') {
       const D = dirtOf(sim);
       delete D.level[b.lot];
       delete D.scrubbed[b.lot];
+      if (D.infested) delete D.infested[b.lot];
     }
   },
 } satisfies Feature<Dirt>;

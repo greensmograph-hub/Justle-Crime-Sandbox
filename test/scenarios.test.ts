@@ -99,6 +99,7 @@ describe('test tour scenarios', () => {
     expect(dirtAt(s, shop.lot)).toBe(0);
     const helper = s.state.people.find(p => p.job === 'street' && !p.crew && p.met && p.rel >= s.trustFor('hire', p))!;
     expect(s.recruit(helper).ok).toBe(true);
+    s.assign(helper, 'guard', shop.lot);
     expect(setCleaner(s, helper, shop.lot).ok).toBe(true);
     expect(advanceRun(s).map(t => t.id.split('.')[1])).toEqual(['tool', 'spray', 'scrub', 'crew']);
 

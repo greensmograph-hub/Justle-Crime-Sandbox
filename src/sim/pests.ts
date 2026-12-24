@@ -8,7 +8,7 @@ import { away } from './crew';
 import { roomAt } from './hall';
 import { hangoutAt } from './hangouts';
 import { flatAt, flats } from './landlord';
-import { dirtAt, dirtPestChance, isDirtPlace, sprayHold } from './dirt';
+import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sprayHold } from './dirt';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
 import { onClock } from './schedule';
@@ -44,9 +44,9 @@ export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number }
   if (place < 0 || !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
   if (sim.state.day < (pestsOf(sim).clear[place] ?? 0)) return null;
   if (isDirtPlace(sim, place)) {
-    const d = dirtAt(sim, place), odd = dirtPestChance(d);
-    if (odd <= 0 || luck(sim, place, `dirt:${sim.state.day}`) >= odd) return null;
-    const rats = d >= 50 ? Math.max(1, Math.floor(((d - 40) / 60) * 3 + luck(sim, place, 'rats') * 2)) : (wealth(sim, place) <= PESTS.rats && d >= 30 ? Math.floor(luck(sim, place, 'rats') * 2) : 0);
+    if (!hasDirtPests(sim, place)) return null;
+    const d = Math.max(dirtAt(sim, place), DIRT.pestAt);
+    const rats = Math.max(1, Math.floor(((d - 40) / 60) * 3 + luck(sim, place, 'rats') * 2));
     return { rats, bugs: 2 + Math.floor((d / 100) * 6 + luck(sim, place, 'bugs') * 3) };
   }
   if (luck(sim, place, 'has') >= chance(sim, place)) return null;
@@ -72,6 +72,7 @@ function treat(sim: Sim, place: number, by: Person | null): string {
     if (owner) sim.feel(owner, PESTS.trust, `${by ? 'Your people' : 'You'} got rid of their pests`);
   }
   const hold = PESTS.holds + Math.round(3 * wealth(sim, place));
+  clearInfested(sim, place);
   P.clear[place] = sim.state.day + (isDirtPlace(sim, place) ? sprayHold(sim, place, hold) : hold);
   P.calls = P.calls.filter(c => c.place !== place);
   if (pay) { sim.state.dirty += pay; sim.bump('earned', pay); sim.bump('pestjobs'); }

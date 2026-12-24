@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   CLEAN_TOOLS, DIRT, MAX_DECALS_PER_ROOM, buyTool, cleanFloor, cleanRate, cleanSpot, cleanersAt, cleaningPlace,
-  dirt, dirtAt, dirtDust, dirtFootfall, dirtOf, dirtPestChance, dirtRates, dirtSpots, isDirtPlace, setCleaner, setDirt,
+  dirt, dirtAt, dirtDust, dirtFootfall, dirtOf, dirtRates, dirtSpots, hasDirtPests, isDirtPlace, isInfested, setCleaner, setDirt, sprayHold,
 } from '../src/sim/dirt';
-import { pestsAt, spray } from '../src/sim/pests';
+import { pestsAt, sendPestControl, spray } from '../src/sim/pests';
+import { openCorner } from '../src/sim/corners';
+import { postLookout } from '../src/sim/pressure';
 import { giveUp, rentUnit } from '../src/sim/lease';
 import { learn } from '../src/sim/crew';
 import { yieldOf } from '../src/sim/craft';
@@ -116,7 +118,8 @@ describe('dirt buildup and persistence', () => {
     const [cx, cz] = lotFrame(s.city.lots[b.lot]).at(planter.u, planter.v);
     s.state.crates.push({ id: s.state.nextId++, item: 'soil', furn: null, n: 2, x: cx, y: placeY(s.city, b.lot), z: cz });
     const withWaste = dirtRates(s, b.lot);
-    expect(withWaste.waste).toBeGreaterThan(0.8);
+    expect(withWaste.waste).toBeCloseTo(2 * DIRT.uncollected + DIRT.mold + DIRT.crate, 5);
+    expect(withWaste.waste).toBeGreaterThan(0.4);
 
     // Advancing 24h builds far more dirt in the busy shop than an empty idle place
     s.state.furn = s.state.furn.filter(f => f.lot !== s.city.home);
@@ -125,49 +128,108 @@ describe('dirt buildup and persistence', () => {
     expect(dirtAt(s, b.lot)).toBeGreaterThan(dirtAt(s, s.city.home) * 10);
     expect(dirtAt(s, b.lot)).toBeLessThanOrEqual(100);
   });
+  it('lets a new game finish its first weed harvest without pests, while real neglect still brings them', () => {
+    // New game with a fresh 3-day home grow (plus a few extra days uncleaned): dirt stays below DIRT.pestAt and crop is untouched.
+    for (const seed of [1, 7, 21]) {
+      const s = new Sim(seed);
+      const home = s.city.home;
+      s.state.dirty = 5000;
+      s.home().store.water = 50;
+      const pot = s.state.furn.find(f => f.kind === 'planter' && f.lot === home)!;
+      Object.assign(pot, { left: 72, crop: true, wet: 1, hurt: 0 });
+      addFurn(s, home, 'pump');
+      for (let d = 0; d < 3; d++) {
+        s.advance(24);
+        expect(dirtAt(s, home)).toBeLessThan(DIRT.pestAt);
+        expect(pestsAt(s, home)).toBeNull();
+      }
+      s.advance(0.2);
+      expect(pot.done).toBe(1);
+      expect(pot.hurt ?? 0).toBe(0);
+      expect(yieldOf(pot)).toEqual({ weed: 26 });
+
+      // Even a couple more days without cleaning still costs nothing on a single home planter
+      s.advance(48);
+      expect(dirtAt(s, home)).toBeLessThan(DIRT.pestAt);
+      expect(pestsAt(s, home)).toBeNull();
+    }
+
+    // Real neglect: an uncleaned multi-planter grow room crosses DIRT.pestAt and brings pests.
+    const neglected = new Sim(21);
+    const b = ownShop(neglected);
+    neglected.state.dirty = 10000;
+    b.store.water = 200;
+    addFurn(neglected, b.lot, 'pump');
+    addFurn(neglected, b.lot, 'fan');
+    for (let i = 0; i < 4; i++) addFurn(neglected, b.lot, 'planter', { left: 200, crop: true, wet: 1 });
+    neglected.advance(24 * 8);
+    expect(dirtAt(neglected, b.lot)).toBeGreaterThanOrEqual(DIRT.pestAt);
+    expect(pestsAt(neglected, b.lot)).not.toBeNull();
+  });
 });
 
 describe('dirt and pests', () => {
-  it('makes pests rare when clean and likely when filthy, and returns after spray if still dirty', () => {
-    expect(dirtPestChance(0)).toBe(0);
-    expect(dirtPestChance(10)).toBeLessThan(0.02);
-    expect(dirtPestChance(90)).toBeGreaterThan(0.8);
-    expect(dirtPestChance(100)).toBe(1);
-
-    // Statistical check across 20 seeds & days
-    let cleanHits = 0, filthyHits = 0, ratHits = 0;
-    const trials = 40;
-    for (let i = 0; i < trials; i++) {
-      const s = new Sim(1 + (i % 5));
+  it('never gives pests to a clean place, latches them deterministically past threshold, keeps them if mopped, and only returns after spray if still dirty', () => {
+    // 1. Clean places (below DIRT.pestAt) never get pests across any seed or day.
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = new Sim(seed);
       const b = ownShop(s);
-      s.state.day = 1 + Math.floor(i / 5);
-      setDirt(s, b.lot, 10);
-      if (pestsAt(s, b.lot)) cleanHits++;
-      setDirt(s, b.lot, 92);
-      const p = pestsAt(s, b.lot);
-      if (p) { filthyHits++; if (p.rats > 0) ratHits++; }
+      for (const level of [0, 15, 40, DIRT.pestAt - 1]) {
+        setDirt(s, b.lot, level);
+        for (let day = 1; day <= 15; day++) {
+          s.state.day = day;
+          expect(pestsAt(s, b.lot)).toBeNull();
+        }
+      }
     }
-    expect(cleanHits).toBeLessThanOrEqual(2);
-    expect(filthyHits).toBeGreaterThan(trials * 0.7);
-    expect(ratHits).toBeGreaterThan(trials * 0.6);
 
-    // Spray clears pests, but they return quickly if the place stays filthy
+    // 2. Once dirt passes DIRT.pestAt, pests arrive and stay every day without vanishing.
     const s = new Sim(2);
     const b = ownShop(s);
-    setDirt(s, b.lot, 100);
+    setDirt(s, b.lot, DIRT.pestAt);
+    const first = pestsAt(s, b.lot);
+    expect(first).not.toBeNull();
+    expect(first!.rats).toBeGreaterThanOrEqual(1);
+    expect(isInfested(s, b.lot)).toBe(true);
+    expect(hasDirtPests(s, b.lot)).toBe(true);
+    for (let d = 1; d <= 10; d++) {
+      s.state.day += 1;
+      expect(pestsAt(s, b.lot)).toEqual(first);
+    }
+
+    // 3. Mopping an infested place clean does NOT remove existing pests — they stay until sprayed (and survive save/load).
+    s.state.dirty = 100;
+    expect(buyTool(s, 'mop').ok).toBe(true);
+    for (let i = 0; i < 5 && dirtAt(s, b.lot) > 0; i++) {
+      const spot = dirtSpots(s, b.lot)[0];
+      expect(cleanSpot(s, b.lot, spot.id).ok).toBe(true);
+    }
+    expect(dirtAt(s, b.lot)).toBe(0);
+    expect(isInfested(s, b.lot)).toBe(true);
     expect(pestsAt(s, b.lot)).not.toBeNull();
-    s.state.bag.bugspray = 2;
+    s.state.day += 3;
+    expect(pestsAt(s, b.lot)).not.toBeNull();
+    const reloaded = new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
+    expect(pestsAt(reloaded, b.lot)).not.toBeNull();
+
+    // 4. Spray clears pests. If the place is still dirty when spray wears off, they return.
+    setDirt(s, b.lot, 90);
+    s.state.bag.bugspray = 3;
+    const holdDirty = sprayHold(s, b.lot, 6);
     expect(spray(s, b.lot).ok).toBe(true);
     expect(pestsAt(s, b.lot)).toBeNull();
-    // Stays filthy: 2 days later pests are back
-    s.state.day += 2;
+    expect(isInfested(s, b.lot)).toBe(false);
+    s.state.day += holdDirty - 1;
+    expect(pestsAt(s, b.lot)).toBeNull();
+    s.state.day += 1; // spray wore off while still dirty
     expect(pestsAt(s, b.lot)).not.toBeNull();
 
-    // Spray + clean keeps them away
+    // 5. Spray + clean below DIRT.pestAt keeps pests away even long after spray wears off.
     expect(spray(s, b.lot).ok).toBe(true);
     setDirt(s, b.lot, 0);
-    s.state.day += 20;
+    s.state.day += 30;
     expect(pestsAt(s, b.lot)).toBeNull();
+    expect(isInfested(s, b.lot)).toBe(false);
   });
 
   it('leaves rundown city places with their pests as before', () => {
@@ -249,6 +311,72 @@ describe('cleaning by player and crew', () => {
     setCleaner(s, vet, b.lot);
     for (let h = 0; h < 4; h++) dirt.hour!(s);
     expect(dirtAt(s, b.lot)).toBe(0);
+  });
+
+  it('only lets a worker keep clean the place they are posted at, and not while doing another job elsewhere', () => {
+    const s = new Sim(12);
+    const home = s.city.home;
+    const shop = ownShop(s);
+    const [w, guard] = s.state.people.filter(p => p.job === 'street' && !p.crew);
+
+    // Idle worker (day off) cannot be put on cleaning duty
+    s.assign(w, 'idle', shop.lot);
+    expect(setCleaner(s, w, shop.lot).ok).toBe(false);
+    expect(cleaningPlace(s, w)).toBeNull();
+
+    // Worker posted at home cannot be assigned to clean the shop
+    s.assign(w, 'guard', home);
+    expect(setCleaner(s, w, shop.lot).ok).toBe(false);
+    expect(cleaningPlace(s, w)).toBeNull();
+
+    // Posting them at the shop allows cleaning the shop (and leaves home untouched)
+    s.assign(w, 'guard', shop.lot);
+    expect(setCleaner(s, w, shop.lot).ok).toBe(true);
+    expect(cleaningPlace(s, w)).toBe(shop.lot);
+    setDirt(s, home, 50);
+    setDirt(s, shop.lot, 50);
+    s.state.hour = 10;
+    for (let h = 0; h < 3; h++) dirt.hour!(s);
+    expect(dirtAt(s, shop.lot)).toBeLessThan(35);
+    expect(dirtAt(s, home)).toBeGreaterThanOrEqual(50);
+
+    // Moving the worker to another post immediately stops them from cleaning the old post
+    const shopDirtBeforeMove = dirtAt(s, shop.lot);
+    s.assign(w, 'guard', home);
+    expect(cleaningPlace(s, w)).toBeNull();
+    expect(cleanersAt(s, shop.lot)).not.toContain(w);
+    for (let h = 0; h < 3; h++) dirt.hour!(s);
+    expect(dirtAt(s, shop.lot)).toBeGreaterThanOrEqual(shopDirtBeforeMove);
+
+    // A worker out on a street corner, lookout, or pest errand does not clean their post while away
+    const corner = s.lot(shop).corner;
+    s.state.influence[corner] = s.state.influence[corner].map((_, f) => (f ? 0 : 9));
+    addFurn(s, shop.lot, 'shelf');
+    s.assign(w, 'runner', shop.lot);
+    expect(setCleaner(s, w, shop.lot).ok).toBe(true);
+    expect(openCorner(s, corner, w, 'weed').ok).toBe(true);
+    setDirt(s, shop.lot, 50);
+    for (let h = 0; h < 3; h++) dirt.hour!(s);
+    expect(dirtAt(s, shop.lot)).toBeGreaterThanOrEqual(50);
+
+    // Guard standing lookout on a corner does not clean their post while out on lookout
+    s.assign(guard, 'guard', shop.lot);
+    expect(setCleaner(s, guard, shop.lot).ok).toBe(true);
+    expect(postLookout(s, corner, guard).ok).toBe(true);
+    const dirtBeforeLookout = dirtAt(s, shop.lot);
+    for (let h = 0; h < 3; h++) dirt.hour!(s);
+    expect(dirtAt(s, shop.lot)).toBeGreaterThanOrEqual(dirtBeforeLookout);
+
+    // Worker sent out on a pest errand does not clean their post while away
+    const [errandCrew] = s.state.people.filter(p => p.job === 'street' && !p.crew);
+    s.assign(errandCrew, 'operator', home);
+    expect(setCleaner(s, errandCrew, home).ok).toBe(true);
+    setDirt(s, shop.lot, 90);
+    s.state.bag.bugspray = 2;
+    expect(sendPestControl(s, errandCrew, shop.lot).ok).toBe(true);
+    setDirt(s, home, 50);
+    for (let h = 0; h < 2; h++) dirt.hour!(s);
+    expect(dirtAt(s, home)).toBeGreaterThanOrEqual(50);
   });
 });
 

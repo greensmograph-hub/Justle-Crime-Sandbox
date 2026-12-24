@@ -1,4 +1,4 @@
-import { CLEAN_TOOLS, cleanSpot, dirtAt, dirtSpots, isDirtPlace, toolOf, type CleanTool, type DirtSpot } from '../sim/dirt';
+import { CLEAN_TOOLS, cleanSpot, dirtAt, dirtSpots, isDirtPlace, scrubbedSpots, toolOf, type CleanTool, type DirtSpot } from '../sim/dirt';
 import { tire } from '../sim/needs';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -17,7 +17,20 @@ export interface Scrub {
   health: number;
 }
 const active = new WeakMap<Game, Scrub | null>();
+const spotCache = new WeakMap<Game, { key: string; spots: DirtSpot[] }>();
 export const scrubbingOf = (g: Game): Scrub | null => active.get(g) ?? null;
+
+function cachedSpots(g: Game, place: number, dirt: number): DirtSpot[] {
+  const scrubbed = scrubbedSpots(g.sim, place);
+  let mach = 0;
+  for (const f of g.sim.state.furn) if (f.lot === place) mach = (mach * 31 + f.id * 4 + (f.left > 0 ? 2 : 0) + (f.done > 0 ? 1 : 0)) | 0;
+  const key = `${place}:${Math.floor(dirt * 2)}:${scrubbed.length}:${scrubbed[scrubbed.length - 1] ?? ''}:${mach}`;
+  const hit = spotCache.get(g);
+  if (hit && hit.key === key) return hit.spots;
+  const spots = dirtSpots(g.sim, place);
+  spotCache.set(g, { key, spots });
+  return spots;
+}
 
 function spotWord(spot: DirtSpot): string {
   if (spot.kind === 'door') return 'stain by the door';
@@ -80,10 +93,11 @@ export const dirtPlay: Play = {
   targets(g, near, out) {
     const p = g.player, r = g.roomAt(p.x, p.z, p.y);
     if (!r || r.lot < 0 || !isDirtPlace(g.sim, r.lot)) return;
-    if (dirtAt(g.sim, r.lot) < 8) return;
+    const d = dirtAt(g.sim, r.lot);
+    if (d < 8) return;
     const cur = active.get(g), tool = toolOf(g.sim);
     const verb = tool === 'mop' ? 'Mop' : tool === 'broom' ? 'Sweep' : null;
-    for (const s of dirtSpots(g.sim, r.lot)) {
+    for (const s of cachedSpots(g, r.lot, d)) {
       if (cur && cur.place === r.lot && cur.spot.id === s.id) continue;
       if (!near(s.x, s.z, 2.4) || Math.abs(p.y - s.y) > 1.2) continue;
       const what = spotWord(s);
@@ -99,5 +113,6 @@ export const dirtPlay: Play = {
   },
   home(g) {
     active.set(g, null);
+    spotCache.delete(g);
   },
 };

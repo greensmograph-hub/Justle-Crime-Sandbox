@@ -1,6 +1,6 @@
 import { money } from '../core/money';
 import type { Game } from '../game/game';
-import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
+import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, isDirtPlace, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
 import { memberOf } from '../sim/crew';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -17,9 +17,9 @@ const shown = (g: Game) =>
 function whyDirty(g: Game, place: number): string {
   const r = dirtRates(g.sim, place);
   const parts: string[] = [];
-  if (r.machines >= 0.2) parts.push('machines');
-  if (r.traffic >= 0.2) parts.push('foot traffic');
-  if (r.waste >= 0.15) parts.push('waste');
+  if (r.machines >= 0.08) parts.push('machines');
+  if (r.traffic >= 0.08) parts.push('foot traffic');
+  if (r.waste >= 0.08) parts.push('waste');
   return parts.length ? parts.join(', ') : 'idle dust';
 }
 
@@ -83,16 +83,15 @@ export const dirtScreen: Screen = {
     ];
     if (assigned !== null) {
       rows.push({ label: `Take ${p.first} off cleaning ${sim.lotName(assigned)}`, run: () => setCleaner(sim, p, null) });
-    }
-    const places = dirtPlaces(sim).sort((a, b) => (a.lot === p.post ? -1 : b.lot === p.post ? 1 : dirtAt(sim, b.lot) - dirtAt(sim, a.lot)));
-    for (const b of places.slice(0, 6)) {
-      if (b.lot === assigned) continue;
-      const d = Math.round(dirtAt(sim, b.lot));
+    } else if (p.crew && p.crew !== 'idle' && isDirtPlace(sim, p.post)) {
+      const d = Math.round(dirtAt(sim, p.post));
       rows.push({
-        label: `Keep ${sim.lotName(b.lot)} clean`,
-        note: `${dirtWord(d)} (${d}%)${b.lot === p.post ? ' · posted here' : ''}`,
-        run: () => setCleaner(sim, p, b.lot),
+        label: `Keep ${sim.lotName(p.post)} clean`,
+        note: `${dirtWord(d)} (${d}%) · posted here`,
+        run: () => setCleaner(sim, p, p.post),
       });
+    } else {
+      rows.push({ p: `Post ${p.first} at one of your places first to have them keep it clean.` });
     }
     return rows;
   },

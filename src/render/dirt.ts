@@ -27,23 +27,28 @@ export class DirtView {
   update(g: Game) {
     const { sim, city, interiors } = g;
     let key = '';
-    const work: { lotId: number; level: Level; room: Room; idx: number; dirt: number }[] = [];
+    const furn = sim.state.furn;
 
     for (const active of interiors.active.values()) {
       const lotId = active.plan.lot.id;
       for (const n of active.floors.keys()) {
         const level = active.plan.levels.find(v => v.n === n);
         if (!level) continue;
-        level.rooms.forEach((room, idx) => {
-          if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') return;
+        const rooms = level.rooms;
+        for (let idx = 0; idx < rooms.length; idx++) {
+          const room = rooms[idx];
+          if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') continue;
           const d = dirtAt(sim, room.place);
-          if (d < 8) return;
+          if (d < 8) continue;
           const bucket = Math.floor(d / 4);
-          const scrubbed = scrubbedSpots(sim, room.place).join(',');
-          const machKey = sim.state.furn.filter(f => f.lot === room.place).map(f => `${f.id}:${f.left > 0 ? 1 : 0}:${f.done}`).join('.');
-          key += `${lotId}:${n}:${idx}:${bucket}:${scrubbed}:${machKey}|`;
-          work.push({ lotId, level, room, idx, dirt: d });
-        });
+          const scrubbed = scrubbedSpots(sim, room.place);
+          let mach = 0;
+          for (let i = 0; i < furn.length; i++) {
+            const f = furn[i];
+            if (f.lot === room.place) mach = (mach * 31 + f.id * 4 + (f.left > 0 ? 2 : 0) + (f.done > 0 ? 1 : 0)) | 0;
+          }
+          key += `${lotId}:${n}:${idx}:${bucket}:${scrubbed.length}:${scrubbed[scrubbed.length - 1] ?? ''}:${mach}|`;
+        }
       }
     }
 
@@ -51,16 +56,28 @@ export class DirtView {
     this.key = key;
     this.lastCounts.clear();
     this.mesh.geometry.dispose();
-    if (!work.length) {
+    if (!key) {
       this.mesh.geometry = new THREE.BufferGeometry();
       this.mesh.visible = false;
       return;
     }
 
     const m = new MeshBuilder();
-    for (const item of work) {
-      const count = drawRoomDirt(m, sim, city, item.lotId, item.level, item.room, item.idx, item.dirt);
-      this.lastCounts.set(`${item.lotId}:${item.level.n}:${item.idx}`, count);
+    for (const active of interiors.active.values()) {
+      const lotId = active.plan.lot.id;
+      for (const n of active.floors.keys()) {
+        const level = active.plan.levels.find(v => v.n === n);
+        if (!level) continue;
+        const rooms = level.rooms;
+        for (let idx = 0; idx < rooms.length; idx++) {
+          const room = rooms[idx];
+          if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') continue;
+          const d = dirtAt(sim, room.place);
+          if (d < 8) continue;
+          const count = drawRoomDirt(m, sim, city, lotId, level, room, idx, d);
+          this.lastCounts.set(`${lotId}:${level.n}:${idx}`, count);
+        }
+      }
     }
     this.mesh.geometry = m.build();
     this.mesh.visible = m.triangles > 0;

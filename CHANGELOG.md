@@ -5,8 +5,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.
-- As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Filthy places attract rats and roaches (pest spray clears them only briefly if the place stays dirty), and a filthy shop loses a few customers.
-- Corner stores and garden supplies sell a cheap broom ($10) and mop ($18). Look at a dirty spot and press E for a couple of seconds to clear it with dust puffs and a clean shine, or tell a crew member on their card to keep a place clean (they improve with experience).
+- As dirt rises, stains appear near doors and busy machines, cobwebs grow in corners, and brown dust hangs in the air. Clean places stay pest-free; neglected places draw rats and roaches once dirt gets high, and they stay until sprayed (returning after spray wears off if the place is still dirty). A filthy shop loses a few customers.
+- Corner stores and garden supplies sell a cheap broom ($10) and mop ($18). Look at a dirty spot and press E for a couple of seconds to clear it with dust puffs and a clean shine, or tell a crew member on their card to keep the place they are posted at clean (they improve with experience).
 - Test tour: "Dirt, stains and cleaning" check, and a short "Clean house" scenario where a filthy shop draws pests and cleaning fixes it.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 
