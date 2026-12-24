@@ -1,4 +1,5 @@
 import { awaited } from '../sim/visits';
+import { hurtInShop } from './breaking';
 import { POLICING, policed } from '../world/precinct';
 import { watched } from '../sim/hotcar';
 import { fireAtPlayer } from './ballistics';
@@ -239,7 +240,7 @@ export class Crowd {
     if (a.mode === 'down') return;
     a.hp -= dmg; g.sfx('hit', 1, a);
     // A blow shoves them back and spoils the one they were throwing.
-    if (byPlayer) { wrong(g, a); this.shove(a, g.player, 0.3); a.windup = 0; a.hold = Math.max(a.hold, 0.45); }
+    if (byPlayer) { hurtInShop(g, a); wrong(g, a); this.shove(a, g.player, 0.3); a.windup = 0; a.hold = Math.max(a.hold, 0.45); }
     // Whatever happens to somebody on the payroll stays with them. They go down before it kills them outright, most of the time.
     if (a.person?.crew) { const p = a.person; if (byPlayer && a.timer <= 0) g.sim.feel(p, -15, 'You attacked them'); wound(g.sim, p, dmg / (0.9 * g.sim.bend('fight', p)), byPlayer ? 'by your own hand' : `defending ${g.sim.lotName(p.post)}`); if (byPlayer) a.timer = 30; if (!p.crew || away(g.sim, p)) a.hp = 0; }
     if (byPlayer) {

@@ -11,6 +11,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A gang that trusts you, or a crew you back, may ask you to drive for them. They bring the car and the money. Win and you get a share and more trust. Lose and you owe them. Drive for one gang too often and you count as theirs. Somebody may pay you to lose, and that can come out.
 - Things go wrong at a meet now and then: police, somebody who won't pay, a car that was tampered with, or a race that was sold. Look your car over before you race it, and listen to the crowd.
 - Test tour: "A night at the races", "A race for a car" and "Drive for a gang", and a scenario, "Quarter mile".
+- Bust up jobs. People who trust you a little may pay you to wreck a business: smash its two pieces of equipment and go back for the money. Hurt somebody in there and you get half.
+- Every business has equipment you can break, with your hands, a weapon or a gun, job or no job. The owner loses a great deal of trust in you, and police come if anybody sees.
+- A wrecked shop shuts for the day, does less trade while things are broken, and pays for new ones out of its till. A poor shop stays broken longer, and may go under.
+- Corner crews can be sent to bust a place up, or to collect a debt you are owed or were asked to collect. You get most of the money.
+- Smashing up a shop that refused to pay you protection now leaves its equipment broken too.
+- Test tour: "Bust up a place".
 - A debt you can't get out of somebody in person can be made up in goods. Whatever you take of value from a debtor's business or home counts against what they owe. A collection job is done and paid the moment it is covered. For somebody who owes your gambling house, you get the money and their debt goes down. Businesses that have closed down can come up for collection jobs too, and there are always enough valuables inside. Breaking in still counts as breaking in.
 - Test tour: "A debt at a place that closed down".
 - Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.

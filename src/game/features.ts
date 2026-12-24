@@ -51,6 +51,7 @@ import { gearPlay } from './gear';
 import { renoPlay } from './reno';
 import { visitsPlay } from './visits';
 import { hotcarPlay } from './hotcar';
+import { breakingPlay, type Hittable } from './breaking';
 import { taxiPlay } from './taxi';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
@@ -69,6 +70,8 @@ export interface Play {
   key?(g: Game, code: string): boolean;
   /** The player has just been arrested or knocked out, and is home again. */
   home?(g: Game): void;
+  /** Things of this feature's own, out in the world, that can be hit. Those in buildings are found already. */
+  breakables?(g: Game): Hittable[];
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
@@ -85,7 +88,7 @@ export const PLAYS: Play[] = [needsPlay, heistPlay, fedsPlay, craftPlay, juicePl
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, taxiPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, talentPlay, lifePlay, animalPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, taxiPlay, breakingPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {
