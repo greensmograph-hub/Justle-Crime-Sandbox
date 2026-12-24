@@ -144,6 +144,8 @@ Every business has a brand worked out from the city seed. Nothing about it is sa
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
 
+The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $3,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there.
+
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
 

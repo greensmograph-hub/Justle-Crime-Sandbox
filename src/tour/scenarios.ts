@@ -1,0 +1,103 @@
+/**
+ * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
+ * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
+ */
+import { money } from '../core/money';
+import { isStraight } from '../sim/straight';
+import type { Sim } from '../sim/sim';
+import { lotPoint } from '../world/city';
+import { atHome, type Check, type Jump } from './checks';
+import { face, home, owner, shops } from './stage';
+import type { Marks } from './store';
+
+export interface Task extends Check { done(sim: Sim): boolean }
+export interface Scenario {
+  id: string; title: string; brief: string;
+  /** What you begin with, as the player reads it. */ kit: string;
+  goal: { text: string; want: number; have(sim: Sim): number; show(n: number): string; /** Days a run that is going well should take. Not a limit. */ par: number };
+  start: Jump; tasks: Task[];
+  /** The numbers to judge the balance by. */ numbers(sim: Sim): [string, string][];
+}
+
+const stat = (sim: Sim, k: string) => sim.state.stats[k] ?? 0;
+const planters = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'planter' && sim.bizAt(f.lot)?.faction === 0);
+const covered = (sim: Sim) => planters(sim).some(p => sim.has(p.lot, 'fan') && (sim.has(p.lot, 'filter') || sim.has(p.lot, 'camera')));
+const task = (scenario: string, id: string, title: string, todo: string, expect: string, done: Task['done']): Task => ({ id: `${scenario}.${id}`, group: 'Scenario', title, todo, expect, done });
+
+const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
+export const SCENARIOS: Scenario[] = [
+  {
+    id: 'weed', title: 'Grow house',
+    brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
+    kit: '$800 in your pocket, a half-grown planter, supplies for the next crop, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
+    goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 800 },
+      sim: s => {
+        // The place starts clean. Pests can still turn up after a few days, as anywhere.
+        s.state.x.pests.clear[s.city.home] = s.state.day + 4;
+        // Two more shops near home that take weed, on top of the cousin's bar.
+        for (const b of shops(s, (b, k) => ['corner', 'laundry', 'barber', 'diner'].includes(k) && b.status === 'free' && !isStraight(s, b) && owner(s, b).rel < 8).slice(0, 2)) { const p = owner(s, b); p.rel = s.trustFor('deal', p) + 2; p.met = true; }
+        const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
+        for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, b) => gap(a.lot) - gap(b.lot)).slice(0, 2)) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+      },
+      place: g => {
+        atHome(g); face(g, g.furnPoint(g.sim.state.furn.find(f => f.kind === 'planter' && f.lot === g.city.home)!));
+        const garden = shops(g.sim, (_, k) => k === 'garden')[0];
+        if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: soil, seeds, water' };
+      },
+    },
+    tasks: [
+      weed('plant', 'Plant a crop', 'Empty your planter when it is ready, then load it with soil, seeds and water. Plant by hand if you like.', 'The planting game runs, the plant shows as growing with hours left, and the grow light comes on.', s => stat(s, 'sown') > 0),
+      weed('harvest', 'Harvest and trim', 'Keep the soil watered, sleep the days away, then trim and collect.', 'You get about 26 weed a planter, more for good work, less if it went dry or moldy. The light bill shows each morning.', s => stat(s, 'picked') > 0),
+      weed('shop', 'Sell to a shop', 'Take weed to your cousin\'s bar, or another shop that knows you, and sell it.', 'They take what they have room for, pay cash, and want more again a day or two later.', s => stat(s, 'weedShop') > 0),
+      weed('street', 'Sell on the street', 'Talk to somebody out on the pavement and sell them a little.', 'They take one to three, once a day each, at street price, and it draws some heat.', s => stat(s, 'weedStreet') > 0),
+      weed('expand', 'Grow to four planters', 'Order more planters on the phone (Tab, Order) and get all four going. Rent a backroom if you want room.', 'Deliveries arrive by drone, place where there is room, and each new planter adds its own light bill.', s => planters(s).length >= 4),
+      weed('protect', 'Protect the grow', 'Look under Empire (Tab) at what the place is open to. Put a fan in, plus a carbon filter or a camera.', 'The page names smell, mold, thieves and the power bill, and each drops off the list once it is covered.', covered),
+      weed('operator', 'Put an operator on it', 'Hire one of the people who know you (Tab, People) and make them the operator where the planters are.', 'They water, harvest onto the racks and replant from stock, for a daily wage.', s => s.crew().some(p => p.crew === 'operator')),
+      weed('runner', 'Let a runner sell', 'Put weed on the racks and hire a runner to that place.', 'They carry weed to shops that trust you, bring back the cash less their cut, and can be stopped or robbed.', s => stat(s, 'weedRun') > 0),
+      weed('goal', `Sell ${money(WEED_GOAL)} of weed`, 'Keep the grow running until the sales add up. Watch what it costs and what you lose.', 'The goal ticks over, and the Scenarios tab shows days taken, money in and out, and losses.', s => stat(s, 'weedCash') >= WEED_GOAL),
+    ],
+    numbers: s => {
+      const costs = [['Supplies', 'paidSupplies'], ['Equipment', 'paidGear'], ['Grow lights', 'paidLights'], ['Wages and hiring', 'paidWages'], ['Fines', 'paidFines']] as const, spent = costs.reduce((n, [, k]) => n + stat(s, k), 0);
+      return [
+        ['Weed grown', `${stat(s, 'weedGrown')}`], ['Weed sold', `${stat(s, 'weedSold')} for ${money(stat(s, 'weedCash'))}`],
+        ...costs.map(([label, k]): [string, string] => [label, money(stat(s, k))]),
+        ['Sales less costs', money(stat(s, 'weedCash') - spent)], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+        ['Lost to mold, pests and dry soil', `${stat(s, 'weedSpoiled')} weed`], ['Plants cut by thieves', `${stat(s, 'plantsStolen')}`], ['Taken by police', `${stat(s, 'weedSeized')} weed`],
+      ];
+    },
+  },
+];
+export const scenarioOf = (id: string) => SCENARIOS.find(s => s.id === id);
+export const runOf = (sim: Sim) => scenarioOf(sim.state.x.trial.id);
+export const taskOf = (id: string) => SCENARIOS.flatMap(s => s.tasks).find(t => t.id === id);
+
+/** Makes a freshly built world into a run of this scenario. */
+export function beginRun(sim: Sim, s: Scenario) { sim.state.x.trial = { id: s.id, from: sim.now(), done: {} }; }
+/** Ticks off whatever has been met since the last look, and hands those back. */
+export function advanceRun(sim: Sim): Task[] {
+  const s = runOf(sim); if (!s) return [];
+  const t = sim.state.x.trial, met = s.tasks.filter(q => t.done[q.id] === undefined && q.done(sim));
+  for (const q of met) t.done[q.id] = sim.now() - t.from;
+  return met;
+}
+const when = (hours: number) => `day ${Math.floor(hours / 24) + 1} (${Math.round(hours)} hours in)`;
+/** How a run stands, in lines of plain text: the goal, when each task was met, and the numbers. */
+export function runLines(sim: Sim): string[] {
+  const s = runOf(sim); if (!s) return [];
+  const t = sim.state.x.trial, end = t.done[`${s.id}.goal`], hours = end ?? sim.now() - t.from;
+  return [
+    end === undefined ? `Not finished: ${s.goal.show(s.goal.have(sim))} of ${s.goal.show(s.goal.want)} after ${when(hours)}` : `Goal reached on ${when(end)}`,
+    `A good run takes about ${s.goal.par} days`,
+    ...s.numbers(sim).map(([k, v]) => `${k}: ${v}`),
+    ...s.tasks.map(q => `${t.done[q.id] === undefined ? 'Not yet' : 'Done, ' + when(t.done[q.id])}: ${q.title}`),
+  ];
+}
+/** The scenario part of the report: each one that has been run or marked. */
+export function scenarioReport(m: Marks): string {
+  return SCENARIOS.filter(s => m.runs[s.id] || s.tasks.some(t => m.notes[t.id])).map(s => {
+    const marks = s.tasks.flatMap(t => { const n = m.notes[t.id], note = n?.note?.trim(); return n?.mark || note ? [`- ${(n.mark ?? 'note').toUpperCase()}${n.v ? ` on ${n.v}` : ''}: ${t.title}${note ? `\n    ${note.replace(/\n/g, '\n    ')}` : ''}`] : []; });
+    return `\nSCENARIO: ${s.title}\n${[...(m.runs[s.id] ?? []), ...marks].join('\n')}\n`;
+  }).join('');
+}
