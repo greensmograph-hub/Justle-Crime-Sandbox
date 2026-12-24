@@ -1117,6 +1117,8 @@ export class Sim {
         const max = Math.round(spec.buys[i]! * appetite(this, b.lot)), used = Math.ceil(max * 0.45 * foot * (supplied ? 0.6 : 1));
         b.demand[i] = Math.min(max, (b.demand[i] ?? 0) + used);
       }
+      // Bicycle stores used to roll once here for their parts. Still rolling keeps the rest of the town's luck as it was.
+      if (k === 'cycles') rng.next();
       for (const i of spec.sells) { const max = this.stockMax(i), sold = Math.round(max * roll(rng, i, 0.1, 0.35, s.seed + s.day * 31 + b.lot) * foot); b.stock[i] = clamp((b.stock[i] ?? 0) - sold + Math.ceil(max * 0.35), 0, max); }
       // Shops of the same kind split the same customers, and now and then something breaks.
       const same = s.biz.filter(x => x !== b && x.status !== 'shut' && this.kind(x) === k && this.district(x.lot) === d).length;
