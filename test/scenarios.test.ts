@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { advanceRun, beginRun, runLines, scenarioReport, SCENARIOS } from '../src/tour/scenarios';
+import { CHECKS } from '../src/tour/checks';
+import { setScene, tourSim } from '../src/tour/run';
+import { loadMarks, REAL_SAVE, saveSlot, TOUR_SAVE } from '../src/tour/store';
+import { Sim } from '../src/sim/sim';
+import { street } from './street';
+
+const weed = SCENARIOS[0];
+const build = () => { const sim = tourSim(weed.start); beginRun(sim, weed); const g = street(0, sim); setScene(g, weed.start); return g; };
+
+describe('test tour scenarios', () => {
+  it('gives every task its own id, apart from the checks', () => {
+    const ids = [...CHECKS.map(c => c.id), ...SCENARIOS.flatMap(s => s.tasks.map(t => t.id))];
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('saves a run apart from the real game and the tour game', () => {
+    expect(new Set([saveSlot(true, true), saveSlot(true), REAL_SAVE]).size).toBe(3); expect(saveSlot(true)).toBe(TOUR_SAVE);
+  });
+  it('starts the grow house with nothing ticked off and what it promises', () => {
+    const g = build(), s = g.sim;
+    expect(advanceRun(s)).toEqual([]);
+    expect(s.state.dirty).toBe(800); expect(s.state.x.unlocks.all).toBe(false);
+    expect(s.state.furn.filter(f => f.kind === 'planter')).toHaveLength(1);
+    expect(s.state.biz.filter(b => b.faction === -1 && s.canDeal(b) && s.price(b, 'weed') > 0 && b.demand.weed)).toHaveLength(3);
+    expect(s.state.people.filter(p => p.job === 'street' && !p.crew && p.rel >= s.trustFor('hire', p))).toHaveLength(2);
+    expect(g.waypoint?.label).toContain('Garden supply');
+  });
+  it('ticks tasks off from ordinary play, keeps them through a save, and reports the numbers', () => {
+    const s = build().sim, bar = s.state.biz.find(b => b.faction === -1 && s.canDeal(b) && b.demand.weed)!;
+    expect(s.sell(bar, 'weed').ok).toBe(true);
+    expect(advanceRun(s).map(t => t.id)).toEqual(['weed.shop']);
+    // The half-grown plant finishes and is collected.
+    s.advance(48); const pot = s.state.furn.find(f => f.kind === 'planter')!; expect(pot.done).toBeGreaterThan(0);
+    expect(s.collect(pot, { x: 0, y: 0, z: 0 }).ok).toBe(true);
+    expect(advanceRun(s).map(t => t.id)).toEqual(['weed.harvest']);
+    expect(s.state.stats.weedGrown).toBeGreaterThan(0); expect(s.state.stats.paidLights).toBeGreaterThan(0);
+    const again = new Sim(JSON.parse(JSON.stringify(s.snapshot())));
+    expect(again.state.x.trial).toEqual(s.state.x.trial);
+    const lines = runLines(again).join('\n');
+    expect(lines).toContain('Not finished'); expect(lines).toContain('Grow lights: $'); expect(lines).toContain('Done, day');
+    const m = loadMarks({ getItem: () => null, setItem: () => {} }); m.runs.weed = runLines(again); m.notes['weed.shop'] = { mark: 'broken', note: 'paid nothing' };
+    expect(scenarioReport(m)).toContain('SCENARIO: Grow house'); expect(scenarioReport(m)).toContain('paid nothing');
+  });
+  it('marks the goal once the sales add up, and stops the clock there', () => {
+    const s = build().sim; s.state.stats.weedCash = 3000;
+    expect(advanceRun(s).map(t => t.id)).toContain('weed.goal');
+    s.advance(30); expect(runLines(s)[0]).toBe('Goal reached on day 1 (0 hours in)');
+  });
+  it('leaves an ordinary game without a scenario', () => { const s = new Sim(5); expect(advanceRun(s)).toEqual([]); expect(runLines(s)).toEqual([]); });
+});

@@ -4,13 +4,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The test tour has a Scenarios tab with bite-sized games. The first, Grow house, has you turn one planter into $3,000 of weed sales, ticking off tasks as you go and keeping count of days, money and losses. It has its own saved game.
 - The weed chain has more feel to it. Soil, water, leaves and steam fly as you work, the hand-work picture shakes on a slip and stamps your result, and a street sale ends with a nod, flying bills and cash that rings longer the bigger the deal.
 - Moldy plants give off glowing sick-green motes, so you can spot them across a room.
 - The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.
 - Central Booking is a police station of its own now, on an open block near home: brick, blue lamps, and police cars in a fenced lot behind it.
 - Inside are a front desk and holding cell, a squad room, the captain's office, an interrogation room and a locker room with a door out to the cars. The armory is in the basement. Officers are on duty.
 - An arrest leaves you at the front desk, facing the door.
-- Older saves get the station too. Nothing you own moves or changes. A city with no open block left (mostly Small ones) keeps the old lobby station.
+- Older saves get the station too. Nothing you own moves or changes. Where no block is open (mostly Small cities), it goes in the Memorial park, beside the obelisk. A city with room for neither keeps the old lobby station.
 - Test tour: "The police station house".
 - Motorcycles turn more gently and no longer slide their back wheel out. Crash one and you are thrown over the bars, land in the road and get up, while the bike drops where it hit.
 - Grow lights glow pink, and circulation fans spin with a soft sound of moving air.

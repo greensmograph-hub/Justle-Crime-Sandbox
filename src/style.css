@@ -366,6 +366,10 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #tour .sheetbox { display: flex; flex-direction: column; width: min(1040px, 96vw); height: min(760px, 94vh); background: var(--glass-deep); border: 1px solid var(--line); }
 #tour header, #tour footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; }
 #tour header { justify-content: space-between; }
+#tour .tabs { display: flex; gap: 6px; }
+#tour .tabs [aria-selected=true] { background: var(--goal); border-color: var(--goal); color: var(--on-ink); }
+#tour ul.run { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); }
+#tour section .expect { color: var(--ink-2); }
 #tour h1 { margin: 0; font-size: 40px; line-height: .85; color: var(--goal); }
 #tour header p, #tour footer p { margin: 0; color: var(--ink-2); }
 #tour footer p { flex: 1; min-width: 220px; }
@@ -397,6 +401,7 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 #tourcard em.broken { color: var(--bad); }
 #tourcard p { margin: 5px 0 0; }
 #tourcard .expect { color: var(--ink-2); }
+#tourcard .fresh { color: var(--cash); }
 #tourcard small { display: block; margin-top: 8px; font-size: 20px; color: var(--ink-3); }
 #tourcard kbd { margin-right: 4px; }
 body:has(#panel:not([hidden])) #tourcard, body:has(#menu:not([hidden])) #tourcard { display: none; }

@@ -64,7 +64,8 @@ import { Sim, onStill, turf, type State } from './sim/sim';
 import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
-import { saveSlot, TOUR_SAVE } from './tour/store';
+import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
+import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
@@ -78,8 +79,8 @@ import { rich } from './ui/tone';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
-let touring = false;
-const store = { get: (key = saveSlot(touring)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring), v); } catch { /* private mode: play on without saving */ } } };
+let touring = false, inRun = false;
+const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true, chatter: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -232,11 +233,25 @@ function begin(sim: Sim | null) {
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
-  touring = true;
+  // A run being left is saved first, under its own key.
+  if (playing && inRun) session.save();
+  touring = true; inRun = !!sim.state.x.trial.id;
   session.game.endMini('quit'); session.panel.close(); held.clear(); $('toasts').replaceChildren();
   session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
 }
 function jump(c: Check) { swap(tourSim(c.go!)); setScene(session.game, c.go!); enter(); }
+function startRun(s: Scenario) {
+  const sim = tourSim(s.start); beginRun(sim, s); swap(sim); setScene(session.game, s.start); enter();
+  toast(`${s.title}: ${s.goal.text.toLowerCase()}. F1 shows the tasks.`);
+}
+function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
+/** Twice a second, ticks off the tasks of a scenario. */
+let lookAt = 0;
+function watchRun(dt: number) {
+  if (!inRun || (lookAt -= dt) > 0) return; lookAt = 0.5;
+  const met = advanceRun(session.game.sim);
+  tour.progress(met);
+}
 function resumeTour() { const t = store.get(TOUR_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
 
 addEventListener('resize', resize);
@@ -286,7 +301,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) session.step(dt); else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
@@ -313,6 +328,11 @@ await loading(0.3, 'Building the city');
 session = new Session(saved ? new Sim(saved) : new Sim(hashSeed(`justle-${Math.floor(Math.random() * 1000)}`)));
 const tour = new Tour({
   jump, resume: resumeTour, playing: () => playing, touring: () => touring, say: text => toast(text),
+  start: startRun, carryOn: carryOnRun,
+  run: () => {
+    const sim = session.game.sim, scenario = inRun ? runOf(sim) : undefined;
+    return scenario ? { scenario, done: sim.state.x.trial.done, day: Math.floor((sim.now() - sim.state.x.trial.from) / 24) + 1, have: scenario.goal.have(sim), lines: runLines(sim) } : null;
+  },
   shown: open => { if (open) release(); else grab(); },
   // Menu checks need the title screen. From inside a tour game that means saving and reloading.
   menu: part => { if (!playing) menu.show(part, true); else { session.save(); sessionStorage.setItem('justle-tour-menu', part); location.reload(); } },
