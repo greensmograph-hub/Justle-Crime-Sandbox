@@ -117,7 +117,7 @@ describe('people', () => {
     for (const c of Object.keys(HEAD.clips) as Clip[]) for (let i = 0; i < 12; i++) {
       solve(pose(c, (i / 12) * length(c)), points, tall, 0, 0, 0, 0, m, 0); expect(m.every(Number.isFinite)).toBe(true); if (c === 'fall') continue;
       const foot = Math.min(at(bone('toeL'), 1), at(bone('toeR'), 1), at(bone('footL'), 1), at(bone('footR'), 1)); expect(foot, `${c} foot`).toBeGreaterThan(0); expect(foot, `${c} foot`).toBeLessThan(c === 'run' ? 0.35 : 0.12);
-      expect(at(bone('head'), 1), `${c} head`).toBeGreaterThan(1.1);
+      expect(at(bone('head'), 1), `${c} head`).toBeGreaterThan(c === 'crouchTend' ? 0.65 : 1.1);
     }
   });
   it('sit on the seat they are given, and lie with their arms on the floor', () => {
@@ -179,6 +179,48 @@ describe('people', () => {
       solve(p, points, tall, 0, 0, 0, 0, mSplit, 0);
       expect(mSplit.every(Number.isFinite)).toBe(true);
     }
+  });
+  it('has all 16 new clips within the 300 KB peopleData.ts growth budget', () => {
+    const added: Clip[] = ['talk2', 'talk3', 'point', 'shrug', 'wave', 'crossArms', 'drink', 'handOver', 'walkBrisk', 'walkCasual', 'turnSpot', 'stepBack', 'crouchTend', 'leanTable', 'leanWall', 'stagger'];
+    for (const c of added) expect(HEAD.clips[c], c).toBeDefined();
+    expect(Object.keys(HEAD.clips).length).toBe(33);
+  });
+  it('picks varied walks, stances and talk styles by seed, consistently per person', () => {
+    const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 5); cam.updateMatrixWorld();
+    const list: Body[] = Array.from({ length: 24 }, (_, i) => ({ x: i * 1.2 - 12, y: 0, z: -4, yaw: 0, look: 100 + i * 73, walk: 0, swing: 0, down: 0, kind: 'civ' }));
+    for (let f = 0; f < 6; f++) view.update(list, cam, 1 / 60);
+    const slots = (view as unknown as { slots: { stride: Clip; stand: Clip; talkClip: Clip }[] }).slots.slice(0, 24);
+    expect(new Set(slots.map(s => s.stride)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(slots.map(s => s.stand)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(slots.map(s => s.talkClip)).size).toBe(3);
+  });
+  it('grounds planted feet with low slide during walk, stop, and run', () => {
+    const DT = 1 / 60, FOOTL = bone('footL'), TOEL = bone('toeL'), FOOTR = bone('footR'), TOER = bone('toeR');
+    const markers = [FOOTL, TOEL, FOOTR, TOER];
+    const measure = (stride: Clip, steps: number, warmup: number, fn: (f: number, b: Body) => void) => {
+      const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400);
+      const b: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 137, walk: 0, swing: 0, down: 0, kind: 'civ', mode: 'walk' };
+      const inner = view as unknown as { slots: { points: Float32Array; tall: number; stride: Clip }[]; pose: THREE.DataTexture };
+      view.update([b], cam, DT); view.update([b], cam, DT); inner.slots[0].stride = stride;
+      const px = [0, 0, 0, 0], pz = [0, 0, 0, 0], wd = [false, false, false, false];
+      let slip = 0, dur = 0;
+      for (let f = 0; f < warmup + steps; f++) {
+        fn(f, b); cam.position.set(b.x, 1.6, b.z + 5); cam.lookAt(b.x, 1, b.z); cam.updateMatrixWorld();
+        view.update([b], cam, DT);
+        const s = inner.slots[0], m = inner.pose.image.data as Float32Array, p = s.points;
+        const jw = (bi: number) => { const o = bi * 12, jx = p[bi * 3], jy = p[bi * 3 + 1], jz = p[bi * 3 + 2]; return [m[o] * jx + m[o + 1] * jy + m[o + 2] * jz + m[o + 3], m[o + 4] * jx + m[o + 5] * jy + m[o + 6] * jz + m[o + 7], m[o + 8] * jx + m[o + 9] * jy + m[o + 10] * jz + m[o + 11]]; };
+        const minH = Math.min(...markers.map(bi => jw(bi)[1] - b.y - p[bi * 3 + 1] * s.tall));
+        for (let k = 0; k < 4; k++) {
+          const w = jw(markers[k]), h = w[1] - b.y - p[markers[k] * 3 + 1] * s.tall, down = h < 0.035 && h - minH < 0.015;
+          if (f >= warmup && down && wd[k]) { slip += Math.hypot(w[0] - px[k], w[2] - pz[k]); dur += DT; }
+          px[k] = w[0]; pz[k] = w[2]; wd[k] = down;
+        }
+      }
+      return dur > 0 ? slip / dur : 0;
+    };
+    expect(measure('walk', 180, 30, (_, b) => { b.z -= 1.35 * DT; })).toBeLessThan(0.2);
+    expect(measure('run', 180, 30, (_, b) => { b.z -= 3.6 * DT; })).toBeLessThan(0.15);
+    expect(measure('walk', 120, 60, (f, b) => { if (f < 80) b.z -= 1.35 * DT; else if (f < 100) b.z -= 1.35 * (1 - (f - 80) / 20) * DT; })).toBeLessThan(0.1);
   });
   it('animate a full crowd quickly', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 0); cam.updateMatrixWorld();

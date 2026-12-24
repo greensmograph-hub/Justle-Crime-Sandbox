@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, pointing, shrugging, crossing arms, drinking, handing things over) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back and stagger when hit.
+- Test tour: "People animation".
+
 - The weed chain has more feel to it. Soil, water, leaves and steam fly as you work, the hand-work picture shakes on a slip and stamps your result, and a street sale ends with a nod, flying bills and cash that rings longer the bigger the deal.
 - Moldy plants give off glowing sick-green motes, so you can spot them across a room.
 - The longshoremen's hall is now a big warehouse with a high roof and a street door, with an office where the hall steward works and a break room. It takes over a whole ground floor near the pier. A saved game moves there with everything you have done with the hall.

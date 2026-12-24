@@ -307,13 +307,15 @@ function applyFootLock(fl: Float32Array, J: Float32Array, tall: number, x: numbe
 
 /**
  * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
- * `J` holds the person's own joints at rest. Pass `simple = true` for distant people to skip wrist clamping,
- * arm-trunk clearance, and foot-lock IK.
+ * `J` holds the person's own joints at rest. `detail` simplifies distant people:
+ * 0 = NEAR (full IK, wrist clamp, arm-trunk clear, foot-lock IK),
+ * 1 = MIDDLE (stand + upper layer; skips wrist, clear, foot-lock IK),
+ * 2 = FAR (skips wrist, stand, clear, foot-lock IK, and weak upper layers).
  */
-export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: number, z: number, yaw: number, out: Float32Array, at: number, simple = false) {
+export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: number, z: number, yaw: number, out: Float32Array, at: number, detail: 0 | 1 | 2 = 0) {
   const two = p.mix > 0.001;
   sample(CLIPS[p.a.clip], p.a.t, !!p.a.once, two ? 1 - p.mix : 1, true, L, true); if (two) sample(CLIPS[p.b.clip], p.b.t, !!p.b.once, p.mix, false, L, true);
-  if (p.upper && p.upper.weight > 0.001) {
+  if (p.upper && p.upper.weight > (detail === 2 ? 0.25 : 0.001)) {
     const up = p.upper, uTwo = up.mix > 0.001, uW = up.weight;
     sample(CLIPS[up.a.clip], up.a.t, !!up.a.once, uTwo ? 1 - up.mix : 1, true, U, false); if (uTwo) sample(CLIPS[up.b.clip], up.b.t, !!up.b.once, up.mix, false, U, false);
     for (let d = 0; d < DRIVEN.length; d++) {
@@ -327,7 +329,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     const f = Math.floor(p.a.t * 6) % PHONE.n, m = DRIVEN.length * 4;
     for (const b of ARM_R) { const s = f * m + SLOT[b] * 4, w = p.phone * (b === NECK || b === HEADB ? 0.6 : 1), i = b * 4, q = PHONE.q; const g = (q[s] * L[i] + q[s + 1] * L[i + 1] + q[s + 2] * L[i + 2] + q[s + 3] * L[i + 3] < 0 ? -w : w) / 32767; for (let k = 0; k < 4; k++) L[i + k] = L[i + k] * (1 - w) + q[s + k] * g; }
   }
-  if (!simple) { wrist(J, FOREL, HANDL); wrist(J, FORER, HANDR); }
+  if (detail === 0) { wrist(J, FOREL, HANDL); wrist(J, FORER, HANDR); }
   // Fingers rest a little curled toward the palm, and close at both joints into a fist or round a grip.
   for (const [f, tip, s] of [[FINGL, TIPL, 0], [FINGR, TIPR, 1]] as const) {
     const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8), side = s ? -1 : 1;
@@ -335,7 +337,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   }
   for (let b = 0; b < BONES; b++) { norm(L, b * 4); const q = PARENT[b]; if (q < 0) G.set(L.subarray(0, 4), 0); else mul(G, b * 4, G, q * 4, L, b * 4); }
   const falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0;
-  if (falling < 1) { stand(J, THIGHL, SHINL, FOOTL, TOEL, 1 - falling); stand(J, THIGHR, SHINR, FOOTR, TOER, 1 - falling); }
+  if (detail < 2 && falling < 1) { stand(J, THIGHL, SHINL, FOOTL, TOEL, 1 - falling); stand(J, THIGHR, SHINR, FOOTR, TOER, 1 - falling); }
   if (p.hurt > 0.01) for (const [b, a] of [[CHEST, 0.35], [NECK, 0.3], [HEADB, 0.45], [ARML, 0.3], [ARMR, 0.3]] as const) { mul(D, 0, turn(1, 0.35 * Math.sign(hash(p.seed) - 0.5), 0, p.hurt * a), 0, G, b * 4); G.set(D, b * 4); }
   if (p.gaze > 0.01) { // turn the head from where the clip has it toward what they look at
     const i = HEADB * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], fx = -2 * (qx * qz + qy * w), fy = -2 * (qy * qz - qx * w), fz = -(1 - 2 * (qx * qx + qy * qy)), was = Math.atan2(-fx, -fz), up = Math.asin(Math.max(-1, Math.min(1, fy))), dy = (p.look - was) * p.gaze, du = (p.lookUp - 0.04 - up) * p.gaze - (p.nod ?? 0);
@@ -379,13 +381,13 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
     point_(arm, J, fore, ux, slope, uz, limp); point_(fore, J, hand, gx, slope * (Math.hypot(gx, gz) || 1), gz, limp);
     G.copyWithin(hand * 4, fore * 4, fore * 4 + 4); mul(G, fing * 4, G, hand * 4, L, fing * 4);
   }
-  if (!simple && falling < 1) { joints(J, legs); clear(J, ARML, FOREL, HANDL, FINGL, 1 - falling); clear(J, ARMR, FORER, HANDR, FINGR, 1 - falling); }
+  if (detail === 0 && falling < 1) { joints(J, legs); clear(J, ARML, FOREL, HANDL, FINGL, 1 - falling); clear(J, ARMR, FORER, HANDR, FINGR, 1 - falling); }
   mul(G, TIPL * 4, G, FINGL * 4, L, TIPL * 4); mul(G, TIPR * 4, G, FINGR * 4, L, TIPR * 4);
   // Joints follow their parents, then the lowest foot is put on the floor.
   joints(J, legs);
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
   const running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03, rise = p.sit > 0.01 ? lift + (seatY - P[1] - lift) * p.sit : lift;
-  if (p.footLock) applyFootLock(p.footLock, J, tall, x, z, yaw, rise, !simple && falling < 0.01 && p.sit < 0.01 && !p.astride);
+  if (p.footLock) applyFootLock(p.footLock, J, tall, x, z, yaw, rise, detail === 0 && falling < 0.01 && p.sit < 0.01 && !p.astride);
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
   for (let b = 0; b < BONES; b++) {
     const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
