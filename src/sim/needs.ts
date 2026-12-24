@@ -20,7 +20,7 @@ export interface Self {
   /** Meals bought to go and not yet eaten, under the name the shop sold them by. */ takeout?: Takeout[];
   /** Punches landed on a bag towards the next warm up, and the hour a warm up wears off. */ reps?: number; warm?: number;
 }
-export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune }
+export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune }
 
 // ---------- energy ----------
 export const ENERGY = {

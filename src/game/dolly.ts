@@ -23,7 +23,7 @@ function reachOut(g: Game) {
   for (let d = 0; d < REACH - 1e-6; d += STRIDE) {
     const was = { ...q }, step = Math.min(STRIDE, REACH - d); q.x += dx * step; q.z += dz * step;
     g.walls.resolve(q, GIRTH, y, STEP, 1.5);
-    for (const c of g.traffic.cars) if (dist2(c.x, c.z, q.x, q.z) < 16 && inCar(c, q)) { Object.assign(q, was); return { ...q, y }; }
+    for (const c of g.traffic.cars) if (Math.abs(c.y - y) < 1.5 && dist2(c.x, c.z, q.x, q.z) < 16 && inCar(c, q)) { Object.assign(q, was); return { ...q, y }; }
     const floor = g.walls.top(q.x, q.z, y, g.ground(q.x, q.z), STEP);
     // Not over the edge of a roof, and not into the sea.
     if (y - floor > DROP || (!g.interiors.at(q.x, q.z) && isWater(g.city, q.x, q.z))) { Object.assign(q, was); break; }

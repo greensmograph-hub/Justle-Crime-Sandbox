@@ -1,6 +1,7 @@
 import { outOfTown, roadsAt } from '../world/country';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
+import { garageAt, garagesOf, stallsOf } from '../world/garage';
 import { bustle } from '../sim/schedule';
 import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
 import { PEDALED } from '../render/vehicles';
@@ -56,10 +57,11 @@ export class Traffic {
       if (s.kind) kind = s.kind;
       this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
     });
+    for (const l of garagesOf(g.city)) for (const s of stallsOf(g.city, l)) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, s.kind), { y: s.y }));
     for (let i = this.drivers(); i > 0; i--) this.join(i);
     for (let i = ridersOut(g); i > 0; i--) this.join(i, 0, PEDALED[i % 2]);
-    const own = g.sim.state.x.needs.ride; if (own) { this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20); this.mine(own, own); } // whoever used to park there finds somewhere else
-    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
+    const own = g.sim.state.x.needs.ride; if (own) { const y = own.y ?? groundHeight(g.city, own.x, own.z); this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20 || Math.abs(c.y - y) > 1.5); this.mine(own, own); } // whoever used to park there finds somewhere else
+    const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, ...(s.y !== undefined && { y: s.y }), hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
   }
   /** Whether the player is out in the county, where the roads are quiet and no taxi goes. */
   private get away() { return outOfTown(this.g.city, this.g.player.x); }
@@ -90,29 +92,29 @@ export class Traffic {
   }
   /** Gives a car the damage it was saved with, or a likely look for its number, and sets it down on the wheels it has. */
   look(c: Car, harm?: Harm) { const was = lostTires(c.harm); c.harm = harm ?? harmFor(c.damage, c.color); if (was + lostTires(c.harm)) this.settle(c); return c; }
-  private settle(c: Car) { const s = SPECS[c.kind]; this.wheels(c); const [a, b, d, e] = road; c.y = (a + b + d + e) / 4; c.pitch = (a + b - d - e) / 2 / (s.front + s.back); c.roll = (b + e - a - d) / 2 / s.wide; }
+  private settle(c: Car) { if (c.y > 1 && garageAt(this.g.city, c.x, c.z)) return; /* its deck may not be built yet */ const s = SPECS[c.kind]; this.wheels(c); const [a, b, d, e] = road; c.y = (a + b + d + e) / 4; c.pitch = (a + b - d - e) / 2 / (s.front + s.back); c.roll = (b + e - a - d) / 2 / s.wide; }
   private make(x: number, z: number, yaw: number, color: number, kind: CarKind): Car {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0, harm: fresh(),
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
-  private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); this.cars.push(c); return this.look(c, r.harm); }
+  private mine(r: Ride, at: { x: number; y?: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); if (at.y !== undefined) c.y = at.y; this.cars.push(c); return this.look(c, r.harm); }
   /** The nearest parked car whose place at the kerb the player's own could take. */
   kerb(kind: string): Car | undefined {
     const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
-    return this.cars.filter(c => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.open && !c.knocked && !c.cab && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
+    return this.cars.filter(c => c.mode === 'parked' && c.y < 1 && !SPECS[c.kind].pedal && !c.stolen && !c.open && !c.knocked && !c.cab && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
   }
   /** Parks the player's own car in that place. */
   bring(r: Ride, spot: Car): Car { const old = this.bought(); this.cars = this.cars.filter(c => c !== spot && c !== old); return this.mine(r, spot); }
   /** Leaves a car by the kerb with its key in it, in the first gap from here along the street. */
   leave(x: number, z: number, yaw: number, kind: CarKind): Car {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), room = SPECS[kind].len + 1; let at = 0;
-    for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
+    for (const t of [0, 5, -5, 10, -10, 15]) if (!this.cars.some(o => o.mode === 'parked' && o.y < 1 && dist2(o.x, o.z, x + fx * t, z + fz * t) < room * room)) { at = t; break; }
     const c = Object.assign(this.make(x + fx * at, z + fz * at, yaw, Math.floor(x + z) & 7, kind), { stolen: true, open: true }); this.cars.push(c); return c;
   }
   /** Puts a car at the kerb, or null when another one is in the way. `gap` is how near the next one may be, less for bays side by side. */
-  park(x: number, z: number, yaw: number, kind: CarKind, color = 0, gap = 4.8): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && !SPECS[o.kind].pedal && dist2(o.x, o.z, x, z) < gap * gap)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
+  park(x: number, z: number, yaw: number, kind: CarKind, color = 0, gap = 4.8): Car | null { if (this.cars.some(o => o.mode !== 'traffic' && o.y < 1 && !SPECS[o.kind].pedal && dist2(o.x, o.z, x, z) < gap * gap)) return null; const c = this.make(x, z, yaw, color, kind); this.cars.push(c); return c; }
   /** Stands a bicycle somewhere. */
   cycle(x: number, z: number, yaw: number, kind: CarKind, bicycle: Cycle, damage = 0): Car { const c = Object.assign(this.make(x, z, yaw, 0, kind), { bicycle, damage, turnF: 0, turnR: 0 }); this.cars.push(c); return c; }
   /** Somebody rides away on one from here, into the traffic. */
@@ -211,7 +213,7 @@ export class Traffic {
   /** The first free place at the kerb, from here along the street. */
   gap(c: Car, x: number, z: number, yaw: number) {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), own = SPECS[c.kind].len / 2;
-    for (const t of [0, 6, -6, 12, -12, 18, -18, 24, -24]) { const at = { x: x + fx * t, z: z + fz * t }; if (!this.cars.some(o => o !== c && o.mode !== 'traffic' && dist2(o.x, o.z, at.x, at.z) < (own + SPECS[o.kind].len / 2 + 0.5) ** 2)) return at; }
+    for (const t of [0, 6, -6, 12, -12, 18, -18, 24, -24]) { const at = { x: x + fx * t, z: z + fz * t }; if (!this.cars.some(o => o !== c && o.mode !== 'traffic' && o.y < 1 && dist2(o.x, o.z, at.x, at.z) < (own + SPECS[o.kind].len / 2 + 0.5) ** 2)) return at; }
     return { x, z };
   }
   /** Moves doors and trunks. Called with the picture, so they also move behind an open panel. */
@@ -228,16 +230,20 @@ export class Traffic {
     this.wheels(c); sway(c, s, (u - was) / Math.max(dt, 1e-3), clamp(w, -8, 8), dt);
     if (Math.hypot(c.vx, c.vz) < 0.15 && Math.abs(c.spin) < 0.05 && Math.abs(c.vr) + Math.abs(c.vp) + Math.abs(c.vy) < 0.02) { c.knocked = false; c.vx = c.vz = c.spin = c.speed = 0; }
   }
+  /** What a wheel at `y` rolls on here: the street, or in a parking garage the deck or ramp under it. */
+  floor(x: number, z: number, y: number) { const ground = groundHeight(this.g.city, x, z); return garageAt(this.g.city, x, z) ? this.g.walls.top(x, z, y, ground, 0.7) : ground; }
   /** Finds the road under each wheel, so kerbs rock the body. */
   private wheels(c: Car) {
     const s = SPECS[c.kind], fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = -fz, rz = fx, half = s.wide / 2 - 0.15;
-    [[s.front, -half], [s.front, half], [-s.back, -half], [-s.back, half]].forEach(([f, r], i) => { road[i] = groundHeight(this.g.city, c.x + fx * f + rx * r, c.z + fz * f + rz * r) - (c.harm.tires[i] >= 1 ? (1 - RIM.size) * s.wheel : 0); });
+    [[s.front, -half], [s.front, half], [-s.back, -half], [-s.back, half]].forEach(([f, r], i) => { road[i] = Math.max(c.y > 1 ? c.y - 0.5 : -Infinity, this.floor(c.x + fx * f + rx * r, c.z + fz * f + rz * r, c.y)) - (c.harm.tires[i] >= 1 ? (1 - RIM.size) * s.wheel : 0); });
   }
   /** Which way the last wall faced. */ private push = { nx: 0, nz: 0 };
   /** Keeps one end of a car out of the walls. Returns how hard it hit. */
   private wall(c: Car, o: number): number {
     const r = SPECS[c.kind].wide / 2, fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), q = { x: c.x + fx * o, z: c.z + fz * o }, bx = q.x, bz = q.z;
-    if (!this.g.walls.resolve(q, r, 0)) return 0;
+    // In a parking garage only what is level with the car is in its way, and a ramp rising ahead is not.
+    const up = c.y > 1 || !!garageAt(this.g.city, q.x, q.z);
+    if (!this.g.walls.resolve(q, r, up ? c.y : 0, up ? 0.7 : 0.05)) return 0;
     const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d < 1e-6) return 0;
     c.x += dx; c.z += dz; this.push = { nx: dx / d, nz: dz / d };
     return bounce(c, o, dx / d, dz / d);
@@ -253,7 +259,7 @@ export class Traffic {
       for (const o of ends(c)) {
         const w = this.wall(c, o); if (w > hit) { hit = w; at = { o, ...this.push }; }
         for (const e of this.cars) {
-          if (e === c || dist2(e.x, e.z, c.x, c.z) > 50) continue;
+          if (e === c || Math.abs(e.y - c.y) > 1.5 || dist2(e.x, e.z, c.x, c.z) > 50) continue;
           const reach = s.wide / 2 + SPECS[e.kind].wide / 2;
           for (const oe of ends(e)) {
             const qx = c.x - Math.sin(c.yaw) * o, qz = c.z - Math.cos(c.yaw) * o, ex = e.x - Math.sin(e.yaw) * oe, ez = e.z - Math.cos(e.yaw) * oe, dx = qx - ex, dz = qz - ez, d = Math.hypot(dx, dz);
@@ -322,18 +328,18 @@ export class Traffic {
     const s = SPECS[c.kind], side = i % 2 ? 1 : -1, q = this.spot(c, side * (s.wide / 2 + 0.15), 0, i < 2 ? -s.front : s.back), out = 1.5 + Math.random() * 1.5, on = 3.5 + Math.random() * 2;
     const vx = c.vx * 0.5 - Math.sin(c.yaw) * on + side * Math.cos(c.yaw) * out, vz = c.vz * 0.5 - Math.cos(c.yaw) * on - side * Math.sin(c.yaw) * out;
     if (this.tires.length >= TIRES) this.tires.shift();
-    this.tires.push({ kind: c.kind, color: c.color, x: q.x, y: groundHeight(this.g.city, q.x, q.z) + s.wheel, z: q.z, vx, vy: 2.2, vz, yaw: Math.atan2(-vx, -vz), turn: 0, lean: 0 });
+    this.tires.push({ kind: c.kind, color: c.color, x: q.x, y: this.floor(q.x, q.z, c.y) + s.wheel, z: q.z, vx, vy: 2.2, vz, yaw: Math.atan2(-vx, -vz), turn: 0, lean: 0 });
     if (c === this.g.driving) this.g.hooks.toast(`The ${i < 2 ? 'front' : 'back'} ${i % 2 ? 'right' : 'left'} tire came off. The car pulls to that side`, 'bad');
     if (c.mode === 'parked' && !c.knocked) this.settle(c);
   }
   private rollOff(t: LooseTire, dt: number) {
     const r = SPECS[t.kind].wheel, v = Math.hypot(t.vx, t.vz); if (t.lean >= Math.PI / 2) return;
     const q = { x: t.x + t.vx * dt, z: t.z + t.vz * dt }, bx = q.x, bz = q.z;
-    if (this.g.walls.resolve(q, r * 0.8, 0)) { const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d > 1e-6) { const k = Math.min(0, (t.vx * dx + t.vz * dz) / d) * 1.5; t.vx -= (dx / d) * k; t.vz -= (dz / d) * k; } }
+    if (this.g.walls.resolve(q, r * 0.8, t.y > 1.5 ? t.y - r : 0)) { const dx = q.x - bx, dz = q.z - bz, d = Math.hypot(dx, dz); if (d > 1e-6) { const k = Math.min(0, (t.vx * dx + t.vz * dz) / d) * 1.5; t.vx -= (dx / d) * k; t.vz -= (dz / d) * k; } }
     t.x = q.x; t.z = q.z; t.vy -= 9.8 * dt; t.y += t.vy * dt; t.turn += (v / r) * dt; if (v > 0.3) t.yaw = Math.atan2(-t.vx, -t.vz);
     const slow = Math.exp(-dt * 0.55); t.vx *= slow; t.vz *= slow;
     if (v < 1.6) t.lean = Math.min(Math.PI / 2, t.lean + dt * (0.4 + t.lean * 3)); // it wobbles over
-    const floor = groundHeight(this.g.city, t.x, t.z) + r * Math.cos(t.lean) + r * 0.3 * Math.sin(t.lean); if (t.y < floor) { t.y = floor; t.vy = t.vy < -1 ? -t.vy * 0.45 : 0; }
+    const floor = this.floor(t.x, t.z, t.y - r) + r * Math.cos(t.lean) + r * 0.3 * Math.sin(t.lean); if (t.y < floor) { t.y = floor; t.vy = t.vy < -1 ? -t.vy * 0.45 : 0; }
   }
   ignite(c: Car) {
     if (c.harm.fire || c.harm.burnt || SPECS[c.kind].pedal) return; c.harm.fire = 0.01;
@@ -364,7 +370,7 @@ export class Traffic {
     const v = Math.hypot(c.vx, c.vz), s = SPECS[c.kind]; if (v < 3.5) return;
     const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
     for (const a of this.g.crowd.list) {
-      if (a.mode === 'down' || a.y > 1) continue;
+      if (a.mode === 'down' || Math.abs(a.y - c.y) > 1) continue;
       const dx = a.x - c.x, dz = a.z - c.z; if (dx * dx + dz * dz > 12 || dx * c.vx + dz * c.vz < 0) continue;
       if (Math.abs(dx * cs - dz * sn) < s.wide / 2 + 0.2 && Math.abs(dx * sn + dz * cs) < s.len / 2 + 0.25) { this.g.crowd.hurt(a, v * 7, true); c.vx *= 0.93; c.vz *= 0.93; this.g.sfx('hit', 1, a); }
     }
@@ -384,12 +390,12 @@ export class Traffic {
       if (this.puffAt <= 0 && c.skid > 0.45) this.puff(x, 0.2, z, false, 0.9);
       if (last) {
         const dx = x - last.x, dz = z - last.z, d = Math.hypot(dx, dz);
-        if (d > 0.45) { if (d < 3) { this.marks[this.nextMark] = { x: (x + last.x) / 2, y: groundHeight(this.g.city, x, z) + 0.03, z: (z + last.z) / 2, yaw: Math.atan2(-dx, -dz), len: d + 0.08, t: this.clock }; this.nextMark = (this.nextMark + 1) % MARKS; } this.lastMark[side] = { x, z }; }
+        if (d > 0.45) { if (d < 3) { this.marks[this.nextMark] = { x: (x + last.x) / 2, y: this.floor(x, z, c.y) + 0.03, z: (z + last.z) / 2, yaw: Math.atan2(-dx, -dz), len: d + 0.08, t: this.clock }; this.nextMark = (this.nextMark + 1) % MARKS; } this.lastMark[side] = { x, z }; }
       } else this.lastMark[side] = { x, z };
     } else this.lastMark = [];
     // A bare rim throws sparks.
     const v = Math.hypot(c.vx, c.vz);
-    if (v > 3) for (let i = 0; i < 4; i++) if (c.harm.tires[i] >= 1 && Math.random() < dt * Math.min(30, v * 2.5)) { const q = this.spot(c, i % 2 ? half : -half, 0, i < 2 ? -s.front : s.back); this.bit('spark', q.x, groundHeight(this.g.city, q.x, q.z) + 0.08, q.z, 1.6, 0.4); }
+    if (v > 3) for (let i = 0; i < 4; i++) if (c.harm.tires[i] >= 1 && Math.random() < dt * Math.min(30, v * 2.5)) { const q = this.spot(c, i % 2 ? half : -half, 0, i < 2 ? -s.front : s.back); this.bit('spark', q.x, this.floor(q.x, q.z, c.y) + 0.08, q.z, 1.6, 0.4); }
     if (!c.harm.fire && !c.harm.burnt && c.damage > 0.55 && this.puffAt <= 0 && Math.random() < c.damage) this.puff(c.x + fx * s.front * 1.2, 0.95, c.z + fz * s.front * 1.2, c.damage > 0.85, 1.4);
     if (this.puffAt <= 0) this.puffAt = 0.05;
   }

@@ -34,6 +34,7 @@ import { rideCamera } from './game/taxi';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
 import { husksOf } from './render/cars';
+import { garagesOf } from './world/garage';
 import { buildCity, cullCity, growCity, paintShops, visitCounty } from './render/cityMesh';
 import { wornAt } from './sim/decor';
 import { coatKey, coatOf } from './sim/reno';
@@ -143,7 +144,7 @@ class Session {
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
-    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props); this.cars.garages = garagesOf(this.game.city);
     this.fumes = new FumesView(this.game.city);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
@@ -220,7 +221,7 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies, c => crankOf(g, c));
     this.cab.update(g, bodies); if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
-    this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
+    this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.viewer = g.player; this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
     this.dollies.update(g, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.exporter.update(g, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g);

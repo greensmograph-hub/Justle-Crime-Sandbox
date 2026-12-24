@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The cars up in parking garages are real ones now, not colored blocks. Break in, open the doors and trunk, and drive them down the ramps and out. The spaces across the way to the ramps are left empty, so there is room to get through. You can drive up too, and a car you leave up there is still there after loading.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 
 ## 0.71.0

@@ -75,8 +75,8 @@ export function leaveCar(g: Game, asked = false) {
   if (asked && Math.hypot(c.vx, c.vz) > JUMP) { g.hooks.toast('Slow down first', 'bad'); return; }
   const w = SPECS[c.kind].wide / 2 + 0.8;
   // The driver's side, or the other one when that is against a wall.
-  for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) { swing(c, frontDoor(Math.sign(s)), true, 0.7, 0.7); break; } }
-  g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = g.ground(g.player.x, g.player.z);
+  for (const s of [-w, w]) { const q = { x: c.x + Math.cos(c.yaw) * s, z: c.z - Math.sin(c.yaw) * s }, at = { ...q }; const hit = g.walls.resolve(q, 0.35, c.y > 0.3 ? c.y : 0); Object.assign(g.player, q); if (!hit || Math.hypot(q.x - at.x, q.z - at.z) < 0.4) { swing(c, frontDoor(Math.sign(s)), true, 0.7, 0.7); break; } }
+  g.player.yaw = c.yaw; g.player.pitch = 0; g.player.y = c.y > 0.3 ? g.traffic.floor(g.player.x, g.player.z, c.y) : g.ground(g.player.x, g.player.z);
   if (asked && g.radio && grade(c.tune, 'sound')) c.loud = g.radio; // the speakers play on
   c.mode = 'parked'; c.knocked = true; c.skid = 0; c.braking = c.reversing = false; g.driving = null; cam.car = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
@@ -86,7 +86,7 @@ export function driveStep(g: Game, i: Input, dt: number) {
   g.traffic.drive(c, { gas: c.stolen ? -i.z : 0, steer: i.x, handbrake: i.brake, burnout: i.run && c.stolen && !c.harm.burnt }, dt);
   if (c.hinges && Math.hypot(c.vx, c.vz) > 2.5) swing(c, isDoor, false); // doors blow shut
   if (g.driving !== c) return; // the crash put the player in hospital
-  p.x = c.x; p.z = c.z; p.y = 0; p.lag = 0; behind = i.up < 0;
+  p.x = c.x; p.z = c.z; p.y = c.y > 0.3 ? c.y : 0; p.lag = 0; behind = i.up < 0;
 }
 /** What the player can do with a car while standing next to it: the body for driving, each side for the doors, the back for the trunk. */
 export function carTargets(g: Game, near: Near, out: Target[]) {
@@ -94,7 +94,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
   /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
   const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || c.cab?.held || !near(c.x, c.z, 5)) continue;
+    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || c.cab?.held || !near(c.x, c.z, 5) || Math.abs(c.y - p.y) > 1.6) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     if (spec.bike && both) continue; // no trunk, and both hands are needed to ride
@@ -146,7 +146,7 @@ export function driveCamera(g: Game, camera: PerspectiveCamera, dt: number) {
   cam.yaw = wrapAngle(cam.yaw); p.yaw = cam.lookYaw = cam.yaw; p.pitch = cam.lookPitch = cam.pitch;
 
   if (c.damage > cam.damage + 0.01) cam.shake = Math.min(0.5, 0.12 + (c.damage - cam.damage) * 3); cam.damage = c.damage; cam.shake *= Math.exp(-dt * 6);
-  const yaw = cam.yaw + (behind ? Math.PI : 0), cp = Math.cos(cam.pitch), hx = c.x, hy = s.tall + 0.45, hz = c.z;
+  const yaw = cam.yaw + (behind ? Math.PI : 0), cp = Math.cos(cam.pitch), hx = c.x, hy = (c.y > 0.3 ? c.y : 0) + s.tall + 0.45, hz = c.z;
   const bx = Math.sin(yaw) * cp, by = -Math.sin(cam.pitch), bz = Math.cos(yaw) * cp, want = s.len * 0.62 + 3.1 + Math.min(1.3, v * 0.045);
   const room = Math.max(0.6, g.walls.ray(hx, hy, hz, bx, by, bz, want + 0.35) - 0.35);
   cam.dist = Math.min(room, cam.dist + (want - cam.dist) * (1 - Math.exp(-dt * 5)));

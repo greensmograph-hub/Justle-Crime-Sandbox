@@ -80,7 +80,7 @@ function jacking(g: Game, s: Live, dt: number) {
 export function dumped(g: Game, c: Car) {
   const taken = (q: { x: number; z: number }) => g.traffic.cars.some(o => o !== c && (o.hot || o.bought || o.mark || o.crew !== undefined) && dist2(o.x, o.z, q.x, q.z) < 100);
   const spot = spotsFor(g.sim, 'kerb').filter(q => far(g, q, 90) && !taken(q)).sort((a, b) => dist2(a.x, a.z, g.player.x, g.player.z) - dist2(b.x, b.z, g.player.x, g.player.z))[0]; if (!spot) { c.mode = 'parked'; return; }
-  g.traffic.cars = g.traffic.cars.filter(o => o === c || o.mode === 'traffic' || dist2(o.x, o.z, spot.x, spot.z) > 30);
+  g.traffic.cars = g.traffic.cars.filter(o => o === c || o.mode === 'traffic' || o.y > 1 || dist2(o.x, o.z, spot.x, spot.z) > 30);
   Object.assign(c, { x: spot.x, z: spot.z, yaw: spot.yaw, mode: 'parked', path: undefined, speed: 0, vx: 0, vz: 0, spin: 0, steer: 0, damage: Math.min(0.9, c.damage + TROUBLE.rough) }); g.traffic.look(c, c.harm);
   of(g.sim).left = { x: spot.x, z: spot.z }; g.waypoint = { x: spot.x, z: spot.z, label: 'Your car' }; g.hooks.toast('Somebody has seen your car. It is on your map, and one of them is still with it', 'info');
 }

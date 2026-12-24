@@ -17,7 +17,7 @@ import type { Car } from './traffic';
 const KEY = 'exporter', /** Cars come and go no nearer than this. */ SEEN = 60, /** How far the person on the lot is drawn from. */ NEAR = 55;
 /** Puts a car at the kerb in place of whatever the city parked there. Null if it would land on something of the player's. */
 export function place(g: Game, q: { x: number; z: number; yaw: number }, kind: CarKind, mark: Mark, damage = 0): Car | null {
-  const room = Math.max(4.9, SPECS[kind].len / 2 + 2.8), there = g.traffic.cars.filter(c => c.mode !== 'traffic' && !SPECS[c.kind].pedal && dist2(c.x, c.z, q.x, q.z) < room * room);
+  const room = Math.max(4.9, SPECS[kind].len / 2 + 2.8), there = g.traffic.cars.filter(c => c.mode !== 'traffic' && c.y < 1 && !SPECS[c.kind].pedal && dist2(c.x, c.z, q.x, q.z) < room * room);
   if (there.some(c => c === g.driving || c === g.lastCar || c.bought || c.hot || c.mark || c.crew !== undefined)) return null;
   g.traffic.cars = g.traffic.cars.filter(c => !there.includes(c)); const c = g.traffic.park(q.x, q.z, q.yaw, kind); if (!c) return null;
   c.mark = mark; if (mark.paint !== undefined) c.tune = { paint: mark.paint }; if (damage) { c.damage = damage; g.traffic.look(c); } return c;
