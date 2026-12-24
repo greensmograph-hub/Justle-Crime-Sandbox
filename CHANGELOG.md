@@ -4,6 +4,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- You can get behind a crew and help it grow. A corner crew becomes a known crew with a name, a color and more corners, and then a small gang with a seat when gangs sit down. It takes weeks of looking after them, and they decide for themselves.
+- What you give a crew shapes it. Guns make them feared, goods make them rich, advice makes them last. You get a cut you set yourself, and they can buy from one of your places every morning.
+- Gangs lean on crews you back. Send guards or money, or go there and tell the gang to leave.
+- Crews can turn on you, over a big cut, a broken promise, help that never came, business with their enemy or a better offer. They pay late first, then stop answering, then are seen with another gang. After that they quit, attack, talk to police or change sides. Lower the cut, sit down with them, back a new boss, cut them off or go to war.
+- Treat a crew well and it turns up when you are in a fight, helps hold your places in a raid, and gets you home when you go down.
+- Hustle crews grow in clients. Computers and phone parts make hackers, printers and cards make forgers, phones and SIM cards make hype sellers.
+- Test tour: "A crew on its way up", "A gang leaning on your crew", "A crew that has had enough" and "What a hustle crew becomes". The Scenarios tab has a new game, "From one corner".
 - A corner can sell two products side by side. It buys no more in all, but each price falls more slowly and the corner turns both ways. The Brick crowd scares the others off.
 - You can see what a corner has become. Relaxed and trendy ones fill up with posters, rough ones with torn paper and boarded windows, and the crowd round the seller grows.
 - Police sweep corners where heat is high, and take goods or your seller. Post one of your guards there as a lookout: they whistle, and your seller is gone in time. One lookout also covers the corners next door.
