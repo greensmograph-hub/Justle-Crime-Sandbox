@@ -22,7 +22,7 @@ for s in 'LR':
 put('arm', np.round(np.clip(t, -0.4, 1.5) * 80).astype('i1'))
 for i, l in enumerate(d['lods']): put(f'lod{i}', np.array(l.tolist()).astype('<u2'))
 put('face', d['face'][:, ::-1]); head['face'] = d['face'].shape[0]; z, y0, y1, my = d['faceInfo'] * 0.1; head['faceInfo'] = [round(float(x), 5) for x in (-z, y0, y1, my)]
-SLOW = {'idle', 'idleLady', 'idleTough', 'wait', 'fidget'}; head['clips'] = {}; use = [i for i, b in enumerate(BONES) if b[:4] != 'fing']; head['driven'] = use
+SLOW = {'idle', 'idleLady', 'idleTough', 'wait', 'fidget', 'talk2', 'crossArms', 'leanTable', 'leanWall', 'crouchTend'}; head['clips'] = {}; use = [i for i, b in enumerate(BONES) if b[:4] != 'fing']; head['driven'] = use
 for k in c.files:
     if '.' in k: continue
     s = 2 if k in SLOW else 1; Q = c[k][::s][:, use] * [-1, 1, -1, 1]; h = c[k + '.hip'][::s] * FLIP

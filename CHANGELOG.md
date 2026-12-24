@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- People walk with steadier, grounded feet when starting, stopping, turning and switching pace, and use layered upper-body gestures (talking, waving, drinking) while standing, walking or seated.
+- Nearby people now vary their walks, stances and habits by person, turn on the spot, step back when backing off and stagger when hit.
+- Test tour: "People animation".
 - Changing a place's walls and floors is now a renovation job. It takes paint, tile, lumber, bricks or marble: buy them, have them sent round, or lift them off a building site. Then do it yourself, one wall at a time and the floor last, or post crew there. The place takes no customers until it is done. A look bought before needs no materials.
 - Garden supply stores sell paint and tiles. The steward at the longshoremen's hall sells marble.
 - Test tour: "Renovate a place", and a second scenario, "Fixer-upper".
