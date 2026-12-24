@@ -17,6 +17,7 @@ export interface Self {
   /** The hour somebody last tried to rob the player in the street. */ jumped?: number;
   /** What the last good meal is doing for the player, and the hour it wears off. */ fed?: { dish: DishId; until: number } | null;
   /** Meals bought to go and not yet eaten, under the name the shop sold them by. */ takeout?: Takeout[];
+  /** Punches landed on a bag towards the next warm up, and the hour a warm up wears off. */ reps?: number; warm?: number;
 }
 export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; yaw: number }
 
@@ -63,7 +64,7 @@ export const TAKEOUT = 4;
 export const takeout = (sim: Sim): Takeout[] => me(sim).takeout ?? [];
 const has = (sim: Sim, id: DishId) => fedOn(sim)?.id === id;
 /** What each boost does to the numbers. */
-export const hitPower = (sim: Sim) => (has(sim, 'burger') ? 1.35 : 1), toughness = (sim: Sim) => (has(sim, 'steak') ? 0.7 : 1), fleet = (sim: Sim) => (has(sim, 'pancakes') ? 1.12 : 1);
+export const hitPower = (sim: Sim) => (has(sim, 'burger') ? 1.35 : 1) * (warmFor(sim) ? BAG.hit : 1), toughness = (sim: Sim) => (has(sim, 'steak') ? 0.7 : 1), fleet = (sim: Sim) => (has(sim, 'pancakes') ? 1.12 : 1);
 /** 0 fit, 1 tired (no sliding, slower sprint), 2 worn out (no sprinting or climbing either). */
 export type Fatigue = 0 | 1 | 2;
 export const fatigueOf = (energy: number): Fatigue => (energy <= ENERGY.spent ? 2 : energy <= ENERGY.tired ? 1 : 0);
@@ -191,6 +192,20 @@ export function eatTakeout(sim: Sim, i: number): Result {
   if (stuffed(sim, t.dish)) return no("You couldn't eat another bite.");
   me(sim).takeout = bag.filter((_, k) => k !== i);
   return digest(sim, t.dish);
+}
+
+// ---------- the punching bag ----------
+/** Punches that make a warm up, how long it lasts, and what it adds to every hit. */
+export const BAG = { punches: 5, hours: 8, hit: 1.15 };
+/** Hours of a warm up left. */
+export const warmFor = (sim: Sim) => Math.max(0, (me(sim).warm ?? 0) - sim.now());
+export function punchBag(sim: Sim): Result {
+  const f = me(sim);
+  if (warmFor(sim) > BAG.hours - 1) return ok('You are warmed up already.');
+  f.reps = (f.reps ?? 0) + 1;
+  if (f.reps < BAG.punches) return ok(`Punch ${f.reps} of ${BAG.punches}.`);
+  f.reps = 0; f.warm = sim.now() + BAG.hours;
+  return ok(`Warmed up. Your hits land ${Math.round((BAG.hit - 1) * 100)}% harder for ${BAG.hours} hours.`);
 }
 
 // ---------- looks ----------

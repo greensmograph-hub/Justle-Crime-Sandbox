@@ -43,6 +43,8 @@ import { growth } from './growth';
 import { pests } from './pests';
 import { grow } from './grow';
 import { fobs } from './fobs';
+import { names } from './names';
+import { porch } from './porch';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -112,7 +114,7 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art,
-  pests, grow, fobs,
+  pests, grow, names, porch, fobs,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

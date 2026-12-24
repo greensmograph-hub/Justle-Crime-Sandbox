@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- You can name the places you rent or own: Empire on the phone, under Your places. A name goes when the place does.
+- Cutting a chain now takes bolt cutters, held in your hand (press 2). Garden supply stores sell them for $75.
+- A place with its power cut, or one you are locked out of, is dark inside.
+- An order left outside for more than 12 game hours can be stolen. You get a warning first, and nobody takes it while you are close by or a guard is posted there.
 - The title screen's logo now matches the mockup: tilted, with deep block sides, brick and graffiti, banded gold and a braided chain. It hops and swells on the beat.
 - Cellar clubs have a walled washroom by the way in, with two stalls and a basin.
 - Some of the roomier cellar clubs now go down two storeys, with a balcony, a stair up to it and VIP rooms. Roomy one-storey clubs have walled VIP rooms with a doorman.
@@ -13,6 +17,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Get the building's fob by paying the caretaker from the lift panel, by picking the caretaker's key cabinet in the basement, or with house keys lifted from somebody who lives there.
 - You need no fob where you live, own, rent or keep things, or on a floor where a job, a meeting or a call is waiting for you.
 - Test tour: "Fobs for tall buildings".
+- Eating has a sound, a quick crunchy chew.
+- Q eats whatever food you carry: snacks first, then a candy bar or gum, then a meal to go.
+- You can punch a punching bag of yours. Five punches warm you up, and your hits land 15% harder for 8 hours.
+- A corner crew spends most evenings at your pool hall, from 6 PM. Walk up to them to meet them.
+- Sewing machines have their own steady stitching sound.
+- Abandoned cars are now the rusted car model.
 
 ## 0.68.0
 

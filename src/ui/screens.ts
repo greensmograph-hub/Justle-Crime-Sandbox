@@ -1,6 +1,7 @@
 import { SPECS } from '../game/carPhysics';
-import { takeoutRows } from './needs';
+import { chew, takeoutRows } from './needs';
 import { buyFob, fobPrice } from '../sim/fobs';
+import { customName } from '../sim/names';
 import { LEASE, accountOf, chained, hoursLeft, rentOf, troubleOf } from '../sim/lease';
 import { cutChain } from '../game/locks';
 import { tenantOf } from '../world/tenants';
@@ -53,7 +54,7 @@ import { isGallery } from '../sim/art';
 import { tablesIn } from '../sim/gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
-import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
+import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
 
@@ -113,6 +114,7 @@ export class Screens {
       const n = Math.min(ITEMS[i].crate, b.stock[i] ?? 0), each = sim.shelfPrice(b, i), make = makerOf(sim.city, i);
       return { icon: i, label: n ? `Crate of ${n} ${lower(i)}` : `${ITEMS[i].name}: sold out`, note: `${make ? `${make.name} · ` : ''}${money(each)} each · ${b.stock[i] ?? 0} in stock`, off: n < 1, run: () => sim.buyGoods(b, i, n, this.at()) };
     }));
+    if (k === 'garden') rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'cutters', label: hasWeapon(sim, 'cutters') ? 'Bolt cutters: owned' : 'Bolt cutters', note: `${money(WEAPONS.cutters.price)} · ${WEAPONS.cutters.note}`, off: hasWeapon(sim, 'cutters'), run: () => { const r = buyWeapon(sim, 'cutters'); if (r.ok) this.g.weapon = slotOf('cutters'); return r; } });
     if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
     if (!gang && !mine && isStraight(sim, b)) rows.push({ h: 'Sell', tone: 'cash' }, { p: straightLine(sim, b) });
     else if (!gang) {
@@ -214,7 +216,7 @@ export class Screens {
       this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
     const u = unitOf(this.g.city, k.place)!, spec = specOf(u), firm = tenantOf(this.g.city, k.place);
-    if (chained(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: 'Bolt cutters. Police who see you will come over', run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
+    if (chained(sim, k.place)) { this.panel.open(() => ({ title: customName(sim, k.place) ?? `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: cuttersOut(sim, this.g.weapon) ? 'Police who see you will come over' : hasWeapon(sim, 'cutters') ? 'Close this and press 2 until your bolt cutters are in your hand' : 'You need bolt cutters. Garden supply stores sell them', off: !cuttersOut(sim, this.g.weapon), run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
     if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
     const rent = () => rentOf(sim, k.place);
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Locked · ${sim.space(k.place)} m²`, rows: [
@@ -261,7 +263,7 @@ export class Screens {
     const worn = (k: Item) => PIECE_KEYS.find(id => piece(id).item === k);
     const { sim } = this.g, s = sim.state, w = s.weapons, held = ITEM_KEYS.filter(k => s.bag[k] > 0);
     return [...bagCashRows(this.g), { h: 'Pockets', n: `${sim.pocketUsed()} / ${POCKET}` },
-      { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => sim.eat() : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
+      { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : `${ITEMS[k].name}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => chew(this.g, sim.eat()) : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
       ...takeoutRows(this.g), ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? sim.heldName(s.hand) : 'Nothing. Crates and furniture are carried here.' }] : []),
       ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: sim.heldName(c) + banned(sim, c.item) })), room: 8 } as Row] : [])];
