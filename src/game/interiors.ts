@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { dist2 } from '../core/rng';
 import { buildLevel, type Breakable, type Cache, type Built } from '../interiors/build';
+import type { Hurt } from '../interiors/damage';
+import { spotOf } from '../world/damage';
 import { STUMP, drawBreakable } from '../render/breakables';
 import { Shape } from '../render/shape';
 import type { Theme } from '../sim/decor';
@@ -29,6 +31,8 @@ export interface Host {
   wreck?(q: Breakable): number;
   /** While a place is being done up, each side on its own, and a key that changes with any of them. */
   coat?(place: number, side: number): Theme | undefined; coatKey?(place: number): string;
+  /** What is broken in a building, or null for one with no such thing, and a key that changes with it. */
+  hurt?(lot: number): Hurt[] | null; hurtKey?(lot: number): string;
   /** People belong to a floor and leave with it. */
   arrive(nest: string, lot: number, spots: PersonSpot[]): void; leave(nest: string): void;
 }
@@ -100,7 +104,7 @@ export class Interiors {
       if (inside) here = a;
       for (const k of [...a.floors.keys()]) if (Math.abs(k - n) > 1) this.unload(a, k);
       // A place that changed hands is refitted: the old owner's things go.
-      for (const [k, f] of a.floors) if (f.mine !== this.mine(a.plan.levels.find(v => v.n === k)!)) { this.refresh(l.id, k); break; }
+      for (const [k, f] of a.floors) if (f.mine !== this.mine(a.plan.levels.find(v => v.n === k)!, l.id)) { this.refresh(l.id, k); break; }
       if (!a.floors.has(n) && (inside || budget-- > 0)) this.load(a, n);
       if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
     }
@@ -129,14 +133,15 @@ export class Interiors {
     for (const a of this.active.values()) { const l = a.plan.lot, f = lotFrame(l), d = Math.min(...[f.at(entryU(l), 0), ...backDoorsOf(this.city, l.id).map(q => f.at(q.u, f.d))].map(([x, z]) => dist2(x, z, p.x, p.z))); if (d < far) { far = d; best = a; } }
     return best;
   }
-  private mine(level: Level) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join('') + level.rooms.map(r => (r.place < 0 ? '' : this.host.coatKey?.(r.place) ?? this.host.worn?.(r.place)?.id ?? '')).join(); }
+  private mine(level: Level, lot?: number) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join('') + level.rooms.map(r => (r.place < 0 ? '' : this.host.coatKey?.(r.place) ?? this.host.worn?.(r.place)?.id ?? '')).join() + (lot === undefined ? '' : this.host.hurtKey?.(lot) ?? ''); }
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
-    const t = performance.now(), l = a.plan.lot, b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p)), mesh = new THREE.Mesh(b.geometry, this.mat);
+    const t = performance.now(), l = a.plan.lot, hurt = this.host.hurt?.(l.id) ?? null,
+      /** Doors that are off their hinges have no leaf, and no lock. */ off = new Set((hurt ?? []).flatMap(w => (w.kind === 'door' ? [spotOf(this.city, l.id, w.area, 'door')?.door?.key] : []))), b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p), hurt), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
-    const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL));
+    const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL) && !off.has(o.key));
     for (const o of doors) this.doors.add(l.id, o, level.y);
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), cars: b.cars, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), cars: b.cars, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level, l.id) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {

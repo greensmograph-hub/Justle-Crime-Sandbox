@@ -10,12 +10,12 @@ const bought = (seed = 7) => {
   Object.assign(sim.bizAt(sim.city.home)!.store, { lumber: 200, bricks: 200, pipes: 200 });
   return { sim, lot, flats: Object.keys(landOf(sim).flats).map(Number) };
 };
-const repair = (sim: Sim, place: number) => { planRepair(sim, place); const j = jobAt(sim, place)!; while (jobAt(sim, place)) { j.again = 0; expect(workStep(sim, place, 1).ok).toBe(true); } };
+const repair = (sim: Sim, place: number) => { landOf(sim).faults = []; planRepair(sim, place); const j = jobAt(sim, place)!; while (jobAt(sim, place)) { j.again = 0; expect(workStep(sim, place, 1).ok).toBe(true); } };
 
 describe('the apartment building', () => {
   it('can be found in most cities, at about the price of the plan', () => {
     let found = 0;
-    for (let seed = 1; seed <= 20; seed++) { const sim = new Sim(seed), list = forSale(sim); if (!list.length) continue; found++; const price = priceOf(sim, list[0]); expect(price).toBeGreaterThanOrEqual(3000); expect(price).toBeLessThanOrEqual(11000); }
+    for (let seed = 1; seed <= 20; seed++) { const sim = new Sim(seed), list = forSale(sim); if (!list.length) continue; found++; const price = priceOf(sim, list[0]); expect(price).toBeGreaterThanOrEqual(2500); expect(price).toBeLessThanOrEqual(11000); }
     expect(found).toBe(20);
   });
   it('is bought whole, repaired and let, and the tenant lives there', () => {
@@ -38,7 +38,7 @@ describe('the apartment building', () => {
     const { sim, flats: [place] } = bought();
     const p = sim.state.people.find(q => q.job === 'street' && !q.crew)!; sim.assign(p, 'guard'); expect(setSuper(sim, p).ok).toBe(true);
     sim.state.hour = 12; landlord.shift!(sim, p); expect(jobAt(sim, place)).toBeDefined();
-    for (let i = 0; i < 400 && jobAt(sim, place); i++) { sim.state.hour = 12; reno.flow!(sim, 0.5); }
+    for (let i = 0; i < 1500 && jobAt(sim, place); i++) { sim.state.hour = 12; landlord.flow(sim, 0.5); reno.flow!(sim, 0.5); }
     expect(landOf(sim).flats[place].fixed).toBe(true);
   });
 });

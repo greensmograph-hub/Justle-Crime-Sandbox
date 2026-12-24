@@ -132,21 +132,25 @@ export const SCENARIOS: Scenario[] = [
     },
   {
     id: 'land', title: 'Landlord',
-    brief: 'You have money in the bank and nothing that earns while you sleep. Buy a run-down building, get its flats fit to live in, pick who moves in, and collect the rent.',
-    kit: '$11,000 in the bank, $1,500 in your pocket, and one person ready to work for you, who can be your superintendent. Rival gangs are calm. Pipes burst and tenants behave as they will.',
+    brief: 'You have money in the bank and nothing that earns while you sleep. Walk round a run-down building, buy it, put right what is broken by hand or with your own people, pick who moves in, and collect the rent.',
+    kit: '$11,000 in the bank, $1,500 in your pocket, materials for the first repairs on your racks at home, and two people ready to work for you, one for superintendent and one to put on the repairs. Rival gangs are calm. Pipes burst and tenants behave as they will.',
     goal: { text: `Take ${money(RENT_GOAL)} in rent`, want: RENT_GOAL, have: s => stat(s, 'rentIn'), show: money, par: 9 },
     start: {
       locked: true, options: { rivals: 0, cash: 1500 },
       sim: s => {
         s.state.bank = 11000; s.state.hour = 10;
         const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
-        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
-        p.rel = s.trustFor('hire', p) + 2; p.met = true;
+        for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot)).slice(0, 2)) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+        Object.assign(s.bizAt(s.city.home)!.store, { lumber: 12, bricks: 8, pipes: 10, sheet: 6 });
       },
       place: g => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; },
     },
     tasks: [
+      land('walk', 'Walk round before you buy', 'Open the phone (Tab), Empire, and under "Run-down buildings for sale" borrow the keys. Look in the flats, the basement and on the roof.', 'You can see what is broken, and the price is lower for it.', s => stat(s, 'viewed') > 0),
       land('buy', 'Buy a building', 'Open the phone (Tab), Empire, and under "Run-down buildings for sale" buy one.', 'It costs clean money from the bank, and every flat in it needs work.', s => stat(s, 'buildings') > 0),
+      land('mend', 'Fix something by hand', 'Walk up to something broken and press E. Each kind of damage has its own game.', 'It is put right, and the better you play the longer it holds.', s => stat(s, 'mendedByHand') > 0),
+      land('crew', 'Put somebody on the repairs', 'Hire a second person, then open the Building page (Tab, Empire) and put them on the repairs. Go and watch, or go elsewhere.', 'They walk from job to job in the order you chose, and materials come off your racks.', s => stat(s, 'mendedByCrew') > 0),
+      land('whole', 'Leave nothing broken', 'Use "Fix everything in order" on the Building page, and keep materials or money coming.', 'Every flat, the halls, the basement and the roof are put right.', s => stat(s, 'wholeBuilding') > 0),
       land('repair', 'Repair a flat', 'Pick a flat on the Empire page and plan the repairs. Have the materials sent round or carry them in, then work at the ladder.', 'Four walls and the floor, and the flat is clean and fit to live in.', s => stat(s, 'repaired') > 0),
       land('super', 'Make somebody superintendent', 'Hire the person who knows you (Tab, People) and, on their card, make them superintendent.', 'They repair the other flats once the materials are there, spray pests and notice things.', s => !!s.state.x.landlord && s.state.x.landlord.super >= 0),
       land('check', 'Look into somebody', 'On a repaired flat, pay to look into one of the people asking.', 'You learn whether they pay on time, break things or want the flat for a grow.', s => stat(s, 'checked') > 0),

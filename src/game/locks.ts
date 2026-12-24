@@ -1,4 +1,4 @@
-import { emptyFlat, flatAt } from '../sim/landlord';
+import { emptyFlat, flatAt, onView } from '../sim/landlord';
 import { jobAt } from '../sim/reno';
 import { pushed } from '../sim/dolly';
 import { stashOpen } from './stash';
@@ -45,6 +45,8 @@ export function isLocked(g: Game, d: Door): boolean {
   if (k.kind === 'unit' && (roomAt(g.sim, k.place) || wholesaleAt(g.sim, k.place) >= 0 || officeAt(g.sim, k.place) !== null || hangoutAt(g.sim, k.place) !== null)) return false;
   // The landlord has keys to an empty flat, and to one being worked on.
   if (k.kind === 'unit' && (emptyFlat(g.sim, k.place) || (flatAt(g.sim, k.place) && jobAt(g.sim, k.place)))) return false;
+  // A building on sale that the player has the keys to for a look round.
+  if (k.kind === 'unit' && onView(g.sim, k.place)) return false;
   // Somebody who called about pests lets you in.
   if (k.kind === 'unit' && !b && callAt(g.sim, k.place)?.taken) return false;
   // Somebody whose lease ran out while they were in there can still walk out.
