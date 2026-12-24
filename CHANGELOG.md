@@ -10,10 +10,22 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Corner crews can be sent to bust a place up, or to collect a debt you are owed or were asked to collect. You get most of the money.
 - Smashing up a shop that refused to pay you protection now leaves its equipment broken too.
 - Test tour: "Bust up a place".
+- Fertilizer spray for weed, $20 a can at the garden supply. Pump the bottle and mist the leaves: an even pass takes up to 8 hours off a crop, once a day a plant. A second spray that day, or lingering on one spot, burns leaves, and sprayed plants with no fan can catch mold. Operators use sprays off the racks only if you switch it on from their card.
+- Bicycles: the step between walking and your first car. Pedal with W, sprint with Shift, hop curbs with Space, ring the bell with H. Ride in the street, on the sidewalk or across a park. People jump out of the way and complain, but the police don't mind.
+- A bicycle store in every city, older saves included. It sells a used bicycle for about $120, a city bicycle for $260 and a road racer for $520, in 16 colors.
+- Make it yours: frame, fork, rims, tires, saddle and spoke lights, a basket for 1 crate, a lock, better gears and brakes, knobby tires, mudguards, axle pegs and cards in the spokes. You see it on your bicycle before you pay.
+- Bicycles stand at racks and other people ride them. You can steal one, with bolt cutters if it is chained, and yours can be stolen. A lock makes that rare, and so does wheeling it inside.
+- Run your own bicycle shop. Weld frames on a jig, build bicycles on an assembly stand, true the wheels and put them on a rack. Buyers come in by day and ride off on them. Work on your own bicycle there at half price, take one apart, or sell one to somebody in the street.
+- Test tour: "Riding a bicycle", "The bicycle store", "Taking one, and losing one" and "Your own bicycle shop". The Grow house game starts with an old bicycle outside.
 - Stolen cars no longer stay yours. They get hotter by the hour: officers who see one may run the plates, and one left standing gets towed with what is in its trunk, sooner from outside your own places. A line above your health bar says how hot it is.
 - Chop shops and garages pay most for a car you bring straight in. Parked at their door it is out of sight and its heat stops rising. They can respray it once for $150, which only buys time. Garages that aren't yours refuse a car the police are looking for.
 - Taking several cars in one district brings an extra officer and alarms on the cars there for a few days.
 - Test tour: "A stolen car that will not stay yours".
+- Taxis you can ride. Wave down one with a lit roof sign, or call one from the Order page on the phone. One always comes, and fewer are about late at night.
+- Pick a building on the map, your marker, a job or one of your places, and see the fare before you agree. Ride along and look around, ask to stop early, or skip ahead while the clock moves on.
+- Drivers talk about the ward you are in, and now and then pass on a rumor. They won't take crates, a loaded hand truck, or anybody the police are after. If they notice something illegal on you, a good tip keeps them quiet.
+- You can run off without paying or take the driver's money. A robbed driver stays home for two days.
+- Test tour: "Waving down a taxi", "Calling a taxi at night", "Skipping the ride" and "What a driver notices". The Grow house scenario has a taxi task.
 - Work on the car or motorcycle you bought. Park it outside a garage or chop shop and pick "Work on your car" when you talk to the owner. The view swings round it while you choose paint, a gloss, matte or pearl finish, stripes, rims and window tint, and you see it all before you pay.
 - Faster engines, better tires and brakes, and lower suspension, one step at a time. You feel them at the wheel. Neon and the race engine come from chop shops only.
 - Spray the paint yourself for less: even sweeps come out clean, and staying in one spot makes it run, which everybody can see. Tune the engine yourself by locking each cylinder where it runs smoothly, and it can end up better than the mechanic's.

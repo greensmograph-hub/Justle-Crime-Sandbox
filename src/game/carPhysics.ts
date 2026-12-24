@@ -1,5 +1,5 @@
 import { clamp } from '../core/rng';
-import { isBike, KIND } from '../render/vehicles';
+import { isBike, isPedaled, KIND } from '../render/vehicles';
 import type { Harm } from '../sim/damage';
 import { PART_KEYS, boostOf, type Tune } from '../sim/tune';
 
@@ -7,21 +7,23 @@ import { PART_KEYS, boostOf, type Tune } from '../sim/tune';
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
  * Each axle has its own grip. The back one loses it to the handbrake, to spinning wheels and to speed.
  */
-export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike'] as const; // saves count along this list: only add at the end
+export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike', 'oldbike', 'citybike', 'racebike'] as const; // saves count along this list: only add at the end
 /** A wreck is scenery. It can be shoved but not driven. */
 export type CarKind = (typeof KINDS)[number] | 'wreck';
 export interface CarSpec {
   name: string; /** Metres. */ len: number; wide: number; tall: number; /** Wheel centres from the middle, front and back, and their radius. */ front: number; back: number; wheel: number;
-  /** m/s². */ power: number; /** m/s. */ top: number; grip: number; /** 1 is a saloon. */ mass: number; /** How far the body leans. */ soft: number; /** 0 easy to steal, 1 hard. */ lock: number; /** Two wheels: it leans into a bend and can throw you. */ bike: boolean; /** m/s² on the brakes, when they are not the usual ones. */ stop?: number;
+  /** m/s². */ power: number; /** m/s. */ top: number; grip: number; /** 1 is a saloon. */ mass: number; /** How far the body leans. */ soft: number; /** 0 easy to steal, 1 hard. */ lock: number; /** Two wheels: it leans into a bend and can throw you. */ bike: boolean; /** No engine, only legs: nothing on it burns fuel, makes smoke or sets off an alarm. */ pedal: boolean; /** m/s² on the brakes, when they are not the usual ones. */ stop?: number;
 }
 /** Sizes come from the models, so what you see is what you hit. */
-const spec = (kind: CarKind, name: string, power: number, top: number, grip: number, mass: number, soft: number, lock: number): CarSpec => { const { len, wide, tall, front, back, r } = KIND[kind]; return { name, len, wide, tall, front, back, wheel: r, power, top, grip, mass, soft, lock, bike: isBike(kind) }; };
+const spec = (kind: CarKind, name: string, power: number, top: number, grip: number, mass: number, soft: number, lock: number): CarSpec => { const { len, wide, tall, front, back, r } = KIND[kind]; return { name, len, wide, tall, front, back, wheel: r, power, top, grip, mass, soft, lock, bike: isBike(kind), pedal: isPedaled(kind) }; };
 export const SPECS: Record<CarKind, CarSpec> = {
   sedan: spec('sedan', 'saloon', 7.6, 30, 14.9, 1, 1.1, 0.35), coupe: spec('coupe', 'muscle car', 9.8, 36, 15.4, 1.05, 0.95, 0.8), hatch: spec('hatch', 'hatchback', 7.2, 28, 15.5, 0.75, 0.95, 0.1),
   wagon: spec('wagon', 'estate', 7.1, 28, 14.7, 1.05, 1.15, 0.3), van: spec('van', 'van', 6.2, 25, 13.7, 1.5, 1.45, 0.45), cruiser: spec('cruiser', 'big saloon', 7.8, 31, 14.3, 1.2, 1.35, 0.4),
   taxi: spec('taxi', 'taxi', 7.8, 30, 14.4, 1.2, 1.3, 0.4), police: spec('police', 'police car', 9.4, 35, 15.4, 1.25, 1, 0.9), truck: spec('truck', 'step van', 5.6, 23, 13.4, 1.9, 1.5, 0.5),
   icecream: spec('icecream', 'ice cream truck', 5.4, 22, 13.3, 1.9, 1.6, 0.3), riot: spec('riot', 'riot van', 6.6, 26, 13.9, 2.3, 1.3, 1), vintage: spec('vintage', 'old timer', 5.8, 24, 13.8, 0.95, 1.4, 0),
   pickup: spec('pickup', 'pickup', 8.2, 30, 14.2, 1.2, 1.2, 0.45), limo: spec('limo', 'limousine', 7, 30, 14, 1.6, 1.35, 0.95), offroad: spec('offroad', 'off-roader', 7.8, 28, 14.3, 1.35, 1.45, 0.65), wreck: spec('wreck', 'wreck', 0, 1, 14, 0.9, 1, 1),
+  // Bicycles. `lock` is not used: they have chains instead of wires.
+  oldbike: spec('oldbike', 'old bicycle', 2.7, 8.6, 8.5, 0.12, 0.5, 0), citybike: spec('citybike', 'city bicycle', 3.3, 10, 9.2, 0.12, 0.5, 0), racebike: spec('racebike', 'road racer', 4.1, 12, 9.8, 0.11, 0.5, 0),
   roadster: spec('roadster', 'street bike', 9, 32, 15.2, 0.4, 0.7, 0.15), sportbike: spec('sportbike', 'sport bike', 11.5, 39, 16.2, 0.4, 0.55, 0.6), steambike: spec('steambike', 'steam bike', 7.6, 28, 14.8, 0.55, 0.8, 0.4),
 };
 
@@ -39,11 +41,11 @@ export interface Motion {
   /** Forward speed, m/s. */ speed: number; /** Front wheel angle, right positive. */ steer: number;
   /** Body on its springs. */ y: number; pitch: number; roll: number; vy: number; vp: number; vr: number;
   /** How far the wheels have turned. */ turnF: number; turnR: number;
-  /** 0 to 1, how hard the back tyres are sliding. */ skid: number; braking: boolean; reversing: boolean; /** 0 to 1. */ damage: number; /** Where the damage is. A car without it has all its tires. */ harm?: Harm; /** A motorcycle lying on its side. */ down?: boolean;
+  /** 0 to 1, how hard the back tyres are sliding. */ skid: number; braking: boolean; reversing: boolean; /** 0 to 1. */ damage: number; /** Where the damage is. A car without it has all its tires. */ harm?: Harm; /** A motorcycle lying on its side. */ down?: boolean; /** A bicycle in the middle of a hop: how high, and how fast it is rising. */ air?: number; rise?: number;
 }
-export interface Pedals { gas: number; steer: number; handbrake: boolean; burnout: boolean }
+export interface Pedals { gas: number; steer: number; handbrake: boolean; burnout: boolean; /** How hard the rider of a bicycle pushes, against an easy pace. */ effort?: number }
 
-const STEP = 1 / 120, /** What ordinary brakes do, in m/s². */ STOP = 11.5;
+const STEP = 1 / 120, /** What ordinary brakes do, and a bicycle's, in m/s². */ STOP = 11.5, PEDAL_STOP = 6.5;
 /** A wheel running on its bare rim, against one with its tire. */
 export const RIM = { /** Its size. */ size: 0.7, /** Grip its axle loses. */ grip: 0.5, /** Drive a back one loses. */ drive: 0.12, /** Drag in m/s², standing and for each m/s. */ drag: 0.2, scrape: 0.05, /** Radians the car steers towards it by itself. */ pull: 0.035 };
 /** Side force from a tyre: climbs to a peak, then fades once it lets go. `x` is slip as a share of the peak. */
@@ -58,23 +60,28 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   let u = -c.vx * sn - c.vz * cs, w = c.vx * cs - c.vz * sn; // forward and rightward speed
   const v = Math.hypot(u, w), half = s.grip / 2, base = s.front + s.back;
 
+  // Off the ground nothing grips and nothing drives.
+  if (c.air) { fly(c, dt); return; }
+  const effort = s.pedal ? p.effort ?? 1 : 1, top = s.top * effort;
   const lost = c.harm?.tires.map(t => (t >= 1 ? 1 : 0)) ?? [0, 0, 0, 0], rims = lost[0] + lost[1] + lost[2] + lost[3];
 
   // Steering: full lock when slow, less with speed, and the wheel falls towards the slide so it can be caught.
   // A motorcycle is eased into a bend: less bar at speed, and it takes longer to get there.
   const lock = Math.min(0.62, (base * s.grip * (s.bike ? 1.05 : 1.4)) / Math.max(1, u * u) + (s.bike ? 0.09 : 0.17)) + (p.handbrake && !s.bike ? 0.2 : 0), slide = u > 4 ? Math.atan2(w, u) : 0;
-  const want = clamp(p.steer * lock + clamp(slide, -0.6, 0.6) * (p.handbrake ? 0.1 : p.steer * slide < 0 ? Math.min(1.1, 0.3 + Math.abs(slide) * 2) : p.steer ? 0.62 : 0.9), -0.72, 0.72), rate = (s.bike ? p.steer ? 1.7 : 3 : p.steer ? 3.6 : 5) * dt;
+  const want = clamp(p.steer * lock + clamp(slide, -0.6, 0.6) * (p.handbrake ? 0.1 : p.steer * slide < 0 ? Math.min(1.1, 0.3 + Math.abs(slide) * 2) : p.steer ? 0.62 : 0.9), -0.72, 0.72), rate = (s.pedal ? p.steer ? 3 : 4.5 : s.bike ? p.steer ? 1.7 : 3 : p.steer ? 3.6 : 5) * dt;
   c.steer += clamp(want - c.steer, -rate, rate);
 
   // Pedals.
   c.braking = p.gas * u < -0.6 && !p.burnout; c.reversing = p.gas < 0 && u <= 0.6;
-  const power = c.harm?.burnt ? 0 : s.power * (1 - c.damage * 0.45) * (1 - RIM.drive * (lost[2] + lost[3]));
+  const power = c.harm?.burnt ? 0 : s.power * effort * (1 - c.damage * 0.45) * (1 - RIM.drive * (lost[2] + lost[3]));
   let drive = 0, slow = 0.25 + 0.0035 * u * u + rims * (RIM.drag + RIM.scrape * Math.abs(u)), spinning = 0;
   if (p.burnout && u > -1) { drive = power * 0.95 * Math.max(0, 1 - u / (s.top * 0.6)); spinning = Math.max(0, 1 - u / 16); }
-  else if (c.braking) slow += s.stop ?? STOP;
-  else if (p.gas > 0) drive = power * p.gas * Math.max(0, 1 - (u / s.top) ** 2) + 0.0035 * u * u;
-  else if (p.gas < 0) drive = -power * 0.7 * Math.max(0, 1 + u / 9);
-  else slow += 1.3;
+  else if (c.braking) slow += s.stop ?? (s.pedal ? PEDAL_STOP : STOP);
+  else if (p.gas > 0) drive = power * p.gas * Math.max(0, 1 - (u / top) ** 2) + 0.0035 * u * u;
+  else if (p.gas < 0) drive = -power * 0.7 * Math.max(0, 1 + u / (s.pedal ? 1.6 : 9)); // feet push a bicycle back
+  else slow += s.pedal ? 0.3 : 1.3; // a bicycle rolls on
+  // Legs feel every slope: slower up, quicker down.
+  if (s.pedal && Math.abs(u) > 0.5) drive -= 9.8 * clamp((road[0] + road[1] - road[2] - road[3]) / 2 / base, -0.25, 0.25);
   if (p.handbrake) { slow += 3; drive *= 0.35; }
 
   // Side grip, axle by axle.
@@ -99,13 +106,22 @@ function tick(c: Motion, s: CarSpec, p: Pedals, dt: number) {
   sway(c, s, ax - Math.sign(u) * (slow > 2 ? slow : 0), ay, dt);
 }
 
+/** How fast a hop leaves the ground, in m/s: enough to clear a curb with room to spare. */
+const HOP = 2.6;
+export function hop(c: Motion): boolean { if (c.air || c.down) return false; c.air = 0.001; c.rise = HOP; return true; }
+function fly(c: Motion, dt: number) {
+  c.rise = (c.rise ?? 0) - 11 * dt; c.air = Math.max(0, (c.air ?? 0) + c.rise * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.spin * 0.4 * dt; c.skid = 0; c.braking = false;
+  c.pitch += (clamp(c.rise * 0.07, -0.12, 0.2) - c.pitch) * Math.min(1, dt * 12);
+  if (!c.air) { c.air = c.rise = undefined; c.vy = -0.5; }
+}
 /** The road under each wheel, front left, front right, back left, back right. Set by the caller. */
 export const road = [0, 0, 0, 0];
 /** Leans the body on its springs: back under power, nose down on the brakes, outwards in a bend. */
 export function sway(c: Motion, s: CarSpec, ax: number, ay: number, dt: number) {
   const [a, b, d, e] = road, y = (a + b + d + e) / 4, pitch = (a + b - d - e) / 2 / (s.front + s.back) + clamp(ax * 0.0062 * s.soft, -0.09, 0.09), roll = (b + e - a - d) / 2 / s.wide + clamp(ay * 0.0085 * s.soft, -0.15, 0.15);
   // A motorcycle leans into the bend instead of rolling out of it.
-  const lean = s.bike ? -clamp(ay * 0.052, -0.55, 0.55) : roll;
+  // A bicycle also wavers from side to side when it hardly moves.
+  const waver = s.pedal ? 0.07 * clamp(1 - Math.abs(c.speed) / 3.2, 0, 1) * clamp(Math.abs(c.speed) * 3, 0, 1) * Math.sin(c.turnF * 1.4) : 0, lean = s.bike ? waver - clamp(ay * 0.052, -0.55, 0.55) : roll;
   c.vy += ((y - c.y) * 190 - c.vy * 11) * dt; c.vp += ((pitch - c.pitch) * 95 - c.vp * 6.5) * dt; c.vr += ((lean - c.roll) * (s.bike ? 38 : 80) - c.vr * (s.bike ? 11 : 6)) * dt;
   c.y += c.vy * dt; c.pitch += c.vp * dt; c.roll += c.vr * dt;
 }

@@ -23,7 +23,7 @@ it.each(KINDS.filter(k => !SPECS[k].bike))('%s swings round on the handbrake, sl
 });
 it.each(KINDS)('%s goes, stops, reverses and settles', kind => {
   const c = car(kind); run(c, 15, { gas: 1 }); expect(c.speed).toBeGreaterThan(SPECS[kind].top * 0.9); expect(c.speed).toBeLessThanOrEqual(SPECS[kind].top); expect(Math.abs(c.x)).toBeLessThan(0.01);
-  run(c, 3.2, {}); run(c, 3, { gas: -1 }); run(c, 3, { gas: -1 }); expect(c.speed).toBeLessThan(-3);
+  run(c, 3.2, {}); run(c, 3, { gas: -1 }); run(c, 3, { gas: -1 }); expect(c.speed).toBeLessThan(SPECS[kind].pedal ? -1 : -3); // A bicycle is only walked backward.
   run(c, 8, {}); expect(Math.hypot(c.vx, c.vz)).toBeLessThan(0.05); expect(Math.abs(c.pitch) + Math.abs(c.roll) + Math.abs(c.y)).toBeLessThan(0.01);
 });
 it('handles the same at any frame rate', () => {

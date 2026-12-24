@@ -19,6 +19,7 @@ export const SKILLS = {
   discs: sk('Speed burning', 'Disc towers work 15% faster', ['video'], { machines: ['burner'] }),
   cloth: sk('Hot transfers', 'DTG printers and sewing machines work 15% faster', ['streetwear'], { machines: ['press', 'jeanssew', 'bagsew'] }),
   stones: sk('Stone setting', "Gold crucibles and jeweler's benches work 15% faster", ['jewelry'], { machines: ['crucible', 'setter'] }),
+  truing: sk('Spoke by spoke', 'Frame jigs and bicycle stands work 15% faster', ['cycles'], { machines: ['bikejig', 'bikestand'] }),
   spanner: sk('Quick strip', 'Car lifts work 15% faster', ['garage', 'chop'], { machines: ['lift'] }),
   overclock: sk('Overclocking', 'Mining rigs, render nodes and phone walls do 15% more', ['miner', 'clicks', 'render'], { machines: ['rig', 'node', 'phonewall'] }),
   books: sk('Two sets of books', 'Your businesses can launder 20% more', ['laundry'], { bend: { launder: 1.2 } }),

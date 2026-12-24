@@ -135,6 +135,7 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 
 Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip up new work.
 
+- **Taxis.** `game.riding` is the taxi the player sits in, beside `game.driving` for a car they drive; check both where being in a car matters. A `Car` with `cab` is a taxi with a driver, and one with `cab.held` belongs to `src/game/taxi.ts`, so leave it alone in the traffic. A taxi company the player buys is left for the legal businesses; `x.taxi.takings` and `x.taxi.drivers` are where it would start.
 - **Hand trucks.** A crate with `on` set is on a hand truck, not on the ground: skip it wherever loose crates are picked up or moved. What the player holds may be on the truck they push, so use `inTheOpen` and `handsFull` (`src/sim/dolly.ts`) rather than `state.hand` alone. `Dolly.by` is ready for crew to push one; nobody does yet, and there is no pushing pose in `src/render/people*.ts`.
 - **Crews at the player's pool hall.** A corner crew spends most evenings there (`guestsOn` in `src/sim/talent.ts`); `seat` in `src/game/hangouts.ts` leaves that crew out of the city's pool hall for the evening.
 - **Brands, signs and adverts.** Every sign, logo and advert comes from `brandingOf` in `src/world/branding.ts` and `displaysOf` in `src/world/ads.ts`; see "Brands, signs and adverts" in the README. A new trade needs a logo in `logos.ts`, lines and a word in `branding.ts` and names in `shopnames.ts`. Anything new on a side wall should keep clear of `displaysOf(city)`. New shop names are behind `options.branded`. Startup time in software rendering is unchanged; not yet timed on a real graphics card.
@@ -149,6 +150,13 @@ Read `CHANGELOG.md` from 0.11.0 for the rest. These are the ones that can trip u
 - **People in gangs (0.29.0).** `x.nemesis.files` has a file on everybody in `Outfit.members`: job, strong and weak points, and what the player knows (`src/sim/nemesis.ts`). Show a name, a job or a place of theirs only through `known`, `boardName` and `haunt`. `fell` with `street` set may leave somebody alive.
 - **Crew hangouts and hustle crews (0.54.0).** `x.rivals.crews` now holds hustle crews too (`hustle` set). Skip them wherever a crew means a corner. The pool hall and gaming den are warehouses reserved by `isHideout`; see README "Hustle crews and hangouts" before adding a building type that could claim them.
 - **Loose things (0.22.1).** Anything set down in a room goes on the drawn surface through `src/game/surfaces.ts`, never on a collision box. `test/placement.test.ts` checks it.
+
+### Bicycles
+
+- Car kinds with `pedal` set are bicycles (README "Bicycles"). They are never `lastCar` or `state.car`, so code that loops over cars should skip them where it means engines, trunks or theft for parts.
+- New economy numbers, for the Claude project to judge: `GRADES`, `DRESS`, `EXTRAS` and `TRADE` in `src/sim/bicycles.ts`, and `bikeparts`, `bikeframes`, `bicycles`, `bikejig`, `bikestand`, `bikerack` and `wheelstand` in `src/sim/data.ts`. A shop with one rack sells about three a day at about $100 each.
+- People on bicycles pedal through a small hook in `src/render/people.ts` and `peopleMotion.ts`.
+- Not done: the city is flat, so uphill and downhill hardly show. There are no bicycle lanes and no delivery work by bicycle.
 
 ## What the merge kept
 

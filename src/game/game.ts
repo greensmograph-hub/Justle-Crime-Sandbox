@@ -44,13 +44,14 @@ import { flungStep, type Flung } from './thrown';
 import { Traffic, type Car } from './traffic';
 import { KINDS } from './carPhysics';
 import { carTargets, driveStep, leaveCar } from './drive';
+import { rideKeys } from './taxi';
 import { patience } from './heist';
 import { crackBox } from './rivals';
 import { doorStep, doorTargets, lockStep } from './locks';
 import type { MiniGame, Outcome, Running } from './minigame';
 import { walkStep } from './move';
 import { hitBag } from './talent';
-import { abandonRaid, raidStep, type Convoy } from './raid';
+import { abandonRaid, beside, raidStep, type Convoy } from './raid';
 import { Walker } from './walker';
 
 export interface Input { x: number; z: number; run: boolean; jump: boolean; brake: boolean; up: number; crouch: boolean; /** The right button is held. */ aim?: boolean }
@@ -62,7 +63,7 @@ export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
-  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** In the back of a taxi: where to, or paying. */ taxi(): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void;
 }
 
 
@@ -74,7 +75,7 @@ export class Game {
   player = { x: 0, y: 0.15, z: 0, yaw: 0, pitch: 0, vy: 0, bob: 0, /** Camera lag after a step up or down, so stairs feel smooth. */ lag: 0 };
   /** How the player's body moves on foot. */
   readonly body = new Walker();
-  driving: Car | null = null; lastCar: Car | null = null; /** The player's car while it is being worked on, with the view on it. */ bay: Bay | null = null;
+  driving: Car | null = null; /** The taxi the player is in the back of. */ riding: Car | null = null; lastCar: Car | null = null; /** The player's car while it is being worked on, with the view on it. */ bay: Bay | null = null;
   /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
   aiming = false; ads = 0;
   rounds: Round[] = []; impacts: Impact[] = []; shots: Shot[] = [];
@@ -203,7 +204,7 @@ export class Game {
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.fallen || this.flung || this.drone.on || this.driving || this.mini) return;
+    if (this.fallen || this.flung || this.drone.on || this.driving || this.riding || this.mini) return;
     const s = this.sim.state;
     if (letGo(this)) return;
     if (s.hand) {
@@ -341,8 +342,8 @@ export class Game {
     const day = this.sim.state.day; restFor(this.sim, spot, hours);
     this.hooks.fade(this.sim.state.day > day ? `Day ${this.sim.state.day}` : hours === 1 ? 'An hour passes.' : `${Math.round(hours)} hours pass.`); this.hooks.save();
   }
-  use() { if (this.fallen || this.flung) return; if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
-  useAlt() { if (!this.fallen && !this.flung && !this.driving && !this.drone.on) this.target?.alt?.act(); }
+  use() { if (this.fallen || this.flung) return; if (this.riding) rideKeys(this).act(); else if (this.driving) leaveCar(this, true); else if (!this.drone.on) if (this.target) { this.hooks.reach(!!this.target.door); this.target.act(); } }
+  useAlt() { if (this.riding && !this.fallen) { rideKeys(this).alt?.act(); return; } if (!this.fallen && !this.flung && !this.driving && !this.drone.on) this.target?.alt?.act(); }
 
   // ---------- doors, cars, drones ----------
   buyUnit(door: Door): Result {
@@ -362,7 +363,7 @@ export class Game {
     const d = this.drone, p = this.player;
     if (d.on) { d.on = false; return; }
     if (!this.sim.state.drone) { this.hooks.toast('Buy a drone on your phone first', 'bad'); return; }
-    if (this.driving || d.power < 0.15) { this.hooks.toast(this.driving ? 'Not while driving' : 'The drone is charging', 'bad'); return; }
+    if (this.driving || this.riding || d.power < 0.15) { this.hooks.toast(this.driving || this.riding ? 'Not while driving' : 'The drone is charging', 'bad'); return; }
     const r = this.roomAt(p.x, p.z, p.y); if (r) { this.hooks.toast('Take it outside first', 'bad'); return; }
     Object.assign(d, { on: true, x: p.x, y: p.y + 2.8, z: p.z, yaw: p.yaw, pitch: -0.2 });
   }
@@ -437,17 +438,17 @@ export class Game {
     if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
     const held = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon);
-    this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
+    this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
     if (this.aiming) i = { ...i, run: false };
     this.interiors.update(p); this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
     if (this.drone.on) this.flyDrone(i, dt);
     else {
       this.drone.power = Math.min(1, this.drone.power + dt / 120);
-      if (this.flung) flungStep(this, dt); else if (this.driving) driveStep(this, i, dt); else walkStep(this, i, dt);
+      if (this.flung) flungStep(this, dt); else if (this.driving) driveStep(this, i, dt); else if (!this.riding) walkStep(this, i, dt);
     }
     this.crowd.update(dt); doorStep(this, dt); this.traffic.update(dt); this.crateStep(dt); lockStep(this, dt); this.policeDrone(dt); raidStep(this, dt); flyRounds(this, dt); for (const f of PLAYS) f.step?.(this, dt); this.syncRooms(); this.windowStep(); this.aimGhost();
-    if (this.driving || this.drone.on || this.ghost || this.mini || this.flung) this.target = null; else this.aim();
+    if (this.driving || this.riding || this.drone.on || this.ghost || this.mini || this.flung) this.target = null; else this.aim();
     // The police give up sooner once somebody has looked where the player was last seen.
     const zone = this.searchZone(), clear = !!zone && dist2(zone.x, zone.z, this.player.x, this.player.z) > zone.r * zone.r;
     if (this.wanted && (this.unseen += clear ? dt * 1.8 : this.crowd.searching ? dt : dt * 0.7) > patience(this)) { this.wanted--; this.unseen = 0; if (!this.wanted) this.hooks.toast('You lost them', 'good'); }
@@ -464,7 +465,8 @@ export class Game {
   carYaw: number | null = null;
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
-    s.at = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null } : null;
+    // In a taxi that has not set off they are saved on the pavement beside it. A ride under way goes on when it is loaded, see taxi.ts.
+    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null } : null;
     return this.sim.snapshot();
   }
 }

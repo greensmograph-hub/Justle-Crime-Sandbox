@@ -14,6 +14,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'whistle'
   /** Small hard wheels and a loose steel frame. */
   | 'rattle'
+  /** A bicycle: one click of the freewheel, its bell, and a playing card in the spokes. */
+  | 'freewheel' | 'bikebell' | 'cards'
   /** What lives in the city besides people, and a ball on asphalt. */
   | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
@@ -30,6 +32,8 @@ export interface AudioState {
   skid?: number;
   /** 0 is off, otherwise a station counted from 1. Left out, station 1 plays. Only heard while driving. */
   radio?: number; /** How loud it plays, against a stock car's 1. */ volume?: number;
+  /** Somebody else's car, with the radio turned down. */
+  low?: boolean;
   /** Everything near enough to hear that keeps sounding, each with its place. */
   sources?: Source[];
   /** How loud each sound that is all round is, out in the open. */
@@ -206,6 +210,11 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const f = band(1500, 0.8), g = band(3100, 5), knocks = [0, 0.05 + rnd() * 0.025, 0.12 + rnd() * 0.03];
     return close(normal(make(0.24, t => f(rnd()) * 0.8 * Math.sin(Math.PI * Math.min(1, t / 0.24)) + knocks.reduce((n, k, i) => n + (t < k ? 0 : (1 - i * 0.25) * decay(t - k, 0.012) * (g(rnd()) * 2 + Math.sin(TAU * 610 * (t - k)))), 0))));
   } },
+  // One pawl dropping into the next tooth.
+  freewheel: { level: 0.05, variants: 4, bend: 0.06, wave: () => { const f = band(4600, 4); return close(normal(make(0.035, t => f(rnd()) * decay(t, 0.0035) + 0.25 * bell(t, 3900, 0.006)))); } },
+  // A thumb lever bell, struck twice.
+  bikebell: { level: 0.22, variants: 2, bend: 0.01, gap: 0.2, wave: () => close(normal(make(1.1, t => (bell(t, 2350, 0.28) + 0.8 * bell(t - 0.11, 2350, 0.34)) * Math.min(1, (1.1 - t) * 4)))) },
+  cards: { level: 0.08, variants: 4, bend: 0.12, wave: () => { const f = band(1300, 1.4); return close(normal(make(0.045, t => f(rnd()) * decay(t, 0.009)))); } },
   // Latch, a short hinge creak, then the frame.
   door: { level: 0.3, variants: 2, bend: 0.05, wave: () => {
     const f = band(2100, 2), g = low(700), c = band(760, 5), pitch = 85 + rnd() * 12;
@@ -717,7 +726,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);
@@ -942,7 +951,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const n = r ? r.variants : 4, bend = r ? r.bend : 0.06, b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, level, 1 + (Math.random() * 2 - 1) * bend, heard ? world : fx, heard ?? { pan: 0, wet: PLAIN.has(name) ? 0 : here.wet / Math.max(1, here.reach) });
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0 }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0 }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -962,7 +971,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;
       if (on !== station) { if (station >= 0) hold('radio' + station, 0, fx); station = on; }
-      if (on >= 0) hold('radio' + on, 0.3 * volume, fx, 1, 0.25);
+      if (on >= 0) hold('radio' + on, (low ? 0.1 : 0.3) * volume, fx, 1, 0.25);
       hold('static', on >= 0 && !waves.has('radio' + on) ? 0.05 : 0, fx, 1, 0.05);
 
       place(sources);

@@ -27,12 +27,14 @@ const hours = (s: Sim, c: number, n: number, each?: () => void) => { for (let h 
 
 describe('two products on one corner', () => {
   it('sells both on what one corner buys, and turns the corner both ways', () => {
-    const take = (second?: Good) => {
-      const { s, c, b, p } = set(4, 'weed', second), said = forecast(s, c, 'weed', p, second).took * 7, bump = s.bump.bind(s); let n = 0; s.bump = (k, v) => { if (k === 'cornerCash') n += v ?? 1; bump(k, v); };
+    const take = (second?: Good, seed = 4) => {
+      const { s, c, b, p } = set(seed, 'weed', second), said = forecast(s, c, 'weed', p, second).took * 7, bump = s.bump.bind(s); let n = 0; s.bump = (k, v) => { if (k === 'cornerCash') n += v ?? 1; bump(k, v); };
       hours(s, c, 24 * 7, () => { s.state.heat.fill(0); Object.assign(b.store, stock); }); return { n, s, c, said };
     };
     const one = take(), two = take('vapes'); expect(goodsOf(pitchAt(two.s, two.c)!)).toEqual(['weed', 'vapes']); expect(goodsOf(pitchAt(one.s, one.c)!)).toEqual(['weed']);
-    expect(moodOf(two.s, two.c, 'relaxed')).toBeGreaterThan(5); expect(moodOf(two.s, two.c, 'trendy')).toBeGreaterThan(5); expect(moodOf(one.s, one.c, 'trendy')).toBe(0); expect(two.n).toBeGreaterThan(one.n * 0.9);
+    expect(moodOf(two.s, two.c, 'relaxed')).toBeGreaterThan(5); expect(moodOf(two.s, two.c, 'trendy')).toBeGreaterThan(5); expect(moodOf(one.s, one.c, 'trendy')).toBe(0);
+    // One city's week swings from 0.6 to 1.7 times, so the takings are compared over three.
+    const more = [5, 6]; expect(more.reduce((n, x) => n + take('vapes', x).n, two.n)).toBeGreaterThan(more.reduce((n, x) => n + take(undefined, x).n, one.n) * 0.9);
     expect(two.n / two.said).toBeGreaterThan(0.7); expect(two.n / two.said).toBeLessThan(1.4); expect(two.s.state.x.corners.had[two.c] ?? 0).toBeLessThanOrEqual(1);
   });
   it('keeps the trendy crowd away from Brick, and the same thing twice is one thing', () => {

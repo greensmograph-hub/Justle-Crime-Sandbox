@@ -75,7 +75,7 @@ export function bladeAt(city: City, l: Lot): number | null {
 /** What is taped to the inside of the glass. Many windows show the same few. */
 const NOTES: [string, string, number, number][] = [['HELP', 'WANTED', 0xf4e8b0, 0x8a1c18], ['NO', 'CHANGE', 0xf0ece0, 0x202020], ['BACK IN', '5 MIN', 0xf0ece0, 0x24408a], ['LOST CAT', 'CALL 0117', 0xf8f4e8, 0x202020], ['ROOM', 'FOR RENT', 0xf0d0a0, 0x202020], ['SMILE', 'CAMERA ON', 0xf4d030, 0x202020], ['CASH', 'ONLY', 0xf08030, 0xffffff], ['SALE', 'TODAY', 0xd02828, 0xffffff], ['PLEASE', 'PULL', 0xe8e8e8, 0x202020], ['BAND', 'NEEDS DRUMMER', 0xa0e0a0, 0x202020]];
 /** Which of the city's own products a kind of shop advertises in its window. */
-const STOCKED: Partial<Record<BizKind, (Item | 'cola' | 'beer')[]>> = { corner: ['snacks', 'sims', 'cola', 'beer'], gas: ['snacks', 'water', 'cola'], liquor: ['beer'], diner: ['cola'], garden: ['soil', 'seeds'], print: ['paper', 'ink'], phones: ['sims', 'discs'], video: ['discs', 'snacks'], arcade: ['cola', 'snacks'], gym: ['water'], records: ['discs'], bar: ['beer'], streetwear: ['tees'], laundry: ['cola'] };
+const STOCKED: Partial<Record<BizKind, (Item | 'cola' | 'beer')[]>> = { corner: ['snacks', 'sims', 'cola', 'beer'], gas: ['snacks', 'water', 'cola'], liquor: ['beer'], diner: ['cola'], garden: ['soil', 'seeds'], print: ['paper', 'ink'], phones: ['sims', 'discs'], video: ['discs', 'snacks'], arcade: ['cola', 'snacks'], gym: ['water'], records: ['discs'], cycles: ['water'], bar: ['beer'], streetwear: ['tees'], laundry: ['cola'] };
 
 /** Blocks that are drawn and hidden together, in metres. */
 const PATCH = 110;
