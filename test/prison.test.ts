@@ -5,6 +5,7 @@ import { Sim } from '../src/sim/sim';
 import { rentUnit, accounts } from '../src/sim/lease';
 import { WAYS_OUT } from '../src/sim/war';
 import { timeRows } from '../src/ui/prison';
+import { SCENE, lapseSeconds, served } from '../src/ui/prisonScene';
 import { planOf, unitOf } from '../src/world/interior';
 
 const wanted = (s: Sim) => pressFile(s, 100, 'Everything');
@@ -69,5 +70,15 @@ describe('federal prison', () => {
     const way = WAYS_OUT.find(w => w.label === 'Take a plea')!, s = new Sim(7); expect(way.off!(s)).not.toBeNull();
     s.bump('cityWars'); s.bump('heists', 2); expect(way.off!(s)).toBeNull(); const full = sentence(s); expect(way.take(s).ok).toBe(true);
     expect(s.state.x.prison.served).toBeLessThan(full); expect(s.state.x.prison.last!.plea).toBe(true);
+  });
+});
+
+describe('the time-lapse', () => {
+  it('counts from nothing to the whole sentence, never going back, and never drags', () => {
+    for (const years of [1, 4, 10]) {
+      const length = lapseSeconds(years); expect(length).toBeGreaterThanOrEqual(SCENE.least); expect(length).toBeLessThanOrEqual(SCENE.most);
+      expect(served(0, years)).toEqual({ years: 0, months: 0, done: false }); expect(served(length, years)).toEqual({ years, months: 0, done: true });
+      let last = 0; for (let t = 0; t <= length; t += 0.1) { const s = served(t, years), m = s.years * 12 + s.months; expect(m).toBeGreaterThanOrEqual(last); last = m; }
+    }
   });
 });

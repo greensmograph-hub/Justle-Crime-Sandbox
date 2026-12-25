@@ -8,7 +8,7 @@ import { TracerView } from './render/tracers';
 import { FumesView } from './render/fumes';
 import { clock } from './game/steam';
 import { openRest } from './ui/rest';
-import { openRelease } from './ui/prison';
+import { sentenceScene } from './ui/prisonScene';
 import { openShelf } from './ui/shelf';
 import { popFound, searchBar } from './ui/search';
 import { openCasherSafe, openGuard } from './ui/safe';
@@ -158,7 +158,7 @@ class Session {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
-      }, save: () => this.save(), released: () => this.show(() => openRelease(this.game, this.panel)), keepCopy: () => store.keep(JSON.stringify(this.game.snapshot())),
+      }, save: () => this.save(), released: () => this.released(), keepCopy: () => store.keep(JSON.stringify(this.game.snapshot())),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
@@ -184,6 +184,14 @@ class Session {
   /** The car in the garage set, while it is worked on there. Made the first time. */
   private garage: GarageStage | null = null;
   show(f: () => void) { release(); f(); }
+  /** A scene over the whole screen is up, and nothing else is played until it is closed. */
+  cutscene = false;
+  /** Out of federal prison: the sentence, the years and what was waiting. */
+  private released() {
+    const r = this.game.sim.state.x.prison.last; if (!r) return;
+    this.panel.close(); release(); this.cutscene = true;
+    sentenceScene(r, (n, v) => audio.play(n, v), () => { this.cutscene = false; grab(); });
+  }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -387,7 +395,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   if (playing && runOver(session.game.sim)) finale();
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
