@@ -650,6 +650,32 @@ span.chips { margin: 4px 0 0; }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
 
+/* Passing the torch to whoever takes over, see ui/torch.ts. Beats are classes added as the scene goes. */
+#torch { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #050304; color: var(--ink); font: 24px/1.25 var(--font); text-align: center; overflow: hidden; animation: torch-in .5s ease both; }
+#torch::before, #torch::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: #000; z-index: 1; animation: torch-bar .7s ease both; }
+#torch::before { top: 0; } #torch::after { bottom: 0; --from: 100%; }
+#torch h1 { margin: 0; font: 72px/1 var(--font); color: var(--bad); text-shadow: 0 4px 0 #3a0608, 0 0 28px rgb(255 40 40 / .55); animation: torch-slam .55s .2s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+#torch canvas { width: min(640px, 92vw, 80vh); aspect-ratio: 2; image-rendering: pixelated; border: 1px solid var(--line); }
+#torch .card { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 250px; }
+#torch .card > * { visibility: hidden; margin: 0; }
+#torch .card > .on { visibility: visible; animation: torch-rise .35s ease backwards; }
+#torch .name { font: 60px/1 var(--font); color: var(--goal); }
+#torch .name.on { animation: torch-slam .5s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+#torch .file { width: min(460px, 86vw); }
+#torch .file b { display: flex; justify-content: space-between; font-weight: normal; }
+#torch .file > span { display: block; height: 14px; border: 1px solid var(--line); }
+#torch .file i { display: block; height: 100%; background: var(--bad); transition: width 1.1s cubic-bezier(.3, 0, .2, 1); }
+#torch .bad { color: var(--bad); } #torch .cash { color: var(--cash); }
+#torch button { font: 28px/1 var(--font); padding: 10px 26px; background: var(--goal); color: #111; border: 0; cursor: pointer; }
+#torch .skip { position: absolute; right: 24px; bottom: calc(7vh + 8px); font-size: 20px; opacity: .6; z-index: 2; }
+#torch.shake { animation: torch-shake .4s linear; }
+@keyframes torch-in { from { opacity: 0; } }
+@keyframes torch-bar { from { translate: 0 var(--from, -100%); } }
+@keyframes torch-slam { from { opacity: 0; scale: 2.4; } }
+@keyframes torch-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes torch-shake { 20% { translate: -9px 4px; } 40% { translate: 7px -5px; } 60% { translate: -5px -2px; } 80% { translate: 3px 2px; } }
+@media (prefers-reduced-motion: reduce) { #torch, #torch *, #torch::before, #torch::after { animation: none !important; transition: none !important; } }
+
 /* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
 #panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
 #panel.finale .pairs { text-align: left; }

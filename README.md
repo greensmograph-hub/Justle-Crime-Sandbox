@@ -782,6 +782,7 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 | Gangs' hostility | no change | +10 | +25 |
 
 - **Carrying on.** The new boss leaves the city's people and the payroll, and the player takes their name and skin, rested and in their own clothes. Home, places, bank, stock and weapons stay. Their crew skills work for the whole outfit a little (careful, talker, quick, solid), and the past picked in the new game screens no longer applies. The old boss's record is kept with `passOn` for the final screen.
+- **The scene.** `src/ui/torch.ts` plays over a still game: the flame goes across, the old boss walks off, and the new name, the federal file counting down and what was lost land in turn. A key or click skips to the end. `handOver` leaves it in `state.x.handover.scene` until it has been seen, so it survives a reload.
 
 ## Federal prison
 
