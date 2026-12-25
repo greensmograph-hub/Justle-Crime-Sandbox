@@ -768,7 +768,7 @@ The blocks round a corner also change with what sells there most (`src/sim/scene
 
 ## Federal prison
 
-`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows and the Released card, `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
 
 - **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
 - **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
