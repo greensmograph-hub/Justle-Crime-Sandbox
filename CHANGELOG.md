@@ -7,6 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
 - The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
+- Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
 - A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
 - Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
 - Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.

@@ -389,6 +389,13 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .theft kbd { margin-right: 4px; }
 
 /* A race */
+/* The tour's card would sit on top of the list of parts. */
+body:has(.breaker) #tourcard { display: none; }
+#minigame:has(.breaker) { width: min(980px, 94vw, 150vh); }
+.breaker canvas { display: block; width: 100%; aspect-ratio: 960 / 500; margin: 8px 0; border: 1px solid var(--line); background: #000; }
+.breaker .keys { display: block; margin: 0; }
+.breaker kbd { margin: 0 4px 0 12px; }
+.breaker kbd:first-child { margin-left: 0; }
 #minigame:has(.race) { width: min(980px, 94vw); }
 .race canvas { display: block; width: 100%; aspect-ratio: 960 / 430; margin: 8px 0; border: 1px solid var(--line); background: #000; }
 .race .keys { display: block; margin: 0; }

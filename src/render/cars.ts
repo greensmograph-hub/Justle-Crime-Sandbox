@@ -14,7 +14,7 @@ import { NEONS, PAINTS, RIMS, STRIPES, TINTS, boostOf } from '../sim/tune';
 /** Closer than this a car has turning wheels and working doors. */
 const NEAR = 55, PIECES = 900, SPRITES = 900;
 /** Damaged cars drawn at once. Each has a row in a small table the shader reads: its dents, glass, state, and where its doors hang. */
-const HARMED = 64, COLS = 22, DOORS = 10, /** Paint, stripes, rims and window tint, after the doors. */ TUNED = 18;
+export const HARMED = 64, COLS = 22, DOORS = 10, /** Paint, stripes, rims and window tint, after the doors. */ TUNED = 18;
 /** What a piece is, for the shader: the body, a door (from 1), a bare rim, its barrel, a tire with no wheel in it, or a wheel with new rims. */
 const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22, /** A wheel with other rims in it. */ custom: 23 };
 type Ids = { whole: number; open: number; inside: number; far: number; wheel: number; parts: number[]; stand: number };
@@ -57,17 +57,7 @@ export class CarView {
     const h = c.harm; const bike = SPECS[c.kind].bike;
     const u = c.tune, dressed = !!u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined;
     if (this.rows >= HARMED || (!dressed && !h.burnt && (bike ? !h.fire : !h.dents.length && !h.glass.some(v => v > 0)))) return 0;
-    const s = SPECS[c.kind], row = this.rows++, at = row * COLS * 4, t = this.table; t.fill(0, at, at + COLS * 4);
-    // A dent sized for a car would fold a motorcycle up.
-    if (!bike) h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
-    t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, this.coat[KIND[c.kind].skins[c.color % KIND[c.kind].skins.length]]], at + 36);
-    if (dressed) {
-      const put = (col: number, hex: number, w: number) => { t.set([((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, w], at + (TUNED + col) * 4); };
-      // The finish is the whole number, and how badly it went on is the rest.
-      if (u!.paint !== undefined) put(0, PAINTS[u!.paint].hex, 1 + (u!.finish ?? 0) + 0.9 * (1 - (u!.coat ?? 1)));
-      if (u!.stripe !== undefined) put(1, STRIPES[u!.stripe].hex, 1); if (u!.rims !== undefined) put(2, RIMS[u!.rims].hex, 1 + RIMS[u!.rims].cut); if (u!.tint !== undefined) put(3, TINTS[u!.tint].hex, 1);
-    }
-    KIND[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4)); return row;
+    const row = this.rows++; dressRow(this.table, row, c, this.coat); return row;
   }
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
   update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
@@ -172,6 +162,20 @@ export class CarView {
   }
   private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
 }
+/** One car's row of the table: its dents, glass, state, new paint, and where its doors hang. */
+export function dressRow(t: Float32Array, row: number, c: Pick<Car, 'kind' | 'color' | 'tune' | 'harm'>, coat: number[]) {
+  const s = SPECS[c.kind], h = c.harm, u = c.tune, at = row * COLS * 4; t.fill(0, at, at + COLS * 4);
+  // A dent sized for a car would fold a motorcycle up.
+  if (!s.bike) h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
+  t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, coat[KIND[c.kind].skins[c.color % KIND[c.kind].skins.length]]], at + 36);
+  if (u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined) {
+    const put = (col: number, hex: number, w: number) => { t.set([((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, w], at + (TUNED + col) * 4); };
+    // The finish is the whole number, and how badly it went on is the rest.
+    if (u.paint !== undefined) put(0, PAINTS[u.paint].hex, 1 + (u.finish ?? 0) + 0.9 * (1 - (u.coat ?? 1)));
+    if (u.stripe !== undefined) put(1, STRIPES[u.stripe].hex, 1); if (u.rims !== undefined) put(2, RIMS[u.rims].hex, 1 + RIMS[u.rims].cut); if (u.tint !== undefined) put(3, TINTS[u.tint].hex, 1);
+  }
+  KIND[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4));
+}
 /** The box on the roof of a taxi, in metres from the middle of the car on the road. */
 const SIGN = { x: 0, y: 1.55, z: 0.2, w: 0.5, h: 0.12, deep: 0.1 };
 /** Which way a dent pushes the metal: straight in from the side or end it is on, and at a slant from a corner. */
@@ -179,7 +183,7 @@ function inwards(d: { x: number; z: number }): [number, number] { const x = -Mat
 /** A lamp goes out when the metal round it has been pushed in. */
 const broken = (h: Harm, x: number, z: number, kind: CarKind) => h.burnt || h.dents.some(d => d.deep > 0.09 && Math.hypot((d.x * SPECS[kind].wide) / 2 - x, (d.z * SPECS[kind].len) / 2 - z) < 0.35 + d.deep * 1.6);
 /** Turns `m` from the body's place into the place of one of its doors. */
-function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
+export function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   const [x, y, z] = p.at;
   if (p.kind === 'slide') { const out = Math.min(1, at * 5) * 0.07; return m.multiply(T.makeTranslation(x + p.side * out, y, z + Math.max(0, at - 0.1) * 1.11 * p.travel!)); }
   m.multiply(T.makeTranslation(x, y, z));
@@ -188,7 +192,7 @@ function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   return m.multiply(T.makeRotationX(p.kind === 'up' ? -at * 1.2 : at * 1.5));
 }
 /** The world's look, with its own small skins. The colour slot of each piece carries the number of its skin. */
-function carMaterial(models: CarModels, table: THREE.DataTexture) {
+export function carMaterial(models: CarModels, table: THREE.DataTexture) {
   const tex = new THREE.DataArrayTexture(models.skins, SKIN, SKIN, models.layers); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex }, uHarm: { value: table } },
