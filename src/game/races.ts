@@ -29,6 +29,9 @@ const far = (g: Game, q: { x: number; z: number }) => Math.hypot(q.x - g.player.
 /** The meet the player is standing at, if they are. */
 export const atMeet = (g: Game): Meet | null => { const m = meetNow(g.sim); return m && far(g, spotOf(g.sim, m)) < HERE ? m : null; };
 
+/** How much of a crowd can be heard at the meet, 0 to 1: it takes the people standing there, and fades with distance. */
+export const meetNoise = (g: Game) => Math.min(1, g.crowd.list.reduce((n, a) => n + (a.kept === 'racefan' && a.mode === 'stand' ? Math.max(0, 1 - far(g, a) / 40) : 0), 0) / 9) * 0.3;
+
 // ---------- setting it up ----------
 /** Whose cars belong to nobody in particular, and can make room. */
 const loose = (c: Car) => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.bought && c.crew === undefined && !c.open;

@@ -1,4 +1,4 @@
-import { DOCK_DEPTH, shoreRect, type Billboard, type Block, type City, type Landmark } from '../world/city';
+import { DOCK_DEPTH, shoreRect, type Billboard, type Block, type City, type Landmark, type Strip } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { facing, polyWalls, ring, type CityBuilder } from './cityKit';
 import type { MeshBuilder, Paint } from './mesh';
@@ -33,6 +33,14 @@ export function entrance(m: CityBuilder, from: number, l: Landmark, out: number,
 }
 
 /** The things you can see over the rooftops. */
+/** How big a station house is, and how deep the lot behind it. */
+const station = (kind: Landmark['kind']) => { const small = kind === 'substation'; return { small, H: small ? 6 : 8, D: small ? 6 : 8.5, top: small ? 5 : 7.2, park: small ? 6.8 : 9.3 }; };
+/** The ground a landmark paves for itself. The block's own paving is cut away under it. */
+export function paved(l: Landmark): Strip[] {
+  if (l.kind === 'cityhall') return [{ x0: l.x - 13, x1: l.x + 13, z0: l.z - 15, z1: l.z - 8 }];
+  if (l.kind !== 'precinct' && l.kind !== 'substation') return [];
+  const { H, D, park } = station(l.kind); return [{ x0: l.x - H - 1.6, x1: l.x + H + 1.6, z0: l.z + D + 0.1, z1: l.z + D + park }];
+}
 export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Colliders) {
   if (sight(m, l, city, walls)) return;
   const from = m.mark, { x, z, y } = l, a = new Shape(m, x, y, z, 1, 0, 0, 1, 0, false, false), stone = a.tex('panel', 0xe0d4b8, 4), dark = a.flat(0x35383c), red = a.flat(0xff3a28, 1), gold = a.flat(0xe0b850, 0.5);
@@ -54,7 +62,7 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       // A broad stone hall with a portico of six columns, a pediment, and a copper dome on a drum of windows.
       const wall = a.tex('panel', 0xe8dcc0, 3), trim = a.tex('panel', 0xf6eed8, 2), copper = a.tex('steel', 0x5aa088, 2), glass = a.flat(0x8ab0c8, 0.35), lit = a.flat(0xffe0a0, 0.6), brick = a.tex('sidewalk', 0xc8bca8, 2);
       // The paved square runs from the steps to the street.
-      a.quad([-13, 0.02, -8], [13, 0.02, -8], [13, 0.02, -15], [-13, 0.02, -15], brick);
+      a.quad([-13, 0, -8], [13, 0, -8], [13, 0, -15], [-13, 0, -15], brick);
       a.box(-13, 0, -8, 13, 9, 10, wall); a.box(-13.25, 9, -8.25, 13.25, 9.6, 10.25, trim); a.box(-12.4, 9.6, -7.4, 12.4, 11, 9.4, wall, stone); a.box(-12.6, 11, -7.6, 12.6, 11.3, 9.6, trim);
       for (const i of [0, 1, 2, 3] as const) {
         const f = i === 0 ? a.at(0, 0, -8, Math.PI) : i === 1 ? a.at(0, 0, 10, 0) : i === 2 ? a.at(-13, 0, 1, -Math.PI / 2) : a.at(13, 0, 1, Math.PI / 2), half = i < 2 ? 13 : 9;
@@ -84,7 +92,7 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
     }
     case 'precinct': case 'substation': {
       // A brick station house with a stone base, blue lamps by the door, and a fenced lot of cruisers behind. Two storeys, or one.
-      const small = l.kind === 'substation', H = small ? 6 : 8, D = small ? 6 : 8.5, top = small ? 5 : 7.2, park = small ? 6.8 : 9.3, rearDoor = 3 - H;
+      const { small, H, D, top, park } = station(l.kind), rearDoor = 3 - H;
       const brick = a.tex('brick', 0xb08468, 3.2), trim = a.tex('panel', 0xd8d0bc, 3), glass = a.flat(0x7a98b0, 0.35), lit = a.flat(0xffe0a0, 0.6), navy = a.flat(0x1c2c5c), lamp = a.flat(0x4c8cff, 1), tar = a.tex('asphalt', 0xc0bcb8, 4), mesh = a.flat(0x6a7078), line = a.flat(0xd8d4c0);
       // The walls, inside the edges of the building's ground, and a flat roof with a stone lip.
       a.box(-H, 0, -D, H, top, D, brick, a.tex('roof', 0xffffff, 4)); a.box(-H - 0.2, top, -D - 0.2, H + 0.2, top + 0.4, D + 0.2, trim, a.tex('roof', 0xffffff, 4)); a.box(-3, top + 0.4, -4, 2, top + 1.2, 1, a.tex('steel', 0x8a9094, 2)); a.tube(H - 3, top + 0.4, 3, H - 3, top + 4.4, 3, 0.05, dark, 0.03, 5); a.blob(H - 3, top + 4.5, 3, 0.1, 0.1, 0.1, red, 1, 0, 6, 4);
@@ -105,8 +113,8 @@ export function landmark(m: CityBuilder, l: Landmark, city: City, walls: Collide
       { const f = a.at(0, 0, -D - 0.12, Math.PI), y = small ? 4.25 : 4.9; disc(f, 0, y, 0.02, 0.62, 0.48, 0.08, gold, 6); disc(f, 0, y, 0.05, 0.46, 0, 0.05, navy, 6); }
       entrance(m, from, l, D + 0.15, D, stone, H - 0.25, D - 0.22, 3.5); m.carve(from, x + rearDoor - 0.48, -1, z + D - 0.4, x + rearDoor + 0.48, y + 2.15, z + D + 0.2);
       // The lot behind: tarmac, painted bays, and chain link on three sides with the way in on the east.
-      const z0 = D, z1 = D + park, W = H + 1.6; a.quad([-W, 0.025, z1], [W, 0.025, z1], [W, 0.025, z0 + 0.1], [-W, 0.025, z0 + 0.1], tar);
-      for (const u of small ? [-4.4, 0, 4.4] : [-7.1, -2.9, 1.3, 5.5]) a.quad([u - 0.05, 0.035, z0 + park - 1.2], [u + 0.05, 0.035, z0 + park - 1.2], [u + 0.05, 0.035, z0 + 1.6], [u - 0.05, 0.035, z0 + 1.6], line);
+      const z0 = D, z1 = D + park, W = H + 1.6, lot = m.mark; a.quad([-W, 0, z1], [W, 0, z1], [W, 0, z0 + 0.1], [-W, 0, z0 + 0.1], tar);
+      for (const u of small ? [-4.4, 0, 4.4] : [-7.1, -2.9, 1.3, 5.5]) m.inlay(lot, x + u - 0.05, z + z0 + 1.6, x + u + 0.05, z + z0 + park - 1.2, y, line);
       const fence = (p0: number, q0: number, p1: number, q1: number) => {
         const n = Math.ceil(Math.hypot(p1 - p0, q1 - q0) / 2.4); for (let i = 0; i <= n; i++) { const u = p0 + ((p1 - p0) * i) / n, v = q0 + ((q1 - q0) * i) / n; a.tube(u, 0, v, u, 2, v, 0.04, mesh, 0.04, 5); }
         for (const h of [0.15, 0.6, 1.05, 1.5, 1.95]) a.tube(p0, h, q0, p1, h, q1, 0.018, mesh, 0.018, 3);

@@ -142,3 +142,28 @@ describe('in the street', () => {
     g.player.x += 300; for (let i = 0; i < 6; i++) racesPlay.step!(g, 0.6); expect(ours()).toHaveLength(0); expect(g.traffic.cars.some(c => c.tune && !c.bought)).toBe(false);
   });
 });
+
+describe('the noise of a race', () => {
+  const play = (skill: number) => {
+    const lane = { car: car('coupe', 1), skill }, d = new Drag([{ name: 'Rico', lane, kind: 'coupe', color: 0, look: 1 }, { name: 'Vee', lane, kind: 'coupe', color: 0, look: 2 }], false, dice(5).next), heard: [number, string][] = [], roar: number[] = [];
+    let puffs = 0; for (let i = 0; i < 4000 && !d.done; i++) { d.step(1 / 60); for (const [s] of d.sounds.splice(0)) heard.push([d.t, s]); roar.push(d.roar); puffs = Math.max(puffs, d.puffs.length); }
+    return { d, heard, roar, puffs };
+  };
+  it('builds from a hush at the lights to a roar at the start and the finish, with horns', () => {
+    const { d, heard, roar, puffs } = play(0.8);
+    expect(roar[30]).toBeLessThan(0.5); expect(Math.max(...roar)).toBeGreaterThan(0.95);
+    expect(heard.filter(([t, s]) => s === 'cheer' && t >= 0 && t < 0.2)).toHaveLength(1);
+    expect(heard.filter(([, s]) => s === 'horn').length).toBeGreaterThanOrEqual(4);
+    expect(heard.filter(([, s]) => s === 'cheer').length).toBeGreaterThanOrEqual(3);
+    expect(d.won).not.toBeNull(); expect(puffs).toBeGreaterThan(10);
+  });
+  it('calls a close finish a photo finish', () => {
+    const lane = { car: car('coupe', 1), skill: 0.8 }, same = new Drag([{ name: 'A', lane, kind: 'coupe', color: 0, look: 1 }, { name: 'B', lane, kind: 'coupe', color: 0, look: 2 }], false, () => 0.5);
+    for (let i = 0; i < 4000 && same.won === null; i++) same.step(1 / 60); expect(same.photo).toBe(true);
+  });
+});
+
+it('does not call a jumped start a photo finish', () => {
+  const lane = { car: car('coupe', 1), skill: 0 }, d = new Drag([{ name: 'You', lane, kind: 'coupe', color: 0, look: 1 }, { name: 'B', lane, kind: 'coupe', color: 0, look: 2 }], true, () => 0.5);
+  d.gas(true); d.clutch(); for (let i = 0; i < 600 && d.won === null; i++) d.step(1 / 60); expect(d.won).toBe(1); expect(d.photo).toBe(false);
+});

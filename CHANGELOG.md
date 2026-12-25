@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A night at the races is louder and livelier: a crowd that builds from a murmur to a roar, horns, a roar off the line, jumping and waving fans, flashing lamps, camera flashes and hazards, more tire smoke and shake, confetti, and a photo finish when it is close. A soft crowd can be heard at the meet in the street.
+- The paving in the Exporter's lot on the quay no longer flickers. The same fault is fixed behind police stations, on the square at City Hall and on the parking decks.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

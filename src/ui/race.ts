@@ -1,6 +1,6 @@
 import type { Sfx } from '../audio';
 import type { MiniGame, Outcome } from '../game/minigame';
-import { SAID, type Drag } from '../game/race';
+import { CLOSE, SAID, type Drag } from '../game/race';
 import { STRIP, type Move } from '../sim/dragrace';
 import { TONES } from './tone';
 
@@ -38,9 +38,17 @@ export class RaceView implements MiniGame {
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(180, 14, 600, 22); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(192, 24, 576, 2); g.fillStyle = '#fff'; g.fillRect(766, 18, 3, 14);
     for (const [r, c] of [[b, TONES.goal], [a, TONES.you]] as const) { g.fillStyle = c; g.beginPath(); g.arc(192 + 576 * Math.min(1, r.x / STRIP.long), 25, 7, 0, 7); g.fill(); }
     font(16); text(race.sides[0].name, 192, 54, TONES.you); text(race.sides[1].name, 768, 54, TONES.goal, 'right');
+    // Neck and neck, it says so.
+    if (race.won === null && race.far > 0.6 && race.gap < CLOSE && Math.floor(race.clock * 4) % 2 === 0) { font(24); text('Neck and neck', W / 2, 62, TONES.goal, 'center'); }
+    if (race.won !== null) this.confetti();
     this.lights(); if (race.mine) this.dial(); else { font(20); text(`${Math.round(a.v * 3.6)} km/h`, 20, H - 20, TONES.you); text(`${Math.round(b.v * 3.6)} km/h`, W - 20, H - 20, TONES.goal, 'right'); }
     const s = race.said; if (s && s.ago < 1.1 && SAID[s.is] && race.won === null) { g.globalAlpha = Math.min(1, (1.1 - s.ago) * 3); font(34 + Math.max(0, 0.15 - s.ago) * 80); text(SAID[s.is], W / 2, 150, GOOD.includes(s.is) ? TONES.cash : TONES.bad, 'center'); g.globalAlpha = 1; }
-    if (race.won !== null) { font(52); const you = race.mine; text(you ? (race.won ? 'You lose' : 'You win') : `${race.sides[race.won].name} wins`, W / 2, 165, you && race.won ? TONES.bad : TONES.cash, 'center'); font(20); text(race.by, W / 2, 195, '#fff', 'center'); }
+    if (race.won !== null) { font(52); const you = race.mine; text(you ? (race.won ? 'You lose' : 'You win') : `${race.sides[race.won].name} wins`, W / 2, 165, you && race.won ? TONES.bad : TONES.cash, 'center'); font(20); text(race.by, W / 2, 195, '#fff', 'center'); if (race.photo) { font(26 + Math.max(0, 0.3 - this.after) * 40); text('Photo finish!', W / 2, 228, TONES.goal, 'center'); } }
+  }
+  /** Bits of paper thrown over the finish, unless it was the player who lost. */
+  private confetti() {
+    const { race, picture: g } = this; if (race.mine && race.won) return; const t = this.after;
+    for (let i = 0; i < 90; i++) { const x = ((i * 0.6180339) % 1) * W + Math.sin(t * 3 + i) * 18, y = -40 - ((i * 0.3819661) % 1) * 190 + t * (130 + (i % 7) * 22); if (y < 0 || y > H) continue; g.fillStyle = [TONES.you, TONES.goal, TONES.cash, '#fff'][i % 4]; g.fillRect(x, y, 6, 3 + 6 * Math.abs(Math.sin(t * 7 + i))); }
   }
   private lights() {
     const { race, picture: g } = this; if (race.t > 1.3) return; g.globalAlpha = Math.min(1, (1.3 - race.t) * 3); g.fillStyle = 'rgba(8,8,10,.88)'; g.beginPath(); g.roundRect(W / 2 - 92, 70, 184, 48, 8); g.fill();

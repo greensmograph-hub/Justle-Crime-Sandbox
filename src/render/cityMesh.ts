@@ -18,7 +18,8 @@ import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
 import { Colliders, type Box } from '../game/physics';
 import { CityBuilder, flatPaint, upward } from './cityKit';
-import { billboard, landmark, quay } from './landmarks';
+import { billboard, landmark, paved, quay } from './landmarks';
+import { yardFloor } from './exporter';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { Decals, heap } from './decals';
 import { lampMap } from './light';
@@ -185,6 +186,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
       // No ground under a landmark with rooms: its own floor lies there.
       for (const l of city.lots) if (l.mark && l.block === b.id) m.carve(slabMark, l.x0 + 0.1, -0.05, l.z0 + 0.1, l.x1 - 0.1, CURB + 0.012, l.z1 - 0.1);
     }
+    // Ground that lays its own surface takes the place of the paving, so that nothing lies just over anything else.
+    if (b.id === swept.block) yardFloor(m, city, slabMark);
+    for (const l of city.landmarks) if (l.block === b.id) for (const r of paved(l)) m.carve(slabMark, r.x0, -0.05, r.z0, r.x1, CURB + 0.012, r.z1);
     let soil: THREE.Mesh | undefined;
     if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = builder(dry); }
     for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), l.barn ? BARNS : tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
