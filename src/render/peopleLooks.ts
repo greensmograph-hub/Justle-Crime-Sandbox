@@ -69,7 +69,7 @@ export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who
   };
   const officer = cop && role !== 'agent' && role !== 'detective';
   const wears: Partial<Look> = boss || goon ? gang > 0 ? gangClothes(gang, boss, female, c) : uniform([RACKS.corner as Rack], female, c)
-    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : role === 'detective' ? uniform(DETECTIVES, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
+    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : role === 'detective' ? uniform(DETECTIVES, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : at.dress ? clothes(kind, role, at, female, c) : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
   if (cop || security) { // Regulation hair.
     if (!wears.shades) wears.shades = c.chance(0.3) ? c.pick([1, 4]) : 0; wears.dye = wears.ink = 0; wears.earrings = 0; if (wears.beard === undefined) wears.beard = officer ? Math.min(beard, 0.3) : beard; person.beardKind = c.pick(['full', 'mustache', 'mustache']); if (officer && !female && c.chance(0.3)) wears.beard = 0.85; if (beardKind === 'mustache') person.beardKind = 'mustache'; if (wears.beard > 0.3) person.beardKind = 'mustache';
     wears.hairKind = female ? c.pick(['bun', 'bun', 'tail', 'pixie'] as const) : HAIR[hairKind].drop > 0 || 'crown' in HAIR[hairKind] ? c.pick(['buzz', 'fade', 'short'] as const) : hairKind;

@@ -1,8 +1,9 @@
 import { Rng } from '../core/rng';
 import { makeNamer } from '../world/names';
-import { lotOf, vacant, type City, type Lot } from '../world/city';
+import { lotOf, vacant, type City, type Lot, type Strip } from '../world/city';
 import { addressOf } from '../world/address';
 import { inside, outFront, raiseSite, sites } from '../world/growth';
+import { placeTerminal } from '../world/airport';
 import { placePrecinct, placeStations, stationGround } from '../world/precinct';
 import { planOf } from '../world/interior';
 import { corporationOf, lessee } from '../world/tenants';
@@ -37,13 +38,18 @@ export function regrow(city: City, s: State) {
   const full = placePrecinct(city);
   built.slice(station.after, small).forEach(raise);
   const added = placeStations(city);
-  built.slice(small).forEach(raise);
-  if (full && first) moveOut(s, full);
-  if (later) for (const l of added) moveOut(s, l);
+  // The airfield's terminal came later still, so sites finished before it keep their numbers.
+  const unbuilt = station.terminal === undefined, terminal = (station.terminal ??= built.length);
+  built.slice(small, terminal).forEach(raise);
+  const field = placeTerminal(city);
+  built.slice(terminal).forEach(raise);
+  if (full && first) moveOut(s, full, stationGround(full));
+  if (later) for (const l of added) moveOut(s, l, stationGround(l));
+  if (field && unbuilt) moveOut(s, field, field);
 }
 /** Nothing of an older game is left inside the walls that have gone up, and nobody is standing in them. */
-function moveOut(s: State, l: Lot) {
-  const g = stationGround(l), out = outFront(l), covered = (p: { x: number; z: number }) => p.x > g.x0 && p.x < g.x1 && p.z > g.z0 && p.z < g.z1;
+function moveOut(s: State, l: Lot, g: Strip) {
+  const out = outFront(l), covered = (p: { x: number; z: number }) => p.x > g.x0 && p.x < g.x1 && p.z > g.z0 && p.z < g.z1;
   const ride = s.x?.needs?.ride;
   for (const c of [...(s.crates ?? []), ...(s.x?.dolly?.list ?? []), ...(s.car ? [s.car] : []), ...(ride ? [ride] : []), ...(s.at ? [s.at] : [])]) if (covered(c)) { c.x = out.x; c.z = out.z; }
 }

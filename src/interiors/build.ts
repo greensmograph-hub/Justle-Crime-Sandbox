@@ -27,8 +27,9 @@ import { HALLS, HALL_SKINS } from './rooms/halls';
 import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
 import { HANGOUTS, HANGOUT_SKINS } from './rooms/hangouts';
 import { PRECINCT, PRECINCT_SKINS } from './rooms/precinct';
+import { AIRPORT_ROOMS, AIRPORT_SKINS } from './rooms/airport';
 
-const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS, ...PRECINCT }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS, ...PRECINCT_SKINS };
+const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS, ...PRECINCT, ...AIRPORT_ROOMS }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS, ...PRECINCT_SKINS, ...AIRPORT_SKINS };
 const TALL_LOOK: Record<string, string> = { loft: 'skyloft', open: 'openplan' };
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */

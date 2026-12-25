@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
+- A detailed private jet with boarding steps stands in the hangar.
+- The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
 - Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.
 - The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
 - Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.

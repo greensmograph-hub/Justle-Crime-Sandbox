@@ -25,6 +25,7 @@ const ROWS: Record<Staff, { title: string; say: string; rows?: (g: Game) => Row[
   security: { title: 'Airport security', say: 'No guns past this gate, and bags get searched. The fence has cameras, and the people behind them are federal.' },
   clerk: { title: 'Ticket counter', say: 'Commuter flights, and a connection to anywhere for whoever has a passport in a good enough name. You have no reason to leave yet.' },
   pilot: { title: 'Private hangar', say: 'I fly people who would rather not queue. It costs more than a ticket and I ask less. Come back when you need to be gone.' },
+  ground: { title: 'Ramp chief', say: 'Jets, fuel and bags all go through me. Keep off the runway and we will get on fine.' },
   handler: { title: 'Baggage handler', say: 'Everything goes through my hands before it goes anywhere.', rows: handler },
   freight: { title: 'Air freight', say: 'Cars go out crated, one a day. Clean papers, no questions abroad.', rows: freight },
 };

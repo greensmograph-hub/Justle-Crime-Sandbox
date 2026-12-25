@@ -1,5 +1,6 @@
+import { TERMINAL } from './airport';
 import type { Layer } from '../render/textures';
-import { FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, entryU, fromCore, hasLobby, houseOf, lotFrame, reachOf, shopCentre, shopLevel, shopSpan, streetShop, tipRoom, type City, type Lot } from './city';
+import { CURB, FLOOR, GROUND_FLOOR, PASSAGE, SIDE, WALL, baysIn, besideShop, clip, entryU, fromCore, hasLobby, houseOf, lotFrame, reachOf, shopCentre, shopLevel, shopSpan, streetShop, tipRoom, type City, type Lot } from './city';
 
 /** Wall and window textures for each district, by building style. */
 export const FACADE: Record<string, [Layer, Layer][]> = {
@@ -59,6 +60,7 @@ export function signSpan(l: Lot): [number, number] {
 export const GROUND_TOP = 2.9;
 /** The glass in the front or back wall of one floor, at real heights, so rooms can see out exactly where the street sees in. */
 export function windowsOf(city: City, l: Lot, level: number, back: boolean): Pane[] {
+  if (l.mark === 'terminal') return level || back ? [] : TERMINAL.panes.map(([u0, u1]) => ({ u0, u1, y0: CURB + TERMINAL.sill, y1: CURB + TERMINAL.head }));
   if (l.mark) return [];
   const tex = facadeOf(city, l)[1], { w } = lotFrame(l);
   if (level === 0) return back ? [] : groundWalls(l).flatMap(r => panes(tex, r.u0, r.u1, r.reps, 0, GROUND_TOP));
