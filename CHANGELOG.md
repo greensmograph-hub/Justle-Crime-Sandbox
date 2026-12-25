@@ -12,6 +12,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A night at the races is louder and livelier: a crowd that builds from a murmur to a roar, horns, a roar off the line, jumping and waving fans, flashing lamps, camera flashes and hazards, more tire smoke and shake, confetti, and a photo finish when it is close. A soft crowd can be heard at the meet in the street.
 - The paving in the Exporter's lot on the quay no longer flickers. The same fault is fixed behind police stations, on the square at City Hall and on the parking decks.
 - You can keep cars now. Warehouses with a big door, and garages or chop shops of your own, each take a few, standing on the floor where you can see them. A car you win at the races can be sent straight there, so you no longer have to swap or sell it. Phone, Empire, Your cars: put your own away, have one brought round (yours goes back in its place) or sell it. A crew member drives it, or somebody does for $40.
+- The cars up in parking garages are real ones now, not colored blocks. Break in, open the doors and trunk, and drive them down the ramps and out. The spaces across the way to the ramps are left empty, so there is room to get through. You can drive up too, and a car you leave up there is still there after loading.
 
 ## 0.73.0
 
@@ -58,7 +59,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.
 - Cured jars and edibles can be sold by hand in the street. Corners sell bags first, then jars and edibles, and loose weed only when there is nothing else.
 - Bagging by hand: buds bounce in, each bag wobbles, and a heat sealer claps it shut.
-- The cars up in parking garages are real ones now, not colored blocks. Break in, open the doors and trunk, and drive them down the ramps and out. The spaces across the way to the ramps are left empty, so there is room to get through. You can drive up too, and a car you leave up there is still there after loading.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 - Two wholesalers supply those shops, and will sell to you by the crate for less than shop prices once you have a shop of your own or a shopkeeper puts in a word. Phone, Order page, shows the way.
 - A shopkeeper who put in a word minds if you sell shops the goods their wholesaler carries. Each takes it their own way: some want a share, some don't care, some will shut you out. What they say when you ask gives it away, and you can tell them up front or keep quiet.
