@@ -17,7 +17,9 @@ import { warNow, type WayOut } from './war';
  */
 export interface Boss { id: number; first: string; last: string; /** The number their looks come from. */ seed: number; since: number; skills: Partial<Record<Skill, number>> }
 /** The records of earlier bosses are kept with the other endings, see `pastBosses`. */
-export interface Handover { /** Who the player is now, or null for whoever started. */ boss: Boss | null }
+export interface Handover { /** Who the player is now, or null for whoever started. */ boss: Boss | null; /** The handover still to be shown on screen (ui/torch.ts), or null once seen. */ scene: Torch | null }
+/** What the scene of passing it on shows. */
+export interface Torch { name: string; first: string; seed: number; old: string; fit: Fit; /** The federal file before and after. */ from: number; to: number; lost: number; walked: string[] }
 
 export const HANDOVER: Record<Fit, {
   /** Share of the federal file and of district heat that is left. Never over half. */ chase: number;
@@ -77,10 +79,12 @@ export function handOver(sim: Sim, id: number): Result {
   const self = me(sim); self.energy = 100; self.cups = 0; self.fed = null; delete self.warm; delete self.reps; delete self.jumped; self.worn = {}; self.clean = 1; self.cut = 0; s.health = 100;
 
   // The chase was after the old boss. What is left of it is what sticks to the outfit.
+  const before = Math.round(s.x.feds.file);
   passOn(sim, record);
   const f = s.x.feds; f.file = Math.floor(f.file * H.chase); f.indicted = false; f.search = null; f.watch = -1; f.rat = -1; f.hint = false; f.proof.length = Math.min(f.proof.length, 1); f.told = stageOf(sim);
   s.heat = s.heat.map(h => h * H.chase);
 
+  x.scene = { name, first: p.first, seed: p.look, old, fit, from: before, to: f.file, lost, walked: gone.map(q => q.first) };
   const left = gone.length ? ` ${gone.map(q => q.first).join(' and ')} walked out.` : '';
   const how = fit === 'smooth' ? 'It went smoothly.' : fit === 'shaky' ? 'It was a bumpy week.' : 'It went badly.';
   const text = `You are ${name} now. ${how}${left}${lost ? ` ${money(lost)} went missing on the way.` : ''} The federal file is down to ${f.file}.`;
@@ -100,7 +104,7 @@ export const HANDOVER_WAY: WayOut = {
 };
 
 export const handover = {
-  fresh: (): Handover => ({ boss: null }),
+  fresh: (): Handover => ({ boss: null, scene: null }),
   ready(): void { addWay(HANDOVER_WAY); },
   // What they were good at on the payroll, they are good at in charge.
   bend(sim: Sim, what: Bend): number {
