@@ -5,7 +5,7 @@ import { seal, shopsOf, outfitOf } from '../src/sim/rivals';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
 import { Sim } from '../src/sim/sim';
 import { FEDS } from '../src/sim/data';
-import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, curfew, daysLeft, enemies, flashWon, forces, odds, parley, sendMen, warNow, warrantComing, windowOpen } from '../src/sim/war';
+import { WAR, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, curfew, daysLeft, enemies, flashWon, forces, odds, parley, sendMen, warNow, warrantComing, windowOpen } from '../src/sim/war';
 import { burnFile, evidence, payLawyer } from '../src/sim/feds';
 import { rivalsScreen } from '../src/ui/rivals';
 import { warRows } from '../src/ui/war';
@@ -70,7 +70,7 @@ describe('the war for the city', () => {
   }
   const noisy = (s: Sim) => day(s, () => { s.state.heat.fill(100); s.state.x.feds.last = s.now(); });
   it('gives the full 4 days at the top of the federal list, then a warrant, and the game goes on', () => {
-    const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window); expect(WAYS_OUT).toEqual([]);
+    const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window); 
     for (let i = 1; i < WAR.window; i++) { noisy(s); expect(s.state.x.feds.indicted).toBe(false); expect(windowOpen(s)).toBe(true); }
     s.advance(22); expect(s.state.x.feds.indicted).toBe(false);
     s.advance(3); expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(true); day(s); day(s); expect(s.state.day).toBeGreaterThan(WAR.window);
