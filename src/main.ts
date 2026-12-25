@@ -99,7 +99,8 @@ import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
-import { setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
+import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
+import { showScenarioEnd } from './ui/finale';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -310,7 +311,10 @@ function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new 
 let lookAt = 0;
 function watchRun(dt: number) {
   if ((lookAt -= dt) > 0) return; lookAt = 0.5;
-  watchScenario(session.game.sim);
+  const g = session.game;
+  if (watchScenario(g.sim) === 'next') pointTheWay(g);
+  // The end screen waits for a free moment, and stays owed until it has been seen.
+  if (g.sim.state.x.scenario.show && !g.mini && !g.fallen && !g.flung && !g.bay) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
   if (!inRun) return;
   const met = advanceRun(session.game.sim);
   tour.progress(met);
@@ -413,7 +417,7 @@ const menu = new MainMenu($('menuBody'), {
   tour: () => tour.open(),
   saved: saved && { day: saved.day, cash: saved.dirty, bank: saved.bank, corners: session.game.sim.corners(0), total: turf(session.game.city) },
   resume: () => begin(null),
-  start: (seed, chosen, forTour, scenario) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario); if (forTour) touring = true; begin(sim); tour.drawCard(); },
+  start: (seed, chosen, forTour, scenario, length) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario, length); if (forTour) touring = true; begin(sim); tour.drawCard(); },
   lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
 });

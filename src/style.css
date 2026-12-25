@@ -649,3 +649,10 @@ span.chips { margin: 4px 0 0; }
 @media (max-width: 1000px) { .hublist { width: 200px; } .hsplit { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .hubstats .stat { min-width: 0; } }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
+
+/* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
+#panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
+#panel.finale .pairs { text-align: left; }
+#panel.finale p.total { font-size: 42px; animation: finale-stamp .5s .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes finale-in { from { opacity: 0; scale: .9; } }
+@keyframes finale-stamp { from { opacity: 0; scale: 1.8; } }

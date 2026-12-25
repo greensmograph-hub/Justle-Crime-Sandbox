@@ -52,7 +52,7 @@ describe('test tour scenarios', () => {
     expect(scenarioReport(m)).toContain('SCENARIO: Grow house'); expect(scenarioReport(m)).toContain('paid nothing');
   });
   it('marks the goal once the sales add up, and stops the clock there', () => {
-    const s = build().sim; s.state.stats.weedCash = 3000;
+    const s = build().sim; s.state.stats.weedCash = 5000;
     expect(advanceRun(s).map(t => t.id)).toContain('weed.goal');
     s.advance(30); expect(runLines(s)[0]).toBe('Goal reached on day 1 (0 hours in)');
   });
