@@ -7,6 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
 - The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
+- Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
 
 ## 0.72.0
 
