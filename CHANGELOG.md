@@ -2,8 +2,9 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## 0.73.0
+## Unreleased
 
+- Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
 - County barns are real barns inside: one open floor of dirt or boards under a high roof with posts and beams, wide doors, stalls and a hayloft up a flight of steps. There is still floor for racks, planters and equipment. In a game already under way, a barn where you have something keeps its old rooms; the others change.
 - The motorcycle club dresses like one: patched leather and denim vests, jeans, boots, bandanas, beards and ink. There are four of them by the roadhouse.
 - The county sheriff's people wear tan and brown, a wide hat and a star.
