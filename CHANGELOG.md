@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- The new phone's Jobs page is rebuilt. Jobs are listed with the most urgent first, and the one you pick shows its stage, its numbers and only the choices for that stage. Bust up jobs can be handed to a corner crew, finished ones can be collected, and a bigger job's reward picked, all from the phone. Heists have a planner at the top of the list: pick the target, the approach and the help, then mark the way. The old heist notes are one click from it.
+
 ## 0.75.0
 
 - You can leave the country. In the days after the war for the city, "Leave the country" is on the phone under Rivals: take a commuter flight or a private jet from the county airfield, or a berth on a freighter from the end of the pier. Pay your way, have papers made, choose who comes and how much cash goes in the bag, then set out. The police are looking, federal agents wait by the way out, and the last stretch is on foot: walk while they look away and stand still when they look. Getting through ends the game on a screen with the money, places, crew, corners, the war and who left with you or stayed, and you can go back to before you set out. Getting away plays out first: the city falls behind your boat or plane, the days cross the sea, and you come in to a tropical island.

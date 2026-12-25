@@ -11,14 +11,11 @@ import { HANDFUL } from '../sim/posts';
 import { flats, landOf } from '../sim/landlord';
 import { queue } from '../sim/repairs';
 import { addressOf } from '../world/address';
-import { lotOf, lotPoint } from '../world/city';
+import { lotOf } from '../world/city';
 import { powerCap, powerUsed } from '../sim/power';
-import { bustText, hoursFor as bustHours } from '../sim/bust';
-import { of as exporterOf, paintName } from '../sim/exporter';
-import { PESTS, pestsOf, takeCall } from '../sim/pests';
-import { SPECS, type CarKind } from '../game/carPhysics';
-import { listRows } from './exporter';
 import { gigRows } from './computer';
+import { entries } from './jobs';
+import { freshPlanning, heistPane, heistStatus, jobPane, type Planning } from './jobpane';
 import { openBuilding } from './landlord';
 import { troubleTone } from './crew';
 import { autoAssign, badges, drop, lift, mood, move, takes } from './assign';
@@ -31,8 +28,8 @@ import { isHere, markPlace, marked, dayAt, stations, type Station } from './stat
 import type { Tone } from './tone';
 import type { Action, Panel, RailItem, Row, View } from './panel';
 
-export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; /** The right of the floor shows the crew there, not the station. */ pane: 'station' | 'crew'; /** Whose card is open, or -1 for the list. */ crew: number; trouble: boolean; job: string }
-export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '' });
+export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; /** The right of the floor shows the crew there, not the station. */ pane: 'station' | 'crew'; /** Whose card is open, or -1 for the list. */ crew: number; trouble: boolean; job: string; /** What has been picked on the Jobs pages. */ plans: Planning }
+export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '', plans: freshPlanning() });
 /** Where each page of the classic phone lives now. */
 export function aim(st: HubState, tab: string) {
   if (tab === 'Map' || tab === 'Order') st.section = tab;
@@ -143,18 +140,22 @@ function everyone(g: Game, panel: Panel, st: HubState, hooks: HubHooks) {
 }
 
 // ---------- jobs ----------
-interface Job { id: string; label: string; note: string; tone: Tone; facts: [string, string][]; at?: { x: number; z: number; label: string }; extra?: Action }
-export function jobs(g: Game): Job[] {
-  const { sim } = g, s = sim.state, out: Job[] = [], left = (due: number) => `${Math.max(0, Math.round(due - sim.now()))}h left`;
-  const at = (lot: number) => ({ ...lotPoint(g.city.lots[lotOf(lot)], 0), label: sim.directions(lot) });
-  for (const j of s.jobs) out.push({ id: `j${j.id}`, label: sim.jobText(j), note: `Errand · ${money(j.pay)} · ${left(j.due)}`, tone: j.due - sim.now() < 6 ? 'bank' : 'goal', facts: [['Pays', money(j.pay)], ['Time left', left(j.due)], ['Where', sim.directions(j.target)], ['From', sim.name(s.people[j.giver])]], at: at(j.target) });
-  s.x.bust.jobs.forEach((j, i) => { const lot = j.done ? s.people[j.giver].lot : j.lot; out.push({ id: `b${i}`, label: bustText(sim, j), note: j.done ? `Get paid · ${money(j.pay)}` : `Bust up · ${money(j.pay)} · ${bustHours(sim, j)}h left`, tone: j.done ? 'cash' : 'bad', facts: [['Pays', money(j.pay)], ['Time left', j.done ? 'Done' : `${bustHours(sim, j)}h`], ['Where', sim.directions(lot)]], at: at(lot) }); });
-  const x = exporterOf(sim);
-  if (x.vouched) x.list.forEach((w, i) => { if (w.state !== 'open') return; const name = `${paintName(w.paint)} ${SPECS[w.kind as CarKind].name}`; out.push({ id: `x${i}`, label: `Ship a ${name}`, note: `Exporter · ${money(w.pay)} · ${left(w.due)}`, tone: 'goal', facts: [['Pays', money(w.pay)], ['Time left', left(w.due)], ['Condition', w.wear ? 'A few marks are fine' : 'Not a scratch']], at: { x: w.x, z: w.z, label: name } }); });
-  const P = pestsOf(sim);
-  for (const c of P.calls) out.push({ id: `p${c.place}`, label: `Pests at ${sim.lotName(c.place)}`, note: `${c.who} · ${money(c.pay)} · ${c.taken ? 'you said yes' : 'not taken'}`, tone: 'goal', facts: [['Pays', money(c.pay)], ['Days left', String(Math.max(1, c.due - s.day + 1))], ['Where', sim.directions(c.place)], ['Work', `Spray the place, ${PESTS.hours}h for crew`]], at: at(c.place), ...(c.taken ? {} : { extra: { label: 'Take the job', run: () => takeCall(sim, c.place) } }) });
-  for (const q of s.online.gigs.filter(q => q.taken)) out.push({ id: `g${q.id}`, label: `Render ${q.frames} frames`, note: `${q.client} · ${money(q.pay)} to bank · ${left(q.due)}`, tone: 'net', facts: [['Pays', `${money(q.pay)} to the bank`], ['Done', `${Math.floor(q.frames - q.left)} of ${q.frames} frames`], ['Time left', left(q.due)]] });
-  return out;
+/** The list down the left and the job picked, or the heist board. */
+function jobsView(g: Game, panel: Panel, st: HubState, rows: (n: string) => Row[], heist: boolean): { list: HTMLElement; body?: HTMLElement; rows?: Row[] } {
+  const { sim } = g, o = sim.state.online, plans = st.plans, open = entries(g, plans.going);
+  // Work still to be said yes to from here, rather than in person.
+  const offers = o.gigs.some(q => !q.taken) && sim.state.furn.some(f => f.kind === 'node');
+  if (!(st.job === 'heist' && heist) && !(st.job === 'more' && offers) && !open.some(j => j.id === st.job)) st.job = open[0]?.id ?? (heist ? 'heist' : offers ? 'more' : '');
+  const row = (id: string, emoji: string, title: string, level: string, status: string) => {
+    const b = press(panel, `jobrow ${level}`, () => { st.job = id; plans.heist.notes = false; }, el('i', '', emoji), el('span', '', el('b', '', title), el('small', level, status))); b.setAttribute('aria-pressed', String(st.job === id)); return b;
+  };
+  const [hl, hs] = heist ? heistStatus(g) : ['you', ''];
+  const list = el('aside', 'hublist joblist', ...(heist ? [el('div', 'pinned', row('heist', '🏦', 'Heist board', 'bad', '')) ] : []), ...open.map(j => row(j.id, j.emoji, j.title, j.level, j.status)), ...(offers ? [row('more', '🖥️', 'Render contracts', 'you', 'New offers')] : []));
+  if (heist) { const small = list.querySelector('.pinned small')!; small.className = hl; small.textContent = hs; }
+  if (st.job === 'heist') return plans.heist.notes ? { list, rows: [{ label: '← Heist planner', run: () => { plans.heist.notes = false; } }, ...rows('Heist')] } : { list, body: el('div', 'placepane', heistPane(g, panel, plans)) };
+  if (st.job === 'more') return { list, rows: gigRows(sim, true) };
+  const j = open.find(q => q.id === st.job);
+  return j ? { list, body: el('div', 'placepane', jobPane(g, panel, plans, j, { openMap: () => { st.section = 'Map'; } })) } : { list, rows: [{ h: 'Jobs' }, { p: 'Nothing on. Shopkeepers hand out errands when you catch up with them.' }] };
 }
 
 // ---------- the whole phone ----------
@@ -197,20 +198,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
     return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(g, panel, st, b.lot, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), st.pane === 'crew' ? crewPane(g, panel, st, b.lot, hooks) : inspector(panel, parts.find(x => x.id === st.station)))) });
   }
 
-  if (sec === 'Jobs') {
-    const open = jobs(g), heist = p.names.includes('Heist');
-    if (st.job !== 'more' && !(st.job === 'heist' && heist) && !open.some(j => j.id === st.job)) st.job = open[0]?.id ?? 'more';
-    const list = listed(...open.map(j => pickRow(panel, j.id === st.job, j.tone, j.label, j.note, () => { st.job = j.id; })), pickRow(panel, st.job === 'more', undefined, 'More work', 'Contracts and lists', () => { st.job = 'more'; }), ...(heist ? [pickRow(panel, st.job === 'heist', 'bad', 'Heist', 'The banks', () => { st.job = 'heist'; })] : []));
-    if (st.job === 'heist') return view({ list, rows: p.rows('Heist') });
-    if (st.job === 'more') {
-      const more: Row[] = [...listRows(g), ...(s.online.gigs.some(q => !q.taken) && s.furn.some(f => f.kind === 'node') ? gigRows(sim, true) : [])];
-      return view({ list, rows: more.length ? more : [{ h: 'Work' }, { p: 'Shopkeepers hand out errands when you catch up with them.' }] });
-    }
-    const j = open.find(q => q.id === st.job)!, rows: Row[] = [{ h: j.label, tone: j.tone }, { pairs: j.facts }];
-    if (j.extra) rows.push(j.extra);
-    if (j.at) { const to = j.at; rows.push({ row: [{ label: 'Set marker', main: true, run: () => { g.waypoint = { ...to }; return 'Marked on your map.'; } }, { label: 'Set & open map', run: () => { g.waypoint = { ...to }; st.section = 'Map'; } }] }); }
-    return view({ list, rows });
-  }
+  if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist')));
 
   const pages = sec === 'Me' ? mine : world, pickName = pages.includes(st.sub[sec]) ? st.sub[sec] : pages[0];
   st.sub[sec] = pickName;
