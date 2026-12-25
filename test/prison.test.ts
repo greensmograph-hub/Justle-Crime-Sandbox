@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { evidence, pressFile } from '../src/sim/feds';
 import { PRISON, charges, keeperOf, pickKeeper, sentence, serve } from '../src/sim/prison';
 import { Sim } from '../src/sim/sim';
+import { runRecord } from '../src/sim/record';
 import { rentUnit, accounts } from '../src/sim/lease';
 import { WAYS_OUT } from '../src/sim/war';
 import { timeRows } from '../src/ui/prison';
@@ -30,10 +31,10 @@ describe('federal prison', () => {
     expect(sentence(s, true)).toBeLessThan(PRISON.most);
   });
   it('jumps the calendar, closes the case and does not charge the same thing twice', () => {
-    const s = robber(), day = s.state.day, years = sentence(s);
+    const s = robber(), day = s.state.day, years = sentence(s); expect(runRecord(s).map(r => r[0])).not.toContain('Years inside');
     const text = s.busted(); expect(text).toContain('years in federal prison');
     expect(s.state.day).toBeGreaterThanOrEqual(day + years * PRISON.year); expect(s.state.x.feds.indicted).toBe(false); expect(s.state.x.feds.file).toBe(PRISON.file);
-    expect(s.state.bank).toBeLessThan(20000); expect(charges(s)).toEqual([]); expect(s.state.x.prison.unread).toBe(true); expect(s.state.x.prison.last!.lines.length).toBeGreaterThan(1);
+    expect(s.state.bank).toBeLessThan(20000); expect(runRecord(s)).toContainEqual(['Years inside', `${years}`]); expect(charges(s)).toEqual([]); expect(s.state.x.prison.unread).toBe(true); expect(s.state.x.prison.last!.lines.length).toBeGreaterThan(1);
     wanted(s); expect(sentence(s)).toBe(0);
   });
   it('goes better with somebody good looking after things', () => {

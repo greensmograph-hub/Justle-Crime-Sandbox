@@ -13,7 +13,7 @@ export function runRecord(sim: Sim): [string, string][] {
     ['Days', `${sim.state.day}`], ['Money made', money(stat('earned'))], ['Cash and bank now', money(sim.state.dirty + sim.state.bank)],
     ['Weed sold', stat('weedSold') ? `${stat('weedSold')} for ${money(stat('weedCash'))}` : ''], ['Taken on corners', stat('cornerCash') ? money(stat('cornerCash')) : ''], ['Rent taken', stat('rentIn') ? money(stat('rentIn')) : ''],
     ['Places of yours', `${sim.owned().length}`], ['Crew', `${sim.crew().length}`], ['Corners held', `${sim.corners(0)} of ${turf(sim.city)}`],
-    ['Street crews backed', crews.join('; ')], ['War for the city', war ? `${WAR_END[war.outcome]} on day ${war.day}` : ''],
+    ['Street crews backed', crews.join('; ')], ['War for the city', war ? `${WAR_END[war.outcome]} on day ${war.day}` : ''], ['Years inside', stat('prisonYears') ? `${stat('prisonYears')}` : ''],
   ];
   return rows.filter(([, v]) => v);
 }
