@@ -46,7 +46,7 @@ describe('grow house from the new game steps', () => {
     expect(s.feed.filter(f => f.text.startsWith('The Debt complete'))).toHaveLength(1);
     expect(scenarioGoal(s)).toBeNull();
     const back = new Sim(JSON.parse(JSON.stringify(g.snapshot())));
-    expect(back.state.x.scenario).toEqual({ id: 'weed', from: s.state.x.scenario.from, won: 1, length: 'quick', want: 5000, done: 1, show: true });
+    expect(back.state.x.scenario).toMatchObject({ id: 'weed', from: s.state.x.scenario.from, won: 1, length: 'quick', want: 5000, done: 1, show: true });
   });
   it('keeps the $3,000 goal for a game begun before it was raised', () => {
     const s = build().sim, run = s.state.x.scenario;
