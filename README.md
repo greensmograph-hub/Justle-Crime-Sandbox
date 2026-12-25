@@ -783,6 +783,17 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 
 - **Carrying on.** The new boss leaves the city's people and the payroll, and the player takes their name and skin, rested and in their own clothes. Home, places, bank, stock and weapons stay. Their crew skills work for the whole outfit a little (careful, talker, quick, solid), and the past picked in the new game screens no longer applies. The old boss's record is kept with `passOn` for the final screen.
 
+## Federal prison
+
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+
+- **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
+- **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
+- **Money and places.** The court takes 33% to 60% of the bank. Work under way is dropped, stock is gone, rented places lapse unless the bank covers them, and fronts may be lost to a gang. Owned places and machines stay.
+- **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.
+- **The town.** Shops close or change sides, people the player knew are replaced by strangers at the same address, trust fades and prices move.
+- **A plea.** One of the ways out (`addWay`): 60% of the time and a smaller share of the bank.
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.

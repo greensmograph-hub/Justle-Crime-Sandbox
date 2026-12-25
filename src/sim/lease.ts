@@ -88,7 +88,7 @@ export function isEmpty(sim: Sim, place: number) {
     && !(x.gambling.dens[place]?.bank > 0) && b.wash < 1 && !cratesIn(sim, place).size;
 }
 /** The place is no longer the player's, and neither is anything in it. */
-function vacate(sim: Sim, place: number) {
+export function vacate(sim: Sim, place: number) {
   const s = sim.state, x = s.x, gone = cratesIn(sim, place);
   s.crates = s.crates.filter(c => !gone.has(c)); s.furn = s.furn.filter(f => f.lot !== place);
   delete x.cash.rack[place]; delete x.cash.safe[place]; delete x.gambling.dens[place]; delete x.clubs.halls[place]; delete x.upgrades.sites[place]; delete x.lease.places[place]; delete x.names.places[place]; delete x.reno.jobs[place]; delete x.reno.finish[place]; forgetPlace(sim, place);

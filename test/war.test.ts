@@ -70,7 +70,7 @@ describe('the war for the city', () => {
   }
   const noisy = (s: Sim) => day(s, () => { s.state.heat.fill(100); s.state.x.feds.last = s.now(); });
   it('gives the full 4 days at the top of the federal list, then a warrant, and the game goes on', () => {
-    const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window); 
+    const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window);
     for (let i = 1; i < WAR.window; i++) { noisy(s); expect(s.state.x.feds.indicted).toBe(false); expect(windowOpen(s)).toBe(true); }
     s.advance(22); expect(s.state.x.feds.indicted).toBe(false);
     s.advance(3); expect(windowOpen(s)).toBe(false); expect(s.state.x.feds.indicted).toBe(true); day(s); day(s); expect(s.state.day).toBeGreaterThan(WAR.window);

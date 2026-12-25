@@ -5,6 +5,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
+- Federal prison. If the federal agents arrest you for something serious (bank jobs, a war for the city, hurting an agent or an officer, Brick or Sparkle by weight), you serve 1 to 10 years. The calendar jumps, the court takes part of your bank and whoever you picked looks after things. You come out to a town where businesses have closed, places have changed sides and some faces are gone. After a war you can also take a plea for less time. The cell door slams, the sentence lands in red and the years run past on a time-lapse before you walk out. Smaller arrests are as before.
 
 ## 0.74.0
 

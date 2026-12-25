@@ -29,7 +29,7 @@ import { setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
 import { placeLevel, unitOf } from '../world/interior';
 import { LEASE, inPlace, lease, rentUnit } from '../sim/lease';
-import { fieldOffice } from '../sim/feds';
+import { fieldOffice, pressFile } from '../sim/feds';
 import { isHideout } from '../sim/rivals';
 import { rareBuyers, rareOn } from '../sim/rare';
 import { BIG, type Big } from '../sim/missions';
@@ -817,6 +817,8 @@ export const CHECKS: Check[] = [
       go: { place: g => { pavement(g, home(g.sim)); const q = front(home(g.sim), 1.6, -14); person(g, 'cop', q.x, q.z, null); g.setWanted(2); } } },
     { id: 'arrest', title: 'Getting arrested', todo: 'Stand still and let the officer reach you. Check your cash and pockets before and after.', expect: 'The cuffs go on, you wake up a few hours later in the lobby of Central Booking beside the holding cell, 30% of your cash and all your weed are gone, and you can walk out of the front door.',
       go: { arrest: 'medium', sim: s => { cash(s, 1000); s.state.bag.weed = 10; s.state.bag.snacks = 3; }, place: g => { pavement(g, home(g.sim)); const q = front(home(g.sim), 1.6, 4); face(g, q); person(g, 'cop', q.x, q.z, null); g.setWanted(1); } } },
+    { id: 'prison', title: 'Federal prison', todo: 'There is a federal warrant and two bank jobs on your file. Open the phone (Tab), then Feds, read what an arrest would cost and pick who looks after things. Then stand still and let the officer cuff you.', expect: 'The Feds page says 4 years and lets you pick between your two people. After the arrest you are at Central Booking and a Released card counts the years off, then says what became of your money, places, crew and the town. The calendar has moved on, the warrant is gone, and you can walk out of the front door.',
+      go: { arrest: 'medium', sim: s => { cash(s, 5000, 20000); const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')); b.status = 'front'; hands(s, 2).forEach((p, i) => { p.met = true; p.rel = 50 - 30 * i; s.assign(p, 'guard', b.lot); }); s.bump('heists', 2); pressFile(s, 100, 'Two bank jobs with your face on them'); }, place: g => { pavement(g, home(g.sim)); const q = front(home(g.sim), 1.6, 4); face(g, q); person(g, 'cop', q.x, q.z, null); g.setWanted(1); } } },
     { id: 'wounded', title: 'Waking up wounded', todo: 'You have almost no health and somebody wants to fight. Let them knock you out.', expect: 'You see yourself go over backwards and hit the ground. Then you come round in the waiting room of the clinic, patched up and lighter in the pocket, and can walk out of the front door.',
       go: { sim: s => { cash(s, 1000); s.state.health = 8; }, place: g => { pavement(g, home(g.sim)); const q = front(home(g.sim), 1.6, 1.4); face(g, q); person(g, 'goon', q.x, q.z, null).gang = 1; g.crowd.list.at(-1)!.mode = 'fight'; } } },
     { id: 'feds', title: 'The federal case', todo: 'Open the phone (Tab), then Feds. Look for agents outside the marked place. Pay the lawyer. Try walking past the agents holding the crate of weed.', expect: 'The file shows its number and stage, a dark sedan and two agents watch the marked place, the lawyer takes the number down, and a photo adds to it.',

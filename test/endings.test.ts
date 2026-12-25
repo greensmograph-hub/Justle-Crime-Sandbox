@@ -28,3 +28,10 @@ describe('the record of a run', () => {
   });
   it('can pass the game on instead', () => { const s = after(); passOn(s, recordRun(s, { way: 'handover', title: 'Passed on', text: 'Somebody else runs it' })); expect(runOver(s)).toBeNull(); expect(pastBosses(s)).toHaveLength(1); });
 });
+
+describe('a plea', () => {
+  it('is on offer after the war, and serving it closes the other ways out', () => {
+    const s = after(), way = WAYS_OUT.find(w => w.label === 'Take a plea')!; expect(way.off!(s)).toBeNull();
+    way.take(s); expect(s.state.stats['ending:prison']).toBe(1); expect(endingsOpen(s)).toBe(false); expect(runOver(s)).toBeNull();
+  });
+});
