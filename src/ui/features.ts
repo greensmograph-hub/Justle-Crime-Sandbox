@@ -52,6 +52,8 @@ import { carworkScreen } from './carwork';
 import { taxiScreen } from './taxi';
 import { countyScreen } from './county';
 import { airportScreen } from './airport';
+import { breakingScreen } from './breaking';
+import { carjackScreen } from './cartrouble';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
@@ -59,7 +61,7 @@ export interface Screen {
   /** A tab of its own on the phone. Leave it out, or return null from `show`, when there is nothing to see yet. */
   tab?: { name: string; tone: Tone; show?(g: Game): boolean; rows(g: Game, panel: Panel): Row[] };
   /** The whole screen for talking to somebody who belongs to this feature. The first to answer gets it. */
-  meet?(g: Game, a: Actor): View | null;
+  meet?(g: Game, a: Actor, panel?: Panel): View | null;
   /** Rows at the end of one of the phone's own pages. Use these first: the phone has room for only a few more tabs. */
   page?: Partial<Record<Page, (g: Game, panel: Panel) => Row[]>>;
   /** Rows on the card of somebody on the payroll. */
@@ -90,4 +92,4 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen];
