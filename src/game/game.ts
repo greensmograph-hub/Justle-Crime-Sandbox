@@ -82,7 +82,7 @@ export class Game {
   /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
   aiming = false; ads = 0;
   rounds: Round[] = []; impacts: Impact[] = []; shots: Shot[] = [];
-  radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
+  radio = 1; weapon = 0; cool = 0; wanted = 0; /** Wanted over a small sale only, so no extra officers are sent. Anything else that brings police ends it. */ petty = false; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
   bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
@@ -151,6 +151,7 @@ export class Game {
   setWanted(n: number) {
     // A sergeant on the payroll keeps their officers out of small things.
     if (n === 1 && !this.wanted && looksAway(this.sim, this.corner().district)) { if (this.quietAt < this.sim.now() - 0.2) this.hooks.toast('The officers here are paid to look the other way'); this.quietAt = this.sim.now(); return; }
+    this.petty = false;
     if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
