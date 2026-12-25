@@ -269,6 +269,8 @@ export const SCENARIOS: Scenario[] = [
     // Each way out adds its own task here.
     tasks: [
       after('look', 'See where you stand', 'Open the phone (Tab) and go to Rivals.', 'It says how the war ended, how long is left, and lists the ways out.', s => stat(s, 'afterLooked') > 0),
+      after('leave', 'Plan your way out', 'Under "Leave the country", pick a way, pay for it, order papers, choose who comes and how much cash, then set out. Sleep while the papers are made.', 'Police start looking for you, the way out is marked, and two federal agents are waiting near it.', s => stat(s, 'leaveSetOut') > 0),
+      after('gone', 'Get aboard', 'Lose the police, then go aboard at the end of the pier, or talk to the clerk or pilot at the airfield. Hold W to walk, and stand still when they look.', 'The game ends on a screen with the money, places, crew, corners, the war, and who left or stayed. You can go back to before you set out.', s => stat(s, 'ending:abroad') > 0),
     ],
     numbers: s => [['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)], ['How it ended', s.state.x.endings.over?.title ?? 'not yet']],
   },

@@ -1,5 +1,6 @@
 import type { Game } from '../game/game';
 import { endingsOpen } from '../sim/endings';
+import { ROUTES, planOf } from '../sim/leaving';
 import { WAYS_OUT, windowOpen } from '../sim/war';
 import type { Screen } from './features';
 import type { Row } from './panel';
@@ -14,6 +15,7 @@ export function wayRows(g: Game): Row[] {
   });
 }
 export const endingsScreen: Screen = {
+  hud(g) { const x = planOf(g.sim); return x?.out && x.route ? [{ text: `Your way out: ${ROUTES[x.route].where}`, tone: 'goal' }] : []; },
   // After a war they are listed under it, on the Rivals page. Opened by anything else, they are here.
   page: { Empire: g => { const x = g.sim.state.x.endings; if (!endingsOpen(g.sim) || windowOpen(g.sim)) return []; return [{ h: 'Ways out', tone: 'goal' }, { p: x.open!.why }, ...wayRows(g)]; } },
 };

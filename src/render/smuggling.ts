@@ -36,7 +36,8 @@ export class BoatView {
   readonly mesh: THREE.Mesh; private t = 0;
   constructor(mat: THREE.Material) { this.mesh = launchMesh(mat); }
   update(sim: Sim, dt: number) {
-    const t = boatAt(sim); this.mesh.visible = t !== null; if (t === null) return; this.t += dt;
+    // The same kind of boat waits to take the player out to the freighter.
+    const out = sim.state.x.leaving, t = boatAt(sim) ?? (out.out && out.route === 'ship' ? 1 : null); this.mesh.visible = t !== null; if (t === null) return; this.t += dt;
     const pier = pierOf(sim.city), b = boatPath(t, pier.out), [x, z] = pier.at(b.u, b.q), [nx, nz] = pier.at(b.u + b.du, b.q + b.dq);
     this.mesh.position.set(x, Math.sin(this.t * 1.1) * 0.05, z); this.mesh.rotation.set(Math.sin(this.t * 0.8) * 0.012, Math.atan2(nx - x, nz - z), Math.sin(this.t * 0.9) * 0.02);
   }
