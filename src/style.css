@@ -650,6 +650,13 @@ span.chips { margin: 4px 0 0; }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
 
+/* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
+#panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
+#panel.finale .pairs { text-align: left; }
+#panel.finale p.total { font-size: 42px; animation: finale-stamp .5s .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes finale-in { from { opacity: 0; scale: .9; } }
+@keyframes finale-stamp { from { opacity: 0; scale: 1.8; } }
+
 /* The end of a run, see ui/winScreen.ts. */
 #ending { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / .72); animation: ending-in 1.6s ease both; }
 #ending > .ui-panel { position: relative; width: min(760px, 92vw); max-height: 90vh; overflow: auto; padding: 22px 28px; font: 22px/1.25 var(--font); color: var(--ink); --tone: var(--goal); }
