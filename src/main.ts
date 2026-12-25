@@ -103,6 +103,8 @@ import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
 import { showRunEnd, showScenarioEnd } from './ui/finale';
+import { escapeScene } from './ui/escapeScene';
+import { money } from './core/money';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -184,6 +186,8 @@ class Session {
   /** The car in the garage set, while it is worked on there. Made the first time. */
   private garage: GarageStage | null = null;
   show(f: () => void) { release(); f(); }
+  /** A scene over the whole screen is up, and nothing else is played until it is closed. */
+  cutscene = false;
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -280,10 +284,8 @@ function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
   setTimeout(() => d.remove(), 3500 + text.length * 35);
 }
 let session: Session, ready = false, playing = false, last = performance.now(), menuT = 0, free = false;
-/** A full screen scene is up: the game holds still under it and takes no keys. */
-let staged = false;
 
-function grab() { held.clear(); if (!playing || staged || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
+function grab() { held.clear(); if (!playing || session.cutscene || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
 function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
@@ -305,9 +307,13 @@ function finale() {
   if (ended === session) { location.reload(); return; }
   ended = session;
   const kept = store.kept();
-  session.save(); session.game.endMini('quit'); release(); $('toasts').replaceChildren();
+  session.save(); session.game.endMini('quit'); session.panel.close(); release(); $('toasts').replaceChildren();
+  const here = session, g = here.game, run = runOver(g.sim)!, x = g.sim.state.x.leaving;
   // Not playing while it reloads, so the game that ended is not saved over the one being gone back to.
-  showRunEnd(session.game, session.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  const figures = () => showRunEnd(g, here.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  if (run.way !== 'abroad') return figures();
+  here.cutscene = true;
+  escapeScene({ by: x.route === 'ship' ? 'sea' : 'air', cash: money(run.money.carried ?? 0), with: run.with }, (n, v) => audio.play(n, v), () => { here.cutscene = false; figures(); });
 }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
@@ -326,8 +332,8 @@ function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new 
 /** Twice a second, ticks off the tasks of a scenario. */
 /** The scene of handing it over, then straight back to the street as whoever took it. */
 function stage() {
-  const g = session.game, x = g.sim.state.x.handover; staged = true; session.panel.close(); release();
-  playTorch(x.scene!, (n, v) => audio.play(n, v), () => { x.scene = null; staged = false; session.save(); grab(); });
+  const here = session, x = here.game.sim.state.x.handover; here.cutscene = true; here.panel.close(); release();
+  playTorch(x.scene!, (n, v) => audio.play(n, v), () => { x.scene = null; here.cutscene = false; here.save(); grab(); });
 }
 let lookAt = 0;
 function watchRun(dt: number) {
@@ -366,7 +372,7 @@ addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.p
 addEventListener('keydown', e => {
   // Letters typed into a text box are not controls.
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') { if (e.code === 'Escape') session.panel.close(); return; }
-  if (!ready || staged || tour.onKey(e) || !playing) return;
+  if (!ready || session.cutscene || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat || g.fallen || g.flung) return;
@@ -397,11 +403,11 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !staged && session.game.sim.state.x.handover.scene && !tour.isOpen) stage();
-  if (playing && !session.panel.isOpen && !tour.isOpen && !runOver(session.game.sim) && !staged) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  if (playing && !session.panel.isOpen && runOver(session.game.sim)) finale();
+  if (playing && !session.cutscene && !tour.isOpen && session.game.sim.state.x.handover.scene) stage();
+  if (playing && !session.panel.isOpen && !tour.isOpen && !runOver(session.game.sim) && !session.cutscene) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !session.cutscene && runOver(session.game.sim)) finale();
   // A full screen scene hides the street, so it is not drawn.
-  if (!staged) session.draw(dt, playing ? null : menuT);
+  if (!session.cutscene) session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
 

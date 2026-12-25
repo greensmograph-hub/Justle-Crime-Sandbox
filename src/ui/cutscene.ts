@@ -13,6 +13,8 @@ export interface Scene {
   /** Big white words on a red splash, and a smaller line under it. Takes the place of the last one. */ splash(word: string, line?: string): void;
   sound(n: Sfx, volume?: number): void;
   /** Takes the scene down. Safe to call twice. */ close(): void;
+  /** Jumps to the end, as a key press does. */ finish(): void;
+  /** The way out, on the last picture. */ button(label: string, then?: () => void): HTMLButtonElement;
 }
 export interface SceneOptions {
   id: string; sound: (n: Sfx, volume?: number) => void;
@@ -21,7 +23,7 @@ export interface SceneOptions {
 }
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.textContent = text; return e; };
 
-export function cutscene(o: SceneOptions): Scene & { /** Jumps to the end, as a key press does. */ finish(): void; /** The way out, on the last picture. */ button(label: string, then?: () => void): HTMLButtonElement } {
+export function cutscene(o: SceneOptions): Scene {
   const root = el('div', 'cutscene'), words = el('div', 'words'), hint = el('p', 'hint', 'Press any key to skip'), timers: number[] = [];
   root.id = o.id; root.setAttribute('role', 'dialog'); root.append(words, hint); document.body.append(root);
   let frames: number[] = [], ended = false, gone = false, leave: HTMLButtonElement | null = null;
@@ -32,6 +34,9 @@ export function cutscene(o: SceneOptions): Scene & { /** Jumps to the end, as a 
     if (!ended) { e.preventDefault(); scene.finish(); } else if (e.code === 'Escape') leave?.click();
   };
   addEventListener('keydown', key, true); addEventListener('keyup', swallow, true);
+  // A mouse the game still holds, or gets a moment late, could not press anything up here.
+  const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+  document.addEventListener('pointerlockchange', unlock); unlock();
   root.onclick = () => scene.finish();
   const scene = {
     root,
@@ -53,7 +58,7 @@ export function cutscene(o: SceneOptions): Scene & { /** Jumps to the end, as a 
       window.setTimeout(() => b.focus({ preventScroll: true }), 300);
       return b;
     },
-    close: () => { if (gone) return; gone = true; stop(); removeEventListener('keydown', key, true); removeEventListener('keyup', swallow, true); root.remove(); o.done?.(); },
+    close: () => { if (gone) return; gone = true; stop(); removeEventListener('keydown', key, true); removeEventListener('keyup', swallow, true); document.removeEventListener('pointerlockchange', unlock); root.remove(); o.done?.(); },
   };
   // With less motion asked for, the scene opens on its last picture, once the caller has drawn into it.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) queueMicrotask(() => scene.finish());
