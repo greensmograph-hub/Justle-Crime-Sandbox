@@ -99,13 +99,13 @@ import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
-import { setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
+import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
+import { showRunEnd, showScenarioEnd } from './ui/finale';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
-import { pastBosses, runOver } from './sim/endings';
-import { winScreen } from './ui/winScreen';
+import { runOver } from './sim/endings';
 import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { ExporterView } from './render/exporter';
@@ -295,12 +295,15 @@ function begin(sim: Sim | null) {
   enter();
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
-/** A game that has ended: the street carries on behind the final screen, and nothing more is played. */
+/** A game that has ended: nothing more is played, and shutting the screen goes to the title. */
+let ended: Session | null = null;
 function finale() {
-  const sim = session.game.sim, kept = store.kept();
-  session.save(); playing = false;
-  session.game.endMini('quit'); session.panel.close(); release(); $('hud').hidden = true; $('toasts').replaceChildren(); audio.play('done');
-  document.body.append(winScreen(runOver(sim)!, pastBosses(sim), { title: () => location.reload(), back: kept ? () => { store.set(kept); location.reload(); } : undefined }));
+  if (ended === session) { location.reload(); return; }
+  ended = session;
+  const kept = store.kept();
+  session.save(); session.game.endMini('quit'); release(); $('toasts').replaceChildren();
+  // Not playing while it reloads, so the game that ended is not saved over the one being gone back to.
+  showRunEnd(session.game, session.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
 }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
@@ -320,7 +323,10 @@ function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new 
 let lookAt = 0;
 function watchRun(dt: number) {
   if ((lookAt -= dt) > 0) return; lookAt = 0.5;
-  watchScenario(session.game.sim);
+  const g = session.game;
+  if (watchScenario(g.sim) === 'next') pointTheWay(g);
+  // The end screen waits for a free moment, and stays owed until it has been seen.
+  if (g.sim.state.x.scenario.show && !g.mini && !g.fallen && !g.flung && !g.bay) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
   if (!inRun) return;
   const met = advanceRun(session.game.sim);
   tour.progress(met);
@@ -382,8 +388,8 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  if (playing && runOver(session.game.sim)) finale();
+  if (playing && !session.panel.isOpen && !tour.isOpen && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && runOver(session.game.sim)) finale();
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
@@ -424,7 +430,7 @@ const menu = new MainMenu($('menuBody'), {
   tour: () => tour.open(),
   saved: saved && { day: saved.day, cash: saved.dirty, bank: saved.bank, corners: session.game.sim.corners(0), total: turf(session.game.city) },
   resume: () => begin(null),
-  start: (seed, chosen, forTour, scenario) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario); if (forTour) touring = true; begin(sim); tour.drawCard(); },
+  start: (seed, chosen, forTour, scenario, length) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario, length); if (forTour) touring = true; begin(sim); tour.drawCard(); },
   lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
 });
