@@ -1,18 +1,33 @@
 import * as THREE from 'three';
-import { YARD_WALLS, garageDoor, garages } from '../game/exporter';
+import { YARD_WALLS, garageDoor, garageNow, garages, type Garage } from '../game/exporter';
+import { HIGH, garageHoles } from '../game/towerGarage';
 import type { Game } from '../game/game';
 import { onYard, yardOf } from '../sim/exporter';
-import { CURB, lotFrame } from '../world/city';
+import { CURB, WALL, lotFrame } from '../world/city';
+import { flatTire, hangingLamp, oilStain, rollerDoor, tireRack, toolChest, workbench } from './garageSet';
+import * as M from './models';
+import { Rng } from '../core/rng';
+import { uniforms, worldMaterial } from './psx';
 import { MeshBuilder } from './mesh';
 import { Shape } from './shape';
 
 const FAR = 150;
-/** The Exporter's lot on the quay, swept and freshly painted, and the roller doors of garages with a wanted car behind them. One draw call, rebuilt only when a door comes or goes. */
+/**
+ * The Exporter's lot on the quay, swept and freshly painted, and the garages with a wanted car behind their doors. The
+ * lot and the far doors are one mesh, rebuilt only when a door comes or goes. The garage the player is near is a second,
+ * a whole room drawn into the hole cut in its tower, rebuilt while its door moves.
+ */
 export class ExporterView {
   readonly mesh: THREE.Mesh; triangles = 0; private key = 'none';
-  constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; }
+  private bay = new THREE.Mesh(new THREE.BufferGeometry(), worldMaterial(THREE.DoubleSide, true)); private bayKey = '';
+  constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = this.bay.frustumCulled = false; this.mesh.add(this.bay);
+    // Drawn before the city, so that the wall and rooms behind a shut door are never shaded.
+    this.bay.renderOrder = -1; }
   update(g: Game, eye: { x: number; z: number }) {
-    const y = yardOf(g.city), near = Math.hypot(y.x - eye.x, y.z - eye.z) < FAR, doors = garages(g).map(w => w.lot), key = `${near}|${doors.join()}`; this.mesh.visible = near || doors.length > 0;
+    const q = garageNow(g); this.cutHole(g, q);
+    const y = yardOf(g.city), near = Math.hypot(y.x - eye.x, y.z - eye.z) < FAR, doors = garages(g).map(w => w.lot).filter(id => id !== q?.lot), key = `${near}|${doors.join()}`;
+    // The mesh stays on while the garage hangs from it.
+    this.mesh.visible = near || doors.length > 0 || !!q;
     if (key === this.key) return; this.key = key; const m = new MeshBuilder(); if (near) this.lot(m, g); for (const id of doors) this.door(m, g, id);
     this.triangles = m.triangles; this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
   }
@@ -42,9 +57,48 @@ export class ExporterView {
     box(3, 1.15, 7.42, 3.4, 1.65, 7.36, dark); box(3.1, 1.38, 7.45, 3.3, 1.5, 7.42, lamp); box(-5.88, 0.7, -3.35, -5.7, 1.25, -2.85, red);
   }
   private door(m: MeshBuilder, g: Game, id: number) {
-    const l = g.city.lots[id], f = lotFrame(l), d = garageDoor(l), [x, z] = f.at(d.u, -0.07), a = new Shape(m, x, CURB, z, f.rx, f.rz, -f.nx, -f.nz, 0.6), slat = [a.flat(0x8d949c), a.flat(0x7d848c)], frame = a.flat(0x24272c), n = 10;
-    a.box(-0.14, 0, -0.05, 0, d.h + 0.16, 0.1, frame); a.box(d.w, 0, -0.05, d.w + 0.14, d.h + 0.16, 0.1, frame); a.box(0, d.h, -0.05, d.w, d.h + 0.16, 0.1, frame);
-    for (let i = 0; i < n; i++) a.face(0, (i * d.h) / n, d.w, ((i + 1) * d.h) / n, 0.02 + (i % 2) * 0.012, slat[i % 2]);
-    a.box(d.w + 0.24, 1.1, 0, d.w + 0.4, 1.36, 0.07, frame); a.face(d.w + 0.28, 1.27, d.w + 0.36, 1.31, 0.075, a.flat(0xd8342c, 1)); a.face(0.2, 2.02, 0.75, 2.26, 0.045, a.flat(0xf2c12e, 0.8));
+    this.front(m, g, id, 0);
+  }
+  /** The door on the front of a tower, with its fob reader beside it. */
+  private front(m: MeshBuilder, g: Game, id: number, open: number) {
+    const l = g.city.lots[id], f = lotFrame(l), d = garageDoor(l), [x, z] = f.at(d.u, -0.09), a = new Shape(m, x, CURB, z, f.rx, f.rz, -f.nx, -f.nz, 0.62), frame = a.flat(0x24272c);
+    rollerDoor(a, d.w, d.h, open, id);
+    a.box(d.w + 0.24, 1.1, 0, d.w + 0.4, 1.36, 0.07, frame); a.face(d.w + 0.28, 1.27, d.w + 0.36, 1.31, 0.075, a.flat(open ? 0x40d060 : 0xd8342c, 1));
+    // A yellow box painted across the way out.
+    for (let u = 0.1; u < d.w - 0.2; u += 0.42) a.quad([u, 0.012, 0.95], [u + 0.2, 0.012, 0.95], [u + 0.36, 0.012, 0.55], [u + 0.16, 0.012, 0.55], a.flat(0xd8a820, 0.7));
+  }
+  private cutHole(g: Game, q: Garage | null) {
+    const u = uniforms;
+    // With the door shut there is nothing to see in there, so nothing is cut and the room is not drawn.
+    if (q?.open) garageHoles(g.city.lots[q.lot], q.room).forEach((b, i) => { u.uHole.value[i].set(b.x0, b.z0, b.x1, b.z1); u.uHoleY.value.setComponent(i, b.y1); }); else u.uHoleY.value.set(-1e4, -1e4);
+    this.bay.visible = !!q; const key = q ? `${q.lot}|${q.want}|${Math.round(q.open * 36)}` : ''; if (key === this.bayKey) return; this.bayKey = key; this.bay.geometry.dispose();
+    const m = new MeshBuilder(); if (q) { this.front(m, g, q.lot, q.open); if (q.open) this.room(m, g, q); } this.bay.geometry = m.build();
+  }
+  /** The room itself, seen from the doorway: x along the front, z toward the street, so the back wall is at minus its depth. */
+  private room(m: MeshBuilder, g: Game, q: Garage) {
+    const l = g.city.lots[q.lot], f = lotFrame(l), d = garageDoor(l), [x, z] = f.at(d.u, 0), a = new Shape(m, x, CURB, z, f.rx, f.rz, -f.nx, -f.nz, 0.66), rng = new Rng(q.lot * 7 + 1);
+    const x0 = q.room.u0 - d.u, x1 = q.room.u1 - d.u, D = q.room.depth, H = HIGH, floor = a.tex('sidewalk', 0x8a8884, 2), wall = a.tex('brick', 0xa89488, 2.4), block = a.tex('metal', 0x8a96a0, 2), roof = a.tex('metal', 0x4a5058, 2), dado = a.flat(0x3a4048);
+    // In strips of a metre or two, so that textures do not swim.
+    for (let v = 0; v < D - 0.01; v += 1.5) {
+      const e = Math.min(D, v + 1.5), lo = v < WALL - 0.01 ? [0, d.w] : [x0, x1];
+      for (const [p0, p1, v0, v1] of v === 0 ? [[0, d.w, 0, WALL], [x0, x1, WALL, e]] : [[lo[0], lo[1], v, e]]) { a.quad([p0, 0.015, -v0], [p1, 0.015, -v0], [p1, 0.015, -v1], [p0, 0.015, -v1], floor); a.quad([p0, H, -v1], [p1, H, -v1], [p1, H, -v0], [p0, H, -v0], roof); }
+      const s = Math.max(WALL, v);
+      a.quad([x0, 0, -s], [x0, 0, -e], [x0, H, -e], [x0, H, -s], block); a.quad([x1, 0, -e], [x1, 0, -s], [x1, H, -s], [x1, H, -e], block);
+      a.quad([x0 + 0.01, 0, -s], [x0 + 0.01, 0, -e], [x0 + 0.01, 0.9, -e], [x0 + 0.01, 0.9, -s], dado); a.quad([x1 - 0.01, 0, -e], [x1 - 0.01, 0, -s], [x1 - 0.01, 0.9, -s], [x1 - 0.01, 0.9, -e], dado);
+    }
+    for (let p = x0; p < x1 - 0.01; p += 1.6) { const e = Math.min(x1, p + 1.6); a.quad([p, 0, -D], [e, 0, -D], [e, H, -D], [p, H, -D], wall); a.quad([p, 0, -D + 0.01], [e, 0, -D + 0.01], [e, 0.9, -D + 0.01], [p, 0.9, -D + 0.01], dado); }
+    // The front wall from inside, round the doorway, and the reveal through it.
+    for (const [p0, p1, y0] of [[x0, 0, 0], [d.w, x1, 0], [0, d.w, d.h]]) if (p1 - p0 > 0.01) a.quad([p1, y0, -WALL - 0.03], [p0, y0, -WALL - 0.03], [p0, H, -WALL - 0.03], [p1, H, -WALL - 0.03], wall);
+    a.quad([0, 0, 0], [0, 0, -WALL], [0, d.h, -WALL], [0, d.h, 0], block); a.quad([d.w, 0, -WALL], [d.w, 0, 0], [d.w, d.h, 0], [d.w, d.h, -WALL], block); a.quad([0, d.h, 0], [0, d.h, -WALL], [d.w, d.h, -WALL], [d.w, d.h, 0], block);
+    for (const v of [D * 0.3, D * 0.72]) hangingLamp(a, d.w / 2, H - 0.45, -v, H);
+    oilStain(a, d.w / 2 + 0.1, -D * 0.4, 0.6, rng, 0.022); oilStain(a, d.w / 2 - 0.5, -D * 0.7, 0.25, rng, 0.024); oilStain(a, d.w / 2 + 0.3, 0.25, 0.3, rng, 0.022);
+    // Along the walls, whatever there is width for beside a car two metres across.
+    const left = d.w / 2 - 1.15 - x0, right = x1 - d.w / 2 - 1.15;
+    if (left > 0.55) { tireRack(a.at(x0 + 0.02, 0, -D + 0.2 + 2, Math.PI / 2), 2); for (let i = 0; i < 4; i++) flatTire(a, x0 + 0.36, i * 0.21, -D * 0.3, 0.3); }
+    else for (let i = 0; i < 3; i++) flatTire(a, x0 + 0.26, i * 0.21, -D + 0.5, 0.24);
+    if (right > 0.55) { toolChest(a.at(x1 - 0.02, 0, -D * 0.55, -Math.PI / 2), 0.9); M.drum(a, x1 - 0.34, -D + 0.45, 0x2a5a90); M.drum(a, x1 - 0.34, -D + 1.1, 0x8a3a28); }
+    else M.extinguisher(a, x1 - 0.1, 1, -D * 0.5);
+    if (D > 7) workbench(a.at(x0 + 0.5, 0, -D + 0.02), Math.min(2.4, x1 - x0 - 1), rng);
+    else { M.tools(a.at(x0 + 0.6, 0, -D + 0.02), 0, 1.3, Math.min(2.2, x1 - x0 - 1.2), () => rng.next()); }
   }
 }

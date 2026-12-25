@@ -22,7 +22,7 @@ import type { Car } from './traffic';
 import { Spray, Timing, leaveBay } from './tune';
 
 const css = (i: number) => `#${PAINTS[i].hex.toString(16).padStart(6, '0')}`, BUSY = 5;
-const lookAt = (g: Game, c: Car | null) => { if (!c) return; g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0 }; g.traffic.shown = c; };
+const lookAt = (g: Game, c: Car | null) => { if (!c) return; g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0, garage: true }; g.traffic.shown = c; };
 /** Takes the car outside apart by hand. */
 export function stripIt(g: Game, b: Biz, c: Car, back: () => void) {
   const job = new Strip(SPECS[c.kind].bike, dexterity(g.sim));
