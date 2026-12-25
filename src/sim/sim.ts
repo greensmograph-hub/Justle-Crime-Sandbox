@@ -26,6 +26,7 @@ import { placeTerminal } from '../world/airport';
 import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { onCar } from './carstore';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { noteMade, noteSold, OWN } from './tally';
 import { cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
@@ -653,7 +654,7 @@ export class Sim {
     if (!b || b.status !== 'owned' || lockedOut(this, lotId)) return false;
     if (isDepot(this, lotId) && (FURN[kind].recipe || FURN[kind].runs || FURN[kind].game || FURN[kind].club)) return false;
     const size = (k: FurnKind, r: number) => (r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d]), [w, d] = size(kind, rot);
-    if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 })) return false;
+    if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 }) || onCar(this, lotId, kind, u, v, rot)) return false;
     return this.state.furn.every(f => {
       if (f.lot !== lotId || f.id === ignore) return true;
       if (kind === 'vent' && f.kind === 'still' && sameSpot(f, u, v)) return true;

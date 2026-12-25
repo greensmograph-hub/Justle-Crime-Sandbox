@@ -3,10 +3,13 @@ import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
 import { FURN } from '../sim/data';
 import type { Furn } from '../sim/sim';
+import { STORE, type Stored } from '../sim/carstore';
+import type { Harm } from '../sim/damage';
+import type { Tune } from '../sim/tune';
 import { KIND } from './vehicles';
 
 /** A car standing indoors, drawn with the other cars. `whole` it has all four wheels, `jacked` one is off, `bare` none are on, and `stripped` has lost its doors and lids too. */
-export interface IndoorCar { x: number; y: number; z: number; yaw: number; kind: CarKind; color: number; size: number; stage: 'whole' | 'jacked' | 'bare' | 'stripped' }
+export interface IndoorCar { x: number; y: number; z: number; yaw: number; kind: CarKind; color: number; size: number; stage: 'whole' | 'jacked' | 'bare' | 'stripped'; /** The work done to it, and its dents. */ tune?: Tune; harm?: Harm }
 /** What turns up in a body shop. */
 export const SHOP_CARS: CarKind[] = ['sedan', 'hatch', 'coupe', 'wagon', 'pickup', 'offroad', 'vintage', 'cruiser'];
 /** How much to shrink a car so that it is no longer than `len` and no wider than `wide`. */
@@ -23,4 +26,12 @@ export function liftCars(city: City, list: readonly Furn[]): IndoorCar[] {
     out.push({ x, y: placeY(city, f.lot) + 0.32, z, yaw: Math.atan2(x - ax, z - az), kind, color: f.id, size: fitCar(kind, 3.6, 1.6), stage: done < 0.35 ? 'whole' : done < 0.6 ? 'bare' : 'stripped' });
   }
   return out;
+}
+
+/** The cars the player has put away, each nose to the street. */
+export function storedCars(city: City, list: readonly Stored[]): IndoorCar[] {
+  return list.map(c => {
+    const fr = lotFrame(city.lots[lotOf(c.place)]), [x, z] = fr.at(c.u, c.v), [ax, az] = fr.at(c.u, c.v - 1);
+    return { x, y: placeY(city, c.place), z, yaw: Math.atan2(x - ax, z - az), kind: c.kind, color: c.color, size: fitCar(c.kind, STORE.len, STORE.wide), stage: 'whole', tune: c.tune, harm: c.harm };
+  });
 }

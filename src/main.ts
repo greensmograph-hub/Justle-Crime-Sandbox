@@ -1,4 +1,4 @@
-import { liftCars } from './render/indoorCars';
+import { liftCars, storedCars } from './render/indoorCars';
 import { DollyView } from './render/dolly';
 import { stageOf } from './sim/breaking';
 import { eatAny } from './sim/street';
@@ -239,7 +239,7 @@ class Session {
     if (d.on) bodies.push(Object.assign(this.self, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, wears: outfit(me(g.sim)) }));
     riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies, c => crankOf(g, c));
     this.cab.update(g, bodies); if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
-    this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
+    this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn), ...storedCars(g.city, s.x.carstore.cars)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
     this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
     this.dollies.update(g, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.exporter.update(g, eye); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.reno.update(g); this.dirt.update(g);

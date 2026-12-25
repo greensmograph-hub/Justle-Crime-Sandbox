@@ -61,6 +61,7 @@ import { rise } from './rise';
 import { war } from './war';
 import { visits } from './visits';
 import { racing } from './racing';
+import { carstore } from './carstore';
 import { hotcar } from './hotcar';
 import { exporter } from './exporter';
 import { carwork } from './carwork';
@@ -143,7 +144,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, war, racing,
+  corners, rise, war, racing, carstore,
   county, airport,
   // Last, so it sees what everything else has set up.
   unlocks,
