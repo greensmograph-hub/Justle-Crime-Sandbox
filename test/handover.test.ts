@@ -46,7 +46,7 @@ describe('handing over to somebody in the crew', () => {
   });
   it('turns the chosen one into the player, and keeps the old boss on record', () => {
     const { s, a, b } = staffed(); s.bump('sales', 12); expect(handOver(s, a.id).ok).toBe(true);
-    expect(s.crew()).not.toContain(a); expect(a.job).toBe('gone'); expect(s.state.x.crew.lost).toEqual([]); expect(s.state.x.handover.boss).toMatchObject({ id: a.id, skills: { careful: 2 } });
+    expect(s.state.x.handover.scene).toMatchObject({ first: a.first, fit: 'smooth', lost: 0, walked: [] }); expect(s.crew()).not.toContain(a); expect(a.job).toBe('gone'); expect(s.state.x.crew.lost).toEqual([]); expect(s.state.x.handover.boss).toMatchObject({ id: a.id, skills: { careful: 2 } });
     expect(pastBosses(s)).toEqual([expect.objectContaining({ way: 'handover', title: 'The first boss stepped down', days: 1 })]); expect(pastBosses(s)[0].crew).toHaveLength(2);
     expect(s.state.dirty).toBe(8000); expect(s.crew()).toHaveLength(2);
     // And the one after that keeps both.
