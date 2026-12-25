@@ -510,6 +510,21 @@ const BEDS = {
       return Math.tanh(1.5 * kick + 0.8 * clap) + (bass[eighth] ? f(((v * hz * 2) % 1) - 0.5) * decay(v, 0.11) * 1.3 : f(0)) + (n - hats(n)) * decay(off, 0.03) * 0.3;
     }, 0.9);
   },
+  /** A boombox in a park: two bars of a slow, swung beat with a walking bass, a chopped chord and a scratch at the end. All of it made here. */
+  jam: () => {
+    const B = 60 / 92, f = low(520), snap = band(1900, 1.2), hats = low(5200), air = band(900, 2), crackle = low(3000);
+    const bass = [41, -1, 41, 44, 46, -1, 44, -1, 41, -1, 41, 48, 46, 44, 39, -1], chord = [[65, 68, 72], [63, 67, 70]], hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
+    return loop(B * 16, t => {
+      const beat = t / B, b4 = beat % 4, n = rnd(), swung = (beat * 2) % 2 < 1.16 ? ((beat * 2) % 2) / 1.16 : ((beat * 2) % 2 - 1.16) / 0.84, h = swung * B / 2;
+      // Kick on one and the "and" of two, snare on two and four.
+      let kick = 0; for (const k of [0, 2.5]) { const u = ((b4 - k + 4) % 4) * B; kick += Math.sin(TAU * (48 * u + 2.6 * (1 - Math.exp(-u / 0.03)))) * decay(u, 0.14); }
+      const su = (((beat + 1) % 2)) * B, clap = snap(n) * decay(su, 0.07) * 1.4;
+      const e = Math.floor(beat * 2) % 16, v = ((beat * 2) % 1) * B / 2, low1 = bass[e] < 0 ? f(0) : f(Math.sin(TAU * hz(bass[e] - 12) * v) + 0.4 * ((v * hz(bass[e])) % 1 - 0.5)) * decay(v, 0.22);
+      const cu = ((beat + 0.5) % 2) * B, stab = chord[Math.floor(beat / 8) % 2].reduce((a, m) => a + Math.sin(TAU * hz(m) * cu), 0) * decay(cu, 0.16) * 0.14;
+      const su2 = beat - 14.5, scratch = su2 > 0 && su2 < 1.4 ? air(rnd()) * Math.sin(TAU * 3.4 * su2) ** 2 * 2.2 : air(0);
+      return Math.tanh(1.6 * kick + clap) + low1 * 1.1 + stab + (n - hats(n)) * decay(h, 0.025) * 0.35 + scratch * 0.5 + crackle(rnd() > 0.985 ? rnd() : 0) * 0.3;
+    }, 0.9);
+  },
   /** Four small rotors, never quite in tune. */
   drone: () => {
     const f = low(2600), p = [0, 0, 0, 0], hz = [182, 187, 193, 199];

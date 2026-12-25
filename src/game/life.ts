@@ -24,12 +24,16 @@ interface Hand { a: Actor; role: Role; /** Where they are going next, and how lo
 interface Scene { spot: Doings; id: number; hands: Hand[]; t: number; /** The ball in a game of hoops, who has it, and the throw it is on. */ ball: { x: number; y: number; z: number; by: number; fly: number; from: Point | null } | null }
 interface Live { scenes: Scene[]; look: number; first: boolean; /** Places where something went wrong. They stay empty until the player has gone. */ spoiled: Set<number>; ate: number }
 const games = new WeakMap<Game, Live>();
+/** Places that come and go, such as the looks of a block, by an id that is above those of the city's own. */
+type Extras = (g: Game) => { at: Map<number, Doings>; /** Places of the city's own that are out of use. */ off: Set<number> };
+let extras: Extras = () => ({ at: new Map(), off: new Set() });
+export const moreSpots = (f: Extras) => { extras = f; };
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { scenes: [], look: 0, first: true, spoiled: new Set(), ate: -99 }); return s; };
 /** Most people out at these places at once, and how near the player has to be for them to turn up and to stay. */
-export const LIFE = { most: 16, near: 60, far: 78 };
+export const LIFE = { most: 16, /** More where blocks have a look, at most. */ extra: 18, near: 60, far: 78 };
 
 /** Hours each thing goes on, from and until. Past midnight counts on from 24. */
-const HOURS: Record<Doing, [number, number]> = { cart: [9, 22], news: [6, 19], busker: [10, 23], bench: [7, 22], chess: [9, 20], hoop: [9, 22], cookout: [11, 21], cafe: [7, 23], bus: [5, 25], smoke: [9, 27], camp: [17, 32], stretch: [6, 11], sweep: [7, 18], carwash: [9, 19], photo: [9, 21], payphone: [8, 26], hustle: [10, 21], preach: [9, 19], fish: [5, 20], haul: [6, 21], dig: [7, 18], garden: [7, 19], mural: [11, 28], pump: [6, 26], dogs: [6, 23], jog: [5, 22], browse: [9, 21], protest: [9, 18] };
+const HOURS: Record<Doing, [number, number]> = { cart: [9, 22], news: [6, 19], busker: [10, 23], bench: [7, 22], chess: [9, 20], hoop: [9, 22], cookout: [11, 21], cafe: [7, 23], bus: [5, 25], smoke: [9, 27], camp: [17, 32], stretch: [6, 11], sweep: [7, 18], carwash: [9, 19], photo: [9, 21], payphone: [8, 26], hustle: [10, 21], preach: [9, 19], fish: [5, 20], haul: [6, 21], dig: [7, 18], garden: [7, 19], mural: [11, 28], pump: [6, 26], dogs: [6, 23], jog: [5, 22], browse: [9, 21], protest: [9, 18], jam: [12, 27], hang: [11, 27], meet: [18, 28], vendor: [9, 21], oils: [10, 22], loiter: [0, 24] };
 export const going = (k: Doing, hour: number) => { const [a, b] = HOURS[k]; return (hour >= a && hour < b) || hour + 24 < b; };
 
 /** A ring of people round a point, all facing it. */
@@ -67,6 +71,12 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
     case 'dogs': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the dog walker' }));
     case 'jog': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the jogger', dress: ['jogger'] }));
     case 'browse': return Array.from({ length: n }, (_, i) => pair(r, { u: i * 0.75, v: 0, title: 'the shopper' }));
+    case 'jam': return [{ u: 0.6, v: -1.5, title: 'the DJ', clip: 'talk', dress: ['raver', 'street'] }, ...Array.from({ length: n - 1 }, (_, i): Role => { const t = i < 2 ? (i ? 2.5 : 0.6) : 0.2 + ((i - 2) / Math.max(1, n - 3)) * P * 0.6 + P * 0.2, d = i < 2 ? 0.7 : 2.1; return { u: Math.cos(t) * d, v: Math.sin(t) * d * (i < 2 ? 0.5 : 1), to: [0, -0.2], clip: i < 4 ? 'dance' : 'talk', title: i < 2 ? 'the dancer' : 'the regular', dress: ['raver', 'street', 'hooper', 'artist'] }; })];
+    case 'hang': return Array.from({ length: n }, (_, i): Role => ({ u: (i - 1) * 0.72, v: (i % 2) * 0.22, to: [0, i % 2 ? 0 : 0.9], clip: i === 1 ? 'dance' : talk(), title: 'the regular', dress: ['street', 'artist', 'raver', 'nightout'] }));
+    case 'meet': return round(n, 1.05, r.next() * 6, P * 2 * (n - 1) / n, { title: 'the driver' }).map((q, i) => ({ ...q, clip: i === 2 ? 'dance' as const : talk(), dress: ['street', 'mechanic', 'raver', 'punk'] }));
+    case 'vendor': return [{ u: 0, v: 0, clip: 'talk', title: 'the street vendor', dress: ['vendor', 'oldworld', 'artist'] }, { u: -1.2, v: 0.75, to: [-1.1, 0], clip: 'wait', title: 'the shopper' }];
+    case 'oils': return [{ u: 0, v: 0, clip: 'argue', title: 'the perfume oil man', dress: ['sharp', 'preacher'] }, { u: 1, v: 0.75, to: [0, 0], clip: 'wait', title: 'the shopper' }];
+    case 'loiter': return Array.from({ length: n }, (_, i): Role => ({ u: i * 0.75, v: 0, to: i ? [0, 0] : [-0.8, 0], clip: i ? 'wait' : 'idle', title: 'somebody with nowhere to be', dress: ['drifter'] }));
     case 'protest': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 4) * 0.95 - 1.4, v: Math.floor(i / 4) * -1.1, items: [i ? 'placard' : 'horn'], aim: !i, raise: i ? 0.85 : 0, clip: 'argue', title: i ? 'the protester' : 'the organizer', dress: ['marcher', 'marcher', 'punk', 'casual'] }));
   }
 }
@@ -77,6 +87,8 @@ const SAYS: Partial<Record<Doing, string[]>> = {
   sweep: ['"Somebody has to do it."', '"I sweep it, the wind brings it back."'], carwash: ['"Third time this week. She\'s worth it."'], photo: ['"Could you move? You\'re in the shot."', '"It looked bigger in the brochure."'], payphone: ['"Do you mind? This is private."'], hustle: ['"Find the red card, double your money. Easy."'], preach: ['"The end is near! Buses are running normally!"'],
   fish: ['"You don\'t eat what comes out of there."', '"Caught a boot, a bike and a very angry eel."'], haul: ['"Heavy? No, no. Take the other end."'], dig: ['"Mind the hole."', '"It was meant to be finished two years ago."'], garden: ['"Tomatoes. In this air. Can you believe it?"'], mural: ['"I have a permit. Somewhere."', '"It\'s about capitalism. Or a cat. I haven\'t decided."'], pump: ['"Have you seen these prices?"'],
   dogs: ['"Don\'t worry, he\'s friendly."', '"She walks me, really."'], jog: ['"Can\'t stop. Heart rate."'], browse: ['"At that price? For that?"'], protest: ['"What do we want? Rent we can pay!"', '"Sign the petition? It\'s only four pages."'],
+  jam: ['"Turn it up!"', '"This block never used to sound like this."'], hang: ['"You smell that? Mango. Everywhere."', '"Stick around, somebody\'s bringing speakers."'], meet: ['"Don\'t lean on the paint."', '"Whole thing on a stock turbo. Nearly."'],
+  vendor: ['"Three discs for ten. All killers."', '"Try it on. The mirror is free."'], oils: ['"Black musk, white musk, something called Tuesday. Smell it."', '"One drop, boss. Lasts till Sunday."'], loiter: ['"Spare anything?"', '"It was a nice street once."'],
 };
 
 const ring = (g: Game, x: number, z: number): { x: number; z: number }[] => { const b = blockAt(g.city, x, z), m = SIDEWALK / 2; return b ? [{ x: b.x0 + m, z: b.z0 + m }, { x: b.x1 - m, z: b.z0 + m }, { x: b.x1 - m, z: b.z1 - m }, { x: b.x0 + m, z: b.z1 - m }] : []; };
@@ -102,26 +114,28 @@ function open(g: Game, id: number, spot: Doings, room: number): Scene | null {
 function close(g: Game, s: Scene) { const gone = new Set(s.hands.map(h => h.a)); g.crowd.list = g.crowd.list.filter(a => !gone.has(a) || a.kept !== 'life'); }
 
 function populate(g: Game, l: Live) {
-  const p = g.player, hour = g.sim.state.hour, spots = g.city.life!.spots, far = (s: { x: number; z: number }) => Math.sqrt(dist2(s.x, s.z, p.x, p.z));
+  const p = g.player, hour = g.sim.state.hour, more = extras(g), own = g.city.life?.spots ?? [], at = (id: number) => more.at.get(id) ?? own[id], far = (s: { x: number; z: number }) => Math.sqrt(dist2(s.x, s.z, p.x, p.z));
   l.scenes = l.scenes.filter(s => {
-    const d = Math.min(far(s.spot), ...s.hands.map(h => far(h.a))); if (s.hands.length && d < LIFE.far && (going(s.spot.kind, hour) || !s.hands.every(h => unseen(g, h.a)))) return true;
+    const d = Math.min(far(s.spot), ...s.hands.map(h => far(h.a))), on = going(s.spot.kind, hour) && at(s.id) !== undefined && !more.off.has(s.id); if (s.hands.length && d < LIFE.far && (on || !s.hands.every(h => unseen(g, h.a)))) return true;
     close(g, s); return false;
   });
-  for (const id of l.spoiled) if (far(spots[id]) > LIFE.far) l.spoiled.delete(id);
-  let count = l.scenes.reduce((n, s) => n + s.hands.length, 0); if (count >= LIFE.most - 1) { l.first = false; return; }
+  for (const id of l.spoiled) if (!at(id) || far(at(id)) > LIFE.far) l.spoiled.delete(id);
+  // A block with a look brings people of its own, on top of the usual.
+  const most = LIFE.most + Math.min(LIFE.extra, [...more.at.values()].filter(s => far(s) < LIFE.near).reduce((n, s) => n + s.n, 0));
+  let count = l.scenes.reduce((n, s) => n + s.hands.length, 0); if (count >= most - 1) { l.first = false; return; }
   const on = new Set(l.scenes.map(s => s.id)), kinds = new Map<Doing, number>(); for (const s of l.scenes) kinds.set(s.spot.kind, (kinds.get(s.spot.kind) ?? 0) + 1);
   // Nearest first, but two of a kind wait behind something new.
-  const next = spots.map((s, id) => ({ s, id, d: far(s) })).filter(q => q.d < LIFE.near && !on.has(q.id) && !l.spoiled.has(q.id) && going(q.s.kind, hour)).sort((a, b) => a.d + (kinds.get(a.s.kind) ?? 0) * 18 - b.d - (kinds.get(b.s.kind) ?? 0) * 18);
+  const next = [...own.entries(), ...more.at].filter(([id]) => !more.off.has(id)).map(([id, s]) => ({ s, id, d: far(s) - (more.at.has(id) ? 25 : 0) })).filter(q => q.d < LIFE.near && !on.has(q.id) && !l.spoiled.has(q.id) && going(q.s.kind, hour)).sort((a, b) => a.d + (kinds.get(a.s.kind) ?? 0) * 18 - b.d - (kinds.get(b.s.kind) ?? 0) * 18);
   for (const q of next) {
-    if (count >= LIFE.most - 1) break; if (!l.first && !roams(q.s.kind) && !unseen(g, { x: q.s.x, y: 0.15, z: q.s.z })) continue; if ((kinds.get(q.s.kind) ?? 0) > 1) continue;
-    const s = open(g, q.id, q.s, LIFE.most - count); if (!s) { l.spoiled.add(q.id); continue; } if (!l.first && !s.hands.every(h => unseen(g, h.a))) { close(g, s); continue; }
+    if (count >= most - 1) break; if (!l.first && !roams(q.s.kind) && !unseen(g, { x: q.s.x, y: 0.15, z: q.s.z })) continue; if (!more.at.has(q.id) && (kinds.get(q.s.kind) ?? 0) > 1) continue;
+    const s = open(g, q.id, q.s, most - count); if (!s) { l.spoiled.add(q.id); continue; } if (!l.first && !s.hands.every(h => unseen(g, h.a))) { close(g, s); continue; }
     l.scenes.push(s); count += s.hands.length; kinds.set(q.s.kind, (kinds.get(q.s.kind) ?? 0) + 1); if (!l.first) break;
   }
   l.first = false;
 }
 
 /** Fills the places round the player at once, as when they have just been put somewhere. */
-export function settle(g: Game) { const l = live(g); for (const s of l.scenes) close(g, s); l.scenes = []; l.spoiled.clear(); l.first = true; if (g.city.life) populate(g, l); }
+export function settle(g: Game) { const l = live(g); for (const s of l.scenes) close(g, s); l.scenes = []; l.spoiled.clear(); l.first = true; populate(g, l); }
 
 /** Walks somebody a step towards a point. True once there. */
 function walk(g: Game, a: Actor, q: { x: number; z: number }, speed: number, dt: number) {
@@ -179,7 +193,7 @@ export function lifeSounds(g: Game, ear: Point, into: Emitter[]) {
 const SNACK = { cost: 6, energy: ENERGY.snack, health: 8, /** Hours before another does any good. */ every: 2 }, BET = 20;
 export const lifePlay: Play = {
   step(g, dt) {
-    if (!g.city.life) return; const l = live(g); if ((l.look -= dt) <= 0) { l.look = 0.5; populate(g, l); }
+    const l = live(g); if ((l.look -= dt) <= 0) { l.look = 0.5; populate(g, l); }
     for (const s of l.scenes) {
       // Anybody hit, robbed or frightened is a passer-by like any other from then on, and the rest of it breaks up.
       const lost = s.hands.filter(h => h.a.mode !== 'stand' || !g.crowd.list.includes(h.a)); if (lost.length) { l.spoiled.add(s.id); for (const h of s.hands) { const { a } = h; a.kept = a.pose = a.carries = undefined; a.working = false; a.seat = 0; if (a.mode === 'stand') { a.mode = 'flee'; a.hold = 6; } } s.hands = []; continue; }

@@ -98,6 +98,8 @@ import { liveAds } from '../sim/adverts';
 import { SELL, openCorner, pitchAt, type Good } from '../sim/corners';
 import { postLookout, pushIn, theirCorners, wareOf } from '../sim/pressure';
 import { gather, standOf } from '../game/corners';
+import { dressBlocks } from '../game/blockScene';
+import { layoutOf } from '../world/blockScene';
 import { bringCab, getIn, setOff } from '../game/taxi';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
@@ -443,6 +445,41 @@ const hands = (sim: Sim, n: number) => sim.state.people.filter(p => p.job === 's
 function cornerSet(s: Sim, good: Good, second?: Good) {
   s.state.hour = 17; const b = own(s, shop(s, 'corner', 'laundry', 'video', 'diner')), seller = hands(s, 1)[0], at = s.lot(b).corner; furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 45, vapes: 35, chip: 30 });
   s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(seller, 'runner', b.lot); openCorner(s, at, seller, good, second); cash(s, 1000); return { at, seller };
+}
+/** A block made to look all the way like what it sells, and somewhere to see it from. */
+function blockLook(good: Good): Jump {
+  let at = -1;
+  return {
+    sim: s => {
+      s.state.hour = 17.5;
+      // The nearby corner with the most to show: an empty lot or a park to fill, and walls to stand things against.
+      const home = s.city.corners.filter(q => q.adj.length), me = lotPoint(s.lot(shop(s, 'corner', 'laundry', 'video', 'diner')), 0);
+      const near = home.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).slice(0, 30);
+      const score = (c: number) => { const out = layoutOf(s.city, c, good); return out.items.length + out.spots.length + 6 * new Set(out.items.map(i => i.kind)).size; };
+      at = near.map(c => ({ c: c.id, n: score(c.id) })).sort((a, b) => b.n - a.n)[0].c;
+      s.state.x.corners.moods[at] = { relaxed: 0, trendy: 0, rough: 0, [good === 'weed' ? 'relaxed' : good === 'vapes' ? 'trendy' : 'rough']: 100 };
+      (s.state.x.corners.scenes ??= {})[at] = { good, level: 100, sold: {} };
+    },
+    place: (g: Game) => {
+      const items = layoutOf(g.city, at, good).items, main = items.find(i => i.kind === (good === 'chip' ? 'barrel' : good === 'vapes' ? 'boombox' : 'oils')) ?? items[0] ?? g.city.corners[at];
+      // Everything out first, so that the spot picked is not inside a tent.
+      stand(g, { x: main.x, z: main.z, y: groundHeight(g.city, main.x, main.z) }); dressBlocks(g, true);
+      // Back from the middle of it, on open ground, seeing as much of it as can be seen at once.
+      let from = { x: main.x + 8, z: main.z + 8 }, best = -1;
+      for (let i = 0; i < 48; i++) for (const d of good === 'weed' ? [13, 15, 17, 11] : [11, 14, 8, 6]) {
+        const o = { x: main.x + Math.cos(i * Math.PI / 24) * d, z: main.z + Math.sin(i * Math.PI / 24) * d };
+        if (!blockAt(g.city, o.x, o.z) || !g.walls.clear(o.x, o.z, main.x, main.z, CURB) || g.walls.resolve({ ...o }, 1.1, CURB)) continue;
+        // Not with a parked car right in front of the eyes.
+        if (g.traffic.cars.some(car => { const along = (car.x - o.x) * ((main.x - o.x) / d) + (car.z - o.z) * ((main.z - o.z) / d); return along > -2 && along < 6 && Math.abs((car.x - o.x) * ((main.z - o.z) / d) - (car.z - o.z) * ((main.x - o.x) / d)) < 2.4; })) continue;
+        const view = items.filter(q => { const far = Math.hypot(q.x - o.x, q.z - o.z); return far > 2.5 && far < 30 && (q.x - o.x) * (main.x - o.x) + (q.z - o.z) * (main.z - o.z) > 0.75 * d * far && g.walls.clear(o.x, o.z, o.x + (q.x - o.x) * 0.85, o.z + (q.z - o.z) * 0.85, CURB); });
+        // A parked show car between here and the middle of it would fill the picture.
+        const ux = (main.x - o.x) / d, uz = (main.z - o.z) / d, inWay = items.some(q => { if (q.kind !== 'wreck' && q.kind !== 'tuner' && q.kind !== 'show') return false; const along = (q.x - o.x) * ux + (q.z - o.z) * uz; return along > -1 && along < d && Math.abs((q.x - o.x) * uz - (q.z - o.z) * ux) < 2.6; });
+        const seen = view.length + 4 * new Set(view.map(q => q.kind)).size - (inWay ? 12 : 0);
+        if (seen > best) { best = seen; from = o; }
+      }
+      stand(g, { ...from, y: groundHeight(g.city, from.x, from.z) }); face(g, main); dressBlocks(g, true); gather(g);
+    },
+  };
 }
 /** A crew the player backs, as far along as `stage`, with the rest set by `more`. */
 function crewSet(s: Sim, stage: 0 | 1 | 2, more: (c: CornerCrew, r: Rise) => void = () => {}, hustle = false) {
@@ -857,6 +894,9 @@ export const CHECKS: Check[] = [
         sim: (s: Sim) => { at = cornerSet(s, 'chip').at; s.state.hour = 21; next = s.city.corners[at].adj[0]; s.state.x.corners.moods = { [at]: { relaxed: 0, trendy: 0, rough: 95 }, [next]: { relaxed: 0, trendy: 90, rough: 0 } }; },
         place: (g: Game) => { byCorner(g, at); const c = g.city.corners[next]; g.waypoint = { x: c.x, z: c.z, label: 'The trendy corner' }; },
       }; })() },
+    { id: 'block-brick', title: 'A block on Brick', todo: 'This block has been selling a lot of Brick. Look round, listen, and walk the pavement past the fires and tents. Then try the two entries after this one, for vapes and weed.', expect: 'Rusted cars at the kerb, tents and tarps, trash and blowing paper, barrel fires, and stray cats and dogs. Where there were café seats there are fires and concrete barriers. Doors, alleys, driveways, the road and the walking room are clear.', go: blockLook('chip') },
+    { id: 'block-vapes', title: 'A block on vapes', todo: 'This block has been selling a lot of vapes. Walk up to the boombox and then along the parked cars. Come back after dark.', expect: 'People hang about and dance round a boombox that plays a beat, rings and notes come off it, clouds of vapor drift up, and there is new graffiti. Tuned cars are parked at the kerb, with a meet in a parking lot if the block has one, and they glow at night.', go: blockLook('vapes') },
+    { id: 'block-weed', title: 'A block on weed', todo: 'This block has been selling a lot of weed. Walk the pavement past the stands.', expect: 'Vendors sell CDs and racks of clothes, a perfume oil seller has a loud radio and incense smoke, and there are street performers and dog walkers. Nothing blocks a door or the way past.', go: blockLook('weed') },
     { id: 'corner-risks', title: 'A corner in trouble', todo: 'Everything goes wrong here at once. A gang sells a few steps from your seller, the money looks light, and police are close. Open this corner on the phone (Tab, Empire): check the count and deal with the seller, look at the lookout, and answer the gang. You can also knock their seller down. Then sleep a few nights with the lookout on, and a few with them sent back.', expect: 'A rival seller stands nearby with a customer or two, and leaves once you knock them down, make a deal or a guard sees them off. The count gives you a figure, and a warning brings half of it back. With the lookout a sweep costs two hours: near the corner you hear a whistle, the customers run and two officers look round. Without one, or when the lookout misses it, it costs goods, the day\'s money and sometimes your seller.',
       go: (() => { let at = -1; return {
         sim: (s: Sim) => {

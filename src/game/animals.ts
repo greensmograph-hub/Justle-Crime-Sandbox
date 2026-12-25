@@ -64,12 +64,16 @@ function move(g: Game, b: Beast, dt: number, shy: (b: Beast) => { x: number; z: 
 /** Every animal to draw, and for those on a lead who holds it. */
 export function* beasts(g: Game): Generator<[Beast, { x: number; y: number; z: number; yaw: number } | null]> { const l = games.get(g); if (!l) return; for (const p of l.packs) for (const b of p.list) if (b.mode !== 'gone') yield [b, null]; for (const [who, b] of l.leads) yield [b, who as never]; }
 
+type Extras = (g: Game) => Map<number, Critters>;
+let extras: Extras = () => new Map();
+/** Strays that come and go with the look of a block, by an id above those of the city's own. */
+export const moreBeasts = (f: Extras) => { extras = f; };
 export const animalPlay: Play = {
   step(g, dt) {
-    if (!g.city.life) return; const l = live(g), p = g.player, hour = g.sim.state.hour, away = (q: { x: number; z: number }) => Math.sqrt(dist2(q.x, q.z, p.x, p.z));
+    const l = live(g), more = extras(g), p = g.player, hour = g.sim.state.hour, away = (q: { x: number; z: number }) => Math.sqrt(dist2(q.x, q.z, p.x, p.z));
     if ((l.look -= dt) <= 0) {
-      l.look = 0.7; l.packs = l.packs.filter(k => away(k.at) < FAR && (about(k.at.kind, hour) || away(k.at) < 25)); const on = new Set(l.packs.map(k => k.id)); let n = l.packs.reduce((t, k) => t + k.list.length, 0);
-      for (const { c, id } of g.city.life.animals.map((c, id) => ({ c, id, d: away(c) })).filter(q => q.d < NEAR && !on.has(q.id) && about(q.c.kind, hour)).sort((a, b) => a.d - b.d)) { if (n + c.n > MOST) break; l.packs.push(spawn(g, id, c)); n += c.n; }
+      l.look = 0.7; l.packs = l.packs.filter(k => away(k.at) < FAR && (about(k.at.kind, hour) || away(k.at) < 25) && (k.id < 1e6 || more.has(k.id))); const on = new Set(l.packs.map(k => k.id)); let n = l.packs.reduce((t, k) => t + k.list.length, 0);
+      for (const { c, id } of [...(g.city.life?.animals ?? []).entries(), ...more].map(([id, c]) => ({ c, id, d: away(c) })).filter(q => q.d < NEAR && !on.has(q.id) && about(q.c.kind, hour)).sort((a, b) => a.d - b.d)) { if (n + c.n > MOST + 10) break; l.packs.push(spawn(g, id, c)); n += c.n; }
     }
     const v = Math.hypot(g.body.vx ?? 0, g.body.vz ?? 0), cars = g.traffic.cars.filter(c => Math.abs(c.speed) > 2.5 && away(c) < 60), loud = g.drone.on || g.driving ? 0 : g.body.crouched ? 0.55 : v > 4 ? 1.7 : 1;
     const shy = (b: Beast) => { const w = WAYS[b.kind].shy; if (!w) return null; if (Math.abs(p.y - b.y) < 2.5 && dist2(b.x, b.z, p.x, p.z) < (w * loud) ** 2) return p; for (const c of cars) if (dist2(b.x, b.z, c.x, c.z) < 20) return c; return null; };

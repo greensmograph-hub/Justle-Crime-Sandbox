@@ -740,6 +740,19 @@ The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `sr
 - **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
 - **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
 
+### How the block looks
+
+The blocks round a corner also change with what sells there most (`src/sim/scenes.ts`). The level rises at most 20 a day and fades when selling stops. A new product starts only after the old look has gone. It covers gang corners too, and it changes looks only: no price, sale or police number reads it.
+
+| Sells most | What turns up |
+|---|---|
+| Brick | Rusted cars at the kerb and in lots, tents and tarps, trash, barrel fires, stray cats and dogs. Seats and tables give way to fires and concrete barriers |
+| Vapes | A park jam with a boombox and dancers, people hanging about, graffiti, tuner cars, and a meet if there is a parking lot |
+| Weed | Vendors with CDs and racks of clothes, a perfume oil stand with a radio and incense, performers and dog walkers |
+
+`src/world/blockScene.ts` decides where things go, from the city's seed. Nothing goes on a road, in an alley, across a door or driveway, or in the middle of a pavement, and the fronts of your own places are left alone. `src/game/blockScene.ts` puts things out only where you are not looking, for at most three corners near you, with up to 18 extra people.
+
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
