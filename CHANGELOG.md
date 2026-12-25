@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

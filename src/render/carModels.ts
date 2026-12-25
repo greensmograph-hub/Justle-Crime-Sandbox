@@ -80,7 +80,7 @@ function findPaint(skins: Uint8Array, pictures: number[], count: number): number
   return coat;
 }
 /** Positions are whole numbers of half millimetres, with a spare fourth place that keeps them aligned. */
-function geometry(pos: Int16Array, uv: Uint16Array, idx: Uint16Array, light: Uint8Array) {
+export function geometry(pos: Int16Array, uv: Uint16Array, idx: Uint16Array, light: Uint8Array) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 4)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('shade', new THREE.BufferAttribute(light, 1, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
 function join(list: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[]) {

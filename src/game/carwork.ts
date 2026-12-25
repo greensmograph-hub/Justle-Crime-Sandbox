@@ -2,12 +2,13 @@
 import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { ITEMS } from '../sim/data';
-import { CARWORK, deliverOrder, finishRework, of, orderText, startRework, stripped, type Order } from '../sim/carwork';
+import { CARWORK, deliverOrder, finishRework, of, orderText, ours, partName, startRework, stripped, yieldOf, type Order } from '../sim/carwork';
 import { dexterity, tire } from '../sim/needs';
 import type { Biz } from '../sim/sim';
 import { PAINTS } from '../sim/tune';
 import { MendView } from '../ui/mend';
-import { StripView } from '../ui/strip';
+import { BreakerView } from '../ui/strip';
+import { KIND } from '../render/vehicles';
 import { BenchView } from '../ui/tune';
 import { SIDEWALK, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
 import { SPECS, type CarKind } from './carPhysics';
@@ -23,12 +24,19 @@ import { Spray, Timing, leaveBay } from './tune';
 
 const css = (i: number) => `#${PAINTS[i].hex.toString(16).padStart(6, '0')}`, BUSY = 5;
 const lookAt = (g: Game, c: Car | null) => { if (!c) return; g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0 }; g.traffic.shown = c; };
+/** A job by hand on this car, and its window. */
+export function breaker(g: Game, b: Biz, c: Car): BreakerView {
+  const s = SPECS[c.kind], doors = KIND[c.kind].parts.filter(p => p.row !== undefined).length, job = new Strip(s.bike, dexterity(g.sim), Math.random, { doors, trunk: KIND[c.kind].parts.length > doors });
+  const y = yieldOf(c.kind, c.damage, 1), yard = !ours(g.sim, b), n = y.n - (yard ? Math.ceil(y.n * CARWORK.yard) : 0), part = y.good?.part;
+  const good = y.good ? { section: part === 'engine' ? 'Engine' : part === 'sound' || part === 'scanner' ? 'Stereo' : part === 'armor' ? 'Doors' : 'Wheels', name: partName(y.good) } : undefined;
+  return new BreakerView(job, { kind: c.kind, color: c.color, tune: c.tune, harm: c.harm }, { full: Math.max(1, n) * ITEMS.carparts.price, good, yard }, (q, v) => g.sfx(q, v));
+}
 /** Takes the car outside apart by hand. */
 export function stripIt(g: Game, b: Biz, c: Car, back: () => void) {
-  const job = new Strip(SPECS[c.kind].bike, dexterity(g.sim));
-  lookAt(g, c); g.startMini(new StripView(job, (n, v) => g.sfx(n, v)), o => {
+  const view = breaker(g, b, c);
+  lookAt(g, c); g.startMini(view, o => {
     leaveBay(g); if (o !== 'won') { if (o === 'quit') back(); return; }
-    const r = stripped(g.sim, b, c, job.score); gone(g, c); tire(g.sim, BUSY * 2); let left = r.n; const full = ITEMS.carparts.crate, at = g.ahead(0.7);
+    const r = stripped(g.sim, b, c, view.job.score); gone(g, c); tire(g.sim, BUSY * 2); let left = r.n; const full = ITEMS.carparts.crate, at = g.ahead(0.7);
     while (left > 0) { g.sim.give({ item: 'carparts', furn: null, n: Math.min(full, left) }, { ...at, y: at.y + (r.n - left) * 0.03 }); left -= full; }
     g.sfx('drop'); g.hooks.toast(r.text, 'good'); g.sim.advance(CARWORK.hours);
   });

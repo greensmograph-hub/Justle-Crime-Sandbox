@@ -45,6 +45,9 @@ import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
 import { StripView } from './render/strip';
+import { BreakerScene } from './render/breaker';
+import { BreakerView } from './ui/strip';
+import { PH, PW } from './game/strip';
 import { RaceView } from './ui/race';
 import { racesPanel } from './ui/races';
 import { flungBody, flungCamera } from './game/thrown';
@@ -161,6 +164,9 @@ class Session {
   }
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
+  /** The same for a car being taken apart. */
+  private breaker: BreakerScene | null = null;
+  private drawBreaker(dt: number) { const m = this.game.mini?.game; if (!(m instanceof BreakerView)) return; (this.breaker ??= new BreakerScene(material, carModels)).draw(psx, m.scene, dt, m.picture, PW, PH); m.paint(this.breaker); }
   private drawRace(dt: number) { const m = this.game.mini?.game; if (!(m instanceof RaceView)) return; (this.strip ??= new StripView(material, carModels)).draw(psx, m.race, dt, m.picture, outfit(me(this.game.sim))); m.paint(); }
   show(f: () => void) { release(); f(); }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
@@ -200,7 +206,7 @@ class Session {
     this.heard = now;
   }
   draw(dt: number, menu: number | null) {
-    const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt);
+    const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt); this.drawBreaker(dt);
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
     camera.rotation.order = 'YXZ'; if (!g.bay || menu !== null) closeUp(camera); if (menu !== null || d.on || g.driving || g.riding) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
