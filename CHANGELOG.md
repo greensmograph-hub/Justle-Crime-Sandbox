@@ -2,24 +2,25 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
+- A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
+- Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
+- A night at the races is louder and livelier: a crowd that builds from a murmur to a roar, horns, a roar off the line, jumping and waving fans, flashing lamps, camera flashes and hazards, more tire smoke and shake, confetti, and a photo finish when it is close. A soft crowd can be heard at the meet in the street.
+- The paving in the Exporter's lot on the quay no longer flickers. The same fault is fixed behind police stations, on the square at City Hall and on the parking decks.
+- You can keep cars now. Warehouses with a big door, and garages or chop shops of your own, each take a few, standing on the floor where you can see them. A car you win at the races can be sent straight there, so you no longer have to swap or sell it. Phone, Empire, Your cars: put your own away, have one brought round (yours goes back in its place) or sell it. A crew member drives it, or somebody does for $40.
+
 ## 0.73.0
 
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
 - The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
-- Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
-- A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
-- Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
-## Unreleased
-
-- A night at the races is louder and livelier: a crowd that builds from a murmur to a roar, horns, a roar off the line, jumping and waving fans, flashing lamps, camera flashes and hazards, more tire smoke and shake, confetti, and a photo finish when it is close. A soft crowd can be heard at the meet in the street.
-- The paving in the Exporter's lot on the quay no longer flickers. The same fault is fixed behind police stations, on the square at City Hall and on the parking decks.
 - Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.
 - The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
 - Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.
 - Smashing a place up: if somebody has to ring the police, you now get about 25 seconds, counted down above your health, and leaving in time loses them. An officer who sees it still comes at once. On a bust up job, an orange arrow hops over each thing to wreck.
 - The blocks round a corner now change with what sells there most, a step a day. Brick runs a block down, with rusted cars, tents, barrel fires, trash and strays. Vapes turn it into a party, with a park jam, a boombox, graffiti and tuner cars. Weed sets up a street market of CDs, clothes racks, a perfume oil stand, performers and dog walkers. It fades when selling stops and changes looks only.
-- You can keep cars now. Warehouses with a big door, and garages or chop shops of your own, each take a few, standing on the floor where you can see them. A car you win at the races can be sent straight there, so you no longer have to swap or sell it. Phone, Empire, Your cars: put your own away, have one brought round (yours goes back in its place) or sell it. A crew member drives it, or somebody does for $40.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.
