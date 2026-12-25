@@ -10,7 +10,7 @@ import { accounts, vacate } from './lease';
 import { shopsOf } from './rivals';
 import type { Biz, Person, Sim } from './sim';
 import { cannot, standIns, standing } from './standin';
-import { WAYS_OUT, closeWindow } from './war';
+import { addWay, closeEndings } from './endings';
 
 /**
  * Federal prison. A federal arrest for something serious costs years, not a night. The years are not played through hour by
@@ -150,7 +150,7 @@ export function serve(sim: Sim, years: number, plea = false): string {
   s.heat = s.heat.map(() => 0); s.bribedUntil = s.bribedUntil.map(() => 0);
   if (s.car) s.car.hot = null;
 
-  closeWindow(sim);
+  closeEndings(sim);
   const f = s.x.feds; Object.assign(f, { file: P.file, indicted: false, proof: [], rat: -1, hint: false, search: null, watch: -1 }); f.told = stageOf(sim);
   for (const k of COUNTED) x.seen[k] = s.stats[k] ?? 0;
   x.served += years; x.terms++; x.unread = true;
@@ -164,11 +164,14 @@ const list = (a: string[]) => (a.length < 2 ? a[0] ?? '' : `${a.slice(0, -1).joi
 /** For somebody on a list to pick from. */
 export const keeperNote = (sim: Sim, p: Person) => `Level ${memberOf(sim, p).level}, ${standing(sim, p).score} of 100 to run things`;
 
-// Giving yourself up is one of the ways out after the war: less time, and the court takes less.
-WAYS_OUT.push({
+/** Giving yourself up is one of the ways out: less time, and the court takes less. */
+const PLEA = {
   label: 'Take a plea', note: 'Turn yourself in. Less time than if they come for you',
-  off: sim => (sentence(sim) ? null : 'Nothing heavy enough to bargain over'),
-  take: sim => ({ ok: true, text: serve(sim, sentence(sim, true), true) }),
-});
+  off: (sim: Sim) => (sentence(sim) ? null : 'Nothing heavy enough to bargain over'),
+  take: (sim: Sim) => { const text = serve(sim, sentence(sim, true), true); sim.bump('ending:prison'); return { ok: true, text }; },
+};
 
-export const prison = { fresh: (): Prison => ({ keeper: -1, seen: {}, served: 0, terms: 0, last: null, unread: false }) } satisfies Feature<Prison>;
+export const prison = {
+  fresh: (): Prison => ({ keeper: -1, seen: {}, served: 0, terms: 0, last: null, unread: false }),
+  ready: () => addWay(PLEA),
+} satisfies Feature<Prison>;

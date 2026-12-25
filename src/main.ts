@@ -105,6 +105,8 @@ import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/sce
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
+import { pastBosses, runOver } from './sim/endings';
+import { winScreen } from './ui/winScreen';
 import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { ExporterView } from './render/exporter';
@@ -121,7 +123,8 @@ const SOUND_UP = [1, 1.15, 1.35, 1.6];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
 let touring = false, inRun = false;
-const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
+const BEFORE = () => `${saveSlot(touring, inRun)}-before-ending`;
+const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); } catch { /* private mode: there is no way back */ } }, kept: () => { try { return localStorage.getItem(BEFORE()); } catch { return null; } }, get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -154,7 +157,7 @@ class Session {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
-      }, save: () => this.save(), released: () => this.show(() => openRelease(this.game, this.panel)),
+      }, save: () => this.save(), released: () => this.show(() => openRelease(this.game, this.panel)), keepCopy: () => store.keep(JSON.stringify(this.game.snapshot())),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
@@ -293,6 +296,13 @@ function begin(sim: Sim | null) {
   enter();
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
+/** A game that has ended: the street carries on behind the final screen, and nothing more is played. */
+function finale() {
+  const sim = session.game.sim, kept = store.kept();
+  session.save(); playing = false;
+  session.game.endMini('quit'); session.panel.close(); release(); $('hud').hidden = true; $('toasts').replaceChildren(); audio.play('done');
+  document.body.append(winScreen(runOver(sim)!, pastBosses(sim), { title: () => location.reload(), back: kept ? () => { store.set(kept); location.reload(); } : undefined }));
+}
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
   // A run being left is saved first, under its own key.
@@ -374,6 +384,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && runOver(session.game.sim)) finale();
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
