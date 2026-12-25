@@ -61,6 +61,7 @@ import { rise } from './rise';
 import { war } from './war';
 import { prison } from './prison';
 import { endings } from './endings';
+import { leaving } from './leaving';
 import { visits } from './visits';
 import { racing } from './racing';
 import { carstore } from './carstore';
@@ -147,7 +148,7 @@ export const FEATURES = {
   wholesale,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, war, endings, prison, racing, carstore,
-  county, airport,
+  county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,
 };
