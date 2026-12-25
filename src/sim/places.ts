@@ -7,6 +7,7 @@ import { cornerCost, frontAt, tillOf } from './fronts';
 import { avBill, hackRisk, riskText, unprotected } from './hacking';
 import { onDuty, roomForCrew } from './posts';
 import { OWN, perDay } from './tally';
+import { dirtAt } from './dirt';
 import { drawOf, powerCap, powerUsed } from './power';
 import { threats, type Threat } from './risks';
 import { bookPace, rackRoom } from './upgrades';
@@ -17,6 +18,7 @@ export interface PlaceStats {
   racks: { held: number; room: number };
   cash: { safe: number; rack: number; floor: number; /** What the safes here can take. */ safeCap: number };
   crew: { on: number; room: number };
+  dirt: number;
   threats: Threat[];
 }
 export function placeStats(sim: Sim, b: Biz): PlaceStats {
@@ -30,6 +32,7 @@ export function placeStats(sim: Sim, b: Biz): PlaceStats {
     racks: { held: ITEM_KEYS.reduce((n, k) => n + b.store[k], 0), room: Math.floor(here.reduce((n, f) => n + (FURN[f.kind].stores ?? 0), 0) * rackRoom(sim, b.lot)) },
     cash: { safe: safeCash(sim, b.lot), rack: onRacks(sim, b.lot), floor: onFloor(sim, b.lot), safeCap: safesIn(sim, b.lot) * CASH.safe },
     crew: { on: onDuty(sim, b.lot).length, room: roomForCrew(sim, b) },
+    dirt: Math.round(dirtAt(sim, b.lot)),
     threats: open,
   };
 }
