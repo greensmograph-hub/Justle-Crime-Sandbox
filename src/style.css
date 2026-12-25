@@ -648,6 +648,14 @@ span.chips { margin: 4px 0 0; }
 .inacts { display: flex; gap: 6px; } #panel .inacts .act { margin: 0; flex: 1; width: auto; }
 @media (max-width: 1000px) { .hublist { width: 200px; } .hsplit { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .hubstats .stat { min-width: 0; } }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
+
+/* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
+#panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
+#panel.finale .pairs { text-align: left; }
+#panel.finale p.total { font-size: 42px; animation: finale-stamp .5s .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes finale-in { from { opacity: 0; scale: .9; } }
+@keyframes finale-stamp { from { opacity: 0; scale: 1.8; } }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 215px; } #panel .placerow .name { font-size: 22px; } }
 #panel .everyone { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px; padding: 7px 10px; border: 1px solid var(--line); border-left: 4px solid var(--you); background: var(--fill); text-align: left; }
 #panel .everyone b { font-size: 24px; } #panel .everyone em { font-style: normal; color: var(--you); } #panel .everyone.on { border-color: var(--ink); background: rgb(255 255 255 / .18); }
