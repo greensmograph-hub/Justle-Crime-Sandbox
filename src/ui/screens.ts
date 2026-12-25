@@ -67,6 +67,7 @@ import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
+import { aim, freshHub, hubView, type HubState } from './hub';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 /** Contraband is what police take off you, so it is marked wherever goods are shown. */
@@ -87,8 +88,8 @@ function pocketRows(sim: Sim, b: Biz): Row[] {
 }
 
 export class Screens {
-  private tab = 'Map'; private shopFor = -1; private shelf = 'Machines'; private topic = 'Keys';
-  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void }) {}
+  private hubState: HubState = freshHub(); private tab = 'Map'; private shopFor = -1; private shelf = 'Machines'; private topic = 'Keys';
+  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void; newMenus(): boolean; setNewMenus(on: boolean): void }) { panel.stacking = () => actions.newMenus(); }
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
@@ -262,20 +263,38 @@ export class Screens {
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }
 
+  /** The pages of the phone the player has earned, and their colours. */
+  private pages() {
+    const { sim } = this.g, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
+    const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
+    for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
+    // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
+    unlock(sim);
+    const closed = Object.keys(pages).filter(n => !isOpen(sim, n));
+    for (const n of closed) delete pages[n];
+    const rows = (n: string): Row[] => [...pages[n](), ...SCREENS.flatMap(f => f.page?.[n as Page]?.(this.g, this.panel) ?? [])];
+    return { names: Object.keys(pages), tones, closed, rows };
+  }
+  /** Whether the phone is open on its map. */
+  get onMap() { return this.panel.view === this.shown && (this.actions.newMenus() ? this.hubState.section === 'Map' : this.tab === 'Map'); }
+  private shown: (() => View) | null = null;
+  private swapMenus() { this.actions.setNewMenus(!this.actions.newMenus()); this.phone(); }
   phone(tab?: string) {
-    if (tab) this.tab = tab;
-    this.panel.open(() => {
-      const { sim } = this.g, s = sim.state, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), Order: () => this.orders(), News: () => this.news(), Help: () => this.help() };
-      const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', Order: 'goal', News: 'bad', Help: 'plain' };
-      for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
-      // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
-      unlock(sim);
-      const closed = Object.keys(pages).filter(n => !isOpen(sim, n));
-      for (const n of closed) delete pages[n];
-      if (!pages[this.tab]) this.tab = 'Map';
-      const locked = closed.length ? [{ name: `+${closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
-      return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: Object.keys(pages).map(n => ({ name: n, tone: tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: [...pages[this.tab](), ...SCREENS.flatMap(f => f.page?.[this.tab as Page]?.(this.g, this.panel) ?? [])] };
+    if (tab) { this.tab = tab; aim(this.hubState, tab); }
+    const make = () => (this.actions.newMenus() ? this.newPhone() : this.classicPhone());
+    this.shown = make; this.panel.root(make);
+  }
+  private newPhone(): View {
+    return hubView(this.g, this.panel, this.hubState, {
+      pages: () => this.pages(), crewCard: p => this.crewCard(p), computer: f => this.computer(f), mark: lot => this.mark(lot), mapEl: () => { this.mapPage(); return this.bigMap!.el; },
+      help: topic => { this.topic = topic; }, leave: { label: 'Save and go to title', run: () => this.actions.restart() }, swap: { label: 'Classic menus', run: () => this.swapMenus() },
     });
+  }
+  private classicPhone(): View {
+    const s = this.g.sim.state, p = this.pages();
+    if (!p.names.includes(this.tab)) this.tab = 'Map';
+    const locked = p.closed.length ? [{ name: `+${p.closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
+    return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Order' || this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: p.tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: p.names.map(n => ({ name: n, tone: p.tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: p.rows(this.tab) };
   }
   private bigMap: BigMap | null = null;
   /** The Map page fills the screen. */
@@ -372,7 +391,7 @@ export class Screens {
       Risks: () => [{ h: 'What can go wrong', tone: 'bad' }, { pairs: HAZARDS.map(h => [h.risk, `${h.guard.map(spoken).join(' or ')} · ${h.machines.map(k => FURN[k].name.toLowerCase()).join(', ')}`] as [string, string]) },
         { tip: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
         { tip: 'Every place supplies only so much power. The Order page shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
-      Settings: () => [{ h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
+      Settings: () => [{ h: 'Menus' }, { label: 'New menu design', note: 'Off brings back the classic phone', on: this.actions.newMenus(), run: () => this.swapMenus() }, { h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
         { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
       Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };
