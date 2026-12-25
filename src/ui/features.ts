@@ -51,6 +51,8 @@ import { exporterScreen } from './exporter';
 import { carworkScreen } from './carwork';
 import { taxiScreen } from './taxi';
 import { warScreen } from './war';
+import { endingsScreen } from './endings';
+import { handoverScreen } from './handover';
 import { countyScreen } from './county';
 import { airportScreen } from './airport';
 import { breakingScreen } from './breaking';
@@ -83,7 +85,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen,
-  riseScreen, warScreen,
+  riseScreen, warScreen, endingsScreen, handoverScreen,
   clubsScreen,
   cornersScreen, racesScreen, carstoreScreen,
   routesScreen,

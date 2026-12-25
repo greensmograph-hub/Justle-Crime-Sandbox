@@ -47,7 +47,9 @@ export interface Wars { now: War | null; over: Aftermath | null }
  * The hook for what comes after: leaving the country, serving the time, or handing the game to somebody in the crew.
  * Add one here and the phone offers it for as long as `windowOpen` is true. A way that ends the story calls `closeWindow`.
  */
-export interface WayOut { label: string; note: string; off?(sim: Sim): string | null; take(sim: Sim): Result }
+export interface WayChoice { label: string; note: string; off?: boolean; /** What saying yes does. A choice with one is asked about twice. */ warn?: string; take(sim: Sim): Result }
+/** A way with `choices` lists them under its label, to pick one from, and its own `take` is not used. */
+export interface WayOut { label: string; note: string; off?(sim: Sim): string | null; take(sim: Sim): Result; choices?(sim: Sim): WayChoice[] }
 export const WAYS_OUT: WayOut[] = [];
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });

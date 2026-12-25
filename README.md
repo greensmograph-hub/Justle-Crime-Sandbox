@@ -766,6 +766,23 @@ The blocks round a corner also change with what sells there most (`src/sim/scene
 `src/world/blockScene.ts` decides where things go, from the city's seed. Nothing goes on a road, in an alley, across a door or driveway, or in the middle of a pavement, and the fronts of your own places are left alone. `src/game/blockScene.ts` puts things out only where you are not looking, for at most three corners near you, with up to 18 extra people.
 
 
+## Handing over
+
+One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player leaves the outfit to somebody on the payroll and carries on as them. Nothing in it depends on the war: any ending that opens the ways out offers it, and `handOver(sim, id)` can be called directly. `test/handover.test.ts` checks it.
+
+- **Who.** Anybody on the payroll who is free and fit (`src/sim/standin.ts`, shared with anything else that needs somebody to stand in). Loyalty counts for 55% of their score and skill (level, captaincy, skills) for 45%: 65 or more is ready, 35 or more could manage, under that is out of their depth. Somebody talking to the federal agents makes it go badly whatever their score, and the phone can't warn of that.
+
+| | Ready | Could manage | Out of their depth |
+| --- | --- | --- | --- |
+| Federal file and district heat left | 25% | 40% | 50% |
+| Goodwill that carries over | 75% | 50% | 25% |
+| Cash that goes missing | none | 10% | 25% |
+| Crew who may walk | none | a quarter, if under 20 trust | half, if under 30 trust |
+| What you had learned from people | all | half | none |
+| Gangs' hostility | no change | +10 | +25 |
+
+- **Carrying on.** The new boss leaves the city's people and the payroll, and the player takes their name and skin, rested and in their own clothes. Home, places, bank, stock and weapons stay. Their crew skills work for the whole outfit a little (careful, talker, quick, solid), and the past picked in the new game screens no longer applies. The old boss's record is kept with `passOn` for the final screen.
+
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
 - **Corners:** a front holds only its own corner. The player picks the next one, one at a time, and `grow` takes longer for each. Four at most, or three if the shop already paid protection, because then opening costs no money. Every corner has a daily cost. `around` says what is next door and why it can't be had: a rival holds it, a corner crew stands there, or a deal says to keep apart.
