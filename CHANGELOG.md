@@ -5,6 +5,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
+- Each length of Grow house is its own story, told in short calls with closing words on the last screen. The Debt: your cousin owes a loan shark. New Blood: the gang that ran your neighborhood was locked up overnight. War For The City: your cousin was talking to federal agents and it gets them killed, the agents put you in their place, and one of them, Kroll, takes a share of your cash until you put them down during the war.
 
 ## 0.74.0
 
