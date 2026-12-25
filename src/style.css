@@ -662,3 +662,10 @@ span.chips { margin: 4px 0 0; }
 @keyframes ending-in { from { opacity: 0; } }
 @keyframes ending-row { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { #ending, #ending section { animation: none; } }
+
+/* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
+#panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
+#panel.finale .pairs { text-align: left; }
+#panel.finale p.total { font-size: 42px; animation: finale-stamp .5s .3s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes finale-in { from { opacity: 0; scale: .9; } }
+@keyframes finale-stamp { from { opacity: 0; scale: 1.8; } }
