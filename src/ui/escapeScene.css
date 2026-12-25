@@ -1,0 +1,3 @@
+/* Getting away, see escapeScene.ts. */
+#escape canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+#escape .stamp { pointer-events: none; position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; z-index: 5; font: clamp(44px, 7vw, 84px)/1 var(--font); color: #fff; text-shadow: 0 4px 0 #000, 0 0 20px #000; font-variant-numeric: tabular-nums; }
