@@ -58,6 +58,7 @@ import { scenario } from './scenario';
 import { grade } from './grade';
 import { corners } from './corners';
 import { rise } from './rise';
+import { war } from './war';
 import { visits } from './visits';
 import { racing } from './racing';
 import { hotcar } from './hotcar';
@@ -142,7 +143,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, racing,
+  corners, rise, war, racing,
   county, airport,
   // Last, so it sees what everything else has set up.
   unlocks,

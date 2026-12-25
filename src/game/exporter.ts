@@ -2,13 +2,15 @@
 import { dist2 } from '../core/rng';
 import { beaten, fills, inYard, keeper, of, onYard, out, paintName, successor, turnedAway, wantOf, yardOf, type Brought, type Mark, type Want } from '../sim/exporter';
 import { hasFob, hasScanner } from '../sim/fobs';
-import { entryU, SIDEWALK, lotFrame, outwardYaw, type Lot } from '../world/city';
+import { lotFrame, type Lot } from '../world/city';
 import type { Actor } from './actors';
 import { onOrder } from './carwork';
 import { onTrouble } from './cartrouble';
 import { SPECS, type CarKind } from './carPhysics';
 import type { Play } from './features';
 import type { Game, Near, Target } from './game';
+import type { Box } from './physics';
+import { garageDoor, garageHoles, garageRoom, garageSpot, garageWalls, type Room as GarageRoom } from './towerGarage';
 import { stageOfCar } from './hotcar';
 import { onTracked } from './tracker';
 import { scanFob } from './scan';
@@ -38,23 +40,52 @@ export function taken(g: Game, c: Car) {
 }
 
 // ---------- a tower's garage ----------
-/** The roller door at the end of the front that is further from the way in: metres along the front, and its size. */
-export function garageDoor(l: Lot) { const w = 3, f = lotFrame(l), u = entryU(l) > f.w / 2 ? 0.5 : f.w - w - 0.5; return { u, w, h: 2.5 }; }
+export { garageDoor };
 const doorSpot = (l: Lot, off: number) => { const d = garageDoor(l), [x, z] = lotFrame(l).at(d.u + d.w / 2, -off); return { x, z }; };
-/** Wanted cars still behind a door. */
-export const garages = (g: Game) => (of(g.sim).vouched ? of(g.sim).list.filter(w => w.where === 'tower' && w.state === 'open' && !carOf(g, w)) : []);
-function openGarage(g: Game, w: Want) {
-  const l = g.city.lots[w.lot], roll = () => {
-    const q = doorSpot(l, SIDEWALK + 1.3), c = place(g, { ...q, yaw: outwardYaw(l) + Math.PI / 2 }, w.kind as CarKind, { want: w.id, paint: w.paint }, w.wear);
-    if (!c) { g.hooks.toast('There is a car in the way outside', 'bad'); return; } c.open = true; g.sfx('unlock'); g.commit(4); g.hooks.toast(`The door rolls up, and the ${nameOf(c)} rolls out with its fob in it`, 'good');
-  };
+/** Tower entries still on the list with their car behind the door. */
+export const garages = (g: Game) => (of(g.sim).vouched ? of(g.sim).list.filter(w => w.where === 'tower' && w.state === 'open') : []);
+/** The one garage that is really there: the one the player is near. `open` runs from 0, shut, to 1, right up. */
+export interface Garage { want: number; lot: number; room: GarageRoom; open: number; lifting: boolean; walls: Box[]; door: Box | null }
+const bays = new WeakMap<Game, Garage>();
+export const garageNow = (g: Game) => bays.get(g) ?? null;
+/** A car nobody can get at from outside, because the door in front of it is still down. */
+export const behindDoor = (g: Game, c: Car) => { const q = bays.get(g); return !!q?.door && c.mark?.want === q.want; };
+/** A garage is cut into its building from this far off, and filled in again from a bit further. */
+const BUILD = 60, GONE = 75;
+function shutGarage(g: Game, q: Garage) {
+  g.walls.remove(q.door ? [...q.walls, q.door] : q.walls); g.walls.holes = []; bays.delete(g);
+  const c = carOf(g, { id: q.want }); if (c && !c.hot && c !== g.driving) drop(g, c);
+}
+/** Puts the near garage in and takes a far one out. */
+function keepGarage(g: Game) {
+  const { player: p, city } = g, at = (lot: number) => { const q = doorSpot(city.lots[lot], 0); return dist2(q.x, q.z, p.x, p.z); };
+  let q = bays.get(g);
+  if (q) {
+    const l = city.lots[q.lot], box = garageHoles(l, q.room)[0], mine = [g.driving, g.lastCar].some(c => c && c.x > box.x0 && c.x < box.x1 && c.z > box.z0 && c.z < box.z1);
+    if (at(q.lot) > GONE * GONE && !mine) { shutGarage(g, q); q = undefined; }
+  }
+  if (!q) {
+    const w = garages(g).find(o => at(o.lot) < BUILD * BUILD); if (!w) return;
+    const l = city.lots[w.lot], room = garageRoom(l, w.kind as CarKind), made = garageWalls(g.walls, l, room);
+    g.walls.holes = garageHoles(l, room); bays.set(g, (q = { want: w.id, lot: w.lot, room, open: 0, lifting: false, ...made }));
+  }
+  const w = wantOf(g.sim, q.want);
+  if (w?.state === 'open' && !carOf(g, w)) { const s = garageSpot(city.lots[q.lot], w.kind as CarKind), c = g.traffic.park(s.x, s.z, s.yaw, w.kind as CarKind, 0, 2); if (c) { c.mark = { want: w.id, paint: w.paint }; c.tune = { paint: w.paint }; c.open = q.open > 0; if (w.wear) { c.damage = w.wear; g.traffic.look(c); } } }
+}
+/** The door goes up once the code is right. */
+function liftDoor(g: Game, q: Garage, dt: number) {
+  if (!q.lifting || q.open >= 1) return; q.open = Math.min(1, q.open + dt / 1.8);
+  if (q.door && q.open > 0.85) { g.walls.remove([q.door]); q.door = null; const c = carOf(g, { id: q.want }); if (c) c.open = true; }
+}
+function openGarage(g: Game, q: Garage, w: Want) {
+  const l = g.city.lots[w.lot], roll = () => { q.lifting = true; g.sfx('unlock'); g.sfx('door'); g.commit(4); g.hooks.toast(`The door rolls up on the ${nameOf({ kind: w.kind as CarKind, mark: { paint: w.paint } })}, with its fob in it. Drive it out`, 'good'); };
   if (hasFob(g.sim, l.id)) { roll(); return; }
   if (!hasScanner(g.sim)) { g.sfx('tick'); g.hooks.toast('It opens by key fob. You need a fob scanner, sold at phone and chop shops', 'bad'); return; }
   scanFob(g, 0.6, o => { if (o === 'won') roll(); else if (o === 'lost') { g.sfx('horn'); g.hooks.toast('The door sounds its alarm', 'bad'); g.commit(6); } });
 }
 
 // ---------- the cars ----------
-const carOf = (g: Game, w: Want) => g.traffic.cars.find(c => c.mark?.want === w.id);
+const carOf = (g: Game, w: { id: number }) => g.traffic.cars.find(c => c.mark?.want === w.id);
 const far = (g: Game, q: { x: number; z: number }, d = SEEN) => dist2(q.x, q.z, g.player.x, g.player.z) > d * d;
 const drop = (g: Game, c: Car) => { g.traffic.cars = g.traffic.cars.filter(o => o !== c); };
 function keepCars(g: Game, first: boolean) {
@@ -112,7 +143,8 @@ export const exporterPlay: Play = {
     let s = state.get(g); const first = !s; if (!s) { state.set(g, (s = { t: 0 })); build(g); }
     // Police on the player's tail while they drive it: it isn't a clean car any more.
     const d = g.driving; if (g.wanted && d?.hot && !d.bought) (d.mark ??= {}).chased = true;
-    if ((s.t -= dt) > 0) return; s.t = 0.5; if (!of(g.sim).vouched) return; keepCars(g, first); keepPerson(g);
+    const bay = bays.get(g); if (bay) liftDoor(g, bay, dt);
+    if ((s.t -= dt) > 0) return; s.t = 0.5; if (!of(g.sim).vouched) return; keepGarage(g); keepCars(g, first); keepPerson(g);
   },
   targets(g, near, out) { doorTargets(g, near, out); if (!of(g.sim).vouched) { const q = onYard(yardOf(g.city), 3.1, -7.4); if (near(q.x, q.z, 2.6)) out.push({ ...q, y: 1.5, label: 'Ring the bell', act: () => { g.sfx('tick'); g.hooks.toast('Nobody comes. Somebody would have to put in a word for you'); } }); } },
   markers(g) {
@@ -122,5 +154,6 @@ export const exporterPlay: Play = {
   home(g) { g.crowd.list = g.crowd.list.filter(a => a.kept !== KEY); },
 };
 function doorTargets(g: Game, near: Near, out: Target[]) {
-  for (const w of garages(g)) { const q = doorSpot(g.city.lots[w.lot], 0.1); if (near(q.x, q.z, 3)) out.push({ ...q, y: 1.4, reach: 3.2, label: 'Open the garage (key fob)', act: () => openGarage(g, w) }); }
+  const bay = bays.get(g), w = bay && !bay.lifting ? garages(g).find(o => o.id === bay.want) : undefined; if (!bay || !w) return;
+  const q = doorSpot(g.city.lots[w.lot], 0.25); if (near(q.x, q.z, 3)) out.push({ ...q, y: 1.4, reach: 3.2, label: 'Open the garage (key fob)', act: () => openGarage(g, bay, w) });
 }

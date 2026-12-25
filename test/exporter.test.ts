@@ -9,15 +9,17 @@ import { Rng } from '../src/core/rng';
 import { CHECKS } from '../src/tour/checks';
 import { SCENARIOS, advanceRun, beginRun } from '../src/tour/scenarios';
 import { setScene, tourSim } from '../src/tour/run';
-import { brought, garages, nameOf, onLot } from '../src/game/exporter';
+import { brought, garageDoor, garageNow, garages, nameOf, onLot } from '../src/game/exporter';
 import { signs } from '../src/game/cartrouble';
 import { PH, PW, Strip } from '../src/game/strip';
 import { Sweep } from '../src/game/theft';
-import { enterCar, leaveCar } from '../src/game/drive';
+import { breakIn, enterCar, leaveCar } from '../src/game/drive';
 import type { Game, Input } from '../src/game/game';
 import { hotStage } from '../src/sim/hotcar';
 import { fetch } from '../src/game/carwork';
 import { street } from './street';
+import { hasFob } from '../src/sim/fobs';
+import { CURB, lotFrame } from '../src/world/city';
 
 const still: Input = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
 const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) g.update(1 / 30, still); };
@@ -69,7 +71,24 @@ describe('wanted cars in the street', () => {
     const find = () => g.traffic.cars.find(c => c.mark?.want === w.id)!; expect(find().mode).toBe('traffic'); run(g, 25); expect(w.beat).toContain(find().to);
     g.sim.state.hour = 15.2; run(g, 1); expect(find().mode).not.toBe('traffic'); expect(Math.hypot(find().x - w.x, find().z - w.z)).toBeLessThan(25);
   });
-  it('wait behind a garage door in a tower', () => { const g = scene('exporter-tower'); expect(g.target?.label).toContain('garage'); });
+  it('wait behind a garage door in a tower, and are driven out of it', () => {
+    // Several cities, since towers differ in width and in what is at the foot of them.
+    for (let k = 0; k < 4; k++) {
+      const go = CHECKS.find(c => c.id === 'exporter-tower')!.go!, sim = k ? met(k * 77 + 3) : tourSim(go);
+      if (k) { const q = spotsFor(sim, 'tower')[k], w = of(sim).list[0]; Object.assign(w, { ...q, where: 'tower', kind: 'limo' }); }
+      const g = street(0, sim); setScene(g, go); run(g, 1);
+      const w = of(g.sim).list[0], c = g.traffic.cars.find(q => q.mark?.want === w.id)!, l = g.city.lots[w.lot], f = lotFrame(l), d = garageDoor(l);
+      expect(g.target?.label, `city ${k}`).toContain('garage');
+      // Nothing of the car is on offer while the door is down.
+      expect(g['targets']().filter(t => /Look it over|Steal/.test(t.label) && Math.hypot(t.x - c.x, t.z - c.z) < 4)).toHaveLength(0); expect(c, `city ${k}`).toBeTruthy(); expect(c.open).toBe(false);
+      // The door is solid until it is lifted.
+      const [dx, dz] = f.at(d.u + d.w / 2, 0), at = { x: dx, z: dz }; expect(g.walls.resolve(at, 0.3, CURB)).toBe(true);
+      g.sim.state.x.fobs.have.push(l.id); g['aim'](); g.target!.act(); expect(hasFob(g.sim, l.id), 'the fob the test hands over').toBe(true); run(g, 2.5);
+      expect(garageNow(g)!.open).toBe(1); expect(c.open).toBe(true); const through = { x: dx, z: dz }; expect(g.walls.resolve(through, 0.3, CURB), `doorway ${k}`).toBe(false);
+      breakIn(g, c); g.endMini('won'); const from = { x: c.x, z: c.z }; expect(g.driving, `in ${k}`).toBe(c); for (let t = 0; t < 4 && Math.hypot(c.x - from.x, c.z - from.z) < 6; t += 1 / 30) g.update(1 / 30, { ...still, z: -1 });
+      expect(Math.hypot(c.x - from.x, c.z - from.z), `drive ${k}`).toBeGreaterThan(5); expect(c.damage, `scrape ${k}`).toBeLessThanOrEqual(w.wear + 0.01); expect(w.state).toBe('taken');
+    }
+  });
 });
 
 describe('the lot', () => {

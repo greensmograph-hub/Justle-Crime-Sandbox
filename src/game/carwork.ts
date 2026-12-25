@@ -23,7 +23,7 @@ import type { Car } from './traffic';
 import { Spray, Timing, leaveBay } from './tune';
 
 const css = (i: number) => `#${PAINTS[i].hex.toString(16).padStart(6, '0')}`, BUSY = 5;
-const lookAt = (g: Game, c: Car | null) => { if (!c) return; g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0 }; g.traffic.shown = c; };
+const lookAt = (g: Game, c: Car | null) => { if (!c) return; g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0, garage: true }; g.traffic.shown = c; };
 /** A job by hand on this car, and its window. */
 export function breaker(g: Game, b: Biz, c: Car): BreakerView {
   const s = SPECS[c.kind], doors = KIND[c.kind].parts.filter(p => p.row !== undefined).length, job = new Strip(s.bike, dexterity(g.sim), Math.random, { doors, trunk: KIND[c.kind].parts.length > doors });

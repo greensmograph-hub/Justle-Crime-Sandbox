@@ -24,9 +24,9 @@ function tiled(a: Shape, o: number[], e1: number[], e2: number[], p: Paint, step
 }
 /** A patch of old oil: a ragged round, darkest in the middle. */
 export function oilStain(a: Shape, x: number, z: number, r: number, rng: Rng, y = 0.006) {
-  for (const [k, color, lift] of [[1, 0x34302c, 0], [0.55, 0x1d1a17, 0.002]] as const) {
+  for (const [k, color, lift] of [[1, 0x4a443c, 0], [0.55, 0x302b25, 0.002]] as const) {
     const p = a.flat(color, a.glow * 0.8), edge = Array.from({ length: 9 }, (_, i) => { const t = (i / 9) * Math.PI * 2, q = r * k * rng.range(0.55, 1.15); return [x + Math.cos(t) * q, y + lift, z - Math.sin(t) * q]; });
-    for (let i = 0; i < 9; i++) a.quad([x, y + lift, z], edge[i], edge[(i + 1) % 9], [x, y + lift, z], p);
+    for (let i = 0; i < 9; i++) a.quad(edge[i], edge[(i + 1) % 9], [x, y + lift, z], [x, y + lift, z], p);
   }
 }
 /** A tire lying flat, its underside at y. */
@@ -137,9 +137,9 @@ export function rollerDoor(a: Shape, w: number, h: number, open: number, seed = 
   for (let x = 0.2; x < w; x += 0.62) M.disc(a, x, h + 0.27, 0.13, 0.014, 0.004, 0.142, a.flat(STEEL), 6);
   a.face(-0.18, h + 0.02, w + 0.18, h + 0.06, 0.132, dark);
   // The curtain. What has gone up is in the drum, so only what hangs below it is drawn.
-  const tones = [0x8d949c, 0x868d95, 0x939aa2];
+  const tones = [0xb4bbc4, 0xaab1ba, 0xbcc3cb];
   for (let y = lift, i = Math.floor(lift / slat); y < h - 0.001; y += slat, i++) {
-    const top = Math.min(h, y + slat), c = tones[i % 3], p = a.tex('rollup', c, 0.9);
+    const top = Math.min(h, y + slat), c = tones[i % 3], p = a.flat(c);
     a.quad([0, y, 0.02], [w, y, 0.02], [w, y + (top - y) * 0.6, 0.05], [0, y + (top - y) * 0.6, 0.05], p); a.quad([0, y + (top - y) * 0.6, 0.05], [w, y + (top - y) * 0.6, 0.05], [w, top, 0.02], [0, top, 0.02], p, 0.86);
     a.face(0, y, w, y + 0.012, 0.023, dark);
     // Scratches, scuffs and rust.
@@ -195,7 +195,8 @@ export function garageShell(a: Shape, opts: { lift?: boolean; hoist?: boolean } 
   for (let i = 0; i < 4; i++) flatTire(a, -X + 0.55 + rng.next() * 0.04, i * 0.21, 4.6);
   M.pallet(a.at(X - 1.5, 0, 3.6), 1.2, 1.0); M.drum(a, X - 0.9, 4.1, 0x3a5a48, 0.6, 0.3);
   if (opts.hoist !== false) engineHoist(a.at(-4.4, 0, -4.4, 0.7));
-  if (opts.lift !== false) twoPostLift(a);
+  // Toward the front of the car, as they stand, which keeps a post out of the middle of the view.
+  if (opts.lift !== false) twoPostLift(a.at(0, 0, -0.8));
   // The big door, shut, seen from inside.
   rollerDoor(a.at(1.9, 0, Z - 0.1, Math.PI), 3.8, 3.1, 0, 9);
 }
