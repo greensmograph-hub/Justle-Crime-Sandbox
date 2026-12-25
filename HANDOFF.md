@@ -40,6 +40,7 @@ Only the Claude project installs builds on the owner's PC.
 The war for the city is built (README "The war for the city"). **The endings now belong to the gang agent**, by the owner's job sheet for 0.75.0: leaving the country, handing the game to a crew member, and federal prison, each on its own branch and pull request into `justle-next`, merged only when the owner says so. They share `src/sim/endings.ts`:
 
 - **Ways out.** Register one with `addWay` (in a feature's `ready`). The phone lists them while `endingsOpen(sim)`: the four days after the war (`windowOpen` in `src/sim/war.ts`), or whenever another endgame calls `openEndings(sim, why, hours)`. A way may give `choices(sim)` to pick from. Nothing in the endings depends on the war or on weed.
+- **Handing over** is built (README "Handing over"). `src/sim/standin.ts` picks who in the crew can stand in for the player and how well they would do; use it again wherever somebody has to look after things.
 - **The run's record.** `recordRun(sim, { way, title, text, took })` is what the final screen gets. `endRun` ends the game. `passOn` keeps the old boss's record and the game goes on (`pastBosses`).
 - **The final screen.** `src/ui/winScreen.ts` is a placeholder. The Claude project is building the shared win screen, which goes there.
 - **The way back.** Call the game's `hooks.keepCopy?.()` before the last step: the final screen then offers to go back to it.

@@ -1,5 +1,6 @@
 import { liftCars, storedCars } from './render/indoorCars';
 import { DollyView } from './render/dolly';
+import { bossNow } from './sim/handover';
 import { stageOf } from './sim/breaking';
 import { eatAny } from './sim/street';
 import { ChatterView } from './ui/chatter';
@@ -252,7 +253,7 @@ class Session {
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.riding || !!g.flung || d.on || !!g.fallen || !!g.bay || menu !== null || scoped, g.ads, this.dollies.bar);
+    this.hands.dress(me(g.sim)); this.hands.person(bossNow(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.riding || !!g.flung || d.on || !!g.fallen || !!g.bay || menu !== null || scoped, g.ads, this.dollies.bar);
     this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     this.blocks.update(g, eye, clock(), psx.target.height); this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);

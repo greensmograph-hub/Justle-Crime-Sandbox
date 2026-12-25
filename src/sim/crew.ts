@@ -132,13 +132,19 @@ export function wound(sim: Sim, p: Person, amount: number, how: string): boolean
 /** Somebody is gone for good. The people close to them hold it against the player. */
 function bury(sim: Sim, p: Person, how: string) {
   const s = sim.state, O = mine(sim);
-  p.crew = null; p.post = -1; p.job = 'gone'; p.met = false; p.favors = 0; delete O.members[p.id]; O.lost.unshift({ id: p.id, day: s.day, how, support: 0, asked: false });
+  O.lost.unshift({ id: p.id, day: s.day, how, support: 0, asked: false });
   for (const l of p.links) { const q = s.people[l.id]; if (l.good) sim.feel(q, q.family === p.family ? -14 : -6, `${p.first} died working for you`, false); }
+  vanish(sim, p);
+  sim.bump('lost'); sim.report(`${sim.name(p)} was killed ${how}`); sim.say(`${sim.name(p)} was killed ${how}`, 'bad');
+}
+/** Takes somebody out of the city's people: dead, or gone on to be the player (handover.ts). Their id stays taken. */
+export function vanish(sim: Sim, p: Person) {
+  const s = sim.state;
+  p.crew = null; p.post = -1; p.job = 'gone'; p.met = false; p.favors = 0; delete mine(sim).members[p.id];
   // Nobody can be introduced to them, ask after them or owe them anything any more, but the family is still a family.
   for (const q of s.people) q.links = q.links.filter(l => l.id !== p.id); p.links = [];
   s.jobs = s.jobs.filter(j => { if (j.giver === p.id && j.kind === 'deliver') s.bag.parcel = Math.max(0, s.bag.parcel - 1); return j.giver !== p.id; });
   if (s.x.feds.rat === p.id) { s.x.feds.rat = -1; s.x.feds.hint = false; }
-  sim.bump('lost'); sim.report(`${sim.name(p)} was killed ${how}`); sim.say(`${sim.name(p)} was killed ${how}`, 'bad');
 }
 export const kinOf = (sim: Sim, l: Lost) => { const p = sim.state.people[l.id]; return sim.state.people.filter(q => q.family === p.family && q.job !== 'gone'); };
 /** Pay the family for a while, or stop. */

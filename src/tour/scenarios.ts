@@ -269,6 +269,7 @@ export const SCENARIOS: Scenario[] = [
     // Each way out adds its own task here.
     tasks: [
       after('look', 'See where you stand', 'Open the phone (Tab) and go to Rivals.', 'It says how the war ended, how long is left, and lists the ways out.', s => stat(s, 'afterLooked') > 0),
+      after('handover', 'Hand it over', 'Under Rivals, pick one of your people to take over. Read the warning, say not yet, then pick again and say yes. Look at Empire and Feds afterwards.', 'Each name says how ready they are. Nothing changes before you say yes. Then you are that person, with their hands, the federal file is at half or less, a rougher choice costs cash, goodwill and crew, and Empire says who runs it and who did before.', s => stat(s, 'ending:handover') > 0),
     ],
     numbers: s => [['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)], ['How it ended', s.state.x.endings.over?.title ?? 'not yet']],
   },
