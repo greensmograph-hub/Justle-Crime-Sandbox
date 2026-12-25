@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { furnish } from '../src/tour/stage';
 import { dayAt, stations } from '../src/ui/stations';
-import { aim, freshHub, jobs } from '../src/ui/hub';
+import { aim, freshHub } from '../src/ui/hub';
+import { entries } from '../src/ui/jobs';
 
 const game = (s: Sim) => ({ sim: s, city: s.city, player: { x: 0, y: 0, z: 0 }, waypoint: null, roomAt: () => null }) as never;
 const floor = (s: Sim) => stations(game(s), {} as never, s.bizAt(s.city.home)!, { crewCard: () => {}, computer: () => {} });
@@ -22,7 +23,7 @@ describe('new phone', () => {
   });
   it('counts a day against a place and lists only jobs on offer', () => {
     const s = new Sim(4), m = dayAt(game(s), s.bizAt(s.city.home)!);
-    expect(m.net).toBe(m.income - m.spent); expect(jobs(game(s)).every(j => j.id.startsWith('p'))).toBe(true);
+    expect(m.net).toBe(m.income - m.spent); expect(entries(game(s)).every(j => j.id.startsWith('p'))).toBe(true);
   });
   it('finds where each classic page went', () => {
     const st = freshHub();

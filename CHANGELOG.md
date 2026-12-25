@@ -8,6 +8,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The new phone's Empire page puts your places and crew on one screen. Drag somebody onto a machine, the racks, a computer, the tables or the door to give them that job, onto Auto-tend to have them look after any five machines, or onto another place to move them. A badge shows who is where, and a click on it takes them off.
 - The Crew section is now All Crew at the top of Empire, with shorter cards. Job, shift and vehicle change with one click on a row, and Auto-assign puts spare hands to work. "Everything else" opens the full card.
 - An operator you pick from a row, or move to another place, waits until you put them on something.
+- The new phone's Jobs page is rebuilt. Jobs are listed with the most urgent first, and the one you pick shows its stage, its numbers and only the choices for that stage. Bust up jobs can be handed to a corner crew, finished ones can be collected, and a bigger job's reward picked, all from the phone. Heists have a planner at the top of the list: pick the target, the approach and the help, then mark the way. The old heist notes are one click from it.
 
 ## 0.74.0
 
