@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
+
 ## 0.72.0
 
 - Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.
