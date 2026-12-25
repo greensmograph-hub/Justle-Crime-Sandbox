@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The blocks round a corner now change with what sells there most, a step a day. Brick runs a block down, with rusted cars, tents, barrel fires, trash and strays. Vapes turn it into a party, with a park jam, a boombox, graffiti and tuner cars. Weed sets up a street market of CDs, clothes racks, a perfume oil stand, performers and dog walkers. It fades when selling stops and changes looks only.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

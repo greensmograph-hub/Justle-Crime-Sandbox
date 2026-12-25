@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { POSTER, posterAt, posterable } from '../game/politics';
-import { lookOf, moodOf, type Mood } from '../sim/corners';
+import { CORNERS, SELL, type Mood } from '../sim/corners';
+import { sceneOf } from '../sim/scenes';
 import type { Sim } from '../sim/sim';
 import { displaysOf, onSide, openSide } from '../world/ads';
 import { CURB, baysIn, entryU, lotFrame, shopLevel, shopSpan, type City, type Lot } from '../world/city';
@@ -21,20 +22,22 @@ const INK: Record<Mood, number[][]> = {
 /** One place on a wall for paper: its lower left corner, one metre right and out of the wall, and its size. */
 interface Bill { x: number; y: number; z: number; rx: number; rz: number; nx: number; nz: number; w: number; h: number }
 interface Glass { l: Lot; u0: number; u1: number; y0: number; y1: number; roll: number }
-interface Walls { bills: Bill[]; glass: Glass[] }
+interface Walls { bills: Bill[]; glass: Glass[]; /** Stretches wide enough for a big piece of graffiti. */ runs: Bill[] }
 
 const known = new WeakMap<City, Map<number, Walls>>();
 /** Clear wall for paper, and the windows that could be boarded, round one corner. Worked out once, when the player first comes near. */
 export function wallsAt(city: City, corner: number): Walls {
   let all = known.get(city); if (!all) known.set(city, (all = new Map())); let out = all.get(corner); if (out) return out;
-  const r = new Rng(city.seed ^ (corner * 7919 + 0x51c3)), taken = displaysOf(city); out = { bills: [], glass: [] };
+  const r = new Rng(city.seed ^ (corner * 7919 + 0x51c3)), taken = displaysOf(city); out = { bills: [], glass: [], runs: [] };
   for (const l of city.lots) {
     if (l.corner !== corner || l.mark || l.slant || l.civic) continue; const f = lotFrame(l), W = 0.62, H = 0.9;
     const panes = windowsOf(city, l, 0, false), busy: [number, number][] = [[entryU(l) - 0.85, entryU(l) + 0.85], ...panes.map((p): [number, number] => [p.u0 - 0.1, p.u1 + 0.1]), ...baysIn(l).map((b): [number, number] => [b.u - b.w / 2 - 0.2, b.u + b.w / 2 + 0.2])];
     if (l.biz && !shopLevel(l)) { const [a, b] = shopSpan(l); busy.push([a - 0.1, b + 0.1]); }
     if (posterable(l)) { const { u } = posterAt(l); busy.push([u - POSTER.w / 2 - 0.05, u + POSTER.w / 2 + 0.05]); }
+    for (let u = 0.3, wide = 2.8; u + 1.5 < f.w - 0.25; u += 0.2) { const w = [wide, 2.1, 1.5].find(q => u + q < f.w - 0.25 && !busy.some(([a, b]) => a < u + q && b > u)); if (!w) continue; const [x, z] = f.at(u, -0.05); out.runs.push({ x, y: CURB + 0.7, z, rx: f.rx, rz: f.rz, nx: -f.nx, nz: -f.nz, w, h: w * 0.42 }); u += w; }
     for (let u = 0.4; u + W < f.w - 0.35; u += 0.12) if (!busy.some(([a, b]) => a < u + W && b > u)) { const [x, z] = f.at(u, -0.055); out.bills.push({ x, y: CURB + 1.05 + r.range(-0.08, 0.08), z, rx: f.rx, rz: f.rz, nx: -f.nx, nz: -f.nz, w: W, h: H }); u += W - 0.08; }
     if (!l.yard && !l.grown) for (const end of [0, 1] as const) if (openSide(city, l, end)) for (let s = 0.7, n = 0; s + 0.8 < f.d - 0.7 && n < 5; s += 0.4) {
+      if (n === 0 && s + 2.4 < f.d - 0.7) { const q = onSide(l, end, s, CURB + 0.7, 2.4, 1.1); if (![...taken.hung, ...taken.scrawls].some(o => Math.hypot(o.x - q.x, o.z - q.z) < 2.6)) out.runs.push(q); }
       const q = onSide(l, end, s, CURB + 0.95 + r.range(-0.08, 0.08), 0.78, 1.12), mid = (o: typeof q) => ({ x: o.x + (o.rx * o.w) / 2, z: o.z + (o.rz * o.w) / 2 }), m = mid(q);
       if ([...taken.hung, ...taken.scrawls].some(o => { const k = mid(o); return Math.hypot(k.x - m.x, k.z - m.z) < (o.w + q.w) / 2 + 0.05; })) continue; out.bills.push(q); s += 0.45; n++;
     }
@@ -65,7 +68,7 @@ export class CornerView {
   constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; }
   update(sim: Sim, eye: { x: number; z: number }) {
     const { city } = sim, on: { c: number; mood: Mood; step: number }[] = [];
-    for (const k of Object.keys(sim.state.x.corners.moods)) { const c = +k, q = city.corners[c], mood = lookOf(sim, c); if (mood && Math.hypot(q.x - eye.x, q.z - eye.z) < FAR + REACH) on.push({ c, mood, step: Math.min(2, Math.floor(moodOf(sim, c, mood) / 25) - 1) }); }
+    for (const c of new Set([...Object.keys(sim.state.x.corners.moods), ...Object.keys(sim.state.x.corners.scenes ?? {})].map(Number))) { const q = city.corners[c], look = sceneOf(sim, c); if (look && look.level >= CORNERS.shows && Math.hypot(q.x - eye.x, q.z - eye.z) < FAR + REACH) on.push({ c, mood: SELL[look.good].mood, step: Math.min(2, Math.floor(look.level / 25) - 1) }); }
     this.mesh.visible = on.length > 0; if (!on.length) return;
     const key = `${Math.round(eye.x / STEP)},${Math.round(eye.z / STEP)}|${on.map(o => `${o.c}${o.mood}${o.step}`).join()}`; if (key === this.key) return; this.key = key;
     const m = new MeshBuilder(), near = (x: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < FAR;
