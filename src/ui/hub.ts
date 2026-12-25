@@ -6,6 +6,8 @@
 import type { Game } from '../game/game';
 import { money } from '../sim/sim';
 import type { Furn, Person } from '../sim/sim';
+import { FURN } from '../sim/data';
+import { HANDFUL } from '../sim/posts';
 import { flats, landOf } from '../sim/landlord';
 import { queue } from '../sim/repairs';
 import { addressOf } from '../world/address';
@@ -18,17 +20,23 @@ import { SPECS, type CarKind } from '../game/carPhysics';
 import { listRows } from './exporter';
 import { gigRows } from './computer';
 import { openBuilding } from './landlord';
-import { report, troubleTone } from './crew';
+import { troubleTone } from './crew';
+import { autoAssign, badges, drop, lift, mood, move, takes } from './assign';
+import { crewBar, crewCard, crewRows, draggable, initials, target } from './crewpane';
+import { el, press } from './hubdom';
+import { accountOf } from '../sim/lease';
+import { fatigueOf } from '../sim/needs';
+import { bodyOf } from '../sim/wellbeing';
 import { isHere, markPlace, marked, dayAt, stations, type Station } from './stations';
-import { rich, type Tone } from './tone';
+import type { Tone } from './tone';
 import type { Action, Panel, RailItem, Row, View } from './panel';
 
-export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; crew: number; trouble: boolean; job: string }
-export const freshHub = (): HubState => ({ section: 'Places', sub: {}, place: -1, station: '', crew: -1, trouble: false, job: '' });
+export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; /** The right of the floor shows the crew there, not the station. */ pane: 'station' | 'crew'; /** Whose card is open, or -1 for the list. */ crew: number; trouble: boolean; job: string }
+export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '' });
 /** Where each page of the classic phone lives now. */
 export function aim(st: HubState, tab: string) {
   if (tab === 'Map' || tab === 'Order') st.section = tab;
-  else if (tab === 'Empire') { st.section = 'Places'; st.place = OVERVIEW; }
+  else if (tab === 'Empire') { st.section = 'Empire'; st.place = OVERVIEW; }
   else if (tab === 'Heist') { st.section = 'Jobs'; st.job = 'heist'; }
   else { st.section = ME.includes(tab) ? 'Me' : 'World'; st.sub[st.section] = tab; }
 }
@@ -37,12 +45,9 @@ export interface HubHooks {
   crewCard(p: Person): View; computer(f: Furn): void; mark(lot: number): void; mapEl(): HTMLElement; help(topic: string): void;
   leave: View['leave']; swap: { label: string; run: () => void };
 }
-const OVERVIEW = -2, BUILDING = -3, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Order', 'Heist', ...ME];
-const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Places: 'cash', Home: 'cash', Crew: 'you', Jobs: 'goal', Order: 'bank', World: 'bad', Me: 'plain' };
+const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Order', 'Heist', ...ME];
+const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', Order: 'bank', World: 'bad', Me: 'plain' };
 
-type Child = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Child[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) e.append(typeof k === 'string' ? rich(k) : k); return e; }
-function press(panel: Panel, cls: string, run: Action['run'], ...kids: Child[]) { const b = el('button', cls, ...kids); b.type = 'button'; b.onclick = e => { e.stopPropagation(); panel.act(run); }; return b; }
 const actButton = (panel: Panel, a: Action) => { const b = press(panel, a.main && !a.off ? 'act main' : 'act', a.run, el('span', '', el('b', '', a.label), ...(a.note ? [el('small', '', a.note)] : []))); b.disabled = !!a.off; return b; };
 /** A line in the list column. */
 function pickRow(panel: Panel, on: boolean, tone: Tone | undefined, label: string, note: string, run: () => void) {
@@ -52,17 +57,18 @@ function pickRow(panel: Panel, on: boolean, tone: Tone | undefined, label: strin
 // ---------- alerts ----------
 interface Alert { emoji: string; head: string; why: string; tone: Tone; /** The place it is about, if it is about one. */ place?: number; go: () => void }
 export function alerts(g: Game, panel: Panel, st: HubState): Alert[] {
-  const { sim } = g, out: Alert[] = [], crew = (p: Person) => () => { st.section = 'Crew'; st.crew = p.id; st.trouble = false; };
-  if (sim.state.raid) out.push({ emoji: '🔥', head: `${sim.factionName(sim.state.raid.gang)} are coming`, why: 'Raid on the way', tone: 'bad', go: () => { st.section = 'Places'; st.place = sim.state.raid?.biz ?? -1; } });
+  const { sim } = g, out: Alert[] = [], at = (lot: number) => { st.section = 'Empire'; st.place = lot; };
+  if (sim.state.raid) out.push({ emoji: '🔥', head: `${sim.factionName(sim.state.raid.gang)} are coming`, why: 'Raid on the way', tone: 'bad', go: () => { at(sim.state.raid?.biz ?? -1); } });
   for (const p of sim.crew()) {
-    const t = troubleTone(sim, p); if (!t.tone) continue;
-    const jail = t.tone === 'bad' && t.alert, word = !t.alert;
-    out.push({ emoji: jail ? '🚔' : word ? '💬' : '🩹', head: `${sim.name(p)} ${jail ? 'is in jail' : word ? 'wants a word' : 'is hurt'}`, why: jail ? 'Needs bail' : word ? 'Waiting on you' : t.tone === 'goal' ? 'Too hurt to work' : 'Hurt', tone: jail ? 'bad' : 'bank', go: crew(p) });
+    if (!troubleTone(sim, p).tone) continue;
+    const m = mood(sim, p), jail = m.word === 'In jail', word = m.word === 'Wants a word';
+    out.push({ emoji: m.emoji, head: `${sim.name(p)} ${jail ? 'is in jail' : word ? 'wants a word' : 'is hurt'}`, why: jail ? 'Needs bail' : word ? (fatigueOf(bodyOf(sim, p).energy) ? 'Worn out' : 'Waiting on you') : m.word === 'Too hurt' ? 'Too hurt to work' : 'Hurt', tone: m.level,
+      go: () => { at(sim.owned().some(b => b.lot === p.post) ? p.post : EVERYONE); st.pane = 'crew'; st.crew = p.id; st.trouble = false; } });
   }
   for (const b of sim.owned()) for (const s of stations(g, panel, b, { crewCard: () => {}, computer: () => {} })) {
     // Crew have their own cards above, and a place with nothing in it has nothing to lose.
     if ((s.tone !== 'bad' && s.tone !== 'bank') || s.id === 'crew') continue;
-    out.push({ place: b.lot, emoji: s.emoji, head: `${sim.lotName(b.lot)}: ${s.name.replace(/ ×\d+$/, '').toLowerCase()}`, why: s.status, tone: s.tone, go: () => { st.section = 'Places'; st.place = b.lot; st.station = s.id; } });
+    out.push({ place: b.lot, emoji: s.emoji, head: `${sim.lotName(b.lot)}: ${s.name.replace(/( ×)? \d+$| ×\d+$/, '').toLowerCase()}`, why: s.status, tone: s.tone, go: () => { at(b.lot); st.station = s.id; st.pane = 'station'; } });
   }
   return out.sort((a, b) => Number(a.tone !== 'bad') - Number(b.tone !== 'bad'));
 }
@@ -70,35 +76,70 @@ function alertList(panel: Panel, list: Alert[]) {
   return el('div', 'alerts', ...(list.length ? list.map(a => press(panel, `alert ${a.tone}`, () => { a.go(); }, el('i', '', a.emoji), el('span', '', el('b', '', a.head), el('small', '', a.why)))) : [el('p', 'calm', 'Nothing needs you.')]));
 }
 
-// ---------- places ----------
+// ---------- empire ----------
 function placeList(g: Game, panel: Panel, st: HubState, lots: number[], building: number) {
-  const { sim } = g, row = (on: boolean, name: string, pickIt: () => void, lot?: number) => {
+  const { sim } = g, crew = sim.crew(), row = (on: boolean, name: string, pickIt: () => void, lot?: number) => {
     const d = el('div', `placerow${on ? ' on' : ''}`, press(panel, 'name', () => { pickIt(); }, name));
-    if (lot !== undefined) { const m = press(panel, marked(g, lot) ? 'mark on' : 'mark', () => markPlace(g, lot), marked(g, lot) ? '📍 Marked' : '📍 Map'); d.append(m); }
+    if (lot !== undefined) {
+      d.append(press(panel, marked(g, lot) ? 'mark on' : 'mark', () => markPlace(g, lot), marked(g, lot) ? '📍 Marked' : '📍 Map'));
+      target(g, panel, d, p => move(sim, p, lot));
+    }
     return d;
   };
-  return el('aside', 'hublist', row(st.place === OVERVIEW, 'Overview', () => { st.place = OVERVIEW; }), ...lots.map(l => row(st.place === l, sim.lotName(l), () => { st.place = l; st.station = ''; }, l)),
-    ...(building >= 0 ? [row(st.place === BUILDING, 'Your building', () => { st.place = BUILDING; })] : []));
+  const all = crew.length ? [press(panel, `everyone${st.place === EVERYONE ? ' on' : ''}`, () => { st.place = EVERYONE; st.crew = -1; }, el('b', '', '👥 All Crew'), el('em', '', String(crew.length)))] : [];
+  return el('aside', 'hublist', ...all, ...lots.map(l => row(st.place === l, sim.lotName(l), () => { st.place = l; st.station = ''; st.crew = -1; }, l)),
+    ...(building >= 0 ? [row(st.place === BUILDING, 'Your building', () => { st.place = BUILDING; })] : []), row(st.place === OVERVIEW, 'Overview', () => { st.place = OVERVIEW; }));
 }
 function meterBar(n: number, of: number, value: string, tone: Tone) { const i = el('i'); i.style.width = `${of > 0 ? Math.max(0, Math.min(100, (n / of) * 100)) : 0}%`; return el('span', `hbar ${tone}`, i, el('b', '', value)); }
-function placeHead(g: Game, lot: number) {
-  const { sim } = g, b = sim.bizAt(lot)!, m = dayAt(g, b), used = powerUsed(sim, lot), cap = powerCap(sim, lot);
+function placeHead(g: Game, panel: Panel, st: HubState, lot: number, here: number) {
+  const { sim } = g, b = sim.bizAt(lot)!, m = dayAt(g, b), used = powerUsed(sim, lot), cap = powerCap(sim, lot), rent = accountOf(sim, lot)?.rent;
   const fig = (label: string, value: string, tone: Tone) => el('div', `fig ${tone}`, el('small', '', label), el('span', '', value));
-  const power = el('div', 'power'); const fill = el('i'); fill.style.clipPath = `inset(0 ${cap ? Math.max(0, 100 - (used / cap) * 100) : 100}% 0 0)`; power.append(fill, el('b', '', `⚡ ${used} / ${cap} kW`));
-  return el('header', 'placehead', el('div', 'title', el('b', '', sim.lotName(lot)), el('small', '', `${addressOf(sim.city, lotOf(lot)).text} · ${b.status === 'front' ? 'Front' : 'Yours'}`)),
-    el('div', 'figs', fig('Income / day', `+${money(m.income)}`, 'cash'), fig('Expenses / day', `−${money(m.spent)}`, 'bad'), fig('Net / day', `${m.net < 0 ? '−' : '+'}${money(Math.abs(m.net))}`, 'you'), ...(b.status === 'front' ? [] : [power])));
+  const figs = el('div', 'figs', fig('Income / day', `+${money(m.income)}`, 'cash'), fig('Expenses / day', `−${money(m.spent)}`, 'bad'), fig('Net / day', `${m.net < 0 ? '−' : '+'}${money(Math.abs(m.net))}`, 'you'));
+  if (sim.crew().length) { const c = press(panel, 'fig you crewhere', () => { st.pane = st.pane === 'crew' ? 'station' : 'crew'; st.crew = -1; }, el('small', '', 'Crew here'), el('span', '', `👥 ${here}`)); c.setAttribute('aria-pressed', String(st.pane === 'crew')); figs.append(c); }
+  if (b.status !== 'front') { const power = el('div', 'power'), fill = el('i'); fill.style.clipPath = `inset(0 ${cap ? Math.max(0, 100 - (used / cap) * 100) : 100}% 0 0)`; power.append(fill, el('b', '', `⚡ ${used} / ${cap} kW`)); figs.append(power); }
+  return el('header', 'placehead', el('div', 'title', el('b', '', sim.lotName(lot)), el('small', '', `${addressOf(sim.city, lotOf(lot)).text} · ${b.status === 'front' ? 'Front' : rent ? `Rented · ${money(rent)}/d` : 'Yours'}`)), figs);
 }
-function floor(panel: Panel, st: HubState, list: Station[], guarded: string, bad: boolean) {
+/** The badges of whoever is on a station. A click takes them off it. */
+function worn(g: Game, panel: Panel, station: string, lot: number) {
+  return el('span', 'badges', ...badges(g.sim, station, lot).map(p => { const b = press(panel, 'badge', () => lift(g.sim, p, station), `👤 ${initials(p)}`); b.title = `${g.sim.name(p)}. Click to take them off.`; draggable(b, p); return b; }));
+}
+function floor(g: Game, panel: Panel, st: HubState, lot: number, list: Station[], guarded: string, bad: boolean) {
+  const { sim } = g, hands = sim.crew().length > 0;
+  const put = (node: HTMLElement, station: string) => { if (takes(station)) target(g, panel, node, p => drop(sim, p, station, lot)); return node; };
   const grid = el('div', `floor c${list.length <= 2 ? 1 : list.length <= 6 ? 2 : list.length <= 12 ? 3 : 4}`, ...list.map(s => {
-    const b = press(panel, `station ${s.tone}`, () => { st.station = s.id; }, el('span', 'what', el('i', '', s.emoji), el('b', '', s.name)), el('small', '', s.status)); b.setAttribute('aria-pressed', String(s.id === st.station)); return b;
+    const b = press(panel, `station ${s.tone}`, () => { st.station = s.id; st.pane = 'station'; }, el('span', 'what', el('i', '', s.emoji), el('b', '', s.name)), el('small', '', s.status));
+    b.setAttribute('aria-pressed', String(st.pane === 'station' && s.id === st.station));
+    return put(el('div', 'slotbox', b, worn(g, panel, s.id, lot)), s.id);
   }));
-  return el('div', `room${bad ? ' bad' : ''}`, el('span', 'wall', 'INTERIOR FLOOR'), list.length ? grid : el('p', 'calm', 'An empty room. Order something from the Order page.'), el('span', `door${guarded.startsWith('NO') ? ' bad' : ''}`, `DOOR · ${guarded}`));
+  const auto = hands && sim.state.furn.some(f => f.lot === lot && FURN[f.kind].recipe);
+  const room = el('div', `room${bad ? ' bad' : ''}`, el('span', 'wall', hands ? 'INTERIOR FLOOR · DRAG CREW ONTO STATIONS' : 'INTERIOR FLOOR'));
+  if (auto) room.append(put(el('div', 'autotend', el('b', '', `⚙ Auto-tend (any ${HANDFUL})`), worn(g, panel, 'auto', lot), el('small', '', 'Drop operator here')), 'auto'));
+  room.append(list.length ? grid : el('p', 'calm', 'An empty room. Order something from the Order page.'), put(el('div', `door${guarded.startsWith('NO') ? ' bad' : ''}`, el('b', '', `🛡 DOOR · ${guarded}`), worn(g, panel, 'door', lot), ...(hands ? [el('small', '', 'Drop guard')] : [])), 'door'));
+  return room;
 }
 function inspector(panel: Panel, s: Station | undefined) {
   if (!s) return el('div', 'inspect');
   return el('div', `inspect ${s.tone}`, el('header', '', el('i', '', s.emoji), el('b', '', s.name), el('em', '', s.status)),
     el('div', 'facts', ...s.facts.map(f => el('div', `fact ${f.tone}`, el('small', '', f.label), f.of === undefined ? el('b', '', f.value) : meterBar(f.n ?? 0, f.of, f.value, f.tone)))),
     el('div', 'inacts', ...s.acts.map(a => actButton(panel, a))));
+}
+/** The crew at one place, or one of their cards, in place of the station. */
+function crewPane(g: Game, panel: Panel, st: HubState, lot: number, hooks: HubHooks) {
+  const { sim } = g, list = sim.crew().filter(p => p.post === lot), who = list.find(p => p.id === st.crew);
+  if (who) return el('div', 'inspect you crewpane', el('header', '', press(panel, 'pill', () => { st.crew = -1; }, '← Crew list'), el('b', '', sim.name(who))), crewCard(g, panel, who, { full: () => panel.open(() => hooks.crewCard(who)) }));
+  return el('div', 'inspect you crewpane', el('header', '', el('b', '', `👥 Crew at ${sim.lotName(lot)}`), el('em', '', String(list.length)), press(panel, 'pill cash', () => autoAssign(sim, lot), '⚡ Auto-assign')),
+    el('div', 'crewlist', ...(list.length ? crewRows(g, panel, list, st.crew, p => { st.crew = p.id; }) : [el('p', 'calm', 'Nobody is posted here. Drag somebody onto this place from All Crew.')])));
+}
+/** Everybody at once, in place of the old Crew page. */
+function everyone(g: Game, panel: Panel, st: HubState, hooks: HubHooks) {
+  const { sim } = g, crew = sim.crew(), hurt = crew.filter(q => troubleTone(sim, q).tone), shown = st.trouble && hurt.length ? hurt : crew;
+  if (!shown.some(q => q.id === st.crew)) st.crew = [...shown].sort((a, b) => Number(!troubleTone(sim, a).tone) - Number(!troubleTone(sim, b).tone))[0].id;
+  const who = crew.find(q => q.id === st.crew)!;
+  const seg = el('div', 'hubseg', ...(hurt.length ? [['All', false, crew.length], ['Trouble', true, hurt.length]] as const : []).map(([n, v, c]) => { const b = press(panel, '', () => { st.trouble = v; }, `${n} (${c})`); b.setAttribute('aria-pressed', String(st.trouble === v)); return b; }));
+  const posted = sim.owned().some(b => b.lot === who.post);
+  return el('div', 'placepane', crewBar(g, panel), el('div', 'hsplit',
+    el('div', 'inspect', seg, el('div', 'crewlist', ...crewRows(g, panel, shown, st.crew, p => { st.crew = p.id; }, true))),
+    el('div', 'inspect you crewpane', el('header', '', el('b', '', sim.name(who)), el('em', mood(sim, who).level, mood(sim, who).word)), crewCard(g, panel, who, { full: () => panel.open(() => hooks.crewCard(who)), ...(posted ? { jump: () => { st.place = who.post; st.pane = 'crew'; } } : {}) }))));
 }
 
 // ---------- jobs ----------
@@ -119,50 +160,41 @@ export function jobs(g: Game): Job[] {
 // ---------- the whole phone ----------
 export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): View {
   const { sim } = g, s = sim.state, p = hooks.pages(), places = sim.owned().map(b => b.lot), crew = sim.crew(), warn = alerts(g, panel, st);
-  const building = landOf(sim).building, home = places.length === 1 && building < 0 ? 'Home' : 'Places';
+  const building = landOf(sim).building, home = places.length === 1 && building < 0 && !crew.length ? 'Home' : 'Empire';
   const world = p.names.filter(n => !HANDLED.includes(n)), mine = p.names.filter(n => ME.includes(n));
-  const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Places', ...(crew.length ? ['Crew'] : []), 'Jobs', 'Order', ...(world.length ? ['World'] : []), 'Me'];
-  if (!sections.includes(st.section)) st.section = 'Places';
-  const sec = st.section, worst = (list: Tone[]) => list.filter(t => t === 'bad' || t === 'bank').length;
+  const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Empire', 'Jobs', 'Order', ...(world.length ? ['World'] : []), 'Me'];
+  if (!sections.includes(st.section)) st.section = 'Empire';
+  const sec = st.section;
   const rail: RailItem[] = sections.map(n => ({
-    name: n === 'Places' ? home : n, tone: TONE[n], on: n === sec, go: () => { st.section = n; },
-    badge: n === 'Alerts' ? warn.length : n === 'Places' ? new Set(warn.flatMap(a => (a.place === undefined ? [] : [a.place]))).size : n === 'Crew' ? worst(crew.map(q => { const t = troubleTone(sim, q).tone; return t === 'goal' ? 'bank' : t ?? 'plain'; })) : 0,
+    name: n === 'Empire' ? home : n, tone: TONE[n], on: n === sec, go: () => { st.section = n; },
+    // The places that want something, and the crew who do.
+    badge: n === 'Alerts' ? warn.length : n === 'Empire' ? new Set(warn.flatMap(a => (a.place === undefined ? [] : [a.place]))).size + crew.filter(q => troubleTone(sim, q).tone).length : 0,
   }));
   const stats = [{ label: `Day ${s.day}`, value: clock(s.hour), tone: 'plain' as Tone }, { label: 'Cash', value: money(s.dirty), tone: 'cash' as Tone }, { label: 'Bank', value: money(s.bank), tone: 'bank' as Tone }];
-  const view = (extra: { rows?: Row[]; list?: HTMLElement; body?: HTMLElement; single?: boolean; title?: string }): View => ({ title: `Phone · ${extra.title ?? (sec === 'Places' ? home : sec)}`, tone: TONE[sec], rows: extra.rows ?? [], single: extra.single, leave: hooks.leave, hub: { rail, stats, list: extra.list, body: extra.body, swap: hooks.swap } });
-  const listed = (...kids: Child[]) => el('aside', 'hublist', ...kids);
+  const view = (extra: { rows?: Row[]; list?: HTMLElement; body?: HTMLElement; single?: boolean; title?: string }): View => ({ title: `Phone · ${extra.title ?? (sec === 'Empire' ? home : sec)}`, tone: TONE[sec], rows: extra.rows ?? [], single: extra.single, leave: hooks.leave, hub: { rail, stats, list: extra.list, body: extra.body, swap: hooks.swap } });
+  const listed = (...kids: (Node | string)[]) => el('aside', 'hublist', ...kids);
 
   if (sec === 'Alerts') return view({ body: alertList(panel, warn) });
   if (sec === 'Map') return view({ body: hooks.mapEl() });
   if (sec === 'Order') return view({ rows: p.rows('Order'), single: true });
 
-  if (sec === 'Places') {
-    if (st.place !== OVERVIEW && !(st.place === BUILDING && building >= 0) && !places.includes(st.place)) st.place = places.find(l => isHere(g, l)) ?? places[0] ?? OVERVIEW;
-    // With one place there is nothing to pick between, so the floor has the room.
-    const solo = places.length === 1 && building < 0, list = solo ? undefined : placeList(g, panel, st, places, building);
+  if (sec === 'Empire') {
+    if (st.place !== OVERVIEW && !(st.place === BUILDING && building >= 0) && !(st.place === EVERYONE && crew.length) && !places.includes(st.place)) st.place = places.find(l => isHere(g, l)) ?? places[0] ?? OVERVIEW;
+    // With one place and nobody working for you there is nothing to pick between, so the floor has the room.
+    const solo = places.length === 1 && building < 0 && !crew.length, list = solo ? undefined : placeList(g, panel, st, places, building);
     if (st.place === OVERVIEW) return view({ list: list ?? listed(pickRow(panel, false, undefined, sim.lotName(places[0]), 'The floor', () => { st.place = places[0]; })), rows: p.rows('Empire') });
+    if (st.place === EVERYONE) return view({ list, body: everyone(g, panel, st, hooks) });
     if (st.place === BUILDING) {
       const todo = queue(sim).length;
       return view({ list, rows: [{ h: 'Your building', tone: 'bank', n: `${flats(sim).length} flats` }, { chips: [{ text: todo ? `${todo} things to fix` : 'Nothing to fix', tone: todo ? 'bad' : 'cash' }] }, { label: 'Building page', main: true, run: () => openBuilding(g, panel) }] });
     }
-    const b = sim.bizAt(st.place)!, parts = stations(g, panel, b, { crewCard: q => panel.open(() => hooks.crewCard(q)), computer: f => hooks.computer(f) });
+    // The crew are on the floor and in their own pane, so they are not a station as well.
+    const b = sim.bizAt(st.place)!, parts = stations(g, panel, b, { crewCard: q => panel.open(() => hooks.crewCard(q)), computer: f => hooks.computer(f) }).filter(x => x.id !== 'crew');
     if (!parts.some(x => x.id === st.station)) st.station = parts[0]?.id ?? '';
+    if (!crew.length) st.pane = 'station';
     const cams = s.furn.some(f => f.lot === b.lot && f.kind === 'camera'), guards = sim.guards(b).length > 0;
-    const top = placeHead(g, b.lot); if (solo) top.querySelector('.title')!.append(press(panel, 'mark', () => { st.place = OVERVIEW; }, 'Overview →'));
-    return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(panel, st, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), inspector(panel, parts.find(x => x.id === st.station)))) });
-  }
-
-  if (sec === 'Crew') {
-    const hurt = crew.filter(q => troubleTone(sim, q).tone), shown = st.trouble && hurt.length ? hurt : crew;
-    // Somebody in trouble first. Fixing them leaves them picked, so the next one is a click away.
-    const order = [...shown].sort((a, b) => Number(!troubleTone(sim, a).tone) - Number(!troubleTone(sim, b).tone));
-    if (!shown.some(q => q.id === st.crew)) st.crew = order[0].id;
-    const who = crew.find(q => q.id === st.crew)!, card = hooks.crewCard(who);
-    const seg = el('div', 'hubseg', ...[['All', false, crew.length], ['Trouble', true, hurt.length]].map(([n, v, c]) => { const b = press(panel, '', () => { st.trouble = v as boolean; }, `${n} (${c})`); b.setAttribute('aria-pressed', String(st.trouble === v)); return b; }));
-    return view({
-      list: listed(seg, ...order.map(q => { const t = troubleTone(sim, q).tone; return pickRow(panel, q.id === st.crew, t === 'goal' ? 'bank' : t, sim.name(q), report(sim, q).split(',').slice(0, 2).join(','), () => { st.crew = q.id; }); })),
-      rows: [{ h: sim.name(who), tone: 'you' }, ...(card.sub ? [{ p: card.sub }] : []), ...card.rows],
-    });
+    const top = placeHead(g, panel, st, b.lot, crew.filter(q => q.post === b.lot).length); if (solo) top.querySelector('.title')!.append(press(panel, 'mark', () => { st.place = OVERVIEW; }, 'Overview →'));
+    return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(g, panel, st, b.lot, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), st.pane === 'crew' ? crewPane(g, panel, st, b.lot, hooks) : inspector(panel, parts.find(x => x.id === st.station)))) });
   }
 
   if (sec === 'Jobs') {

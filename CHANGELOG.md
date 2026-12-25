@@ -7,6 +7,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
 - You can hand the game to someone in your crew instead of stopping. A short scene passes the torch, and you play on as them.
 - Federal prison. If the federal agents arrest you for something serious (bank jobs, a war for the city, hurting an agent or an officer, Brick or Sparkle by weight), you serve 1 to 10 years. The calendar jumps, the court takes part of your bank and whoever you picked looks after things. You come out to a town where businesses have closed, places have changed sides and some faces are gone. After a war you can also take a plea for less time. The cell door slams, the sentence lands in red and the years run past on a time-lapse before you walk out. Smaller arrests are as before.
+- The new phone's Empire page puts your places and crew on one screen. Drag somebody onto a machine, the racks, a computer, the tables or the door to give them that job, onto Auto-tend to have them look after any five machines, or onto another place to move them. A badge shows who is where, and a click on it takes them off.
+- The Crew section is now All Crew at the top of Empire, with shorter cards. Job, shift and vehicle change with one click on a row, and Auto-assign puts spare hands to work. "Everything else" opens the full card.
+- An operator you pick from a row, or move to another place, waits until you put them on something.
 
 ## 0.74.0
 
