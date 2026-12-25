@@ -11,19 +11,21 @@ export const webPaint = (glow: number): Paint => ({ tex: 'web', color: 0xd8d4c8,
 const web = webPaint;
 export const stainPaint = (r: Rng, glow: number): Paint => ({ tex: 'stain', color: r.pick([0x6a5030, 0x50402c, 0x3c382c, 0x7a5c34]), glow: glow * 0.9, tint: 5 });
 
-/** Boards over the windows, webs in the top corners and marks down one wall. `holes` are measured from the same end as the cards. */
-export function decayWall(r: Rng, card: Card, len: number, y: number, top: number, holes: Hole[], glow: number) {
-  const clear = (x0: number, x1: number, y0: number, y1: number) => !holes.some(h => h.a < x1 && h.b > x0 && h.y0 < y1 && h.y1 > y0);
-  for (const h of holes) {
-    if (h.door || h.b - h.a < 0.3 || h.y1 - h.y0 < 0.4 || !r.chance(0.75)) continue;
-    const n = Math.max(2, Math.min(5, Math.round((h.y1 - h.y0) / 0.34))), x0 = Math.max(0.01, h.a - 0.1), x1 = Math.min(len - 0.01, h.b + 0.1);
-    for (let i = 0; i < n; i++) {
-      const at = h.y0 + ((i + 0.5) * (h.y1 - h.y0)) / n + r.range(-0.04, 0.04), tilt = r.range(-0.09, 0.09);
-      card(x0, x1, at - tilt / 2 - 0.09, at - tilt / 2 + 0.09, 0.03 + i * 0.002, { tex: 'wood', color: r.pick([0x9a7a58, 0x7c6044, 0xb0906a]), glow: glow * 0.85 }, false, tilt);
-    }
-    // One nailed across the rest.
-    if (r.chance(0.4)) { const rise = (h.y1 - h.y0) * 0.7; card(x0, x1, h.y0, h.y0 + 0.16, 0.045, { tex: 'wood', color: 0x6a5038, glow: glow * 0.8 }, false, rise); }
+/** Planks nailed across one window. */
+export function boardUp(r: Rng, card: Card, len: number, h: Hole, glow: number) {
+  const n = Math.max(2, Math.min(5, Math.round((h.y1 - h.y0) / 0.34))), x0 = Math.max(0.01, h.a - 0.1), x1 = Math.min(len - 0.01, h.b + 0.1);
+  for (let i = 0; i < n; i++) {
+    const at = h.y0 + ((i + 0.5) * (h.y1 - h.y0)) / n + r.range(-0.04, 0.04), tilt = r.range(-0.09, 0.09);
+    card(x0, x1, at - tilt / 2 - 0.09, at - tilt / 2 + 0.09, 0.03 + i * 0.002, { tex: 'wood', color: r.pick([0x9a7a58, 0x7c6044, 0xb0906a]), glow: glow * 0.85 }, false, tilt);
   }
+  // One nailed across the rest.
+  if (r.chance(0.4)) { const rise = (h.y1 - h.y0) * 0.7; card(x0, x1, h.y0, h.y0 + 0.16, 0.045, { tex: 'wood', color: 0x6a5038, glow: glow * 0.8 }, false, rise); }
+}
+
+/** Boards over the windows, webs in the top corners and marks down one wall. `holes` are measured from the same end as the cards. */
+export function decayWall(r: Rng, card: Card, len: number, y: number, top: number, holes: Hole[], glow: number, /** Whether some windows are boarded by chance. */ boards = true) {
+  const clear = (x0: number, x1: number, y0: number, y1: number) => !holes.some(h => h.a < x1 && h.b > x0 && h.y0 < y1 && h.y1 > y0);
+  if (boards) for (const h of holes) if (!h.door && h.b - h.a >= 0.3 && h.y1 - h.y0 >= 0.4 && r.chance(0.75)) boardUp(r, card, len, h, glow);
   const s = Math.min(WEB, len / 2);
   for (const right of [false, true]) if (r.chance(0.7) && clear(right ? len - s : 0, right ? len : s, top - s, top)) { const k = s * r.range(0.7, 1); card(right ? len - k : 0.005, right ? len - 0.005 : k, top - k, top - 0.005, 0.015, web(glow), right); }
   for (let i = 0, n = Math.round(len / 2.4 + r.next()); i < n; i++) {
