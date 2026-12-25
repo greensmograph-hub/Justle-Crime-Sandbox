@@ -1,0 +1,9 @@
+/* The repair games. Panel, text and keys come from the shared styles in src/style.css. */
+#minigame .handy-view { display: block; width: 100%; aspect-ratio: 480 / 270; margin: 8px 0; }
+#minigame .handy-steps { display: flex; gap: 6px; margin: 2px 0 4px; }
+#minigame .handy-steps span { flex: 1; height: 6px; background: var(--line, #444); }
+#minigame .handy-steps span.on { background: var(--tone, #fff); }
+#minigame .handy-steps span.done { background: #35d07f; }
+#minigame:has(.handy) { width: min(720px, 94vw); }
+.handy .keys { display: block; margin: 0; }
+.handy kbd { margin-right: 4px; }

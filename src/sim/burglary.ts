@@ -1,4 +1,4 @@
-import { emptyFlat } from './landlord';
+import { emptyFlat, onView } from './landlord';
 import { Rng } from '../core/rng';
 import { lotOf, type BizKind, type City } from '../world/city';
 import { unitOf } from '../world/interior';
@@ -71,7 +71,7 @@ export interface Owned { id: number; thing: Thing; u: number; v: number }
  * Nothing in the player's own places is anybody else's.
  */
 export function ownedIn(sim: Sim, place: number): Owned[] {
-  if (emptyFlat(sim, place)) return [];
+  if (emptyFlat(sim, place) || onView(sim, place)) return [];
   const b = sim.bizAt(place), s = sim.state; if (b && (b.faction === 0 || sim.kind(b) !== 'home')) return [];
   // A place with a debt to collect has enough lying about to cover it, shut down or not.
   const job = collecting(sim, place), planted: Owned[] = [];
@@ -189,7 +189,7 @@ export const stashKey = (place: number, lot: number) => (place >= 0 ? place : -(
 export interface Stash { key: number; id: number; kind: Furnishing }
 /** What is still in one. The same until it has been emptied and restocked, and different from one piece to the next. */
 export function stashStock(sim: Sim, at: Stash): Unit[] {
-  if (emptyFlat(sim, at.key)) return [];
+  if (emptyFlat(sim, at.key) || onView(sim, at.key)) return [];
   const s = sim.state, rng = new Rng((s.seed ^ Math.imul(at.key * 977 + at.id + 13, 0x2c1b3c6d)) >>> 0), gone = s.x.burglary.taken[at.key], skip = gone && s.day - gone.day < RESTOCK ? gone.ids : [], out: Unit[] = [];
   const put = (i: number, ware: Ware) => { const id = STASH + at.id * PER_STASH + i; if (!skip.includes(id)) out.push({ id, ware }); };
   if (at.kind === 'register' || at.kind === 'counter' || at.kind === 'safe' || at.kind === 'case' || at.kind === 'coinbox') {

@@ -1,4 +1,7 @@
-import { forSale } from '../sim/landlord';
+import { buyBuilding, forSale, landOf } from '../sim/landlord';
+import { broken } from '../sim/repairs';
+import { faultAt, thingAt } from '../game/landlord';
+import type { FaultKind } from '../world/damage';
 import { haunt } from '../game/county';
 import { outOfTown } from '../world/country';
 import { introduce, newList, onYard, spotsFor, yardOf, type Mark } from '../sim/exporter';
@@ -523,6 +526,19 @@ type Item = Omit<Check, 'group'>;
 const group = (name: string, list: Item[]): Check[] => list.map(c => ({ ...c, group: name }));
 const map = (id: MapKind, expect: string): Item => ({ id: `map-${id}`, title: `${MAPS[id].name} map`, go: roof(id), expect, todo: 'Press M for the map, then F to fly the drone up (Space rises, C sinks) and look over the city. Walk or drive a few streets.' });
 
+/** A run-down building of the player's own, with its damage, and materials on the racks. */
+function ownWreck(s: Sim): number {
+  s.state.bank = 20000; s.state.dirty = 3000; s.state.hour = 10;
+  const lot = forSale(s)[0]; if (lot !== undefined) buyBuilding(s, lot);
+  Object.assign(s.bizAt(s.city.home)!.store, { lumber: 30, bricks: 20, pipes: 24, sheet: 12 });
+  return landOf(s).building;
+}
+/** In front of the first of these that is broken. */
+function atFault(g: Game, kinds: FaultKind[]) {
+  const f = kinds.map(k => broken(g.sim).find(q => q.kind === k)).find(Boolean) ?? broken(g.sim)[0]; if (!f) return;
+  const at = faultAt(g, f), to = thingAt(g, f); if (!at || !to) return;
+  stand(g, at); face(g, { x: to.x, z: to.z, y: to.y + (f.kind === 'windows' ? 1.5 : 1) });
+}
 export const CHECKS: Check[] = [
   ...group('New 1: your crew', [
     { id: 'gh-crew-levels', title: 'Crew who level up', todo: 'Open the phone (Tab), then Empire, and open a worker\u2019s card. Choose a skill for them. Then watch them work for a day and look at their level again.', expect: 'The card shows a level and skills to choose. A chosen skill is listed and counts, and they learn more as they work.',
@@ -1088,5 +1104,15 @@ export const CHECKS: Check[] = [
     { id: 'saving', title: 'Saving and continuing', todo: 'Put the crate somewhere odd and note your cash. Phone (Tab), Help, Settings, "Save and quit to the title". Press Test tour, then "Resume the tour game".', expect: 'You are where you left off, with the same cash and the crate where you put it. Your real Continue game is unchanged.',
       go: { sim: s => cash(s, 777), place: g => { atHome(g); const p = g.player; crate(g.sim, { x: p.x - Math.sin(p.yaw), y: CURB, z: p.z - Math.cos(p.yaw) }, 'snacks', 20); } } },
     { id: 'newgame', title: 'New game settings', todo: 'Choose Open city, go through the steps. Try unusual choices (Small or Large city, $5,000, $10,000 in the bank, Ruthless, Strict, Hard arrests) and Start. This builds a tour game, so your real save stays.', expect: 'The city size, cash, bank, gangs and goal in the game match what you chose.', menu: 'setup' },
+  ]),
+  ...group('New 24: a building that needs work', [
+    { id: 'damage-walk', title: 'Walking round before you buy', todo: 'Open Empire (Tab). Under "Run-down buildings for sale" read what is wrong with one, borrow the keys, then walk the halls, a few flats, the basement and the roof.', expect: 'Holes, broken doors, boarded windows, a dead boiler, blown fuses, water in the basement or a leaking roof are where the page says. No broken door ever shuts you in or out. The price is under what a sound building would cost.',
+      go: { sim: (s: Sim) => { s.state.bank = 12000; s.state.dirty = 1500; s.state.hour = 10; }, place: (g: Game) => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; } } },
+    { id: 'repair-games', title: 'Repairs by hand', todo: 'This building is yours and your racks are full. Press E on the broken thing in front of you and play it through, then find the others from the Building page. Lose one on purpose too.', expect: 'Each kind of damage plays differently, with sparks, dust, shakes and stars. A clean job holds longer. Losing spoils a little material and nothing else, and E backs out without losing anything.',
+      go: { sim: (s: Sim) => { ownWreck(s); }, place: (g: Game) => atFault(g, ['windows', 'holes', 'door', 'boiler']) } },
+    { id: 'repair-crew', title: 'Your people at work', todo: 'Two operators are on your building. Watch one walk to a job and work, then leave, sleep a day and come back. On the Building page change what comes first and give one of them a tool belt.', expect: 'They work where you can see them, one job each, water, power and heat first unless you say otherwise. Jobs get done while you are away and the page says who is on what. A tool belt makes one faster and tidier.',
+      go: { sim: (s: Sim) => { const lot = ownWreck(s); for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew).slice(0, 2)) { p.met = true; s.assign(p, 'operator', lot); } }, place: (g: Game) => atFault(g, ['flood', 'boiler', 'fuses', 'leak']) } },
+    { id: 'building-page', title: 'The building page', todo: 'Open Empire (Tab) and press "Building page". Read every area, press "Fix everything in order" with nobody posted, and let a few days pass.', expect: 'Every flat, the halls, the basement and the roof are listed with what is broken, what it costs, who is on it and what is next. Hired labor does the jobs one at a time for a fee. The page is not there before you own a building.',
+      go: { sim: (s: Sim) => { ownWreck(s); s.state.hour = 9; }, place: (g: Game) => atHome(g) } },
   ]),
 ];

@@ -11,6 +11,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.
+- Run-down apartment buildings now have real damage, different in each: holes in the walls, broken doors, boarded windows, broken stairs, a dead boiler, blown fuses, a flooded basement, a leaking roof and more. The price comes down with it, and you can borrow the keys and walk round before you buy.
+- It matters. A flat with a broken door or a building with no power cannot be let, no heat or a leak lowers rent, floodwater ruins what you leave in the basement, and a roof left leaking comes through the top floor. Nothing ever shuts you in or out.
+- Fix any of it by hand in a repair game of its own: pry boards off without cracking the glass, set the boiler and light the pilot, swap fuses and match wires, hang a door, stop a leak and pump out the basement, patch walls. A clean job holds longer, and a botched try only spoils a little material.
+- Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
+- A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
+- Buildings you already own keep as they were.
 - You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
 - Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
 - A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.

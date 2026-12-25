@@ -3,8 +3,9 @@ import { lotOf, lotPoint } from '../world/city';
 import { BIZ, ITEMS, ITEM_KEYS, type Item } from './data';
 import { decorPlaces, hasPaid, themeOf, wornAt, type Theme } from './decor';
 import { memberOf } from './crew';
-import { emptyFlat, flatAt, landOf, needsRepair, repaired, superOf, tidy } from './landlord';
+import { emptyFlat, flatAt, landOf, needsRepair, repaired, tidy } from './landlord';
 import type { Feature } from './features';
+import { assignments, wallsKey } from './repairs';
 import { dark, inPlace } from './lease';
 import { leave } from './porch';
 import { working } from './schedule';
@@ -32,6 +33,7 @@ export interface Reno {
   /** Everything has been brought in at least once. */ stocked?: boolean;
   /** Steps done, with part steps by crew. */ done: number;
   /** When the player can do the next step by hand. */ again: number;
+  /** Hired labor has been paid for. */ hired?: boolean;
   /** How well each finished step was done, added up, and the best level of anybody who worked on it. */ quality: number; best: number;
 }
 export interface Renos { jobs: Record<number, Reno>; /** How well each place was last done up, 0 to 1. */ finish: Record<number, number>; /** The day materials were last lifted off each building site. */ lifted: Record<number, number> }
@@ -61,8 +63,8 @@ export const stepHours = (sim: Sim, place: number) => RENO.hours[0] + (RENO.hour
 // ---------- who sees to it ----------
 /** Crew posted at a place and on shift. They pick up a brush. */
 export function painters(sim: Sim, place: number): Person[] {
-  // In the apartment building it is the superintendent's work.
-  if (flatAt(sim, place)) { const s = superOf(sim); return s && working(sim, s) ? [s] : []; }
+  // In the apartment building, whoever has got to this flat on their round of it.
+  if (flatAt(sim, place)) return Object.entries(assignments(sim)).filter(([who, key]) => +who >= 0 && key === wallsKey(place)).map(([who]) => sim.state.people[+who]);
   return sim.state.people.filter(p => p.crew && p.crew !== 'idle' && p.post === place && p.id !== landOf(sim).super && working(sim, p)).sort((a, b) => memberOf(sim, b).level - memberOf(sim, a).level).slice(0, RENO.hands);
 }
 const pace = (sim: Sim, team: Person[]) => team.reduce((n, p) => n + 1 + RENO.level * (memberOf(sim, p).level - 1), 0);
@@ -191,6 +193,18 @@ function finish(sim: Sim, place: number) {
   delete sim.state.x.reno.jobs[place];
   sim.bump('built'); sim.bump('renovated'); sim.say(`${lookName(j.theme)} finished at ${sim.lotName(place)}`, 'good');
 }
+/** Work by somebody else: `add` steps of it, done this well by somebody of this level. */
+export function advance(sim: Sim, place: number, add: number, quality: number, best: number) {
+  const j = jobAt(sim, place); if (!j || count(j.need)) return;
+  const was = stepOf(j); j.done += Math.min(RENO.steps - j.done, add); j.best = Math.max(j.best, best);
+  j.quality += (stepOf(j) - was) * quality;
+  if (stepOf(j) >= RENO.steps) finish(sim, place);
+}
+/** Fills a job from the racks and the floor, and counts the rest as bought and brought in. */
+export function supply(sim: Sim, place: number) {
+  const j = jobAt(sim, place); if (!j) return;
+  fromRacks(sim, place); fromFloor(sim, place); j.need = {}; stocked(sim, place);
+}
 /** Somebody working among the goods may talk about them. */
 function gossip(sim: Sim, place: number, team: Person[]) {
   const b = sim.bizAt(place); if (!b) return; const hot = ITEM_KEYS.some(k => ITEMS[k].illegal && b.store[k] >= 1); if (!hot) return;
@@ -205,12 +219,10 @@ export const reno = {
     for (const key in jobs) {
       const place = Number(key), j = jobs[place]; if (count(j.need) || dark(sim, place)) continue;
       const team = painters(sim, place); if (!team.length) continue;
-      const was = stepOf(j), add = Math.min(RENO.steps - j.done, (hours * pace(sim, team)) / stepHours(sim, place));
-      j.done += add; j.best = Math.max(j.best, ...team.map(p => memberOf(sim, p).level));
-      const made = stepOf(j) - was; if (!made) continue;
-      sim.bump('renoByCrew', made); j.quality += made * Math.min(1, 0.55 + 0.15 * (j.best - 1));
-      gossip(sim, place, team);
-      if (stepOf(j) >= RENO.steps) finish(sim, place);
+      const was = stepOf(j), add = (hours * pace(sim, team)) / stepHours(sim, place), best = Math.max(...team.map(p => memberOf(sim, p).level));
+      advance(sim, place, add, Math.min(1, 0.55 + 0.15 * (Math.max(j.best, best) - 1)), best);
+      const made = (jobAt(sim, place) ? stepOf(j) : RENO.steps) - was; if (!made) continue;
+      sim.bump('renoByCrew', made); gossip(sim, place, team);
     }
   },
   hour(sim) {
