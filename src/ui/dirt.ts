@@ -1,8 +1,9 @@
 import { money } from '../core/money';
 import type { Game } from '../game/game';
-import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, isDirtPlace, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
+import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, isDirtPlace, placeAt, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
 import { memberOf } from '../sim/crew';
 import { lotOf, lotPoint } from '../world/city';
+import { levelAt } from '../world/interior';
 import type { Screen } from './features';
 import type { Row } from './panel';
 
@@ -97,8 +98,8 @@ export const dirtScreen: Screen = {
   },
   hud(g) {
     const r = g.roomAt(g.player.x, g.player.z, g.player.y);
-    if (!r || r.lot < 0) return [];
-    const d = dirtAt(g.sim, r.lot);
+    if (!r) return [];
+    const d = dirtAt(g.sim, placeAt(g.sim, r.building, levelAt(g.player.y), r.lot));
     if (d < 20) return [];
     const tool = toolOf(g.sim);
     const hint = tool

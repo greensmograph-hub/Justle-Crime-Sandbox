@@ -14,7 +14,7 @@ import { servicePoint } from './missions';
  * A feature with tasks of its own lists them in `markers` on its Play, or is added to `tasks` below.
  * `markers` in features.ts puts them together.
  */
-export interface Marker { x: number; y: number; z: number; kind: 'pickup' | 'drop' | 'meet' | 'danger' | 'mark' }
+export interface Marker { x: number; y: number; z: number; kind: 'pickup' | 'drop' | 'meet' | 'danger' | 'mark' | 'smash' }
 type At = { x: number; y: number; z: number };
 export const MARKS = { /** Money waiting in envelopes is only marked from this near, in meters. */ envelopes: 60, /** The least in an envelope that is worth a marker. */ worth: 20 };
 
