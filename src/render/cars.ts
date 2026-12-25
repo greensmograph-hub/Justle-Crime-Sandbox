@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RIM, SPECS, type CarKind } from '../game/carPhysics';
 import { CURB, type Prop } from '../world/city';
-import { lostTires, type Harm } from '../sim/damage';
+import { fresh, lostTires, type Harm } from '../sim/damage';
 import type { Car, Traffic } from '../game/traffic';
 import { type Part } from './carData';
 import { KIND } from './vehicles';
@@ -53,7 +53,7 @@ export class CarView {
     this.batch.setMatrixAt(i, this.Q.multiplyMatrices(m, this.S)); this.batch.setColorAt(i, this.C.setRGB(skin, row, piece));
   }
   /** Writes a car into the table and returns its row. Row 0 is a sound car in the paint it came with. */
-  private harm(c: Car): number {
+  private harm(c: Pick<Car, 'harm' | 'kind' | 'tune' | 'color'>): number {
     const h = c.harm; const bike = SPECS[c.kind].bike;
     const u = c.tune, dressed = !!u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined;
     if (this.rows >= HARMED || (!dressed && !h.burnt && (bike ? !h.fire : !h.dents.length && !h.glass.some(v => v > 0)))) return 0;
@@ -104,12 +104,14 @@ export class CarView {
     }
     for (const q of this.indoors) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR || dx * look.x + dz * look.z < -7) continue;
-      const k = KIND[q.kind], id = this.ids[q.kind], s = SPECS[q.kind], skin = k.skins[q.color % k.skins.length];
+      const k = KIND[q.kind], id = this.ids[q.kind], s = SPECS[q.kind], skin = k.skins[q.color % k.skins.length], row = q.tune || q.harm ? this.harm({ kind: q.kind, color: q.color, tune: q.tune, harm: q.harm ?? fresh() }) : 0, rim = q.tune?.rims !== undefined && row ? PIECE.custom : 0;
       G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z).multiply(T.makeScale(q.size, q.size, q.size));
-      if (q.stage === 'stripped') { this.put(id.open, G, skin); this.put(id.inside, G, 0); } else this.put(id.whole, G, skin);
+      if (q.stage === 'stripped') { this.put(id.open, G, skin); this.put(id.inside, G, 0); } else this.put(id.whole, G, skin, row);
+      // A motorcycle is put away on its stand, its wheels in line.
+      if (s.bike) { this.put(id.stand, G, skin, row); for (const w of wheelSpots(q.kind)) this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(0, s.wheel, w.z)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin, rim ? row : 0, rim); continue; }
       if (q.stage === 'whole' || q.stage === 'jacked') for (const [i, w] of wheelSpots(q.kind).entries()) {
         if (q.stage === 'jacked' && i === 0) continue;
-        this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z)).multiply(T.makeRotationY(w.x > 0 ? Math.PI : 0)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin);
+        this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z)).multiply(T.makeRotationY(w.x > 0 ? Math.PI : 0)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin, rim ? row : 0, rim);
       }
     }
     for (const q of t.tires) {

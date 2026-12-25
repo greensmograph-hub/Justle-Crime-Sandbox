@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- You can keep cars now. Warehouses with a big door, and garages or chop shops of your own, each take a few, standing on the floor where you can see them. A car you win at the races can be sent straight there, so you no longer have to swap or sell it. Phone, Empire, Your cars: put your own away, have one brought round (yours goes back in its place) or sell it. A crew member drives it, or somebody does for $40.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

@@ -1,3 +1,4 @@
+import { putAway } from '../sim/carstore';
 import { forSale } from '../sim/landlord';
 import { haunt } from '../game/county';
 import { outOfTown } from '../world/country';
@@ -11,7 +12,7 @@ import { comingOut } from '../game/tunnel';
 import { took } from '../game/hotcar';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Car } from '../game/traffic';
-import { houseOf, frontDoors, shopCentre } from '../world/city';
+import { baysIn, houseOf, frontDoors, shopCentre } from '../world/city';
 import { BUST, bustFrom, offerBust, takeBust, collectionsFor, noteCollection } from '../sim/bust';
 import { expectAt, homeLotOf, livesAt } from '../sim/visits';
 import { rundown } from '../world/rundown';
@@ -22,7 +23,7 @@ import { fobFrom } from '../world/fobs';
 import { pests, pestsAt } from '../sim/pests';
 import { dirtSpots, setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
-import { placeLevel } from '../world/interior';
+import { placeLevel, unitOf } from '../world/interior';
 import { LEASE, inPlace, lease, rentUnit } from '../sim/lease';
 import { fieldOffice } from '../sim/feds';
 import { isHideout } from '../sim/rivals';
@@ -130,6 +131,8 @@ function onList(s: Sim) { s.state.stats.cars = 6; const x = s.state.x.exporter; 
 function lifted(g: Game, l: Lot, kind: CarKind, m: Mark = {}, along = 0): Car | null { const c = park(g, l, kind, along); if (!c) return null; c.stolen = c.open = true; c.hot = { since: g.sim.now() }; c.mark = m; if (m.paint !== undefined) c.tune = { paint: m.paint }; g.lastCar = c; return c; }
 /** A garage of the player's own with a skilled worker in it. */
 function garage(s: Sim, k: 'garage' | 'chop' = 'garage') { const b = shop(s, k); own(s, b); s.state.hour = 11; cash(s, 1500, 1500); return b.lot; }
+/** A warehouse unit with a big door that nobody has. */
+const shedFor = (s: Sim) => s.city.lots.flatMap(l => baysIn(l).map(q => q.place)).find(p => unitOf(s.city, p)?.kind === 'warehouse' && !s.bizAt(p)) ?? -1;
 /** On the lot, with this car standing on it. */
 function atLot(g: Game, damage = 0) {
   const w = g.sim.state.x.exporter.list[0], y = yardOf(g.city), q = onYard(y, 6, 0.6), c = g.traffic.leave(q.x, q.z, Math.atan2(y.rx, y.rz), w.kind as CarKind); w.state = 'taken'; Object.assign(c, { ...q, hot: { since: g.sim.now() - 1 }, mark: { want: w.id, paint: w.paint, tracker: 'none' }, tune: { paint: w.paint }, damage }); g.traffic.look(c); g.lastCar = c;
@@ -926,6 +929,9 @@ export const CHECKS: Check[] = [
       go: { sim: s => { cash(s, 800); const x = s.state.x.racing; raceNight(s, { kind: 'coupe', tune: { paint: 6, stripe: 1, rims: 3, neon: 2, parts: { engine: 1 } } }, () => !x.meet!.trouble && !isBike(racerOf(s, x.meet!.who[0]).kind)); }, place: g => byRaces(g, racerKey(meetNow(g.sim)!.who[0])) } },
     { id: 'race-slip', title: 'A race for a car', todo: 'Talk to the driver in front of you and pick "Car against car". Read the warning, go back once, then do it. If you win, keep their car or sell it. Jump here again and lose on purpose by pressing Space before the light.', expect: 'A warning says plainly that this is the only car you own and that losing it is for good, before anything is agreed. Win and you choose: keep it, and your old one is sold, or sell it on the spot. Lose and your car is gone from the street and from your phone.',
       go: (() => { let id = -1; return { sim: (s: Sim) => { cash(s, 300); const x = s.state.x.racing; raceNight(s, { kind: 'coupe', tune: { paint: 2, parts: { engine: 2, tires: 1 } } }, () => { id = x.meet!.who.find(q => forCars(s, racerOf(s, q)) && !isBike(racerOf(s, q).kind)) ?? -1; return id >= 0 && !x.meet!.trouble; }); }, place: (g: Game) => byRaces(g, racerKey(id)) }; })() },
+    { id: 'car-store', title: 'Cars put away', todo: 'You are inside a body shop of your own, with a car on its floor. Walk round it. Open your phone, Empire, and under Your cars put your saloon away here or in the warehouse, then have one brought round. Race for a car ("A race for a car") with this game\'s places to see "Send it to" when you win.', expect: 'Each car stands on the floor in its own paint, and you cannot walk through it or set furniture on it. The phone says where each one is. Bringing one round parks it at the kerb, and the car you were driving goes back to the same patch of floor. With no crew, a driver costs $40.',
+      go: (() => { let lot = -1; return { sim: (s: Sim) => { lot = garage(s); s.buyFlat(shedFor(s), true); me(s).ride = { kind: 'sedan', color: 2, damage: 0, x: 0, z: 0, yaw: 0 }; const r = putAway(s, lot, { kind: 'coupe', color: 0, damage: 0, tune: { paint: 6, stripe: 1, rims: 3, parts: {} } }); if (!r.ok) throw new Error(r.text); },
+        place: (g: Game) => { const c = g.sim.state.x.carstore.cars[0], l = g.city.lots[lotOf(c.place)], f = lotFrame(l), [x, z] = f.at(c.u + 3.2, 1.3), [tx, tz] = f.at(c.u, c.v), y = placeY(g.city, c.place); stand(g, { x, y, z }); face(g, { x: tx, z: tz, y: y + 0.6 }); const q = park(g, l, 'sedan'); if (q) { g.lastCar = g.traffic.bring(me(g.sim).ride!, q); keepRide(g); } } }; })() },
     { id: 'race-gang', title: 'Drive for a gang', todo: 'Somebody from a gang that trusts you has a car and no driver. Talk to them, look at the offer and at the note from the other side, and drive. Then jump here again, agree to lose, and lose.', expect: 'You drive their car, in their colors, with their money on it. Win and you get a share and they think better of you. Lose and you owe them, paid off day by day or at once from the phone (Empire, Racing). Agreeing to lose pays from the other side, and it can come out a day or so later: your word suffers and they turn on you.',
       go: { sim: s => { cash(s, 900); const f = GANGS[0], x = s.state.x.racing; for (const q of GANGS) seeGang(s, q); tieOf(s, f).face = 70; s.state.hostility[f] = 0; raceNight(s, { kind: 'sedan' }, () => { if (x.meet!.trouble) return false; arrive(s); return !!x.meet!.drive?.gang && !!x.meet!.drive.fix; }); }, place: g => byRaces(g, 'racejob') } },
     { id: 'exporter', title: 'The Exporter and the list', todo: 'You are on the lot on the quay with one car from the list parked behind you. Talk to the Exporter, read the list, and hand the car over. Then put another one on your map and go and find it.', expect: 'A clean lot, one calm person, and a list typed on paper with a color, a condition, a deadline and a price for each. The price shows what was taken off and why. A perfect car pays at least $1,500 and gets a stamp.',
