@@ -794,6 +794,21 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 - **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.
 - **The town.** Shops close or change sides, people the player knew are replaced by strangers at the same address, trust fades and prices move.
 - **A plea.** One of the ways out (`addWay`): 60% of the time and a smaller share of the bank.
+## Endings
+
+A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every way shares and depends on neither the war nor any product. A way out is a `WayOut` (in `src/sim/war.ts`) added with `addWay`; the phone lists them while `endingsOpen`, which is the war's four days or whatever another endgame opens with `openEndings`. `recordRun` makes the record of the run, `endRun` finishes the game and `passOn` keeps an old boss's record while it goes on. The final screen is the shared one (`src/ui/finale.ts`, figures from `src/sim/record.ts`). The game keeps a copy from before the last step, so the final screen can go back.
+
+### Leaving the country
+
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
+
+| Way out | From | Passage and papers | Seats besides yours | Most cash |
+| --- | --- | --- | --- | --- |
+| Commuter flight | the ticket clerk | $900 and $1,500 | 1 | $5,000 |
+| Private jet | the pilot in the hangar | $7,000 and $1,500 | 2 | $50,000 |
+| Freighter | the end of the pier | $3,000 and $1,000 | 4 | $200,000 |
+
+A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. Aboard the last stretch, a heavier federal file and more company make the agents look longer and more often, and a baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

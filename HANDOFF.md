@@ -42,12 +42,12 @@ The war for the city is built (README "The war for the city"). **The endings now
 - **Ways out.** Register one with `addWay` (in a feature's `ready`). The phone lists them while `endingsOpen(sim)`: the four days after the war (`windowOpen` in `src/sim/war.ts`), or whenever another endgame calls `openEndings(sim, why, hours)`. A way may give `choices(sim)` to pick from. Nothing in the endings depends on the war or on weed.
 - **Handing over** is built (README "Handing over"). `src/sim/standin.ts` picks who in the crew can stand in for the player and how well they would do; use it again wherever somebody has to look after things.
 - **The run's record.** `recordRun(sim, { way, title, text, took })` is what the final screen gets. `endRun` ends the game. `passOn` keeps the old boss's record and the game goes on (`pastBosses`).
-- **The final screen.** `src/ui/winScreen.ts` is a placeholder. The Claude project is building the shared win screen, which goes there.
+- **The final screen.** The shared one, `finaleView` in `src/ui/finale.ts`, with `showRunEnd` for a game that has ended. Its figures are `runRecord` in `src/sim/record.ts`: add rows there.
 - **The way back.** Call the game's `hooks.keepCopy?.()` before the last step: the final screen then offers to go back to it.
 - **Federal prison is built** (README "Federal prison"). `serve` in `src/sim/prison.ts` jumps the calendar. A new feature with hour timers or work under way should be cleared there.
 - **Testing.** The "After the war" scenario on the test tour starts just after it (`afterTheWar` in `src/tour/afterwar.ts`). Add each ending's task to it, and its tests to `test/endings.test.ts`.
 
-The Claude project is building Grow House in three lengths, the shared win screen and the story of War For The City (it is editing `src/sim/war.ts` and the feds code, so keep changes there small).
+The Claude project is building Grow House in three lengths and the story of War For The City (it is editing `src/sim/war.ts` and the feds code, so keep changes there small).
 
 ## Next for the gang agent
 

@@ -7,13 +7,13 @@ import { WAYS_OUT, aftermath, closeWindow, windowOpen, type Outcome, type WayOut
  * How a run ends, or passes on. Nothing here belongs to the war or to any one product: the war's days afterwards are one
  * thing that opens the ways out (`windowOpen`), and any other endgame can open them with `openEndings`. Each way out is an
  * entry in `WAYS_OUT` (war.ts), added with `addWay`. A way that finishes the game calls `endRun`, and the final screen
- * (ui/ended.ts) shows the record it leaves. One where the game goes on under somebody else calls `passOn`.
+ * (ui/finale.ts) shows the record it leaves. One where the game goes on under somebody else calls `passOn`.
  */
 export interface Mate { name: string; role: string }
 export interface RunRecord {
   /** Which way it went, such as 'abroad', and the words at the top of the final screen. */ way: string; title: string; text: string;
   /** Days played. */ days: number;
-  money: { cash: number; bank: number; /** Everything that ever came in, and from what. */ made: number; by: { from: string; n: number }[] };
+  money: { cash: number; bank: number; /** Taken out of the country, and left in it. */ carried?: number; stranded?: number; /** Everything that ever came in, and from what. */ made: number; by: { from: string; n: number }[] };
   places: { name: string; how: 'home' | 'owned' | 'front' }[];
   crew: Mate[];
   /** Corners held on the map, and the crews the player raised with how far each got. */ corners: number; raised: { name: string; stage: string; standing: string }[];

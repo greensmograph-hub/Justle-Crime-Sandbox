@@ -675,6 +675,13 @@ span.chips { margin: 4px 0 0; }
 @keyframes torch-rise { from { opacity: 0; translate: 0 14px; } }
 @keyframes torch-shake { 20% { translate: -9px 4px; } 40% { translate: 7px -5px; } 60% { translate: -5px -2px; } 80% { translate: 3px 2px; } }
 @media (prefers-reduced-motion: reduce) { #torch, #torch *, #torch::before, #torch::after { animation: none !important; transition: none !important; } }
+/* The last stretch out of the country, see ui/walkout.ts. */
+.walkout-eyes { font: 40px/1.2 var(--font); text-align: center; padding: 10px 24px; min-width: 340px; border: 2px solid var(--line); color: var(--cash); }
+#minigame[data-look=turning] .walkout-eyes { color: var(--bank); border-color: var(--bank); animation: walkout-shake .12s linear infinite; }
+#minigame[data-look=watching] .walkout-eyes, #minigame[data-look=lost] .walkout-eyes { color: #000; background: var(--bad); border-color: var(--bad); }
+.walkout-heat > i { background: var(--bad); }
+@keyframes walkout-shake { 50% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { #minigame[data-look=turning] .walkout-eyes { animation: none; } }
 
 /* The end of a goal or a story, see ui/finale.ts. It drops in, and the big line lands after it. */
 #panel.finale { animation: finale-in .45s cubic-bezier(.2, 1.4, .4, 1); text-align: center; }
