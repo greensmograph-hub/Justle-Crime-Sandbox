@@ -12,6 +12,7 @@ import { fieldOffice } from './feds';
 import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
+import { DIRT, setDirt, sharedPlaces } from './dirt';
 import { LEASE } from './lease';
 import { pestsAt, sendPestControl } from './pests';
 import { jobAt, planRepair } from './reno';
@@ -105,6 +106,8 @@ export function buyBuilding(sim: Sim, lot: number): Result {
   const cost = priceOf(sim, lot); if (sim.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
   sim.state.bank -= cost; L.building = lot; L.flats = Object.fromEntries(units.map(p => [p, { fixed: false }]));
   L.faults = fresh(sim, lot); L.wrecked = true; L.buys = true; delete L.view;
+  // It comes filthy, and whatever likes that is there already.
+  for (const q of sharedPlaces(sim)) setDirt(sim, q, DIRT.rundown[q]);
   sim.bump('buildings'); sim.bump('paidProperty', cost);
   claim(sim);
   return ok(`Yours: ${units.length} flats at ${buildingName(sim, lot)}, with ${L.faults.length} things broken. Open the building page to see them.`);

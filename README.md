@@ -348,6 +348,8 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 **Damage and repairs** (`sim/repairs.ts`, numbers in `FIX` and `FAULTS`). What is wrong with a building comes from the city seed and the lot alone (`world/damage.ts`), so a walk-through before buying (`viewBuilding`) shows what will be there after. Areas are each flat, the halls, the basement and the roof, and the price comes down by what it would cost to put right. `interiors/damage.ts` draws it. Broken doors have no leaf or lock, so nobody is shut in or out. A fault is fixed by hand (rules in `game/handyRules.ts`, drawing in `ui/handy.ts`), by operators posted to the building and the superintendent, or by hired labor. A flat's walls and floor are still the renovation job and take their turn in the same queue. Work goes on in `labor()` as time passes; `game/landlord.ts` only shows it. Buildings bought before there was damage gain none.
 
+A building bought with damage also has two dirt places of the ordinary dirt system (`HALLS` and `CELLAR` in `sim/dirt.ts`), which start filthy. Tenants and floodwater add to them, the same mop and pest spray clear them, whoever has no repair to do cleans them, and dirt or vermin there takes a tenth each off the rent.
+
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.

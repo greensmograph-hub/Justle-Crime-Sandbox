@@ -17,6 +17,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
 - A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
 - Buildings you already own keep as they were.
+- A run-down building you buy now comes with filthy halls and a filthy basement, and the rats and roaches that go with them. Mop and spray them yourself, or your people on the building will when they have no repair to do, and a superintendent does a round each morning. Left dirty, tenants complain and pay less.
 - You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
 - Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
 - A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.

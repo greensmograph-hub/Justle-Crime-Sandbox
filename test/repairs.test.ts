@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Repair, type Stage } from '../src/game/handyRules';
 import { LAND, askers, buyBuilding, forSale, landOf, landlord, letTo, onView, priceOf, rentFor, setSuper, viewBuilding } from '../src/sim/landlord';
 import { jobAt, reno } from '../src/sim/reno';
+import { CELLAR, DIRT, HALLS, cleanSpot, clearInfested, dirtAt, dirtSpots, setDirt, sharedPlaces } from '../src/sim/dirt';
+import { pestsAt } from '../src/sim/pests';
 import { FAULTS, FIX, assignHand, broken, buyTools, first, fixAll, hands, idOf, mend, queue, rentShare, unlettable, wear } from '../src/sim/repairs';
 import { Sim } from '../src/sim/sim';
 import { faultAt, thingAt } from '../src/game/landlord';
@@ -17,6 +19,8 @@ const bought = (seed = 7) => {
   const sim = rich(seed), lot = forSale(sim)[0]; expect(buyBuilding(sim, lot).ok).toBe(true);
   return { sim, lot, flats: Object.keys(landOf(sim).flats).map(Number) };
 };
+/** The player mops the halls and basement and gets rid of what was in them. */
+const tidyUp = (sim: Sim) => { for (const q of sharedPlaces(sim)) { setDirt(sim, q, 0); clearInfested(sim, q); } };
 /** Hours go by with the player somewhere else. */
 const pass = (sim: Sim, hours: number, each?: (sim: Sim) => void) => {
   for (let i = 0; i < hours * 2; i++) {
@@ -50,6 +54,7 @@ describe('damage', () => {
   });
   it('keeps tenants away and lowers the rent until it is fixed', () => {
     const { sim, flats: [place] } = bought(); const L = landOf(sim);
+    tidyUp(sim);
     L.faults = [{ area: place, kind: 'door', done: 0 }]; L.flats[place].fixed = true;
     expect(unlettable(sim, place)).toContain('door'); expect(askers(sim, place)).toEqual([]);
     expect(mend(sim, `${place}:door`, 1).ok).toBe(true); expect(askers(sim, place).length).toBeGreaterThan(0);
@@ -110,6 +115,8 @@ describe('workers', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const sim = rich(seed), lot = forSale(sim)[0]; if (lot === undefined) continue;
       const start = sim.state.bank + sim.state.dirty; buyBuilding(sim, lot); fixAll(sim);
+      // A few minutes with a mop and a can. Left filthy, a building takes about a week and a half longer.
+      tidyUp(sim);
       let day = sim.state.day; const from = day;
       while (sim.state.day - from < 80 && sim.state.bank + sim.state.dirty < start) {
         pass(sim, 24);
@@ -192,5 +199,36 @@ describe('repair games', () => {
     const r = new Repair('windows', 3), q = r.items[0]; r.move(q.x - r.x, q.y - r.y);
     for (let i = 0; i < 4; i++) { r.press(true); for (let k = 0; k < 120; k++) r.step(1 / 60); r.press(false); }
     expect(r.state).toBe('lost'); expect(r.score).toBe(0);
+  });
+});
+
+describe('cleaning the shared parts', () => {
+  it('start filthy with pests, and that costs rent and brings complaints', () => {
+    const { sim, flats: [place] } = bought();
+    expect(sharedPlaces(sim)).toEqual([HALLS, CELLAR]); for (const q of sharedPlaces(sim)) { expect(dirtAt(sim, q)).toBeGreaterThan(80); expect(pestsAt(sim, q)).toBeTruthy(); }
+    landOf(sim).faults = [];
+    expect(rentShare(sim, place)).toBeCloseTo(FIX.filthy * FIX.crawling);
+    landOf(sim).flats[place] = { fixed: true, tenant: { who: sim.state.people.find(p => p.job === 'street')!.id, rent: 50, owed: 0, kind: 'steady' } as never };
+    for (let day = 0; day < 10; day++) { sim.state.day++; wear(sim); }
+    expect(sim.state.stats.complaints).toBeGreaterThan(0);
+  });
+  it('can be mopped by the player, one floor spot at a time', () => {
+    const { sim } = bought();
+    for (const q of [HALLS, CELLAR]) {
+      sim.state.x.dirt.tool = 'mop';
+      for (let i = 0; i < 6 && dirtAt(sim, q) > 0; i++) { const s = dirtSpots(sim, q)[0]; expect(s, `${q}`).toBeTruthy(); expect(cleanSpot(sim, q, s.id).ok).toBe(true); }
+      expect(dirtAt(sim, q)).toBe(0);
+    }
+  });
+  it('are cleaned by the people on the building once there is time, through a save and reload', () => {
+    let { sim } = bought(); const [p] = sim.state.people.filter(q => q.job === 'street' && !q.crew);
+    sim.assign(p, 'guard'); setSuper(sim, p); landOf(sim).faults = []; for (const f of Object.values(landOf(sim).flats)) f.fixed = true;
+    sim = new Sim(JSON.parse(JSON.stringify(sim.snapshot())));
+    sim.advance(96);
+    for (const q of sharedPlaces(sim)) { expect(dirtAt(sim, q)).toBeLessThan(DIRT.filthy); expect(pestsAt(sim, q)).toBeNull(); }
+  });
+  it('leave a building from an old save alone', () => {
+    const { sim } = bought(); delete landOf(sim).wrecked;
+    expect(sharedPlaces(sim)).toEqual([]);
   });
 });

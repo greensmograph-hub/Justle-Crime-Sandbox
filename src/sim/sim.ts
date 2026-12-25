@@ -1,5 +1,6 @@
 import { mountOnWalls } from './wallfit';
 import { flatAt } from './landlord';
+import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
@@ -335,6 +336,7 @@ export class Sim {
   /** A business in a building that has just gone up, see growth.ts. */
   addShop(b: Biz) { this.state.biz.push(b); this.bizByLot.set(b.lot, b); }
   lotName(id: number) {
+    if (id < 0) return `the ${id === CELLAR ? 'basement' : 'halls'} of your building`;
     const own = customName(this, id); if (own) return own;
     const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
     return u ? `${specOf(u).label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;

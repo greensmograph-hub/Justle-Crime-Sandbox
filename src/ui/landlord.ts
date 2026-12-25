@@ -5,6 +5,7 @@ import {
   needsRepair, priceOf, rentFor, setInsured, setSuper, superOf, vouched,
 } from '../sim/landlord';
 import { pestsAt } from '../sim/pests';
+import { CELLAR, DIRT, HALLS, dirtAt, dirtWord, sharedPlaces } from '../sim/dirt';
 import { ITEMS, type Item } from '../sim/data';
 import { FAULTS, FIX, GROUPS, ORDER, areaName, assignHand, broken, buyTools, faultBy, faultName, faultsIn, first, fixAll, hands, hasTools, hireCost, idOf, qualityOf, queue, rentShare, shortfall, unlettable, wallsKey, workerOn, type Fault } from '../sim/repairs';
 import { working } from '../sim/schedule';
@@ -69,6 +70,11 @@ export function openBuilding(g: Game, panel: Panel) {
       const here = wrong.filter(f => f.area === area), walls = typeof area === 'number' && needsRepair(sim, area), n = here.length + (walls ? 1 : 0);
       rows.push({ h: areaName(sim, area), tone: n ? 'bad' : 'cash', n: n ? `${n} to fix` : 'good' });
       for (const f of here) rows.push(...faultRows(g, f));
+      const shared = area === 'common' ? HALLS : area === 'basement' ? CELLAR : undefined;
+      if (shared !== undefined && sharedPlaces(sim).includes(shared)) {
+        const d = Math.round(dirtAt(sim, shared));
+        rows.push({ p: `${dirtWord(d)} (${d}%)${pestsAt(sim, shared) ? ', with rats or roaches' : ''}. ${d >= DIRT.filthy ? 'Tenants complain and pay less. ' : ''}${d >= DIRT.dustFrom ? 'Mop it yourself, or anyone of yours without a repair to do will.' : ''}` });
+      }
       if (typeof area === 'number') {
         const j = jobAt(sim, area), on = onIt(g, wallsKey(area), j ? j.done / RENO.steps : 0);
         rows.push({ label: walls ? 'Walls and floor' : 'Open the flat', note: walls ? on || (j ? 'Planned: at the ladder, or by your people' : 'Run down') : state(g, area).note, run: () => openFlat(g, panel, area) });

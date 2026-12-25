@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng, hashSeed } from '../core/rng';
 import { stainPaint, webPaint } from '../interiors/decay';
 import type { Game } from '../game/game';
-import { MAX_DECALS_PER_ROOM, dirtAt, isDirtPlace, roomDirtSpots, scrubbedSpots } from '../sim/dirt';
+import { MAX_DECALS_PER_ROOM, dirtAt, isDirtPlace, placeAt, roomDirtSpots, scrubbedSpots } from '../sim/dirt';
 import { WALL, lotFrame, within } from '../world/city';
 import type { Level, Room } from '../world/interior';
 import { MeshBuilder } from './mesh';
@@ -37,15 +37,16 @@ export class DirtView {
         const rooms = level.rooms;
         for (let idx = 0; idx < rooms.length; idx++) {
           const room = rooms[idx];
-          if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') continue;
-          const d = dirtAt(sim, room.place);
+          const place = placeAt(sim, lotId, n, room.place);
+          if (!isDirtPlace(sim, place) || room.kind === 'stairs' || room.kind === 'hut') continue;
+          const d = dirtAt(sim, place);
           if (d < 8) continue;
           const bucket = Math.floor(d / 4);
-          const scrubbed = scrubbedSpots(sim, room.place);
+          const scrubbed = scrubbedSpots(sim, place);
           let mach = 0;
           for (let i = 0; i < furn.length; i++) {
             const f = furn[i];
-            if (f.lot === room.place) mach = (mach * 31 + f.id * 4 + (f.left > 0 ? 2 : 0) + (f.done > 0 ? 1 : 0)) | 0;
+            if (f.lot === place) mach = (mach * 31 + f.id * 4 + (f.left > 0 ? 2 : 0) + (f.done > 0 ? 1 : 0)) | 0;
           }
           key += `${lotId}:${n}:${idx}:${bucket}:${scrubbed.length}:${scrubbed[scrubbed.length - 1] ?? ''}:${mach}|`;
         }
@@ -71,8 +72,9 @@ export class DirtView {
         const rooms = level.rooms;
         for (let idx = 0; idx < rooms.length; idx++) {
           const room = rooms[idx];
-          if (room.place < 0 || !isDirtPlace(sim, room.place) || room.kind === 'stairs' || room.kind === 'hut') continue;
-          const d = dirtAt(sim, room.place);
+          const place = placeAt(sim, lotId, n, room.place);
+          if (!isDirtPlace(sim, place) || room.kind === 'stairs' || room.kind === 'hut') continue;
+          const d = dirtAt(sim, place);
           if (d < 8) continue;
           const count = drawRoomDirt(m, sim, city, lotId, level, room, idx, d);
           this.lastCounts.set(`${lotId}:${level.n}:${idx}`, count);

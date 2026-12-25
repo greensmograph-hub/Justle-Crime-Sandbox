@@ -1,5 +1,6 @@
 import { buyBuilding, forSale, landOf } from '../sim/landlord';
 import { broken } from '../sim/repairs';
+import { HALLS, dirtSpots } from '../sim/dirt';
 import { faultAt, thingAt } from '../game/landlord';
 import type { FaultKind } from '../world/damage';
 import { haunt } from '../game/county';
@@ -23,7 +24,7 @@ import { sites } from '../world/growth';
 import { giveFob } from '../sim/fobs';
 import { fobFrom } from '../world/fobs';
 import { pests, pestsAt } from '../sim/pests';
-import { dirtSpots, setDirt } from '../sim/dirt';
+import { setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
 import { placeLevel } from '../world/interior';
 import { LEASE, inPlace, lease, rentUnit } from '../sim/lease';
@@ -538,6 +539,11 @@ function atFault(g: Game, kinds: FaultKind[]) {
   const f = kinds.map(k => broken(g.sim).find(q => q.kind === k)).find(Boolean) ?? broken(g.sim)[0]; if (!f) return;
   const at = faultAt(g, f), to = thingAt(g, f); if (!at || !to) return;
   stand(g, at); face(g, { x: to.x, z: to.z, y: to.y + (f.kind === 'windows' ? 1.5 : 1) });
+}
+/** In the ground floor hall of the player's building. */
+function atHall(g: Game) {
+  const s = dirtSpots(g.sim, HALLS)[0]; if (!s) return;
+  stand(g, { x: s.x, y: s.y, z: s.z }); face(g, { x: s.x, y: s.y, z: s.z - 1 });
 }
 export const CHECKS: Check[] = [
   ...group('New 1: your crew', [
@@ -1112,6 +1118,8 @@ export const CHECKS: Check[] = [
       go: { sim: (s: Sim) => { ownWreck(s); }, place: (g: Game) => atFault(g, ['windows', 'holes', 'door', 'boiler']) } },
     { id: 'repair-crew', title: 'Your people at work', todo: 'Two operators are on your building. Watch one walk to a job and work, then leave, sleep a day and come back. On the Building page change what comes first and give one of them a tool belt.', expect: 'They work where you can see them, one job each, water, power and heat first unless you say otherwise. Jobs get done while you are away and the page says who is on what. A tool belt makes one faster and tidier.',
       go: { sim: (s: Sim) => { const lot = ownWreck(s); for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew).slice(0, 2)) { p.met = true; s.assign(p, 'operator', lot); } }, place: (g: Game) => atFault(g, ['flood', 'boiler', 'fuses', 'leak']) } },
+    { id: 'building-filth', title: 'A filthy building', todo: 'You have just bought this one and you have a mop and two cans of spray. Look down the hall, press E on the stains to mop, spray anything that crawls, then read the Halls and Basement on the Building page. Put somebody on the building and sleep.', expect: 'The halls and basement are stained and dusty with rats or roaches. Mopping clears a spot at a time and spraying clears the vermin. Left dirty, tenants complain and pay less. Your people clean when they have no repair to do, and a superintendent does a round each morning.',
+      go: { sim: (s: Sim) => { ownWreck(s); s.state.x.dirt.tool = 'mop'; s.state.bag.bugspray = 2; }, place: (g: Game) => atHall(g) } },
     { id: 'building-page', title: 'The building page', todo: 'Open Empire (Tab) and press "Building page". Read every area, press "Fix everything in order" with nobody posted, and let a few days pass.', expect: 'Every flat, the halls, the basement and the roof are listed with what is broken, what it costs, who is on it and what is next. Hired labor does the jobs one at a time for a fee. The page is not there before you own a building.',
       go: { sim: (s: Sim) => { ownWreck(s); s.state.hour = 9; }, place: (g: Game) => atHome(g) } },
   ]),
