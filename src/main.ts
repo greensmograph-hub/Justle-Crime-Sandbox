@@ -103,7 +103,7 @@ import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
-import { showRunEnd, showScenarioEnd } from './ui/finale';
+import { showRunEnd, showScenarioEnd, tellStory } from './ui/finale';
 import { escapeScene } from './ui/escapeScene';
 import { money } from './core/money';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
@@ -350,7 +350,10 @@ function watchRun(dt: number) {
   const g = session.game;
   if (watchScenario(g.sim) === 'next') pointTheWay(g);
   // The end screen waits for a free moment, and stays owed until it has been seen.
-  if (g.sim.state.x.scenario.show && !g.mini && !g.fallen && !g.flung && !g.bay) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
+  if (!g.mini && !g.fallen && !g.flung && !g.bay) {
+    if (g.sim.state.x.scenario.show) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
+    else tellStory(g, f => session.show(f), session.panel);
+  }
   if (!inRun) return;
   const met = advanceRun(session.game.sim);
   tour.progress(met);
