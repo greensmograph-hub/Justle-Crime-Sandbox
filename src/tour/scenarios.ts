@@ -1,3 +1,4 @@
+import { aftermath, warNow } from '../sim/war';
 /**
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
@@ -16,7 +17,7 @@ import { lotPoint, outwardYaw } from '../world/city';
 import { add } from '../sim/bicycles';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
 import { pushIn } from '../sim/pressure';
-import { backed, bossOfCrew, stageName } from '../sim/rise';
+import { back, backed, bossOfCrew, riseOf, stageName, stageUp } from '../sim/rise';
 import { borders } from '../sim/rivals';
 import { giveWeapon } from '../sim/arms';
 import { GANGS, JEWELRY } from '../sim/data';
@@ -52,6 +53,7 @@ const clean = (id: string, title: string, todo: string, expect: string, done: Ta
 const dirtyShopOf = (s: Sim) => s.state.biz.find(b => b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home && b.lot < 1000);
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
+const war = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('war', id, title, todo, expect, done);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
@@ -226,6 +228,31 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => { const [b] = backed(s); return [
       ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
+    ]; },
+  },
+  {
+    id: 'war', title: 'The war for the city',
+    brief: 'The crew you raised is a small gang now, armed and loyal. One word from you and they take on every gang in town. There is no calling it off, and however it ends the federal agents come for you.',
+    kit: '$6,000 in your pocket, a small gang that follows you, two guards at home, a pistol and a bat. The other gangs are as they always are.',
+    goal: { text: 'Come out of the war on your feet', want: 1, have: s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled'), show: n => (n ? 'Still standing' : 'Not yet'), par: 6 },
+    start: {
+      locked: true, options: { rivals: 1, cash: 6000 },
+      sim: s => {
+        const all = s.state.x.rivals.crews.filter(c => !c.hustle && c.state === 'here'), c = all.find(q => GANGS.some(f => borders(s, q.corner, f))) ?? all[0], p = bossOfCrew(s, c);
+        seeCrew(s, c.corner); p.met = true; p.rel = 20; back(s, c); const r = riseOf(s, c)!; stageUp(s, c, r); stageUp(s, c, r); Object.assign(r, { loyalty: 82, care: 8 }); r.shape.muscle = 45;
+        giveWeapon(s, 'bat'); giveWeapon(s, 'pistol', 72); s.state.hour = 15;
+        for (const q of s.state.people.filter(o => o.job === 'street' && !o.crew && o.lot < 1000).slice(0, 2)) { q.met = true; q.rel = s.trustFor('hire', q) + 2; s.assign(q, 'guard', s.city.home); }
+      },
+      place: g => { const c = g.sim.state.x.rivals.crews.find(q => !q.hustle && bossOfCrew(g.sim, q).met)!; byCrew(g, c); g.weapon = 1; },
+    },
+    tasks: [
+      war('start', 'Start it', 'On the phone (Tab), under Rivals, choose to start it yourself or advise them to. Read the warning, then say yes.', 'Gangs pick sides. A line on screen shows the day and how it is going.', s => stat(s, 'cityWars') > 0),
+      war('flash', 'Fight at a flashpoint', 'Under Rivals, mark today\'s fight on your map, go there and put the three of them down.', 'The score moves your way and the flashpoint is gone until tomorrow.', s => stat(s, 'cityFlash') > 0),
+      war('guns', 'Back your side', 'Buy them guns or send your guards from Rivals.', 'The odds shown for the next fight go up.', s => stat(s, 'cityBacked') > 0),
+      war('end', 'See how it ends', 'Keep fighting, buy gangs off, or agree no attacks at a sit-down. Sleep to move the days along.', 'Within a week it is won, lost or settled, and you have a few days before the warrant.', s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled') + stat(s, 'cityWar:lost') > 0),
+    ],
+    numbers: s => { const a = aftermath(s), w = warNow(s); return [
+      ['The war', a ? a.outcome : w ? `day ${s.state.day - w.since + 1}, score ${Math.round(w.score)}` : 'not started'], ['Flashpoints held', `${stat(s, 'cityFlash')}`], ['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ]; },
   },
   {
