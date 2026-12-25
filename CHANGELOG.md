@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
+- Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
+- A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.
+- Messages about a corner crew now say what changed and by how much, such as your loyalty with them or the boss's trust, including when they handle a gang without you. Their card shows loyalty as a number too.
 - Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
 
 ## 0.72.0

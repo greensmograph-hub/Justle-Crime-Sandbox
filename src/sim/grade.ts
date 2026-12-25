@@ -43,14 +43,13 @@ export function takeBack(sim: Sim, p: Person): Result {
   return ok(`${p.first} hands back the ${WEAPONS[had].name.toLowerCase()}.`);
 }
 function back(sim: Sim, id: WeaponId) { const w = sim.state.weapons; if (hasWeapon(sim, id)) return; if (id === 'bat') w.bat = true; else if (id === 'pistol') w.pistol = true; else sim.state.x.arms.own.push(id); }
-/** Hands somebody one of the player's own weapons, or one bought for them. */
-export function equip(sim: Sim, p: Person, id: WeaponId, buy = false): Result {
+/** Hands somebody one of the player's own weapons. */
+export function equip(sim: Sim, p: Person, id: WeaponId): Result {
   if (!p.crew || !GRADED[p.crew]) return no(`${p.first} has no use for it.`);
-  const { price, name } = WEAPONS[id];
-  if (buy) { if (!price) return no("They don't sell those."); if (sim.state.dirty < price) return no(`You need $${price}.`); }
-  else if (!hasWeapon(sim, id)) return no(`You don't have a ${name.toLowerCase()}.`);
+  const { name } = WEAPONS[id];
+  if (!hasWeapon(sim, id)) return no(`You don't have a ${name.toLowerCase()}.`);
   if (kitOf(sim, p)) takeBack(sim, p);
-  if (buy) sim.state.dirty -= price; else dropWeapon(sim, id);
+  dropWeapon(sim, id);
   of(sim).held[p.id] = id; return ok(`${p.first} carries the ${name.toLowerCase()} now.`);
 }
 
