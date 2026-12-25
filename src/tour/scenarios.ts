@@ -44,7 +44,7 @@ const task = (scenario: string, id: string, title: string, todo: string, expect:
 const FLASH_GOAL = 500, show = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('flash', id, title, todo, expect, done);
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const RENT_GOAL = 1000, land = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('land', id, title, todo, expect, done);
-const WEED_GOAL = 3000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
+const WEED_GOAL = 5000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
 const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
@@ -57,9 +57,9 @@ const war = (id: string, title: string, todo: string, expect: string, done: Task
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
-    brief: 'One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells $3,000 of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.',
+    brief: `One planter at home, a little cash and a few people who will deal with you. Turn it into a grow that sells ${money(WEED_GOAL)} of weed, any way you like. The tasks walk the whole chain, in whatever order suits you.`,
     kit: '$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket outside, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you, and taxis you can wave down or call from the Order page. Rival gangs are calm. Police, mold, pests and thieves behave as usual.',
-    goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 12 },
+    goal: { text: `Sell ${money(WEED_GOAL)} of weed`, want: WEED_GOAL, have: s => stat(s, 'weedCash'), show: money, par: 20 },
     start: {
       locked: true, options: { rivals: 0, cash: 800 },
       sim: s => {
