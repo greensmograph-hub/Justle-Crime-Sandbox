@@ -7,7 +7,7 @@ import { WAYS_OUT, aftermath, closeWindow, windowOpen, type Outcome, type WayOut
  * How a run ends, or passes on. Nothing here belongs to the war or to any one product: the war's days afterwards are one
  * thing that opens the ways out (`windowOpen`), and any other endgame can open them with `openEndings`. Each way out is an
  * entry in `WAYS_OUT` (war.ts), added with `addWay`. A way that finishes the game calls `endRun`, and the final screen
- * (ui/winScreen.ts) shows the record it leaves. One where the game goes on under somebody else calls `passOn`.
+ * (ui/ended.ts) shows the record it leaves. One where the game goes on under somebody else calls `passOn`.
  */
 export interface Mate { name: string; role: string }
 export interface RunRecord {

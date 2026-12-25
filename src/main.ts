@@ -107,8 +107,8 @@ import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/sce
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
-import { pastBosses, runOver } from './sim/endings';
-import { winScreen } from './ui/winScreen';
+import { runOver } from './sim/endings';
+import { endedView } from './ui/ended';
 import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { ExporterView } from './render/exporter';
@@ -307,11 +307,13 @@ function begin(sim: Sim | null) {
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** A game that has ended: the street carries on behind the final screen, and nothing more is played. */
+let ended = false;
 function finale() {
   const sim = session.game.sim, kept = store.kept();
-  session.save(); playing = false;
-  session.game.endMini('quit'); session.panel.close(); release(); $('hud').hidden = true; $('toasts').replaceChildren(); audio.play('done');
-  document.body.append(winScreen(runOver(sim)!, pastBosses(sim), { title: () => location.reload(), back: kept ? () => { store.set(kept); location.reload(); } : undefined }));
+  if (!ended) { ended = true; session.save(); session.game.endMini('quit'); $('hud').hidden = true; $('toasts').replaceChildren(); audio.play('done'); }
+  playing = false;
+  const view = endedView(sim, { title: () => location.reload(), back: kept ? () => { store.set(kept); location.reload(); } : undefined });
+  session.show(() => session.panel.root(() => view));
 }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
@@ -397,7 +399,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  if (playing && runOver(session.game.sim)) finale();
+  if (ended ? !session.panel.isOpen : playing && runOver(session.game.sim)) finale();
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
