@@ -772,7 +772,7 @@ A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every w
 
 ### Leaving the country
 
-`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street) and `src/ui/walkout.ts` (the last stretch).
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
 
 | Way out | From | Passage and papers | Seats besides yours | Most cash |
 | --- | --- | --- | --- | --- |

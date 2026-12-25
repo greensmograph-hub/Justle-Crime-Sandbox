@@ -102,6 +102,8 @@ import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
 import { showRunEnd, showScenarioEnd } from './ui/finale';
+import { escapeScene } from './ui/escapeScene';
+import { money } from './core/money';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -310,9 +312,13 @@ function finale() {
   if (ended === session) { location.reload(); return; }
   ended = session;
   const kept = store.kept();
-  session.save(); session.game.endMini('quit'); release(); $('toasts').replaceChildren();
+  session.save(); session.game.endMini('quit'); session.panel.close(); release(); $('toasts').replaceChildren();
+  const here = session, g = here.game, run = runOver(g.sim)!, x = g.sim.state.x.leaving;
   // Not playing while it reloads, so the game that ended is not saved over the one being gone back to.
-  showRunEnd(session.game, session.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  const figures = () => showRunEnd(g, here.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  if (run.way !== 'abroad') return figures();
+  here.cutscene = true;
+  escapeScene({ by: x.route === 'ship' ? 'sea' : 'air', cash: money(run.money.carried ?? 0), with: run.with }, (n, v) => audio.play(n, v), () => { here.cutscene = false; figures(); });
 }
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
@@ -398,7 +404,7 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  if (playing && !session.panel.isOpen && runOver(session.game.sim)) finale();
+  if (playing && !session.panel.isOpen && !session.cutscene && runOver(session.game.sim)) finale();
   session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
