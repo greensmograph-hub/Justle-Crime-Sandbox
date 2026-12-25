@@ -6,6 +6,7 @@ import { lotOf, lotPoint, onLot } from '../world/city';
 import { unitOf } from '../world/interior';
 import type { Screen } from './features';
 import type { Row, View } from './panel';
+import { timeRows } from './prison';
 
 /** Asking somebody whether they talk to the agents. Only offered once you know that somebody does. */
 export const accuseRows = (g: Game, p: Person): Row[] => (g.sim.state.x.feds.hint ? [{ label: 'Are you talking to the agents?', tone: 'bad', note: 'Be sure before you ask', run: () => accuse(g.sim, p) }] : []);
@@ -25,6 +26,7 @@ export const fedsScreen: Screen = {
       if (f.search) { const b = sim.bizAt(f.search.lot); if (b) { const e = evidenceAt(sim, b); rows.push({ h: 'Search warrant', tone: 'bad', n: `${Math.max(1, Math.ceil(f.search.eta))}h` }, { label: sim.lotName(b.lot), note: e.goods || e.machines.length ? `They would find ${e.goods} illegal items and ${e.machines.length} illegal ${e.machines.length === 1 ? 'machine' : 'machines'}` : 'Clean. Let them come', run: () => mark(b.lot, 'Search warrant') }); } }
       else if (f.watch >= 0 && sim.bizAt(f.watch)) rows.push({ h: 'Watching', tone: 'bad' }, { label: sim.lotName(f.watch), note: 'Leave its machines idle and they lose interest', run: () => mark(f.watch, sim.lotName(f.watch)) });
       if (f.rat >= 0 && f.hint) rows.push({ h: 'Informant', tone: 'you' }, { p: `Somebody is talking to them. ${clue(sim, s.people[f.rat])} Talk to whoever you suspect. Accuse the wrong one and they will not forget it.` });
+      rows.push(...timeRows(g));
       if (f.proof.length) rows.push({ h: 'What they have' }, ...f.proof.map(t => ({ p: t })));
       rows.push({ h: 'Fight back', tone: 'goal' }, { label: f.indicted ? 'Get the warrant thrown out' : 'Pay a lawyer', note: s.day < f.lawyer ? `Before the judge until day ${f.lawyer}` : `${money(f.indicted ? L.trialCost : L.cost)} from the bank · takes ${f.indicted ? L.trialOff : L.off} off the file`, off: s.day < f.lawyer || !stage, run: () => payLawyer(sim) });
       if (s.hand?.item === 'file') { const l = g.city.lots[lotOf(office)], near = onLot(l, g.player.x, g.player.z); rows.push({ label: 'Burn the case file', tone: 'cash', note: near ? 'Not in their own building' : `Takes ${FEDS.file.off} off the file`, off: near, run: () => burnFile(sim) }); }

@@ -8,6 +8,7 @@ import { TracerView } from './render/tracers';
 import { FumesView } from './render/fumes';
 import { clock } from './game/steam';
 import { openRest } from './ui/rest';
+import { openRelease } from './ui/prison';
 import { openShelf } from './ui/shelf';
 import { popFound, searchBar } from './ui/search';
 import { openCasherSafe, openGuard } from './ui/safe';
@@ -153,7 +154,7 @@ class Session {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
-      }, save: () => this.save(),
+      }, save: () => this.save(), released: () => this.show(() => openRelease(this.game, this.panel)),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
