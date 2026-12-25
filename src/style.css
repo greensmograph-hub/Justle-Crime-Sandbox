@@ -649,3 +649,16 @@ span.chips { margin: 4px 0 0; }
 @media (max-width: 1000px) { .hublist { width: 200px; } .hsplit { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .hubstats .stat { min-width: 0; } }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
+
+/* The end of a run, see ui/winScreen.ts. */
+#ending { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / .72); animation: ending-in 1.6s ease both; }
+#ending > .ui-panel { position: relative; width: min(760px, 92vw); max-height: 90vh; overflow: auto; padding: 22px 28px; font: 22px/1.25 var(--font); color: var(--ink); --tone: var(--goal); }
+#ending h1 { margin: 0; font: 56px/1 var(--font); color: var(--goal); }
+#ending h2 { margin: 16px 0 4px; font: 28px/1 var(--font); color: var(--tone); border-bottom: 1px solid var(--line); }
+#ending p { margin: 2px 0; }
+#ending section { animation: ending-row .5s ease both; }
+#ending section:nth-of-type(2) { animation-delay: .25s; } #ending section:nth-of-type(3) { animation-delay: .5s; } #ending section:nth-of-type(4) { animation-delay: .75s; } #ending section:nth-of-type(5) { animation-delay: 1s; } #ending section:nth-of-type(n+6) { animation-delay: 1.25s; }
+#ending .bar { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+@keyframes ending-in { from { opacity: 0; } }
+@keyframes ending-row { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { #ending, #ending section { animation: none; } }
