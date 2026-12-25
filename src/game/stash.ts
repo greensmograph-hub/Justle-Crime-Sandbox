@@ -54,8 +54,8 @@ function carAt(g: Game, j: Big): Car | null {
   if (dist2(g.player.x, g.player.z, q.x, q.z) > 90 * 90) return null;
   const fits = (c: Car) => (c.mode === 'parked' || c === g.lastCar) && c.crew === undefined && c !== g.traffic.bought() && c.kind !== 'wreck' && !SPECS[c.kind].bike;
   // A motorcycle standing there makes way: it has no trunk to hold the goods.
-  g.traffic.cars = g.traffic.cars.filter(c => !(SPECS[c.kind].bike && c.mode === 'parked' && c !== g.lastCar && c !== g.traffic.bought() && dist2(c.x, c.z, q.x, q.z) < 36));
-  let car: Car | null = g.traffic.park(q.x, q.z, 0, 'sedan') ?? g.traffic.cars.filter(c => fits(c) && dist2(c.x, c.z, q.x, q.z) < 36).sort((a, b) => dist2(a.x, a.z, q.x, q.z) - dist2(b.x, b.z, q.x, q.z))[0] ?? null;
+  g.traffic.cars = g.traffic.cars.filter(c => !(SPECS[c.kind].bike && c.y < 1 && c.mode === 'parked' && c !== g.lastCar && c !== g.traffic.bought() && dist2(c.x, c.z, q.x, q.z) < 36));
+  let car: Car | null = g.traffic.park(q.x, q.z, 0, 'sedan') ?? g.traffic.cars.filter(c => fits(c) && c.y < 1 && dist2(c.x, c.z, q.x, q.z) < 36).sort((a, b) => dist2(a.x, a.z, q.x, q.z) - dist2(b.x, b.z, q.x, q.z))[0] ?? null;
   if (car) s.cars.set(j.id, car); return car;
 }
 /** Just behind the car's trunk. */

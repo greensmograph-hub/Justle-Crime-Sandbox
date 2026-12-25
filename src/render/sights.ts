@@ -1,6 +1,7 @@
 import type { City, Landmark } from '../world/city';
 import { BRANDS, brandOf } from '../world/brands';
 import { brandingOf } from '../world/branding';
+import { DECKS, columnsOf } from '../world/garage';
 import type { Colliders } from '../game/physics';
 import { polyWalls, ring, type CityBuilder } from './cityKit';
 import { emblem } from './flavor';
@@ -19,12 +20,6 @@ export function letters(a: Shape, text: string, x: number, y: number, z: number,
 }
 /** A row of columns with capitals. */
 function columns(a: Shape, xs: number[], z: number, h: number, r: number, p: Paint) { for (const x of xs) { a.lathe(x, z, [[r * 1.45, 0], [r * 1.45, 0.25], [r * 1.1, 0.4], [r, 0.5], [r * 0.86, h - 0.45], [r * 1.35, h - 0.2], [r * 1.35, h]], p, a.lite ? 6 : 9); } }
-/** A car left for longer than the city's own ones, as a few plain shapes. Its nose points along z. */
-function stood(a: Shape, c: number) {
-  const body = a.tex('steel', c, 2), glass = a.flat(0x2a343c, 0.4), dark = a.flat(0x1a1a1c); a.loft([-0.8, -2.05, 0.8, 2.05], 0.3, [-0.84, -2.1, 0.84, 2.1], 0.82, body); a.loft([-0.76, -1.35, 0.76, 1.0], 0.82, [-0.6, -0.95, 0.6, 0.45], 1.36, glass, body);
-  for (const x of [-0.78, 0.78]) for (const z of [-1.3, 1.3]) a.tube(x - 0.09, 0.32, z, x + 0.09, 0.32, z, 0.32, dark, 0.32, 8, true); for (const s of [-1, 1]) { a.face(s * 0.6 - 0.16, 0.55, s * 0.6 + 0.16, 0.7, 2.11, a.flat(0xfff4d8)); a.at(0, 0, 0, Math.PI).face(s * 0.6 - 0.16, 0.55, s * 0.6 + 0.16, 0.7, 2.11, a.flat(0xc82820)); }
-}
-
 const firstWord = (name: string) => name.replace(/^the /i, '').split(' ')[0];
 
 /** True when it drew the landmark. */
@@ -115,12 +110,13 @@ export function sight(m: CityBuilder, l: Landmark, city: City, walls: Colliders)
       const post = a.tex('steel', 0x9a9c98, 1.6); for (const u of [-1.2, 1.2]) a.box(u - 0.14, 0, -0.14, u + 0.14, 7.4, 0.14, post); solid(-1.4, -0.25, 1.4, 0.25, 0, 7.4); a.box(-1.7, 5.7, -0.3, 1.7, 7.4, 0.3, a.flat(0xc83a2a)); const row = city.lots.filter(o => o.block === l.block && o.face === 0 && o.biz && o.floors === 1); for (const g of [a, f]) { letters(g, 'PLAZA', 0, 6.2, 0.32, 0.75, lit(0xfff0c8)); row.slice(0, 5).forEach((o, i) => { const b = brandingOf(city, o), h = 5.05 - i * 0.72; g.box(-1.5, h, 0.05, 1.5, h + 0.62, 0.2, g.flat(b.board, 0.95)); letters(g, (b.main.split(' ').find(t => t.length < 9 && t.toLowerCase() !== 'the') ?? b.word).replace(/[^\w ]/g, ''), 0, h + 0.16, 0.21, 0.32, lit(b.ink)); }); } a.block(-2.2, 0, -0.8, 2.2, 0.5, 0.8, a.tex('brick', 0xb07860, 2), a.tex('leaves', 0xc0e0a0, 0.7), 0.03); solid(-2.2, -0.8, 2.2, 0.8, 0, 0.5); break;
     }
     case 'garage': {
-      const con = a.tex('panel', 0xb8b4aa, 4), floor = a.tex('sidewalk', 0x9a9894, 4), line = a.flat(0xe8e4d0), yel = a.flat(0xe0b020), S = 4.4, H = 3.1, T = 0.3, back = D - S, R0 = -W + 4.2, R1 = W - 4.2, rng = (i: number) => ((city.seed ^ (i * 2654435761)) >>> 0) % 100;
-      for (let k = 1; k <= 3; k++) { const h = k * H, top = m.mark; deck(-W, -D, W, back, h, T, con, floor); deck(-W, back, R0, D, h, T, con, floor); deck(R1, back, W, D, h, T, con, floor); ramp(R0, R1, back + 0.25, D - 0.1, h - H, h, T * 0.8, floor);
+      const con = a.tex('panel', 0xb8b4aa, 4), floor = a.tex('sidewalk', 0x9a9894, 4), line = a.flat(0xe8e4d0), yel = a.flat(0xe0b020), S = DECKS.ramp, H = DECKS.high, T = DECKS.slab, back = D - S, R0 = -W + 4.2, R1 = W - 4.2;
+      for (let k = 1; k <= 3; k++) { const h = k * H, top = m.mark; deck(-W, -D, W, back, h, T, con, floor); deck(-W, back, R0, D, h, T, con, floor); deck(R1, back, W, D, h, T, con, floor); ramp(R0, R1, back + 0.1, D - 0.18, h - H, h, T * 0.8, floor);
         // Low walls round each deck, open to the view, and along the ramp.
         for (const [x0, z0, x1, z1] of [[-W, -D, W, -D + 0.18], [-W, -D, -W + 0.18, D], [W - 0.18, -D, W, D], [-W, D - 0.18, W, D], [R0, back - 0.06, R1, back + 0.1]]) { a.box(x0, h, z0, x1, h + 0.95, z1, con); solid(x0, z0, x1, z1, h, h + 0.95); } f.box(-W, h - 0.75, D, W, h + 0.95, D + 0.06, con, con, true);
-        for (let u = -W + 2.6, i = 0; u < W - 2; u += 2.7, i++) for (const [v, t] of [[-D + 2.6, 0], [back - 2.9, Math.PI]] as const) { m.inlay(top, x + u - 1.4, z + v - 2.3, x + u - 1.3, z + v + 2.3, y + h, line); if (rng(i * 7 + k * 31 + (t ? 3 : 0)) < (k === 3 ? 22 : 46)) { stood(a.at(u, h, v, t), [0x8a2a24, 0xb8bcc0, 0x24406a, 0x2a2c30, 0xe0dcd0, 0x3a5a40, 0x9a7a40][rng(i * 13 + k) % 7]); solid(u - 0.85, v - 2.1, u + 0.85, v + 2.1, h, h + 1.3); } } }
-      const n = Math.max(3, Math.round((W * 2) / 9)); for (let i = 0; i <= n; i++) { const u = -W + 0.3 + (i * (W * 2 - 0.6)) / n; for (const v of [-D + 0.3, 0, back - 0.35, D - 0.35]) { if (Math.abs(u) < 3.4 && v < -D + 1) continue; a.box(u - 0.28, 0, v - 0.28, u + 0.28, 3 * H, v + 0.28, con); solid(u - 0.28, v - 0.28, u + 0.28, v + 0.28, 0, 3 * H); if (!a.lite) a.box(u - 0.3, 0, v - 0.3, u + 0.3, 1.1, v + 0.3, a.tex('hazard', 0xffffff, 0.8)); } }
+        // The painted spaces. The cars in them are real ones, see world/garage.ts.
+        for (let u = -W + 2.6; u < W - 2; u += 2.7) for (const v of [-D + 2.6, back - 2.9]) m.inlay(top, x + u - 1.4, z + v - 2.3, x + u - 1.3, z + v + 2.3, y + h, line); }
+      const n = Math.max(3, Math.round((W * 2) / 9)); for (const [u, v] of columnsOf(l)) { a.box(u - 0.28, 0, v - 0.28, u + 0.28, 3 * H, v + 0.28, con); solid(u - 0.28, v - 0.28, u + 0.28, v + 0.28, 0, 3 * H); if (!a.lite) a.box(u - 0.3, 0, v - 0.3, u + 0.3, 1.1, v + 0.3, a.tex('hazard', 0xffffff, 0.8)); }
       for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) for (const v of [-D * 0.45, D * 0.3]) { const u = -W + ((i + 0.5) * W * 2) / n; a.box(u - 0.7, (k + 1) * H - T - 0.09, v - 0.06, u + 0.7, (k + 1) * H - T - 0.02, v + 0.06, lit(0xe8f4ff), lit(0xe8f4ff), true); }
       // The way in, with its arm up, the booth, and a lit sign over it.
       f.box(-3.4, H - 0.6, D + 0.06, 3.4, H + 0.95, D + 0.3, f.flat(0x1f4a9a, 0.95)); letters(f, 'PARKING', 0, H - 0.12, D + 0.32, 0.72, lit(0xffffff)); f.box(W - 2.3, 1.5 * H, D + 0.06, W - 0.5, 3.6 * H, D + 0.5, f.flat(0x1f4a9a, 0.95)); letters(f, 'P', W - 1.4, 2.7 * H, D + 0.52, 1.9, lit(0xffffff)); letters(f, '24', W - 1.4, 2.0 * H, D + 0.52, 0.9, lit(0xffe060));

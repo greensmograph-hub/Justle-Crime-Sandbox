@@ -30,7 +30,7 @@ export function walkStep(g: Game, i: Input, dt: number) {
 function carPush(g: Game, c: Car) {
   // The car as a turned box: work in its own frame, then push the player out of the nearest side.
   const p = g.player, dx = p.x - c.x, dz = p.z - c.z, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, W = SPECS[c.kind].wide / 2 + 0.35, L = SPECS[c.kind].len / 2 + 0.35;
-  if (Math.abs(lx) >= W || Math.abs(lz) >= L || p.y > 1.4) return;
+  if (Math.abs(lx) >= W || Math.abs(lz) >= L || Math.abs(p.y - c.y) > 1.4) return;
   let nx = lx, nz = lz; if (W - Math.abs(lx) < L - Math.abs(lz)) nx = Math.sign(lx || 1) * W; else nz = Math.sign(lz || 1) * L;
   p.x = c.x + nx * cs + nz * sn; p.z = c.z - nx * sn + nz * cs;
 }

@@ -107,6 +107,7 @@ New games set `options.variety`. Without it a city is drawn as it was before, wh
 - `src/world/brands.ts` has the chains. A brand changes how a shop looks and what its goods are called (`called`), never prices or effects.
 - `src/render/district.ts` has the architecture of each district, the houses and the tower tops; `sights.ts` the landmarks and compounds; `flavor.ts` the street furniture. Each has a plain version for far away (`lite`). Keep it plain: most of what a view costs is distant blocks.
 - `src/interiors/rooms/halls.ts` furnishes the landmarks, and `parades.ts` the six newer trades and the chains' own fittings.
+- `src/world/garage.ts` has the parking garages' posts and the cars on their decks, worked out from the city alone so saves don't carry them. They are ordinary `Car`s in the traffic with a height of their own. Inside a garage, `Traffic.floor` finds the deck or ramp under each wheel and only what is level with a car is in its way; anything that looks for a kerbside car by place must also check `c.y`.
 - `src/game/life.ts` puts people at those places near the player, at most `LIFE.most` at once, by the hours in `HOURS`. They have `kept = 'life'` and scatter when there is shooting. To add something to do, add a `Doing`, a place for it in `enliven()`, its hours and its `cast()`.
 - `src/game/animals.ts` moves the animals and `src/render/creatures.ts` draws them, instanced.
 - People in the game are adults, and not old ones. Don't add children, or places meant for them.

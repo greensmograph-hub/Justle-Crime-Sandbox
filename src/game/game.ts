@@ -475,7 +475,7 @@ export class Game {
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
     // In a taxi that has not set off they are saved on the pavement beside it. A ride under way goes on when it is loaded, see taxi.ts.
-    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null, ...(c.mark && { mark: c.mark }) } : null;
+    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, ...(c.y > 1 && { y: c.y }), yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null, ...(c.mark && { mark: c.mark }) } : null;
     return this.sim.snapshot();
   }
 }

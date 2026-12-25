@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RIM, SPECS, type CarKind } from '../game/carPhysics';
-import { CURB, type Prop } from '../world/city';
+import { CURB, type Landmark, type Prop } from '../world/city';
+import { DECKS } from '../world/garage';
 import { fresh, lostTires, type Harm } from '../sim/damage';
 import type { Car, Traffic } from '../game/traffic';
 import { type Part } from './carData';
@@ -27,6 +28,8 @@ export class CarView {
   readonly group = new THREE.Group();
   /** Burnt out husks that never move, lying where the city left them: their walls are part of the city's. */
   husks: Husk[] = [];
+  /** Parking garages, and where the player stands, to leave out the decks that a floor hides. */
+  garages: readonly Landmark[] = []; viewer = { x: 0, y: 0, z: 0 };
   /** Cars in body shops and on lifts, set each frame. */
   indoors: readonly IndoorCar[] = [];
   private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
@@ -62,7 +65,9 @@ export class CarView {
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
   update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
+    const p = this.viewer, within = (l: Landmark, x: number, z: number) => Math.abs(x - l.x) < l.w! / 2 && Math.abs(z - l.z) < l.d! / 2, inside = this.garages.find(l => within(l, eye.x, eye.z) && within(l, p.x, p.z) && eye.y < 4 * DECKS.high);
     for (const c of t.decor.length ? [...t.cars, ...t.decor] : t.cars) {
+      if (inside && c !== t.shown && Math.abs(c.y - p.y) > 2.2 && within(inside, c.x, c.z)) continue; // on another floor of the garage you are in
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
       if (SPECS[c.kind].pedal) continue; // see bicycles.ts
       if (t.shown && c !== t.shown && d < 5) continue; // in the way of the one being looked at
@@ -162,7 +167,7 @@ export class CarView {
     if (c.reversing && tail) { const t = l.tail; put([t[0] - t[3] * 0.32, t[1], t[2], 0.08, t[4]], 1, 0xffffff, 1, 0.04); }
     if (on && near && !flash) this.beam(c, night);
   }
-  private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
+  private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, c.y > 0.3 ? c.y + 0.05 : 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
 }
 /** One car's row of the table: its dents, glass, state, new paint, and where its doors hang. */
 export function dressRow(t: Float32Array, row: number, c: Pick<Car, 'kind' | 'color' | 'tune' | 'harm'>, coat: number[]) {
