@@ -5,6 +5,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
+- Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.
+- The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
+- Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.
+- Smashing a place up: if somebody has to ring the police, you now get about 25 seconds, counted down above your health, and leaving in time loses them. An officer who sees it still comes at once. On a bust up job, an orange arrow hops over each thing to wreck.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

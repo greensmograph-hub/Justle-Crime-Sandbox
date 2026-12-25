@@ -93,7 +93,7 @@ export class Screens {
 
   talk(a: Actor) {
     const { sim } = this.g;
-    for (const f of SCREENS) if (f.meet?.(this.g, a)) return this.panel.open(() => f.meet!(this.g, a)!);
+    for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return this.panel.open(() => f.meet!(this.g, a, this.panel)!);
     if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
     if (a.kind === 'cop') return this.panel.open(() => this.cop());
     if (a.kind === 'goon') return this.panel.open(() => rivalView(this.g, a));
