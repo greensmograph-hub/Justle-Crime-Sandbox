@@ -6,6 +6,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - You can leave the country. In the days after the war for the city, "Leave the country" is on the phone under Rivals: take a commuter flight or a private jet from the county airfield, or a berth on a freighter from the end of the pier. Pay your way, have papers made, choose who comes and how much cash goes in the bag, then set out. The police are looking, federal agents wait by the way out, and the last stretch is on foot: walk while they look away and stand still when they look. Getting through ends the game on a screen with the money, places, crew, corners, the war and who left with you or stayed, and you can go back to before you set out.
 - New on the test tour: an "After the war" scenario.
+- Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
 
 ## 0.74.0
 
