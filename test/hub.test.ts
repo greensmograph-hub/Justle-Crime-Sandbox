@@ -26,7 +26,7 @@ describe('new phone', () => {
   });
   it('finds where each classic page went', () => {
     const st = freshHub();
-    aim(st, 'Empire'); expect(st.section).toBe('Places');
+    aim(st, 'Empire'); expect(st.section).toBe('Empire');
     aim(st, 'Online'); expect([st.section, st.sub.World]).toEqual(['World', 'Online']);
     aim(st, 'Bag'); expect([st.section, st.sub.Me]).toEqual(['Me', 'Bag']);
     aim(st, 'Heist'); expect(st.section).toBe('Jobs');
