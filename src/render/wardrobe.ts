@@ -203,6 +203,12 @@ export const AGENTS: readonly Rack[] = [
   { top: 'suit', topColor: [0x1e222a, 0x24282e], under: WHITE, neckwear: 'tie', neckColor: [0x22283a, 0x4a1c22], bottom: 'slacks', bottomColor: 0x1e222a, shoe: 'dress', shoes: 0x121214, shades: 1, bag: 'holster', bagColor: 0x16161a },
   { top: 'windbreaker', print: 'word', word: 'FEDS', topColor: 0x1a2440, trim: 0xe8c040, under: WHITE, neckwear: 'tie', neckColor: 0x22283a, bottom: ['slacks', 'chinos'], bottomColor: [0x2a2c32, KHAKI], shoe: 'boot', shoes: 0x121214, shades: 1, bag: 'duty', bagColor: 0x16161a },
 ];
+/** Detectives out of uniform: street clothes, a badge on a cord and a holster. */
+export const DETECTIVES: readonly Rack[] = [
+  { top: 'bomber', topColor: [0x2a2420, 0x23281f, 0x1c1e22], under: [WHITE, 0x6a6e74], neckwear: 'lanyard', neckColor: 0xe8c040, bottom: 'jeans', bottomColor: [0x2c3a55, 0x1e222a], shoe: 'boot', shoes: 0x2a1c13, bag: 'holster', bagColor: 0x16161a },
+  { top: 'blazer', topColor: [0x4a3f33, 0x34383f, 0x3c2b24], under: [WHITE, 0x22283a], neckwear: 'lanyard', neckColor: 0xe8c040, bottom: ['jeans', 'chinos'], bottomColor: [0x2c3a55, KHAKI], shoe: 'dress', shoes: 0x2a1c13, bag: 'holster', bagColor: 0x16161a },
+  { top: 'shirt', topColor: [0x8fa4bd, 0x6a6e74, 0xb8b0a0], under: WHITE, neckwear: 'lanyard', neckColor: 0xe8c040, bottom: 'chinos', bottomColor: [KHAKI, 0x2a2c32], shoe: 'boot', shoes: 0x121214, shades: [0, 1], bag: 'holster', bagColor: 0x16161a },
+];
 /** Hired security: grey and black, with the word across the back. */
 export const GUARDS: readonly Rack[] = [
   { ...DUTY, top: 'uniform', topColor: 0x6a6e74, under: 0x14161c, print: 'word', word: 'SECURITY', trim: 0x14161c, bottom: 'slacks', bottomColor: 0x1c1e22, hat: 'police', hatColor: 0x22262c, neckwear: ['tie', 'none'], neckColor: 0x14161c },

@@ -1,3 +1,4 @@
+import { aftermath, warNow } from '../sim/war';
 /**
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
@@ -16,7 +17,7 @@ import { lotPoint, outwardYaw } from '../world/city';
 import { add } from '../sim/bicycles';
 import { goodsOf, lookOf, openCorner, pitchAt, worked } from '../sim/corners';
 import { pushIn } from '../sim/pressure';
-import { backed, bossOfCrew, stageName } from '../sim/rise';
+import { back, backed, bossOfCrew, riseOf, stageName, stageUp } from '../sim/rise';
 import { borders } from '../sim/rivals';
 import { giveWeapon } from '../sim/arms';
 import { GANGS, JEWELRY } from '../sim/data';
@@ -52,6 +53,7 @@ const clean = (id: string, title: string, todo: string, expect: string, done: Ta
 const dirtyShopOf = (s: Sim) => s.state.biz.find(b => b.faction === 0 && b.status === 'owned' && b.lot !== s.city.home && b.lot < 1000);
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
+const war = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('war', id, title, todo, expect, done);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
@@ -138,21 +140,26 @@ export const SCENARIOS: Scenario[] = [
     },
   {
     id: 'land', title: 'Landlord',
-    brief: 'You have money in the bank and nothing that earns while you sleep. Buy a run-down building, get its flats fit to live in, pick who moves in, and collect the rent.',
-    kit: '$11,000 in the bank, $1,500 in your pocket, and one person ready to work for you, who can be your superintendent. Rival gangs are calm. Pipes burst and tenants behave as they will.',
+    brief: 'You have money in the bank and nothing that earns while you sleep. Walk round a run-down building, buy it, put right what is broken by hand or with your own people, pick who moves in, and collect the rent.',
+    kit: '$11,000 in the bank, $1,500 in your pocket, materials for the first repairs on your racks at home, and two people ready to work for you, one for superintendent and one to put on the repairs. Rival gangs are calm. Pipes burst and tenants behave as they will.',
     goal: { text: `Take ${money(RENT_GOAL)} in rent`, want: RENT_GOAL, have: s => stat(s, 'rentIn'), show: money, par: 9 },
     start: {
       locked: true, options: { rivals: 0, cash: 1500 },
       sim: s => {
         s.state.bank = 11000; s.state.hour = 10;
         const at = lotPoint(home(s), 0), gap = (lot: number) => { const q = lotPoint(s.city.lots[lot], 0); return (q.x - at.x) ** 2 + (q.z - at.z) ** 2; };
-        const p = s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot))[0];
-        p.rel = s.trustFor('hire', p) + 2; p.met = true;
+        for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).sort((a, c) => gap(a.lot) - gap(c.lot)).slice(0, 2)) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+        Object.assign(s.bizAt(s.city.home)!.store, { lumber: 12, bricks: 8, pipes: 10, sheet: 6 });
       },
       place: g => { atHome(g); const lot = forSale(g.sim)[0]; if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0.8), label: 'A building for sale' }; },
     },
     tasks: [
+      land('walk', 'Walk round before you buy', 'Open the phone (Tab), Empire, and under "Run-down buildings for sale" borrow the keys. Look in the flats, the basement and on the roof.', 'You can see what is broken, and the price is lower for it.', s => stat(s, 'viewed') > 0),
       land('buy', 'Buy a building', 'Open the phone (Tab), Empire, and under "Run-down buildings for sale" buy one.', 'It costs clean money from the bank, and every flat in it needs work.', s => stat(s, 'buildings') > 0),
+      land('mop', 'Clean the halls', 'Buy a broom or mop at a corner store or garden supply, then press E on the stains in your building’s halls or basement. Spray whatever crawls.', 'Each spot clears. A filthy building costs rent and draws complaints.', s => stat(s, 'buildings') > 0 && stat(s, 'cleanedSpots') > 0),
+      land('mend', 'Fix something by hand', 'Walk up to something broken and press E. Each kind of damage has its own game.', 'It is put right, and the better you play the longer it holds.', s => stat(s, 'mendedByHand') > 0),
+      land('crew', 'Put somebody on the repairs', 'Hire a second person, then open the Building page (Tab, Empire) and put them on the repairs. Go and watch, or go elsewhere.', 'They walk from job to job in the order you chose, and materials come off your racks.', s => stat(s, 'mendedByCrew') > 0),
+      land('whole', 'Leave nothing broken', 'Use "Fix everything in order" on the Building page, and keep materials or money coming.', 'Every flat, the halls, the basement and the roof are put right.', s => stat(s, 'wholeBuilding') > 0),
       land('repair', 'Repair a flat', 'Pick a flat on the Empire page and plan the repairs. Have the materials sent round or carry them in, then work at the ladder.', 'Four walls and the floor, and the flat is clean and fit to live in.', s => stat(s, 'repaired') > 0),
       land('super', 'Make somebody superintendent', 'Hire the person who knows you (Tab, People) and, on their card, make them superintendent.', 'They repair the other flats once the materials are there, spray pests and notice things.', s => !!s.state.x.landlord && s.state.x.landlord.super >= 0),
       land('check', 'Look into somebody', 'On a repaired flat, pay to look into one of the people asking.', 'You learn whether they pay on time, break things or want the flat for a grow.', s => stat(s, 'checked') > 0),
@@ -221,6 +228,31 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => { const [b] = backed(s); return [
       ['Crew now', b ? `${stageName(b.c, b.r)}, loyalty ${Math.round(b.r.loyalty)}` : 'none'], ['Paid to you as your cut', money(stat(s, 'crewPay'))], ['Goods they bought', money(stat(s, 'crewSupply'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
       ['Times a gang leaned on them', `${stat(s, 'crewTrouble')}, helped ${stat(s, 'crewHelped')}`], ['Broken promises', `${stat(s, 'crewPromises')}`], ['Turned on you', `${stat(s, 'crewTurned')}`],
+    ]; },
+  },
+  {
+    id: 'war', title: 'The war for the city',
+    brief: 'The crew you raised is a small gang now, armed and loyal. One word from you and they take on every gang in town. There is no calling it off, and however it ends the federal agents come for you.',
+    kit: '$6,000 in your pocket, a small gang that follows you, two guards at home, a pistol and a bat. The other gangs are as they always are.',
+    goal: { text: 'Come out of the war on your feet', want: 1, have: s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled'), show: n => (n ? 'Still standing' : 'Not yet'), par: 6 },
+    start: {
+      locked: true, options: { rivals: 1, cash: 6000 },
+      sim: s => {
+        const all = s.state.x.rivals.crews.filter(c => !c.hustle && c.state === 'here'), c = all.find(q => GANGS.some(f => borders(s, q.corner, f))) ?? all[0], p = bossOfCrew(s, c);
+        seeCrew(s, c.corner); p.met = true; p.rel = 20; back(s, c); const r = riseOf(s, c)!; stageUp(s, c, r); stageUp(s, c, r); Object.assign(r, { loyalty: 82, care: 8 }); r.shape.muscle = 45;
+        giveWeapon(s, 'bat'); giveWeapon(s, 'pistol', 72); s.state.hour = 15;
+        for (const q of s.state.people.filter(o => o.job === 'street' && !o.crew && o.lot < 1000).slice(0, 2)) { q.met = true; q.rel = s.trustFor('hire', q) + 2; s.assign(q, 'guard', s.city.home); }
+      },
+      place: g => { const c = g.sim.state.x.rivals.crews.find(q => !q.hustle && bossOfCrew(g.sim, q).met)!; byCrew(g, c); g.weapon = 1; },
+    },
+    tasks: [
+      war('start', 'Start it', 'On the phone (Tab), under Rivals, choose to start it yourself or advise them to. Read the warning, then say yes.', 'Gangs pick sides. A line on screen shows the day and how it is going.', s => stat(s, 'cityWars') > 0),
+      war('flash', 'Fight at a flashpoint', 'Under Rivals, mark today\'s fight on your map, go there and put the three of them down.', 'The score moves your way and the flashpoint is gone until tomorrow.', s => stat(s, 'cityFlash') > 0),
+      war('guns', 'Back your side', 'Buy them guns or send your guards from Rivals.', 'The odds shown for the next fight go up.', s => stat(s, 'cityBacked') > 0),
+      war('end', 'See how it ends', 'Keep fighting, buy gangs off, or agree no attacks at a sit-down. Sleep to move the days along.', 'Within a week it is won, lost or settled, and you have a few days before the warrant.', s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled') + stat(s, 'cityWar:lost') > 0),
+    ],
+    numbers: s => { const a = aftermath(s), w = warNow(s); return [
+      ['The war', a ? a.outcome : w ? `day ${s.state.day - w.since + 1}, score ${Math.round(w.score)}` : 'not started'], ['Flashpoints held', `${stat(s, 'cityFlash')}`], ['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ]; },
   },
   {

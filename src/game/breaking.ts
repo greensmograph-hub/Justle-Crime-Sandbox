@@ -1,10 +1,12 @@
 import { dist2 } from '../core/rng';
 import type { Breakable } from '../interiors/build';
-import { BREAKING, damage, type SiteKind } from '../sim/breaking';
+import { BREAKING, damage, stageOf, type SiteKind } from '../sim/breaking';
+import { POLICING, policed } from '../world/precinct';
 import { bustText, checkBusts } from '../sim/bust';
 import { lotPoint } from '../world/city';
 import type { Actor } from './actors';
 import type { Play } from './features';
+import type { Marker } from './markers';
 import type { Game } from './game';
 import { puff } from './juice';
 
@@ -13,6 +15,24 @@ import { puff } from './juice';
  * site in src/sim/breaking.ts: what is in buildings comes from the interiors, the rest from `Play.breakables`.
  */
 export type Hittable = Pick<Breakable, 'site' | 'id' | 'i' | 'x0' | 'y0' | 'z0' | 'x1' | 'y1' | 'z1'>;
+
+export const SMASH = {
+  /** Seconds it takes somebody to get the police on the line, and how far off the player has to be by then to be missed. */ call: 25, gone: 45,
+  /** How near a job's shop has to be before its equipment is pointed out. */ near: 35,
+};
+/** Somebody who saw it is ringing it in: seconds left, and where it happened. */
+const calls = new WeakMap<Game, { t: number; x: number; z: number }>();
+export const callingIn = (g: Game) => calls.get(g)?.t ?? null;
+function ring(g: Game, at: { x: number; z: number }) {
+  if (calls.has(g)) return;
+  calls.set(g, { t: SMASH.call * (policed(g.city, g.corner().district) ? POLICING.response : 1), x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast('Somebody is calling the police. Finish up and get out', 'bad');
+}
+function onTheLine(g: Game, dt: number) {
+  const c = calls.get(g); if (!c) return;
+  if (g.wanted) { calls.delete(g); return; }
+  if ((c.t -= dt) > 0) return; calls.delete(g);
+  if (dist2(c.x, c.z, g.player.x, g.player.z) > SMASH.gone ** 2) g.hooks.toast('You were gone before anybody got here', 'good'); else g.setWanted(1);
+}
 
 /** How far along a line, in units of its direction, it enters a box. -1 if it misses. */
 export function enters(q: Hittable, x: number, y: number, z: number, dx: number, dy: number, dz: number): number {
@@ -48,9 +68,9 @@ export function strike(g: Game, q: Hittable, amount: number): boolean {
   if (blow.destroyed) { g.sfx('crash', 0.8, at); g.sfx('glass', 0.8, at); } else g.sfx('hit', 0.9, at);
   // Police hear of the first blow somewhere and of each thing finished off, if anybody saw it.
   if (blow.first) {
-    g.commit(BREAKING.crime);
+    g.commit(BREAKING.crime, undefined, () => ring(g, at));
     for (const a of g.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, at.x, at.z) < 100) { a.mode = 'flee'; a.hold = 6; }
-  } else if (blow.destroyed) g.commit(BREAKING.more);
+  } else if (blow.destroyed) g.commit(BREAKING.more, undefined, () => ring(g, at));
   if (blow.destroyed) {
     g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, 'spark');
     g.hooks.toast(`You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
@@ -65,6 +85,18 @@ export function hurtInShop(g: Game, a: Actor) {
   for (const j of open) if (here?.building === j.lot) j.hurt = true;
 }
 
-export const breakingPlay: Play = {
-  markers: g => g.sim.state.x.bust.jobs.map(j => { const at = lotPoint(g.city.lots[j.done ? g.sim.state.people[j.giver].lot : j.lot], 0); return { x: at.x, y: 2.2, z: at.z, kind: j.done ? ('drop' as const) : ('mark' as const) }; }),
-};
+/** An arrow over each thing a job wants wrecked, once the player is close. From farther off, one marker on the door. */
+function bustMarkers(g: Game): Marker[] {
+  const jobs = g.sim.state.x.bust.jobs; if (!jobs.length) return [];
+  const p = g.player, pieces = g.hittable(), out: Marker[] = [];
+  for (const j of jobs) {
+    const at = lotPoint(g.city.lots[j.done ? g.sim.state.people[j.giver].lot : j.lot], 0);
+    const left = j.done || dist2(at.x, at.z, p.x, p.z) > SMASH.near ** 2 ? [] : pieces.filter(q => q.site === 'shop' && q.id === j.lot && stageOf(g.sim, 'shop', q.id, q.i) < 2);
+    // A piece can have more than one box; one arrow each, over the highest.
+    const tops = new Map<number, Hittable>(); for (const q of left) if (!tops.has(q.i) || q.y1 > tops.get(q.i)!.y1) tops.set(q.i, q);
+    if (tops.size) for (const q of tops.values()) out.push({ x: (q.x0 + q.x1) / 2, y: q.y1, z: (q.z0 + q.z1) / 2, kind: 'smash' });
+    else out.push({ x: at.x, y: 2.2, z: at.z, kind: j.done ? 'drop' : 'mark' });
+  }
+  return out;
+}
+export const breakingPlay: Play = { step: onTheLine, home: g => { calls.delete(g); }, markers: bustMarkers };

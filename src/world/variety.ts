@@ -48,7 +48,7 @@ export function raise(rng: Rng, size: number, lots: Lot[], blocks: Block[], down
 }
 
 /** Something people or animals do at one place. `yaw` is the way they look, and `n` the most there can be. */
-export type Doing = 'cart' | 'news' | 'busker' | 'bench' | 'chess' | 'hoop' | 'cookout' | 'cafe' | 'bus' | 'smoke' | 'camp' | 'stretch' | 'sweep' | 'carwash' | 'photo' | 'payphone' | 'hustle' | 'preach' | 'fish' | 'haul' | 'dig' | 'garden' | 'mural' | 'pump' | 'dogs' | 'jog' | 'browse' | 'protest';
+export type Doing = 'cart' | 'news' | 'busker' | 'bench' | 'chess' | 'hoop' | 'cookout' | 'cafe' | 'bus' | 'smoke' | 'camp' | 'stretch' | 'sweep' | 'carwash' | 'photo' | 'payphone' | 'hustle' | 'preach' | 'fish' | 'haul' | 'dig' | 'garden' | 'mural' | 'pump' | 'dogs' | 'jog' | 'browse' | 'protest' | /* the looks of a block, see blockScene.ts */ 'jam' | 'hang' | 'meet' | 'vendor' | 'oils' | 'loiter';
 export type Critter = 'pigeons' | 'gulls' | 'sparrows' | 'crows' | 'rats' | 'cat' | 'dog';
 export interface Doings { kind: Doing; x: number; z: number; yaw: number; n: number }
 export interface Critters { kind: Critter; x: number; z: number; n: number }

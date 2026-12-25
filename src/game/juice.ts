@@ -77,10 +77,9 @@ export function handOver(g: Game, p: Person, total: number) {
   if (g.bursts.length > 6) g.bursts.shift();
 }
 
-/** Somebody else's deal, out of the corner of the player's eye: two nods, a couple of bills and a quiet till. */
+/** Somebody else's deal, out of the corner of the player's eye: two nods and a quiet till. Bills only fly when the money comes to the player. */
 export function quickHand(g: Game, from: { x: number; y: number; z: number; nod?: number }, to: { nod?: number }) {
-  from.nod = to.nod = NOD; const at = { x: from.x, y: from.y + 1.05, z: from.z }; g.sfx('cash', 0.35, at);
-  g.bursts.push({ ...at, n: 3, wait: 0.25 }); if (g.bursts.length > 6) g.bursts.shift();
+  from.nod = to.nod = NOD; g.sfx('cash', 0.35, { x: from.x, y: from.y + 1.05, z: from.z });
 }
 
 export const juicePlay: Play = {

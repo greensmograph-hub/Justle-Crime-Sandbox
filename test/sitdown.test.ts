@@ -5,7 +5,7 @@ import { askTalk, bossOf, moveTalk, outfitOf, type Talk } from '../src/sim/rival
 import { CLEAR, meetRoom, pickVenue, venueName, venues, type Meet, type Venue } from '../src/sim/sitdown';
 import { Sim, type State } from '../src/sim/sim';
 import { MAPS, type MapKind } from '../src/world/terrain';
-import { CURB, SIDEWALK, blockAt, entryU, lotFrame, lotOf, onLot, shopCentre } from '../src/world/city';
+import { CURB, SIDEWALK, blockAt, entryU, lotFrame, lotOf, onLot, shopCentre, openBarn } from '../src/world/city';
 import { levelAt, planOf } from '../src/world/interior';
 import { pass, put, street } from './street';
 
@@ -70,11 +70,13 @@ describe('at the table', () => {
       const t = turnUp(g, m), name = venueName(g.sim, m); if (g.sim.state.x.rivals.talk!.x !== m.x || g.sim.state.x.rivals.talk!.z !== m.z) { full.push(name); continue; } expect(t, name).toBeTruthy();
       const chair = beside(t!, -TABLE.apart, TABLE.chair + 0.65);
       if (m.place < 0) { expect(blockAt(g.city, t!.x, t!.z)!.kind).toBe('park'); continue; }
-      inside++; const l = g.city.lots[lotOf(m.place)], f = lotFrame(l), r = meetRoom(g.sim, m.place), hall = planOf(g.city, l.id).levels.find(k => k.n === 0)!.rooms.find(q => q.kind === 'corridor')!;
+      inside++; const l = g.city.lots[lotOf(m.place)], f = lotFrame(l), r = meetRoom(g.sim, m.place), hall = planOf(g.city, l.id).levels.find(k => k.n === 0)!.rooms.find(q => q.kind === 'corridor');
       const [ax, az] = f.at(r.u0, r.v0), [bx, bz] = f.at(r.u1, r.v1); expect(t!.x > Math.min(ax, bx) && t!.x < Math.max(ax, bx) && t!.z > Math.min(az, bz) && t!.z < Math.max(az, bz), name).toBe(true);
       const doors = [...g.doors.all.values()].filter(d => d.lot === l.id && levelAt(d.y) === 0 && d.lock && expected(g, d.lock)); expect(doors.length, name).toBeGreaterThan(0);
       for (const d of doors) g.doors.set(d, true, undefined, true);
-      const [hx, hz] = f.at(hall.u0 + 1.2, (hall.v0 + hall.v1) / 2); expect(walkable(g, { x: hx, z: hz }, chair), name).toBe(true);
+      // A barn is one open floor with no hall, so there the way in starts just inside its wide doors.
+      expect(!!hall, name).toBe(!openBarn(l));
+      const [hx, hz] = hall ? f.at(hall.u0 + 1.2, (hall.v0 + hall.v1) / 2) : f.at(f.w / 2, 1.2); expect(walkable(g, { x: hx, z: hz }, chair), name).toBe(true);
       for (const d of doors) g.doors.set(d, false, undefined, true);
     }
     // The odd one has a rack right inside its door, and then they move the table.

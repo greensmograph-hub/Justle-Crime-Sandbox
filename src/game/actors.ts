@@ -1,3 +1,4 @@
+import { extraCops } from '../sim/war';
 import { awaited } from '../sim/visits';
 import { hurtInShop } from './breaking';
 import { POLICING, policed } from '../world/precinct';
@@ -233,7 +234,7 @@ export class Crowd {
     }
     const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
     for (let i = civs, most = Math.round((outOfTown(city, p.x) ? 9 : 28) * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
-    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + this.g.wanted * 2 + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
+    if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + (this.g.petty ? 0 : this.g.wanted * 2) + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0) + extraCops(this.g.sim)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
   hurt(a: Actor, dmg: number, byPlayer: boolean) {

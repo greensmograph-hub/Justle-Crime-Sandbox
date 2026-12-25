@@ -1,6 +1,7 @@
 import { callAt, pestsAt, pestsOf, spray } from '../sim/pests';
 import { lotFrame, lotOf, onLot } from '../world/city';
 import { floorY, levelAt, planOf, type Room } from '../world/interior';
+import { placeAt } from '../sim/dirt';
 import type { Play } from './features';
 import type { Game } from './game';
 import { doorway, inside } from './markers';
@@ -19,9 +20,10 @@ function spot(g: Game, lot: number, room: Room) {
 }
 function fill(g: Game, lot: number, n: number): Vermin[] {
   const out: Vermin[] = [], level = planOf(g.city, lot).levels.find(l => l.n === n), count = { rats: 0, bugs: 0 };
-  for (const place of new Set(level?.rooms.map(r => r.place))) {
+  const of = (r: Room) => placeAt(g.sim, lot, n, r.place);
+  for (const place of new Set(level?.rooms.map(of))) {
     const here = pestsAt(g.sim, place); if (!here) continue;
-    const rooms = level!.rooms.filter(r => r.place === place && r.kind !== 'stairs');
+    const rooms = level!.rooms.filter(r => of(r) === place && r.kind !== 'stairs' && r.kind !== 'hut');
     if (!rooms.length) continue;
     for (const what of ['rats', 'bugs'] as const) for (let i = 0; i < here[what] && count[what] < MOST[what]; i++, count[what]++) {
       const room = rooms[i % rooms.length], q = spot(g, lot, room); g.walls.resolve(q, 0.12, floorY(g.city, lot, n));

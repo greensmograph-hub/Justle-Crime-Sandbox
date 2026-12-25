@@ -65,7 +65,7 @@ export interface Rise {
   /** How far gone they are: 1 pays late, 2 stops answering, 3 is seen with another gang. And the day it got there. */ sign: 0 | 1 | 2 | 3; signed: number; /** The gang they spend time with or joined, and the one that is after them. */ gang: Gang | 0; foe: Gang | 0;
   /** Why they are unhappy, and the day it last happened. */ grudges: Partial<Record<Cause, number>>; offer: { gang: Gang; until: number } | null; trouble: { gang: Gang; until: number } | null;
   /** Promises made at a table, and until when. */ vows: { help?: number; cut?: number; supply?: number };
-  deal: Deal | null; lent: WeaponId[]; plan: { is: Plan; until: number } | null; /** Days of the last tip, advice and goods by hand. */ tipped: number; advised: number; handed: number;
+  /** They are fighting the war for the city, see war.ts, and do not grow until it is over. */ war?: boolean; deal: Deal | null; lent: WeaponId[]; plan: { is: Plan; until: number } | null; /** Days of the last tip, advice and goods by hand. */ tipped: number; advised: number; handed: number;
   /** Paid this morning, held back for now, and paid in all. */ paid: number; owed: number; total: number; /** The days they last did something to the player, and the player's guards went after them. */ struck: number; went: number;
 }
 export interface Table extends Meet { corner: number; at: number; until: number; told: boolean; met: boolean; patience: number }
@@ -95,6 +95,21 @@ export const tradeOf = (r: Rise): Trade | null => { const k = TRADE_KEYS.reduce(
 export const crewRecords = (sim: Sim) => sim.state.x.rivals.crews.filter(c => riseOf(sim, c)).map(c => { const r = riseOf(sim, c)!; return { corner: c.corner, hustle: !!c.hustle, name: r.name, stage: r.stage, stageName: stageName(c, r), loyalty: r.loyalty, standing: r.standing, shape: shapeOf(r), trade: tradeOf(r), corners: turfOf(sim, c).length, clients: r.clients }; });
 /** What they sell in the street: the player's goods, or else something of their own. */
 export const wareOfCrew = (sim: Sim, c: CornerCrew): Good => { const k = riseOf(sim, c)?.deal?.item; return (GOODS as Item[]).includes(k!) ? (k as Good) : GOODS[bossOfCrew(sim, c).look % GOODS.length]; };
+
+// ---------- what changed ----------
+/** Notes where a crew stands now. Call what comes back afterwards for the words that say what moved, to end a message with. */
+export function tally(sim: Sim, c: CornerCrew): () => string {
+  const read = (): [string, number][] => {
+    const r = riseOf(sim, c), trust: [string, number] = ['Trust', bossOfCrew(sim, c).rel];
+    return r ? [['Loyalty', r.loyalty], trust, ['Growth', r.grown], ['Muscle', r.shape.muscle], ['Money', r.shape.cash], ['Sense', r.shape.sense], c.hustle ? ['Clients', r.clients] : ['Corners', turfOf(sim, c).length]] : [trust];
+  };
+  const boss = c.boss, was = new Map(read());
+  return () => {
+    // A new boss is somebody else, so there is no trust to compare.
+    const moved = read().flatMap(([k, n]) => { const from = was.get(k), by = from === undefined || (k === 'Trust' && c.boss !== boss) ? 0 : Math.round(n) - Math.round(from); return by ? [`${k} ${by > 0 ? '+' : ''}${by}, now ${Math.round(n)}`] : []; });
+    return moved.length ? ` (${moved.join(' · ')})` : '';
+  };
+}
 
 // ---------- what they make ----------
 /** What a crew takes in a day, before the player's cut. */
@@ -184,7 +199,7 @@ export function jobDone(sim: Sim, c: CornerCrew, well: boolean) { const r = rise
 /** Added to the odds of a job: bigger crews are better, and a hustle crew is best at its own trade. */
 export function edge(sim: Sim, c: CornerCrew, w: Work) { const r = riseOf(sim, c); if (!r) return 0; const t = tradeOf(r); return r.stage * 0.06 + (c.hustle ? (t && TRADES[t].works.includes(w) ? 0.05 + r.stage * 0.04 : 0) : r.shape.muscle / 1000); }
 /** A promise to them was broken. */
-export function broke(sim: Sim, c: CornerCrew, r: Rise, why: string) { r.grudges.promise = sim.state.day; like(r, -20); sim.bump('crewPromises'); sim.say(`${cap(called(sim, c))} won't forget it. ${why}`, 'bad'); }
+export function broke(sim: Sim, c: CornerCrew, r: Rise, why: string) { const moved = tally(sim, c); r.grudges.promise = sim.state.day; like(r, -20); sim.bump('crewPromises'); sim.say(`${cap(called(sim, c))} won't forget it. ${why}${moved()}`, 'bad'); }
 
 // ---------- growing ----------
 /** Points toward the next stage a day as things stand, or why there are none. */
@@ -205,13 +220,13 @@ function nameFor(sim: Sim, c: CornerCrew, r: Rise) { return c.hustle ? `${cap(c.
 function takeCorner(sim: Sim, c: CornerCrew, r: Rise) { const q = nextCorner(sim, c); if (q < 0) return false; r.more.push(q); sim.say(`${cap(called(sim, c))} took ${sim.city.corners[q].name}`, 'info'); return true; }
 /** Up a stage, with the corners and the name that go with it. */
 export function stageUp(sim: Sim, c: CornerCrew, r: Rise) {
-  const was = called(sim, c); r.stage++; r.grown = 0; r.up = sim.state.day; r.name ||= nameFor(sim, c, r); like(r, 5); sim.bump('crewStages');
+  const was = called(sim, c), moved = tally(sim, c); r.stage++; r.grown = 0; r.up = sim.state.day; r.name ||= nameFor(sim, c, r); like(r, 5); sim.bump('crewStages');
   if (c.hustle) r.clients = Math.max(r.clients, RISE.clients[r.stage - 1] + 1); else while (turfOf(sim, c).length < RISE.corners[r.stage] && takeCorner(sim, c, r));
   const p = bossOfCrew(sim, c), t = tradeOf(r), text = r.stage === 1 ? (c.hustle ? `${c.hustle} go by the ${r.name} now${t ? `, and people know them as ${TRADES[t].label.toLowerCase()}` : ''}` : `${cap(was)} have a name now: the ${r.name}. ${sim.name(p)} runs them`) : c.hustle ? `The ${r.name} have clients all over the city` : `The ${r.name} are a gang of their own now, and ${sim.name(p)} gets a seat when gangs sit down`;
-  sim.say(text, 'good'); sim.report(text);
+  sim.say(`${text}${moved()}`, 'good'); sim.report(text);
 }
 function grow(sim: Sim, c: CornerCrew, r: Rise) {
-  const age = sim.state.day - r.up, push = r.plan?.is === 'push'; if (laidUp(sim, c) || r.trouble || r.care < 0.5 || r.loyalty < RISE.sulk) return;
+  const age = sim.state.day - r.up, push = r.plan?.is === 'push'; if (r.war || laidUp(sim, c) || r.trouble || r.care < 0.5 || r.loyalty < RISE.sulk) return;
   if (r.stage < 2) r.grown = clamp(r.grown + growthOf(sim, c, r).rate, 0, 100);
   if (r.stage < 2 && r.grown >= 100 && age >= RISE.least[r.stage as 0 | 1] && (c.hustle || r.stage === 0 || turfOf(sim, c).length >= RISE.corners[2])) { stageUp(sim, c, r); return; }
   if (c.hustle) { if (r.clients < RISE.clients[r.stage] && sim.rng.chance(push ? 0.9 : 0.6)) r.clients += r.stage + 1; return; }
@@ -231,9 +246,9 @@ export function attacked(sim: Sim, c: CornerCrew, g: Gang) {
 }
 /** How it went. `helped` is whether the player did anything. */
 export function settleTrouble(sim: Sim, c: CornerCrew, r: Rise, won: boolean, helped: boolean) {
-  const t = r.trouble; if (!t) return; r.trouble = null; const who = called(sim, c), vow = r.vows.help !== undefined && sim.now() < r.vows.help;
+  const t = r.trouble; if (!t) return; const moved = tally(sim, c); r.trouble = null; const who = called(sim, c), vow = r.vows.help !== undefined && sim.now() < r.vows.help;
   if (helped) { sim.bump('crewHelped'); like(r, won ? 9 : 4); tended(r, 2); delete r.grudges.help; } else { r.grudges.help = sim.state.day; if (vow) { delete r.vows.help; broke(sim, c, r, 'You promised to be there'); } else like(r, won ? -6 : -13); }
-  if (won) sim.say(`${cap(who)} saw ${low(sim, t.gang)} off${helped ? ', with your help' : ' on their own. They noticed you weren\'t there'}`, helped ? 'good' : 'info'); else { beaten(sim, c, r); sim.say(`${the(sim, t.gang)} beat up ${who}${helped ? '. At least you tried' : '. Nobody came to help them'}`, 'bad'); }
+  if (won) sim.say(`${cap(who)} saw ${low(sim, t.gang)} off${helped ? ', with your help' : ' on their own. They noticed you weren\'t there'}${moved()}`, helped ? 'good' : 'info'); else { beaten(sim, c, r); sim.say(`${the(sim, t.gang)} beat up ${who}${helped ? '. At least you tried' : '. Nobody came to help them'}${moved()}`, 'bad'); }
 }
 /** Odds that they hold, with guards or money from the player, or with neither. */
 export const holdOdds = (r: Rise, how: 'guards' | 'cash' | 'none', n = 0) => clamp(r.shape.muscle / 170 + r.stage * 0.05 + (how === 'guards' ? 0.35 + 0.2 * n : how === 'cash' ? 0.35 : 0.05), 0, 0.95);

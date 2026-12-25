@@ -46,6 +46,8 @@ const LONG = 5.1;
 
 /** Parked cars, traffic that keeps to its lane, and the car you are driving. */
 export class Traffic {
+  /** Cars that are only for show and rusted shells, part of the look of a block (game/blockScene.ts). Nobody can use them. */
+  decor: Car[] = []; scrap: { x: number; y: number; z: number; yaw: number; of: unknown }[] = [];
   cars: Car[] = []; puffs: Puff[] = []; marks: Mark[] = []; tires: LooseTire[] = []; clock = 0;
   /** The car the view is on while it is worked on. Others that stop in front of the view are left out of the picture. */ shown: Car | null = null; /** The one the player rides in the back of, seen from inside. */ inside: Car | null = null;
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
@@ -95,6 +97,7 @@ export class Traffic {
     return { kind, x, z, yaw, color, vx: 0, vz: 0, spin: 0, speed: 0, steer: 0, y: groundHeight(this.g.city, x, z), pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0, turnF: x, turnR: z, skid: 0, braking: false, reversing: false, damage: 0, harm: fresh(),
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
+  dress(x: number, z: number, yaw: number, color: number, kind: CarKind): Car { const c = this.make(x, z, yaw, color, kind); this.decor.push(c); return c; }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
   private mine(r: Ride, at: { x: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); this.cars.push(c); return this.look(c, r.harm); }

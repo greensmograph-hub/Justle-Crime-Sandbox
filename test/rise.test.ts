@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GANGS, type Gang, type Item } from '../src/sim/data';
 import { crewBy, fell, outfitOf, type CornerCrew } from '../src/sim/rivals';
-import { RISE, advise, answers, attacked, back, beaten, bossOfCrew, called, crewRecords, cutPay, giveKit, growthOf, handGoods, helper, lend, riseOf, seatOf, sendCash, setCut, shapeOf, stageUp, standsBy, supplyFrom, takeBack, takeOf, tip, tradeOf, turfOf, type Rise } from '../src/sim/rise';
+import { RISE, advise, answers, attacked, back, beaten, bossOfCrew, called, crewRecords, cutPay, giveKit, growthOf, handGoods, helper, lend, riseOf, seatOf, sendCash, setCut, shapeOf, stageUp, standsBy, supplyFrom, takeBack, takeOf, tally, settleTrouble, tip, tradeOf, turfOf, type Rise } from '../src/sim/rise';
 import { Sim } from '../src/sim/sim';
 import { TURNING, askSit, bossOdds, cutOff, goToWar, helpedRival, matchOffer, needed, newBoss, putTo, reasons, strike, turn } from '../src/sim/turning';
 import { street } from './street';
@@ -22,6 +22,10 @@ function well(s: Sim, c: CornerCrew, r: Rise, days: number, item: Item) {
 }
 
 describe('crews the player backs', () => {
+  it('says what changed, and by how much, when they handle a gang without the player', () => {
+    const { s, c, r } = set(); r.loyalty = 60; attacked(s, c, GANGS[0]); s.feed.length = 0; const moved = tally(s, c); settleTrouble(s, c, r, true, false);
+    expect(s.feed[0].text).toContain('(Loyalty -6, now 54)'); expect(moved()).toBe(' (Loyalty -6, now 54)');
+  });
   it('needs some trust first, and leaves every other crew as it was', () => {
     const s = new Sim(7), c = s.state.x.rivals.crews[0]; bossOfCrew(s, c).rel = RISE.trust - 1; expect(back(s, c).ok).toBe(false); expect(s.state.x.rise.crews).toEqual({}); expect(crewRecords(s)).toEqual([]);
   });

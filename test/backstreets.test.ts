@@ -10,7 +10,7 @@ import { Sim } from '../src/sim/sim';
 import type { State } from '../src/sim/sim';
 import { BACK_KEY, backDoor, backDoors, backStep, footing, meets } from '../src/world/backdoors';
 import { cutOff, lanes } from '../src/world/backyards';
-import { CURB, SIDEWALK, generateCity, isDockHall, lotFrame, type City } from '../src/world/city';
+import { CURB, SIDEWALK, generateCity, isDockHall, lotFrame, openBarn, type City } from '../src/world/city';
 import { planOf, wayThrough } from '../src/world/interior';
 import { litter } from '../src/world/litter';
 import { put, street } from './street';
@@ -62,12 +62,16 @@ describe('back doors', () => {
     const g = street(7920); let tried = 0;
     for (const l of g.city.lots) {
       const u = backDoor(g.city, l.id); if (u === undefined || l.id % 5) continue; tried++;
-      const f = lotFrame(l), at = (a: number, v: number) => { const [x, z] = f.at(a, v); return { x, z }; }, hall = planOf(g.city, l.id).levels.find(v => v.n === 0)!.rooms.find(r => r.kind === 'corridor')!, from = at(u, f.d + 1.2); put(g, from.x, CURB, from.z);
+      const f = lotFrame(l), at = (a: number, v: number) => { const [x, z] = f.at(a, v); return { x, z }; }, hall = planOf(g.city, l.id).levels.find(v => v.n === 0)!.rooms.find(r => r.kind === 'corridor'), from = at(u, f.d + 1.2); put(g, from.x, CURB, from.z);
       const d = g.doors.all.get(BACK_KEY(l.id))!, p = { ...from }, name = `lot ${l.id}`; expect(d, name).toBeTruthy();
       const walk = (to: { u: number; v: number }) => { const q = at(to.u, to.v); for (let i = 0; i < 400 && Math.hypot(q.x - p.x, q.z - p.z) > 0.12; i++) { const k = Math.min(1, 0.06 / Math.hypot(q.x - p.x, q.z - p.z)); p.x += (q.x - p.x) * k; p.z += (q.z - p.z) * k; g.walls.resolve(p, 0.3, CURB); } return Math.hypot(q.x - p.x, q.z - p.z) < 0.2; };
       expect(walk({ u, v: f.d - 1 }), `${name} shut`).toBe(false);
       for (const q of g.doors.all.values()) if (q.lot === l.id) g.doors.set(q, true, p, true); Object.assign(p, from);
-      const goal = { u: (hall.u0 + hall.u1) / 2, v: (hall.v0 + hall.v1) / 2 }; expect(walk({ u, v: f.d - 1 }), `${name} open`).toBe(true);
+      expect(walk({ u, v: f.d - 1 }), `${name} open`).toBe(true);
+      // A barn is one open floor with no staff room or hall: the back door opens straight onto it.
+      expect(!!hall, name).toBe(!openBarn(l));
+      if (!hall) { expect(walk({ u: f.w / 2, v: f.d / 2 }), `${name} floor`).toBe(true); continue; }
+      const goal = { u: (hall.u0 + hall.u1) / 2, v: (hall.v0 + hall.v1) / 2 };
       // The longshoremen's hall has no staff room: its back door opens straight into the warehouse.
       if (isDockHall(l)) continue;
       for (let i = 0; i < 12; i++) { const [ox, oz] = f.at(0, 0), here = { u: (p.x - ox) * f.rx + (p.z - oz) * f.rz, v: (p.x - ox) * f.nx + (p.z - oz) * f.nz }, q = wayThrough(g.city, l.id, 0, here, goal, () => false); if (!q) break; expect(walk(q), `${name} step ${i}`).toBe(true); }

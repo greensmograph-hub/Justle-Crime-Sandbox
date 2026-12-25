@@ -24,7 +24,7 @@ export interface Feds {
   /** What is in the file, newest first. */ proof: string[]; /** Hour of the last serious crime. */ last: number;
   /** The place they are watching. */ watch: number; /** The person talking to them, and whether the player has heard. */ rat: number; hint: boolean;
   /** A warrant, and the hours until it is used. */ search: { lot: number; eta: number } | null; /** How the last search went, and how many there were. */ searched: { lot: number; found: boolean; n: number };
-  /** There is a warrant for the player. */ indicted: boolean; /** Days the lawyer and the file room can next be used. */ lawyer: number; stolen: number;
+  /** There is a warrant for the player. */ indicted: boolean; /** Set by a war, see war.ts. No warrant can be signed until it lets go, and after the war the daily review adds nothing. */ hold?: 'war' | 'window'; /** Days the lawyer and the file room can next be used. */ lawyer: number; stolen: number;
 }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const STAGES = ['Not interested', 'Watching you', 'Building a case', 'Serving warrants', 'Coming for you'];
@@ -51,6 +51,11 @@ export function evidence(sim: Sim, what: Proof, text: string, times = 1) {
   const f = sim.state.x.feds; f.last = sim.now(); f.known = true; add(sim, FEDS[what] * times);
   if (f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
 }
+/** Puts the file at least this high, whatever is in it, with a line saying why. For things no lawyer could miss. */
+export function pressFile(sim: Sim, to: number, text?: string) {
+  const f = sim.state.x.feds; f.known = true; f.last = sim.now(); if (to > f.file) add(sim, to - f.file);
+  if (text && f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
+}
 /** Goods that agents chase harder than the rest. Call this for every sale, whoever makes it. Returns whether they took an interest. */
 export function dealt(sim: Sim, item: Item, n: number) {
   if (n > 0) sim.bump(`sold:${item}`, n);
@@ -62,7 +67,7 @@ export function dealt(sim: Sim, item: Item, n: number) {
 export const drawsAgents = (k: FurnKind) => (Object.keys(FURN[k].recipe?.out ?? {}) as Item[]).some(i => FEDS.dealt[i]);
 const NEWS = ['', 'Federal agents have opened a file on you. Look at the Feds page on your phone', 'The federal case is growing. The bank now takes half as much cash, and somebody may be talking', 'Agents are going to judges for search warrants. Keep your places clean', ''];
 function add(sim: Sim, n: number) {
-  const f = sim.state.x.feds; f.file = clamp(f.file + n, 0, 100);
+  const f = sim.state.x.feds; f.file = clamp(f.file + n, 0, f.hold && !f.indicted ? 99 : 100);
   if (f.file >= FEDS.stages[3] && !f.indicted) { f.indicted = true; f.told = 4; sim.report('A federal judge signs a warrant for a local crime boss'); sim.say('There is a federal warrant for your arrest. A lawyer could still get it thrown out', 'bad'); }
   const n2 = stageOf(sim); if (n2 > f.told) { f.told = n2; f.known = true; if (NEWS[n2]) sim.say(NEWS[n2], 'bad'); } else if (n2 < f.told - 1 || (n2 === 0 && f.file < FEDS.stages[0] - 10)) f.told = n2;
 }
@@ -106,7 +111,7 @@ function review(sim: Sim) {
   let sum = size + extra * FEDS.crowd - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);
   if (f.watch >= 0) { const b = sim.bizAt(f.watch); if (b?.faction === 0) sum += running(sim, f.watch) ? FEDS.watched : -FEDS.idle; }
   if (f.rat >= 0) sum += FEDS.talks;
-  add(sim, sum);
+  if (f.hold !== 'window') add(sim, sum);
   const stage = stageOf(sim);
   // Where they sit in their car: the busiest place, or now and then another one.
   if (stage) { const by = [...places].sort((a, b) => running(sim, b.lot) - running(sim, a.lot)); f.watch = by.length ? (rng.chance(0.7) ? by[0] : rng.pick(by)).lot : -1; } else f.watch = -1;
