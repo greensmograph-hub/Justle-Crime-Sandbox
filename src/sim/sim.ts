@@ -1,3 +1,4 @@
+import { mountOnWalls } from './wallfit';
 import { flatAt } from './landlord';
 import { heatOf, isWeed, packOf } from './packaging';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
@@ -179,6 +180,7 @@ export class Sim {
     for (const b of this.state.biz) this.bizByLot.set(b.lot, b);
     this.goals = goalsFor(turf(this.city), this.options);
     makeReady(this);
+    mountOnWalls(this);
   }
   /** What every feature together makes of a number, 1 being ordinary. See Bend in features.ts. */
   bend(what: Bend, p?: Person, lot?: number) { return bend(this, what, p, lot); }
