@@ -55,17 +55,21 @@ export const broken = (sim: Sim): Fault[] => (landOf(sim)?.faults ?? []).filter(
 export const faultBy = (sim: Sim, id: string) => (landOf(sim)?.faults ?? []).find(f => idOf(f) === id);
 export const faultsIn = (sim: Sim, area: Area) => broken(sim).filter(f => f.area === area);
 const down = (sim: Sim, kind: FaultKind, area?: Area) => broken(sim).some(f => f.kind === kind && (area === undefined || f.area === area));
+/** How a finished repair looks. By hand, three or more slips make a bad one. Hired labor does a fair job. */
+export type Grade = 'clean' | 'fair' | 'bad';
+export const gradeOf = (quality: number): Grade => (quality >= 0.85 ? 'clean' : quality >= FIX.hired - 1e-9 ? 'fair' : 'bad');
 /**
- * What is broken in a building, for drawing it: the player's own as it stands, any other apartment house as it was left.
- * Null for other buildings, and for one bought before there was damage, which looks as it always did.
+ * What is broken or has been put right in a building, for drawing and hearing it: the player's own as it stands, any
+ * other apartment house as it was left. Null for other buildings, and for one bought before there was damage, which looks
+ * as it always did.
  */
-export function hurtIn(sim: Sim, lot: number): (Wrong & { done: number })[] | null {
+export function hurtIn(sim: Sim, lot: number): (Wrong & { done: number; quality?: number })[] | null {
   const L = landOf(sim);
-  if (L?.building === lot) return L.wrecked ? broken(sim) : null;
+  if (L?.building === lot) return L.wrecked ? (L.faults ?? []).map(f => (f.fixed ? { area: f.area, kind: f.kind, done: 1, quality: f.fixed.quality } : f)) : null;
   return apartments(sim.city, lot).length ? damageOf(sim.city, lot).map(w => ({ ...w, done: 0 })) : null;
 }
 /** Changes with anything that is drawn: what is broken, and the flood going down in steps. */
-export const hurtKey = (sim: Sim, lot: number) => (landOf(sim)?.building === lot ? broken(sim).map(f => (f.kind === 'flood' ? `${idOf(f)}${Math.floor(f.done * 4)}` : idOf(f))).join() : '');
+export const hurtKey = (sim: Sim, lot: number) => (landOf(sim)?.building === lot ? (landOf(sim).faults ?? []).map(f => (f.fixed ? `${idOf(f)}=${gradeOf(f.fixed.quality)}` : f.kind === 'flood' ? `${idOf(f)}${Math.floor(f.done * 4)}` : idOf(f))).join() : '');
 export const faultName = (w: Wrong) => (w.kind === 'door' ? (w.area === 'common' ? 'Broken front door' : w.area === 'roof' ? 'Broken roof door' : 'Broken flat door') : FAULTS[w.kind].name);
 export const areaName = (sim: Sim, area: Area) => (typeof area === 'number' ? flatName(sim, area) : area === 'common' ? 'Halls and front door' : area === 'basement' ? 'Basement' : 'Roof');
 const topFloor = (sim: Sim, place: number) => unitOf(sim.city, place)?.level === sim.city.lots[lotOf(place)].floors - 1;

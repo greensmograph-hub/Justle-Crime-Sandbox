@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Damage in run-down buildings looks and sounds the part. A dead boiler is split and scorched, a blown fuse box hangs open and throws sparks, lamps go out or stutter, loose wires swing, a burst pipe floods the basement with ripples and floating junk, and holes, stairs, doors, storage cages and vents are properly wrecked. Broken things are silent until you fix them. How well a repair was done now shows: a clean job looks clean, and a bad one leaves crooked boards, lumpy plaster, a taped pipe that hisses or a door that hangs wrong, and stays that way in your save.
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
 
 ## 0.74.0
