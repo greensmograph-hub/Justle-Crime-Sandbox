@@ -1,5 +1,5 @@
 import { HAIR, HAT, type Beard, type Feature, type Hair, type Look, type Shape } from './peopleWear';
-import { AGENTS, COPS, GUARDS, RACKS, SERGEANT, choose, clothes, gangClothes, uniform, type Dice, type Rack, type Scene } from './wardrobe';
+import { AGENTS, COPS, DETECTIVES, GUARDS, RACKS, SERGEANT, choose, clothes, gangClothes, uniform, type Dice, type Rack, type Scene } from './wardrobe';
 
 /**
  * Who somebody is comes from their number and never changes: body, face, skin, hair. What they wear also depends on what
@@ -67,9 +67,9 @@ export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who
     female, shape, face, tall, skin: g.pick(from.skin), hair, eyes: g.pick(from.eyes), lips: female && g.chance(0.6) ? g.pick(LIPS) : 0, beard, beardKind, freckles: !from.african || from.african < 0 ? (g.chance(0.22) ? 0.4 + g.next() * 0.6 : 0) : 0, scar: g.chance(rough ? 0.22 : 0.03) ? (g.chance(0.5) ? 1 : -1) : 0,
     makeup: female && g.chance(0.4) ? g.pick([0x4a3a34, 0x5a4a6a, 0x6a4a3a, 0x3a3a44]) : 0, dye: years < 0.6 && g.chance(female ? 0.12 : 0.05) ? g.pick(DYES) : 0, ink: g.chance(rough ? 0.55 : years < 0.7 ? 0.16 : 0.06) ? g.pick(rough ? [1, 3, 5, 7, 1] : [1, 1, 5]) : 0, hairKind, earrings: (female ? (g.chance(0.55) ? 2 : 0) : g.chance(0.1) ? 1 : 0) as 0 | 1 | 2, jewel: g.pick([0xd8a83c, 0xc4c8d0]),
   };
-  const officer = cop && role !== 'agent';
+  const officer = cop && role !== 'agent' && role !== 'detective';
   const wears: Partial<Look> = boss || goon ? gang > 0 ? gangClothes(gang, boss, female, c) : uniform([RACKS.corner as Rack], female, c)
-    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
+    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : role === 'detective' ? uniform(DETECTIVES, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
   if (cop || security) { // Regulation hair.
     if (!wears.shades) wears.shades = c.chance(0.3) ? c.pick([1, 4]) : 0; wears.dye = wears.ink = 0; wears.earrings = 0; if (wears.beard === undefined) wears.beard = officer ? Math.min(beard, 0.3) : beard; person.beardKind = c.pick(['full', 'mustache', 'mustache']); if (officer && !female && c.chance(0.3)) wears.beard = 0.85; if (beardKind === 'mustache') person.beardKind = 'mustache'; if (wears.beard > 0.3) person.beardKind = 'mustache';
     wears.hairKind = female ? c.pick(['bun', 'bun', 'tail', 'pixie'] as const) : HAIR[hairKind].drop > 0 || 'crown' in HAIR[hairKind] ? c.pick(['buzz', 'fade', 'short'] as const) : hairKind;
