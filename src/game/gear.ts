@@ -1,3 +1,4 @@
+import { isWeed } from '../sim/packaging';
 import { clamp } from '../core/rng';
 import { beatOut, bodywork, newWheel } from '../sim/damage';
 import { isStraight } from '../sim/straight';
@@ -30,7 +31,7 @@ export function searchCar(g: Game): string {
   // The hottest goods go into the hiding place first, and of those the biggest crates.
   const worth = (q: typeof wants[number]) => (q.item && contraband(g.sim, q.item) ? 1e6 : 0) + (q.item ? ITEMS[q.item].price * q.n : 0), hidden = [...wants].sort((a, b) => worth(b) - worth(a)).slice(0, TUNE.hidden[grade(c.tune, 'stash')]);
   const gone = wants.filter(q => !hidden.includes(q)); s.trunk = s.trunk.filter(q => !gone.includes(q));
-  for (const q of gone) if (q.item === 'weed' || q.item === 'shake') g.sim.bump('weedSeized', q.n);
+  for (const q of gone) if (q.item && isWeed(q.item)) g.sim.bump('weedSeized', q.n);
   const n = (k: number) => `${k} crate${k > 1 ? 's' : ''}`;
   return gone.length ? `They searched your car and took ${n(gone.length)}${hidden.length ? `, but missed the ${n(hidden.length)} you had hidden` : ''}.` : `They searched your car and missed the ${n(hidden.length)} you had hidden.`;
 }

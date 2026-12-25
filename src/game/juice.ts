@@ -8,7 +8,7 @@ import type { Furn, Person } from '../sim/sim';
 import type { Play } from './features';
 import type { Game } from './game';
 
-export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper';
+export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper' | 'dust' | 'shine';
 export interface Puff { x: number; y: number; z: number; kind: PuffKind }
 /** More than this waiting means nobody is drawing them. */
 const WAITING = 8;
@@ -27,8 +27,24 @@ export function puffAt(g: Game, f: Furn, kind: PuffKind, up: number, sound?: Sfx
 export function collected(g: Game, f: Furn) {
   if (f.kind === 'oven') puffAt(g, f, 'steam', 1.05, 'shut', 0.7);
   else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1, 'latch', 0.8);
+  // A few crumbs, and the heat sealer snapping shut.
+  else if (f.kind === 'bagger') puffAt(g, f, 'leaf', 1.05, 'shut', 0.5);
   else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1, 'latch', 0.8);
   else g.sfx('cash');
+}
+
+/** One stroke of a broom or mop over a dirty spot: a small brush sound and a few specks of dust. */
+export function scrubbed(g: Game, at: { x: number; y: number; z: number }, wet: boolean) {
+  puff(g, at, 'dust');
+  if (wet) puff(g, { x: at.x, y: at.y + 0.04, z: at.z }, 'mist');
+  g.sfx(wet ? 'pour' : 'slip', 0.5, at);
+}
+
+/** A dirty spot cleared: a bright shine puff and a soft chime, with a warm finish when the whole room is spotless. */
+export function cleaned(g: Game, at: { x: number; y: number; z: number }, spotless: boolean) {
+  puff(g, at, 'shine');
+  g.sfx('chime', spotless ? 0.85 : 0.6, at);
+  if (spotless) after(g, 0.16, 'done', 0.55, at);
 }
 
 /** Sounds that follow a moment later. */
@@ -61,10 +77,9 @@ export function handOver(g: Game, p: Person, total: number) {
   if (g.bursts.length > 6) g.bursts.shift();
 }
 
-/** Somebody else's deal, out of the corner of the player's eye: two nods, a couple of bills and a quiet till. */
+/** Somebody else's deal, out of the corner of the player's eye: two nods and a quiet till. Bills only fly when the money comes to the player. */
 export function quickHand(g: Game, from: { x: number; y: number; z: number; nod?: number }, to: { nod?: number }) {
-  from.nod = to.nod = NOD; const at = { x: from.x, y: from.y + 1.05, z: from.z }; g.sfx('cash', 0.35, at);
-  g.bursts.push({ ...at, n: 3, wait: 0.25 }); if (g.bursts.length > 6) g.bursts.shift();
+  from.nod = to.nod = NOD; g.sfx('cash', 0.35, { x: from.x, y: from.y + 1.05, z: from.z });
 }
 
 export const juicePlay: Play = {

@@ -14,6 +14,7 @@ import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from '
 import { evidence } from './feds';
 import type { Feature } from './features';
 import { aired, GROW, lampsAt } from './grow';
+import { DIRT, dirtAt } from './dirt';
 import { pestsAt } from './pests';
 import { wiring } from './hardware';
 import { drawAt } from './power';
@@ -25,7 +26,7 @@ export interface Risks {
 }
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
-  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'dryer', 'oven', 'vaper', 'cutting'] },
+  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting'] },
   { risk: 'mold', guard: ['fan'], machines: ['planter'] },
   { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
@@ -142,7 +143,8 @@ export function threats(sim: Sim, b: Biz): Threat[] {
     const covered = enough !== null ? enough : h.guard[0] === 'duplicator' ? here.every(f => f.kind !== 'burner' || duplicated(sim, f)) : h.guard.some(k => here.some(f => f.kind === k));
     out.push({ risk: h.risk, covered, fix: enough === false && here.some(f => f.kind === h.guard[0]) ? `not enough ${h.guard.map(spoken).join(' or ')}s` : `no ${h.guard.map(spoken).join(' or ')}` });
   }
-  if (here.some(f => f.kind === 'planter') && pestsAt(sim, b.lot)) out.push({ risk: 'pests eating the plants', covered: false, fix: 'spray the place' });
+  if (here.some(f => f.kind === 'planter') && pestsAt(sim, b.lot)) out.push({ risk: 'pests eating the plants', covered: false, fix: 'spray and clean the place' });
+  if (dirtAt(sim, b.lot) >= DIRT.warnAt) out.push({ risk: 'filth drawing pests', covered: false, fix: 'clean with a broom or mop' });
   if (here.filter(f => f.kind === 'planter').length >= GROW.farm) out.push({ risk: 'thieves after the crop', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
   if (lampsAt(sim, b.lot) > GROW.lamps) out.push({ risk: 'police noticing the power', covered: false, fix: `over ${GROW.lamps} grow lights in one place` });
   if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });

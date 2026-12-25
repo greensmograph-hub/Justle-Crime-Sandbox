@@ -12,11 +12,13 @@ import { fieldOffice } from './feds';
 import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
+import { DIRT, setDirt, sharedPlaces } from './dirt';
 import { LEASE } from './lease';
 import { pestsAt, sendPestControl } from './pests';
 import { jobAt, planRepair } from './reno';
 import { isHideout, lairAt } from './rivals';
 import { onClock } from './schedule';
+import { estimate, fresh, labor, rentShare, soak, unlettable, wear, type Fault, type Group } from './repairs';
 import type { Person, Result, Sim } from './sim';
 
 /**
@@ -26,7 +28,7 @@ import type { Person, Result, Sim } from './sim';
  * notices things.
  */
 export const LAND = {
-  /** Price of the building, for each flat in it. */ perFlat: 1100, flats: [3, 8], offers: 3,
+  /** Price of the building in good repair, for each flat in it. Its damage comes off this, down to this part of it. */ perFlat: 1100, floor: 0.6, flats: [3, 8], offers: 3,
   /** A day's rent is this plus `rich` times the district's wealth, plus a part more for a flat done up well. */ rent: 35, rich: 20, finish: 0.25,
   /** Taken out each morning for each flat. */ upkeep: 8, insurance: 2, /** What the insurer pays when something breaks. */ claim: 220,
   /** Odds each morning, for each flat: a pipe bursts, a wrecker breaks something, a late payer skips, a grow is found. */ burst: 0.012, wreck: 0.12, late: 0.35, bust: 0.08, /** What a bust costs, out of the bank. */ fine: 600,
@@ -43,7 +45,13 @@ export const KINDS: Record<Kind, { weight: number; extra: number; known: string;
 export interface Tenancy { who: number; kind: Kind; rent: number; owed: number; since: number; /** The player knows what they are like. */ known?: boolean; /** The hour they have to be out by. */ notice?: number }
 export interface Asker { who: number; kind: Kind; rent: number; hint: number; checked?: boolean }
 export interface Flat { /** Patched up and fit to live in. */ fixed: boolean; /** Something has broken since. */ damaged?: boolean; tenant?: Tenancy; askers?: { day: number; list: Asker[] } }
-export interface Landlord { /** The lot of the building, or -1. */ building: number; flats: Record<number, Flat>; super: number; insured: boolean }
+export interface Landlord {
+  /** The lot of the building, or -1. */ building: number; flats: Record<number, Flat>; super: number; insured: boolean;
+  /** What came broken with it. A building bought before there was damage has none, and gains none. */ faults?: Fault[]; wrecked?: boolean;
+  /** What the workers do first, who is on what, who has a tool belt, whether they may buy materials, and whether labor is hired. */
+  order?: Group[]; on?: Record<number, string>; tools?: number[]; buys?: boolean; hired?: boolean;
+  /** A building the player has the keys to for a look round, until this hour. */ view?: { lot: number; until: number };
+}
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const landOf = (sim: Sim): Landlord => sim.state.x.landlord;
@@ -73,7 +81,19 @@ export function flatsOf(sim: Sim, lot: number): number[] {
   if (all.some(u => !HOMES.has(u.kind) || vacant(l, u.place) || tenantOf(sim.city, u.place) || sim.bizAt(u.place) || roomAt(sim, u.place) || wholesaleAt(sim, u.place) >= 0 || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null || lairAt(sim, u.place) || u.place === fieldOffice(sim))) return [];
   return all.length >= LAND.flats[0] && all.length <= LAND.flats[1] ? all.map(u => u.place) : [];
 }
-export const priceOf = (sim: Sim, lot: number) => Math.round((flatsOf(sim, lot).length * LAND.perFlat * sim.bend('property', undefined, lot)) / 100) * 100;
+export function priceOf(sim: Sim, lot: number) {
+  const whole = flatsOf(sim, lot).length * LAND.perFlat;
+  return Math.round((Math.max(whole * LAND.floor, whole - estimate(sim, lot)) * sim.bend('property', undefined, lot)) / 100) * 100;
+}
+/** Hours the keys to a building on sale are lent for. */
+const VIEWING = 12;
+export function viewBuilding(sim: Sim, lot: number): Result {
+  if (!forSale(sim).includes(lot)) return no('That one is not for sale.');
+  landOf(sim).view = { lot, until: sim.now() + VIEWING }; sim.bump('viewed');
+  return ok(`The keys to ${buildingName(sim, lot)} are yours until ${VIEWING} hours from now. Look in every flat, the basement and the roof.`);
+}
+/** Whether the player has been lent the keys to this flat. */
+export const onView = (sim: Sim, place: number) => { const v = sim.state.x?.landlord?.view; return !!v && v.lot === lotOf(place) && sim.now() < v.until && unitOf(sim.city, place)?.kind !== 'lockup'; };
 /** The run-down buildings on offer, nearest home first. */
 export function forSale(sim: Sim): number[] {
   if (landOf(sim).building >= 0) return [];
@@ -85,9 +105,12 @@ export function buyBuilding(sim: Sim, lot: number): Result {
   const units = flatsOf(sim, lot); if (!units.length) return no('That one is not for sale.');
   const cost = priceOf(sim, lot); if (sim.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
   sim.state.bank -= cost; L.building = lot; L.flats = Object.fromEntries(units.map(p => [p, { fixed: false }]));
+  L.faults = fresh(sim, lot); L.wrecked = true; L.buys = true; delete L.view;
+  // It comes filthy, and whatever likes that is there already.
+  for (const q of sharedPlaces(sim)) setDirt(sim, q, DIRT.rundown[q]);
   sim.bump('buildings'); sim.bump('paidProperty', cost);
   claim(sim);
-  return ok(`Yours: ${units.length} flats at ${buildingName(sim, lot)}. Every one needs work before anybody will live in it.`);
+  return ok(`Yours: ${units.length} flats at ${buildingName(sim, lot)}, with ${L.faults.length} things broken. Open the building page to see them.`);
 }
 export function setInsured(sim: Sim, on: boolean): Result { landOf(sim).insured = on; return ok(on ? 'Insured.' : 'Insurance dropped.'); }
 
@@ -133,7 +156,7 @@ export const vouched = (sim: Sim, who: number) => { const p = sim.state.people[w
 const takenBy = (sim: Sim) => new Set(Object.values(landOf(sim).flats).flatMap(f => (f.tenant ? [f.tenant.who] : [])));
 /** Who is asking after an empty flat. New faces every couple of days, with luck of their own. */
 export function askers(sim: Sim, place: number): Asker[] {
-  const f = flatAt(sim, place); if (!f || !f.fixed || f.damaged || f.tenant) return [];
+  const f = flatAt(sim, place); if (!f || !f.fixed || f.damaged || f.tenant || unlettable(sim, place)) return [];
   const day = sim.state.day, taken = takenBy(sim);
   if (!f.askers || day - f.askers.day >= LAND.fresh) {
     const r = new Rng(hashSeed(`${sim.city.seed}:flat:${place}:${day}`));
@@ -216,7 +239,7 @@ function morning(sim: Sim) {
       if (!t.known && superOf(sim) && r.chance(sharp(sim) ? 0.4 : 0.2)) { t.known = true; sim.say(`${superOf(sim)!.first} smells a grow in ${name}`, 'bad'); }
     }
     // A broken flat or a crawling one is not paid for in full.
-    const due = Math.round(t.rent * (f.damaged ? 0.5 : pestsAt(sim, place) ? 0.6 : 1));
+    const due = Math.round(t.rent * (f.damaged ? 0.5 : pestsAt(sim, place) ? 0.6 : 1) * rentShare(sim, place));
     if (t.notice === undefined && !(t.kind === 'late' && r.chance(LAND.late)) && !(t.kind === 'wrecker' && r.chance(0.2))) {
       // Paying today's, and now and then catching up.
       const back = t.owed && r.chance(0.4) ? t.owed : 0; t.owed -= back; income += due + back;
@@ -224,18 +247,20 @@ function morning(sim: Sim) {
       t.owed += due; owing.push(`${p.first} (${money(t.owed)})`);
     }
   }
+  wear(sim);
   s.bank += income; const paid = Math.min(s.bank, costs); s.bank -= paid; sim.bump('rentIn', income); sim.bump('paidUpkeep', paid);
   if (income) sim.say(`Rent: ${money(income)} in, ${money(paid)} upkeep${L.insured ? ' and insurance' : ''}`, 'good');
   if (owing.length) sim.say(`Behind on rent: ${owing.join(', ')}`, 'bad');
 }
 
 export const landlord = {
-  fresh: (): Landlord => ({ building: -1, flats: {}, super: -1, insured: false }),
+  fresh: (): Landlord => ({ building: -1, flats: {}, super: -1, insured: false, faults: [], buys: true }),
   ready: claim,
+  flow: labor,
   day: morning,
   hour(sim) {
     const L = landOf(sim); if (L.building < 0) return;
-    claim(sim);
+    claim(sim); soak(sim);
     for (const place of flats(sim)) {
       const t = L.flats[place].tenant; if (!t) continue;
       const p = sim.state.people[t.who];

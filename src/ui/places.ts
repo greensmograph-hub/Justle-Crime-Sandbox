@@ -7,6 +7,7 @@ import { money } from '../core/money';
 import { addressOf } from '../world/address';
 import { lotOf } from '../world/city';
 import { dailyFlows, placeStats, waiting, type PlaceStats } from '../sim/places';
+import { DIRT, dirtWord } from '../sim/dirt';
 import type { Biz } from '../sim/sim';
 import { crowded } from '../sim/posts';
 import { FURN, ITEMS, type Item } from '../sim/data';
@@ -80,6 +81,7 @@ function card(g: Game, b: Biz, s: PlaceStats, footer: string[], mark: () => void
   if (cashTotal(s.cash)) box.append(meterRow('Cash', bar(cashParts(s.cash), cashTotal(s.cash)), money(cashTotal(s.cash))));
   if (cashTotal(s.cash)) box.lastElementChild!.setAttribute('title', cashWords(s.cash));
   if (!front || s.crew.on) box.append(meter('Crew', s.crew.on, s.crew.room, `${s.crew.on} / ${s.crew.room}${s.crew.on > s.crew.room ? ' too many' : ''}`));
+  if (!front && s.dirt > 0) box.append(meter('Dirt', s.dirt, 100, `${s.dirt}% · ${dirtWord(s.dirt).toLowerCase()}`, s.dirt >= DIRT.filthy));
   if (s.threats.length) {
     const open = s.threats.filter(t => !t.covered), safe = s.threats.length - open.length;
     // One block for each kind of trouble, solid where it is covered.

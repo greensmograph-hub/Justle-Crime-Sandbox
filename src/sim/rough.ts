@@ -7,7 +7,7 @@ import type { Feature } from './features';
 import { breakDeals, crewsHere, die, learnLair, low, outfitOf, person, shopsOf, the, type CornerCrew } from './rivals';
 import { hallText } from './hangouts';
 import { dig } from './nemesis';
-import { edge, jobDone } from './rise';
+import { called, edge, jobDone, tally } from './rise';
 import { FLEET, haul, load, vanOf, type Van } from './routes';
 import type { Person, Result, Sim } from './sim';
 import { knownCrew, knownGang, seeCrew } from './unlocks';
@@ -190,7 +190,7 @@ export function askCrew(sim: Sim, p: Person): Result {
 // ---------- time ----------
 function day(sim: Sim) {
   const x = of(sim), now = sim.now(), jobs = x.jobs; x.jobs = [];
-  for (const j of jobs) { const c = sim.state.x.rivals.crews.find(q => q.corner === j.corner); if (c?.state === 'here') settle(sim, c, j); else giveBack(sim, j); }
+  for (const j of jobs) { const c = sim.state.x.rivals.crews.find(q => q.corner === j.corner); if (c?.state !== 'here') { giveBack(sim, j); continue; } const moved = tally(sim, c); settle(sim, c, j); const after = moved(); if (after) sim.say(`${cap(called(sim, c))}${after}`, 'info'); }
   x.holds = x.holds.filter(h => { const c = sim.state.x.rivals.crews.find(q => q.corner === h.corner); if (h.until > now && c?.state === 'here') return true; sim.say(`Nobody stands on ${sim.city.corners[h.where].name} for you any more`, 'info'); return false; });
   for (const k in x.out) if (x.out[k] <= now) delete x.out[k];
   // Friends bring it up on their own. Its own chance for each day, so the rest of the city goes on as it would have.

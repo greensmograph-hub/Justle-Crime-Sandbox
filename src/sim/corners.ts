@@ -4,6 +4,7 @@ import { clamp } from '../core/rng';
 import { CREW, ambushed, arrest, away, cutOf, learn } from './crew';
 import { BIZ, GLUT, ITEMS, type Item } from './data';
 import { dealt } from './feds';
+import { CORNER_WEED, heatOf, packOf } from './packaging';
 import type { Feature } from './features';
 import { contraband } from './laws';
 import { POLICE } from './options';
@@ -30,7 +31,7 @@ export interface GoodSpec {
   /** What a corner that has turned all the way does to the takings of the shops that gain, or of every shop. */ shops: BizKind[] | 'all'; lift: number;
 }
 export const SELL: Record<Good, GoodSpec> = {
-  weed: { name: 'Weed', mood: 'relaxed', crowd: 'Laid-back working people. Steady, at a low price', rate: 1.6, most: 12, price: 1.3, peak: [15, 23], fits: { rowhouse: 1.3, industrial: 1.2, projects: 1.1, oldtown: 1, downtown: 0.8, suburb: 0.7 }, heat: 0.9, shops: ['corner', 'diner', 'gas', 'liquor'], lift: 0.2 },
+  weed: { name: 'Weed', mood: 'relaxed', crowd: 'Laid-back working people. Steady, at a low price', rate: 1.6, most: 12, price: 1.05, peak: [15, 23], fits: { rowhouse: 1.3, industrial: 1.2, projects: 1.1, oldtown: 1, downtown: 0.8, suburb: 0.7 }, heat: 0.9, shops: ['corner', 'diner', 'gas', 'liquor'], lift: 0.2 },
   vapes: { name: 'Vapes', mood: 'trendy', crowd: 'Hipsters and techies. They pay what the trend says', rate: 0.9, most: 7, price: 1.2, peak: [11, 21], fits: { oldtown: 1.35, downtown: 1.3, rowhouse: 0.8, suburb: 0.8, projects: 0.7, industrial: 0.5 }, heat: 0.7, shops: ['phones', 'records', 'streetwear', 'arcade', 'video'], lift: 0.25 },
   chip: { name: 'Brick', mood: 'rough', crowd: 'Rough outcasts and the poor. They come at night, and so do the police', rate: 2, most: 18, price: 1.72, peak: [20, 5], fits: { projects: 1.35, industrial: 1.3, rowhouse: 0.9, oldtown: 0.7, downtown: 0.6, suburb: 0.4 }, heat: 1.4, shops: 'all', lift: -0.4 },
 };
@@ -107,7 +108,7 @@ export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = g
  */
 export function forecast(sim: Sim, corner: number, good: Good, p: Person, second?: Good): { sold: number; took: number; /** What police take, in goods. */ lost: number } {
   const goods: Good[] = second && second !== good ? [good, second] : [good], s = sim.state, d = sim.city.corners[corner].district, law = POLICE[sim.options.police], work = sim.bend('work', p, p.post), wary = sim.bend('heat', p), eyes = seen(sim, corner), usual = 0.75 + 0.3 * s.wealth[d];
-  const line = goods.map(k => ({ k, S: SELL[k], hot: contraband(sim, k), each: cornerPrice(sim, corner, k) / (s.market[d][k] ?? 1), most: mostOf(sim, corner, k, goods), share: shareOf(goods, k), market: s.market[d][k] ?? 1 }));
+  const line = goods.map(k => { const { item } = supply(sim, p, k), market = s.market[d][item] ?? 1; return { k, item, S: SELL[k], hot: contraband(sim, item), each: cornerPrice(sim, corner, k, item) / market, most: mostOf(sim, corner, k, goods), share: shareOf(goods, k) * (packOf(item)?.crowd ?? 1), heat: SELL[k].heat * heatOf(item), market }; });
   let heat = s.heat[d], sold = 0, took = 0, lost = 0, held = 0, caught = 0;
   // Trade makes the corner known for the product, which brings more custom as the week goes on.
   const start = moodOf(sim, corner, SELL[good].mood); let known = start;
@@ -115,11 +116,11 @@ export function forecast(sim: Sim, corner: number, good: Good, p: Person, second
     let left = 1; const lift = (1 + (CORNERS.known * known) / 100) / (1 + (CORNERS.known * start) / 100), had = sold;
     for (let h = 0; h < 24; h++) {
       heat = Math.max(0, heat - 0.9 * law.cool); if (!onClock(sim, p, h)) continue;
-      const crowd = line.map(o => Math.min(left * o.most * lift, customers(sim, corner, o.k, h, heat) * lift * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary * eyes) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0, caught: 0 };
+      const crowd = line.map(o => Math.min(left * o.most * lift, customers(sim, corner, o.k, h, heat) * lift * o.share * work)), out = Math.min(1, crowd.reduce((a, n) => a + n, 0)), hot = line.some(o => o.hot), risk = hot ? out * Math.min(1, (heat / CORNERS.stop) * wary * eyes * Math.max(...line.map(o => heatOf(o.item)))) : 0, raid = hot ? sweepCost(sim, corner, heat, 1) : { odds: 0, lost: 0, held: 0, caught: 0 };
       lost += risk * CORNERS.lose + raid.lost; held += risk * CREW.arrest + raid.held; caught += raid.caught;
       line.forEach((o, i) => {
         const sale = Math.min(left * o.most * lift, crowd[i]) * (1 - risk) * (1 - Math.min(1, raid.odds * RISK.hide)); left -= sale / (o.most * lift); sold += sale; took += sale * o.each * o.market;
-        o.market = Math.max(0.5, o.market - sale * ITEMS[o.k].price * GLUT * CORNERS.push); if (o.hot) heat = Math.min(100, heat + Math.min(1, crowd[i]) * o.S.heat * wary * law.heat);
+        o.market = Math.max(0.5, o.market - sale * ITEMS[o.item].price * GLUT * CORNERS.push); if (o.hot) heat = Math.min(100, heat + Math.min(1, crowd[i]) * o.heat * wary * law.heat);
       });
     }
     for (const o of line) o.market += (usual - o.market) * 0.18;
@@ -128,10 +129,11 @@ export function forecast(sim: Sim, corner: number, good: Good, p: Person, second
   // An arrest keeps them inside for more than a day.
   const free = 1 - Math.min(0.9, ((held / CORNERS.ahead) * CREW.term) / 24), a = CORNERS.ahead; return { sold: (sold * free) / a, took: (took * free * cutOf(sim, p) * (1 - Math.min(0.9, caught / a / 4))) / a, lost: (lost * free) / a };
 }
-/** What is on the racks for a seller, best first: dry weed goes to the weed crowd once there is nothing better. */
+/** What is on the racks for a seller. The weed crowd gets bags first, then jars and edibles, and loose or dry weed only when there is nothing else. */
 export function supply(sim: Sim, p: Person, good: Good): { item: Item; n: number } {
-  const b = sim.bizAt(p.post), left = (k: Item) => (b ? Math.max(0, Math.floor(b.store[k] - (sim.keptBack(b.lot)[k] ?? 0))) : 0), n = left(good);
-  return n < 1 && good === 'weed' && left('shake') > 0 ? { item: 'shake', n: left('shake') } : { item: good, n };
+  const b = sim.bizAt(p.post), left = (k: Item) => (b ? Math.max(0, Math.floor(b.store[k] - (sim.keptBack(b.lot)[k] ?? 0))) : 0);
+  const item: Item = good === 'weed' ? CORNER_WEED.find(k => left(k) > 0) ?? 'baggies' : good;
+  return { item, n: left(item) };
 }
 
 // ---------- what it does to the corner ----------
@@ -181,15 +183,15 @@ function sell(sim: Sim, corner: number, q: Pitch, p: Person, from: Biz) {
   if (sweep(sim, corner, q, p, from, stock)) return;
   let first = true;
   for (const { k, item, n: left } of stock) {
-    const S = SELL[k], n = Math.min(left, wants(sim, corner, k), Math.floor(customers(sim, corner, k) * shareOf(goods, k) * sim.bend('work', p, p.post) + sim.rng.next())); if (n < 1) continue;
+    const S = SELL[k], n = Math.min(left, wants(sim, corner, k), Math.floor(customers(sim, corner, k) * shareOf(goods, k) * (packOf(item)?.crowd ?? 1) * sim.bend('work', p, p.post) + sim.rng.next())); if (n < 1) continue;
     if (first && ambushed(sim, p, corner)) { from.store[item] -= n; return; }
-    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p) * seen(sim, corner))) {
+    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p) * seen(sim, corner) * heatOf(item))) {
       const lost = Math.min(left, CORNERS.lose); from.store[item] -= lost; sim.say(`Police stopped ${p.first} on ${name} and took ${lost} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (sim.rng.chance(CREW.arrest)) arrest(sim, p); return;
     }
     first = false; const share = Math.round(n * cornerPrice(sim, corner, k, item) * cutOf(sim, p)), took = share - skimmed(sim, q, share);
     from.store[item] -= n; x.had[corner] = Math.min(1, (x.had[corner] ?? 0) + n / mostOf(sim, corner, k)); sim.glut(d, item, n * CORNERS.push); s.dirty += took; q.today.n += n; if (k !== q.good) q.also = (q.also ?? 0) + n; q.today.took += took;
     noteSold(sim, from.lot, item, n, took); sim.bump('sales'); sim.bump('earned', took); sim.bump('cornerSales', n); sim.bump('cornerCash', took); learn(sim, p, CREW.learn.sale, 'sales');
-    if (contraband(sim, item)) sim.crime(d, S.heat, p); dealt(sim, item, n);
+    if (contraband(sim, item)) sim.crime(d, S.heat * heatOf(item), p); dealt(sim, item, n);
   }
 }
 /** Somebody who left, moved on to other work or lost the corner is not coming back to it. */

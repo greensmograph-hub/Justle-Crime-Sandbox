@@ -9,6 +9,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
 import { flatAt, flats } from './landlord';
+import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sharedPlaces, sprayHold } from './dirt';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
 import { onClock } from './schedule';
@@ -34,20 +35,28 @@ export const PESTS = {
 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const pestsOf = (sim: Sim): Pests => sim.state.x.pests;
-const wealth = (sim: Sim, place: number) => sim.state.wealth[sim.district(lotOf(place))];
+const wealth = (sim: Sim, place: number) => sim.state.wealth[sim.district(place < 0 ? sim.state.x.landlord.building : lotOf(place))];
 const chance = (sim: Sim, place: number) => PESTS.odds.find(([w]) => wealth(sim, place) <= w)![1];
 const luck = (sim: Sim, place: number, what: string) => new Rng(hashSeed(`${sim.city.seed}:pest:${what}:${place}`)).next();
 
 /** What is crawling about in a place, or null when it is clean. Banks, public buildings and the landmarks never have any. */
 export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number } | null {
   const l = sim.city.lots[lotOf(place)];
-  if (place < 0 || !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
-  if (sim.state.day < (pestsOf(sim).clear[place] ?? 0) || luck(sim, place, 'has') >= chance(sim, place)) return null;
+  // The only places below zero with pests are the shared parts of the player's building, which go by their dirt.
+  if (place < 0 ? !isDirtPlace(sim, place) : !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
+  if (sim.state.day < (pestsOf(sim).clear[place] ?? 0)) return null;
+  if (isDirtPlace(sim, place)) {
+    if (!hasDirtPests(sim, place)) return null;
+    const d = Math.max(dirtAt(sim, place), DIRT.pestAt);
+    const rats = Math.max(1, Math.floor(((d - 40) / 60) * 3 + luck(sim, place, 'rats') * 2));
+    return { rats, bugs: 2 + Math.floor((d / 100) * 6 + luck(sim, place, 'bugs') * 3) };
+  }
+  if (luck(sim, place, 'has') >= chance(sim, place)) return null;
   const rats = wealth(sim, place) <= PESTS.rats ? Math.floor(luck(sim, place, 'rats') * 3.5) : 0;
   return { rats, bugs: 3 + Math.floor(luck(sim, place, 'bugs') * 6) };
 }
 /** The player's own places that need spraying. */
-export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim)].filter(place => pestsAt(sim, place));
+export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim), ...sharedPlaces(sim)].filter(place => pestsAt(sim, place));
 export const callAt = (sim: Sim, place: number) => pestsOf(sim).calls.find(c => c.place === place);
 export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PESTS.rich * wealth(sim, place)) * sim.bend('job')) / 5) * 5;
 /** The shopkeeper who would pay for a spraying nobody asked for: theirs, and open. */
@@ -64,7 +73,9 @@ function treat(sim: Sim, place: number, by: Person | null): string {
     const b = sim.bizAt(place), owner = keeper ?? (call && b && b.owner >= 0 ? sim.state.people[b.owner] : undefined);
     if (owner) sim.feel(owner, PESTS.trust, `${by ? 'Your people' : 'You'} got rid of their pests`);
   }
-  P.clear[place] = sim.state.day + PESTS.holds + Math.round(3 * wealth(sim, place));
+  const hold = PESTS.holds + Math.round(3 * wealth(sim, place));
+  clearInfested(sim, place);
+  P.clear[place] = sim.state.day + (isDirtPlace(sim, place) ? sprayHold(sim, place, hold) : hold);
   P.calls = P.calls.filter(c => c.place !== place);
   if (pay) { sim.state.dirty += pay; sim.bump('earned', pay); sim.bump('pestjobs'); }
   return `${by ? by.first : 'You'} cleared the pests out of ${where}${pay ? ` for ${money(pay)}` : ''}`;

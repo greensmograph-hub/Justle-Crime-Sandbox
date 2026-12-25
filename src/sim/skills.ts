@@ -12,7 +12,7 @@ const sk = (name: string, note: string, from: Skill['from'], more: Pick<Skill, '
 export const PACE = 1.15;
 export const SKILLS = {
   roots: sk('Strong roots', 'Planters grow 15% faster', ['garden'], { machines: ['planter'] }),
-  kitchen: sk('Kitchen timing', 'Drying racks, ovens and vape benches work 15% faster', ['diner'], { machines: ['dryer', 'oven', 'vaper'] }),
+  kitchen: sk('Kitchen timing', 'Bagging tables, drying racks, ovens and vape benches work 15% faster', ['diner'], { machines: ['bagger', 'dryer', 'oven', 'vaper'] }),
   still: sk('Clean cuts', 'Stills and bottling tables work 15% faster', ['bar'], { machines: ['still', 'bottler'] }),
   plates: sk('Fine printing', 'Bill printers, cutters and laminators work 15% faster', ['print'], { machines: ['printer', 'cutter', 'laminator'] }),
   solder: sk('Steady solder', 'Strip benches and phone labs work 15% faster', ['phones'], { machines: ['strip', 'lab'] }),

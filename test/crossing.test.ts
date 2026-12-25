@@ -7,6 +7,7 @@ import { cabFor, doorOf, getIn, setOff, skip } from '../src/game/taxi';
 import { comingOut } from '../src/game/tunnel';
 import type { Game, Input } from '../src/game/game';
 import { way } from '../src/sim/routes';
+import { wilds } from '../src/world/wilds';
 import { Sim } from '../src/sim/sim';
 import { callTaxi } from '../src/sim/taxi';
 import { put, street } from './street';
@@ -65,6 +66,9 @@ describe('the way out of town', () => {
       }
     });
   }
+  it('grows nothing in the river beside the county', () => {
+    for (const map of KINDS) { const c = new Sim(3, { map }).city; expect(wilds(c).filter(p => isWater(c, p.x, p.z) && p.kind !== 'reed').map(p => [p.kind, p.x, p.z]), map).toEqual([]); }
+  });
   it('takes nobody anywhere while the police want them', () => {
     const g = town('classic'), c = atWheel(g, 0); g.wanted = 1; g.unseen = -999;
     run(g, 8, { ...still, z: -1 }); expect(away(g)).toBe(false); const s = bore(g.city, 0); expect(c.x).toBeGreaterThan(s.x0 - 1); expect(c.x).toBeLessThan(s.x1 + 1); expect(c.z).toBeGreaterThan(s.z0 - 1); expect(c.z).toBeLessThan(s.z1 + 1);

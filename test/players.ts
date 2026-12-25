@@ -14,6 +14,7 @@ import { canWork, watered, wetness, workByHand, drawWater, rackWater } from '../
 import { JEWELRY } from '../src/sim/data';
 import { looksAfter } from '../src/sim/posts';
 import { pestsAt, spray } from '../src/sim/pests';
+import { DIRT, buyTool, cleanSpot, dirtAt, dirtSpots, hasTool, setCleaner } from '../src/sim/dirt';
 import { jewelryPrice } from '../src/sim/needs';
 import { isStraight } from '../src/sim/straight';
 import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
@@ -113,6 +114,7 @@ export const ROUTES: Record<string, Route> = {
   weed: chain({ planter: 1 }),
   edibles: chain({ planter: 1, oven: 1 }),
   vapes: chain({ planter: 1, vaper: 1 }),
+  bags: chain({ planter: 1, bagger: 1 }),
   jars: chain({ planter: 1, dryer: 1 }),
   handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
   brick: chain({ kneader: 1, kiln: 1 }, { hunted: true, machines: 4 }),
@@ -138,7 +140,7 @@ export const ROUTES: Record<string, Route> = {
   fixer: { build: { planter: 1, dryer: 1 }, machines: 6, jobs: true, fronts: 4, buys: 'income', fixer: true },
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'edibles', 'vapes', 'jars', 'handmade', 'brick', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'bags', 'edibles', 'vapes', 'jars', 'handmade', 'brick', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
@@ -475,6 +477,15 @@ export class Player {
     const { s } = this, st = s.state, p = this.point(b.lot), manned = this.manned(b.lot), before = this.sign(b), lying = this.hiding();
     // Pests would eat the plants: buy a can off the shelf if there is none in the pockets, and spray.
     if (this.s.furnIn(b.lot).some(f => f.kind === 'planter') && pestsAt(this.s, b.lot) && this.s.state.dirty > 100) { if (!this.s.state.bag.bugspray) { this.s.state.dirty -= ITEMS.bugspray.price; this.s.state.bag.bugspray++; this.pass(ACT); } spray(this.s, b.lot); }
+    // Keep dirty places swept with a broom so filth doesn't bring pests or cost customers.
+    if (dirtAt(s, b.lot) >= DIRT.warnAt && (hasTool(s) || st.dirty > 100)) {
+      if (!hasTool(s)) { buyTool(s, 'broom'); this.pass(ACT); }
+      for (let i = 0; i < 4 && dirtAt(s, b.lot) >= 20; i++) {
+        const spot = dirtSpots(s, b.lot)[0];
+        if (!spot) break;
+        cleanSpot(s, b.lot, spot.id);
+      }
+    }
     this.freeHands();
     // Leave junk, boxed furniture and, when the trunk is crowded, supplies.
     for (let i = st.trunk.length - 1; i >= 0; i--) {
@@ -785,7 +796,7 @@ export class Player {
         if (p.job !== 'street' || p.crew || p.rel < -5) continue;
         add('crew', p.lot, 500, ACT * 4, () => {
           for (let i = 0; i < 4 && p.rel < s.trustFor('hire', p); i++) if (!this.did(s.gift(p))) return;
-          if (this.did(s.recruit(p))) { s.assign(p, jobs[0].r, b.lot); setShift(s, p, jobs[0].shift); }
+          if (this.did(s.recruit(p))) { s.assign(p, jobs[0].r, b.lot); setShift(s, p, jobs[0].shift); if (jobs[0].r === 'operator') setCleaner(s, p, b.lot); }
         });
       }
     }

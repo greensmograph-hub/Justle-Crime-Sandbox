@@ -21,7 +21,8 @@ export type Item =
   | 'bugspray' | 'fert'
   | 'shake' // weed from a plant that was let go dry
   | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
-  | 'bikeparts' | 'bikeframes' | 'bicycles'; // see bicycles.ts
+  | 'bikeparts' | 'bikeframes' | 'bicycles' // see bicycles.ts
+  | 'baggies'; // weed in bags, see packaging.ts ('bags' are the knockoff handbags)
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -30,7 +31,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   snacks: it('Snacks', 4, false, 20, true, 0xffc070), sugar: it('Sugar', 5, false, 12, false, 0xf4f0e8),
   paper: it('Bond paper', 25, false, 4, false, 0xf0ece0), ink: it('Green ink', 45, false, 4, false, 0x70b088), cards: it('Blank cards', 8, false, 16, false, 0xc8d0dc),
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),
-  weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xd89a70), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
+  weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xe0408c), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
   hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
   sheets: it('Uncut bills', 65, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
@@ -63,11 +64,12 @@ export const ITEMS: Record<Item, ItemSpec> = {
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
   bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
+  baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
-export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, shake: 10 };
+export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, shake: 10, baggies: 24, jars: 27, edibles: 30 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
@@ -115,8 +117,8 @@ export const BIZ: Record<BizKind, BizSpec> = {
   checks: { label: 'Check casher', sells: [], buys: { sheets: 5, ids: 7 }, value: 5600, income: 140, launder: 1500 },
   home: { label: 'Safehouse', sells: [], buys: {}, value: 0, income: 0, launder: 0 },
 };
-// Whoever takes weed takes it dry too, though not as much of it.
-for (const spec of Object.values(BIZ)) if (spec.buys.weed) spec.buys.shake = Math.ceil(spec.buys.weed / 2);
+// Whoever takes weed takes it bagged, and takes it dry too, though not as much of it.
+for (const spec of Object.values(BIZ)) if (spec.buys.weed) { spec.buys.shake = Math.ceil(spec.buys.weed / 2); spec.buys.baggies = spec.buys.weed; }
 
 /**
  * Shops that make things work through their supplies overnight and get deliveries, out of sight. A shelf of their own supplies
@@ -148,7 +150,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'bagger' | 'dryer' | 'oven' | 'vaper' | 'still' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'kneader' | 'cutting' | 'kiln' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
@@ -158,10 +160,11 @@ export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'phot
 /** Hours a weed plant takes. */
 export const GROW_HOURS = 72;
 export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
-export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number } }
+export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number }; /** Goes on a wall, see wallfit.ts. */ wall?: boolean }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 26 weed out in 3 days. Water it every day. Its grow light costs $8 a day', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: GROW_HOURS, out: { weed: 26 }, cash: 0, verb: 'Growing' } },
+  bagger: { name: 'Bagging table', cost: 120, w: 1.2, d: 0.7, h: 1.0, note: '8 weed in, 8 bags out. Quick', recipe: { needs: { weed: 8 }, hours: 1, out: { baggies: 8 }, cash: 0, verb: 'Bagging' } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
   oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 6 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 6 }, cash: 0, verb: 'Baking' } },
   vaper: { name: 'Vape bench', cost: 650, w: 1.2, d: 0.7, h: 1, note: '5 weed and 8 shells in, 8 vapes out', recipe: { needs: { weed: 5, shells: 8 }, hours: 3, out: { vapes: 8 }, cash: 0, verb: 'Filling' } },
@@ -203,7 +206,7 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
   corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },
-  fobdoor: { name: 'Key fob lock', cost: 650, w: 0.35, d: 0.2, h: 1.35, note: 'Puts the doors on a key fob. Burglars get in far less often, and a raid takes longer to force its way in' },
+  fobdoor: { name: 'Key fob lock', cost: 650, w: 0.35, d: 0.2, h: 1.35, note: 'Puts the doors on a key fob. It mounts on a wall. Burglars get in far less often, and a raid takes longer to force its way in', wall: true },
   safe: { name: 'Safe', cost: 900, w: 0.8, d: 0.7, h: 1.1, note: 'Locks away $20,000 and 30 goods. Thieves and raiders almost never get in' },
   fan: { name: 'Circulation fan', cost: 140, w: 0.6, d: 0.5, h: 1.5, note: 'Keeps the air moving round 6 planters, so mold can’t take hold' },
   filter: { name: 'Carbon filter', cost: 220, w: 0.6, d: 0.6, h: 1.2, note: 'Takes the smell of about 4 plants or machines out of this room, weed or Brick cutting' },
@@ -326,10 +329,10 @@ export const CLUB_KEYS: ClubKind[] = ['clubbar', 'booth', 'dancefloor', 'jukebox
 export type Venue = 'dance' | 'live' | 'supper';
 export interface ClubSize { name: string; sells: Item[]; /** Most guests at once. */ cap: number; /** Cash, and days of building. */ cost: number; days: number; /** What it costs each night. */ upkeep: number; respect: [number, number, number]; /** What has to stand in the room first. */ holds: number; needs: Partial<Record<ClubKind, number>>; music: boolean }
 export const CLUB_SIZES: ClubSize[] = [
-  { name: 'Back-room bar', sells: ['hooch', 'weed'], cap: 9, cost: 0, days: 0, upkeep: 20, respect: [1, 0, 0], holds: 0, needs: {}, music: false },
-  { name: 'Lounge', sells: ['hooch', 'weed', 'topshelf', 'edibles'], cap: 16, cost: 1200, days: 1, upkeep: 50, respect: [3, 1.5, 0], holds: 10, needs: { booth: 1 }, music: true },
-  { name: 'Nightclub', sells: ['hooch', 'weed', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 24, cost: 3000, days: 2, upkeep: 100, respect: [4.5, 2.2, 1], holds: 16, needs: { booth: 2 }, music: true },
-  { name: 'Big venue', sells: ['hooch', 'weed', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 34, cost: 6500, days: 3, upkeep: 180, respect: [6, 3, 2], holds: 20, needs: {}, music: true },
+  { name: 'Back-room bar', sells: ['hooch', 'weed', 'baggies'], cap: 9, cost: 0, days: 0, upkeep: 20, respect: [1, 0, 0], holds: 0, needs: {}, music: false },
+  { name: 'Lounge', sells: ['hooch', 'weed', 'baggies', 'topshelf', 'edibles'], cap: 16, cost: 1200, days: 1, upkeep: 50, respect: [3, 1.5, 0], holds: 10, needs: { booth: 1 }, music: true },
+  { name: 'Nightclub', sells: ['hooch', 'weed', 'baggies', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 24, cost: 3000, days: 2, upkeep: 100, respect: [4.5, 2.2, 1], holds: 16, needs: { booth: 2 }, music: true },
+  { name: 'Big venue', sells: ['hooch', 'weed', 'baggies', 'topshelf', 'edibles', 'jars', 'vapes'], cap: 34, cost: 6500, days: 3, upkeep: 180, respect: [6, 3, 2], holds: 20, needs: {}, music: true },
 ];
 /** What a nightclub can become. */
 export const VENUES: Record<Venue, { name: string; note: string; needs: Partial<Record<ClubKind, number>>; crowd: number; price: number; respect: number }> = {
@@ -483,7 +486,7 @@ export const ASSIGN = {
   units: { flat: 2, studio: 2, loft: 3, penthouse: 4, office: 4, warehouse: 6, lockup: 1 } as Record<string, number>,
   shops: { home: 2, garage: 4, chop: 4, bar: 4, diner: 4 } as Partial<Record<string, number>>, shop: 3, /** More where there are gambling tables. */ tables: 2,
   chains: [
-    { id: 'jars', name: 'Cured jars', makes: ['planter', 'dryer'] }, { id: 'edibles', name: 'Edibles', makes: ['planter', 'oven'] }, { id: 'vapes', name: 'Vapes', makes: ['planter', 'vaper'] },
+    { id: 'baggies', name: 'Bagged weed', makes: ['planter', 'bagger'] }, { id: 'jars', name: 'Cured jars', makes: ['planter', 'dryer'] }, { id: 'edibles', name: 'Edibles', makes: ['planter', 'oven'] }, { id: 'vapes', name: 'Vapes', makes: ['planter', 'vaper'] },
     { id: 'topshelf', name: 'Fake top shelf', makes: ['still', 'bottler'] }, { id: 'bills', name: 'Printed money', makes: ['printer', 'cutter'] }, { id: 'phones', name: 'Burner phones', makes: ['strip', 'lab'] }, { id: 'gold', name: 'Fake chains', makes: ['crucible', 'setter'] },
     { id: 'brick', name: 'Brick', makes: ['kneader', 'kiln'] }, { id: 'sparkle', name: 'Sparkle', makes: ['trap', 'dome'] },
   ] as { id: string; name: string; makes: FurnKind[] }[],

@@ -10,12 +10,24 @@ const DASH: number[][] = [[], [12, 7], [3, 6], [18, 5, 3, 5], [], [7, 4]], SHADE
 /** Shows a car theft job in black and white, and passes the mouse and keys to it. */
 export class HotWire implements MiniGame {
   private g!: CanvasRenderingContext2D; private bar!: HTMLElement; private hint!: HTMLElement; private t = 0; private said = ''; private quit = false;
+  private clock?: HTMLElement; private second = 0;
   constructor(readonly job: Job, private play: (n: Sfx) => void) {}
   mount(el: HTMLElement) {
     const door = this.job instanceof SlimJim, cv = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1);
     el.innerHTML = `<div class="theft"><div class="ui-title">${this.job instanceof Sweep ? 'Find the tracker' : this.job instanceof Scan ? 'Fob scanner' : door ? 'Slim jim' : 'Under the dash'}</div><div class="slips"></div><div class="ui-hint"></div></div>`;
     cv.width = W * k; cv.height = H * k; cv.setAttribute('aria-hidden', 'true'); this.g = cv.getContext('2d')!; this.g.scale(k, k);
-    this.bar = el.querySelector('.slips')!; this.hint = el.querySelector('.ui-hint')!; this.hint.before(cv); this.draw();
+    this.bar = el.querySelector('.slips')!; this.hint = el.querySelector('.ui-hint')!; this.hint.before(cv);
+    if (this.job instanceof Sweep) { const c = document.createElement('div'); c.className = 'countdown'; c.innerHTML = '<small>It calls home in</small><b></b><span><i></i></span>'; cv.before(c); this.clock = c; el.querySelector('.theft')!.classList.add('timed'); }
+    this.draw();
+  }
+  /** The time left, in figures big enough to read while watching the signal. It reddens, ticks faster and shakes near the end. */
+  private count(job: Sweep) {
+    const c = this.clock!, s = Math.ceil(job.left), last = job.left <= 5 && !job.done;
+    (c.querySelector('i') as HTMLElement).style.transform = `scaleX(${job.left / Sweep.TIME})`;
+    c.className = `countdown${job.done === 'won' ? ' safe' : job.left <= 8 ? ' low' : ''}${last ? ' last' : ''}`;
+    // Twice a second once it is nearly out.
+    const beat = last ? Math.ceil(job.left * 2) : s * 2; if (beat === this.second || job.done) return;
+    if (this.second) this.play(last ? 'pin' : 'tick'); this.second = beat; c.querySelector('b')!.textContent = String(s);
   }
   key(code: string, down: boolean) {
     const dir = code === 'KeyA' || code === 'ArrowLeft' ? -1 : code === 'KeyD' || code === 'ArrowRight' ? 1 : 0;
@@ -23,14 +35,14 @@ export class HotWire implements MiniGame {
     if (code === 'KeyE') this.quit = down; else if (dir) this.job.nudge(down ? dir : 0); else if (code === 'Space' || code === 'Mouse0') this.job.press(down);
   }
   move(dx: number) { this.job.slide(dx); }
-  step(dt: number) { this.t += dt; const o = this.job.step(dt); for (const s of this.job.sounds.splice(0)) this.play(s); this.draw(); return this.quit && !this.job.done ? 'quit' : o; }
+  step(dt: number) { this.t += dt; const o = this.job.step(dt); for (const s of this.job.sounds.splice(0)) this.play(s); if (this.clock) this.count(this.job as Sweep); this.draw(); return this.quit && !this.job.done ? 'quit' : o; }
 
   private draw() {
     const { job, g } = this; g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([]);
     let hint: string;
     if (job instanceof SlimJim) { this.door(job); hint = '<kbd>A</kbd><kbd>D</kbd> or mouse: slide the rod. It shakes on the link. <kbd>Space</kbd> hold: pull up'; }
     else if (job instanceof WireUp) { if (job.cranking) this.gauge(job); else this.wires(job); hint = job.cranking ? '<kbd>Space</kbd> hold: crank. Let go in the green' : '<kbd>A</kbd><kbd>D</kbd> or mouse: choose an end. <kbd>Space</kbd> strip it. Find Battery and Ignition'; }
-    else if (job instanceof Scan) { this.band(job); hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: turn the dial to the peak. <kbd>Space</kbd> hold: copy. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; if (job instanceof Sweep) hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: follow the signal. <kbd>Space</kbd> hold: jam it. It calls home in ${Math.ceil(job.left)}`; }
+    else if (job instanceof Scan) { this.band(job); hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: turn the dial to the peak. <kbd>Space</kbd> hold: copy. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; if (job instanceof Sweep) hint = `<kbd>A</kbd><kbd>D</kbd> or mouse: follow the signal. <kbd>Space</kbd> hold: jam it. Part ${Math.min(job.got + 1, job.need)} of ${job.need}`; }
     else return;
     hint = job.done === 'won' ? job instanceof SlimJim ? 'Unlocked' : job instanceof Sweep ? 'Tracker dead' : job instanceof Scan ? 'Fob copied' : 'She runs' : job.done === 'lost' ? job instanceof Sweep ? 'It called home!' : 'The alarm!' : hint + '. <kbd>E</kbd> give up';
     const key = `${hint}|${job.strikes}`; if (key === this.said) return; this.said = key;

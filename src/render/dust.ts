@@ -12,12 +12,18 @@ export class DustView {
     this.points = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9a7c52, size: 0.014, transparent: true, depthWrite: false, fog: false }));
     this.points.frustumCulled = false; this.points.visible = false;
   }
-  /** Returns how thick it is, 0 to 1, which also washes the picture brown. */
-  update(eye: THREE.Vector3, on: boolean, dt: number) {
-    this.t += dt; this.amount = Math.max(0, Math.min(1, this.amount + (on ? dt : -dt) * 2.5));
-    this.points.visible = this.amount > 0; if (!this.amount) return 0;
+  /** Returns how thick it is, 0 to 1, which also washes the picture brown. Accepts a boolean (full or off) or a 0..1 level. */
+  update(eye: THREE.Vector3, on: boolean | number, dt: number) {
+    this.t += dt;
+    const want = typeof on === 'number' ? Math.max(0, Math.min(1, on)) : on ? 1 : 0;
+    const step = dt * 2.5;
+    this.amount = Math.max(0, Math.min(1, this.amount + Math.max(-step, Math.min(step, want - this.amount))));
+    this.points.visible = this.amount > 0.005;
+    if (!this.points.visible) { this.amount = 0; return 0; }
+    const count = Math.max(24, Math.min(MOST, Math.round(MOST * (0.2 + 0.8 * this.amount))));
+    this.points.geometry.setDrawRange(0, count);
     const at = this.points.geometry.getAttribute('position') as THREE.BufferAttribute, p = at.array as Float32Array, mid = [eye.x, eye.y - 0.2, eye.z];
-    for (let i = 0; i < MOST; i++) for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) {
       // Each speck stays where it is in the world, and comes round again on the far side once it is left behind.
       const q = this.home[i * 3 + k] + (k === 1 ? -0.025 : 0.04) * this.t + Math.sin(this.t * 0.6 + i * 1.7 + k * 2) * 0.09, from = mid[k] - BOX[k] / 2;
       p[i * 3 + k] = from + ((((q - from) % BOX[k]) + BOX[k]) % BOX[k]);

@@ -35,6 +35,10 @@ Only the Claude project installs builds on the owner's PC.
 - **Your branches merge only when the owner says so.**
 - Keep the game true to its late-1990s setting.
 
+## After the war for the city
+
+The war for the city is built (README "The war for the city"). Leaving the country, serving years in prison and handing the game to a crew member are not. They have **one hook**: push an entry to `WAYS_OUT` in `src/sim/war.ts`. The phone offers it while `windowOpen(sim)` is true, the four days after the war. A way that ends the story calls `closeWindow(sim)`; otherwise, when the window shuts, there is a warrant if the file is still 90 or more, and the game goes on as usual. `aftermath(sim)` says how the war ended and who ran it. Until one exists, a lawyer or burning the file is the only answer.
+
 ## Next for the gang agent
 
 Your earlier list (schedules, needs, sit-downs, the way up to a boss, corner crews, the longshoremen's hall, exclusive deals) is done. These three jobs replace it, **in this order**. In each, "Decided" is what the owner asked for or agreed to. **(Suggested)** is the Claude project's idea, not the owner's: follow it unless the code gives a good reason not to, and say so if you don't.
@@ -68,7 +72,7 @@ Your earlier list (schedules, needs, sit-downs, the way up to a boss, corner cre
 - Hustle crew growth is in reach, not territory: **hustle crew**, **known outfit** (workspace, name, specialty), **syndicate** (a front business, clients across the city). Computers make hackers, printers and ID gear make forgers, phones and clicks make hype sellers.
 - Turning. Causes: too big a cut, broken promises, no help when it mattered, arming a rival, a better offer. Signs: late payments, a boss who stops answering, numbers that don't add up, a rival who knows too much. Outcomes: they stop paying, join another gang, attack, or give the player to the law. Answers: lower the cut, sit down, back a new boss, cut off supply, go to war. Crews treated well may show up when the player is losing.
 
-**State.** Corners are finished (README "Corners"): one or two products, what the corner turns into and how it looks, police sweeps and lookouts, gangs pushing in, sellers who skim, the gangs' own corners, and a "Two corners" scenario on the test tour. Crews are finished too (README "Crews that grow"): street crews from one corner to a small gang, hustle crews from a few clients to a syndicate, help that shapes them, crews that turn and the answers to that, and a "From one corner" scenario. Left out: a paid lawyer for sellers who talk, a known crew owning shops (they use the pool hall), and a syndicate's front business. For the Claude project: the endings can read `crewRecords(sim)` in `src/sim/rise.ts`, which has each backed crew's stage, loyalty, standing, shape and trade. Nothing here starts a war for the city or a big hack. For the Claude project: corners sell the items `weed` (then `shake`), `vapes` and `chip` from the racks and take prices from `ITEMS`. If Brick from the cartel comes as another item, change `Good` and the `chip` row of `SELL` in `src/sim/corners.ts`, or say so here. Guards are graded by experience and gear (`sim/grade.ts`).
+**State.** Corners are finished (README "Corners"): one or two products, what the corner turns into and how it looks, police sweeps and lookouts, gangs pushing in, sellers who skim, the gangs' own corners, and a "Two corners" scenario on the test tour. Crews are finished too (README "Crews that grow"): street crews from one corner to a small gang, hustle crews from a few clients to a syndicate, help that shapes them, crews that turn and the answers to that, and a "From one corner" scenario. Left out: a paid lawyer for sellers who talk, a known crew owning shops (they use the pool hall), and a syndicate's front business. For the Claude project: the endings can read `crewRecords(sim)` in `src/sim/rise.ts`, which has each backed crew's stage, loyalty, standing, shape and trade. `src/sim/war.ts` starts the war for the city; nothing starts a big hack. For the Claude project: corners sell the items `weed` (then `shake`), `vapes` and `chip` from the racks and take prices from `ITEMS`. If Brick from the cartel comes as another item, change `Good` and the `chip` row of `SELL` in `src/sim/corners.ts`, or say so here. Guards are graded by experience and gear (`sim/grade.ts`).
 
 ### 2. Cars
 
@@ -131,6 +135,10 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 - **Flash is in** (README "Flash"). It reads `carShow` and adds no second car system. Police stops, muggers and carjackers go by `standsOut` in `src/sim/flash.ts`.
 - **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
 - **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
+
+## Weed packaging (gang agent, for the Claude project)
+
+The owner handed this piece of the weed chain to the gang agent (README "Packaging weed"). It adds the item `baggies` and the `bagger` table, gives shops that take weed the same demand for bags, changes the edibles icon color, and changes how corners and the street sell weed. Shop prices of loose weed, jars and edibles are unchanged. One corner number is changed: `SELL.weed.price` went from 1.3 to 1.05, so that a corner selling bags stays near what a weed corner made before (about $1,080 a day in the eight-corner test, against $970 with loose weed on the old code).
 
 ## Still true from the earlier jobs
 

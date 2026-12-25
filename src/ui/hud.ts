@@ -1,5 +1,7 @@
+import { tagged } from '../sim/packaging';
 import { rideKeys } from '../game/taxi';
 import { runOf } from '../tour/scenarios';
+import { scenarioGoal } from '../game/scenarios';
 import { SPECS } from '../game/carPhysics';
 import { powerShort } from '../sim/power';
 import { clamp } from '../core/rng';
@@ -30,8 +32,8 @@ export class Hud {
     this.set('dirty', money(s.dirty));
     if (this.had !== null && s.dirty > this.had) { const b = $('dirty'); b.classList.remove('gain'); void b.offsetWidth; b.classList.add('gain'); }
     this.had = s.dirty; this.set('bank', `${money(s.bank)} in the bank`);
-    // A test tour scenario puts its own goal where the game's usually stands.
-    const run = runOf(g.sim), goal = run ? { text: run.goal.text, hint: `${run.goal.show(run.goal.have(g.sim))} so far` } : g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
+    // A scenario, on the test tour or from the new game steps, puts its own goal where the game's usually stands.
+    const run = runOf(g.sim), goal = run ? { text: run.goal.text, hint: `${run.goal.show(run.goal.have(g.sim))} so far` } : scenarioGoal(g.sim) ?? g.sim.goals[s.goal]; this.set('goalText', goal?.text ?? ''); this.set('goalHint', goal?.hint ?? '');
     ($('health').firstElementChild as HTMLElement).style.width = `${g.fallen ? 0 : clamp(s.health, 0, 100)}%`; this.tone('health', s.health > 60 ? 'cash' : s.health > 30 ? 'bank' : 'bad');
     const self = me(g.sim), worn = fatigue(g.sim), look = rank(g.sim); ($('energy').firstElementChild as HTMLElement).style.width = `${self.energy}%`; this.tone('energy', ['you', 'goal', 'bad'][worn]);
     this.set('tired', ['Energy', 'Tired', 'Worn out'][worn]); this.set('style', `${style(g.sim)} · ${look.name}`); this.tone('style', look.gain > 1 ? 'cash' : look.gain < 1 ? 'bad' : 'plain');
@@ -39,9 +41,9 @@ export class Hud {
     const cell = (k: Icon, corner: string, label: string, on = false, hot = false) => `<div class="slot${on ? ' on' : ''}${hot ? ' bad' : ''}" title="${label}"><img src="${icon(k)}" alt="${label}">${corner}</div>`, one = inSlot(g.sim, 1), two = inSlot(g.sim, 2);
     const loose = ITEM_KEYS.filter(k => s.bag[k] > 0), shown = loose.length > 6 ? loose.slice(0, 5) : loose;
     const slots = cell('fist', '<small>1</small>', 'Fists', !g.weapon) + (one ? cell(one, '<small>2</small>', WEAPONS[one].name, g.weapon === 1) : '') + (two ? cell(two, `<small>3</small><b>${s.weapons.ammo}</b>`, WEAPONS[two].name, g.weapon === 2) : '')
-      + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, ITEMS[k].name, false, ITEMS[k].illegal)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
+      + (loose.length ? '<hr>' : '') + shown.map(k => cell(k, `<b>${s.bag[k]}</b>`, tagged(k, ITEMS[k].name), false, ITEMS[k].illegal)).join('') + (loose.length > shown.length ? `<div class="slot"><b>+${loose.length - shown.length}</b></div>` : '');
     if (slots !== this.slots) $('slots').innerHTML = this.slots = slots;
-    this.set('held', s.hand ? `Carrying ${g.sim.heldName(s.hand)}${s.hand.item === 'brick' ? ' · Cut into chips at a cutting table' : s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
+    this.set('held', s.hand ? `Carrying ${s.hand.item ? tagged(s.hand.item, g.sim.heldName(s.hand)) : g.sim.heldName(s.hand)}${s.hand.item === 'brick' ? ' · Cut into chips at a cutting table' : s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     this.tone('law', g.cuffing > 0.1 || g.wanted ? 'bad' : 'goal');
     const notes = SCREENS.flatMap(f => f.hud?.(g) ?? []).map(n => `<span class="${n.tone ?? 'plain'}">${n.text.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join(''); if (notes !== this.notes) $('notes').innerHTML = this.notes = notes;
