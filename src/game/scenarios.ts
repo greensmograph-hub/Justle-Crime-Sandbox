@@ -9,8 +9,10 @@ import { LATER, LENGTHS, warLost, type Length } from '../sim/lengths';
 import type { Level } from '../sim/options';
 import type { Sim } from '../sim/sim';
 import { aftermath } from '../sim/war';
+import { PLOTS, plotOf } from '../sim/plot';
 import { scenarioOf } from '../tour/scenarios';
 import type { Game } from './game';
+import { cousin } from '../sim/story';
 
 const tour = (id: string) => scenarioOf(id)!;
 export const OFFERED = [
@@ -29,8 +31,11 @@ const FIRST_GOAL_WAS = 3000;
 export function setUpScenario(sim: Sim, id: string, length: Length = 'quick') {
   if (!offered(id)) return;
   tour(id).start.sim?.(sim);
-  sim.state.x.scenario = { id, from: sim.now(), won: 0, length, want: tour(id).goal.want, done: 0 };
+  sim.state.x.scenario = { id, from: sim.now(), won: 0, length, want: tour(id).goal.want, done: 0, told: {}, kin: cousin(sim)?.first };
+  PLOTS[id]?.[length].setup?.(sim);
 }
+/** A run's name: its story's, or the scenario's for a game begun before there were stories. */
+export const runName = (sim: Sim) => (sim.state.x.scenario.told && plotOf(sim)?.title) || offered(sim.state.x.scenario.id)!.name;
 /** And what is on the street: where the player stands and what is waiting outside. */
 export function setScenarioStreet(g: Game) {
   const id = g.sim.state.x.scenario.id;
@@ -65,10 +70,10 @@ export function watchScenario(sim: Sim): 'next' | 'end' | null {
   while ((run.done ?? 0) < goals && current(sim).met(sim)) { run.done = (run.done ?? 0) + 1; moved = true; }
   if (run.done === goals) {
     run.won = day(); run.show = true;
-    sim.say(`${s.name} complete: ${endLine(sim)}. The city is still yours. Carry on.`, 'good');
+    sim.say(`${runName(sim)} complete: ${endLine(sim)}. The city is still yours. Carry on.`, 'good');
     return 'end';
   }
-  if (goals === 3 && warLost(sim)) { run.lost = day(); run.show = true; sim.say(`${s.name}: the war is lost, and with it the run. The city is still yours to play.`, 'bad'); return 'end'; }
+  if (goals === 3 && warLost(sim)) { run.lost = day(); run.show = true; sim.say(`${runName(sim)}: the war is lost, and with it the run. The city is still yours to play.`, 'bad'); return 'end'; }
   if (moved) sim.say(`Next goal: ${current(sim).text.toLowerCase()}`, 'good');
   return moved ? 'next' : null;
 }
