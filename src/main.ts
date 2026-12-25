@@ -121,7 +121,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let touring = false, inRun = false;
 const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
-const options = { shadows: true, chatter: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
+const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
 const held = new Set<string>(), carModels = await loadCars();
@@ -162,7 +162,7 @@ class Session {
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), hurt: l => hurtIn(this.game.sim, l), hurtKey: l => hurtKey(this.game.sim, l), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); } });
+    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, newMenus: () => options.newMenus, setNewMenus: on => { options.newMenus = on; keep(); } });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; keepPrefs(); };
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
@@ -344,7 +344,15 @@ addEventListener('keydown', e => {
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat || g.fallen || g.flung) return;
-  if (open) { if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); } return; }
+  if (open) {
+    const menus = options.newMenus;
+    // In the new menus Esc steps back one screen, M goes to the map and the number keys pick a section.
+    if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
+    else if (menus && e.code === 'KeyM' && !session.screens.onMap && !g.mini && !g.bay) { e.preventDefault(); session.panel.close(); session.show(() => session.screens.phone('Map')); }
+    else if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); }
+    else if (menus && /^Digit[1-9]$/.test(e.code)) session.panel.jump(Number(e.code.slice(5)) - 1);
+    return;
+  }
   if (g.mini) { if (e.code === 'Escape') g.endMini('quit'); else g.mini.game.key(e.code, true); return; }
   held.add(e.code);
   switch (e.code) {

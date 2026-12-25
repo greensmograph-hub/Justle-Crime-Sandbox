@@ -68,7 +68,7 @@ export function shutTo(sim: Sim): string {
 }
 /** Shopkeepers who buy from the wholesalers are the ones that make things. */
 export const supplied = (sim: Sim, b: Biz) => sim.uses(b).length > 0;
-export const canAsk = (sim: Sim, p: Person, b: Biz) => of(sim).voucher < 0 && sim.state.day >= of(sim).barred && b.owner === p.id && supplied(sim, b) && p.rel >= TRUST_TO_DEAL;
+export const canAsk = (sim: Sim, p: Person | undefined, b: Biz) => !!p && of(sim).voucher < 0 && sim.state.day >= of(sim).barred && b.owner === p.id && supplied(sim, b) && p.rel >= TRUST_TO_DEAL;
 export function askWord(sim: Sim, p: Person, b: Biz): Result {
   if (!canAsk(sim, p, b)) return no(`${p.first} won't stick their neck out for you yet.`);
   const x = of(sim); x.voucher = p.id; x.deal = 'none'; sim.bump('wholesaleWord');

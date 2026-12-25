@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A new phone design to try, with sections down the left side. Alerts lists what needs you and takes you to it. Places shows each place as a floor of stations, worst first, with its money and power at the top and what you can do about the station you pick. Crew keeps the list beside the card, so you can fix one person and click the next. Jobs lists your work and marks it on the map. Order, World and Me hold the other pages. Esc goes back a screen, M goes to the map and number keys pick a section. The classic phone is one click away, at the bottom of the phone or under Help, Settings.
+- Fixed: opening the Order page could do nothing in a game where no shopkeeper had vouched for you to the wholesalers yet.
 - Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
 - A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
 - Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
