@@ -1,4 +1,4 @@
-export interface Box { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; /** Glass: stops people, but not bullets or looks. */ clear?: boolean; /** A door that opens when somebody walks up to it. */ gate?: boolean }
+export interface Box { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; /** Glass: stops people, but not bullets or looks. */ clear?: boolean; /** A door that opens when somebody walks up to it. */ gate?: boolean; /** Part of what was built into a hole, so the hole does not cut it. */ keep?: boolean }
 const CELL = 8;
 const cell = (cx: number, cz: number) => (cx + 500) * 1000 + cz + 500;
 /** How high a person can step up without jumping: two stairs, since a body is wider than one. */
@@ -8,6 +8,19 @@ export const STEP = 0.45;
 export class Colliders {
   /** Furniture: few enough to test one by one, and replaced whenever a room changes. */
   extra: Box[] = [];
+  /** Spaces cut out of whatever solid stands there, such as a garage inside a building that is otherwise solid. */
+  holes: Box[] = [];
+  /** Calls `f` with what is left of a box once the holes are cut out of it. */
+  private cut(b: Box, f: (b: Box) => void, from = 0) {
+    for (let i = from; !b.keep && i < this.holes.length; i++) {
+      const h = this.holes[i]; if (b.x1 <= h.x0 || b.x0 >= h.x1 || b.z1 <= h.z0 || b.z0 >= h.z1 || b.y1 <= h.y0 || b.y0 >= h.y1) continue;
+      if (b.x0 < h.x0) this.cut({ ...b, x1: h.x0 }, f, i + 1); if (b.x1 > h.x1) this.cut({ ...b, x0: h.x1 }, f, i + 1);
+      const x0 = Math.max(b.x0, h.x0), x1 = Math.min(b.x1, h.x1); if (b.z0 < h.z0) this.cut({ ...b, x0, x1, z1: h.z0 }, f, i + 1); if (b.z1 > h.z1) this.cut({ ...b, x0, x1, z0: h.z1 }, f, i + 1);
+      if (b.y1 > h.y1) this.cut({ ...b, x0, x1, z0: Math.max(b.z0, h.z0), z1: Math.min(b.z1, h.z1), y0: h.y1 }, f, i + 1);
+      return;
+    }
+    f(b);
+  }
   private grid = new Map<number, Box[]>();
   private cells(b: Box, f: (key: number) => void) {
     for (let cx = Math.floor(b.x0 / CELL); cx <= Math.floor(b.x1 / CELL); cx++) for (let cz = Math.floor(b.z0 / CELL); cz <= Math.floor(b.z1 / CELL); cz++) f(cell(cx, cz));
@@ -30,7 +43,7 @@ export class Colliders {
   /** Push a circle out of every box it touches, ignoring anything low enough to step onto. Returns true if it hit something. */
   resolve(p: { x: number; z: number }, r: number, y = 0, step = 0.05, tall = 1.7): boolean {
     let hit = false;
-    const push = (b: Box) => {
+    const shove = (b: Box) => {
       if (b.y1 <= y + step || b.y0 >= y + tall) return;
       const nx = p.x < b.x0 ? b.x0 : p.x > b.x1 ? b.x1 : p.x, nz = p.z < b.z0 ? b.z0 : p.z > b.z1 ? b.z1 : p.z, dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
       if (d2 >= r * r) return;
@@ -41,6 +54,7 @@ export class Colliders {
         if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === t) p.z = b.z0 - r; else p.z = b.z1 + r;
       }
     };
+    const push = this.holes.length ? (b: Box) => this.cut(b, shove) : shove;
     for (const b of this.extra) push(b);
     for (let cx = Math.floor((p.x - r) / CELL); cx <= Math.floor((p.x + r) / CELL); cx++) for (let cz = Math.floor((p.z - r) / CELL); cz <= Math.floor((p.z + r) / CELL); cz++) {
       const list = this.grid.get(cell(cx, cz));
@@ -61,11 +75,12 @@ export class Colliders {
       };
       if (slab(ox, dx, b.x0, b.x1) && slab(oy, dy, b.y0, b.y1) && slab(oz, dz, b.z0, b.z1) && t0 < best) best = t0;
     };
+    const see = this.holes.length ? (b: Box) => this.cut(b, test) : test;
     let cx = Math.floor(ox / CELL), cz = Math.floor(oz / CELL);
     const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, nx = Math.abs(dx) < 1e-9 ? Infinity : CELL / Math.abs(dx), nz = Math.abs(dz) < 1e-9 ? Infinity : CELL / Math.abs(dz);
     let tx = nx === Infinity ? Infinity : ((cx + (dx > 0 ? 1 : 0)) * CELL - ox) / dx, tz = nz === Infinity ? Infinity : ((cz + (dz > 0 ? 1 : 0)) * CELL - oz) / dz;
     for (let t = 0; t <= best;) {
-      this.grid.get(cell(cx, cz))?.forEach(test);
+      this.grid.get(cell(cx, cz))?.forEach(see);
       if (tx < tz) { t = tx; tx += nx; cx += sx; } else { t = tz; tz += nz; cz += sz; }
       if (t === Infinity) break;
     }

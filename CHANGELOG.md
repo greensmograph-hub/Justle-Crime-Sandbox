@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
+- Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.

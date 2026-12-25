@@ -1,4 +1,5 @@
 /** Cars that are trouble, in the street: police bait, a gang boss's car, and two people who want the player's own. Rules are in src/sim/cartrouble.ts. */
+import { behindDoor } from './exporter';
 import { dist2 } from '../core/rng';
 import { TROUBLE, bossComes, bossRepaid, bossRobbed, jackOdds, of } from '../sim/cartrouble';
 import { fills, spotsFor } from '../sim/exporter';
@@ -105,7 +106,7 @@ export const cartroublePlay: Play = {
   targets(g, near, out) {
     if (g.sim.state.hand) return;
     for (const c of g.traffic.cars) {
-      if (c.hot || c.bought || c.stolen || c.mode !== 'parked' || c.mark?.order !== undefined || !(LOOK.includes(c.kind) || c.mark) || !near(c.x, c.z, 6)) continue;
+      if (c.hot || c.bought || c.stolen || c.mode !== 'parked' || c.mark?.order !== undefined || behindDoor(g, c) || !(LOOK.includes(c.kind) || c.mark) || !near(c.x, c.z, 6)) continue;
       const k = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = g.player.x - c.x, dz = g.player.z - c.z, along = dx * sn + dz * cs; if (along > -k.len / 2 + 0.2 || Math.abs(dx * cs - dz * sn) > k.wide / 2 + 1.2) continue;
       out.push({ x: c.x - sn * (k.len / 2 - 0.3), y: c.y + 0.85, z: c.z - cs * (k.len / 2 - 0.3), reach: 3, label: 'Look it over', act: () => { const r = signs(g, c); if (c.mark?.want !== undefined) g.sim.bump('wantSeen'); g.sfx('tick'); g.hooks.toast(r.text, r.tone); } });
     }

@@ -407,5 +407,3 @@ await loading(1, 'Ready');
 ready = true; $('menu').classList.remove('loading'); $('menuBody').querySelector<HTMLElement>('[data-first]')?.focus(); last = performance.now(); requestAnimationFrame(frame);
 // For automated play-tests.
 Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf, audio } });
-
-;(window as any).__s = () => session;

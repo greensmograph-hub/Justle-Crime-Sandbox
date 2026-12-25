@@ -137,9 +137,9 @@ export function rollerDoor(a: Shape, w: number, h: number, open: number, seed = 
   for (let x = 0.2; x < w; x += 0.62) M.disc(a, x, h + 0.27, 0.13, 0.014, 0.004, 0.142, a.flat(STEEL), 6);
   a.face(-0.18, h + 0.02, w + 0.18, h + 0.06, 0.132, dark);
   // The curtain. What has gone up is in the drum, so only what hangs below it is drawn.
-  const tones = [0x8d949c, 0x868d95, 0x939aa2];
+  const tones = [0xb4bbc4, 0xaab1ba, 0xbcc3cb];
   for (let y = lift, i = Math.floor(lift / slat); y < h - 0.001; y += slat, i++) {
-    const top = Math.min(h, y + slat), c = tones[i % 3], p = a.tex('rollup', c, 0.9);
+    const top = Math.min(h, y + slat), c = tones[i % 3], p = a.flat(c);
     a.quad([0, y, 0.02], [w, y, 0.02], [w, y + (top - y) * 0.6, 0.05], [0, y + (top - y) * 0.6, 0.05], p); a.quad([0, y + (top - y) * 0.6, 0.05], [w, y + (top - y) * 0.6, 0.05], [w, top, 0.02], [0, top, 0.02], p, 0.86);
     a.face(0, y, w, y + 0.012, 0.023, dark);
     // Scratches, scuffs and rust.
