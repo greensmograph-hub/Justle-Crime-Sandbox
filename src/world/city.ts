@@ -187,7 +187,14 @@ export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
 export const hasLobby = (l: Lot) => !streetShop(l) && !l.slant && !l.mark && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
-export const entryU = (l: Lot) => (hasLobby(l) || l.mark ? lotFrame(l).w / 2 : core(l) + 1.4);
+export const entryU = (l: Lot) => (hasLobby(l) || l.mark || openBarn(l) ? lotFrame(l).w / 2 : core(l) + 1.4);
+/** Barns a save holds on to as they were inside, with rooms and a cellar, because the player has something in them. */
+const oldBarns = new WeakSet<Lot>();
+export const keepOldBarn = (l: Lot, on = true) => { if (on) oldBarns.add(l); else oldBarns.delete(l); };
+/** A barn that is one open floor under a high roof, with wide doors, stalls and a hayloft. */
+export const openBarn = (l: Lot) => !!l.barn && !oldBarns.has(l);
+/** How wide its doors are. */
+export const BARN_DOOR = 4.4;
 
 // ---------- how much room a business takes ----------
 /** What a business wants: how wide and how deep its shop floor is, in metres, and how often it is up a floor in an office suite instead of on the street. */
@@ -287,6 +294,7 @@ export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w
 export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
+  if (openBarn(l)) return [{ u: lotFrame(l).w / 2, w: BARN_DOOR, place: l.id, key: l.id * 10000 + 9990 }];
   if (!shedOf(l)) return []; const office = shedOffice(l);
   return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
 }

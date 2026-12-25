@@ -31,6 +31,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
 - It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. Pay a lawyer or burn their file in those days to stop it. A new scenario, The war for the city, starts just before it.
 - The county is overgrown: grass, weeds, ferns, wildflowers, bushes and reeds in the woods, round the lake, along the fences and verges and at the foot of the trees. Roads, fields, yards' paths and drives and doorways stay clear. Saved games with a county get it too.
+- County barns are real barns inside: one open floor of dirt or boards under a high roof with posts and beams, wide doors, stalls and a hayloft up a flight of steps. There is still floor for racks, planters and equipment. In a game already under way, a barn where you have something keeps its old rooms; the others change.
+- The motorcycle club dresses like one: patched leather and denim vests, jeans, boots, bandanas, beards and ink. There are four of them by the roadhouse.
+- The county sheriff's people wear tan and brown, a wide hat and a star.
 
 ## 0.72.0
 

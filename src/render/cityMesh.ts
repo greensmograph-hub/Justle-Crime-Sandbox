@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
-import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
+import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, openBarn, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
 import { outOfTown } from '../world/country';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
@@ -473,10 +473,11 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     const rear = (u0: number, u1: number, y0 = 0, y1 = G) => m.quad(P(u1, y0, f.d), S(R, u0 - u1), up(y1 - y0), (bays * (u1 - u0)) / f.w, (y1 - y0) / G, base, 0.7, y0 / G), h = BACK_W / 2;
     if (!rearDoors.length) rear(0, f.w); else { const top = CURB + DOOR_H, lap = 0.03; let from = 0; for (const u of [...rearDoors].sort((p, q) => p - q)) { rear(from, u - h, 0, top + lap); from = u + h; } rear(from, f.w, 0, top + lap); rear(0, f.w, top); } // they overlap a little, or the sky shows through the seam
   }
-  if (!l.slant) m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
+  // An open barn is one floor to the rafters: no flat roof, and no hut for stairs.
+  if (!l.slant && !openBarn(l)) m.quad(P(0, H, 0), S(R, f.w), S(N, f.d), f.w / 4, f.d / 4, { tex: 'roof', tint: ROOF_CUT }, 0.9);
 
   // The hut over the stairs. Its door is painted on until somebody is close enough to use the real one. A house has none.
-  if (!houseOf(l)) {
+  if (!houseOf(l) && !openBarn(l)) {
     const u0 = sk.u + 0.2, u1 = sk.u + 2.9, v0 = sk.s0 - 0.12, v1 = sk.back + 0.15, h = H + 2.5, brick: Paint = { tex: plain, color, scale: 3 }, c = sk.u + 1.55, e = 0.525;
     m.quad(P(u0, H, v0), S(R, c - e - u0), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c + e, H, v0), S(R, u1 - c - e), up(2.5), 0.3, 0.8, brick, shade); m.quad(P(c - e, H + DOOR_H, v0), S(R, e * 2), up(2.5 - DOOR_H), 0.4, 0.1, brick, shade);
     m.quad(P(c - e, H, sk.s0 - 0.03), S(R, e * 2), up(DOOR_H), 1, 1, { tex: 'door', color: 0x9aa4a0, tint: ROOF_CUT }, shade);
@@ -487,16 +488,16 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
   const D = shopDepth(l), top = GROUND_TOP, door = entryU(l), look = shopLook(l), glow = look.glow, inside: Paint = { ...look.wall, glow }, bigDoors = baysIn(l);
   const strip = (u0: number, u1: number, y0: number, y1: number, paint = base, reps = (u1 - u0) / 3) => { if (u1 - u0 > 0.01) m.quad(P(u0, y0, 0), S(R, u1 - u0), up(y1 - y0), reps, (y1 - y0) / G, paint, shade); };
   { // Whatever is not a door, a window or a shop is plain wall.
-    const ways = houseOf(l) ? frontDoors(l).map(q => q.u) : [door];
+    const ways = houseOf(l) ? frontDoors(l).map(q => q.u) : openBarn(l) ? [] : [door];
     let from = 0; for (const [p, q] of [...ways.map(u => [u - 0.6, u + 0.6]), ...groundWalls(l).map(g => [g.u0, g.u1]), ...(streetShop(l) ? [shopSpan(l)] : []), ...bigDoors.map(b => [b.u - b.w / 2, b.u + b.w / 2]), [f.w, f.w]].sort((p, q) => p[0] - q[0])) { strip(from, p, 0, top); from = q; }
     strip(0, f.w, top, G);
   }
   // Big doors have a striped lintel and posts to stop a van from taking the wall with it.
   for (const b of bigDoors) {
-    const p = b.u - b.w / 2, q = b.u + b.w / 2, stripes: Paint = { tex: 'hazard', scale: 0.6 }; strip(p, q, y + BAY_H, top, stripes, b.w / 0.6);
-    for (const u of [p - 0.2, q]) { const [x0, z0] = f.at(u, -0.12), [x1, z1] = f.at(u + 0.2, 0); m.box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), 1.1, Math.max(z0, z1), stripes, flatPaint(0xc8a020)); }
+    const p = b.u - b.w / 2, q = b.u + b.w / 2, barn = openBarn(l), stripes: Paint = barn ? { tex: 'white', color: 0xe8e4d8 } : { tex: 'hazard', scale: 0.6 }; strip(p, q, y + BAY_H, top, stripes, b.w / 0.6);
+    if (!barn) for (const u of [p - 0.2, q]) { const [x0, z0] = f.at(u, -0.12), [x1, z1] = f.at(u + 0.2, 0); m.box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), 1.1, Math.max(z0, z1), stripes, flatPaint(0xc8a020)); }
   }
-  for (const u of houseOf(l) ? frontDoors(l).map(q => q.u) : [door]) strip(u - 0.6, u + 0.6, y + DOOR_H, top);
+  for (const u of houseOf(l) ? frontDoors(l).map(q => q.u) : openBarn(l) ? [] : [door]) strip(u - 0.6, u + 0.6, y + DOOR_H, top);
   for (const g of groundWalls(l)) m.quad(P(g.u0, 0, 0), S(R, g.u1 - g.u0), up(top), g.reps, 1, upper, shade);
   if (!streetShop(l)) return;
 

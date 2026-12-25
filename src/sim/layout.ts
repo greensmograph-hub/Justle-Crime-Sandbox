@@ -1,4 +1,4 @@
-import { highBay, houseOf, keepDockHall, keepLowBay, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
+import { highBay, houseOf, keepDockHall, keepLowBay, keepOldBarn, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
 import { FURN } from './data';
 import type { Feature } from './features';
@@ -8,10 +8,11 @@ import type { Sim, State } from './sim';
 /** `whole`: the ones that stay as they were before offices were divided into suites and let to firms. */
 /** `plain`: the ones that stay as they were before houses and the tallest penthouses were re-planned. */
 /** `snug`: tall penthouses that keep the bedrooms they had before they were given more. */
+/** `barns`: barns that stay as they were before they were one open floor, because the player has something in them. */
 /** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
 /** `low`: body shops that keep the low ceiling, and the floor over it. */
-export interface Layout { /** Body shops given a warehouse, see bodyshops.ts. */ moved?: [number, number][]; low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[] }
-export const layout = { fresh: (): Layout => ({ low: [], keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [] }) } satisfies Feature<Layout>;
+export interface Layout { /** Body shops given a warehouse, see bodyshops.ts. */ moved?: [number, number][]; low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[]; barns?: number[] }
+export const layout = { fresh: (): Layout => ({ low: [], keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [], barns: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */
 export function numbers(v: unknown, out = new Set<number>()): Set<number> {
@@ -34,6 +35,19 @@ export function settleOld(city: City, s: State) {
     keep = [...lots].sort((a, b) => a - b); (s.x ??= {} as State['x']).layout = { keep };
   }
   for (const id of keep) { settle(city.lots[id]); replan(city, id); }
+  // Barns became one open floor. One the player holds, or has left anything in, keeps its old rooms, so nothing of theirs is moved or walled in.
+  s.x.layout!.barns ??= (() => {
+    const used = numbers(s);
+    return city.lots.filter(l => {
+      if (!l.barn) return false;
+      if (s.biz.some(b => b.faction === 0 && lotOf(b.lot) === l.id) || s.furn.some(f => lotOf(f.lot) === l.id) || s.crates.some(c => onLot(l, c.x, c.z)) || (!!s.at && onLot(l, s.at.x, s.at.z))) return true;
+      // Or anything else in the save that points at a room upstairs or below that the open barn does not have.
+      const open = planOf(city, l.id).units; keepOldBarn(l); replan(city, l.id);
+      const gone = [...planOf(city, l.id).units.keys()].some(id => id >= 1000 && !open.has(id) && used.has(id));
+      keepOldBarn(l, false); replan(city, l.id); return gone;
+    }).map(l => l.id);
+  })();
+  for (const id of s.x.layout!.barns) { keepOldBarn(city.lots[id]); replan(city, id); }
   // The same for offices, over every unit there is: any number in the save that could be a room in a building keeps it whole.
   const x = s.x.layout!;
   if (!x.whole) {

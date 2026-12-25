@@ -1,8 +1,8 @@
-import { outOfTown } from '../world/country';
 import { extraCops } from '../sim/war';
 import { awaited } from '../sim/visits';
 import { hurtInShop } from './breaking';
 import { POLICING, policed } from '../world/precinct';
+import { outOfTown } from '../world/country';
 import { watched } from '../sim/hotcar';
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
@@ -104,7 +104,7 @@ export class Crowd {
   /** Where and when somebody turns up, for what they put on that day. */
   private scene(x: number, z: number, lot: number): Scene {
     const { city, sim } = this.g, b = lot < 0 ? undefined : sim.bizAt(lot);
-    return { district: city.districts[city.corners[nearestCornerId(city, x, z)].district].kind, hour: sim.now() % 24, trade: b && sim.kind(b) };
+    return { district: city.districts[city.corners[nearestCornerId(city, x, z)].district].kind, hour: sim.now() % 24, trade: b && sim.kind(b), ...(outOfTown(city, x) && { county: true }) };
   }
   goon(x: number, z: number, gang: Faction, lot: number, raider = false) {
     const a = this.make('goon', x, z, null, lot); a.gang = gang; a.raider = raider; a.speed = 3.9;
