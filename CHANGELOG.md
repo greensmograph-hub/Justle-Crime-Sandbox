@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Federal prison. If the federal agents arrest you for something serious (bank jobs, a war for the city, hurting an agent or an officer, Brick or Sparkle by weight), you serve 1 to 10 years. The calendar jumps, the court takes part of your bank and whoever you picked looks after things. You come out to a town where businesses have closed, places have changed sides and some faces are gone. After a war you can also take a plea for less time. Smaller arrests are as before.
+
 ## 0.74.0
 
 - A new phone design to try, with sections down the left side. Alerts lists what needs you and takes you to it. Places shows each place as a floor of stations, worst first, with its money and power at the top and what you can do about the station you pick. Crew keeps the list beside the card, so you can fix one person and click the next. Jobs lists your work and marks it on the map. Order, World and Me hold the other pages. Esc goes back a screen, M goes to the map and number keys pick a section. The classic phone is one click away, at the bottom of the phone or under Help, Settings.
