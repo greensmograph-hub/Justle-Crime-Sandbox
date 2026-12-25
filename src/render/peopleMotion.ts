@@ -16,13 +16,15 @@ const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [p
 
 /** Something a person is doing with their whole body, and how far into it they are. */
 export interface Doing { clip: Clip; t: number; once?: boolean }
+/** A point for a hand to be on, in metres from between the feet: x to their right, y up, -z ahead. */
+export interface Reach { x: number; y: number; z: number; w: number }
 /** Upper-body layer blended per bone across the spine over the base/lower pose. */
 export interface UpperPose { a: Doing; b: Doing; mix: number; weight: number }
 export interface Pose {
   a: Doing; b: Doing; /** How much of `b` shows, 0 to 1. */ mix: number;
   /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
-  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number; /** How far round the pedals under the feet are. */ pedal?: number;
+  /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number; /** How far round the pedals under the feet are. */ pedal?: number; /** Where the right and left hand have to be, for somebody holding a tool to their work. */ reach?: [Reach | null, Reach | null];
   /** What each planted foot is held by, kept between frames: offset, pin, planted and on the toe for each foot, then the seconds since the last frame. */ footLock?: Float32Array;
 }
 /** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
@@ -246,6 +248,27 @@ function footHold(fl: Float32Array, J: Float32Array, tall: number, x: number, z:
   }
 }
 
+const ARM_CHAIN = [[ARML, FOREL, HANDL, FINGL, TIPL], [ARMR, FORER, HANDR, FINGR, TIPR]] as const;
+const elbow = new Float32Array(3);
+/** Bends one arm so that the palm is at (tx, ty, tz), in the body's own unscaled space. The elbow stays on the side it was, leaning down and out. */
+function armIK(J: Float32Array, side: 0 | 1, legs: number, tx: number, ty: number, tz: number, w: number) {
+  const [arm, fore, hand, fing, tip] = ARM_CHAIN[side], k = K1[side] * 3, m = K5[side] * 3;
+  // The palm sits past the wrist, toward the knuckles.
+  const out = (Math.hypot((J[k] + J[m]) / 2 - J[hand * 3], (J[k + 1] + J[m + 1]) / 2 - J[hand * 3 + 1], (J[k + 2] + J[m + 2]) / 2 - J[hand * 3 + 2])) * 0.7;
+  const s = arm * 3, e = fore * 3, h = hand * 3, l1 = Math.hypot(P[e] - P[s], P[e + 1] - P[s + 1], P[e + 2] - P[s + 2]), l2 = Math.hypot(P[h] - P[e], P[h + 1] - P[e + 1], P[h + 2] - P[e + 2]) + out;
+  if (l1 < 1e-4 || l2 < 1e-4) return;
+  let rx = tx - P[s], ry = ty - P[s + 1], rz = tz - P[s + 2]; const far = Math.hypot(rx, ry, rz); if (far < 1e-4) return;
+  rx /= far; ry /= far; rz /= far; const d = Math.max(Math.abs(l1 - l2) + 0.02, Math.min((l1 + l2) * 0.985, far));
+  let px = P[e] - P[s] + (side ? 0.12 : -0.12), py = P[e + 1] - P[s + 1] - 0.2, pz = P[e + 2] - P[s + 2] + 0.05; const along = px * rx + py * ry + pz * rz; px -= rx * along; py -= ry * along; pz -= rz * along;
+  const pl = Math.hypot(px, py, pz) || 1, cos = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), sin = Math.sqrt(1 - cos * cos);
+  elbow[0] = P[s] + (rx * cos + (px / pl) * sin) * l1 - P[e]; elbow[1] = P[s + 1] + (ry * cos + (py / pl) * sin) * l1 - P[e + 1]; elbow[2] = P[s + 2] + (rz * cos + (pz / pl) * sin) * l1 - P[e + 2];
+  swing(arm, fore, elbow, [arm, fore, hand, fing, tip], w); joints(J, legs);
+  // Then the forearm, so that the wrist stops a palm short of the point.
+  const gx = P[s] + rx * d - P[e], gy = P[s + 1] + ry * d - P[e + 1], gz = P[s + 2] + rz * d - P[e + 2], g = Math.hypot(gx, gy, gz) || 1, wrist = l2 - out;
+  elbow[0] = P[e] + (gx / g) * wrist - P[h]; elbow[1] = P[e + 1] + (gy / g) * wrist - P[h + 1]; elbow[2] = P[e + 2] + (gz / g) * wrist - P[h + 2];
+  swing(fore, hand, elbow, [fore, hand, fing, tip], w); joints(J, legs);
+}
+
 /**
  * Works out where every bone is and writes one 3x4 matrix each, as three rows of four, starting at `at`.
  * `J` holds the person's own joints at rest. `detail` simplifies distant people:
@@ -330,6 +353,9 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   const low = Math.min(P[FOOTL * 3 + 1] - J[FOOTL * 3 + 1], P[FOOTR * 3 + 1] - J[FOOTR * 3 + 1], P[TOEL * 3 + 1] - J[TOEL * 3 + 1], P[TOER * 3 + 1] - J[TOER * 3 + 1]);
   const running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03, rise = p.sit > 0.01 ? lift + (seatY - P[1] - lift) * p.sit : lift;
   if (p.footLock) footHold(p.footLock, J, tall, x, z, yaw, rise, detail === 0 && falling < 0.01 && p.sit < 0.01 && !p.astride);
+  if (p.reach && detail < 2) for (const side of [1, 0] as const) {
+    const r = p.reach[side ? 0 : 1]; if (r && r.w > 0.01) armIK(J, side, legs, r.x / tall, r.y / tall - rise, r.z / tall, r.w);
+  }
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
   for (let b = 0; b < BONES; b++) {
     const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
