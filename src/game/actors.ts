@@ -7,7 +7,7 @@ import { watched } from '../sim/hotcar';
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
 import { dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, nearestCornerId, type Block } from '../world/city';
+import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, nearestCornerId, houseOf, WALL, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Scene } from '../render/wardrobe';
@@ -438,7 +438,12 @@ export class Crowd {
       }
       if (!a.via) {
         // Too far off to work out a whole way: make for the right door, or the next street corner.
-        const by = (force: boolean) => (own ? this.door(own.building, y, a, room?.building === own.building ? to : null, force) : room ? this.door(room.building, y, null, to, force) : null), free = by(false), door = free ?? (a.kind === 'cop' ? by(true) : null), out = door ?? to;
+        const by = (force: boolean) => {
+          if (own) return this.door(own.building, y, a, room?.building === own.building ? to : null, force);
+          if (!room) return null;
+          // From the street, make for the doorstep, and from the doorstep go on in.
+          const step = this.door(room.building, y, null, to, force); return step && dist2(a.x, a.z, step.x, step.z) < 1 ? this.door(room.building, y, a, to, force) : step;
+        }, free = by(false), door = free ?? (a.kind === 'cop' ? by(true) : null), out = door ?? to;
         if (door && !free && this.force(a, dt)) return false;
         const q = this.paths.open(a, out, y) ? out : this.paths.next(a, out, y, this.clock, own ? 'rooms' : 'street');
         if (q) way(q, 1);
@@ -469,6 +474,19 @@ export class Crowd {
   walkSteps(from: { x: number; z: number }, to: Spot3) { return this.paths.steps(from, to, to.y); }
   /** Runs to somebody, around whatever is in the way. */
   go(a: Actor, to: { x: number; z: number }, speed: number, dt: number) { if (this.chase(a, to.x, to.z, speed, dt)) this.g.walls.resolve(a, 0.3, a.y); }
+  /** Where the stair that serves a spot begins, across the building. A duplex has one at each end. */
+  private stairCore(lot: number, p: { x: number; z: number }): number {
+    const city = this.g.city, l = city.lots[lot], f = lotFrame(l), [ox, oz] = f.at(0, 0), pu = (p.x - ox) * f.rx + (p.z - oz) * f.rz;
+    const stairs = planOf(city, lot).levels.find(v => !v.n)?.rooms.filter(r => r.kind === 'stairs') ?? [];
+    if (stairs.length < 2) return skeleton(l).u;
+    const off = (r: { u0: number; u1: number }) => Math.abs(pu - (r.u0 + r.u1) / 2);
+    return stairs.reduce((a, b) => (off(b) < off(a) ? b : a)).u0 - WALL;
+  }
+  /** Whether two spots upstairs in one duplex are in different homes, with no way between them but down and up again. */
+  private halves(a: Spot3, b: Spot3): boolean {
+    const l = this.g.city.lots.find(o => onLot(o, a.x, a.z));
+    return !!l && houseOf(l) === 'duplex' && onLot(l, b.x, b.z) && a.y > 2 && b.y > 2 && this.stairCore(l.id, a) !== this.stairCore(l.id, b);
+  }
   /** Go somewhere that may be on another floor: to the stairs of the building, up or down them, and on from there. */
   private seek(a: Actor, to: Spot3, speed: number, dt: number): boolean {
     const g = this.g;
@@ -480,7 +498,8 @@ export class Crowd {
       if ((a.still += dt) < 3.5) return false;
       a.still = 0; a.x = e.x; a.z = e.z; a.via = null; a.floor = on ? null : e.y; return true;
     }
-    if (Math.abs(a.y - to.y) < 1.6) return this.chase(a, to.x, to.z, speed, dt);
+    const split = a.floor !== null && this.halves(a, to);
+    if (Math.abs(a.y - to.y) < 1.6 && !split) return this.chase(a, to.x, to.z, speed, dt);
     const inside = (q: { x: number; z: number }) => g.city.lots.find(l => onLot(l, q.x, q.z)), own = inside(a), goal = inside(to), lot = a.floor === null ? goal : own;
     if (!lot) { a.floor = null; return this.chase(a, to.x, to.z, speed, dt); }
     if (lot.mark === 'lighthouse') { // a ladder to the gallery instead of stairs
@@ -489,21 +508,21 @@ export class Crowd {
       if ((a.still += dt) < 3.5) return false;
       a.still = 0; a.x = e.x; a.z = e.z; a.via = null; a.floor = up ? CURB + 13.2 : null; return true;
     }
-    const { levels, lift } = planOf(g.city, lot.id), here = own === lot ? levelAt(a.y) : 0, want = goal === lot ? Math.max(levels[0].n, Math.min(lot.floors, levelAt(to.y))) : 0;
+    const { levels, lift } = planOf(g.city, lot.id), here = own === lot ? levelAt(a.y) : 0, want = goal === lot && !split ? Math.max(levels[0].n, Math.min(lot.floors, levelAt(to.y))) : 0;
     if (here === want) return this.chase(a, to.x, to.z, speed, dt);
-    const f = lotFrame(lot), k = skeleton(lot), at = (u: number, v: number, y: number): Spot3 => { const [x, z] = f.at(u, v); return { x, y, z }; };
+    const up = want > here, f = lotFrame(lot), k = skeleton(lot), u = this.stairCore(lot.id, up ? to : a), at = (u: number, v: number, y: number): Spot3 => { const [x, z] = f.at(u, v); return { x, y, z }; };
     // A long way up, take the lift.
     if (lift && Math.abs(want - here) > 3 && want < lot.floors && here < lot.floors) {
       const q = liftOf(lot), s = at(q.outU, q.outV, a.y); if (own !== lot || dist2(a.x, a.z, s.x, s.z) > 0.6) return this.chase(a, s.x, s.z, speed, dt);
       if ((a.still += dt) < 2 + Math.abs(want - here) * 0.7) return false;
       a.still = 0; a.x = s.x; a.z = s.z; a.via = null; a.floor = want ? levels.find(l => l.n === want)!.y : null; return true;
     }
-    const up = want > here, low = levels.find(l => l.n === (up ? here : here - 1)), high = levels.find(l => l.n === (up ? here + 1 : here)); if (!low || !high) return false;
+    const low = levels.find(l => l.n === (up ? here : here - 1)), high = levels.find(l => l.n === (up ? here + 1 : here)); if (!low || !high) return false;
     // Two flights with a landing between them: up on the left, down on the right.
     // A cellar dug deep has the pair of them twice over, as build.ts draws it.
-    const turns = high.y - low.y > 4 ? 2 : 1, rise = (high.y - low.y) / turns, L = k.u + 0.93, R = k.u + 2.17, turn = k.s0 + 2.98, path = [at(k.u + 1.5, k.s0 - 0.6, low.y)];
-    for (let i = 0; i < turns; i++) { const from = low.y + i * rise, mid = from + rise / 2; if (i) path.push(at(k.u + 1.5, k.s0 + 0.3, from)); path.push(at(L, k.s1, from), at(L, k.s0 + 2.41, mid), at(L, turn, mid), at(R, turn, mid), at(R, k.s0 + 2.41, mid), at(R, k.s1, from + rise)); }
-    path.push(at(k.u + 1.5, k.s0 - 0.6, high.y)); if (!up) path.reverse();
+    const turns = high.y - low.y > 4 ? 2 : 1, rise = (high.y - low.y) / turns, L = u + 0.93, R = u + 2.17, turn = k.s0 + 2.98, path = [at(u + 1.5, k.s0 - 0.6, low.y)];
+    for (let i = 0; i < turns; i++) { const from = low.y + i * rise, mid = from + rise / 2; if (i) path.push(at(u + 1.5, k.s0 + 0.3, from)); path.push(at(L, k.s1, from), at(L, k.s0 + 2.41, mid), at(L, turn, mid), at(R, turn, mid), at(R, k.s0 + 2.41, mid), at(R, k.s1, from + rise)); }
+    path.push(at(u + 1.5, k.s0 - 0.6, high.y)); if (!up) path.reverse();
     if (own !== lot || dist2(a.x, a.z, path[0].x, path[0].z) > 0.2) return this.chase(a, path[0].x, path[0].z, speed, dt);
     const end = up ? high : low; a.stairs = { path, i: 1, end: end.n ? end.y : null }; a.via = null; return true;
   }

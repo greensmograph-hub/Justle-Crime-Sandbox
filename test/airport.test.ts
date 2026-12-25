@@ -4,6 +4,7 @@ import { Sim } from '../src/sim/sim';
 import { inStrip } from '../src/world/airport';
 import { buildLevel } from '../src/interiors/build';
 import { RACKS } from '../src/render/wardrobe';
+import { lookFor } from '../src/render/peopleLooks';
 import { backDoorsOf } from '../src/world/backdoors';
 import { planOf } from '../src/world/interior';
 
@@ -77,5 +78,13 @@ describe('the terminal', () => {
 describe('who works there', () => {
   it('dresses every one of them for the job, and nobody is under age', () => {
     for (const r of ['airdesk', 'airsecurity', 'airbags', 'airground', 'airpilot'] as const) expect(RACKS[r], r).toBeDefined();
+  });
+});
+
+describe('security out at the field', () => {
+  it('wears the airfield uniform, not a city or county one', () => {
+    const look = (at: object) => lookFor({ seed: 4, kind: 'cop', at });
+    expect(look({ dress: ['airsecurity'], county: true })).toEqual(look({ dress: ['airsecurity'] }));
+    expect(look({ dress: ['airsecurity'] })).not.toEqual(look({}));
   });
 });
