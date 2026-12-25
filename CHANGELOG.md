@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.73.0
 
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
