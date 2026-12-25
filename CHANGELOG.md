@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
+- A detailed private jet with boarding steps stands in the hangar.
+- The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
+
 ## 0.72.0
 
 - Dirt and cleaning: every place you own or rent now builds up dirt (0 to 100) from running machines, foot traffic and waste, while empty idle places barely change. Old saves start clean.

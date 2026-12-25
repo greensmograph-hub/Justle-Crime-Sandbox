@@ -1,4 +1,5 @@
 import { placePrecinct, placeStations } from '../src/world/precinct';
+import { placeTerminal } from '../src/world/airport';
 import { moveShops, pickMoves } from '../src/sim/bodyshops';
 import { describe, expect, it } from 'vitest';
 import { hashSeed } from '../src/core/rng';
@@ -19,7 +20,7 @@ import { planOf } from '../src/world/interior';
 const PRINTS = [69778216, 1079246885, 1360151765, 1764782672, 699695308], /** As in budget.test.ts. */ MAX_TRIANGLES = 12000;
 const start = (s: Partial<Start>): Start => ({ ...PLAIN, ...s }), copy = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
 /** The city as a game has it, with the station house built. */
-const housed = (c: City) => { placePrecinct(c); placeStations(c); moveShops(c, pickMoves(c)); return c; };
+const housed = (c: City) => { placePrecinct(c); placeStations(c); placeTerminal(c); moveShops(c, pickMoves(c)); return c; };
 const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '', biz: l.was ?? l.biz, was: undefined })) });
 
 describe('city types', () => {

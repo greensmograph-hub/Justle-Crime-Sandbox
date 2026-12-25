@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { TERMINAL } from './airport';
 import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -16,6 +17,7 @@ export type RoomKind =
   | 'office' | 'manager' | 'executive' | 'meeting' | 'breakroom' | 'warehouse' | 'club' | 'boiler' | 'electrical' | 'laundry' | 'lockup'
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse' | 'foyer' | 'auditorium' | 'capitolhall' | 'gallery' | 'millhall' | 'markethall' | 'dome'
   | 'rotunda' | 'chamber' | 'ward'
+  | 'concourse' | 'checkpoint' | 'baggage'
   | 'frontdesk' | 'squadroom' | 'captain' | 'interrogation' | 'armory';
 export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
 /** Place ids of offices that came with dividing the floors. */
@@ -360,10 +362,11 @@ function name(p: Plan) {
 function marked(l: Lot): Plan {
   if (l.mark === 'precinct') return stationHouse(l);
   if (l.mark === 'substation') return smallStation(l);
+  if (l.mark === 'terminal') return terminal(l);
   const { w, d } = lotFrame(l), k = skeleton(l), R = w - WALL, B = d - WALL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() }; let level!: Level;
   const open = (n: number, ceil: number) => { level = { n, y: levelY(n), ceil, rooms: [], openings: [] }; p.levels.push(level); }, room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
   const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide = 0.95) => { level.openings.push({ u, v, along, w: wide, h: type ? DOOR_H : OPEN, type, place: -1, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
-  open(0, { precinct: 3.1, clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, theater: 9.4, museum: 7.2, capitol: 11.6, mill: 7.4, market: 7, observatory: 6.6, cityhall: 6.4 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
+  open(0, { precinct: 3.1, clocktower: 3.1, church: 8.6, powerplant: 11.2, lighthouse: 2.5, theater: 9.4, museum: 7.2, capitol: 11.6, mill: 7.4, market: 7, observatory: 6.6, cityhall: 6.4, terminal: 4.2 }[l.mark!]); door('street', entryU(l), WALL / 2, 'u', 1.2);
   if (l.mark === 'church') room('nave', WALL, WALL, R, B);
   else if (l.mark === 'lighthouse') room('lighthouse', WALL, WALL, R, B);
   else if (l.mark === 'theater') { const v = 4.6; room('foyer', WALL, WALL, R, v); room('auditorium', WALL, v + 0.12, R, B); for (const u of [2.6, w - 2.6]) door('inner', u, v + 0.06, 'u', 1.3); }
@@ -382,6 +385,19 @@ function marked(l: Lot): Plan {
     }
     open(l.floors, 6.6); room('hut', WALL, k.s0, 2.75, k.back); room('clockroom', WALL, WALL, R, k.c1); room('clockroom', SIDE, k.s0, R, B); door(null, 1.55, k.s0 - 0.06, 'u', 1.4); door(null, (SIDE + R) / 2, k.s0 - 0.06, 'u', R - SIDE);
   }
+  return p;
+}
+
+/** The airfield's terminal: one floor, planned in `TERMINAL`. */
+function terminal(l: Lot): Plan {
+  const { w, d } = lotFrame(l), R = w - WALL, B = d - WALL, T = TERMINAL, p: Plan = { lot: l, use: 'offices', levels: [], units: new Map(), basement: false, lift: false, low: 0, gone: new Map() };
+  const level: Level = { n: 0, y: levelY(0), ceil: 4.2, rooms: [], openings: [] }; p.levels.push(level);
+  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number) => { level.rooms.push({ kind, u0, v0, u1, v1, place: -1 }); };
+  const door = (type: DoorType | null, u: number, v: number, wide: number, h = type ? DOOR_H : OPEN) => { level.openings.push({ u, v, along: 'u', w: wide, h, type, place: -1, key: l.id * 10000 + 100 + level.openings.length }); };
+  room('concourse', WALL, WALL, R, T.hall); door('street', entryU(l), WALL / 2, 1.2);
+  room('checkpoint', WALL, T.hall + 0.12, T.split, B); door(null, T.gate, T.hall + 0.06, 2.6, 2.8);
+  room('baggage', T.split + 0.12, T.hall + 0.12, R, B); door(null, 19, T.hall + 0.06, 6, 2.8);
+  level.openings.push({ u: T.gate, v: d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: -1, key: BACK_KEY(l.id) });
   return p;
 }
 
