@@ -24,7 +24,7 @@ const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r 
 
 /** One reusable screen for every conversation and phone page. It redraws after each action. */
 export class Panel {
-  private make: (() => View) | null = null; private msg = ''; private wide = false; private split = '';
+  private make: (() => View) | null = null; private msg = ''; /** What colour the message is in on the new phone: red for a no, green for done. */ private msgTone = ''; private wide = false; private split = '';
   constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}) {}
   private pc = false;
   /** Sections whose explanation is open. */ private told = new Set<string>();
@@ -45,7 +45,7 @@ export class Panel {
     this.make = make; this.msg = msg; this.draw(true);
   }
   close() { if (!this.make) return; this.make = null; this.trail = []; this.rail = []; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') this.msg = r; else if (r) { this.msg = r.text; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
+  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.msgTone = 't-you'; } else if (r) { this.msg = r.text; this.msgTone = r.ok ? 't-cash' : 't-bad'; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
@@ -84,10 +84,10 @@ export class Panel {
     // Opening a screen that is already behind this one goes back to it, rather than stacking a second copy.
     if (fresh) { const at = this.trail.findIndex(t => t.title === v.title); if (at >= 0) this.trail.length = at; }
     this.title = v.title; this.rail = v.hub?.rail ?? [];
-    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, crewed = this.el.querySelector('.crewlist')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
-    x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', 'msg', msg), x);
+    x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', `msg${v.hub && this.msg ? ` ${this.msgTone}` : ''}`, msg), x);
     if (v.leave) { const b = h('button', 'leave', v.leave.label); b.onclick = v.leave.run; x.before(b); }
     if (v.hub?.swap) { const b = h('button', 'leave', v.hub.swap.label); b.onclick = v.hub.swap.run; x.before(b); }
     if (this.trail.length) { const b = h('button', 'back', '← Back'); b.onclick = () => this.back(); x.before(b); }
@@ -144,6 +144,6 @@ export class Panel {
       screen.push(main, foot);
     } else screen.push(body, foot);
     this.el.className = `${v.tone ?? 'goal'}${this.wide || v.hub ? ' wide' : ''}${v.skin ? ` ${v.skin}` : ''}${v.hub ? ' hubbed' : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
-    if (!fresh) { body.scrollTop = old; const list = this.el.querySelector('.hublist'); if (list) list.scrollTop = listed; if (v.skin === 'plan') col.scrollTop = side; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
+    if (!fresh) { body.scrollTop = old; const list = this.el.querySelector('.hublist'); if (list) list.scrollTop = listed; const hands = this.el.querySelector('.crewlist'); if (hands) hands.scrollTop = crewed; if (v.skin === 'plan') col.scrollTop = side; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
   }
 }

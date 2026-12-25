@@ -9,7 +9,7 @@ import type { Biz, Furn, Person, Sim } from './sim';
  * Who works on what, and how many people a place can hide. A worker's place and role are the crew fields on the person;
  * this adds which machines and racks there are theirs. With nothing chosen they look after all of them.
  */
-export interface Job { /** The place it was chosen for. A move forgets it. */ post: number; /** A whole production chain, by id. */ chain?: string; /** Single machines and racks, by furniture id. */ at?: number[] }
+export interface Job { /** The place it was chosen for. A move forgets it. */ post: number; /** A whole production chain, by id. */ chain?: string; /** Single machines and racks, by furniture id. */ at?: number[]; /** Taken off every station, and waiting to be put somewhere. */ idle?: boolean }
 export interface CrewWork { jobs: Record<string, Job>; /** Places already reported as crowded. */ told: number[] }
 
 export const isMachine = (f: Furn) => !!FURN[f.kind].recipe;
@@ -37,6 +37,7 @@ export function looksAfter(sim: Sim, p: Person, f: Furn) {
 export function assigned(sim: Sim, p: Person, f: Furn) {
   if (f.lot !== p.post) return false;
   const j = jobOf(sim, p); if (!j) return true;
+  if (j.idle) return false;
   if (j.chain) return ASSIGN.chains.find(c => c.id === j.chain)?.makes.includes(f.kind) ?? true;
   const picked = (j.at ?? []).filter(id => sim.state.furn.some(o => o.id === id && o.lot === p.post && isMachine(o)));
   return picked.includes(f.id);

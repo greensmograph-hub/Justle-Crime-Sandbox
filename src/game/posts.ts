@@ -225,6 +225,6 @@ export const postsPlay: Play = {
 /** What a worker in sight is doing just now, or nothing for one who is somewhere else. */
 export const doing = (g: Game, p: Person) => rosters.get(g)?.hands.get(p.id)?.doing ?? sellingNow(g, p.id);
 export const jobLabel = (g: Game, p: Person) => {
-  const j = jobOf(g.sim, p); if (!j) return '';
+  const j = jobOf(g.sim, p); if (!j) return ''; if (j.idle) return 'unassigned';
   return j.chain ? ASSIGN.chains.find(c => c.id === j.chain)?.name ?? '' : `${j.at?.length ?? 0} picked`;
 };
