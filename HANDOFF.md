@@ -43,6 +43,7 @@ The war for the city is built (README "The war for the city"). **The endings now
 - **The run's record.** `recordRun(sim, { way, title, text, took })` is what the final screen gets. `endRun` ends the game. `passOn` keeps the old boss's record and the game goes on (`pastBosses`).
 - **The final screen.** `src/ui/winScreen.ts` is a placeholder. The Claude project is building the shared win screen, which goes there.
 - **The way back.** Call the game's `hooks.keepCopy?.()` before the last step: the final screen then offers to go back to it.
+- **Federal prison is built** (README "Federal prison"). `serve` in `src/sim/prison.ts` jumps the calendar. A new feature with hour timers or work under way should be cleared there.
 - **Testing.** The "After the war" scenario on the test tour starts just after it (`afterTheWar` in `src/tour/afterwar.ts`). Add each ending's task to it, and its tests to `test/endings.test.ts`.
 
 The Claude project is building Grow House in three lengths, the shared win screen and the story of War For The City (it is editing `src/sim/war.ts` and the feds code, so keep changes there small).
