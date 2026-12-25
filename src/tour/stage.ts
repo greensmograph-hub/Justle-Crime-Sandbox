@@ -1,3 +1,4 @@
+import { wallSpot } from '../sim/wallfit';
 /** What a jump uses to set a scene: find the right place, stand the player there and put people in front of them. */
 import type { Actor, ActorKind } from '../game/actors';
 import type { Game, Target } from '../game/game';
@@ -23,10 +24,12 @@ export function own(sim: Sim, b: Biz) { sim.signOver(b, 'owned'); return b; }
 
 /** Puts a piece of furniture in the first place in a room where it fits. */
 export function furnish(sim: Sim, lot: number, kind: FurnKind) {
+  const put = (u: number, v: number, rot: number) => { const piece = { id: sim.state.nextId++, kind, lot, u, v, rot, load: {}, left: 0, done: 0 }; sim.state.furn.push(piece); return piece; };
   const f = lotFrame(sim.city.lots[lotOf(lot)]), D = shopDepth(sim.city.lots[lotOf(lot)]);
   for (let v = D - 0.5 - FURN[kind].d / 2; v > 1; v -= 0.4) for (let u = 0.3 + FURN[kind].w / 2; u < f.w - 0.3; u += 0.4) for (const rot of [0, 1]) {
     if (!sim.fits(lot, kind, u, v, rot)) continue;
-    const piece = { id: sim.state.nextId++, kind, lot, u, v, rot, load: {}, left: 0, done: 0 }; sim.state.furn.push(piece); return piece;
+    const at = FURN[kind].wall ? wallSpot(sim, lot, kind, u, v) : null;
+    return at ? put(at.u, at.v, at.rot) : put(u, v, rot);
   }
   return null;
 }

@@ -73,7 +73,13 @@ function card(g: Game, panel: Panel, corner: number, back: () => void): View {
   return { title: name(sim, corner), sub: `Your corner in ${place(sim, corner)}`, tone: look ? TONE[look] : 'goal', leave: { label: 'Back', run: back }, rows };
 }
 const openCard = (g: Game, panel: Panel, corner: number) => { const back = backTo(panel); picked.delete(g); panel.open(() => card(g, panel, corner, back)); };
-const line = (g: Game, panel: Panel, corner: number): Row => { const { sim } = g, q = pitchAt(sim, corner), look = lookOf(sim, corner); return { label: name(sim, corner), tone: look ? TONE[look] : undefined, note: `${q ? `${sim.state.people[q.who].first} sells ${waresOf(q)} · ${money(q.today.took)} today${pressAt(sim, corner) ? ' · rivals pushed in' : q.skim?.told ? ' · money looks light' : ''}` : place(sim, corner)}${look ? ` · ${look}` : ''}`, run: () => openCard(g, panel, corner) }; };
+/** What is wrong on a worked corner and wants the player, the worst first. */
+export function troubles(sim: Sim, corner: number): string[] {
+  const q = pitchAt(sim, corner); if (!q) return [];
+  const p = sim.state.people[q.who], raid = sim.state.x.corners.raid;
+  return [...(pressAt(sim, corner) ? ['rivals pushed in'] : []), ...(raid && raid.corner === corner && !raid.warned && sim.now() - raid.at < 24 ? ['police swept it'] : []), ...(q.skim?.told ? ['money looks light'] : []), ...(goodsOf(q).some(k => supply(sim, p, k).n) ? [] : ['nothing left to sell'])];
+}
+const line = (g: Game, panel: Panel, corner: number): Row => { const { sim } = g, q = pitchAt(sim, corner), look = lookOf(sim, corner), wrong = troubles(sim, corner); return { label: name(sim, corner), tone: wrong.length ? 'bad' : look ? TONE[look] : undefined, alert: wrong.length > 0, note: `${wrong.length ? `${wrong.join(' · ').replace(/^./, c => c.toUpperCase())} · ` : ''}${q ? `${sim.state.people[q.who].first} sells ${waresOf(q)} · ${money(q.today.took)} today` : place(sim, corner)}${look ? ` · ${look}` : ''}`, run: () => openCard(g, panel, corner) }; };
 /** Every corner the player holds: the ones being worked, then the ones that suit something best. */
 function list(g: Game, panel: Panel, back: () => void): View {
   const { sim } = g, on = new Set(worked(sim)), best = (c: number) => Math.max(...GOODS.map(k => SELL[k].fits[kindOf(sim, c)])), all = held(sim).filter(c => !on.has(c)).sort((a, b) => best(b) - best(a) || a - b);

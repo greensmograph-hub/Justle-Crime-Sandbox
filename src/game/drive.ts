@@ -46,15 +46,14 @@ export function breakIn(g: Game, c: Car) {
     if (o === 'won') { c.open = true; if (g.commit(7)) c.seen = true; sitIn(g, c); hotWire(g, c); tripped(g, c); } else if (o === 'lost') alarm(g, c);
   });
 }
-/** A car that locks by fob. The scanner's copy opens it and starts it, so there are no wires. */
+/** A car that locks by fob. The scanner's copy opens it, and then it takes the wires and the revs like any other. */
 function fobIn(g: Game, c: Car) {
-  const run = () => { sitIn(g, c); takeCar(g, c); };
-  if (c.open) { run(); return; }
+  if (c.open) { sitIn(g, c); hotWire(g, c); return; }
   if (!hasScanner(g.sim)) { g.sfx('tick'); g.hooks.toast(`The ${SPECS[c.kind].name} locks by key fob. You need a fob scanner, sold at phone and chop shops`, 'bad'); return; }
   scanFob(g, SPECS[c.kind].lock, o => {
     if (o === 'lost') alarm(g, c);
     if (o !== 'won') return;
-    c.open = true; if (g.commit(7)) c.seen = true; run(); g.hooks.toast(`The ${SPECS[c.kind].name} takes your copy of its fob`, 'good'); tripped(g, c);
+    c.open = true; if (g.commit(7)) c.seen = true; g.hooks.toast(`The ${SPECS[c.kind].name} takes your copy of its fob. Now get it started`, 'good'); sitIn(g, c); hotWire(g, c); tripped(g, c);
   });
 }
 function hotWire(g: Game, c: Car) {

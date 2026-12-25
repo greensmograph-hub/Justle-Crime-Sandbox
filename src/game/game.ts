@@ -1,3 +1,4 @@
+import { wallSpot } from '../sim/wallfit';
 import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { swingAt, type Hittable } from './breaking';
@@ -434,6 +435,8 @@ export class Game {
       const near = (f: Furn) => Math.hypot(f.u - u, f.v - v), still = this.sim.furnIn(r.lot).filter(f => f.kind === 'still' && near(f) < 1.1 && !this.sim.furnIn(r.lot).some(q => q.kind === 'vent' && Math.hypot(q.u - f.u, q.v - f.v) < 0.01)).sort((a, b) => near(a) - near(b))[0];
       if (still) ({ u, v, rot } = still);
     }
+    // Some things only go on a wall, and take the nearest one.
+    if (FURN[h.furn].wall) ({ u, v, rot } = wallSpot(this.sim, r.lot, h.furn, u, v) ?? { u, v, rot });
     this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, rot) && !powerShort(this.sim, r.lot, h.furn);
   }
 
