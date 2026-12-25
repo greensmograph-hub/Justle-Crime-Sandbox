@@ -1,5 +1,6 @@
-import { bore, crossingOf, inBore, inward, outOfTown } from '../world/country';
+import { DECK, bore, crossingOf, inBore, inward, outOfTown } from '../world/country';
 import { SPECS } from './carPhysics';
+import type { Car } from './traffic';
 import type { Play } from './features';
 import type { Game } from './game';
 import { bringAlong } from './dolly';
@@ -46,8 +47,23 @@ export function arriveOver(g: Game) {
   const { name } = g.city.country!; g.hooks.fade(`${outOfTown(g.city, p.x) ? name : g.city.districts[g.corner().district].name}\n${clockText(g.sim.state.hour)}`); g.hooks.save();
 }
 
+/**
+ * The patrol cars that stand behind the police barrier at each end of a bridge while the player is wanted. They are only
+ * there to be seen, lights going: nobody can get as far as them.
+ */
+const posted = new WeakMap<Game, Car[]>();
+/** Where they stand: metres past the barrier, across the road, and how far each is turned from facing back to land. */
+const PATROL: readonly [deep: number, across: number, turn: number][] = [[2.4, -2.2, 1.15], [3.2, 2.2, -1.15], [8.5, 1.4, 0.2]];
+function patrol(g: Game) {
+  const want = !!g.city.country && g.wanted > 0 && crossingOf(g.city) === 'bridge', cars = posted.get(g);
+  if (want === !!cars) return;
+  if (cars) { g.traffic.decor = g.traffic.decor.filter(c => !cars.includes(c)); posted.delete(g); return; }
+  posted.set(g, ([0, 1] as const).flatMap(end => PATROL.map(([deep, across, turn]) => { const q = comingOut(g, end, DECK + deep, across); /* The deck goes on under them, though past its end the ground counts as water. Not 'parked', or the light bars stay dark, and not 'traffic', whose headlight beams would lie on the water. */ return Object.assign(g.traffic.dress(q.x, q.z, q.yaw + turn, 0, 'police'), { y: 0, mode: 'crew' as const }); })));
+}
+
 export const tunnelPlay: Play = {
   step(g) {
+    patrol(g);
     if (!g.city.country || g.drone.on || g.flung || g.riding) return;
     const c = g.driving, q = c ?? g.player, at = depth(g, q.x, q.z), w = ways.get(g) ?? { told: false }; ways.set(g, w);
     if (!at || at.deep < 2) { if (!at) w.told = false; return; }

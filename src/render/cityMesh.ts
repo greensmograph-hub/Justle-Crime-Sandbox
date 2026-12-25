@@ -168,6 +168,12 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   /** Props no block has drawn yet. */
   const loose = new Set(city.props);
+  // Seats and tables can make way for barrel fires and barriers, so where each one is in the meshes is noted.
+  const swaps: Swappable = new Map(), drawn = new WeakMap<MeshBuilder, THREE.Mesh>(); group.userData.swaps = swaps; group.userData.drawn = drawn;
+  const drawProps = (d: MeshBuilder, p: Prop, walls: Colliders, smart: boolean, lite: boolean) => {
+    const from = d.verts; streetProp(d, p, walls, smart, lite);
+    if (!d.dry && (p.kind === 'cafe' || p.kind === 'chess' || p.kind === 'picnic' || p.kind === 'bench')) { const list = swaps.get(p) ?? []; if (!list.length) swaps.set(p, list); list.push({ of: d, from, to: d.verts }); }
+  };
   // One mesh per block, so off-screen blocks cost nothing.
   const drawBlock = (b: Block, dry: boolean, walls: Colliders, glass: Glass) => {
     let m = builder(dry); const kind = b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind, slab: Paint = { tex: 'sidewalk', scale: 3, tint: GROUND_CUT, color: PAVED[kind] };
@@ -209,13 +215,13 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     // Everything small is drawn twice, in full for blocks nearby and plainly for the rest.
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id && !l.grown), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
-      const d = pen(dry); for (const p of props) streetProp(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
+      const d = pen(dry); for (const p of props) drawProps(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
       for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, l.barn ? BARNS : tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
         if (l.barn) { barnTop(d, l, lite ? null : walls, color, lite); continue; }
         if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
         roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
       if (!lite) for (const h of heaps) if (h.block === b.id) heap(d, h, CURB);
-      if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; } // the plain version is enough to cast a shadow
+      if (d.triangles) { const small = mesh(d); drawn.set(d, small); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; } // the plain version is enough to cast a shadow
     }
     if (lod.full || lod.lite) lods.push(lod);
     for (const l of city.lots) if (l.grown && l.block === b.id) raise(l);
@@ -229,8 +235,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const draw = (dry: boolean) => {
       const lod: LodPair = { at, near: false };
       for (const lite of [false, true]) {
-        const d = pen(dry); for (const p of props) streetProp(d, p, lite || (!dry && outOfTown(city, at.x0)) ? new Colliders() : walls, false, lite);
-        if (d.triangles) { const small = mesh(d); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; }
+        const d = pen(dry); for (const p of props) drawProps(d, p, lite || (!dry && outOfTown(city, at.x0)) ? new Colliders() : walls, false, lite);
+        if (d.triangles) { const small = mesh(d); drawn.set(d, small); if (lite) lod.lite = small; else lod.full = small; small.visible = lite; small.userData.shade = lite; }
       }
       if (lod.full || lod.lite) lods.push(lod);
     };
@@ -296,6 +302,19 @@ interface Growing { sites: Map<number, { meshes: THREE.Mesh[]; boxes: Box[]; soi
 function recording(walls: Colliders) {
   const boxes: Box[] = [], add: Colliders['add'] = (...a) => { const b = walls.add(...a); boxes.push(b); return b; };
   return { boxes, walls: Object.assign(Object.create(walls) as Colliders, { add }) };
+}
+/** Where each seat or table is: the meshes it was drawn into and its corners there. */
+type Swappable = Map<Prop, { of: MeshBuilder; from: number; to: number }[]>;
+const hidden = new WeakMap<object, Float32Array>();
+/** Takes a seat or table of the city's out of the picture, or puts it back. Its corners are all moved to one point. */
+export function hideProp(city: THREE.Group, p: Prop, hide: boolean) {
+  for (const q of (city.userData.swaps as Swappable).get(p) ?? []) {
+    const mesh = (city.userData.drawn as WeakMap<MeshBuilder, THREE.Mesh>).get(q.of); if (!mesh || hide === hidden.has(q)) continue;
+    const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, v = at.array as Float32Array;
+    if (hide) { const had = v.slice(q.from * 3, q.to * 3); hidden.set(q, had); for (let i = q.from; i < q.to; i++) v.set(had.subarray(0, 3), i * 3); }
+    else { v.set(hidden.get(q)!, q.from * 3); hidden.delete(q); }
+    at.addUpdateRange(q.from * 3, (q.to - q.from) * 3); at.needsUpdate = true;
+  }
 }
 /** Draws whatever has gone up, or opened, since the last look. Returns the buildings that are new. */
 export const growCity = (city: THREE.Group): Lot[] => (city.userData.grow as () => Lot[])();

@@ -65,6 +65,8 @@ export class FumesView {
     for (const k of ['aAt', 'aHow']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage));
     g.instanceCount = 0; this.mesh = new THREE.Mesh(g, material()); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
+  /** Fires that come and go, such as on a block that has run down. */
+  also(more: readonly { x: number; z: number }[]) { this.fires = [...this.city.props.filter(p => p.kind === 'firebarrel'), ...more].map(p => ({ x: p.x, y: CURB, z: p.z })); this.last = '-'; this.wait = -1; }
   /** `now` is in seconds. */
   update(eye: { x: number; z: number }, now: number) {
     this.began ||= now; // small numbers keep the motion smooth on the graphics card

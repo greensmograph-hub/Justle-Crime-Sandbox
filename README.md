@@ -618,7 +618,7 @@ New games have a county outside town (`options.country`; older saves leave it ou
 - **Layout.** Four blocks by three: one of shops by the main road, three of houses, five farms, two woods and a lake with a jetty. Barns are one-floor sheds with a hayloft on the roof (`Lot.barn`).
 - **The suburbs** are left out of town and `FILLS` says what goes in their place: rowhouses, then old town. Somebody whose home neighborhood is the suburbs keeps them in town.
 - **The crossing** out of town follows what map generation put past the city's edge (`crossingOf` in `src/world/country.ts`): a bridge where it is river or sea (Harbor Grid, Port Ashby, Bellmont, The Narrows), a tunnel where hills ring the city (Three Forks, Cutler Heights). It is worked out and never saved, so games with the county get the right one on loading. The county end matches, with a river along its west side where there is a bridge.
-- **Going across** is `src/game/tunnel.ts`, with times in `TUNNEL_RIDE` and distances in `CROSS`. It moves the clock, clears the street and brings new traffic. It is shut while the player is wanted, and on a bridge a police barrier stands where the deck stops. A motorcycle takes a car's time. A bridge is drawn `SPAN_OUT` metres out, past the fog, and travelled for `DECK`; the screen fades well before that, and only for somebody heading out over the water.
+- **Going across** is `src/game/tunnel.ts`, with times in `TUNNEL_RIDE` and distances in `CROSS`. It moves the clock, clears the street and brings new traffic. It is shut while the player is wanted, and on a bridge a police barrier stands where the deck stops, with patrol cars behind it (`patrol`, drawn like other set dressing). A motorcycle takes a car's time. A bridge is drawn `SPAN_OUT` metres out, past the fog, and travelled for `DECK`; the screen fades well before that, and only for somebody heading out over the water.
 - **Taxis** go both ways. The cab drives onto the bridge or into the tunnel, comes out the other side and drives on (`cross` in `src/game/taxi.ts`). It adds `TAXI.tunnel` to the fare (a toll on a bridge) and takes `TAXI.tunnelHours`. No cabs cruise the county, so one has to be called from the phone, and takes `TAXI.away` hours longer to come.
 - **Meshes** of the county are built on the first visit (`visitCounty` in `src/render/cityMesh.ts`). At load its builders run dry (`MeshBuilder.dry`), so its walls and window panes are there from the start.
 - **Crew vans** go across too: `way` in `src/sim/routes.ts` marks the hop from one mouth to the other, and the van spends 20 minutes in between.
@@ -740,6 +740,19 @@ The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `sr
 - **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
 - **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
 - **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
+
+### How the block looks
+
+The blocks round a corner also change with what sells there most (`src/sim/scenes.ts`). The level rises at most 20 a day and fades when selling stops. A new product starts only after the old look has gone. It covers gang corners too, and it changes looks only: no price, sale or police number reads it.
+
+| Sells most | What turns up |
+|---|---|
+| Brick | Rusted cars at the kerb and in lots, tents and tarps, trash, barrel fires, stray cats and dogs. Seats and tables give way to fires and concrete barriers |
+| Vapes | A park jam with a boombox and dancers, people hanging about, graffiti, tuner cars, and a meet if there is a parking lot |
+| Weed | Vendors with CDs and racks of clothes, a perfume oil stand with a radio and incense, performers and dog walkers |
+
+`src/world/blockScene.ts` decides where things go, from the city's seed. Nothing goes on a road, in an alley, across a door or driveway, or in the middle of a pavement, and the fronts of your own places are left alone. `src/game/blockScene.ts` puts things out only where you are not looking, for at most three corners near you, with up to 18 extra people.
+
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

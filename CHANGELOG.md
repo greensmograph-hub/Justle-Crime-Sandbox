@@ -8,6 +8,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
 - Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.
 - Smashing a place up: if somebody has to ring the police, you now get about 25 seconds, counted down above your health, and leaving in time loses them. An officer who sees it still comes at once. On a bust up job, an orange arrow hops over each thing to wreck.
+- The blocks round a corner now change with what sells there most, a step a day. Brick runs a block down, with rusted cars, tents, barrel fires, trash and strays. Vapes turn it into a party, with a park jam, a boombox, graffiti and tuner cars. Weed sets up a street market of CDs, clothes racks, a perfume oil stand, performers and dog walkers. It fades when selling stops and changes looks only.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.
@@ -23,7 +24,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.
 - Messages about a corner crew now say what changed and by how much, such as your loyalty with them or the boss's trust, including when they handle a gang without you. Their card shows loyalty as a number too.
 - Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
-- The road out of town now suits the city. Where river or sea lies past the edge it crosses a long bridge, and where hills ring the city it still goes through the tunnel. Driving, walking, taxis (the $20 is a toll on a bridge) and crew vans all use it, the police shut it the same way, and the county end matches. Games you have already started get the right one.
+- The war for the city. A crew you raised into a strong small gang can take on every other gang. Start it yourself from Rivals (Tab), or advise them to start it. The game asks you to confirm, because there is no calling it off.
+- Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
+- It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. Pay a lawyer or burn their file in those days to stop it. A new scenario, The war for the city, starts just before it.
+- The county is overgrown: grass, weeds, ferns, wildflowers, bushes and reeds in the woods, round the lake, along the fences and verges and at the foot of the trees. Roads, fields, yards' paths and drives and doorways stay clear. Saved games with a county get it too.
+- The road out of town now suits the city. Where river or sea lies past the edge it crosses a long bridge, and where hills ring the city it still goes through the tunnel. Driving, walking, taxis (the $20 is a toll on a bridge) and crew vans all use it, the police shut it the same way, with a barrier and flashing patrol cars across a bridge, and the county end matches. Games you have already started get the right one.
 
 ## 0.72.0
 
@@ -36,11 +41,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A weed corner's markup is lower, so a corner selling bags earns a little more than one selling loose weed did.
 - Cured jars and edibles can be sold by hand in the street. Corners sell bags first, then jars and edibles, and loose weed only when there is nothing else.
 - Bagging by hand: buds bounce in, each bag wobbles, and a heat sealer claps it shut.
-- The war for the city. A crew you raised into a strong small gang can take on every other gang. Start it yourself from Rivals (Tab), or advise them to start it. The game asks you to confirm, because there is no calling it off.
-- Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
-- It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. Pay a lawyer or burn their file in those days to stop it. A new scenario, The war for the city, starts just before it.
-- The county is overgrown: grass, weeds, ferns, wildflowers, bushes and reeds in the woods, round the lake, along the fences and verges and at the foot of the trees. Roads, fields, yards' paths and drives and doorways stay clear. Saved games with a county get it too.
-- Lock-ups and warehouse space in your apartment building come with it: no rent, no price, no upkeep. A game already under way gets them on loading, and the deposit on one you rented comes back.
 - Shops that make things now use up their supplies and get deliveries overnight: bicycle, clothing, jewelry and print shops, tattoo parlors, diners, click farms and garages. They sell you only what they can spare, so what is on offer changes from day to day. When one runs short it buys from you at list price, and what you sell it goes on its shelves.
 - Two wholesalers supply those shops, and will sell to you by the crate for less than shop prices once you have a shop of your own or a shopkeeper puts in a word. Phone, Order page, shows the way.
 - A shopkeeper who put in a word minds if you sell shops the goods their wholesaler carries. Each takes it their own way: some want a share, some don't care, some will shut you out. What they say when you ask gives it away, and you can tell them up front or keep quiet.
