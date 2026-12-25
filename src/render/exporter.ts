@@ -3,7 +3,7 @@ import { YARD_WALLS, garageDoor, garageNow, garages, type Garage } from '../game
 import { HIGH, garageHoles } from '../game/towerGarage';
 import type { Game } from '../game/game';
 import { onYard, yardOf } from '../sim/exporter';
-import { CURB, WALL, lotFrame } from '../world/city';
+import { CURB, WALL, lotFrame, type City } from '../world/city';
 import { flatTire, hangingLamp, oilStain, rollerDoor, tireRack, toolChest, workbench } from './garageSet';
 import * as M from './models';
 import { Rng } from '../core/rng';
@@ -12,6 +12,21 @@ import { MeshBuilder } from './mesh';
 import { Shape } from './shape';
 
 const FAR = 150;
+/**
+ * The paved floor of the lot and its painted lines, as one surface that takes the place of the quay's paving. It is part
+ * of the city's mesh, so it is there however far off the lot is seen from.
+ */
+export function yardFloor(m: MeshBuilder, city: City, from: number) {
+  const y = yardOf(city), hand = y.rx * -y.sz - y.rz * -y.sx > 0 ? 1 : -1, wide = y.wide / 2, deep = y.deep / 2;
+  /** u to the right as seen from the way in, z back toward the city. */
+  const rect = (u0: number, z0: number, u1: number, z1: number) => { const p = onYard(y, u0 * hand, -z0), q = onYard(y, u1 * hand, -z1); return [Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z)] as const; };
+  const floor = { tex: 'white', color: 0xa9adb0, glow: 0.85 } as const, line = { tex: 'white', color: 0xf2f2ee, glow: 0.85 } as const;
+  const [x0, z0, x1, z1] = rect(-wide, -deep, wide, deep); m.carve(from, x0, -0.05, z0, x1, CURB + 0.012, z1); m.quad([x0, CURB, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 1, 1, floor);
+  const paint = (u0: number, za: number, u1: number, zb: number) => m.inlay(from, ...rect(u0, za, u1, zb), CURB, line);
+  // Bays along the open side, painted with a ruler, and an arrow in.
+  for (let i = 0; i < 4; i++) paint(8.4, 5.4 - i * 3.1, 3.7, 5.5 - i * 3.1); paint(3.7, 5.5, 3.6, -3.9); paint(-0.08, 6.6, 0.08, 3.6);
+  for (let i = 0; i < 5; i++) { const half = 0.5 - i * 0.11; paint(-half, 3.6 - i * 0.22, half, 3.38 - i * 0.22); }
+}
 /**
  * The Exporter's lot on the quay, swept and freshly painted, and the garages with a wanted car behind their doors. The
  * lot and the far doors are one mesh, rebuilt only when a door comes or goes. The garage the player is near is a second,
@@ -34,12 +49,8 @@ export class ExporterView {
   /** Drawn from the way in, looking out to sea: x to the right along the shore, z back toward the city. */
   private lot(m: MeshBuilder, g: Game) {
     const y = yardOf(g.city), hand = y.rx * -y.sz - y.rz * -y.sx > 0 ? 1 : -1, o = onYard(y, 0, 0), a = new Shape(m, o.x, g.ground(o.x, o.z), o.z, y.rx * hand, y.rz * hand, -y.sx, -y.sz, 0.85, false, false), U = (u: number) => u * hand;
-    const floor = a.flat(0xa9adb0), line = a.flat(0xf2f2ee), steel = a.flat(0xc9ced3), dark = a.flat(0x2a2e34), lamp = a.flat(0xfff2cf, 1), glass = a.flat(0x9fc4d6, 0.95), red = a.flat(0xb8372c), wide = y.wide / 2, deep = y.deep / 2;
-    const slab = (u0: number, z0: number, u1: number, z1: number, h: number, p: typeof floor) => a.quad([Math.min(U(u0), U(u1)), h, Math.max(z0, z1)], [Math.max(U(u0), U(u1)), h, Math.max(z0, z1)], [Math.max(U(u0), U(u1)), h, Math.min(z0, z1)], [Math.min(U(u0), U(u1)), h, Math.min(z0, z1)], p);
-    const box = (u0: number, h0: number, z0: number, u1: number, h1: number, z1: number, p: typeof floor, top = p) => a.box(Math.min(U(u0), U(u1)), h0, Math.min(z0, z1), Math.max(U(u0), U(u1)), h1, Math.max(z0, z1), p, top);
-    slab(-wide, -deep, wide, deep, 0.012, floor);
-    // Bays along the open side, painted with a ruler, and an arrow in.
-    for (let i = 0; i < 4; i++) slab(8.4, 5.4 - i * 3.1, 3.7, 5.5 - i * 3.1, 0.02, line); slab(3.7, 5.5, 3.6, -3.9, 0.02, line); slab(-0.08, 6.6, 0.08, 3.4, 0.02, line); a.quad([-0.5, 0.02, 3.6], [0.5, 0.02, 3.6], [0.02, 0.02, 2.5], [-0.02, 0.02, 2.5], line);
+    const steel = a.flat(0xc9ced3), dark = a.flat(0x2a2e34), lamp = a.flat(0xfff2cf, 1), glass = a.flat(0x9fc4d6, 0.95), red = a.flat(0xb8372c);
+    const box = (u0: number, h0: number, z0: number, u1: number, h1: number, z1: number, p: typeof steel, top = p) => a.box(Math.min(U(u0), U(u1)), h0, Math.min(z0, z1), Math.max(U(u0), U(u1)), h1, Math.max(z0, z1), p, top);
     YARD_WALLS.forEach(([u0, v0, u1, v1, h], i) => {
       if (i < 5) { // a rail fence: posts, two rails and fine uprights
         const along = Math.abs(u1 - u0) > Math.abs(v1 - v0), n = Math.round((along ? Math.abs(u1 - u0) : Math.abs(v1 - v0)) / 1.4), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2; for (const t of [h - 0.12, 0.22]) box(along ? u0 : mu - 0.03, t, -(along ? mv - 0.03 : v0), along ? u1 : mu + 0.03, t + 0.07, -(along ? mv + 0.03 : v1), steel);

@@ -46,6 +46,8 @@ export interface AudioState {
   space?: Space;
   /** A race the player drives or watches: the revs of each engine, 0 to 1, and how loud it is. It takes the place of the car they sit in. */
   race?: { revs: number; loud: number; pan: number; skid: number }[];
+  /** A crowd within earshot, from 0, nobody, to 1, all of them yelling. */
+  crowd?: number;
   /** The way they face, in radians. Distant sounds keep their place when the player turns. */
   yaw?: number;
 }
@@ -405,6 +407,13 @@ const BEDS = {
   },
   /** Between stations, while the next one is being recorded. */
   static: () => { const f = band(1700, 0.6), g = low(3); return loop(2, () => f(rnd()) * (0.5 + 6 * Math.abs(g(rnd()))), 0.95); },
+  /** A couple of dozen people waiting for something, and somebody clapping. */
+  crowd: () => { const v = Array.from({ length: 9 }, (_, i) => talker(105 + i * 17, 0.85)), air = band(900, 0.8), clap = band(1400, 1.2); return half(loop(7, t => v.reduce((n, f) => n + f(), 0) * 0.3 + air(rnd()) * (0.5 + 0.15 * Math.sin(TAU * t / 3.5)) + (Math.abs(rnd()) > 0.9985 ? 3 : 0) * clap(rnd()), 0.8)); },
+  /** The same people on their feet: shouting over each other, whooping and clapping. */
+  yell: () => {
+    const v = Array.from({ length: 11 }, (_, i) => talker(180 + i * 23, 0.97)), air = band(1500, 0.7), clap = band(1300, 1.1); let p = 0;
+    return half(loop(6, t => { const u = (t % 2) / 0.7, up = u < 1 ? Math.sin(Math.PI * u) : 0; p = (p + (520 + 420 * u) / SR) % 1; return v.reduce((n, f) => n + f(), 0) * 0.32 + air(rnd()) * (1 + 0.3 * Math.sin(TAU * t / 1.5)) + 0.16 * up * Math.sin(TAU * p) + (Math.abs(rnd()) > 0.995 ? 2.5 : 0) * clap(rnd()); }, 0.85));
+  },
   /** A desktop computer: fan air, a spindle whine and the heads chattering now and then. */
   hdd: () => {
     const a = low(700), h = band(2600, 3);
@@ -990,7 +999,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const n = r ? r.variants : 4, bend = r ? r.bend : 0.06, b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, level, 1 + (Math.random() * 2 - 1) * bend, heard ? world : fx, heard ?? { pan: 0, wet: PLAIN.has(name) ? 0 : here.wet / Math.max(1, here.reach) });
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0, race }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0, race, crowd = 0 }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -1008,6 +1017,9 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       hold('engine', other ? 0.1 * other.loud : 0, body, other ? 0.5 + other.revs * 1.55 : 1, 0.05, 'engine2', other?.pan ?? 0.4);
       hold('road', car && v > 1 ? Math.min(0.09, v * 0.004) : 0, body, 0.8 + Math.min(0.6, v * 0.02));
       hold('skid', own ? own.skid * 0.13 : car && skid > 0.12 ? skid * 0.13 : 0, body, 0.86 + skid * 0.2 + Math.min(0.12, v * 0.005), 0.05);
+      // People standing about, and over that the yelling, which only comes in once they are worked up.
+      hold('crowd', crowd > 0.02 ? 0.03 + crowd * 0.1 : 0, body, 0.94 + crowd * 0.12, 0.15);
+      hold('yell', Math.max(0, crowd - 0.4) * 0.34, body, 0.96 + crowd * 0.08, 0.12);
       hold('drone', drone ? 0.05 : 0, body, 1 + Math.min(0.35, v * 0.02));
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;

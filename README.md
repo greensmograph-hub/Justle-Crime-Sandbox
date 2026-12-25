@@ -575,7 +575,7 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 - **Odds.** A win pays more against a quicker car, and less the better the player has been doing (`form`).
 - **Driving for somebody** uses what was there: a gang must trust the player (`chain.ts`), a loss becomes a daily debt (`barter.ts`), a thrown race that comes out costs word and may call for a sit-down, and crews remember a loss that is not covered (`rise.ts`).
 - **In the street**, `src/game/races.ts` parks the cars, puts people beside them when nobody is looking, and takes them away again. Everybody it brings has a `kept` that starts with `race`.
-- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake and sounds. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge and lights. A mini-game with `still` stops the city's clock.
+- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake, the crowd's noise (`roar`, which builds down the strip and peaks at the start and a close finish) and horns. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge, lights and confetti. The `crowd` and `yell` loops in `src/audio.ts` follow `roar`, and `meetNoise` gives a soft murmur at the meet in the street. A mini-game with `still` stops the city's clock.
 - **What it earns**, over 30 days in 4 cities, about 23 meets each, racing for cash as long as the odds look good:
 
 | Car | Poor (skill 0.15) | Average (0.5) | Good (0.85) |

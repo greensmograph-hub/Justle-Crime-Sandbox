@@ -72,6 +72,13 @@ export class MeshBuilder {
       let rest = t; for (const [axis, v, dir] of sides) { const out: number[] = [], into: number[] = []; rest.forEach((p, k) => { const q = rest[(k + 1) % rest.length], a = (at(p, axis) - v) * dir, b = (at(q, axis) - v) * dir; (a >= 0 ? into : out).push(p); if (a >= 0 !== b >= 0) { const n = this.between(p, q, a / (a - b)); into.push(n); out.push(n); } }); for (let k = 2; k < out.length; k++) this.tri(out[0], out[k - 1], out[k]); rest = into; if (rest.length < 3) break; }
     }
   }
+  /**
+   * Paint let into a level surface drawn since a mark: that part of the surface is cut out and the paint laid in its place.
+   * Two surfaces a centimetre or two apart flicker from a distance, because the corners snap to the pixels.
+   */
+  inlay(from: number, x0: number, z0: number, x1: number, z1: number, y: number, p: Paint) {
+    this.carve(from, x0, y - 0.005, z0, x1, y + 0.005, z1); this.quad([x0, y, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 1, 1, p);
+  }
   /** A new corner part of the way from one to another. */
   private between(p: number, q: number, t: number): number {
     const mix = (a: ArrayLike<number>, w: number, k: number) => a[p * w + k] + (a[q * w + k] - a[p * w + k]) * t, n = this.vert(mix(this.pos, 3, 0), mix(this.pos, 3, 1), mix(this.pos, 3, 2), mix(this.uv, 2, 0), mix(this.uv, 2, 1), 1);

@@ -53,6 +53,7 @@ import { BreakerView } from './ui/strip';
 import { PH, PW } from './game/strip';
 import { GarageStage } from './render/garageStage';
 import { RaceView } from './ui/race';
+import { meetNoise } from './game/races';
 import { racesPanel } from './ui/races';
 import { flungBody, flungCamera } from './game/thrown';
 import { riders } from './render/riders';
@@ -194,7 +195,7 @@ class Session {
     const k = (a: string, b = '') => (held.has(a) || held.has(b) ? 1 : 0);
     const i: Input = { x: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), z: k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'), run: held.has('ShiftLeft'), aim: held.has('Mouse2'), jump: held.has('Space'), brake: held.has('Space'), up: k('Space') - k('KeyC'), crouch: held.has('KeyC') };
     this.game.update(dt, i); if ((this.growAt -= dt) <= 0) { this.growAt = 0.5; this.grow(); } if (held.has('Mouse0')) this.game.hold();
-    audio.ambience({ speed: (this.game.driving ?? this.game.riding)?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen && !SPECS[this.game.driving.kind].pedal || !!this.game.riding, low: !!this.game.riding, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], race: this.game.mini?.game instanceof RaceView ? this.game.mini.game.noise : undefined, ...this.listen(dt) });
+    audio.ambience({ speed: (this.game.driving ?? this.game.riding)?.speed ?? 0, night: uniforms.uNight.value, drone: this.game.drone.on, driving: !!this.game.driving?.stolen && !SPECS[this.game.driving.kind].pedal || !!this.game.riding, low: !!this.game.riding, skid: grind(this.game.driving), radio: this.game.radio, volume: SOUND_UP[grade(this.game.driving?.tune, 'sound')], race: this.game.mini?.game instanceof RaceView ? this.game.mini.game.noise : undefined, crowd: this.game.mini?.game instanceof RaceView ? this.game.mini.game.race.roar : meetNoise(this.game), ...this.listen(dt) });
     this.notify();
     if ((this.saveAt -= dt) < 0) { this.saveAt = 30; this.save(); }
   }

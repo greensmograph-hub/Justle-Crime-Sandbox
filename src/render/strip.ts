@@ -16,7 +16,9 @@ import { riders } from './riders';
  */
 const LAMPS = 28, SIDE = -10.5, /** How far behind the start and past the finish there is something to see. */ BACK = 40, ON = 130;
 /** Where people stand: by the start, by the finish, and a few in between. */
-const CROWD: [z: number, n: number][] = [[4, 12], [-STRIP.long, 12], [-110, 3], [-230, 3]];
+const CROWD: [z: number, n: number][] = [[4, 18], [-STRIP.long, 18], [-110, 5], [-230, 5]];
+/** Where the lamps that flash are: across the frame over the finish, on two posts by the start, and on the parked cars. */
+const FINISH = Array.from({ length: 8 }, (_, i): [number, number, number] => [-6.65 + i * 1.4, 5.65, -STRIP.long]);
 
 function scenery(): THREE.BufferGeometry {
   const m = new MeshBuilder(), r = new Rng(77), z0 = -STRIP.long - ON, z1 = BACK, road: Paint = { tex: 'asphalt', color: 0x8e8e96, scale: 6 }, white: Paint = { tex: 'white', color: 0xcfcfc8 }, dark: Paint = { tex: 'white', color: 0x1b1b1e }, steel: Paint = { tex: 'metal', color: 0x8a9098, scale: 2 };
@@ -40,9 +42,26 @@ function scenery(): THREE.BufferGeometry {
     z -= w + r.range(1, 7);
   }
   // A frame over the finish with its lights on, and tires stacked at both ends.
-  const f = -STRIP.long; m.box(-7.6, 0, f - 0.12, -7.4, 5.6, f + 0.12, steel); m.box(-7.6, 5.2, f - 0.3, 4.6, 6.1, f + 0.3, { tex: 'white', color: 0x141418 }, { tex: 'white', color: 0x222228 }); for (let x = -7; x < 4; x += 1.4) m.box(x, 5.45, f - 0.36, x + 0.7, 5.85, f + 0.36, { tex: 'white', color: 0xff5a3a, glow: 1 });
+  const f = -STRIP.long; m.box(-7.6, 0, f - 0.12, -7.4, 5.6, f + 0.12, steel); m.box(-7.6, 5.2, f - 0.3, 4.6, 6.1, f + 0.3, { tex: 'white', color: 0x141418 }, { tex: 'white', color: 0x222228 }); for (const z of [1.6, -3.4]) m.box(-7.75, 0, z - 0.06, -7.63, 2.6, z + 0.06, steel);
   for (const z of [6, 3, f - 3, f + 3]) for (let k = 0; k < 4; k++) m.box(-7.9, k * 0.22, z - 0.35, -7.25, k * 0.22 + 0.2, z + 0.35, dark);
   return m.build();
+}
+/** Lamps that take turns, red and amber. One mesh each, shown and hidden. */
+function beacons(cars: Car[]): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  return [0, 1].map(turn => {
+    const m = new MeshBuilder(), lamp = (x: number, y: number, z: number, w: number, h: number, color: number) => m.box(x - w / 2, y, z - w / 2, x + w / 2, y + h, z + w / 2, { tex: 'white', color, glow: 1 });
+    FINISH.forEach(([x, , z], i) => { if (i % 2 === turn) m.box(x - 0.35, 5.45, z - 0.37, x + 0.35, 5.85, z + 0.37, { tex: 'white', color: turn ? 0xffb02e : 0xff3a2a, glow: 1 }); });
+    for (const [i, z] of [1.6, -3.4].entries()) lamp(-7.69, 2.6, z, 0.28, 0.24, i === turn ? 0xffb02e : 0x3a2a14);
+    // Hazards on the cars that came to watch.
+    cars.forEach((c, i) => { if (i % 2 === turn) for (const e of [-0.7, 0.7]) lamp(c.x + Math.sin(c.yaw) * 2.1 + Math.cos(c.yaw) * e, 0.72, c.z + Math.cos(c.yaw) * 2.1 - Math.sin(c.yaw) * e, 0.2, 0.14, 0xffa020); });
+    return m.build();
+  }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+}
+/** Phones going off in the crowd: a few small white squares each time, in three sets. */
+function flashes(crowd: Body[]): THREE.BufferGeometry[] {
+  return [0, 1, 2].map(k => {
+    const m = new MeshBuilder(); crowd.forEach((q, i) => { if (i % 7 === k * 2) m.box(q.x + 0.28, 1.72, q.z - 0.09, q.x + 0.3, 1.9, q.z + 0.09, { tex: 'white', color: 0xffffff, glow: 1 }); }); return m.build();
+  });
 }
 /** A picture that says which lamp is nearest, the way the city's streets have one. */
 function lampLight(): THREE.DataTexture {
@@ -51,10 +70,12 @@ function lampLight(): THREE.DataTexture {
 }
 
 export class StripView {
-  private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(34, 1, 0.3, 260); private lamps = lampLight(); private cars: CarView; private people = new PeopleView(); private crowd: Body[] = []; private bodies: Body[] = []; private race: Drag | null = null; private parked: Car[] = []; private at = 0; private gap = 0;
+  private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(34, 1, 0.3, 260); private lamps = lampLight(); private cars: CarView; private people = new PeopleView(); private crowd: Body[] = []; private bodies: Body[] = []; private race: Drag | null = null; private parked: Car[] = []; private beacons: THREE.Mesh[] = []; private flashes: THREE.Mesh[] = []; private stand: { x: number; z: number }[] = []; private at = 0; private gap = 0;
   constructor(material: THREE.Material, models: CarModels) {
     this.cars = new CarView(models); this.camera.rotation.order = 'YXZ'; const road = new THREE.Mesh(scenery(), material); road.frustumCulled = false; this.scene.add(road, this.cars.group, this.people.group);
     const r = new Rng(11); for (const [i, kind] of (['sedan', 'coupe', 'pickup', 'cruiser'] as const).entries()) this.parked.push(carFor({ kind, color: 3 + i * 7, tune: { neon: i % 2 ? 0 : i + 1 } }, -13.6, (i < 2 ? 7 : -STRIP.long + 6) - (i % 2) * 9, Math.PI / 2 + 0.2)); for (const [z, n] of CROWD) for (let i = 0; i < n; i++) this.crowd.push({ x: -9.1 - (i % 3) * 0.85 - r.next() * 0.3, y: 0, z: z + (i - n / 2) * 0.95 + r.next() * 0.4, yaw: -Math.PI / 2 + r.range(-0.5, 0.5), look: r.int(0, 1e6), kind: 'civ', walk: 0, swing: 0, down: 0 });
+    const add = (g: THREE.BufferGeometry) => { const mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; this.scene.add(mesh); return mesh; };
+    this.beacons = beacons(this.parked).map(add); this.flashes = flashes(this.crowd).map(add); this.stand = this.crowd.map(q => ({ x: q.x, z: q.z }));
   }
   /** Draws the race over the whole canvas, and copies its middle into the window. The city is drawn over it afterwards. */
   draw(psx: PsxRenderer, race: Drag, dt: number, into: CanvasRenderingContext2D, wears: Body['wears']) {
@@ -69,8 +90,14 @@ export class StripView {
     cam.position.set(12.6 + this.gap + v * 0.03, 1.55 + shake(71) + this.gap * 0.1, -this.at - ahead + shake(53)); cam.rotation.set(0.01 + shake(61) * 0.1, Math.PI / 2 - 0.1, 0); cam.updateMatrixWorld();
     const bodies = this.bodies; bodies.length = 0;
     for (const [i, q] of this.crowd.entries()) if (Math.abs(q.z + this.at) < 34) {
-      const wild = race.roar > 0.35 + (i % 7) * 0.08, far = race.cars[0].z - q.z; q.yaw = -Math.PI / 2 - Math.max(-0.9, Math.min(0.9, far * 0.05)); q.pose = wild ? { upper: i % 3 === 0 ? 'point' : 'wave', raise: i % 4 === 1 ? 1 : 0 } : i % 4 === 2 ? { clip: 'crossArms' } : undefined; q.y = wild && i % 2 ? Math.abs(Math.sin(race.clock * 7 + i)) * 0.09 : 0; bodies.push(q);
+      // The louder it gets, the more of them are at it: waving, then jumping, then everybody with their hands up and pressing forward.
+      const wild = race.roar > 0.35 + (i % 7) * 0.08, mad = race.roar > 0.86, far = race.cars[0].z - q.z, home = this.stand[i]; q.yaw = -Math.PI / 2 - Math.max(-0.9, Math.min(0.9, far * 0.05)); q.pose = wild ? { upper: i % 3 === 0 ? 'point' : 'wave', raise: i % 4 === 1 || (mad && i % 4 !== 3) ? 1 : 0 } : i % 4 === 2 ? { clip: 'crossArms' } : undefined; q.y = wild && (mad || i % 2) ? Math.abs(Math.sin(race.clock * (6 + (i % 4)) + i * 1.7)) * (mad ? 0.22 : 0.09) : 0;
+      // Whoever the cars are passing leans in to see.
+      const near = Math.max(0, 1 - Math.abs(far) / 9); q.x = home.x + (wild ? near * 0.35 : 0); q.z = home.z + (wild ? Math.sin(race.clock * (2 + (i % 3)) + i) * 0.14 * race.roar : 0); bodies.push(q);
     }
+    // Red and amber take turns, faster once somebody has won. Never more than three times a second.
+    const turn = Math.floor(race.clock * (race.won !== null ? 5 : race.t >= 0 ? 3 : 1.4)) % 2; this.beacons.forEach((q, i) => { q.visible = i === turn; });
+    const pop = Math.floor(race.clock * 9); this.flashes.forEach((q, i) => { q.visible = race.roar > 0.75 && pop % 5 === i; });
     riders(race.cars, race.mine ? race.cars[0] : null, { wears }, cam.position, bodies);
     this.people.update(bodies, cam, dt); this.cars.update({ cars: [...race.cars, ...this.parked], tires: [], marks: race.marks, puffs: race.puffs, clock: race.clock, shown: null } as unknown as Traffic, cam, 130, 1);
     psx.render(this.scene, cam);

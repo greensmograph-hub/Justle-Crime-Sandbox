@@ -10,6 +10,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Taking a stolen car apart is a new game. The car stands in a garage, and its hood, engine, doors, seats, stereo, exhaust, trunk lid and wheels come off the real model and pile up on the floor until a bare shell is left. Each part has its own work by hand: bolts, battery clamps, a saw, an engine hoist, wires to cut and wheel nuts in a star. A list shows what is off, what is left and what each is worth. The pay is about what it was.
 - A wanted car in a tower now stands in a real garage. The roller door has slats, tracks, handles and grime, it rolls up once you have the code, and you walk in and drive the car out yourself.
 - Stripping a car and doing customers' jobs now happen in a garage with a lift, tool chests, a workbench, tire racks, hanging lights and oil stains, instead of out on the street.
+## Unreleased
+
+- A night at the races is louder and livelier: a crowd that builds from a murmur to a roar, horns, a roar off the line, jumping and waving fans, flashing lamps, camera flashes and hazards, more tire smoke and shake, confetti, and a photo finish when it is close. A soft crowd can be heard at the meet in the street.
+- The paving in the Exporter's lot on the quay no longer flickers. The same fault is fixed behind police stations, on the square at City Hall and on the parking decks.
 - Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.
 - The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
 - Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.
