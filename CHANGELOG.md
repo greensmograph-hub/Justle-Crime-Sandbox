@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- You can leave the country. In the days after the war for the city, "Leave the country" is on the phone under Rivals: take a commuter flight or a private jet from the county airfield, or a berth on a freighter from the end of the pier. Pay your way, have papers made, choose who comes and how much cash goes in the bag, then set out. The police are looking, federal agents wait by the way out, and the last stretch is on foot: walk while they look away and stand still when they look. Getting through ends the game on a screen with the money, places, crew, corners, the war and who left with you or stayed, and you can go back to before you set out.
+- New on the test tour: an "After the war" scenario.
+
 ## 0.74.0
 
 - A new phone design to try, with sections down the left side. Alerts lists what needs you and takes you to it. Places shows each place as a floor of stations, worst first, with its money and power at the top and what you can do about the station you pick. Crew keeps the list beside the card, so you can fix one person and click the next. Jobs lists your work and marks it on the map. Order, World and Me hold the other pages. Esc goes back a screen, M goes to the map and number keys pick a section. The classic phone is one click away, at the bottom of the phone or under Help, Settings.
