@@ -695,6 +695,7 @@ export const CHECKS: Check[] = [
       go: before(s => s.city.lots.find(l => !l.biz && !l.mark && !l.slant && [...planOf(s.city, l.id).units.values()].some(u => u.kind === 'warehouse' && u.level === 0))!, 'Warehouse', s => { s.state.hour = 12; }) },
   ]),
   ...group('New 7: your story', [
+    { id: 'grow-house-game', title: 'Grow house from New game', todo: 'Open New game, choose Grow house on the first step, go through the rest and Start. Look in your pockets, at home and outside, and at the goal on screen.', expect: 'You start with $800, a half-grown planter, a hand truck by the door, a bicycle outside, a marker on the garden supply and a goal of selling $3,000 of weed. It saves like any game. This builds a tour game, so your real save stays.', menu: 'setup' },
     { id: 'gh-new-game', title: 'Who you are and what city', todo: 'Open New game. Pick a kind of city, a home neighborhood and a past, or press "Surprise me". Start one and look around.', expect: 'The choices change how the city looks, where you live and what you start with. Each card says what it does.', menu: 'setup' },
     { id: 'gh-story', title: 'Legacy goals and trophies', todo: 'Open Empire on the phone and then "Legacy goals and trophies". Some goals are within reach: wait an hour and see which are met.', expect: 'Goals show their progress and stay met. A trophy arrives boxed at your place and can be put out.',
       go: flush(30000, s => { s.state.stats['sold:weed'] = 5000; s.state.stats.earned = 5e6; s.advance(2); }) },
@@ -1086,6 +1087,6 @@ export const CHECKS: Check[] = [
     { id: 'options', title: 'Options', todo: 'Change the picture and sound options and go back into a game. These are your real settings, so set them how you like after.', expect: 'The picture gets chunkier or sharper, sound turns off and on, and both are remembered after restarting.', menu: 'options' },
     { id: 'saving', title: 'Saving and continuing', todo: 'Put the crate somewhere odd and note your cash. Phone (Tab), Help, Settings, "Save and quit to the title". Press Test tour, then "Resume the tour game".', expect: 'You are where you left off, with the same cash and the crate where you put it. Your real Continue game is unchanged.',
       go: { sim: s => cash(s, 777), place: g => { atHome(g); const p = g.player; crate(g.sim, { x: p.x - Math.sin(p.yaw), y: CURB, z: p.z - Math.cos(p.yaw) }, 'snacks', 20); } } },
-    { id: 'newgame', title: 'New game settings', todo: 'Go through all four steps. Try unusual choices (Small or Large city, $5,000, $10,000 in the bank, Ruthless, Strict, Hard arrests) and Start. This builds a tour game, so your real save stays.', expect: 'The city size, cash, bank, gangs and goal in the game match what you chose.', menu: 'setup' },
+    { id: 'newgame', title: 'New game settings', todo: 'Choose Open city, go through the steps. Try unusual choices (Small or Large city, $5,000, $10,000 in the bank, Ruthless, Strict, Hard arrests) and Start. This builds a tour game, so your real save stays.', expect: 'The city size, cash, bank, gangs and goal in the game match what you chose.', menu: 'setup' },
   ]),
 ];
