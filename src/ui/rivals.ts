@@ -18,6 +18,7 @@ import type { Action, Row, View } from './panel';
 import { sideTone } from './tone';
 import { workRows } from './rough';
 import { answers, called, riseOf } from '../sim/rise';
+import { warRows } from './war';
 import { backedRows, coldView, crewChips, crewTable, crewTone, helpRows } from './rise';
 import { hangoutRows } from './hangouts';
 import { jobOf, laidUp } from '../sim/rough';
@@ -164,8 +165,8 @@ export function rankRows(sim: Sim): Row[] {
 }
 function page(g: Game): Row[] {
   const { sim } = g, r = sim.state.x.rivals, now = sim.now(), known = GANGS.filter(f => knownGang(sim, f));
-  if (!known.length && !r.crews.some(c => c.state === 'here' && knownCrew(sim, c.corner))) return [...backedRows(g), ...hangoutRows(g), { chips: [{ text: 'No gangs run into yet' }] }, { tip: 'Walk the city, or fly a drone over it. A gang appears here once you have been on its turf or dealt with its people.' }];
-  const rows: Row[] = [...backedRows(g), ...rankRows(sim), { h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'A corkboard in one of your places (Order, Room) shows everybody you know of in each gang.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
+  if (!known.length && !r.crews.some(c => c.state === 'here' && knownCrew(sim, c.corner))) return [...warRows(g), ...backedRows(g), ...hangoutRows(g), { chips: [{ text: 'No gangs run into yet' }] }, { tip: 'Walk the city, or fly a drone over it. A gang appears here once you have been on its turf or dealt with its people.' }];
+  const rows: Row[] = [...warRows(g), ...backedRows(g), ...rankRows(sim), { h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'A corkboard in one of your places (Order, Room) shows everybody you know of in each gang.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
   if (r.talk) { const t = r.talk; rows.push({ label: `Sit-down with the ${sim.factionName(t.gang)}`, main: true, note: `${venueName(sim, t).replace('in', 'In')}, ${now >= t.at ? 'now' : `from ${clock(t.at)}`} until ${clock(t.until)}`, run: () => { markTalk(g); return `Marked on your map. ${wayIn(t)}`; } }); }
   for (const f of known) {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });

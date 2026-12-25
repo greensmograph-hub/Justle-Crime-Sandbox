@@ -364,6 +364,20 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 /* Stealing a car */
 #minigame:has(.theft), #minigame:has(.craft) { top: auto; bottom: 28px; transform: translateX(-50%); width: min(560px, 92vw); }
 .theft { position: relative; }
+/* A clock that is running out: large, draining, and red and shaking at the end. */
+.theft .countdown { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 14px; margin-top: 6px; --tone: var(--bank); }
+.theft .countdown small { font-size: 26px; line-height: 1; text-transform: uppercase; color: var(--ink-2); }
+.theft .countdown b { grid-column: 2; grid-row: 1; min-width: 2ch; text-align: right; font-size: 112px; line-height: .72; font-weight: 400; color: var(--tone); }
+.theft .countdown span { grid-column: 1 / -1; display: block; height: 14px; margin-top: 8px; background: var(--fill); }
+.theft .countdown i { display: block; height: 100%; background: var(--tone); transform-origin: left; }
+.theft .countdown.low { --tone: var(--bad); }
+.theft .countdown.safe { --tone: var(--cash); }
+.theft .countdown.low b { animation: thump .5s steps(5) infinite; }
+.theft .countdown.last { animation: rattle .12s steps(2) infinite; }
+@keyframes thump { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes rattle { 0% { transform: translate(-3px, 1px); } 100% { transform: translate(3px, -1px); } }
+/* The canvas gives up some height for the clock, so the panel still fits a small window. */
+.theft.timed canvas { width: 86%; margin-inline: auto; }
 .theft canvas { display: block; width: 100%; aspect-ratio: 520 / 230; margin: 8px 0; }
 .theft .slips { position: absolute; right: 0; top: 4px; display: flex; gap: 5px; }
 .theft .slips i { width: 16px; height: 6px; background: var(--cash); }

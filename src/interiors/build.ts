@@ -7,7 +7,8 @@ import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom,
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Side, type Skin } from './kit';
-import { decayFlats, decayWall } from './decay';
+import { boardUp, decayFlats, decayWall } from './decay';
+import { drawDamage, type Hurt } from './damage';
 import { neglected } from '../world/rundown';
 import { keepsOwn, type Theme } from '../sim/decor';
 import { CLUB_THEMES } from './themes';
@@ -55,7 +56,7 @@ const CROWDED = 11600;
 const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's, and `worn` what they have put on one's walls and floor. */
-export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn, /** Places somebody has seen to, which are not run down. */ tidy: (place: number) => boolean = () => false): Built {
+export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn, /** Places somebody has seen to, which are not run down. */ tidy: (place: number) => boolean = () => false, /** What is broken in an apartment house. Null where the building is not one, and wear decides about boards. */ hurt: Hurt[] | null = null): Built {
   const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], cars: Kit['cars'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
@@ -116,10 +117,16 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         }
       }
       panel(t, b, low, high); } block(s, b);
+      // Boards go only where the windows really are smashed in, on a clean wall or not.
+      const boarded = !!hurt?.some(w => w.kind === 'windows' && w.area === (r.place >= 0 ? r.place : level.n < 0 ? 'basement' : 'common'));
+      if (boarded && !baked && axis !== 's') {
+        const from = (x: number) => (flip ? b - x : a + x), rough = new Rng((city.seed ^ Math.imul(l.id * 64 + (level.n + 1) * 4096 + n + 11, 0x2545f491)) >>> 0);
+        for (const h of holes) if (!h.door) boardUp(rough, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const e = dirv(from(x1) - from(x0)); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, { ...h, a: flip ? b - h.b : h.a - a, b: flip ? b - h.a : h.b - a }, glow);
+      }
       if (decay && !baked && axis !== 's') {
         // Measured from the left as somebody in the room sees it.
         const from = (x: number) => (flip ? b - x : a + x), left = holes.map(h => ({ ...h, a: flip ? b - h.b : h.a - a, b: flip ? b - h.a : h.b - a }));
-        wear.push(() => decayWall(decay, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const n = from(x1) - from(x0), e = dirv(n); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, y, top, left, glow));
+        wear.push(() => decayWall(decay, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const n = from(x1) - from(x0), e = dirv(n); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, y, top, left, glow, !hurt));
       }
     }
     // Floor and ceiling. The stairwell only has a floor where nothing leads down, and no ceiling at all.
@@ -154,6 +161,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     }
   }
   for (const put of wear) if (m.triangles < CROWDED) put();
+  if (hurt?.length) drawDamage(city, l.id, level, m, hurt, y, 0.8);
   if (plan.lift && !roof) {
     // Lift doors on the corridor. The shaft behind them is never seen.
     const steel: Paint = { tex: 'metal', color: 0xb8bcc4, glow: 0.8 }, q = liftOf(l), eu = -q.dv, ev = q.du;

@@ -72,7 +72,7 @@ export class CarView {
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
   update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
-    for (const c of t.cars) {
+    for (const c of t.decor.length ? [...t.cars, ...t.decor] : t.cars) {
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
       if (SPECS[c.kind].pedal) continue; // see bicycles.ts
       if (t.shown && c !== t.shown && d < 5) continue; // in the way of the one being looked at
@@ -97,7 +97,7 @@ export class CarView {
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(s.wide * 1.32, s.len * 1.14, 1)), 0x000000, 0.62, 2);
       this.glow(c, night); this.lamps(c, B, night, t.clock, true, alert);
     }
-    for (const q of this.husks) {
+    for (const q of t.scrap.length ? [...this.husks, ...t.scrap] : this.husks) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > far * far || dx * look.x + dz * look.z < -7) continue;
       G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z); this.put(this.ids.wreck.far, G, KIND.wreck.skins[0]);
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(SPECS.wreck.wide * 1.32, SPECS.wreck.len * 1.14, 1)), 0x000000, 0.62, 2);

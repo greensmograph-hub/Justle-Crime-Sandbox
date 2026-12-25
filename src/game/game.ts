@@ -159,12 +159,13 @@ export class Game {
   /** The ground the police are searching, which the maps draw. Getting clear of it shakes them sooner. */
   searchZone(): { x: number; z: number; r: number } | null { return this.wanted ? { ...this.crowd.lastSeen, r: 20 + 18 * this.wanted } : null; }
   /** A crime at the player's feet. It only brings police if somebody saw it, not counting the victim if one is given. */
-  commit(severity: number, victim?: Actor): boolean {
+  commit(severity: number, victim?: Actor, /** Given when somebody has to ring it in: called instead, if no officer saw it and the player is not already wanted. */ call?: () => void): boolean {
     const p = this.player;
     this.sim.crime(this.corner().district, severity); for (const f of PLAYS) f.crime?.(this, severity);
-    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
-    if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
-    return eyes;
+    const eyes = this.crowd.list.filter(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
+    if (call && !this.wanted && !eyes.some(a => a.kind === 'cop')) { if (eyes.length) call(); }
+    else if (eyes.length) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
+    return eyes.length > 0;
   }
   hurtPlayer(n: number) {
     if (this.fallen) return;

@@ -1,5 +1,6 @@
-import { CLEAN_TOOLS, cleanSpot, dirtAt, dirtSpots, isDirtPlace, scrubbedSpots, toolOf, type CleanTool, type DirtSpot } from '../sim/dirt';
+import { CLEAN_TOOLS, cleanSpot, dirtAt, dirtSpots, isDirtPlace, placeAt, scrubbedSpots, toolOf, type CleanTool, type DirtSpot } from '../sim/dirt';
 import { tire } from '../sim/needs';
+import { levelAt } from '../world/interior';
 import type { Play } from './features';
 import type { Game } from './game';
 import { cleaned, scrubbed } from './juice';
@@ -92,13 +93,15 @@ export const dirtPlay: Play = {
   },
   targets(g, near, out) {
     const p = g.player, r = g.roomAt(p.x, p.z, p.y);
-    if (!r || r.lot < 0 || !isDirtPlace(g.sim, r.lot)) return;
-    const d = dirtAt(g.sim, r.lot);
+    if (!r) return;
+    const place = placeAt(g.sim, r.building, levelAt(p.y), r.lot);
+    if (!isDirtPlace(g.sim, place)) return;
+    const d = dirtAt(g.sim, place);
     if (d < 8) return;
     const cur = active.get(g), tool = toolOf(g.sim);
     const verb = tool === 'mop' ? 'Mop' : tool === 'broom' ? 'Sweep' : null;
-    for (const s of cachedSpots(g, r.lot, d)) {
-      if (cur && cur.place === r.lot && cur.spot.id === s.id) continue;
+    for (const s of cachedSpots(g, place, d)) {
+      if (cur && cur.place === place && cur.spot.id === s.id) continue;
       if (!near(s.x, s.z, 2.4) || Math.abs(p.y - s.y) > 1.2) continue;
       const what = spotWord(s);
       out.push({
@@ -107,7 +110,7 @@ export const dirtPlay: Play = {
         z: s.z,
         reach: 2.5,
         label: verb ? `${verb} ${what}` : `Dirty ${what} (need a broom or mop)`,
-        act: () => startCleaning(g, r.lot, s),
+        act: () => startCleaning(g, place, s),
       });
     }
   },

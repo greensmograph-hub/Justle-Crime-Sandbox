@@ -7,14 +7,30 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
 - The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
+- Carjackers no longer just put you out of the car. When they reach it, a window says they have the drop on you and asks what you do: get out swinging, show them a gun, stamp on the gas, pay them off or hand it over.
+- The police bait car now brings its van: it pulls up behind you and plain clothes detectives jump out, while police nearby still come.
+- Finding a tracker has a large countdown that drains, turns red, shakes and ticks faster as it runs out.
+- Smashing a place up: if somebody has to ring the police, you now get about 25 seconds, counted down above your health, and leaving in time loses them. An officer who sees it still comes at once. On a bust up job, an orange arrow hops over each thing to wreck.
+- The blocks round a corner now change with what sells there most, a step a day. Brick runs a block down, with rusted cars, tents, barrel fires, trash and strays. Vapes turn it into a party, with a park jam, a boombox, graffiti and tuner cars. Weed sets up a street market of CDs, clothes racks, a perfume oil stand, performers and dog walkers. It fades when selling stops and changes looks only.
 - Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
 - Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
 - A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.
+- Run-down apartment buildings now have real damage, different in each: holes in the walls, broken doors, boarded windows, broken stairs, a dead boiler, blown fuses, a flooded basement, a leaking roof and more. The price comes down with it, and you can borrow the keys and walk round before you buy.
+- It matters. A flat with a broken door or a building with no power cannot be let, no heat or a leak lowers rent, floodwater ruins what you leave in the basement, and a roof left leaking comes through the top floor. Nothing ever shuts you in or out.
+- Fix any of it by hand in a repair game of its own: pry boards off without cracking the glass, set the boiler and light the pilot, swap fuses and match wires, hang a door, stop a leak and pump out the basement, patch walls. A clean job holds longer, and a botched try only spoils a little material.
+- Put operators and your superintendent on the building. They walk from job to job and you can watch them, one job each, in the order you choose, and they carry on while you are away. Experience and a tool belt make them faster and tidier. With nobody posted you can hire labor for a fee.
+- A Building page (Empire, once you own one) lists every flat, the halls, the basement and the roof with what is broken, who is on it and what is next, with one button to fix everything in order.
+- Buildings you already own keep as they were.
+- A run-down building you buy now comes with filthy halls and a filthy basement, and the rats and roaches that go with them. Mop and spray them yourself, or your people on the building will when they have no repair to do, and a superintendent does a round each morning. Left dirty, tenants complain and pay less.
 - You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
 - Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
 - A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.
 - Messages about a corner crew now say what changed and by how much, such as your loyalty with them or the boss's trust, including when they handle a gang without you. Their card shows loyalty as a number too.
 - Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
+- The war for the city. A crew you raised into a strong small gang can take on every other gang. Start it yourself from Rivals (Tab), or advise them to start it. The game asks you to confirm, because there is no calling it off.
+- Gangs pick sides, corners and shops change hands, shops shut at 7 PM and police fill the streets. Fight at the day's flashpoint, buy your side guns, send guards, buy a gang off or broker a peace at a sit-down.
+- It is won, lost or settled within a week, and then you are at the top of the federal list with 4 days before a warrant. Pay a lawyer or burn their file in those days to stop it. A new scenario, The war for the city, starts just before it.
+- The county is overgrown: grass, weeds, ferns, wildflowers, bushes and reeds in the woods, round the lake, along the fences and verges and at the foot of the trees. Roads, fields, yards' paths and drives and doorways stay clear. Saved games with a county get it too.
 
 ## 0.72.0
 
