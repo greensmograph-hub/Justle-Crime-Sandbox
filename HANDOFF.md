@@ -21,7 +21,7 @@ The owner split the new design (production chains, street selling, cars, new are
 | Who | What |
 | --- | --- |
 | The Claude agent that built the gangs ("the gang agent") | **Next: the jobs below.** Corners, crews that grow, working on cars and drag racing are done; then the Exporter and wanted cars; the countryside and the airport. Also still its own: crew posts and schedules (`src/sim/posts.ts`, `src/game/posts.ts`), schedules and needs for everybody, gangs, clubs, smuggling, politics, and all sound (`src/audio.ts`, `src/game/acoustics.ts`, `src/game/ambience.ts`, `src/game/hums.ts`) |
-| The Claude project (several threads) | **The economy:** slower, riskier production starting with weed (done: `src/sim/grow.ts`), then the other production chains including Brick and Sparkle, their supply contacts and cartels, the Flash system, legal businesses, federal prison and the endings. Also gambling, the Tab menu, the map screen, addresses and offices, banks, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
+| The Claude project (several threads) | **The economy:** slower, riskier production starting with weed (done: `src/sim/grow.ts`), then the other production chains including Brick and Sparkle, their supply contacts and cartels, the Flash system, legal businesses. Also gambling, the Tab menu, the map screen, addresses and offices, banks, computers and hacking, the desktop app, installs on the owner's PC, playtest feedback |
 | Gemini (Antigravity, on the owner's PC) | Flickering geometry and textures, then rendering performance, mostly in `src/render/`. It pushes `gemini/` branches and does not merge: the Claude project reviews and merges them |
 
 Only the Claude project installs builds on the owner's PC.
@@ -35,9 +35,17 @@ Only the Claude project installs builds on the owner's PC.
 - **Your branches merge only when the owner says so.**
 - Keep the game true to its late-1990s setting.
 
-## After the war for the city
+## After the war for the city: the endings
 
-The war for the city is built (README "The war for the city"). Leaving the country, serving years in prison and handing the game to a crew member are not. They have **one hook**: push an entry to `WAYS_OUT` in `src/sim/war.ts`. The phone offers it while `windowOpen(sim)` is true, the four days after the war. A way that ends the story calls `closeWindow(sim)`; otherwise, when the window shuts, there is a warrant if the file is still 90 or more, and the game goes on as usual. `aftermath(sim)` says how the war ended and who ran it. Until one exists, a lawyer or burning the file is the only answer.
+The war for the city is built (README "The war for the city"). **The endings now belong to the gang agent**, by the owner's job sheet for 0.75.0: leaving the country, handing the game to a crew member, and federal prison, each on its own branch and pull request into `justle-next`, merged only when the owner says so. They share `src/sim/endings.ts`:
+
+- **Ways out.** Register one with `addWay` (in a feature's `ready`). The phone lists them while `endingsOpen(sim)`: the four days after the war (`windowOpen` in `src/sim/war.ts`), or whenever another endgame calls `openEndings(sim, why, hours)`. A way may give `choices(sim)` to pick from. Nothing in the endings depends on the war or on weed.
+- **The run's record.** `recordRun(sim, { way, title, text, took })` is what the final screen gets. `endRun` ends the game. `passOn` keeps the old boss's record and the game goes on (`pastBosses`).
+- **The final screen.** `src/ui/winScreen.ts` is a placeholder. The Claude project is building the shared win screen, which goes there.
+- **The way back.** Call the game's `hooks.keepCopy?.()` before the last step: the final screen then offers to go back to it.
+- **Testing.** The "After the war" scenario on the test tour starts just after it (`afterTheWar` in `src/tour/afterwar.ts`). Add each ending's task to it, and its tests to `test/endings.test.ts`.
+
+The Claude project is building Grow House in three lengths, the shared win screen and the story of War For The City (it is editing `src/sim/war.ts` and the feds code, so keep changes there small).
 
 ## Next for the gang agent
 
@@ -133,8 +141,8 @@ Please don't edit the other side's numbers or code. If you need a change there, 
 - **Product supply and prices (Corners).** The Claude project owns what things cost, how long they take, yields, risks to machines and where supply comes from: `ITEMS` and the production numbers in `src/sim/data.ts`, and `src/sim/risks.ts`. Weed is changing now. Homemade Brick (clay, kneader, kiln) is going to be removed, and Brick will be bought from a cartel. You own how goods sell on a corner and what that does to it. Take supply and price as given, keep corner effects in their own module and numbers block, and pull `justle-next` often.
 - **Flash (cars).** Flash is one level for how showy the player is, from clothes, jewelry and cars, growing out of the style score (`styleOf` in `src/sim/needs.ts`, which already takes the car). The Claude project builds it. Give it one function that says how showy a car is with its customization, and let it read that. Don't build a second attention system for fancy cars.
 - **Flash is in** (README "Flash"). It reads `carShow` and adds no second car system. Police stops, muggers and carjackers go by `standsOut` in `src/sim/flash.ts`.
-- **Crews and the endings.** The endings are the Claude project's. Keep a raised crew's stage, strength and loyalty readable from the sim, so an ending can ask for them.
-- **The airport and countryside.** The escape ending, the cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
+- **Crews and the endings.** The endings are the gang agent's now (see "After the war for the city"). `crewRecords(sim)` in `src/sim/rise.ts` has each backed crew.
+- **The airport and countryside.** The cartels' people, the stone contact and the arms contact (who is meant to be out in the countryside) are the Claude project's. Make the places and leave room for them.
 
 ## Weed packaging (gang agent, for the Claude project)
 
