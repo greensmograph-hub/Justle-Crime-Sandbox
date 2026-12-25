@@ -1,0 +1,39 @@
+/* Doing the time, see ui/prisonScene.ts. */
+#sentence .under, #sentence .wall, #sentence .door, #sentence .flashes { position: absolute; inset: 0; }
+#sentence .wall { background: radial-gradient(ellipse at 50% 35%, #3a3d40, #121315 75%), #121315; }
+#sentence .wall::after { content: ''; position: absolute; inset: 0; opacity: .35; background: repeating-linear-gradient(0deg, transparent 0 62px, #000 62px 65px), repeating-linear-gradient(90deg, transparent 0 138px, #0006 138px 141px); }
+#sentence .window { position: absolute; top: 9%; right: 9%; width: 190px; height: 130px; border: 10px solid #0b0c0e; overflow: hidden; background: #6f9fd0; }
+#sentence .window i { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 40px, #0b0c0e 40px 48px); }
+#sentence.passing .window { animation: sentence-sky .9s linear infinite; }
+#sentence .tally { position: absolute; left: 7%; top: 12%; display: flex; flex-wrap: wrap; gap: 12px; width: 200px; z-index: 1; }
+#sentence .tally s { width: 6px; height: 54px; background: #cfd0c8; text-decoration: none; transform: rotate(5deg); animation: sentence-scratch .25s ease-out both; }
+#sentence .tally s.five { width: 70px; height: 6px; margin: 24px 0 0 -84px; transform: rotate(-24deg); margin-right: 8px; }
+/* The cell door: it rolls across from the right, and back again at the end. */
+#sentence .door { display: flex; justify-content: space-between; padding: 0 2%; transform: translateX(105%); transition: transform .75s cubic-bezier(.55, 0, 1, .55); pointer-events: none; }
+#sentence .door b { width: 22px; background: linear-gradient(90deg, #111 0, #8b9096 35%, #4a4e53 60%, #0b0b0c); box-shadow: 14px 0 18px #0009; }
+#sentence .door em { position: absolute; left: 0; right: 0; top: 24%; height: 28px; background: linear-gradient(#111, #7d8288 40%, #16171a); }
+#sentence .door em.low { top: 74%; }
+#sentence:not(.open) .door { animation: sentence-shut .75s cubic-bezier(.55, 0, 1, .55) both; transform: none; }
+#sentence.open .door { transform: translateX(-108%); transition: transform 1.1s ease-in; }
+#sentence.slammed:not(.open) { animation: sentence-shake .4s linear; }
+/* The time-lapse. */
+#sentence .lapse { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; z-index: 2; opacity: 0; }
+#sentence.passing .lapse { opacity: 1; transition: opacity .3s; }
+#sentence .clock { font: clamp(44px, 8vw, 92px)/1.1 var(--font); white-space: pre; font-variant-numeric: tabular-nums; text-shadow: 0 4px 0 #000, 0 0 24px #000; }
+#sentence .lapse .bar { width: min(620px, 80vw); height: 14px; margin: 14px auto 0; background: #000a; border: 1px solid var(--line); }
+#sentence .lapse .bar i { display: block; height: 100%; width: 0; background: #ff2a1f; }
+#sentence .flashes { pointer-events: none; z-index: 3; }
+#sentence .flash { position: absolute; max-width: 24%; padding: 10px 18px; font: 32px/1.15 var(--font); color: #fff; background: #c4140a; box-shadow: 8px 8px 0 #000a; transform: rotate(var(--tilt)); animation: sentence-pop 2.4s ease both; }
+/* What became of everything. */
+#sentence .out { position: absolute; left: 50%; transform: translateX(-50%); top: 46%; bottom: 17%; width: min(760px, 92vw); overflow: auto; text-align: center; z-index: 2; }
+#sentence .out:empty { display: none; }
+#sentence .out p { margin: 6px 0; padding: 4px 12px; background: #000b; animation: sentence-up .4s ease both; }
+#sentence .out p.good { color: #8fd18a; } #sentence .out p.bad { color: #ff8d7a; }
+@keyframes sentence-shut { from { transform: translateX(105%); } }
+@keyframes sentence-shake { 15% { translate: -16px 4px; } 30% { translate: 13px -5px; } 50% { translate: -8px 3px; } 70% { translate: 5px -2px; } }
+@keyframes sentence-up { from { opacity: 0; translate: 0 14px; } to { opacity: 1; } }
+@keyframes sentence-pop { 0% { opacity: 0; scale: 1.7; } 9% { opacity: 1; scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sentence-sky { 0%, 100% { background: #0a1030; } 30% { background: #e8894a; } 55% { background: #8fc0ee; } 80% { background: #c4568a; } }
+@keyframes sentence-scratch { from { opacity: 0; scale: 1 0; } }
+@media (max-width: 800px) { #sentence .window, #sentence .tally { display: none; } #sentence .flash { max-width: 60%; font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { #sentence.open .door { display: none; } }

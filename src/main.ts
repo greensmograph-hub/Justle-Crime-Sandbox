@@ -1,5 +1,7 @@
 import { liftCars, storedCars } from './render/indoorCars';
 import { DollyView } from './render/dolly';
+import { bossNow } from './sim/handover';
+import { playTorch } from './ui/torch';
 import { stageOf } from './sim/breaking';
 import { eatAny } from './sim/street';
 import { ChatterView } from './ui/chatter';
@@ -8,6 +10,7 @@ import { TracerView } from './render/tracers';
 import { FumesView } from './render/fumes';
 import { clock } from './game/steam';
 import { openRest } from './ui/rest';
+import { sentenceScene } from './ui/prisonScene';
 import { openShelf } from './ui/shelf';
 import { popFound, searchBar } from './ui/search';
 import { openCasherSafe, openGuard } from './ui/safe';
@@ -100,11 +103,14 @@ import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
 import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
-import { showScenarioEnd } from './ui/finale';
+import { showRunEnd, showScenarioEnd, tellStory } from './ui/finale';
+import { escapeScene } from './ui/escapeScene';
+import { money } from './core/money';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
 import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
+import { runOver } from './sim/endings';
 import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
 import { ExporterView } from './render/exporter';
@@ -121,7 +127,8 @@ const SOUND_UP = [1, 1.15, 1.35, 1.6];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
 let touring = false, inRun = false;
-const store = { get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
+const BEFORE = () => `${saveSlot(touring, inRun)}-before-ending`;
+const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); } catch { /* private mode: there is no way back */ } }, kept: () => { try { return localStorage.getItem(BEFORE()); } catch { return null; } }, get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -154,7 +161,7 @@ class Session {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
-      }, save: () => this.save(),
+      }, save: () => this.save(), released: () => this.released(), keepCopy: () => store.keep(JSON.stringify(this.game.snapshot())),
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
@@ -180,6 +187,14 @@ class Session {
   /** The car in the garage set, while it is worked on there. Made the first time. */
   private garage: GarageStage | null = null;
   show(f: () => void) { release(); f(); }
+  /** A scene over the whole screen is up, and nothing else is played until it is closed. */
+  cutscene = false;
+  /** Out of federal prison: the sentence, the years and what was waiting. */
+  private released() {
+    const r = this.game.sim.state.x.prison.last; if (!r) return;
+    this.panel.close(); release(); this.cutscene = true;
+    sentenceScene(r, (n, v) => audio.play(n, v), () => { this.cutscene = false; grab(); });
+  }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
@@ -250,7 +265,7 @@ class Session {
     // A scope fills the view and takes the hands' place. Otherwise the gun's own sights stand in for the dot.
     const scoped = g.ads > 0.85 && !!ballistic(inSlot(g.sim, g.weapon)).scope && menu === null && !g.fallen;
     document.body.classList.toggle('aiming', g.ads > 0.5); document.body.classList.toggle('scoped', scoped);
-    this.hands.dress(me(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.riding || !!g.flung || d.on || !!g.fallen || !!g.bay || menu !== null || scoped, g.ads, this.dollies.bar);
+    this.hands.dress(me(g.sim)); this.hands.person(bossNow(g.sim)); this.hands.update(dt, s.hand, g.weapon, inSlot(g.sim, g.weapon), p, g.body, !!g.driving || !!g.riding || !!g.flung || d.on || !!g.fallen || !!g.bay || menu !== null || scoped, g.ads, this.dollies.bar);
     this.tracers.update(dt, g.rounds, g.shots, g.impacts, camera.position, out => this.hands.muzzle(out));
     this.blocks.update(g, eye, clock(), psx.target.height); this.fumes.update(eye, clock());
     const lit = this.interiors.lit; lightRooms(lit?.lamps ?? [], p, !!lit?.inside && !d.on, lit?.high ?? 0, lit?.tall ?? 3, dt);
@@ -277,7 +292,7 @@ function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
 }
 let session: Session, ready = false, playing = false, last = performance.now(), menuT = 0, free = false;
 
-function grab() { held.clear(); if (!playing || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
+function grab() { held.clear(); if (!playing || session.cutscene || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
 function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
@@ -293,6 +308,20 @@ function begin(sim: Sim | null) {
   enter();
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
+/** A game that has ended: nothing more is played, and shutting the screen goes to the title. */
+let ended: Session | null = null;
+function finale() {
+  if (ended === session) { location.reload(); return; }
+  ended = session;
+  const kept = store.kept();
+  session.save(); session.game.endMini('quit'); session.panel.close(); release(); $('toasts').replaceChildren();
+  const here = session, g = here.game, run = runOver(g.sim)!, x = g.sim.state.x.leaving;
+  // Not playing while it reloads, so the game that ended is not saved over the one being gone back to.
+  const figures = () => showRunEnd(g, here.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  if (run.way !== 'abroad') return figures();
+  here.cutscene = true;
+  escapeScene({ by: x.route === 'ship' ? 'sea' : 'air', cash: money(run.money.carried ?? 0), with: run.with }, (n, v) => audio.play(n, v), () => { here.cutscene = false; figures(); });
+}
 /** Throws the street away and builds another, for the tour. */
 function swap(sim: Sim) {
   // A run being left is saved first, under its own key.
@@ -308,13 +337,21 @@ function startRun(s: Scenario) {
 }
 function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new Sim(JSON.parse(t) as State)); enter(); }
 /** Twice a second, ticks off the tasks of a scenario. */
+/** The scene of handing it over, then straight back to the street as whoever took it. */
+function stage() {
+  const here = session, x = here.game.sim.state.x.handover; here.cutscene = true; here.panel.close(); release();
+  playTorch(x.scene!, (n, v) => audio.play(n, v), () => { x.scene = null; here.cutscene = false; here.save(); grab(); });
+}
 let lookAt = 0;
 function watchRun(dt: number) {
   if ((lookAt -= dt) > 0) return; lookAt = 0.5;
   const g = session.game;
   if (watchScenario(g.sim) === 'next') pointTheWay(g);
   // The end screen waits for a free moment, and stays owed until it has been seen.
-  if (g.sim.state.x.scenario.show && !g.mini && !g.fallen && !g.flung && !g.bay) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
+  if (!g.mini && !g.fallen && !g.flung && !g.bay) {
+    if (g.sim.state.x.scenario.show) session.show(() => showScenarioEnd(g, session.panel, () => { session.save(); location.reload(); }));
+    else tellStory(g, f => session.show(f), session.panel);
+  }
   if (!inRun) return;
   const met = advanceRun(session.game.sim);
   tour.progress(met);
@@ -345,7 +382,7 @@ addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.p
 addEventListener('keydown', e => {
   // Letters typed into a text box are not controls.
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') { if (e.code === 'Escape') session.panel.close(); return; }
-  if (!ready || tour.onKey(e) || !playing) return;
+  if (!ready || session.cutscene || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat || g.fallen || g.flung) return;
@@ -376,8 +413,11 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !session.panel.isOpen && !tour.isOpen) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  session.draw(dt, playing ? null : menuT);
+  if (playing && !session.cutscene && !tour.isOpen && session.game.sim.state.x.handover.scene) stage();
+  if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !session.cutscene && runOver(session.game.sim)) finale();
+  // A full screen scene hides the street, so it is not drawn.
+  if (!session.cutscene) session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
 
