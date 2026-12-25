@@ -351,6 +351,16 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 A building bought with damage also has two dirt places of the ordinary dirt system (`HALLS` and `CELLAR` in `sim/dirt.ts`), which start filthy. Tenants and floodwater add to them, the same mop and pest spray clear them, whoever has no repair to do cleans them, and dirt or vermin there takes a tenth each off the rent.
 
+## Cleaning and pest spray
+
+Places the player owns or rents gather dirt (`src/sim/dirt.ts`, numbers in `DIRT`), and dirt draws pests (`src/sim/pests.ts`). B takes out the mop or broom, then the pest sprayer; the left button works it and the right button lights up what has been missed. The controls are in `src/game/dirt.ts`. Checked by `test/cleaning.test.ts`.
+
+- **What there is to wipe** (`roomPatches`): stains and litter on the floor, marks up the walls from 40% dirt and cobwebs from 65%. It follows from the city, the place and how dirty it is, so only the wiping is saved.
+- **Bit by bit.** Each patch is 5 by 5 squares. A wiped square takes its share off the dirt level, so the dusty air thins as you go. While a clean-up is under way (`jobs`) the patches stay where they were; a patch mostly wiped comes away whole, and below 10% the place is spotless. New dirt brings patches back, and a cleaner from the crew takes whole ones off.
+- **Spray** is a cloud. Whatever is inside drops, with no aiming at each one (`src/game/pests.ts`). One can is opened on the first to drop and does the whole place; those already down stay down after a reload. Crew spray as before.
+- **In the player's apartment building** the halls and basement show only their dirt (`swept`), not the baked wear of a run-down building, which no mop could take off.
+- **Tool models** for any pair of hands are in `src/render/tools.ts` (`toolShape`). Grime is one see-through mesh (`src/render/dirt.ts`, `grime.ts`), the mop's damp and the clouds are `src/render/cleanfx.ts`, and suds and grit use the juice pool.
+
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.

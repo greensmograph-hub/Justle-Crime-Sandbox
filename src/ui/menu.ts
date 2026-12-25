@@ -44,7 +44,7 @@ const STEPS: Step[] = ['Game', 'City', 'You', 'Money', 'Challenge', 'Start'];
 const GAMES: Choice<string>[] = [{ value: '', name: 'Open city', note: 'Make your own way' }, ...OFFERED.map(s => ({ value: s.id, name: s.name, note: s.note }))];
 const WORDS = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
 const randomSeed = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
-const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
+const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['B', 'Mop and pest sprayer'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
 
 type Child = Node | string;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Child[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }

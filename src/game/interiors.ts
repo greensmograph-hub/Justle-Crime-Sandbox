@@ -24,7 +24,7 @@ interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
 export interface Host {
-  owned(place: number): boolean; /** Seen to, so not shown as run down. */ tidy?(place: number): boolean;
+  owned(place: number): boolean; /** Seen to, so not shown as run down. */ tidy?(place: number): boolean; /** Whether the shared rooms of a building are the player's to clean. */ swept?(lot: number): boolean;
   /** The wall and floor theme on a place, if it has one. */
   worn?(place: number): Theme | undefined;
   /** How broken a thing is: 0 whole, 1 cracked, 2 wrecked. */
@@ -137,7 +137,7 @@ export class Interiors {
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, hurt = this.host.hurt?.(l.id) ?? null,
-      /** Doors that are off their hinges have no leaf, and no lock. */ off = new Set((hurt ?? []).flatMap(w => (w.kind === 'door' ? [spotOf(this.city, l.id, w.area, 'door')?.door?.key] : []))), b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p), hurt), mesh = new THREE.Mesh(b.geometry, this.mat);
+      /** Doors that are off their hinges have no leaf, and no lock. */ off = new Set((hurt ?? []).flatMap(w => (w.kind === 'door' ? [spotOf(this.city, l.id, w.area, 'door')?.door?.key] : []))), b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p), hurt, !!this.host.swept?.(l.id)), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL) && !off.has(o.key));
     for (const o of doors) this.doors.add(l.id, o, level.y);

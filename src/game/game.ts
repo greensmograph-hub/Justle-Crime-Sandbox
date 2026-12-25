@@ -1,4 +1,5 @@
 import { wallSpot } from '../sim/wallfit';
+import { putAway, toolOut } from './dirt';
 import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { swingAt, type Hittable } from './breaking';
@@ -206,11 +207,12 @@ export class Game {
 
   // ---------- hands ----------
   /** Takes out what is in a slot. Pressing its key again changes to the next weapon that fits there. */
-  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; letGo(this); if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
+  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; putAway(this); letGo(this); if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.fallen || this.flung || this.drone.on || this.driving || this.riding || this.mini) return;
+    // With a mop or a sprayer out the button works that instead, see game/dirt.ts.
+    if (this.fallen || this.flung || this.drone.on || this.driving || this.riding || this.mini || toolOut(this)) return;
     const s = this.sim.state;
     if (letGo(this)) return;
     if (s.hand) {
@@ -447,7 +449,7 @@ export class Game {
     if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
     const held = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon);
-    this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
+    this.aiming = !!i.aim && !toolOut(this) && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
     if (this.aiming) i = { ...i, run: false };
     this.interiors.update(p); if (!this.mini?.game.still) this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);

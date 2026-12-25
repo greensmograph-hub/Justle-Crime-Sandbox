@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Repair, type Stage } from '../src/game/handyRules';
 import { LAND, askers, buyBuilding, forSale, landOf, landlord, letTo, onView, priceOf, rentFor, setSuper, viewBuilding } from '../src/sim/landlord';
 import { jobAt, reno } from '../src/sim/reno';
-import { CELLAR, DIRT, HALLS, cleanSpot, clearInfested, dirtAt, dirtSpots, setDirt, sharedPlaces } from '../src/sim/dirt';
+import { CELLAR, DIRT, HALLS, cleanSpot, clearInfested, dirtAt, setDirt, sharedPlaces, FULL, patchesOf, wipedOf } from '../src/sim/dirt';
 import { pestsAt } from '../src/sim/pests';
 import { FAULTS, FIX, assignHand, broken, buyTools, first, fixAll, hands, idOf, mend, queue, rentShare, unlettable, wear } from '../src/sim/repairs';
 import { Sim } from '../src/sim/sim';
@@ -212,11 +212,11 @@ describe('cleaning the shared parts', () => {
     for (let day = 0; day < 10; day++) { sim.state.day++; wear(sim); }
     expect(sim.state.stats.complaints).toBeGreaterThan(0);
   });
-  it('can be mopped by the player, one floor spot at a time', () => {
+  it('can be mopped by the player, one patch at a time', () => {
     const { sim } = bought();
     for (const q of [HALLS, CELLAR]) {
       sim.state.x.dirt.tool = 'mop';
-      for (let i = 0; i < 6 && dirtAt(sim, q) > 0; i++) { const s = dirtSpots(sim, q)[0]; expect(s, `${q}`).toBeTruthy(); expect(cleanSpot(sim, q, s.id).ok).toBe(true); }
+      for (let i = 0; i < 200 && dirtAt(sim, q) > 0; i++) { const s = patchesOf(sim, q).find(p => wipedOf(sim, q, p.id) !== FULL)!; expect(s, `${q}`).toBeTruthy(); expect(cleanSpot(sim, q, s.id).ok).toBe(true); }
       expect(dirtAt(sim, q)).toBe(0);
     }
   });

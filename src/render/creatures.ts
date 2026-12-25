@@ -82,7 +82,13 @@ export class CreatureView {
   }
   update(g: Game, eye: { x: number; z: number }, dt: number) {
     this.t += dt; for (const { mesh } of this.kinds.values()) mesh.count = 0;
-    for (const v of vermin(g)) { const jig = v.go > 0 ? Math.sin(this.t * 40 + v.tint * 30) * 0.15 : 0; if (v.rat) this.put('rat', v.x, v.y, v.z, v.yaw + jig, 0.17 + v.tint * 0.05, TINTS.rats![Math.floor(v.tint * 97) % 3]); else this.put('roach', v.x, v.y + 0.005, v.z, v.yaw + jig, 0.14 + v.tint * 0.07, [0x6a3a1c, 0x4a2814, 0x7a4a20][Math.floor(v.tint * 97) % 3]); }
+    for (const v of vermin(g)) {
+      const size = v.rat ? 0.17 + v.tint * 0.05 : 0.14 + v.tint * 0.07, hue = v.rat ? TINTS.rats![Math.floor(v.tint * 97) % 3] : [0x6a3a1c, 0x4a2814, 0x7a4a20][Math.floor(v.tint * 97) % 3];
+      // Sprayed, it hops, rolls onto its back and kicks until it shrivels away.
+      const d = v.die, over = Math.min(1, d * 3.5), kick = d ? Math.sin(this.t * 46 + v.tint * 9) * 0.35 * Math.max(0, 1 - d) : v.go > 0 ? Math.sin(this.t * 40 + v.tint * 30) * 0.15 : 0;
+      const lift = d ? Math.sin(Math.min(1, d * 2.6) * Math.PI) * 0.12 + over * size * (v.rat ? 0.6 : 0.34) : 0, left = 1 - Math.max(0, d - 0.9) / 0.4;
+      this.put(v.rat ? 'rat' : 'roach', v.x, v.y + 0.005 + lift * left, v.z, v.yaw + kick + d * 2, size * Math.max(0.05, left), hue, over * Math.PI);
+    }
     if (!g.city.life) { this.show(); return; }
     this.wheels ??= g.city.landmarks.filter(m => m.kind === 'ferris').map(m => { const hub = this.wheel(); hub.position.set(m.x, 12, m.z); this.group.add(hub); return { hub, x: m.x, z: m.z }; });
     for (const w of this.wheels) { const d = Math.hypot(w.x - eye.x, w.z - eye.z); w.hub.visible = d < 190; if (d > 190) continue; const turn = this.t * 0.12; w.hub.rotation.z = turn; for (let i = 0; i < 12; i++) { const t = turn + (i / 12) * TAU; this.put('gondola', w.x + Math.cos(t) * 9, 12 + Math.sin(t) * 9, w.z, 0, 1, [0xe05048, 0xf0b840, 0x48a0c0, 0x68b060][i % 4]); } }

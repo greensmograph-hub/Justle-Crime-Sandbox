@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Cleaning is done by hand. Press B to take out your mop or broom and hold the left button: grime comes away where the head passes, on floors, up walls and in the webby corners, with suds, litter flying, a shine as each patch goes and a damp streak that dries. The right button lights up what you missed.
+- Fixed: dusty air, floating specks and smudges stayed in your apartment building after cleaning. They now clear as you wipe and stay gone after a reload.
+- Pest spray is a sprayer you hold. Fog the area and everything in the cloud hops, rolls over and shrivels. One can still does a whole place.
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
 
 ## 0.74.0
