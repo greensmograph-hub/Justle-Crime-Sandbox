@@ -34,6 +34,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - County barns are real barns inside: one open floor of dirt or boards under a high roof with posts and beams, wide doors, stalls and a hayloft up a flight of steps. There is still floor for racks, planters and equipment. In a game already under way, a barn where you have something keeps its old rooms; the others change.
 - The motorcycle club dresses like one: patched leather and denim vests, jeans, boots, bandanas, beards and ink. There are four of them by the roadhouse.
 - The county sheriff's people wear tan and brown, a wide hat and a star.
+- The road out of town now suits the city. Where river or sea lies past the edge it crosses a long bridge, and where hills ring the city it still goes through the tunnel. Driving, walking, taxis (the $20 is a toll on a bridge) and crew vans all use it, the police shut it the same way, with a barrier and flashing patrol cars across a bridge, and the county end matches. Games you have already started get the right one.
 
 ## 0.72.0
 

@@ -1,13 +1,13 @@
 import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
-import { barnTop, county, countyArea, mouth, round, tunnel, wild } from './country';
+import { barnTop, county, countyArea, crossing, mouth, roadblock, round, wild } from './country';
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
 import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, openBarn, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
-import { outOfTown } from '../world/country';
+import { SPAN_OUT, crossingOf, inward, outOfTown } from '../world/country';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
@@ -103,6 +103,11 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const past = city.ringed ? 160 : 0;
   for (const [x0, z0, x1, z1] of [[X0 - 160, Z0 - 160, X1 + 160, Z0], [X0 - 160, Z1, X1 + 160, Z1 + 160], [X0 - 160, Z0 - past, X0, Z1 + past], [X1, Z0 - past, X1 + 160, Z1 + past]].filter((_, side) => !city.ringed || side === city.dock.side))
     for (let x = x0; x < x1 - 0.01; x += 40) for (let z = z0; z < z1 - 0.01; z += 40) { const w = Math.min(40, x1 - x), d = Math.min(40, z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
+  // A bridge goes further out than the sea does, so there is more of it that way.
+  if (city.country && crossingOf(city) === 'bridge') {
+    const g = city.country.gates[0], s = shoreRect(city, g.side, g.t - 130, 160, g.t + 130, SPAN_OUT + 60), [ix, iz] = inward(g);
+    for (let x = s.x0; x < s.x1 - 0.01; x += ix ? 20 : 40) for (let z = s.z0; z < s.z1 - 0.01; z += iz ? 20 : 40) { const w = Math.min(ix ? 20 : 40, s.x1 - x), d = Math.min(iz ? 20 : 40, s.z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
+  }
   const wall: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
   const { dock } = city, seawall = (s: Strip, y: number) => { ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
   if (!shaped) for (const side of [0, 1, 2, 3] as const) {
@@ -136,7 +141,10 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   /** Paving is kept clean downtown and has been left to darken elsewhere. */
   const PAVED: Record<string, number> = { downtown: 0xffffff, rowhouse: 0xece8e0, suburb: 0xf4f0e8, oldtown: 0xd6ccbe, projects: 0xc2baac, industrial: 0xb0a89a };
   for (const a of city.alleys) ground.quad([a.x0, CURB, a.z1], [a.x1 - a.x0, 0, 0], [0, 0, a.z0 - a.z1], (a.x1 - a.x0) / 3, (a.z1 - a.z0) / 3, { tex: 'paving' });
-  if (city.country) tunnel(ground, city, 0, road, walls);
+  if (city.country) crossing(ground, city, 0, road, walls);
+  // The police's barrier at each end of a bridge, out of sight until they want the player.
+  const blocks: THREE.Object3D[] = group.userData.blocks = [], barrier = (i: 0 | 1) => { const b = new CityBuilder(); roadblock(b, city, i); const q = mesh(b); q.visible = false; blocks.push(q); };
+  if (city.country && crossingOf(city) === 'bridge') barrier(0);
   const land = mesh(ground); land.frustumCulled = false; land.userData.shade = true;
   if (markings.triangles) {
     const markMat = material instanceof THREE.ShaderMaterial ? worldMaterial() : material.clone(); markMat.polygonOffset = true; markMat.polygonOffsetFactor = -1; markMat.polygonOffsetUnits = -2;
@@ -145,8 +153,9 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (city.country) {
       const at = countyArea(city.country);
       later(dry => {
-        const c = builder(dry), lines = pen(dry), stops = dry ? walls : new Colliders(); county(c, lines, city, road, stops); tunnel(c, city, 1, road, stops);
+        const c = builder(dry), lines = pen(dry), stops = dry ? walls : new Colliders(); county(c, lines, city, road, stops); crossing(c, city, 1, road, stops);
         const far = mesh(c); far.userData.shade = true; show(far, at);
+        if (!dry && crossingOf(city) === 'bridge') barrier(1);
         if (!dry) { const paint = new THREE.Mesh(lines.build(), markMat); paint.matrixAutoUpdate = false; group.add(paint); show(paint, at); }
       });
       const town = { x0: X0 - 160, x1: X1 + 160, z0: Z0 - 160, z1: Z1 + 160 }; show(land, town); show(markMesh, town);

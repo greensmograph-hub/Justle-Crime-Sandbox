@@ -1,4 +1,4 @@
-import { outOfTown } from '../world/country';
+import { crossingOf, outOfTown } from '../world/country';
 import type { Game } from '../game/game';
 import { cabFor, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
 import { lengthOf } from '../game/lanes';
@@ -50,7 +50,7 @@ function openWhere(g: Game, panel: Panel) {
       const some = list.filter(p => p.kind === k); if (!some.length) continue; rows.push({ h: title[k], tone: k === 'own' ? 'you' : k === 'job' ? 'bank' : 'goal' });
       for (const p of some) { const here = near(p); rows.push({ label: p.label, on: p === pick, off: here, note: here ? 'You are here' : money(quote(g, p).fare), run: () => { pick = p; } }); }
     }
-    rows.push({ tip: `${money(TAXI.start)} to sit down and ${money(1)} for every ${TAXI.per} m by street. Through the tunnel is ${money(TAXI.tunnel)} more. Late at night it is half as much again.` });
+    rows.push({ tip: `${money(TAXI.start)} to sit down and ${money(1)} for every ${TAXI.per} m by street. ${crossingOf(g.city) === 'bridge' ? `Over the bridge there is a ${money(TAXI.tunnel)} toll on top.` : `Through the tunnel is ${money(TAXI.tunnel)} more.`} Late at night it is half as much again.` });
     return { title: 'Taxi', tone: 'goal', skin: 'plan', sub: `${driverName(sim, driver)}${isLate(sim) ? ' · Night fare' : ''}`, close: 'Not now', rows };
   });
 }

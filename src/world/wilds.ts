@@ -2,7 +2,7 @@ import { Rng } from '../core/rng';
 import { inStrip, type Airport } from './airport';
 import { footing, frontStep } from './backdoors';
 import { CURB, ROAD_HALF, frontDoors, type Block, type City, type Strip } from './city';
-import { BORE, inLake } from './country';
+import { BANK_OUT, BORE, crossingOf, inLake } from './country';
 
 /**
  * The county's grass, weeds and bushes: where each one stands. They are only there to be looked at, so nothing is saved
@@ -67,6 +67,9 @@ export function wilds(city: City): Plant[] {
     bare.add({ x0: field.terminal.x0 - 4.5, x1: field.gate.x1 + 3.5, z0: b.z0, z1: field.airside.z0 + 1 }); bare.add({ x0: field.hangar.x0 - 4.5, x1: field.hangar.x1 + 2.5, z0: field.hangar.z0 - 8.5, z1: field.hangar.z1 + 1 });
     for (const p of Object.values(field.spots)) bare.add({ x0: p.x - 1.5, x1: p.x + 1.5, z0: p.z - 1.5, z1: p.z + 1.5 });
   }
+
+  // Where a bridge leads out, the river runs along the whole west side, and only the bank beside the road is left.
+  if (crossingOf(city) === 'bridge') bare.add({ x0: area.x0 - 30, x1: area.x0 - BANK_OUT + 0.3, z0: area.z0 - 30, z1: area.z1 + 30 });
 
   // House blocks keep a pavement round them, and the block of shops is tarmac from side to side.
   const lawns = blocks.filter(b => b.kind === 'built' && !b.yard), wild = blocks.filter(b => b.kind !== 'built');

@@ -10,7 +10,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import { unseen } from './schedule';
 
-/** The two county gangs in the world, and what happens when a stranger comes through the tunnel. */
+/** The two county gangs in the world, and what happens when a stranger comes over from town. */
 const NEAR = 60;
 interface Live { out: boolean | null; clock: number; people: Map<string, Actor> }
 const games = new WeakMap<Game, Live>(), belongs = new WeakMap<Actor, Outfit>();
@@ -45,7 +45,7 @@ function fill(g: Game, s: Live) {
   }
 }
 
-/** A stranger with something to find, seen coming out of the tunnel. */
+/** A stranger with something to find, seen coming in from town. */
 function arrive(g: Game) {
   const { sim } = g, held = sim.state.hand, hot = !!g.driving && !!g.lastCar?.stolen;
   const load = ITEM_KEYS.reduce((n, k) => n + (contraband(sim, k) ? sim.state.bag[k] : 0), 0) + (held?.item && held.item !== 'cash' && contraband(sim, held.item) ? held.n : 0);

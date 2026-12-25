@@ -251,9 +251,9 @@ export function pointOf(sim: Sim, at: Stop['at']): { x: number; z: number } {
 }
 /** A place at the kerb outside a building. */
 export function kerbOf(city: City, lot: number) { const l = city.lots[lotOf(lot)]; return { ...lotPoint(l, -4.1), yaw: outwardYaw(l) + Math.PI / 2 }; }
-/** A point to drive through. One marked `through` is the far end of the tunnel: the van is taken straight there from the point before it. */
+/** A point to drive through. One marked `through` is the far end of the bridge or tunnel: the van is taken straight there from the point before it. */
 export type Leg = [x: number, z: number, through?: 1];
-/** The hours a van is in the tunnel. */
+/** The hours a van takes over the bridge or through the tunnel. */
 const TUNNEL_HOURS = 1 / 3;
 /** The shortest way by road, as points to drive through. */
 export function way(city: City, a: { x: number; z: number }, b: { x: number; z: number }): Leg[] {
@@ -267,7 +267,7 @@ export function way(city: City, a: { x: number; z: number }, b: { x: number; z: 
   const out: Leg[] = [end], gates = city.country?.gates;
   for (let c = last; c >= 0; c = from[c]) {
     out.unshift([C[c].x, C[c].z]);
-    // The only road between the two tunnel corners is the tunnel: in at one mouth and out of the other.
+    // The only road between the two gate corners is the crossing: in at one mouth and out of the other.
     const to = gates?.findIndex(g => g.corner === c) ?? -1; if (to < 0 || from[c] !== gates![1 - to].corner) continue;
     const near = mouthOf(city, to ? 0 : 1), there = mouthOf(city, to as 0 | 1); out.unshift([near.x, near.z], [there.x, there.z, 1]);
   }

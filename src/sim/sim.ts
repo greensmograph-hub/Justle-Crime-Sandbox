@@ -246,7 +246,7 @@ export class Sim {
       people.push(p);
       return p;
     };
-    // People live on the side of the tunnel that they work on.
+    // People live on the side of the county line that they work on.
     const all = city.lots.filter(l => !l.biz && !l.slant && !l.mark && !l.barn), rural = (l: { corner: number }) => !!city.corners[l.corner].roads, inTown = all.filter(l => !rural(l)), outside = all.filter(rural);
     for (const l of city.lots) {
       if (!l.biz || l.slant) continue;
