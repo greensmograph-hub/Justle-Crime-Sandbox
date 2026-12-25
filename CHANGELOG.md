@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- The new phone's Empire page puts your places and crew on one screen. Drag somebody onto a machine, the racks, a computer, the tables or the door to give them that job, onto Auto-tend to have them look after any five machines, or onto another place to move them. A badge shows who is where, and a click on it takes them off.
+- The Crew section is now All Crew at the top of Empire, with shorter cards. Job, shift and vehicle change with one click on a row, and Auto-assign puts spare hands to work. "Everything else" opens the full card.
+- An operator you pick from a row, or move to another place, waits until you put them on something.
+
 ## 0.74.0
 
 - A new phone design to try, with sections down the left side. Alerts lists what needs you and takes you to it. Places shows each place as a floor of stations, worst first, with its money and power at the top and what you can do about the station you pick. Crew keeps the list beside the card, so you can fix one person and click the next. Jobs lists your work and marks it on the map. Order, World and Me hold the other pages. Esc goes back a screen, M goes to the map and number keys pick a section. The classic phone is one click away, at the bottom of the phone or under Help, Settings.
