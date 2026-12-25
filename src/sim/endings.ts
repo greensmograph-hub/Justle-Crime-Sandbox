@@ -13,7 +13,7 @@ export interface Mate { name: string; role: string }
 export interface RunRecord {
   /** Which way it went, such as 'abroad', and the words at the top of the final screen. */ way: string; title: string; text: string;
   /** Days played. */ days: number;
-  money: { cash: number; bank: number; /** Everything that ever came in, and from what. */ made: number; by: { from: string; n: number }[] };
+  money: { cash: number; bank: number; /** Taken out of the country, and left in it. */ carried?: number; stranded?: number; /** Everything that ever came in, and from what. */ made: number; by: { from: string; n: number }[] };
   places: { name: string; how: 'home' | 'owned' | 'front' }[];
   crew: Mate[];
   /** Corners held on the map, and the crews the player raised with how far each got. */ corners: number; raised: { name: string; stage: string; standing: string }[];

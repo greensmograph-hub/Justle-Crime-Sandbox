@@ -2,6 +2,7 @@
 import { endLine, offered } from '../game/scenarios';
 import type { Game } from '../game/game';
 import { runRecord } from '../sim/record';
+import { runOver } from '../sim/endings';
 import type { Sim } from '../sim/sim';
 import type { Action, Panel, View } from './panel';
 import type { Tone } from './tone';
@@ -19,4 +20,10 @@ export function showScenarioEnd(g: Game, panel: Panel, mainMenu: () => void) {
   const line = endLine(sim), lost = !!run.lost;
   g.sfx(lost ? 'deny' : 'mail');
   panel.root(() => finaleView(sim, { title: lost ? `${s.name}: it is over` : `${s.name} complete`, line: `${line[0].toUpperCase()}${line.slice(1)}`, tone: lost ? 'bad' : 'cash', buttons: [{ label: 'Main menu', note: 'Your game is saved', run: mainMenu }] }));
+}
+/** A game that has ended for good. Shutting it goes to the title screen, as does the first button. */
+export function showRunEnd(g: Game, panel: Panel, title: () => void, back?: () => void) {
+  const sim = g.sim, end = runOver(sim)!;
+  g.sfx('done');
+  panel.root(() => finaleView(sim, { title: end.title, line: end.text, tone: 'goal', close: 'Title screen', buttons: [{ label: 'Back to the title screen', main: true, note: 'Your game is saved', run: title }, ...(back ? [{ label: 'Go back to before you left', note: 'The game as it was as you set out', run: back }] : [])] }));
 }

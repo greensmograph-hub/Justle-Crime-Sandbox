@@ -1,15 +1,16 @@
 import type { Sfx } from '../audio';
+import { cutscene } from './cutscene';
 import { lookFor } from '../render/peopleLooks';
 import type { Torch } from '../sim/handover';
 import { money } from '../core/money';
 
 /**
  * Passing the torch: the scene between handing it over and playing on as whoever took it. Two figures in the dark, the flame
- * goes across, the old boss walks off and the new name lands. Any key or a click skips to the end, and a second starts play.
+ * goes across, the old boss walks off and the new name lands. It sits on the endings' shared layer, see cutscene.ts.
  */
-const W = 320, H = 160, FLOOR = 138, css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const W = 320, H = 180, FLOOR = 142, css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** When each beat comes, in seconds. */
-const AT = { reach: 1.4, pass: 2.6, walk: 3.4, name: 4.4, how: 5.0, file: 5.6, cost: 6.8, go: 7.6 };
+const AT = { reach: 1.4, pass: 2.6, walk: 3.4, name: 4.4, file: 5.4, cost: 6.6, go: 8 };
 const HOW = { smooth: 'It went smoothly.', shaky: 'It was a bumpy week.', rough: 'It went badly.' };
 interface Figure { skin: string; top: string; legs: string; hair: string; shoes: string }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number }
@@ -28,26 +29,27 @@ function figure(g: CanvasRenderingContext2D, f: Figure, x: number, to: 1 | -1, r
 
 export function playTorch(t: Torch, sound: (n: Sfx, volume?: number) => void, done: () => void) {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, c = '', text = '', into?: HTMLElement) => { const e = document.createElement(tag); e.className = c; e.textContent = text; into?.append(e); return e; };
-  const box = el('div'); box.id = 'torch'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Passing the torch'); box.tabIndex = -1;
-  el('h1', '', 'PASSING THE TORCH', box);
-  const canvas = el('canvas', '', '', box); canvas.width = W; canvas.height = H;
-  const card = el('div', 'card', '', box), skip = el('small', 'skip', 'Click or press a key to skip', box);
-  const name = el('div', 'name', t.name.toUpperCase(), card), how = el('p', t.fit === 'rough' ? 'bad' : '', `You are ${t.first} now. ${HOW[t.fit]}`, card);
-  const file = el('div', 'file', '', card), label = el('b', '', '', file), figureNow = (el('span', '', 'Federal file', label), el('span', '', `${t.from}`, label)), bar = el('i', '', '', el('span', '', '', file)); bar.style.width = `${t.from}%`;
+  // Where the scene has got to. A skip jumps it to the end.
+  let time = 0, seen = 0, counted = 0, last = false;
+  const scene = cutscene({
+    id: 'torch', sound, done,
+    end: () => {
+      last = true; time = AT.go; name(); card.classList.add('on'); bar.style.width = `${t.to}%`; figureNow.textContent = `${t.to}`; cost.hidden = false;
+      // The flame keeps burning behind the way out.
+      run(); scene.button(`Start as ${t.first}`);
+    },
+  });
+  const canvas = el('canvas', '', '', scene.root); canvas.width = W; canvas.height = H;
+  const card = el('div', 'card', '', scene.root), file = el('div', 'file', '', card), label = el('b', '', '', file), figureNow = (el('span', '', 'Federal file', label), el('span', '', `${t.from}`, label)), bar = el('i', '', '', el('span', '', '', file)); bar.style.width = `${t.from}%`;
   const costs = [t.lost ? `${money(t.lost)} went missing on the way` : '', t.walked.length ? `${t.walked.join(' and ')} walked out` : ''].filter(Boolean);
-  const cost = el('p', costs.length ? 'bad' : 'cash', costs.join('. ') || 'Nothing lost on the way.', card), go = el('button', '', `Start as ${t.first}`, card);
+  const cost = el('p', costs.length ? 'bad' : 'cash', costs.join('. ') || 'Nothing lost on the way.', card); cost.hidden = true;
+  let named = false;
+  const name = () => { if (named) return; named = true; scene.splash(t.name, `You are ${t.first} now. ${HOW[t.fit]}`); };
+  const shake = () => { scene.root.classList.remove('shake'); void scene.root.offsetWidth; scene.root.classList.add('shake'); };
 
   const k = lookFor({ seed: t.seed, kind: 'civ', first: t.first }), heir: Figure = { skin: css(k.skin), top: css(k.topColor), legs: css(k.bottomColor), hair: css(k.hair), shoes: css(k.shoes) };
   const boss: Figure = { skin: '#b4815e', top: '#24262c', legs: '#1b1c22', hair: '#2a201c', shoes: '#0e0e10' };
   const g = canvas.getContext('2d'), sparks: Spark[] = [];
-  let time = 0, last = performance.now(), frame = 0, counted = 0;
-  const beats: [number, () => void][] = [
-    [0.2, () => sound('crash', 0.35)], [AT.reach, () => sound('crackle', 0.9)], [AT.pass, () => { sound('chime'); box.classList.add('shake'); }], [AT.walk, () => sound('door', 0.8)],
-    [AT.name, () => { name.classList.add('on'); sound('done'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }], [AT.how, () => how.classList.add('on')],
-    [AT.file, () => { file.classList.add('on'); bar.style.width = `${t.to}%`; }], [AT.cost, () => { cost.classList.add('on'); sound(costs.length ? 'deny' : 'cash'); }],
-    [AT.go, () => { go.classList.add('on'); skip.textContent = ''; go.focus(); }],
-  ];
-  let next = 0;
   const draw = (dt: number) => {
     if (!g) return;
     const ease = (a: number, b: number) => { const n = Math.min(1, Math.max(0, (time - a) / (b - a))); return n * n * (3 - 2 * n); };
@@ -68,18 +70,18 @@ export function playTorch(t: Torch, sound: (n: Sfx, volume?: number) => void, do
       g.fillStyle = s.life > 0.55 ? '#fff0b0' : s.life > 0.3 ? '#ffa426' : '#d9381e'; const n = s.life > 0.3 ? 3 : 2; g.fillRect(Math.round(s.x), Math.round(s.y), n, n);
     }
   };
-  const tick = (now: number) => {
-    const gap = (now - last) / 1000, dt = Math.min(0.1, gap); last = now; time += Math.min(0.5, gap);
-    while (next < beats.length && time >= beats[next][0]) beats[next++][1]();
-    if (time >= AT.file) { const n = Math.round(t.from + (t.to - t.from) * Math.min(1, (time - AT.file) / 1.1)); if (n !== counted) { if (n !== t.to && n % 4 === 0) sound('tick', 0.5); counted = n; figureNow.textContent = `${n}`; } }
-    draw(dt); frame = requestAnimationFrame(tick);
+  /** Draws every frame, and counts the file down once its turn comes. */
+  const run = () => {
+    const from = time; seen = 0;
+    scene.each(now => {
+      const dt = Math.min(0.1, now - seen); seen = now; time = from + now;
+      if (!last && time >= AT.file) { const n = Math.round(t.from + (t.to - t.from) * Math.min(1, (time - AT.file) / 1.1)); if (n !== counted) { if (n !== t.to && n % 4 === 0) sound('tick', 0.5); counted = n; figureNow.textContent = `${n}`; } }
+      draw(dt);
+    });
   };
-  const finish = () => { cancelAnimationFrame(frame); removeEventListener('keydown', key, true); box.remove(); done(); };
-  /** The first press jumps to the last card. */
-  const forward = () => { if (time >= AT.go) return false; time = AT.go; while (next < beats.length) beats[next++][1](); figureNow.textContent = `${t.to}`; return true; };
-  // Ahead of the game's own keys, so nothing moves or opens under the scene.
-  const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && !forward() && ['Enter', 'Space', 'Escape'].includes(e.code)) finish(); };
-  addEventListener('keydown', key, true);
-  box.onclick = () => { forward(); }; go.onclick = e => { e.stopPropagation(); finish(); };
-  document.body.append(box); box.focus(); frame = requestAnimationFrame(tick);
+  scene.splash('Passing the torch');
+  scene.at(0.2, () => sound('crash', 0.35)); scene.at(AT.reach, () => sound('crackle', 0.9)); scene.at(AT.pass, () => { sound('chime'); shake(); }); scene.at(AT.walk, () => sound('door', 0.8));
+  scene.at(AT.name, () => { name(); sound('done'); shake(); }); scene.at(AT.file, () => { card.classList.add('on'); bar.style.width = `${t.to}%`; }); scene.at(AT.cost, () => { cost.hidden = false; sound(costs.length ? 'deny' : 'cash'); });
+  scene.at(AT.go, () => scene.finish());
+  run();
 }
