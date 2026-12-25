@@ -21,7 +21,7 @@ interface Live {
   /** The mugging going on: seconds to the next thing, what is still to come, how close they are to breaking, and how long nobody has kept an eye on them. */
   mug: { a: Actor; next: number; left: Thing[]; got: number; panic: number; lapse: number } | null;
   /** People on their way to tell the police: when, who, and where it happened. */ calls: { t: number; a: Actor; x: number; y: number; z: number }[];
-  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a?: Actor; x: number; z: number; y: number } | null;
+  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a?: Actor; x: number; z: number; y: number; sale?: boolean } | null;
 }
 const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { pick: null, look: 0, mug: null, calls: [], tip: null }); return s; };
@@ -124,7 +124,7 @@ function mugStep(g: Game, dt: number) {
  * How a small sale is noticed. An officer who sees it wants the player at once. Anybody else standing by may ring it in,
  * and then there are a few seconds to get clear before somebody comes to look.
  */
-export const HANDSALE = { /** How far an officer sees it: ahead, and all round. */ cop: 20, near: 6, /** How close somebody else has to be to tell what it is. */ by: 10, /** Chance of a call for each of them, and the most. */ each: 0.12, most: 0.5, chips: 1.5, hot: 40, /** Seconds to get away, and how far is away. */ wait: 20, clear: 35, heat: 1 };
+export const HANDSALE = { /** How far an officer sees it: ahead, and all round. */ cop: 14, near: 5, /** How close somebody else has to be to tell what it is. */ by: 10, /** Chance of a call for each of them, and the most. */ each: 0.07, most: 0.35, chips: 1.5, hot: 40, /** Seconds to get away, and how far is away. */ wait: 30, clear: 35, heat: 1 };
 export interface SaleRisk { level: 'none' | 'low' | 'high' | 'seen'; chance: number; why: string; who: Actor[] }
 /** What a sale to `buyer` would risk right now. The person's menu shows this, and the sale is decided by it. */
 export function saleRisk(g: Game, buyer: Actor, item: string): SaleRisk {
@@ -137,12 +137,14 @@ export function saleRisk(g: Game, buyer: Actor, item: string): SaleRisk {
   const chance = Math.min(HANDSALE.most, who.length * HANDSALE.each * (item === 'chip' ? HANDSALE.chips : heatOf(item as Item)) * (g.localHeat() > HANDSALE.hot ? 1.5 : 1));
   return { level: chance < 0.2 ? 'low' : 'high', chance, why: who.length === 1 ? '1 person watching' : `${who.length} people watching`, who };
 }
+/** A small thing: the officers about come looking, and no more are sent after the player. */
+function wantedForSale(g: Game) { const fresh = !g.wanted; g.setWanted(1); if (fresh && g.wanted) g.petty = true; }
 /** Goods have changed hands. `risk` is what saleRisk said as the player chose to sell. */
 export function sold(g: Game, risk: SaleRisk) {
   const s = live(g), p = g.player; g.sim.crime(g.corner().district, HANDSALE.heat);
-  if (risk.level === 'seen') { g.setWanted(1); return; }
+  if (risk.level === 'seen') { wantedForSale(g); return; }
   if (s.tip || g.wanted || Math.random() >= risk.chance) return;
-  const a = risk.who[Math.floor(Math.random() * risk.who.length)]; callIn(g, p, 'Somebody is calling the police', a); say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
+  const a = risk.who[Math.floor(Math.random() * risk.who.length)]; callIn(g, p, 'Somebody is calling the police', a); s.tip!.sale = true; say(g, a, "Yes, officer? Somebody's dealing out here.", 'alarm');
 }
 /** Somebody rings the police about the player, who has a few seconds to get clear of the spot. Without `a` the caller is out of reach. */
 export function callIn(g: Game, at: { x: number; y: number; z: number }, what: string, a?: Actor) {
@@ -155,7 +157,7 @@ function tipStep(g: Game, dt: number) {
   if (dist2(c.x, c.z, g.player.x, g.player.z) > HANDSALE.clear ** 2) { s.tip = null; g.hooks.toast('You got clear before the police came', 'good'); return; }
   if (c.a?.mode === 'down') { s.tip = null; return; }
   if ((c.t -= dt) > 0) return;
-  s.tip = null; g.setWanted(1); g.crowd.tip(c);
+  s.tip = null; if (c.sale) wantedForSale(g); else g.setWanted(1); g.crowd.tip(c);
 }
 
 // ---------- hooks ----------

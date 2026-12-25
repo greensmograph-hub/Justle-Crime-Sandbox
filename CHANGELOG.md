@@ -7,6 +7,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The county airfield has a real terminal: a ticket hall, security with a walk-through detector and baggage claim with its carousel. You go through it to reach the hangars, and the clerk, security and baggage handler work inside.
 - A detailed private jet with boarding steps stands in the hangar.
 - The field is busier: a second jet, a fuel truck, baggage carts, a stair truck, windsocks, travelers, and airport staff and pilots in their own uniforms.
+- Cars that lock by key fob now take two steps: copy the fob with the scanner, then work the wires and catch the revs.
+- Key fob locks go on walls. They snap to the nearest one as you place them, and ones already standing move to a wall.
+- A corner in trouble shows red in the phone's lists, and says what is wrong: rivals pushed in, a police sweep, money looking light or nothing left to sell.
+- You can't buy weapons for a guard from their card any more. Get a bat or gun yourself, at a pawn shop for instance, and hand it to them.
+- Bills only fly when money comes to you. A sale by your seller, a gang's or anybody else's still gets a nod and a quiet till.
+- A small sale in the street draws much less police. Fewer bystanders ring it in, you get 30 seconds to leave, an officer has to be closer to see it, and no extra officers are sent after you over it.
+- Messages about a corner crew now say what changed and by how much, such as your loyalty with them or the boss's trust, including when they handle a gang without you. Their card shows loyalty as a number too.
 - Grow house is now a game you can start from New game. The first step asks what kind of game you want: an open city, or Grow house, with one planter, $800, quiet rival gangs and a goal of selling $3,000 of weed. Nothing is locked away, it saves like any game, and you carry on playing after the goal.
 
 ## 0.72.0
