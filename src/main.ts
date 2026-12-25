@@ -291,10 +291,8 @@ function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
   setTimeout(() => d.remove(), 3500 + text.length * 35);
 }
 let session: Session, ready = false, playing = false, last = performance.now(), menuT = 0, free = false;
-/** A full screen scene is up: the game holds still under it and takes no keys. */
-let staged = false;
 
-function grab() { held.clear(); if (!playing || staged || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
+function grab() { held.clear(); if (!playing || session.cutscene || document.pointerLockElement === canvas) return; try { const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => { free = true; }); } catch { free = true; } }
 function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
@@ -341,8 +339,8 @@ function carryOnRun() { const t = store.get(RUN_SAVE); if (!t) return; swap(new 
 /** Twice a second, ticks off the tasks of a scenario. */
 /** The scene of handing it over, then straight back to the street as whoever took it. */
 function stage() {
-  const g = session.game, x = g.sim.state.x.handover; staged = true; session.panel.close(); release();
-  playTorch(x.scene!, (n, v) => audio.play(n, v), () => { x.scene = null; staged = false; session.save(); grab(); });
+  const here = session, x = here.game.sim.state.x.handover; here.cutscene = true; here.panel.close(); release();
+  playTorch(x.scene!, (n, v) => audio.play(n, v), () => { x.scene = null; here.cutscene = false; here.save(); grab(); });
 }
 let lookAt = 0;
 function watchRun(dt: number) {
@@ -384,7 +382,7 @@ addEventListener('contextmenu', e => { if (playing && !session.panel.isOpen) e.p
 addEventListener('keydown', e => {
   // Letters typed into a text box are not controls.
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') { if (e.code === 'Escape') session.panel.close(); return; }
-  if (!ready || staged || tour.onKey(e) || !playing) return;
+  if (!ready || session.cutscene || tour.onKey(e) || !playing) return;
   const g = session.game, open = session.panel.isOpen;
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !(open && e.code !== 'Tab')) e.preventDefault();
   if (e.repeat || g.fallen || g.flung) return;
@@ -415,11 +413,11 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing && !staged && session.game.sim.state.x.handover.scene && !tour.isOpen) stage();
-  if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene && !staged && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
-  if (playing && !session.panel.isOpen && !session.cutscene && !staged && runOver(session.game.sim)) finale();
+  if (playing && !session.cutscene && !tour.isOpen && session.game.sim.state.x.handover.scene) stage();
+  if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
+  if (playing && !session.panel.isOpen && !session.cutscene && runOver(session.game.sim)) finale();
   // A full screen scene hides the street, so it is not drawn.
-  if (!staged) session.draw(dt, playing ? null : menuT);
+  if (!session.cutscene) session.draw(dt, playing ? null : menuT);
   requestAnimationFrame(frame);
 }
 
