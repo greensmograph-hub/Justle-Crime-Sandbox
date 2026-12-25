@@ -16,7 +16,7 @@ export function afterTheWar(s: Sim) {
   giveWeapon(s, 'bat'); giveWeapon(s, 'pistol', 72);
   for (const q of s.state.people.filter(o => o.job === 'street' && !o.crew && o.lot < 1000).slice(0, 2)) { q.met = true; q.rel = s.trustFor('hire', q) + 12; s.assign(q, 'guard', s.city.home); }
   // One of the two has been around long enough to run it all, so a handover has a good choice and a poor one.
-  const [first] = s.crew(); if (first) { first.rel = 40; arrivesKnowing(s, first, 5, 'careful', 2); }
+  const [first] = s.crew(); if (first) { first.rel = 40; arrivesKnowing(s, first, 7, 'careful', 2); }
   const shop = shops(s, (b, k) => ['video', 'pawn', 'corner'].includes(k) && b.status === 'free')[0]; if (shop) own(s, shop);
   s.state.day = 12; s.state.hour = 10; s.state.bank += 14000;
   Object.assign(s.state.stats, { earned: 46000, weedCash: 27000, weedSold: 900, cityWars: 1, 'cityWar:won': 1 });
