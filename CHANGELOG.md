@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
+
 ## 0.74.0
 
 - A new phone design to try, with sections down the left side. Alerts lists what needs you and takes you to it. Places shows each place as a floor of stations, worst first, with its money and power at the top and what you can do about the station you pick. Crew keeps the list beside the card, so you can fix one person and click the next. Jobs lists your work and marks it on the map. Order, World and Me hold the other pages. Esc goes back a screen, M goes to the map and number keys pick a section. The classic phone is one click away, at the bottom of the phone or under Help, Settings.
