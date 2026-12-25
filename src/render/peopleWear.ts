@@ -42,6 +42,10 @@ export const CUT = {
   chef: { sleeve: 0.97, ease: 0.012, belly: 0.016, hem: 0.86, flare: 0.014, neck: 1.415, collar: 0.01, close: 'double' }, peacoat: { sleeve: 1, ease: 0.022, belly: 0.026, hem: 0.78, flare: 0.03, neck: 1.41, collar: 0.024, close: 'double', mat: 'wool', pockets: 'low', fold: 'top' },
   braces: { sleeve: 0.62, ease: 0.009, belly: 0.012, hem: 1.02, flare: 0, neck: 1.40, collar: 0.008, close: 'buttons', fold: 'top' }, dungarees: { sleeve: 0.6, ease: 0.01, belly: 0.014, hem: 1.02, flare: 0, neck: 1.375, collar: 0, mat: 'denim' },
   windbreaker: { sleeve: 0.99, ease: 0.019, belly: 0.023, hem: 0.86, flare: 0.014, neck: 1.42, collar: 0.018, open: 'slit', close: 'zip', mat: 'satin' },
+  // A biker's leather vest, on bare arms or over a shirt, and a deputy's shirt, cut as a uniform but with a star on it.
+  kutte: { sleeve: -0.1, ease: 0.016, belly: 0.02, hem: 0.90, flare: 0.01, neck: 1.40, collar: 0.012, open: 'open', close: 'slant', mat: 'leather', pockets: 'low', fold: 'top' },
+  kutteshirt: { sleeve: 0.97, ease: 0.017, belly: 0.021, hem: 0.89, flare: 0.012, neck: 1.40, collar: 0.012, open: 'open', mat: 'leather', sleeves: 'under', fold: 'under' },
+  deputy: { sleeve: 0.4, ease: 0.01, belly: 0.012, hem: 1.02, flare: 0, neck: 1.40, collar: 0.008, close: 'buttons', pockets: 'flaps', fold: 'top' },
 } satisfies Record<string, Cut>;
 export type Top = keyof typeof CUT;
 export const TOPS = Object.keys(CUT) as Top[];

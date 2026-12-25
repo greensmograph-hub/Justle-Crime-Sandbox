@@ -1,5 +1,5 @@
 import { HAIR, HAT, type Beard, type Feature, type Hair, type Look, type Shape } from './peopleWear';
-import { AGENTS, COPS, GUARDS, RACKS, SERGEANT, choose, clothes, gangClothes, uniform, type Dice, type Rack, type Scene } from './wardrobe';
+import { AGENTS, COPS, DEPUTIES, GUARDS, RACKS, SERGEANT, SHERIFF, choose, clothes, gangClothes, uniform, type Dice, type Rack, type Scene } from './wardrobe';
 
 /**
  * Who somebody is comes from their number and never changes: body, face, skin, hair. What they wear also depends on what
@@ -69,7 +69,7 @@ export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who
   };
   const officer = cop && role !== 'agent';
   const wears: Partial<Look> = boss || goon ? gang > 0 ? gangClothes(gang, boss, female, c) : uniform([RACKS.corner as Rack], female, c)
-    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
+    : security ? uniform(GUARDS, female, c) : cop ? role === 'agent' ? uniform(AGENTS, female, c) : at.county ? uniform(role === 'sergeant' ? [SHERIFF] : DEPUTIES, female, c) : role === 'sergeant' ? { ...uniform([SERGEANT], female, c) } : uniform(COPS, female, c) : clothes(kind, role, at, female, c);
   if (cop || security) { // Regulation hair.
     if (!wears.shades) wears.shades = c.chance(0.3) ? c.pick([1, 4]) : 0; wears.dye = wears.ink = 0; wears.earrings = 0; if (wears.beard === undefined) wears.beard = officer ? Math.min(beard, 0.3) : beard; person.beardKind = c.pick(['full', 'mustache', 'mustache']); if (officer && !female && c.chance(0.3)) wears.beard = 0.85; if (beardKind === 'mustache') person.beardKind = 'mustache'; if (wears.beard > 0.3) person.beardKind = 'mustache';
     wears.hairKind = female ? c.pick(['bun', 'bun', 'tail', 'pixie'] as const) : HAIR[hairKind].drop > 0 || 'crown' in HAIR[hairKind] ? c.pick(['buzz', 'fade', 'short'] as const) : hairKind;
@@ -83,7 +83,7 @@ const BASE: Look = { ...choose({ hat: 'none' }, false, dice(1)), female: false, 
 /** Puts chosen clothes on somebody. What went with the old top, such as a tie or a print, goes with it. */
 export function wear(k: Look, w?: Partial<Look>): Look { return w ? settle({ ...k, ...(w.top && w.top !== k.top ? { print: 'plain', neckwear: 'none', bag: 'none' } as const : {}), ...(w.bottom ? { legPrint: 'plain' } as const : {}), ...w }) : k; }
 /** Tops with a collar that a tie goes with, and tops whose collar leaves no room for anything round the neck. */
-const TIED = new Set(['shirt', 'suit', 'waistcoat', 'uniform', 'braces', 'blazer', 'windbreaker']), HIGH = new Set(['turtle', 'puffer', 'fur', 'hoodie', 'track']), BULKY = new Set(['puffer', 'fur', 'coat', 'duster']), SUITED = new Set(['suit', 'waistcoat', 'blazer', 'coat', 'peacoat']);
+const TIED = new Set(['shirt', 'suit', 'waistcoat', 'uniform', 'deputy', 'braces', 'blazer', 'windbreaker']), HIGH = new Set(['turtle', 'puffer', 'fur', 'hoodie', 'track']), BULKY = new Set(['puffer', 'fur', 'coat', 'duster']), SUITED = new Set(['suit', 'waistcoat', 'blazer', 'coat', 'peacoat']);
 /** Takes back pieces that would push through each other. Run it again after changing anything a person has on. */
 export function settle(k: Look): Look {
   if ((k.hat === 'hood' && k.top !== 'hoodie')) k.hat = 'beanie';

@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
+import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, openBarn, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { fitReaders } from './fobs';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -23,7 +23,7 @@ export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
-export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number }
+export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number; /** The one open floor of a barn: no ceiling, only the roof. */ barn?: true }
 export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof' | /** From the stairs onto a floor that needs a fob. */ 'stair';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
@@ -75,12 +75,23 @@ export function clubFixed(l: Lot, r: Room): { wash: Rect | null; stairs: Rect | 
   return { wash: unwashed.has(l) ? null : washAt(r), stairs: r.deck ? { u0: r.u1 - STAIR.w, u1: r.u1, v0: r.v0 + BALCONY, v1: r.v0 + BALCONY + STAIR.run } : null };
 }
 export const washAt = (r: Rect): Rect => ({ u0: r.u0, u1: r.u0 + WASH.w, v0: r.v1 - WASH.d, v1: r.v1 });
+/** How high the floor of a hayloft is, and how big one stall is: along the side wall, and out from it. */
+export const LOFT = 2.55, STALL = { w: 2.2, d: 2.4 };
+/** What is built into a barn, in the lot's u and v: the hayloft across the back, the stairs up to it on the left and stalls down the right. */
+export function barnFixed(l: Lot, r: Room) {
+  const depth = r.v1 - r.v0, loft: Rect = { u0: r.u0, u1: r.u1, v0: r.v1 - Math.min(5, Math.max(3.4, depth * 0.34)), v1: r.v1 };
+  const stairs: Rect = { u0: r.u0, u1: r.u0 + STAIR.w, v0: loft.v0 - STAIR.run, v1: loft.v0 };
+  const n = Math.max(1, Math.min(3, Math.floor((loft.v0 - r.v0 - 1) / STALL.w)));
+  const stalls: Rect[] = Array.from({ length: n }, (_, i) => ({ u0: r.u1 - STALL.d, u1: r.u1, v0: loft.v0 - (i + 1) * STALL.w, v1: loft.v0 - i * STALL.w }));
+  return { loft, stairs, stalls, all: [stairs, ...stalls] };
+}
 const area = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0);
 
 /** Whether a rectangle of floor in a place is clear of walls, counters, built-in fittings and doorways. */
 export function floorFree(city: City, place: number, r: Rect): boolean {
   const p = planOf(city, lotOf(place)), level = p.levels.find(l => l.n === placeLevel(city, place))!, room = level.rooms.find(q => q.place === place && r.u0 > q.u0 + 0.02 && r.u1 < q.u1 - 0.02 && r.v0 > q.v0 + 0.02 && r.v1 < q.v1 - 0.02);
   if (!room || FITTED.includes(room.kind) || !within(p.lot, r.u0, r.v1, WALL + 0.05) || !within(p.lot, r.u1, r.v1, WALL + 0.05)) return false;
+  if (room.barn && barnFixed(p.lot, room).all.some(b => hits(b, r))) return false;
   if (room.kind === 'club' && Object.values(clubFixed(p.lot, room)).some(b => b && hits(b, r))) return false;
   if (room.kind === 'shop' && ((!level.n && r.v0 < 0.7) || (p.lot.biz !== 'home' && r.v1 > room.v1 - 2.5) || shopBlocked(p.lot).some(b => hits(b, r)))) return false;
   return level.openings.every(o => !o.type || !hits(clearance(o), r));
@@ -98,7 +109,17 @@ export function liftOf(l: Lot) {
   const left = !k.u, u = left ? WALL : k.u + 2.75, s = left ? 1 : -1; return { u, v: 1.06, du: s, dv: 0, outU: u + s * 0.6, outV: 1.06 };
 }
 
+/** A barn is one room from the dirt to the rafters. The wide doors are at the front and a small one gives onto the fields. */
+function barnPlan(city: City, l: Lot): Plan {
+  const { w, d } = lotFrame(l), y = levelY(0), level: Level = { n: 0, y, ceil: lotHeight(l) - y, rooms: [{ kind: 'warehouse', u0: WALL, v0: WALL, u1: w - WALL, v1: d - WALL, place: l.id, barn: true }], openings: [] };
+  for (const b of baysIn(l)) level.openings.push({ u: b.u, v: WALL / 2, along: 'u', w: b.w, h: BAY_H, type: 'unit', place: b.place, key: b.key });
+  for (const q of backDoorsOf(city, l.id)) level.openings.push({ u: q.u, v: d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: l.id, key: q.key });
+  const p: Plan = { lot: l, use: 'lofts', levels: [level], units: new Map([[l.id, { place: l.id, kind: 'warehouse', level: 0, name: '' }]]), basement: false, lift: false, low: 0, gone: new Map() };
+  name(p); return p;
+}
+
 function plan(city: City, l: Lot): Plan {
+  if (openBarn(l)) return barnPlan(city, l);
   const rng = new Rng((city.seed ^ Math.imul(l.id + 1, 0x9e3779b1)) >>> 0), { w } = lotFrame(l), style = styleOf(city, l), k = skeleton(l), R = w - WALL;
   const basement = city.blocks[l.block].kind !== 'dock', lift = l.floors >= 5;
   const use: Use = l.grown ? ({ commercial: 'offices', residential: 'homes', industrial: 'lofts' } as const)[l.grown.kind] : l.crown ? 'offices' : style === 'industrial' ? 'lofts' : style === 'downtown' && rng.chance(0.6) ? 'offices' : style === 'oldtown' && rng.chance(0.3) ? 'lofts' : 'homes';
