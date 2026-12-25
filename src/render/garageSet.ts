@@ -24,9 +24,9 @@ function tiled(a: Shape, o: number[], e1: number[], e2: number[], p: Paint, step
 }
 /** A patch of old oil: a ragged round, darkest in the middle. */
 export function oilStain(a: Shape, x: number, z: number, r: number, rng: Rng, y = 0.006) {
-  for (const [k, color, lift] of [[1, 0x34302c, 0], [0.55, 0x1d1a17, 0.002]] as const) {
+  for (const [k, color, lift] of [[1, 0x4a443c, 0], [0.55, 0x302b25, 0.002]] as const) {
     const p = a.flat(color, a.glow * 0.8), edge = Array.from({ length: 9 }, (_, i) => { const t = (i / 9) * Math.PI * 2, q = r * k * rng.range(0.55, 1.15); return [x + Math.cos(t) * q, y + lift, z - Math.sin(t) * q]; });
-    for (let i = 0; i < 9; i++) a.quad([x, y + lift, z], edge[i], edge[(i + 1) % 9], [x, y + lift, z], p);
+    for (let i = 0; i < 9; i++) a.quad(edge[i], edge[(i + 1) % 9], [x, y + lift, z], [x, y + lift, z], p);
   }
 }
 /** A tire lying flat, its underside at y. */
@@ -195,7 +195,8 @@ export function garageShell(a: Shape, opts: { lift?: boolean; hoist?: boolean } 
   for (let i = 0; i < 4; i++) flatTire(a, -X + 0.55 + rng.next() * 0.04, i * 0.21, 4.6);
   M.pallet(a.at(X - 1.5, 0, 3.6), 1.2, 1.0); M.drum(a, X - 0.9, 4.1, 0x3a5a48, 0.6, 0.3);
   if (opts.hoist !== false) engineHoist(a.at(-4.4, 0, -4.4, 0.7));
-  if (opts.lift !== false) twoPostLift(a);
+  // Toward the front of the car, as they stand, which keeps a post out of the middle of the view.
+  if (opts.lift !== false) twoPostLift(a.at(0, 0, -0.8));
   // The big door, shut, seen from inside.
   rollerDoor(a.at(1.9, 0, Z - 0.1, Math.PI), 3.8, 3.1, 0, 9);
 }

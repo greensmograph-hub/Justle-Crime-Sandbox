@@ -45,6 +45,7 @@ import { CURB } from './world/city';
 import { inside, outFront } from './world/growth';
 import { loadCars } from './render/carModels';
 import { StripView } from './render/strip';
+import { GarageStage } from './render/garageStage';
 import { RaceView } from './ui/race';
 import { racesPanel } from './ui/races';
 import { flungBody, flungCamera } from './game/thrown';
@@ -162,6 +163,8 @@ class Session {
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
   private drawRace(dt: number) { const m = this.game.mini?.game; if (!(m instanceof RaceView)) return; (this.strip ??= new StripView(material, carModels)).draw(psx, m.race, dt, m.picture, outfit(me(this.game.sim))); m.paint(); }
+  /** The car in the garage set, while it is worked on there. Made the first time. */
+  private garage: GarageStage | null = null;
   show(f: () => void) { release(); f(); }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
@@ -239,8 +242,10 @@ class Session {
     const here = lit?.inside && !d.on && menu === null ? this.interiors.room(lit.lot.id, p.x, p.y, p.z) : null;
     const dustLevel = !here ? 0 : Math.max(neglected(g.city, lit!.lot, here.room, q => g.sim.bizAt(q)?.status === 'owned' || tidy(g.sim, q)) ? 1 : 0, dirtDust(g.sim, here.room.place));
     psx.dust = this.dust.update(eye, dustLevel, dt);
-    psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
-    this.chatter.update(g, camera, canvas.getBoundingClientRect(), options.chatter && menu === null && !d.on && !scoped && !g.fallen && !!$('panel').hidden && !!$('minigame').hidden);
+    const shop = menu === null && g.bay?.garage ? g.bay : null;
+    if (shop) { psx.dust = 0; (this.garage ??= new GarageStage(material, carModels)).draw(psx, shop.car, shop.t, this.panel.isOpen); }
+    else psx.render(this.scene, camera, () => this.shadows.update(psx.gl, eye, lit?.inside ? lit.lot : null));
+    this.chatter.update(g, camera, canvas.getBoundingClientRect(), options.chatter && !shop && menu === null && !d.on && !scoped && !g.fallen && !!$('panel').hidden && !!$('minigame').hidden);
     if (menu === null && (this.hudAt -= dt) <= 0) { this.hudAt = 0.1; this.hud.update(g); }
   }
 }
@@ -402,3 +407,5 @@ await loading(1, 'Ready');
 ready = true; $('menu').classList.remove('loading'); $('menuBody').querySelector<HTMLElement>('[data-first]')?.focus(); last = performance.now(); requestAnimationFrame(frame);
 // For automated play-tests.
 Object.assign(window, { justle: { get session() { return session; }, camera, psx, held, planOf, audio } });
+
+;(window as any).__s = () => session;
