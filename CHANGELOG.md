@@ -6,6 +6,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Grow house now comes in three lengths, picked on the first step of New game. Quick: sell $5,000 of weed (it was $3,000). Medium: then raise a street crew into a small gang. Full: then win the war for the city, or force a settlement. The goal on screen says what to do next, and finishing opens a screen with what you did, where you can keep playing the city. Games already begun keep their $3,000 goal.
 - Each length of Grow house is its own story, told in short calls with closing words on the last screen. The Debt: your cousin owes a loan shark. New Blood: the gang that ran your neighborhood was locked up overnight. War For The City: your cousin was talking to federal agents and it gets them killed, the agents put you in their place, and one of them, Kroll, takes a share of your cash until you put them down during the war.
+- The new phone's Empire page puts your places and crew on one screen. Drag somebody onto a machine, the racks, a computer, the tables or the door to give them that job, onto Auto-tend to have them look after any five machines, or onto another place to move them. A badge shows who is where, and a click on it takes them off.
+- The Crew section is now All Crew at the top of Empire, with shorter cards. Job, shift and vehicle change with one click on a row, and Auto-assign puts spare hands to work. "Everything else" opens the full card.
+- An operator you pick from a row, or move to another place, waits until you put them on something.
 
 ## 0.74.0
 
