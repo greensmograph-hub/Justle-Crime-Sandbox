@@ -7,7 +7,7 @@ import { BIZ, GANGS, SMUGGLING, type Gang } from './data';
 import { shady, stageOf } from './feds';
 import type { Feature } from './features';
 import { accounts, vacate } from './lease';
-import { shopsOf } from './rivals';
+import { posts, shopsOf } from './rivals';
 import type { Biz, Person, Sim } from './sim';
 import { cannot, standIns, standing } from './standin';
 import { addWay, closeEndings } from './endings';
@@ -136,6 +136,8 @@ export function serve(sim: Sim, years: number, plea = false): string {
   }
   if (shut) say(`${shut} ${shut === 1 ? 'business has' : 'businesses have'} closed their doors.`);
   if (moved) say(`${moved} ${moved === 1 ? 'place has' : 'places have'} changed sides.`);
+  // Their people go and stand where their places are now.
+  for (const o of s.x.rivals.outfits) if (!o.gone) posts(sim, o);
   // Somebody gone leaves their address to a stranger, so nothing that points at them is left dangling.
   const names = makeNamer(rng), faces: string[] = [];
   for (const p of s.people) {
