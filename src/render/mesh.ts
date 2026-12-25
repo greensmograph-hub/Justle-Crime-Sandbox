@@ -50,6 +50,10 @@ export class MeshBuilder {
   }
   /** Shrinks or grows everything drawn so far about the origin. */
   resize(k: number) { for (let i = 0; i < this.nv * 3; i++) this.pos[i] *= k; }
+  /** Moves the corners added since corner number `from` (see `verts`). */
+  shift(from: number, x: number, y: number, z: number) { for (let i = from * 3; i < this.nv * 3; i += 3) { this.pos[i] += x; this.pos[i + 1] += y; this.pos[i + 2] += z; } }
+  /** Stretches the corners added since corner number `from` upwards from y = 0. */
+  stretch(from: number, k: number) { for (let i = from * 3 + 1; i < this.nv * 3; i += 3) this.pos[i] *= k; }
   /** A place to crop from. */
   get mark() { return this.ni; }
   /** Cuts off whatever was drawn since a mark on the far side of an upright plane: what stays has a * x + b * z <= c. */
