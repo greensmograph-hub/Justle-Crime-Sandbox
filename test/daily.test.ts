@@ -20,7 +20,7 @@ const reload = (s: State) => new Sim(JSON.parse(JSON.stringify(s)) as State);
 
 describe('online hardware', () => {
   it('leaves machines idle until what they hang off is in the same room', () => {
-    const s = new Sim(3), home = s.home().lot; s.state.bank = 5000;
+    const s = new Sim(3), home = s.home().lot; s.state.bank = 5000; s.state.furn = s.state.furn.filter(f => f.kind !== 'computer');
     const rigs = put(s, home, 'rig', 5); expect(wiring(s).on.size).toBe(0); expect(idleRooms(s)[0]).toContain('needs a computer in the room (5 idle)');
     s.advance(12); expect(s.state.online.coins).toBe(0); expect(s.state.bank).toBe(5000);
     put(s, home, 'computer'); expect(rigs.filter(f => wiring(s).on.has(f.id))).toHaveLength(4);
@@ -33,7 +33,7 @@ describe('online hardware', () => {
   it('lets a save from before keep earning with what it had, and asks for hardware only for new machines', () => {
     const s = new Sim(3), home = s.home().lot; put(s, home, 'rig', 2); put(s, home, 'phonewall'); s.state.orders.push({ furn: 'node', lot: home, eta: 9 });
     const old = JSON.parse(JSON.stringify(s.snapshot())) as State; delete (old.x as unknown as Record<string, unknown>).hardware;
-    const back = new Sim(old); expect(back.state.x.hardware.builtIn).toEqual({ rig: 2, phonewall: 1, node: 1, burner: 0 }); expect(wiring(back).on.size).toBe(3);
+    const back = new Sim(old); back.state.furn = back.state.furn.filter(f => f.kind !== 'computer'); expect(back.state.x.hardware.builtIn).toEqual({ rig: 2, phonewall: 1, node: 1, burner: 0 }); expect(wiring(back).on.size).toBe(3);
     const [more] = put(back, home, 'rig'); expect(wiring(back).on.has(more.id)).toBe(false);
     expect(reload(back.snapshot()).state.x.hardware.builtIn.rig).toBe(2);
   });

@@ -12,7 +12,6 @@ import { officers, rankName } from './precinct';
 import { banksOf } from './heist';
 import type { Feature } from './features';
 import { denLots } from './gambling';
-import { computers } from './hacking';
 import type { Sim } from './sim';
 
 export interface Unlocks {
@@ -26,7 +25,7 @@ const places = (sim: Sim) => sim.owned().filter(b => sim.kind(b) !== 'home');
 export const UNLOCKS: Unlock[] = [
   { page: 'People', need: 'Get to know somebody', met: s => s.state.people.some(p => p.met && !p.crew && p.job !== 'gang') || s.crew().length > 0 },
   { page: 'News', need: 'Wait for the first story to break', met: s => s.state.news.length > 0 },
-  { page: 'Online', need: 'Set up a computer or a phone wall in one of your places', met: s => computers(s).length > 0 || s.state.furn.some(f => f.kind === 'rig' || f.kind === 'node' || f.kind === 'phonewall') || s.state.online.coins > 0 || s.state.online.clicks > 0 },
+  { page: 'Online', need: 'Set up a mining rig, phone wall or render node in one of your places', met: s => s.state.furn.some(f => f.kind === 'rig' || f.kind === 'node' || f.kind === 'phonewall') || s.state.online.coins > 0 || s.state.online.clicks > 0 },
   { page: 'Heist', need: 'Hire your first crew member, or buy a bank tool', met: s => { const h = s.state.x.heist; return banksOf(s.city).length > 0 && (s.crew().length > 0 || h.cased.length > 0 || h.haul > 0 || (['drill', 'jammer', 'loot'] as const).some(k => s.state.bag[k] > 0 || s.state.hand?.item === k || s.state.trunk.some(c => c.item === k))); } },
   { page: 'Rivals', need: 'Run into a gang on its turf, or get a front or business', met: s => places(s).length > 0 || s.state.x.unlocks.gangs.length > 0 || s.state.x.unlocks.crews.length > 0 },
   { page: 'Smuggling', need: 'Meet the station master or the dockmaster, or run two businesses', met: s => places(s).length > 1 || (['rail', 'sea'] as const).some(v => { const id = s.state.x.smuggling.who[v]; return id >= 0 && (s.state.people[id].met || s.state.x.smuggling.open[v]); }) },
