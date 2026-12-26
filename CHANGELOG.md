@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.76.0
 
 - Shops look better. Diner stools are padded stools on steel posts, and registers are 1990s tills. Delis, mini-marts, grocers and liquor stores have trimmed counters, framed signs and lights, lipped shelves and drink coolers, and delis have a food warmer and a coffee brewer.
 - Cleaning is done by hand. Press B to take out your mop or broom and hold the left button: grime comes away where the head passes, on floors, up walls and in the webby corners, with suds, litter flying, a shine as each patch goes and a damp streak that dries. Both hands wrap round the handle and stay on it. The right button lights up what you missed.
