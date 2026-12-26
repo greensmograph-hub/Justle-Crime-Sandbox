@@ -16,6 +16,7 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
+import { shopDetail } from './rooms/shopDetail';
 import { dinerStools, shopFixtures, shopLook, shopSpot, shopStyle } from './rooms/shopfront';
 import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
@@ -74,6 +75,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const outOf = (kind: Hurt['kind']) => { const w = hurt?.find(q => q.kind === kind); return w ? stateOf(w) : undefined; }, fuses = outOf('fuses'), boiler = outOf('boiler');
   let area = level.rooms.reduce((n, r) => n + size(r), 0); const cabinet = fobCabinet(plan);
   // Wear goes on once everything else is in, so it takes nothing from the furniture and is the first to be left out of a crowded floor.
+  const shopTrim: (() => void)[] = [];
   const wear: (() => void)[] = [];
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
@@ -175,8 +177,21 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         const seats = counterStools(kit.shape(), shopStyle(l).pad);
         dinerStools(l, seats);
       }
+      if (r.kind === 'shop' && r.place === l.id && l.biz && l.biz !== 'home' && !vacant(l, r.place)) {
+        const art = kit.shape();
+        shopTrim.push(() => {
+          const start = m.mark;
+          kit.fittings?.();
+          for (const draw of kit.trim) if (m.triangles < 11100) draw();
+          if (m.triangles < 10900) shopDetail(kit, art);
+          cropRoom(start);
+        });
+      }
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
-      if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
+      cropRoom(from);
+      function cropRoom(mark: number) {
+        if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(mark, a, b, c); }
+      }
     }
   }
   for (const put of wear) if (m.triangles < CROWDED) put();
@@ -188,6 +203,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
+  for (const draw of shopTrim) draw();
   return { geometry: m.build(), solids, people, lamps, busted, cars, triangles: m.triangles, caches, breakables };
 
   /** The two pieces that can be smashed, against a side wall in the customers' half, or wherever else there is room. */
