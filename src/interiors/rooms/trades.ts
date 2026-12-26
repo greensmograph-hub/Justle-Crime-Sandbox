@@ -108,6 +108,19 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
     for (let i = many(k, 3); i > 0; i--) { const s = k.against(1.2, 0.5, 1.95, 0.7, SIDES); if (s) rack(k, 'gpus')(s); }
     // Aisles of rigs across the floor, as many as fit.
     k.rows(1.2, 0.5, 0.9, 1.1, s => rack(k, 'gpus')(s), many(k, 3) + 1);
+    k.trim.push(() => {
+      const duct = k.shape().at(0, k.ceil - 0.4, k.d * 0.4), metal = k.flat(0x646d76);
+      const n = Math.ceil(k.w / 1.6);
+      for (let i = 0; i <= n; i++) {
+        const x = 0.05 + (k.w - 0.17) * i / n;
+        duct.box(x, -0.012, -0.012, x + 0.07, 0.334, 0.412, metal);
+        duct.box(x, 0.334, 0.05, x + 0.07, 0.4, 0.35, metal);
+      }
+      for (let x = 0.32; x < k.w - 0.7; x += 2.4) {
+        duct.box(x, -0.014, 0.06, x + 0.45, 0, 0.34, k.flat(0x272c32));
+        for (let i = 0; i < 6; i++) duct.box(x + 0.075 * i, -0.026, 0.06, x + 0.075 * i + 0.03, -0.014, 0.34, metal);
+      }
+    });
     k.box(0.05, k.ceil - 0.4, k.d * 0.4, k.w - 0.05, k.ceil - 0.08, k.d * 0.4 + 0.4, k.paint('steel', 0xc0c4c8, 1.5)); k.lamp(k.w / 2, k.d * 0.25, 0.9, 0.12, 0x70b0ff);
   },
   clicks: k => {

@@ -46,6 +46,14 @@ function tellers(k: Kit, a: Shape, z: number, bank: boolean) {
   }
 }
 
+function reception(a: Shape, width: number, tone: number) {
+  const trim = a.flat(tone);
+  a.face(0, 0.125, width, 0.18, 0.004, a.flat(dark));
+  for (const x of [0, width - 0.088]) a.box(x, 0.12, 0, x + 0.088, 0.969, 0.043, trim);
+  a.box(0.088, 0.18, 0, width - 0.088, 0.22, 0.03, trim);
+  a.box(0.088, 0.891, 0, width - 0.088, 0.961, 0.039, trim);
+}
+
 export function services(k: Kit, a: Shape) {
   const w = k.w, d = k.d, z = d - COUNTER;
   switch (k.plan.lot.biz) {
@@ -64,6 +72,9 @@ export function services(k: Kit, a: Shape) {
       clock(a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI), 0, 0, 0.3);
       break;
     }
+    case 'miner':
+      reception(a.at(w, 0, z, Math.PI), w - 1.2, steel);
+      break;
     case 'gallery':
       a.box(1.21, 0.865, z - 0.01, w - 0.01, 0.884, z, a.flat(0x79766f));
       a.box(1.21, 0.888, z - 0.024, w - 0.01, 0.955, z, a.flat(0xf4f2ea));
