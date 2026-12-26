@@ -21,6 +21,9 @@ import { denLots } from '../sim/gambling';
 import { computers, hackRisk, installed } from '../sim/hacking';
 import { VIAS } from '../world/landings';
 import { lotOf, lotPoint } from '../world/city';
+import { endingsOpen } from '../sim/endings';
+import { WAYS_OUT, daysLeft, warrantComing, windowOpen } from '../sim/war';
+import { wayRows, wayShut } from './endings';
 import { stance } from './rivals';
 import { find } from './smuggling';
 import { troubleTone } from './crew';
@@ -64,6 +67,7 @@ export function folderSub(g: Game, page: string): { text: string; level: Level }
   const { sim } = g, s = sim.state;
   if (page === 'People') { const p = met(g), owe = p.filter(q => q.favors > 0).length; return owe ? { text: `${owe} owe you`, level: 'cash' } : { text: `${p.length} known`, level: 'you' }; }
   if (page === 'Rivals') {
+    if (endingsOpen(sim)) return { text: 'Ways out open', level: 'cash' };
     const known = knownGangs(g).filter(f => !outfitOf(sim, f).gone);
     if (known.some(f => outfitOf(sim, f).war)) return { text: 'At war', level: 'bad' };
     if (known.some(f => s.hostility[f] > 60)) return { text: 'Out for you', level: 'bad' };
@@ -82,7 +86,7 @@ export function folderSub(g: Game, page: string): { text: string; level: Level }
   const n = s.news.length; return { text: `${n} ${n === 1 ? 'headline' : 'headlines'}`, level: 'you' };
 }
 
-interface Card { id: string; name: string; side?: string; tone: Tone; facts: Fact[]; clock?: { n: number; level: Level; label: string }; /** What the bar along the bottom says and does when this card is picked. */ bar?: { sub: string; acts: Action[] } }
+interface Card { id: string; name: string; side?: string; tone: Tone; facts: Fact[]; note?: string; clock?: { n: number; level: Level; label: string }; /** What the bar along the bottom says and does when this card is picked. */ bar?: { sub: string; acts: Action[] } }
 interface Folder { cards: Card[]; /** Filter buttons, when there is something to sort through. */ filters?: { id: string; label: string; level?: Level }[]; /** The bar for a folder with nothing to pick. */ bar?: { name: string; sub: string; acts: Action[] }; empty?: string; /** What the button to the classic page says. */ more?: string }
 
 const marked = (g: Game, x: number, z: number, label: string) => { g.waypoint = { x, z, label }; return 'Marked on your map.'; };
@@ -104,7 +108,18 @@ function people(g: Game, panel: Panel, filter: string, hooks: WorldHooks): Folde
   return { cards: [...down, ...list.filter(p => !has[filter] || has[filter](p)).map(card)], filters: list.length > 2 ? filters : undefined, empty: 'Nobody yet', more: 'Full list' };
 }
 
-function rivals(g: Game): Folder {
+/** Each way out as a card of its own, ahead of the gangs, once something has opened them. */
+function waysOut(g: Game, panel: Panel): Card[] {
+  const { sim } = g; if (!endingsOpen(sim)) return [];
+  const clock: Fact[] = !windowOpen(sim) || sim.state.x.feds.indicted ? [] : warrantComing(sim) ? [{ k: 'Warrant', v: `in ${daysLeft(sim)}d`, level: 'bad' }] : [{ k: 'Time', v: `${daysLeft(sim)}d left`, level: 'bank' }];
+  return WAYS_OUT.map((way): Card => {
+    const shut = wayShut(g, way);
+    return { id: `w${way.label}`, name: way.label, side: 'Way out', tone: 'goal', note: way.note, facts: [...(shut ? [{ k: 'Not yet', v: shut, level: 'bank' as const }] : [{ k: 'Status', v: 'Open', level: 'cash' as const }]), ...clock],
+      bar: { sub: shut ?? 'Nothing happens until you say so', acts: [{ label: `${way.label} →`, main: true, off: !!shut, run: () => { panel.open(() => ({ title: way.label, tone: 'goal', rows: wayRows(g, way.label) })); } }] } };
+  });
+}
+
+function rivals(g: Game, panel: Panel): Folder {
   const { sim } = g, r = sim.state.x.rivals;
   const cards = knownGangs(g).map((f: Gang): Card => {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss ? person(sim, boss) : null, anger = Math.round(sim.state.hostility[f]), shops = shopsOf(sim, f), level: Level = o.war || anger > 60 ? 'bad' : anger > 35 ? 'bank' : 'cash';
@@ -117,7 +132,7 @@ function rivals(g: Game): Folder {
     return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: sideTone(f), facts, clock: { n: ticks(anger, 100), level, label: `Anger ${anger}` },
       bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
   });
-  return { cards, empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
+  return { cards: [...waysOut(g, panel), ...cards], empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
 }
 
 function feds(g: Game, hooks: WorldHooks): Folder {
@@ -175,7 +190,7 @@ function news(g: Game, filter: string): Folder {
 const clockEl = (c: NonNullable<Card['clock']>) => el('div', `segclock ${c.level}`, el('span', 'sticks', ...Array.from({ length: 8 }, (_, i) => el('i', i < c.n ? 'on' : ''))), el('small', '', c.label));
 const factEl = (f: Fact) => el('span', `schip ${f.level ?? 'plain'}`, el('i', '', f.k), el('b', '', f.v));
 function cardEl(panel: Panel, c: Card, picked: boolean, pick: () => void) {
-  const head = el('span', 'dhead', el('b', '', c.name), ...(c.side ? [el('small', '', c.side)] : [])), kids = [head, ...(c.clock ? [clockEl(c.clock)] : []), ...(c.facts.length ? [el('span', 'schips', ...c.facts.map(factEl))] : [])];
+  const head = el('span', 'dhead', el('b', '', c.name), ...(c.side ? [el('small', '', c.side)] : [])), kids = [head, ...(c.note ? [el('span', 'dnote', c.note)] : []), ...(c.clock ? [clockEl(c.clock)] : []), ...(c.facts.length ? [el('span', 'schips', ...c.facts.map(factEl))] : [])];
   if (!c.bar) return el('div', `dossier ${c.tone}`, ...kids);
   const b = press(panel, `dossier ${c.tone}`, pick, ...kids); b.setAttribute('aria-pressed', String(picked)); return b;
 }
@@ -190,7 +205,7 @@ export function worldView(g: Game, panel: Panel, pages: string[], page: string, 
   }));
   const title = folderName(page);
   if (PLAIN.includes(page)) return { list, title, rows: hooks.rows(page) };
-  const f: Folder = page === 'People' ? people(g, panel, at.filter, hooks) : page === 'Rivals' ? rivals(g) : page === 'Feds' ? feds(g, hooks) : page === 'City' ? city(g) : page === 'Smuggling' ? smuggling(g) : page === 'News' ? news(g, at.filter) : { cards: [], more: 'Full page' };
+  const f: Folder = page === 'People' ? people(g, panel, at.filter, hooks) : page === 'Rivals' ? rivals(g, panel) : page === 'Feds' ? feds(g, hooks) : page === 'City' ? city(g) : page === 'Smuggling' ? smuggling(g) : page === 'News' ? news(g, at.filter) : { cards: [], more: 'Full page' };
   if (f.filters && !f.filters.some(q => q.id === at.filter)) at.filter = 'all';
   const can = f.cards.filter(c => c.bar), picked = can.find(c => c.id === at.pick) ?? can[0];
   const more = f.more ? [act(panel, { label: `${f.more} →`, run: () => { panel.open(() => ({ title, tone: 'you', rows: hooks.rows(page) })); } })] : [];
