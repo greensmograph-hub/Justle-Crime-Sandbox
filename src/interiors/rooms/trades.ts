@@ -58,7 +58,7 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
       for (const x of [c.w * 0.2, c.w * 0.8 - 0.2]) for (const z of [0.3, c.d - 0.5]) {
         c.solid(x, 0, z, x + 0.2, 0.42, z + 0.2);
         const stand = c.art.at(x, 0, z), yellow = k.flat(0xc8a020);
-        stand.box(0.055, 0, 0.055, 0.145, 0.42, 0.145, yellow);
+        c.box(x + 0.04, 0, z + 0.02, x + 0.16, 0.42, z + 0.18, yellow, undefined, false);
         k.trim.push(() => {
           stand.loft([0, 0, 0.2, 0.2], 0, [0.04, 0.04, 0.16, 0.16], 0.12, yellow);
           stand.box(0, 0.365, 0.02, 0.2, 0.42, 0.18, k.flat(0x393c40));

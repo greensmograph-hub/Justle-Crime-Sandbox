@@ -78,7 +78,7 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(0.85, 1.7, 1, 0.3, SIDES); if (!s) break; const a = s.art; a.block(0, 0.05, 0, 0.85, 0.2, 1.7, iron, k.flat(0x44484c)); for (const x of [0.04, 0.75]) a.tube(x + 0.03, 0.2, 0.3, x + 0.03, 1.2, 0.12, 0.03, chrome, 0.03, 5); a.block(0.05, 1.1, 0.06, 0.8, 1.35, 0.16, iron); a.face(0.2, 1.15, 0.65, 1.3, 0.165, k.flat(0x50e090, 1)); s.solid(0, 0, 0, 0.85, 0.2, 1.7); s.solid(0, 0.2, 0, 0.85, 1.3, 0.2); if (k.rng.chance(0.6)) s.person(0.42, 0.75, 'guest', true); }
     const d = k.against(1.8, 0.5, 1, 0.8, SIDES); if (d) { d.solid(0, 0, 0, 1.8, 0.95, 0.5);
       const shelf = d.art;
-      shelf.box(0, 0, 0, 1.8, 0.95, 0.065, iron);
+      d.box(0, 0, 0, 1.8, 0.95, 0.065, iron, undefined, false);
       k.fittings = () => {
         for (const x of [0, 1.73]) {
           shelf.box(x, 0, 0, x + 0.07, 0.06, 0.5, iron);
