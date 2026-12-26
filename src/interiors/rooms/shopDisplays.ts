@@ -1,6 +1,6 @@
 import type { Shape } from '../../render/shape';
 import type { Kit, Spot } from '../kit';
-import { frame, shelves } from './shopDetail';
+import { frame } from './shopDetail';
 import { COUNTER, shopStyle } from './shopfront';
 
 const ink = 0x242832, alloy = 0xa8b4bd;
@@ -21,7 +21,9 @@ export function caseFront(a: Shape, w: number, h: number, edge = alloy) {
 export function demoPlinth(k: Kit, s: Spot, h: number) {
   k.trim.push(() => {
     caseFront(s.art.at(0, 0, s.d), s.w, h);
-    shelves(s.art.at(0, 1.3, 0.04), s.w, 0.9, 2, alloy);
+    const back = s.art.at(0, 1.3, 0.04);
+    frame(back, s.w, 0.9, alloy);
+    for (const y of [0.3, 0.6]) back.box(0, y, 0, s.w, y + 0.036, 0.06, back.flat(alloy));
     for (let x = 0.2; x < s.w - 0.35; x += 0.42) {
       const a = s.art.at(x, h, 0.22);
       a.loft([-0.045, -0.055, 0.165, 0.1], 0, [-0.012, -0.018, 0.132, 0.05], 0.06, a.flat(ink));
@@ -56,9 +58,12 @@ export function jewelryCase(k: Kit, s: Spot) {
 }
 
 export function tapes(a: Shape, width: number) {
-  shelves(a, width, 1.9, 5, 0x292b3c);
+  // Covers repeat every 1.5 m here with four boards per tile.
+  const pitch = 1.5 / 4, lip = 1.5 / 32;
+  frame(a, width, 1.9, 0x292b3c);
   for (let i = 0; i < 5; i++) {
-    const y = i * 1.86 / 5 + 0.04;
+    const y = i * pitch + lip;
+    a.box(0, i * pitch, 0, width, y, 0.095, a.flat(0x292b3c));
     for (let x = 0.08 + (i % 2) * 0.28; x < width - 0.25; x += 1.3) {
       a.box(x, y, 0, x + 0.21, y + 0.27, 0.08, a.flat(0x20222c));
       for (let j = 0; j < 3; j++) {
