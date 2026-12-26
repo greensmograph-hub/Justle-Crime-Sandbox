@@ -96,7 +96,7 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
-      if (l.biz === 'garage' && paint.tex === 'tools') {
+      if ((l.biz === 'garage' || l.biz === 'chop') && paint.tex === 'tools') {
         frame(panel, width, height, charcoal);
         for (let x = 0.14; x < width; x += 0.29) {
           panel.box(x, height - 0.2, 0, x + 0.022, height - 0.18, 0.075, a.flat(steel));

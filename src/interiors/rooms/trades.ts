@@ -55,7 +55,16 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
     // A stripped shell up on stands, with its doors and wheels round the walls.
     for (let i = Math.min(3, many(k, 1)); i > 0; i--) {
       const c = k.middle(4.4, 2.1, 0.5) ?? k.middle(3.4, 1.8, 0.2); if (!c) break;
-      for (const x of [c.w * 0.2, c.w * 0.8 - 0.2]) for (const z of [0.3, c.d - 0.5]) c.box(x, 0, z, x + 0.2, 0.42, z + 0.2, k.flat(0xc8a020));
+      for (const x of [c.w * 0.2, c.w * 0.8 - 0.2]) for (const z of [0.3, c.d - 0.5]) {
+        c.solid(x, 0, z, x + 0.2, 0.42, z + 0.2);
+        const stand = c.art.at(x, 0, z), yellow = k.flat(0xc8a020);
+        stand.box(0.055, 0, 0.055, 0.145, 0.42, 0.145, yellow);
+        k.trim.push(() => {
+          stand.loft([0, 0.04, 0.16, 0.2], 0, [0, 0.04, 0.16, 0.2], 0.12, yellow);
+          stand.box(0, 0.365, 0.02, 0.2, 0.42, 0.18, k.flat(0x393c40));
+          stand.box(0.04, 0.235, 0.04, 0.16, 0.28, 0.16, k.flat(0x5a5856));
+        });
+      }
       c.car(c.w / 2, c.d / 2, 0.18, k.rng.pick(SHOP_CARS), k.rng.int(0, 99), 'stripped', c.w); c.solid(0.1, 0, 0.1, c.w - 0.1, 1.4, c.d - 0.1); c.person(c.w * 0.5, c.d + 0.35, 'worker', true);
     }
     const b = k.against(1.6, 0.6, 1.5, 0.5, SIDES); if (b) { M.drawers(b.art, 1.6, 0.85, 0.6, k.paint('steel', 0xc04a3a), 3, 4, 0xc4c8cc); b.solid(0, 0, 0, 1.6, 0.85, 0.6); b.face(0, 1, 1.6, 1.75, 0.005, k.flat(0x3a3c40)); M.tools(b.art, 0, 1.2, 1.6, k.rnd); }
