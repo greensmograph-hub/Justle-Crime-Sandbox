@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Sparkle is now a nightlife chain. Glint salts are no longer sold in shops: a cartel contact approaches once you are worth their while, sells in bulk at about $40, fronts salts on a deadline and asks for favors.
+- Crystal tanks give one harvest a night. They need an air conditioner, blackout curtains and a testing kit, and lamps spoil them. Tanks you already had keep what was growing.
+- Sell inhalers by hand in bars and cellar clubs at night. Sell enough at one place and its promoter offers to make you the house supplier on Thursdays, Fridays and Saturdays.
+- Sparkle inhalers are worth $90, and shops buy fewer of them.
 - Workers' fingers close round the handle of every tool they hold.
 - Looking straight ahead, you now see your whole mop or broom, head and all. Wiping with level eyes reaches further out, a little to the right of where you look.
 - Taking a plea asks you to confirm, and says how many years you would serve and what you would lose.

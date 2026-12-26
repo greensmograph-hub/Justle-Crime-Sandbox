@@ -19,7 +19,7 @@ export const CRAFT = {
   /** Soil goes from soaked to dry in this many hours of growing, for a plant begun under the old rules. */ soak: 10, /** How fast plants grow in dry soil. */ dry: 0.6,
   /** Below this, soil looks dry and can be watered. */ thirsty: 0.4,
   /** Each other kiln lit in the room makes a kiln this much faster, up to a limit. */ warm: 0.1, warmest: 0.3,
-  /** How fast crystal tanks grow after dark, and by day. */ night: 1.4, day: 0.75,
+  /** How fast crystal tanks grow after dark, and by day: they only grow in the dark, so they give one harvest a night. */ night: 1, day: 0,
 };
 /** How wet a planter's soil is, 0 to 1. Every planting starts soaked. */
 export const wetness = (f: Furn) => f.wet ?? 1;
@@ -35,7 +35,7 @@ export function drawWater(s: Sim, lot: number, byHand = false) {
 }
 /** Whether crystal tanks are growing at their best. */
 export const dark = (hour: number) => hour >= 20 || hour < 6;
-/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, kilns warm each other, and crystal tanks like the cool of night. */
+/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, kilns warm each other, and crystal tanks only grow at night. */
 export function progress(s: Sim, f: Furn, h: number) {
   if (f.kind === 'kiln') return h * (1 + Math.min(CRAFT.warmest, CRAFT.warm * s.state.furn.filter(o => o !== f && o.lot === f.lot && o.kind === 'kiln' && o.left > 0).length));
   if (f.kind === 'trap') return h * (dark(s.state.hour) ? CRAFT.night : CRAFT.day);

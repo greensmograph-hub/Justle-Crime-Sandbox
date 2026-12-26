@@ -75,6 +75,8 @@ import { bust } from './bust';
 import { taxi } from './taxi';
 import { flashPart } from './flash';
 import { wholesale } from './wholesale';
+import { cartel } from './cartel';
+import { sparkle } from './sparkle';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -146,7 +148,7 @@ export const FEATURES = {
   hangouts, talent, art, bicycles: bicyclesPart,
   dirt, pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, scenario, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
   // Takes rooms too, after the others have theirs.
-  wholesale,
+  wholesale, cartel, sparkle,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, war, endings, handover, prison, racing, carstore,
   county, airport, leaving,
