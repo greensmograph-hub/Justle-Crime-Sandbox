@@ -73,6 +73,15 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
 export function shopDetail(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
   checkout(k, a, w, z);
+  if (l.biz === 'tattoo') {
+    const width = w - 1.4, front = a.at(w - 0.1, 0.25, z - 0.02, Math.PI);
+    frame(front, width, 0.7, 0x191719, 0.056, 0.07);
+    front.box(0, 0.33, 0, width, 0.36, 0.066, a.flat(steel));
+    for (let x = 0.65; x < width - 0.1; x += 0.65) {
+      front.box(x, 0, 0, x + 0.025, 0.7, 0.068, a.flat(charcoal));
+      front.box(x - 0.28, 0.58, 0, x - 0.25, 0.645, 0.04, a.flat(brass));
+    }
+  }
   if (l.biz === 'gym') {
     const panel = a.at(w - 0.1, 0.2, z - 0.026, Math.PI);
     frame(panel, w - 1.4, 0.66, 0xac3028, 0.075, 0.05);
@@ -87,7 +96,12 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
-      if (l.biz === 'gym' && y1 === 2.1) {
+      if (l.biz === 'tattoo' && paint.tex === 'covers') {
+        const n = Math.ceil(width / 0.82);
+        for (let i = 0; i < n; i++) frame(panel.at(i * width / n, 0, 0), width / n, height, charcoal, 0.026);
+        panel.box(0, height / 2, 0, width, height / 2 + 0.04, 0.04, a.flat(charcoal));
+        panel.box(0, height - 0.05, 0, width, height, 0.1, a.flat(0xffe5cc, 1));
+      } else if (l.biz === 'gym' && y1 === 2.1) {
         frame(panel, width, height, charcoal);
         if (paint.tex === 'cloth') {
           panel.box(0, 0, 0, width, 0.075, 0.24, a.flat(steel));

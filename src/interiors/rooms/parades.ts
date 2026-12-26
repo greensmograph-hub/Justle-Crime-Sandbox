@@ -93,7 +93,17 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
   tattoo: k => {
     lights(k, 0xffe8e0); const pad = k.flat(0x24242a), chrome = k.flat(0xb8bcc0), steel = k.flat(0xd0d4d8);
     // A station each: a reclining chair, the artist's stool, a tray of inks and a lamp on an arm.
-    for (let i = many(k, 2); i > 0; i--) { const s = k.against(2.1, 1.5, 1, 0.5, SIDES) ?? k.middle(2.1, 1.5, 0.4); if (!s) break; const a = s.art; a.cushion(0.2, 0.5, 0.5, 1.15, 0.64, 1.05, pad); a.cushion(0.98, 0.56, 0.5, 1.7, 1.02, 1.05, pad, 0.06, 0.02, 0.0); a.box(0.5, 0.08, 0.7, 1.1, 0.5, 0.85, chrome); a.lathe(0.8, 0.77, [[0.34, 0], [0.32, 0.06], [0.1, 0.08]], chrome, 12); s.solid(0.2, 0, 0.5, 1.7, 0.9, 1.05); M.stool(a, 1.0, 1.32, 0.55, 0x8a2a30); a.box(0.1, 0, 0.05, 0.75, 0.8, 0.42, k.flat(0xb83830), steel); for (let j = 0; j < 8; j++) a.can(0.17 + (j % 4) * 0.15, 0.15 + Math.floor(j / 4) * 0.15, 0.035, 0.8, 0.9, k.flat([0xd83030, 0x3060c0, 0x30a060, 0xe0c030, 0x202020, 0xe070a0, 0x8040b0, 0xf0f0f0][j]), undefined, 7); s.solid(0.1, 0, 0.05, 0.75, 0.8, 0.42); a.tube(0.75, 0.8, 0.2, 0.9, 1.7, 0.4, 0.02, chrome, 0.02, 4); a.tube(0.9, 1.7, 0.4, 1.1, 1.6, 0.75, 0.02, chrome, 0.02, 4); a.lathe(1.1, 0.78, [[0.12, 1.45], [0.04, 1.6]], k.flat(0xfff0d0, 1), 8); if (i < 3) { s.sitter(0.75, 0.78, 'guest', -1, 0, 0.64); s.person(1.0, 1.42, 'staff', true); } }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(2.1, 1.5, 1, 0.5, SIDES) ?? k.middle(2.1, 1.5, 0.4); if (!s) break; const a = s.art; a.cushion(0.2, 0.5, 0.5, 1.15, 0.64, 1.05, pad); a.cushion(0.98, 0.56, 0.5, 1.7, 1.02, 1.05, pad, 0.06, 0.02, 0.0); a.box(0.5, 0.08, 0.7, 1.1, 0.5, 0.85, chrome); a.lathe(0.8, 0.77, [[0.34, 0], [0.32, 0.06], [0.1, 0.08]], chrome, 12); s.solid(0.2, 0, 0.5, 1.7, 0.9, 1.05); M.stool(a, 1.0, 1.32, 0.55, 0x8a2a30); a.box(0.1, 0, 0.05, 0.75, 0.8, 0.42, k.flat(0xb83830), steel); for (let j = 0; j < 8; j++) a.can(0.17 + (j % 4) * 0.15, 0.15 + Math.floor(j / 4) * 0.15, 0.035, 0.8, 0.9, k.flat([0xd83030, 0x3060c0, 0x30a060, 0xe0c030, 0x202020, 0xe070a0, 0x8040b0, 0xf0f0f0][j]), undefined, 7); s.solid(0.1, 0, 0.05, 0.75, 0.8, 0.42);
+      k.trim.push(() => {
+        for (const z of [0.05, 0.405]) a.box(0.1, 0.8, z, 0.75, 0.828, z + 0.015, chrome);
+        for (const x of [0.1, 0.735]) a.box(x, 0.8, 0.065, x + 0.015, 0.828, 0.405, chrome);
+        for (let j = 0; j < 8; j++) a.lathe(0.17 + j % 4 * 0.15, 0.15 + Math.floor(j / 4) * 0.15,
+          [[0.032, 0.895], [0.041, 0.905], [0.028, 0.91]], chrome, 6);
+        a.block(0.2, 0.43, 0.53, 0.43, 0.5, 1.02, steel);
+        a.box(0.3, 0.38, 0.73, 0.5, 0.44, 0.82, chrome);
+        for (let x = 0.24; x < 0.41; x += 0.05) a.box(x, 0.424, 0.56, x + 0.022, 0.43, 0.99, pad);
+      });
+      a.tube(0.75, 0.8, 0.2, 0.9, 1.7, 0.4, 0.02, chrome, 0.02, 4); a.tube(0.9, 1.7, 0.4, 1.1, 1.6, 0.75, 0.02, chrome, 0.02, 4); a.lathe(1.1, 0.78, [[0.12, 1.45], [0.04, 1.6]], k.flat(0xfff0d0, 1), 8); if (i < 3) { s.sitter(0.75, 0.78, 'guest', -1, 0, 0.64); s.person(1.0, 1.42, 'staff', true); } }
     // Designs on every wall, a skull on a shelf, a sofa to wait on.
     for (let i = 0; i < 9; i++) k.hang(0.62, i % 2 ? 1.3 : 1.55, i % 2 ? 2.05 : 2.35, k.paint('covers', [0xffe0d0, 0xf0f0f0, 0xd0e8ff][i % 3], 0.62), SIDES, k.flat(0x1c1c20)); const f = k.against(1.7, 0.8, 0.8, 0.4, ['front', ...SIDES]); if (f) { M.sofa(f.art, 1.7, 0.8, 0x5a2028, { seats: 2 }); f.solid(0, 0, 0, 1.7, 0.8, 0.8); maybe(k, f, 0.85, 1.1, 0.4); } plant(k, k.against(0.5, 0.5, 1.2, 0, SIDES)); k.hang(1.2, 2.3, 2.38, k.flat(0xff3a60, 1), SIDES);
   },
