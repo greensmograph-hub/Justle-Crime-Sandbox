@@ -67,16 +67,43 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
     const plates = (s: Spot, y: number, z: number, x0: number, x1: number) => { s.art.tube(x0, y, z, x1, y, z, 0.022, chrome, 0.022, 6); for (const [x, d] of [[x0 + 0.1, 1], [x1 - 0.1, -1]]) for (let i = 0; i < 2; i++) s.art.tube(x + d * i * 0.07, y, z, x + d * (i * 0.07 + 0.05), y, z, 0.22 - i * 0.04, i ? red : iron, 0.22 - i * 0.04, 12, true); };
     // Benches with a bar over them, a squat rack, heavy bags, treadmills facing the glass and a rack of dumbbells.
     for (let i = many(k, 2); i > 0; i--) { const s = k.middle(1.7, 1.5, 0.5); if (!s) break; const a = s.art; a.cushion(0.68, 0.38, 0.1, 1.02, 0.48, 1.3, pad); a.box(0.8, 0, 0.2, 0.9, 0.38, 1.2, iron); for (const x of [0.4, 1.26]) { a.box(x, 0, 0.98, x + 0.06, 1.15, 1.04, red); a.box(x - 0.05, 0, 0.7, x + 0.1, 0.05, 1.3, iron); } plates(s, 1.12, 1.0, 0, 1.7); s.solid(0.4, 0, 0.1, 1.32, 1.1, 1.3); if (n++ < 2) s.sitter(0.85, 0.5, 'guest', 0, -1, 0.48); }
-    const r = k.against(1.7, 1.2, 2.1, 0.7, SIDES); if (r) { for (const x of [0.25, 1.4]) for (const z of [0.1, 0.95]) r.art.box(x, 0, z, x + 0.07, 2.2, z + 0.07, red); for (const z of [0.1, 0.95]) r.art.box(0.25, 2.13, z, 1.47, 2.2, z + 0.07, red); plates(r, 1.42, 1.05, 0, 1.72); r.solid(0.25, 0, 0.1, 1.47, 2.2, 1.02); r.person(0.85, 1.45, 'guest', true); }
+    const r = k.against(1.7, 1.2, 2.1, 0.7, SIDES); if (r) { for (const x of [0.25, 1.4]) for (const z of [0.1, 0.95]) r.art.box(x, 0, z, x + 0.07, 2.2, z + 0.07, red); for (const z of [0.1, 0.95]) r.art.box(0.25, 2.13, z, 1.47, 2.2, z + 0.07, red); plates(r, 1.42, 1.05, 0, 1.72); k.trim.push(() => {
+      for (const x of [0.25, 1.4]) {
+        r.art.box(x, 0, 0.1, x + 0.07, 0.055, 1.02, iron);
+        for (const y of [0.62, 1.39]) r.art.box(x, y, 0.94, x + 0.07, y + 0.05, 1.11, chrome);
+      }
+    });
+    r.solid(0.25, 0, 0.1, 1.47, 2.2, 1.02); r.person(0.85, 1.45, 'guest', true); }
     for (let i = many(k, 2); i > 0; i--) { const s = k.middle(0.6, 0.6, 0.7); if (!s) break; const a = s.art; a.tube(0.3, 0.7, 0.3, 0.3, 1.75, 0.3, 0.19, k.flat(i % 2 ? 0x8a2a24 : 0x2c2c30), 0.19, 12, true); a.tube(0.3, 1.75, 0.3, 0.3, k.ceil, 0.3, 0.015, chrome, 0.015, 4); for (const y of [0.95, 1.5]) a.lathe(0.3, 0.3, [[0.195, y], [0.195, y + 0.05]], k.flat(0xe8e4dc), 12); s.solid(0.1, 0.5, 0.1, 0.5, 1.8, 0.5); if (n++ < 4) s.person(0.3, 0.95, 'guest', true); }
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(0.85, 1.7, 1, 0.3, SIDES); if (!s) break; const a = s.art; a.block(0, 0.05, 0, 0.85, 0.2, 1.7, iron, k.flat(0x44484c)); for (const x of [0.04, 0.75]) a.tube(x + 0.03, 0.2, 0.3, x + 0.03, 1.2, 0.12, 0.03, chrome, 0.03, 5); a.block(0.05, 1.1, 0.06, 0.8, 1.35, 0.16, iron); a.face(0.2, 1.15, 0.65, 1.3, 0.165, k.flat(0x50e090, 1)); s.solid(0, 0, 0, 0.85, 0.2, 1.7); s.solid(0, 0.2, 0, 0.85, 1.3, 0.2); if (k.rng.chance(0.6)) s.person(0.42, 0.75, 'guest', true); }
-    const d = k.against(1.8, 0.5, 1, 0.8, SIDES); if (d) { d.box(0, 0, 0, 1.8, 0.95, 0.5, iron, undefined, true); for (const y of [0.45, 1.0]) for (let i = 0; i < 6; i++) { const x = 0.18 + i * 0.29; for (const z of [0.18, 0.4]) d.art.tube(x - 0.07, y, z + 0.12, x + 0.07, y, z + 0.12, 0.06 + i * 0.006, i % 2 ? red : k.flat(0x54585c), 0.06 + i * 0.006, 6, true); } }
+    const d = k.against(1.8, 0.5, 1, 0.8, SIDES); if (d) { d.solid(0, 0, 0, 1.8, 0.95, 0.5);
+      const shelf = d.art;
+      d.box(0, 0, 0, 1.8, 0.95, 0.065, iron, undefined, false);
+      k.fittings = () => {
+        for (const x of [0, 1.73]) {
+          shelf.box(x, 0, 0, x + 0.07, 0.06, 0.5, iron);
+          shelf.tube(x + 0.035, 0.03, 0.46, x + 0.035, 0.95, 0.23, 0.044, red, 0.044, 5);
+        }
+        for (const h of [0.45, 1]) for (const z of [0.3, 0.52]) {
+          shelf.box(0, h - 0.115, z - 0.06, 1.8, h - 0.06, z + 0.045, iron);
+        }
+      }; for (const y of [0.45, 1.0]) for (let i = 0; i < 6; i++) { const x = 0.18 + i * 0.29; for (const z of [0.18, 0.4]) d.art.tube(x - 0.07, y, z + 0.12, x + 0.07, y, z + 0.12, 0.06 + i * 0.006, i % 2 ? red : k.flat(0x54585c), 0.06 + i * 0.006, 6, true); } }
     for (const s of SIDES) k.hang(Math.min(2.2, k.d * 0.3), 0.5, 2.3, mirror, [s]); k.hang(1.2, 1.7, 2.2, k.flat(0xe8302a), SIDES); telly(k, k.frame('left', 0, 0, k.d, 0.5), 0.9, 2);
   },
   tattoo: k => {
     lights(k, 0xffe8e0); const pad = k.flat(0x24242a), chrome = k.flat(0xb8bcc0), steel = k.flat(0xd0d4d8);
     // A station each: a reclining chair, the artist's stool, a tray of inks and a lamp on an arm.
-    for (let i = many(k, 2); i > 0; i--) { const s = k.against(2.1, 1.5, 1, 0.5, SIDES) ?? k.middle(2.1, 1.5, 0.4); if (!s) break; const a = s.art; a.cushion(0.2, 0.5, 0.5, 1.15, 0.64, 1.05, pad); a.cushion(0.98, 0.56, 0.5, 1.7, 1.02, 1.05, pad, 0.06, 0.02, 0.0); a.box(0.5, 0.08, 0.7, 1.1, 0.5, 0.85, chrome); a.lathe(0.8, 0.77, [[0.34, 0], [0.32, 0.06], [0.1, 0.08]], chrome, 12); s.solid(0.2, 0, 0.5, 1.7, 0.9, 1.05); M.stool(a, 1.0, 1.32, 0.55, 0x8a2a30); a.box(0.1, 0, 0.05, 0.75, 0.8, 0.42, k.flat(0xb83830), steel); for (let j = 0; j < 8; j++) a.can(0.17 + (j % 4) * 0.15, 0.15 + Math.floor(j / 4) * 0.15, 0.035, 0.8, 0.9, k.flat([0xd83030, 0x3060c0, 0x30a060, 0xe0c030, 0x202020, 0xe070a0, 0x8040b0, 0xf0f0f0][j]), undefined, 7); s.solid(0.1, 0, 0.05, 0.75, 0.8, 0.42); a.tube(0.75, 0.8, 0.2, 0.9, 1.7, 0.4, 0.02, chrome, 0.02, 4); a.tube(0.9, 1.7, 0.4, 1.1, 1.6, 0.75, 0.02, chrome, 0.02, 4); a.lathe(1.1, 0.78, [[0.12, 1.45], [0.04, 1.6]], k.flat(0xfff0d0, 1), 8); if (i < 3) { s.sitter(0.75, 0.78, 'guest', -1, 0, 0.64); s.person(1.0, 1.42, 'staff', true); } }
+    for (let i = many(k, 2); i > 0; i--) { const s = k.against(2.1, 1.5, 1, 0.5, SIDES) ?? k.middle(2.1, 1.5, 0.4); if (!s) break; const a = s.art; a.cushion(0.2, 0.5, 0.5, 1.15, 0.64, 1.05, pad); a.cushion(0.98, 0.56, 0.5, 1.7, 1.02, 1.05, pad, 0.06, 0.02, 0.0); a.box(0.5, 0.08, 0.7, 1.1, 0.5, 0.85, chrome); a.lathe(0.8, 0.77, [[0.34, 0], [0.32, 0.06], [0.1, 0.08]], chrome, 12); s.solid(0.2, 0, 0.5, 1.7, 0.9, 1.05); M.stool(a, 1.0, 1.32, 0.55, 0x8a2a30); a.box(0.1, 0, 0.05, 0.75, 0.8, 0.42, k.flat(0xb83830), steel); for (let j = 0; j < 8; j++) a.can(0.17 + (j % 4) * 0.15, 0.15 + Math.floor(j / 4) * 0.15, 0.035, 0.8, 0.9, k.flat([0xd83030, 0x3060c0, 0x30a060, 0xe0c030, 0x202020, 0xe070a0, 0x8040b0, 0xf0f0f0][j]), undefined, 7); s.solid(0.1, 0, 0.05, 0.75, 0.8, 0.42);
+      k.trim.push(() => {
+        for (const z of [0.05, 0.405]) a.box(0.1, 0.8, z, 0.75, 0.828, z + 0.015, chrome);
+        for (const x of [0.1, 0.735]) a.box(x, 0.8, 0.065, x + 0.015, 0.828, 0.405, chrome);
+        for (let j = 0; j < 8; j++) a.lathe(0.17 + j % 4 * 0.15, 0.15 + Math.floor(j / 4) * 0.15,
+          [[0.032, 0.895], [0.041, 0.905], [0.028, 0.91]], chrome, 6);
+        a.block(0.2, 0.43, 0.53, 0.43, 0.5, 1.02, steel);
+        a.box(0.3, 0.38, 0.73, 0.5, 0.44, 0.82, chrome);
+        for (let x = 0.24; x < 0.41; x += 0.05) a.box(x, 0.424, 0.56, x + 0.022, 0.43, 0.99, pad);
+      });
+      a.tube(0.75, 0.8, 0.2, 0.9, 1.7, 0.4, 0.02, chrome, 0.02, 4); a.tube(0.9, 1.7, 0.4, 1.1, 1.6, 0.75, 0.02, chrome, 0.02, 4); a.lathe(1.1, 0.78, [[0.12, 1.45], [0.04, 1.6]], k.flat(0xfff0d0, 1), 8); if (i < 3) { s.sitter(0.75, 0.78, 'guest', -1, 0, 0.64); s.person(1.0, 1.42, 'staff', true); } }
     // Designs on every wall, a skull on a shelf, a sofa to wait on.
     for (let i = 0; i < 9; i++) k.hang(0.62, i % 2 ? 1.3 : 1.55, i % 2 ? 2.05 : 2.35, k.paint('covers', [0xffe0d0, 0xf0f0f0, 0xd0e8ff][i % 3], 0.62), SIDES, k.flat(0x1c1c20)); const f = k.against(1.7, 0.8, 0.8, 0.4, ['front', ...SIDES]); if (f) { M.sofa(f.art, 1.7, 0.8, 0x5a2028, { seats: 2 }); f.solid(0, 0, 0, 1.7, 0.8, 0.8); maybe(k, f, 0.85, 1.1, 0.4); } plant(k, k.against(0.5, 0.5, 1.2, 0, SIDES)); k.hang(1.2, 2.3, 2.38, k.flat(0xff3a60, 1), SIDES);
   },

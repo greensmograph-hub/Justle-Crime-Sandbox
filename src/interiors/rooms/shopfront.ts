@@ -135,7 +135,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       counter(P('wood', 0xa87858, 1.2), F(0x2c2a2a)); back(0.3, 1.1, Math.min(E, 3), 2.1, P('bottles', 0xe0f0ff, 1.4)); back(E - 1.3, 1.15, E - 0.1, 2.3, P('menu', 0xffffff, undefined, 1)); till();
       onRight(0.9, 1.05, lane, 2.15, F(0xb8d4dc, 1)); o.box(W - 0.35, 0.9, W, lane, 0.82, 0.9, P('wood', 0xc09070), F(0xf0ece4), true); onRight(0.9, 2.2, lane, 2.28, F(0xfff4d8, 1));
       // The pole outside, on the pier beside the open front.
-      if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8)); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0)); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0)); break;
+      if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8), false, true); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0), undefined, false, true); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0), undefined, false, true); break;
     }
     case 'gallery': {
       // A plain desk by the back wall, and nothing on the walls that the owner might want.
@@ -149,7 +149,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     }
     case 'garage': {
       counter(P('metal', 0xb04838, 1.4), P('wood', 0x9a8068)); back(0.3, 1, Math.min(E, 4.6), 2.3, P('tools', 0xffffff, 1.4)); if (E > 6) back(4.9, 1, Math.min(E, 7.5), 2.3, P('shelf', 0xc0c8d0, 1.6)); till();
-      o.box(0.3, D - 0.55, 1.5, D, 0, 0.95, P('metal', 0xc83c30, 0.6), F(0x2a2a2c), true); for (let i = 0; i < 3 && 1.65 + i * 0.75 < lane; i++) o.box(W - 0.75, 1 + i * 0.75, W - 0.1, 1.65 + i * 0.75, 0, 0.5 + ((i * 7 + l.id) % 4) * 0.22, P('panel', 0x3a3a3c, 0.22), F(0x1c1c1e), true); onRight(1, 1.6, Math.min(lane, 3.4), 2.5, P('poster', 0xf0c850)); break;
+      o.box(0.3, D - 0.55, 1.5, D, 0, 0.95, P('metal', 0xc83c30, 0.6), F(0x2a2a2c), true, true); for (let i = 0; i < 3 && 1.65 + i * 0.75 < lane; i++) o.box(W - 0.75, 1 + i * 0.75, W - 0.1, 1.65 + i * 0.75, 0, 0.5 + ((i * 7 + l.id) % 4) * 0.22, P('panel', 0x3a3a3c, 0.22), F(0x1c1c1e), true, true); onRight(1, 1.6, Math.min(lane, 3.4), 2.5, P('poster', 0xf0c850)); break;
     }
     case 'phones': {
       counter(F(0x3a4458), F(0xb8d8e8)); front(1.3, 0.4, W - 0.1, 0.95, P('covers', 0xa0c8f0, 1.1, 1)); back(0.3, 0.8, E, 2.1, P('covers', [0xd0e4ff, 0x9098c8, 0xffffff][kind], 1.5)); sign([0x2060c0, 0x20a080, 0xe07020][kind]); till();

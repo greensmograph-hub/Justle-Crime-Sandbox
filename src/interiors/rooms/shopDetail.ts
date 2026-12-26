@@ -77,6 +77,21 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
 export function shopDetail(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
   checkout(k, a, w, z);
+  if (l.biz === 'tattoo') {
+    const width = w - 1.4, front = a.at(w - 0.1, 0.25, z - 0.02, Math.PI);
+    frame(front, width, 0.7, 0x191719, 0.056, 0.07);
+    front.box(0, 0.33, 0, width, 0.36, 0.066, a.flat(steel));
+    for (let x = 0.65; x < width - 0.1; x += 0.65) {
+      front.box(x, 0, 0, x + 0.025, 0.7, 0.068, a.flat(charcoal));
+      front.box(x - 0.28, 0.58, 0, x - 0.25, 0.645, 0.04, a.flat(brass));
+    }
+  }
+  if (l.biz === 'gym') {
+    const panel = a.at(w - 0.1, 0.2, z - 0.026, Math.PI);
+    frame(panel, w - 1.4, 0.66, 0xac3028, 0.075, 0.05);
+    panel.face(0.075, 0.075, w - 1.475, 0.585, 0.001, a.flat(0x262830));
+    for (let x = 0.25; x < w - 1.6; x += 0.36) panel.face(x, 0.075, x + 0.045, 0.585, 0.025, a.flat(steel));
+  }
   if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
   // upstairs entrance cutout. Never advance the room decorator's RNG.
@@ -85,6 +100,33 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
+      if ((l.biz === 'garage' || l.biz === 'chop') && paint.tex === 'tools') {
+        frame(panel, width, height, charcoal);
+        for (let x = 0.14; x < width; x += 0.29) {
+          panel.box(x, height - 0.2, 0, x + 0.022, height - 0.18, 0.075, a.flat(steel));
+          panel.box(x, height - 0.18, 0.052, x + 0.022, height - 0.14, 0.075, a.flat(steel));
+        }
+      } else if (l.biz === 'tattoo' && paint.tex === 'covers') {
+        const n = Math.ceil(width / 0.82);
+        for (let i = 0; i < n; i++) frame(panel.at(i * width / n, 0, 0), width / n, height, charcoal, 0.026);
+        panel.box(0, height / 2, 0, width, height / 2 + 0.04, 0.04, a.flat(charcoal));
+        panel.box(0, height - 0.05, 0, width, height, 0.1, a.flat(0xffe5cc, 1));
+        return;
+      } else if (l.biz === 'gym' && y1 === 2.1) {
+        frame(panel, width, height, charcoal);
+        if (paint.tex === 'cloth') {
+          panel.box(0, 0, 0, width, 0.075, 0.24, a.flat(steel));
+          panel.tube(0, height - 0.12, 0.1, width, height - 0.12, 0.1, 0.025, a.flat(steel), 0.025, 6);
+          for (let x = 0.19; x < width - 0.15; x += 0.38) {
+            const shirt = a.flat(x % 0.76 < 0.38 ? 0xb53226 : 0x242939);
+            panel.box(x - 0.125, height - 0.66, 0.06, x + 0.125, height - 0.16, 0.13, shirt);
+            panel.face(x - 0.175, height - 0.3, x + 0.175, height - 0.16, 0.12, shirt);
+            panel.face(x - 0.03, height - 0.16, x + 0.03, height - 0.12, 0.11, a.flat(steel));
+          }
+        }
+        return;
+      }
+
       if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
         shelves(panel, width, height, paint.tex, paint.scale, 0x563c30);
       } else if (paint.tex === 'menu' || paint.tex === 'poster' || (y0 === 2.2 && y1 === 2.62)) {
