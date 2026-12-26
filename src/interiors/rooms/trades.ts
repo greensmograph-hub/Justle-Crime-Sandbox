@@ -125,8 +125,15 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
   },
   clicks: k => {
     for (let i = 0; i < many(k, 3); i++) { const s = k.against(1.4, 0.5, 1.95, 0.8, SIDES); if (s) { rack(k, 'phoneGrid')(s); if (i < 2) s.person(0.7, 0.95, 'worker', true); } }
-    k.rows(1.2, 0.65, 0.9, 1, (s, i) => { desk(k, [0xf0a0b0, 0x90d0a0][i % 2])(s); if (i % 2) s.person(0.6, 0.95, 'worker', true); }, many(k, 2)); for (let v = 1.5; v < k.d - 2.5; v += 3) k.lamp(k.w / 2, v, 1.4, 0.2, 0xe8f4ff);
-    k.hang(1.1, 1.2, 1.8, k.flat(0x40d070, 1), SIDES);
+    k.rows(1.2, 0.65, 0.9, 1, (s, i) => { desk(k, [0xf0a0b0, 0x90d0a0][i % 2])(s);
+      k.trim.push(() => {
+        const a = s.art, panel = k.flat(0x66727c);
+        a.box(0.07, 0.27, 0.055, s.w - 0.07, 0.7, 0.087, panel);
+        for (const x of [0.042, s.w - 0.07]) a.box(x, 0.13, 0.055, x + 0.028, 0.7, 0.58, panel);
+      });
+      if (i % 2) s.person(0.6, 0.95, 'worker', true); }, many(k, 2)); for (let v = 1.5; v < k.d - 2.5; v += 3) k.lamp(k.w / 2, v, 1.4, 0.2, 0xe8f4ff);
+    k.hang(1.1, 1.2, 1.8, k.flat(0x40d070, 1), SIDES, undefined,
+      a => frame(a.at(0, 1.2, 0.03), 1.1, 0.6, 0x384c48));
   },
   render: k => {
     for (let i = many(k, 3); i > 0; i--) { const s = k.against(0.8, 0.5, 1.95, 0.6, SIDES); if (s) rack(k, 'gpus', 0xc0a0ff)(s); }
