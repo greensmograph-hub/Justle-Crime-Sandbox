@@ -1,7 +1,7 @@
 import type { Game } from '../game/game';
 import { endingsOpen } from '../sim/endings';
 import { ROUTES, planOf } from '../sim/leaving';
-import { WAYS_OUT, windowOpen, type WayChoice } from '../sim/war';
+import { WAYS_OUT, windowOpen, type WayChoice, type WayOut } from '../sim/war';
 import type { Screen } from './features';
 import type { Row } from './panel';
 
@@ -14,11 +14,13 @@ function pick(g: Game, way: string, c: WayChoice): Row[] {
     { label: `Yes: ${c.label}`, main: true, tone: 'bad', note: 'There is no undoing it', run: () => { picking.delete(g); const done = c.take(g.sim); if (done.ok) g.crowd.list = g.crowd.list.filter(q => q.person?.job !== 'gone'); return done; } },
     { label: 'Not yet', run: () => { picking.delete(g); } }];
 }
+/** Why a way out cannot be taken just now, if it cannot. */
+export const wayShut = (g: Game, way: WayOut) => (g.wanted ? 'Not while the police are after you' : way.off?.(g.sim));
 /** The ways out on the phone. Nothing shows until something has opened them. */
-export function wayRows(g: Game): Row[] {
+export function wayRows(g: Game, only?: string): Row[] {
   const { sim } = g; if (!endingsOpen(sim)) return [];
-  return WAYS_OUT.flatMap((way): Row[] => {
-    const off = g.wanted ? 'Not while the police are after you' : way.off?.(sim);
+  return WAYS_OUT.filter(way => !only || way.label === only).flatMap((way): Row[] => {
+    const off = wayShut(g, way);
     if (way.choices && !off) return [{ h: way.label, tone: 'goal' }, { p: way.note }, ...way.choices(sim).flatMap(c => pick(g, way.label, c))];
     return [{ label: way.label, note: off ?? way.note, off: !!off, run: () => way.take(sim) }];
   });
