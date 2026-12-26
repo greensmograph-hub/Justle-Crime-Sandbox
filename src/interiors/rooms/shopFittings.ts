@@ -43,6 +43,10 @@ export function shopFittings(k: Kit, a: Shape) {
         if (p.tex !== 'leaves') return;
         const pot = a.at((x + end) / 2, y, (v + back) / 2);
         const clay = a.flat(0xb7603d);
+        if (k.drawn > 11600) {
+          pot.lathe(0, 0, [[0.13, 0], [0.18, 0.18], [0.23, (h - y) * 0.68], [0, h - y]], [clay, p, p], 5);
+          return;
+        }
         pot.lathe(0, 0, [[0.14, 0], [0.19, 0.17], [0.21, 0.17], [0.21, 0.215], [0, 0.215]], [clay, clay, a.flat(0xd08051), a.flat(0x442d20)], lean ? 5 : 8);
         if (!lean) a.box(x, y, v, end, y + 0.05, v + 0.035, clay);
         const rise = h - y - 0.21;
