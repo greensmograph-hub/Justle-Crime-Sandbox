@@ -1,6 +1,8 @@
 import { SHOP_CARS } from '../../render/indoorCars';
 import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
+import { frame } from './shopDetail';
+import { jewelryCase } from './shopDisplays';
 import { BICYCLE } from '../../render/bicycleData';
 import { RACK, show, type Shown } from '../onShow';
 import type { Decorator, Kit, Side, Spot } from '../kit';
@@ -39,12 +41,24 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
   },
   streetwear: k => {
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.5, 1.5, 0.7, SIDES) ?? k.against(1.1, 0.5, 1.5, 0.7, SIDES); if (s) rail(k)(s); }
-    const t = k.middle(1.3, 0.7, 0.8); if (t) { M.table(t.art, 1.3, 0.7, 0.6, k.paint('wood', 0xd8c8b0), k.flat(0x24262a), true); t.solid(0, 0, 0, 1.3, 0.6, 0.7); for (let i = 0; i < 4; i++) for (const z of [0.04, 0.37]) M.folded(t.art, 0.07 + i * 0.3, 0.6, z, 0.26, 0.29, k.rng.int(1, 4), [[0xe05a7a, 0x2a2a30, 0xe8c040, 0x5a8ac0][(i + (z > 0.1 ? 1 : 0)) % 4]], k.rnd); }
-    for (const c of [0xff4a7a, 0x40d0e0]) k.hang(0.9, 2, 2.1, k.flat(c, 1), SIDES);
-    k.hang(0.7, 1.2, 1.9, k.flat(0x1c1c22), SIDES);
+    const t = k.middle(1.3, 0.7, 0.8); if (t) { M.table(t.art, 1.3, 0.7, 0.6, k.paint('wood', 0xd8c8b0), k.flat(0x24262a), true); t.solid(0, 0, 0, 1.3, 0.6, 0.7); k.trim.push(() => {
+      for (let i = 0; i < 4; i++) {
+        const x = 0.1 + i * 0.3;
+        t.art.box(x, 0.615, 0.64, x + 0.2, 0.626, 0.661, k.flat(0x343039));
+      }
+    });
+    for (let i = 0; i < 4; i++) for (const z of [0.04, 0.37]) M.folded(t.art, 0.07 + i * 0.3, 0.6, z, 0.26, 0.29, k.rng.int(1, 4), [[0xe05a7a, 0x2a2a30, 0xe8c040, 0x5a8ac0][(i + (z > 0.1 ? 1 : 0)) % 4]], k.rnd); }
+    for (const c of [0xff4a7a, 0x40d0e0]) k.hang(0.9, 2, 2.1, k.flat(c, 1), SIDES, undefined, a => {
+      frame(a.at(0, 2, 0.03), 0.9, 0.1, 0x2c2c30, 0.015);
+    });
+    k.hang(0.7, 1.2, 1.9, k.flat(0x1c1c22), SIDES, undefined, a => {
+      frame(a.at(0, 1.2, 0.03), 0.7, 0.7, 0x15161a);
+      a.face(0.036, 1.236, 0.664, 1.864, 0.034, k.flat(0x98abb3));
+      a.quad([0.06, 1.29, 0.036], [0.14, 1.29, 0.036], [0.54, 1.81, 0.036], [0.46, 1.81, 0.036], k.flat(0xc2d0d4));
+    });
   },
   jewelry: k => {
-    const glass = (s: Spot) => { const a = s.art, b = k.flat(0xd0a850); M.wardrobe(a, s.w, 0.72, 0.53, k.paint('wood', 0x7a4640)); a.box(0.02, 0.75, 0.02, s.w - 0.02, 0.98, 0.53, k.flat(0xc8dce4), k.paint('jewels', 0xffffff, 0.6, 1)); for (const z of [0.02, 0.53]) a.tube(0, 0.985, z, s.w, 0.985, z, 0.012, b, 0.012, 5); for (const x of [0.02, s.w - 0.02]) for (const z of [0.02, 0.53]) a.tube(x, 0.74, z, x, 0.99, z, 0.012, b, 0.012, 5); s.solid(0, 0, 0, s.w, 1, 0.55); };
+    const glass = (s: Spot) => { const a = s.art, b = k.flat(0xd0a850); M.wardrobe(a, s.w, 0.72, 0.53, k.paint('wood', 0x7a4640)); a.box(0.02, 0.72, 0.02, s.w - 0.02, 0.75, 0.53, b, k.paint('jewels', 0xffffff, 0.6, 1)); jewelryCase(k, s); for (const z of [0.02, 0.53]) a.tube(0, 0.985, z, s.w, 0.985, z, 0.012, b, 0.012, 5); for (const x of [0.02, s.w - 0.02]) for (const z of [0.02, 0.53]) a.tube(x, 0.74, z, x, 0.99, z, 0.012, b, 0.012, 5); s.solid(0, 0, 0, s.w, 1, 0.55); };
     for (let i = many(k, 2); i > 0; i--) { const s = k.against(1.7, 0.55, 1, 0.8, SIDES) ?? k.against(1.1, 0.55, 1, 0.8, SIDES); if (s) { glass(s); if (k.rng.chance(0.5)) s.person(s.w / 2, 0.95, 'guest', true); } }
     const m = k.middle(1.5, 0.55, 0.8); if (m) glass(m);
     for (let i = 0; i < 2; i++) k.hang(0.9, 1.3, 1.9, k.paint('jewels', 0xffffff, undefined, 1), SIDES);

@@ -4,6 +4,7 @@ import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
 import { aisleEnd, binFront, coffee, cooler, frame, shelves, warmer } from './shopDetail';
+import { caseFront, demoPlinth, tapes, velvet } from './shopDisplays';
 import { mirrorStation } from './shopFittings';
 import { BAR } from './nightlife';
 import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
@@ -133,9 +134,23 @@ const pawn: Decorator = k => {
   // Guitars, bikes and stacks of televisions for the general pawnbroker; lit cases of gold for the other kind.
   const guitar = (g: Spot, x: number, c: number) => { const a = g.art, p = k.flat(c), d = k.flat(0x1c1814), X = x + 0.18; M.disc(a, X, 1.32, 0.03, 0.18, 0.17, 0.09, p, 11); M.disc(a, X, 1.32, 0.09, 0.17, 0, 0.09, p, 11); M.disc(a, X, 1.55, 0.03, 0.135, 0.125, 0.09, p, 10); M.disc(a, X, 1.55, 0.092, 0.125, 0, 0.092, p, 10); M.disc(a, X, 1.43, 0.097, 0.05, 0, 0.097, d, 8); a.box(X - 0.025, 1.45, 0.09, X + 0.025, 2.12, 0.11, k.paint('wood', 0x5a3a28)); a.block(X - 0.045, 2.12, 0.08, X + 0.045, 2.3, 0.1, d); a.box(X - 0.05, 1.25, 0.092, X + 0.05, 1.275, 0.105, d); };
   for (const g of [w, r]) for (let v = 1.1; v < f.all.v1 - 0.4; v += 0.62) guitar(g, v, k.rng.pick([0xb84028, 0xd8a050, 0x1c1c20, 0x3a6a90, 0xe8e0d0]));
-  for (const side of ['left', 'right'] as const) { const c = put(k, side, side === 'left' ? 0 : k.w - 0.6, 1, Math.min(2.8, deep(f.all)), 0.6); if (c) showcase(k, c, 'covers', s.v === 1 ? 0xffe080 : 0xf0e0d0); }
+  for (const side of ['left', 'right'] as const) { const c = put(k, side, side === 'left' ? 0 : k.w - 0.6, 1, Math.min(2.8, deep(f.all)), 0.6); if (c) {
+      showcase(k, c, 'covers', s.v === 1 ? 0xffe080 : 0xf0e0d0);
+      k.trim.push(() => {
+        caseFront(c.art.at(0, 0, c.d), c.w, 0.99, 0xb79765);
+        velvet(c.art.at(0.1, 0.99, 0.31), 0.48);
+      });
+    } }
   halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 1.4), u1: z.u1 - (i ? 1.4 : 0.1) }, 'back', 1.1, 0.8, 0.8, 0.8, (c, n) => {
-    if (s.v === 1) { showcase(k, c, 'covers', 0xffd870); c.box(0.4, 1, 0.3, 0.7, 1.3, 0.5, k.flat(0xe8c050), undefined, false); return; }
+    if (s.v === 1) { showcase(k, c, 'covers', 0xffd870);
+      k.trim.push(() => {
+        const a = c.art;
+        caseFront(a.at(0, 0, c.d), c.w, 0.99, 0xb79765);
+        velvet(a.at(0.28, 0.99, 0.54), 0.54);
+        a.box(0.38, 0.99, 0.28, 0.72, 1.025, 0.52, k.flat(0x3a2020));
+        a.face(0.42, 1.04, 0.68, 1.28, 0.502, k.paint('jewels', 0xffffff, 0.5, 1));
+      });
+      c.box(0.4, 1, 0.3, 0.7, 1.3, 0.5, k.flat(0xe8c050), undefined, false); return; }
     if (n % 2) { M.drawers(c.art.at(0.1, 0, 0.1), 0.8, 0.85, 0.6, k.paint('wood', 0xb08868), 1, 3); c.solid(0.1, 0, 0.1, 0.9, 0.85, 0.7); M.phone(c.art, 0.2, 0.85, 0.3, 0x8a2a28); M.clock(c.art.at(0, 0, 0.35), 0.65, 1, 0.13, 0xc8a050); return; }
     for (let q = 0; q < 2; q++) { const x = q * 0.08; M.tubeTv(c.art, x, q * 0.62, 0.1, 0.8, k.flat(q ? 0x20262c : 0x6a98b8, 1), q ? 0x5a4a3c : 0x2a2a2e); if (!q) c.solid(0, 0, 0.05, 0.93, 1.2, 0.65); }
   }, 4));
@@ -196,10 +211,18 @@ const phones: Decorator = k => {
   strips(k); const f = plan(k), { s } = f;
   if (s.v === 1) { halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 0) }, 'left', 1.1, 1.3, 0.35, 0.3, c => terminal(k, c, 0.35), 5)); const w = wall(k); w.face(1, 1.5, 1.8, 2.3, 0.04, k.paint('poster', 0x80c0f0)); w.face(2, 2.2, Math.min(4, f.all.v1), 2.26, 0.04, k.flat(0x40e0c0, 1)); const c = put(k, 'left', 0, f.all.v1 - 0.95, 0.9, 0.65); if (c) fridge(k, c, 0x30a070); }
   else {
-    const c = put(k, 'left', 0, 1, deep(f.all), 0.45); if (c) { c.box(0, 0, 0, c.w, s.v ? 1 : 0.75, 0.45, k.flat(0xe8ecf0)); for (let x = 0.2; x < c.w - 0.35; x += 0.42) { const a = c.art.at(x, s.v ? 1 : 0.75, 0.22), y = 0.06; a.taper([0.02, 0, 0.1, 0.02], -0.05, [0.02, 0, 0.1, 0.1], 0, k.flat(0xd8dce0)); a.block(0, y, 0.0, 0.12, y + 0.2, 0.03, k.flat(k.rng.pick([0x1c1c22, 0x3050a0, 0xb0b4b8])), undefined, 0.012); a.face(0.015, y + 0.09, 0.105, y + 0.18, 0.045, k.flat(0x90c8b0, 1)); a.face(0.015, y + 0.015, 0.105, y + 0.08, 0.045, k.paint('keys', 0xc0c0c0)); } c.face(0, 1.3, c.w, 2.2, 0.04, k.paint('covers', 0xc8e0ff, 1.2, 1)); }
+    const c = put(k, 'left', 0, 1, deep(f.all), 0.45); if (c) { demoPlinth(k, c, s.v ? 1 : 0.75); c.box(0, 0, 0, c.w, s.v ? 1 : 0.75, 0.45, k.flat(0xe8ecf0)); for (let x = 0.2; x < c.w - 0.35; x += 0.42) { const a = c.art.at(x, s.v ? 1 : 0.75, 0.22), y = 0.06; a.taper([0.02, 0, 0.1, 0.02], -0.05, [0.02, 0, 0.1, 0.1], 0, k.flat(0xd8dce0)); a.block(0, y, 0.0, 0.12, y + 0.2, 0.03, k.flat(k.rng.pick([0x1c1c22, 0x3050a0, 0xb0b4b8])), undefined, 0.012); a.face(0.015, y + 0.09, 0.105, y + 0.18, 0.045, k.flat(0x90c8b0, 1)); a.face(0.015, y + 0.015, 0.105, y + 0.08, 0.045, k.paint('keys', 0xc0c0c0)); } c.face(0, 1.3, c.w, 2.2, 0.04, k.paint('covers', 0xc8e0ff, 1.2, 1)); }
     halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 1.3), u1: z.u1 - 0.1 }, 'back', 1.2, 0.7, 0.8, 0.8, (d, n) => {
-      if ((n + s.v) % 2) { d.box(0, 0, 0, 1.2, 0.8, 0.7, k.flat(0xf0f0ec), k.flat(0xd0dce8)); for (let q = 0; q < 2; q++) { if (q) M.lcd(d.art, 0.62, 0.8, 0.25, k.paint('screen', 0x90d0ff, undefined, 1)); else { M.crt(d.art, 0.1, 0.8, 0.08, k.paint('screen', 0x80a0ff, undefined, 1)); } M.keyboard(d.art, 0.1 + q * 0.57, 0.8, 0.5); } }
-      else { showcase(k, d, 'covers', 0xa8d0ff); d.box(0.45, 1, 0.25, 0.75, 1.35, 0.4, k.flat(s.accent, 1), undefined, false); }
+      if ((n + s.v) % 2) { k.trim.push(() => caseFront(d.art.at(0, 0, 0.7), 1.2, 0.8)); d.box(0, 0, 0, 1.2, 0.8, 0.7, k.flat(0xf0f0ec), k.flat(0xd0dce8)); for (let q = 0; q < 2; q++) { if (q) M.lcd(d.art, 0.62, 0.8, 0.25, k.paint('screen', 0x90d0ff, undefined, 1)); else { M.crt(d.art, 0.1, 0.8, 0.08, k.paint('screen', 0x80a0ff, undefined, 1)); } M.keyboard(d.art, 0.1 + q * 0.57, 0.8, 0.5); } }
+      else { showcase(k, d, 'covers', 0xa8d0ff);
+        k.trim.push(() => {
+          const a = d.art;
+          caseFront(a.at(0, 0, d.d), d.w, 0.99);
+          a.box(0.4, 0.99, 0.22, 0.8, 1.02, 0.45, k.flat(0x272832));
+          frame(a.at(0.45, 1.02, 0.4), 0.3, 0.33, 0x292d34, 0.026, 0.01);
+          a.face(0.48, 1.055, 0.72, 1.3, 0.402, k.paint('covers', 0xffffff));
+        });
+        d.box(0.45, 1, 0.25, 0.75, 1.35, 0.4, k.flat(s.accent, 1), undefined, false); }
     }, 5));
   }
   shopper(k, 2);
@@ -207,10 +230,13 @@ const phones: Decorator = k => {
 const video: Decorator = k => {
   strips(k); const f = plan(k), { s } = f, w = k.frame('left', 1, 0, Math.max(0.8, deep(f.all) - (s.v === 1 ? 1.7 : 0)), 0.35);
   if (s.v === 1) for (let i = 0; i < 2; i++) { const c = put(k, 'left', 0, f.all.v1 - 0.85 * (i + 1), 0.75, 0.8); if (c) { arcade(k, c); maybe(k, c, 0.38, 1.2, 0.45, 'guest', true); } }
-  if (k.free(0, 1, 0.35, 1 + w.w)) { k.claim(0, 1, 0.35, 1 + w.w); w.box(0, 0, 0, w.w, 1.9, 0.35, k.paint('covers', 0xffffff, 1.5)); w.face(0, 1.95, w.w, 2.25, 0.3, k.flat(s.accent, 1)); }
-  halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 1.2), u1: z.u1 - 0.1 }, s.v === 2 ? 'left' : 'back', s.v === 2 ? Math.min(2.4, deep(z)) : 1.6, 0.55, 0.9, 0.85, (c, n) => { gondola(k, c, 'covers', k.rng.pick([0xffffff, 0xffe0c0, 0xd0e0ff]), 1.4); c.face(0.2, 1.4, c.w - 0.2, 1.62, c.d / 2, k.flat([0xd83a30, 0x30a060, 0x3060c0, 0xe0a020][(n + i) % 4], 1)); maybe(k, c, c.w / 2, c.d + 0.35, 0.3, 'guest', true); }, 6));
+  if (k.free(0, 1, 0.35, 1 + w.w)) { k.claim(0, 1, 0.35, 1 + w.w); k.trim.push(() => tapes(w.art.at(0, 0, 0.35), w.w)); w.box(0, 0, 0, w.w, 1.9, 0.35, k.paint('covers', 0xffffff, 1.5)); w.face(0, 1.95, w.w, 2.25, 0.3, k.flat(s.accent, 1)); }
+  halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 1.2), u1: z.u1 - 0.1 }, s.v === 2 ? 'left' : 'back', s.v === 2 ? Math.min(2.4, deep(z)) : 1.6, 0.55, 0.9, 0.85, (c, n) => { gondola(k, c, 'covers', k.rng.pick([0xffffff, 0xffe0c0, 0xd0e0ff]), 1.4); k.trim.push(() => aisleEnd(c.art, c.w, c.d, s.accent)); c.face(0.2, 1.4, c.w - 0.2, 1.62, c.d / 2, k.flat([0xd83a30, 0x30a060, 0x3060c0, 0xe0a020][(n + i) % 4], 1)); maybe(k, c, c.w / 2, c.d + 0.35, 0.3, 'guest', true); }, 6));
   // A cardboard film star by the way in.
-  const c = put(k, 'back', k.w / 2 + 0.7, 1, 0.6, 0.12); if (c) { c.box(0, 0, 0, 0.6, 0.06, 0.12, k.flat(0x3a3a3a)); c.face(0, 0.06, 0.6, 1.75, 0.06, k.paint('poster', k.rng.pick([0xf0a060, 0x90c0f0]))); }
+  const c = put(k, 'back', k.w / 2 + 0.7, 1, 0.6, 0.12); if (c) { c.box(0, 0, 0, 0.6, 0.06, 0.12, k.flat(0x3a3a3a)); k.trim.push(() => {
+    for (const x of [0.07, 0.49]) c.art.tube(x, 0.06, 0.11, x, 0.36, 0.06, 0.023, k.flat(0x68442c), 0.013, 4);
+  });
+  c.face(0, 0.06, 0.6, 1.75, 0.06, k.paint('poster', k.rng.pick([0xf0a060, 0x90c0f0]))); }
   posters(k, 1); shopper(k, 1);
 };
 /** A check casher's lobby: a poster or two, chairs, and somebody waiting on their money. */

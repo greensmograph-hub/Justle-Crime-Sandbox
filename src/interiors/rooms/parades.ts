@@ -110,8 +110,26 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
   records: k => {
     lights(k, 0xffe8c0); const oak = k.paint('wood', 0xb08050), cover = (h: number) => k.paint('covers', h, 0.55);
     // Bins of records to flick through, a listening post, posters and a drum kit in the corner.
-    k.rows(1.5, 0.95, 0.9, 0.95, (s, i) => { const a = s.art; a.loft([0, 0, 1.5, 0.95], 0.45, [-0.02, -0.02, 1.52, 0.97], 0.85, oak, k.flat(0x2a1c14)); for (const x of [0.05, 1.37]) for (const z of [0.05, 0.82]) a.box(x, 0, z, x + 0.08, 0.45, z + 0.08, oak); for (let q = 0; q < 3; q++) for (const z of [0.1, 0.55]) for (let j = 0; j < 3; j++) a.quad([0.08 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 1.05, z + j * 0.1 - 0.06], [0.08 + q * 0.48, 1.05, z + j * 0.1 - 0.06], cover([0xffffff, 0xffd0c0, 0xc0e0ff][(q + j + i) % 3])); s.solid(0, 0, 0, 1.5, 0.95, 0.95); if (i < 4) maybe(k, s, 0.75, 1.25, 0.55, 'guest', true); }, many(k, 3) + 1);
-    const b = k.against(1.5, 0.5, 1, 0.7, SIDES); if (b) { const a = b.art; b.box(0, 0, 0, 1.5, 0.92, 0.5, oak); for (const x of [0.1, 0.8]) { a.block(x, 0.92, 0.06, x + 0.46, 1.04, 0.44, k.flat(0x2a2a2e)); a.can(x + 0.2, 0.25, 0.15, 1.04, 1.055, k.flat(0x101012), undefined, 14); a.can(x + 0.2, 0.25, 0.05, 1.055, 1.06, k.flat(0xd84030), undefined, 8); a.tube(x + 0.4, 1.09, 0.12, x + 0.29, 1.07, 0.3, 0.008, k.flat(0xc0c4c8), 0.008, 4); } b.person(0.6, 0.85, 'guest', true); }
+    k.rows(1.5, 0.95, 0.9, 0.95, (s, i) => { const a = s.art; a.loft([0, 0, 1.5, 0.95], 0.45, [-0.02, -0.02, 1.52, 0.97], 0.85, oak, k.flat(0x2a1c14)); for (const x of [0.05, 1.37]) for (const z of [0.05, 0.82]) a.box(x, 0, z, x + 0.08, 0.45, z + 0.08, oak); for (let q = 0; q < 3; q++) for (const z of [0.1, 0.55]) for (let j = 0; j < 3; j++) a.quad([0.08 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 1.05, z + j * 0.1 - 0.06], [0.08 + q * 0.48, 1.05, z + j * 0.1 - 0.06], cover([0xffffff, 0xffd0c0, 0xc0e0ff][(q + j + i) % 3])); k.trim.push(() => {
+      for (let q = 0; q < 3; q++) {
+        const x = 0.04 + q * 0.48;
+        a.box(x, 0.85, 0.03, x + 0.023, 0.96, 0.93, oak);
+        for (const z of [0.1, 0.55]) {
+          const h = z + 0.32;
+          a.quad([x + 0.045, 0.85, h], [x + 0.4, 0.85, h], [x + 0.4, 1.02, h - 0.044], [x + 0.045, 1.02, h - 0.044], cover(0xe8ded0));
+          a.box(x + 0.05, 1.016, h - 0.05, x + 0.17, 1.075, h - 0.035, k.flat(0xffe8ae));
+        }
+      }
+    });
+    s.solid(0, 0, 0, 1.5, 0.95, 0.95); if (i < 4) maybe(k, s, 0.75, 1.25, 0.55, 'guest', true); }, many(k, 3) + 1);
+    const b = k.against(1.5, 0.5, 1, 0.7, SIDES); if (b) { const a = b.art; b.solid(0, 0, 0, 1.5, 0.92, 0.5);
+      b.box(0, 0.84, 0, 1.5, 0.92, 0.5, oak, undefined, false);
+      k.fittings = () => {
+        a.box(0, 0, 0, 1.5, 0.84, 0.09, k.flat(0x2e221d));
+        for (const x of [0, 0.72, 1.44]) a.box(x, 0, 0.09, x + 0.06, 0.84, 0.5, oak);
+        for (const y of [0.06, 0.42]) a.box(0, y, 0.09, 1.5, y + 0.04, 0.5, oak);
+        for (const x of [0.08, 0.8]) a.box(x, 0.1, 0.13, x + 0.47, 0.4, 0.46, cover(0xdce2ec));
+      }; for (const x of [0.1, 0.8]) { a.block(x, 0.92, 0.06, x + 0.46, 1.04, 0.44, k.flat(0x2a2a2e)); a.can(x + 0.2, 0.25, 0.15, 1.04, 1.055, k.flat(0x101012), undefined, 14); a.can(x + 0.2, 0.25, 0.05, 1.055, 1.06, k.flat(0xd84030), undefined, 8); a.tube(x + 0.4, 1.09, 0.12, x + 0.29, 1.07, 0.3, 0.008, k.flat(0xc0c4c8), 0.008, 4); } b.person(0.6, 0.85, 'guest', true); }
     const d = k.against(1.7, 1.3, 1.2, 0.2, ['front', ...SIDES]); if (d) { M.drumKit(d.art.at(0.85, 0, 0.55), 0xd8a030); d.solid(0.2, 0, 0.1, 1.5, 1, 1.1); } for (let i = 0; i < 2; i++) { const s = k.against(0.5, 0.4, 1.2, 0, SIDES); if (s) { M.speaker(s.art, 0.03, 0.02, 0.44, 1.15, 0.36); s.solid(0, 0, 0, 0.5, 1.15, 0.4); } }
     for (let i = 0; i < 8; i++) k.hang(0.5, i % 2 ? 1.2 : 1.8, i % 2 ? 1.7 : 2.3, k.paint(i % 3 ? 'covers' : 'poster', 0xffffff, 0.5), SIDES, k.flat(0x1c1c20)); guest(k, 1);
   },
@@ -158,11 +176,23 @@ export function flair(k: Kit) {
       });
       glass(1.3); for (let i = 0; i < 9; i++) s.box(u + 0.05 + (i % 9) * 0.137, y + 0.02, v - 0.16, u + 0.17 + (i % 9) * 0.137, y + 0.07, v + 0.16, F([0x6ab040, 0xd84030, 0xf0e090, 0xe09080, 0x3a7a30, 0xf4f0e0, 0xc8a040, 0xb85a4a, 0x8ac050][i])); for (let i = 0; i < 4; i++) s.blob(u + 0.2 + i * 0.3, y + 0.27, v, 0.14, 0.05, 0.06, F(0xc88a48), i, 0.05, 7, 4); break;
     case 'burger': for (let i = 0; i < 3; i++) { const x = u + i * 0.4; s.box(x - 0.17, y, v - 0.13, x + 0.17, y + 0.015, v + 0.13, F(b.board)); s.lathe(x - 0.05, v, [[0.06, y + 0.015], [0.065, y + 0.05], [0.07, y + 0.06], [0.06, y + 0.08], [0.03, y + 0.12], [0, y + 0.125]], [F(0xd89850), F(0x6ab040), F(0x6a3420), F(0xe0a050), F(0xe0a050)], 8); for (let j = 0; j < 4; j++) s.box(x + 0.06 + j * 0.02, y + 0.015, v - 0.03, x + 0.073 + j * 0.02, y + 0.12 + (j % 2) * 0.02, v - 0.015, F(0xf0d060)); } break;
-    case 'sneaker': { const w = k.frame('left', 1, 0, k.d - COUNTER - 1.8, 0.3); for (let r = 0; r < 4; r++) for (let x = 0.15, i = 0; x < w.w - 0.35; x += 0.42, i++) { const h = 0.95 + r * 0.38, c = [0xe8302a, 0xf4f4f0, 0x2a5ac0, 0x202024, 0x30a070][(i + r * 2) % 5], a = w.art; a.box(x - 0.02, h - 0.02, 0, x + 0.3, h, 0.17, F(0xf4f4f4)); a.block(x, h, 0.05, x + 0.27, h + 0.035, 0.14, F(0xffffff)); a.loft([x + 0.01, 0.055, x + 0.26, 0.135], h + 0.035, [x + 0.01, 0.065, x + 0.13, 0.125], h + 0.13, F(c)); } break; }
-    case 'board': { const w = k.frame('left', 1, 0, k.d - COUNTER - 1.8, 0.2), c = [0xe84a5a, 0x40c0a0, 0xf0c030, 0x5060d0, 0xe880c0]; for (let x = 0.2, i = 0; x < w.w - 0.25; x += 0.34, i++) { const a = w.art; a.box(x, 1.15, 0.06, x + 0.21, 1.95, 0.075, F(c[i % 5])); a.box(x + 0.03, 1.08, 0.06, x + 0.18, 2.02, 0.07, F(c[i % 5])); a.face(x + 0.04, 1.4, x + 0.17, 1.7, 0.08, k.paint('covers', 0xffffff, 0.3)); for (const h of [1.25, 1.82]) a.tube(x + 0.02, h, 0.11, x + 0.19, h, 0.11, 0.028, F(0xf4f4ec), 0.028, 6, true); } break; }
+    case 'sneaker': { const w = k.frame('left', 1, 0, k.d - COUNTER - 1.8, 0.3); k.trim.push(() => {
+      for (let r = 0; r < 4; r++) w.art.box(0.12, 0.89 + r * 0.38, 0, w.w - 0.06, 0.93 + r * 0.38, 0.04, F(0x303038));
+    });
+    for (let r = 0; r < 4; r++) for (let x = 0.15, i = 0; x < w.w - 0.35; x += 0.42, i++) { const h = 0.95 + r * 0.38, c = [0xe8302a, 0xf4f4f0, 0x2a5ac0, 0x202024, 0x30a070][(i + r * 2) % 5], a = w.art; a.box(x - 0.02, h - 0.02, 0, x + 0.3, h, 0.17, F(0xf4f4f4)); a.block(x, h, 0.05, x + 0.27, h + 0.035, 0.14, F(0xffffff)); a.loft([x + 0.01, 0.055, x + 0.26, 0.135], h + 0.035, [x + 0.01, 0.065, x + 0.13, 0.125], h + 0.13, F(c)); } break; }
+    case 'board': { const w = k.frame('left', 1, 0, k.d - COUNTER - 1.8, 0.2), c = [0xe84a5a, 0x40c0a0, 0xf0c030, 0x5060d0, 0xe880c0]; k.trim.push(() => {
+      for (const h of [1.3, 1.78]) w.art.box(0.15, h, 0, w.w - 0.06, h + 0.045, 0.061, F(0x45454c));
+    });
+    for (let x = 0.2, i = 0; x < w.w - 0.25; x += 0.34, i++) { const a = w.art; a.box(x, 1.15, 0.06, x + 0.21, 1.95, 0.075, F(c[i % 5])); a.box(x + 0.03, 1.08, 0.06, x + 0.18, 2.02, 0.07, F(c[i % 5])); a.face(x + 0.04, 1.4, x + 0.17, 1.7, 0.08, k.paint('covers', 0xffffff, 0.3)); for (const h of [1.25, 1.82]) a.tube(x + 0.02, h, 0.11, x + 0.19, h, 0.11, 0.028, F(0xf4f4ec), 0.028, 6, true); } break; }
     case 'ball': { const w = k.frame('left', 1, 0, k.d - COUNTER - 1.8, 0.6), a = w.art, x = w.w / 2; a.box(x - 0.5, 1.9, 0, x + 0.5, 2.55, 0.04, F(0xf4f0e8)); a.face(x - 0.18, 2, x + 0.18, 2.28, 0.045, F(0xe05020)); a.lathe(x, 0.27, [[0.2, 1.98], [0.22, 1.98], [0.22, 2.01], [0.2, 2.01]], F(0xe05020), 10); for (let i = 0; i < 5; i++) a.blob(0.25 + i * 0.27, 1.25, 0.14, 0.12, 0.12, 0.12, F(0xd87028), 1, 0, 9, 6); a.box(0.1, 1.1, 0, 1.5, 1.13, 0.28, k.paint('wood', 0xc89860)); break; }
     case 'bowtie': case 'crown': { const m = k.middle(0.7, 0.6, 0.6); if (m) { const a = m.art, c = b.emblem === 'crown' ? 0xf0e8d0 : 0x2a3040; a.block(0, 0, 0, 0.7, 0.15, 0.6, F(0x1c1a1e), F(b.ink), 0.02); for (const x of [0.25, 0.45]) a.tube(x, 0.15, 0.3, x, 0.95, 0.3, 0.075, F(c), 0.09, 8); a.loft([0.16, 0.2, 0.54, 0.4], 0.9, [0.1, 0.18, 0.6, 0.42], 1.5, F(c)); a.quad([0.28, 1.1, 0.425], [0.42, 1.1, 0.425], [0.44, 1.48, 0.43], [0.26, 1.48, 0.43], F(0xf4f0ec)); a.box(0.335, 1.15, 0.43, 0.365, 1.46, 0.44, F(b.board)); a.lathe(0.35, 0.3, [[0.06, 1.5], [0.05, 1.58], [0.1, 1.68], [0.1, 1.78], [0, 1.88]], F(0xd8d0c4), 9); m.solid(0.05, 0, 0.05, 0.65, 1.85, 0.55); } break; }
-    case 'jeans': { const t = k.middle(1.5, 0.7, 0.6); if (t) { M.table(t.art, 1.5, 0.7, 0.8, k.paint('wood', 0x9a6a40)); t.solid(0, 0, 0, 1.5, 0.8, 0.7); for (let i = 0; i < 5; i++) M.folded(t.art, 0.06 + i * 0.28, 0.8, 0.15, 0.25, 0.38, 3 + (i % 3), [0x2a4470, 0x5a80b0, 0x22283c], k.rnd); } break; }
+    case 'jeans': { const t = k.middle(1.5, 0.7, 0.6); if (t) { M.table(t.art, 1.5, 0.7, 0.8, k.paint('wood', 0x9a6a40)); t.solid(0, 0, 0, 1.5, 0.8, 0.7); k.trim.push(() => {
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3 + i % 3; j++) {
+        const x = 0.09 + i * 0.28;
+        t.art.face(x, 0.812 + j * 0.045, x + 0.19, 0.817 + j * 0.045, 0.531, F(0x182339));
+      }
+    });
+    for (let i = 0; i < 5; i++) M.folded(t.art, 0.06 + i * 0.28, 0.8, 0.15, 0.25, 0.38, 3 + (i % 3), [0x2a4470, 0x5a80b0, 0x22283c], k.rnd); } break; }
     case 'hanger': { for (let i = 0; i < 2; i++) { const r = k.middle(1, 1, 0.6); if (!r) break; const a = r.art; a.tube(0.5, 0, 0.5, 0.5, 1.4, 0.5, 0.025, F(0xb0b4b8), 0.025, 6); for (let j = 0; j < 12; j++) { const t = (j / 12) * 6.283, q = a.at(0.5, 0, 0.5, t); q.block(-0.03, 0.55 + (j % 3) * 0.08, 0.14, 0.03, 1.3, 0.48, k.paint('cloth', k.rng.pick([0xc87a50, 0x5a7a6a, 0xd8c080, 0x7a4a6a, 0x4a6a90, 0xe0d8c8]))); } r.solid(0.1, 0, 0.1, 0.9, 1.35, 0.9); } break; }
   }
 }

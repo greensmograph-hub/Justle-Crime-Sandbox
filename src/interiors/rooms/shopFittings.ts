@@ -1,7 +1,8 @@
 import type { Shape } from '../../render/shape';
-import { counterStools, disc, drawers, tyre } from '../../render/models';
+import { counterStools, disc, drawers, tubeTv, tyre } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
+import { displays } from './shopDisplays';
 import { shopLevel } from '../../world/city';
 import { binFront, frame, warmer } from './shopDetail';
 import { barStools, COUNTER, shopFixtures } from './shopfront';
@@ -43,6 +44,18 @@ export function mirrorStation(a: Shape, width: number) {
 
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'video') {
+    shopFixtures(l, {
+      face() {},
+      box(x, v, end, back, y, h, side, screen) {
+        if (y !== 2.05 || !screen) return;
+        const tv = a.at(end, y, back, Math.PI);
+        tubeTv(tv, 0.04, 0, 0.13, 0.72, screen, side.color);
+        tv.box(0, 0, 0, 0.8, 0.035, 0.48, a.flat(dark));
+        tv.box(0.32, 0.035, 0, 0.48, h - y, 0.15, a.flat(chrome));
+      },
+    });
+  }
   if (l.biz === 'garage') {
     const cabinet = a.at(1.485, 0, d - 0.01, Math.PI);
     drawers(cabinet, 1.17, 0.95, 0.54, k.paint('steel', 0xc83c30, 0.6), 2, 4, chrome);
@@ -60,6 +73,7 @@ export function shopFittings(k: Kit, a: Shape) {
       },
     });
   }
+  if (k.drawn < 11000) displays(k, a);
   if (l.biz === 'barber') {
     if (shopLevel(l) === 0) {
       const pole = a.at(-0.25, 1.2, -0.14), cap = a.flat(chrome);
