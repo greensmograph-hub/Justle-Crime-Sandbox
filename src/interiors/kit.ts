@@ -54,6 +54,10 @@ export class Kit {
   private taken: Rect[] = []; private slant?: Slant;
   /** Once the floor's mesh has this many triangles, what follows is drawn more simply. */
   limit = Infinity;
+  // Extra shop trim must not affect the triangle count used to choose
+  // furnishings, collision boxes and searchable items on this floor.
+  fittings?: () => void;
+  readonly trim: (() => void)[] = [];
   constructor(readonly room: Room, readonly level: Level, readonly plan: Plan, readonly rng: Rng, private m: MeshBuilder, private f: ReturnType<typeof lotFrame>, private solid: BoxSink, /** The glass in this floor's outer walls, in lot metres. v0 is 0 for the front wall and 1 for the back. */ readonly windows: Rect[], /** The player owns it: fittings only, no movable furniture. */ readonly bare: boolean) {
     this.slant = plan.lot.slant; this.w = room.u1 - room.u0; this.d = room.v1 - room.v0;
     for (const o of level.openings) { const c = clearance(o, o.type ? 0.95 : 0.4); if (!o.type && this.slant && o.along === 'v') { c.u0 -= 0.6; c.u1 += 0.6; } if (hits(c, room)) this.taken.push(c); }
@@ -164,6 +168,12 @@ export class Kit {
     this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, size: (0.55 + Math.min(0.6, w * d * 1.2)) * (dead ? 0.35 : 1) });
     if (stutter) this.busted.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, w, d });
     if (dead) color = 0x3a3830;
+    // The housing goes round the panel and never behind it: two surfaces that close together flicker, and the dark one wins from across a room.
+    if (r.kind === 'shop' && at >= this.ceil - 0.5) this.trim.push(() => {
+      const p = this.flat(0x484c50), e = 0.03, u0 = u - w / 2, u1 = u + w / 2, v0 = v - d / 2, v1 = v + d / 2;
+      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) this.box(a, at - 0.006, v0 - e, b, this.ceil, v1 + e, p);
+      for (const [a, b] of [[v0 - e, v0], [v1, v1 + e]]) this.box(u0, at - 0.006, a, u1, this.ceil, b, p);
+    });
     this.m.quad([x, this.level.y + at, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, dead ? 0.4 : 1));
   }
   person(u: number, v: number, role: Role, fu = 0, fv = -1, seat?: number) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv, seat }); }
