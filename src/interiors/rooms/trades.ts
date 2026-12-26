@@ -21,8 +21,18 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
   gallery: k => {
     // The left wall is kept bare: an owner's own pictures hang there, once the dealer's things have gone. See render/art.ts.
     const white = k.paint('plaster', 0xf4f0e8, 2);
-    for (let i = many(k, 3); i > 0; i--) { const s = k.against(1.2, 0.1, 2.2, 0.8, ['right']); if (s) M.picture(s.art, 0.1, 1.35, 1, 0.7 + k.rnd() * 0.3, k.paint('wood', i % 2 ? 0xc89a4c : 0x4a3626), k.paint('art', [0xffffff, 0xf0d8c0, 0xc8d8f0][i % 3])); }
-    for (let i = many(k, 1); i > 0; i--) { const p = k.middle(0.7, 0.7, 0.8); if (!p) break; p.box(0.12, 0, 0.12, 0.58, 1, 0.58, white); M.plant(p.art, 0.35, 0.35, 0.45, 0xd8d0c0, k.rnd, 0.16); p.solid(0.12, 0, 0.12, 0.58, 1.5, 0.58); if (i === 1) p.person(1.1, 0.35, 'guest', true); }
+    for (let i = many(k, 3); i > 0; i--) { const s = k.against(1.2, 0.1, 2.2, 0.8, ['right']); if (s) {
+      const height = 0.7 + k.rnd() * 0.3;
+      k.trim.push(() => frame(s.art.at(0.144, 1.394, 0.033), 0.912, height - 0.088, 0xd2b57a, 0.009, 0.009));
+      M.picture(s.art, 0.1, 1.35, 1, height, k.paint('wood', i % 2 ? 0xc89a4c : 0x4a3626), k.paint('art', [0xffffff, 0xf0d8c0, 0xc8d8f0][i % 3]));
+    } }
+    for (let i = many(k, 1); i > 0; i--) { const p = k.middle(0.7, 0.7, 0.8); if (!p) break; p.box(0.12, 0, 0.12, 0.58, 1, 0.58, white);
+      k.trim.push(() => {
+        const a = p.art;
+        a.box(0.118, 0.012, 0.118, 0.582, 0.065, 0.582, k.flat(0x524f49));
+        a.loft([0.116, 0.116, 0.584, 0.584], 0.967, [0.13, 0.13, 0.57, 0.57], 1, k.flat(0xd6cebf), null);
+      });
+      M.plant(p.art, 0.35, 0.35, 0.45, 0xd8d0c0, k.rnd, 0.16); p.solid(0.12, 0, 0.12, 0.58, 1.5, 0.58); if (i === 1) p.person(1.1, 0.35, 'guest', true); }
     const t = k.middle(1.3, 0.45, 0.8); if (t) { M.bench(t.art, 1.3, k.paint('wood', 0xa87c50)); t.solid(0, 0, 0, 1.3, 0.45, 0.45); }
     for (let v = 1.4; v < k.d - 2.4; v += 2.6) k.lamp(k.w / 2, v, 1.2, 0.14, 0xfff4e0);
   },

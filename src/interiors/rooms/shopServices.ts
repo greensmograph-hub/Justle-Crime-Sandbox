@@ -64,6 +64,10 @@ export function services(k: Kit, a: Shape) {
       clock(a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI), 0, 0, 0.3);
       break;
     }
+    case 'gallery':
+      a.box(1.21, 0.865, z - 0.01, w - 0.01, 0.884, z, a.flat(0x79766f));
+      a.box(1.21, 0.888, z - 0.024, w - 0.01, 0.955, z, a.flat(0xf4f2ea));
+      break;
     case 'arcade':
       frame(a.at(w - 0.1, 0.3, z - 0.02, Math.PI), w - 1.4, 0.65, 0x341953);
       a.box(1.3, 0.25, z - 0.06, w - 0.1, 0.29, z, a.flat(0x60d0ff, 1));
