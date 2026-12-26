@@ -2,7 +2,7 @@ import type { Game } from '../game/game';
 import { vermin } from '../game/pests';
 import { money } from '../core/money';
 import { flatAt } from '../sim/landlord';
-import { PESTS, infestedOwned, kindOfPlace, onPestDuty, pestWork, pestsOf, sendPestControl, setPestDuty, takeCall } from '../sim/pests';
+import { PESTS, infestedOwned, kindOfPlace, onPestDuty, opened, pestWork, pestsOf, sendPestControl, setPestDuty, takeCall } from '../sim/pests';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row } from './panel';
@@ -16,7 +16,7 @@ export const pestsScreen: Screen = {
     Empire(g) {
       if (!shown(g)) return [];
       const { sim } = g, P = pestsOf(sim), mine = infestedOwned(sim), cans = sim.state.bag.bugspray;
-      const rows: Row[] = [{ h: 'Pest control', tone: 'goal', n: `${cans} ${cans === 1 ? 'can' : 'cans'}` }, { tip: 'Look at a rat or a roach and press E to spray the whole place. Corner stores and garden supplies sell the spray.' }];
+      const rows: Row[] = [{ h: 'Pest control', tone: 'goal', n: `${cans} ${cans === 1 ? 'can' : 'cans'}` }, { tip: 'Press B to take out the sprayer, hold the left button and fog the area they are in. One can does a whole place. Corner stores and garden supplies sell the spray.' }];
       for (const place of mine) rows.push({ label: sim.lotName(place), note: 'yours, has pests', run: () => { mark(g, place); return 'Marked on your map.'; } });
       for (const c of P.calls) rows.push({ label: `${c.who}, ${sim.lotName(c.place)}`, note: `${kindOfPlace(sim, c.place).toLowerCase()} · ${money(c.pay)} · ${c.taken ? 'you said yes' : 'take the job'} · ${c.due - sim.state.day + 1} ${c.due === sim.state.day ? 'day' : 'days'} left`, run: () => { mark(g, c.place); return c.taken ? 'Marked on your map.' : takeCall(sim, c.place); } });
       if (!mine.length && !P.calls.length) rows.push({ p: 'Nobody needs you today.' });
@@ -33,7 +33,7 @@ export const pestsScreen: Screen = {
     return rows;
   },
   hud(g) {
-    const here = vermin(g).find(v => g.roomAt(g.player.x, g.player.z, g.player.y)?.lot === v.place);
-    return here ? [{ text: g.sim.state.bag.bugspray ? 'Pests here. Look at one to spray' : 'Pests here', tone: 'goal' }] : [];
+    const here = vermin(g).find(v => !v.die && g.roomAt(g.player.x, g.player.z, g.player.y)?.lot === v.place);
+    return here ? [{ text: g.sim.state.bag.bugspray || opened(g.sim, here.place) ? 'Pests here. B takes out the sprayer' : 'Pests here', tone: 'goal' }] : [];
   },
 };

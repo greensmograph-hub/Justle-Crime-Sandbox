@@ -12,7 +12,7 @@ import { matchOffer } from '../src/sim/turning';
 import { street } from './street';
 import { decorPlaces } from '../src/sim/decor';
 import { planLook, sendRound } from '../src/sim/reno';
-import { buyTool, cleanSpot, dirtAt, dirtSpots, setCleaner } from '../src/sim/dirt';
+import { buyTool, cleanSpot, dirtAt, setCleaner, FULL, patchesOf, wipedOf } from '../src/sim/dirt';
 import { pestsAt, spray } from '../src/sim/pests';
 
 const weed = SCENARIOS[0];
@@ -91,8 +91,8 @@ describe('test tour scenarios', () => {
     // Buy a mop, spray pests, scrub the shop clean, assign a crew cleaner, and advance a day
     expect(buyTool(s, 'mop').ok).toBe(true);
     expect(spray(s, shop.lot).ok).toBe(true);
-    for (let i = 0; i < 4 && dirtAt(s, shop.lot) > 0; i++) {
-      const spot = dirtSpots(s, shop.lot)[0];
+    for (let i = 0; i < 40 && dirtAt(s, shop.lot) > 0; i++) {
+      const spot = patchesOf(s, shop.lot).find(p => wipedOf(s, shop.lot, p.id) !== FULL)!;
       expect(spot).toBeDefined();
       expect(cleanSpot(s, shop.lot, spot.id).ok).toBe(true);
     }

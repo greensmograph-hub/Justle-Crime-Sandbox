@@ -45,6 +45,10 @@ export class Kit {
   skin?: Skin;
   /** Ceiling lamps, in lot metres, which the light of the room follows. */
   lamps: { u: number; v: number; y: number; size: number }[] = [];
+  /** Lamps the damage has put out. `at` is how they hang, in lot metres. */
+  busted: { u: number; v: number; y: number; w: number; d: number }[] = [];
+  /** What the damage has taken from this room: the power, and how the boiler and the fuse box are. */
+  out: { power?: boolean; boiler?: 'broken' | 'clean' | 'fair' | 'bad'; fuses?: 'broken' | 'clean' | 'fair' | 'bad' } = {};
   /** Cars standing in the room, in world metres. */
   cars: IndoorCar[] = [];
   private taken: Rect[] = []; private slant?: Slant;
@@ -59,12 +63,12 @@ export class Kit {
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** A floor of its own over this room, such as a balcony, `h` up. */
   upstairs(h: number): Kit {
     const z = new Kit({ ...this.room, high: this.ceil - h }, { ...this.level, y: this.level.y + h }, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.people = this.people; z.lamps = this.lamps; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
@@ -155,8 +159,12 @@ export class Kit {
     // In a warehouse shop the lamps hang down on rods, or the floor would be too far from them to see by.
     const at = r.kind === 'shop' && this.ceil > 4.5 ? 3.9 : this.ceil - 0.03;
     if (at < this.ceil - 0.5) { for (const e of [0.1, w - 0.1]) this.box(u - w / 2 + e - 0.015, at, v - 0.015, u - w / 2 + e + 0.015, this.ceil, v + 0.015, this.flat(0x2a2c30)); this.box(u - w / 2 - 0.04, at + 0.005, v - d / 2 - 0.04, u + w / 2 + 0.04, at + 0.09, v + d / 2 + 0.04, this.flat(0x54585c)); }
-    this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, size: 0.55 + Math.min(0.6, w * d * 1.2) });
-    this.m.quad([x, this.level.y + at, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
+    // With the fuses blown the fitting is dark and gives a fraction of the light. A botched fuse box leaves one in the basement stuttering.
+    const dead = this.out.power, stutter = dead || (this.out.fuses === 'bad' && this.level.n < 0 && !this.busted.length);
+    this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, size: (0.55 + Math.min(0.6, w * d * 1.2)) * (dead ? 0.35 : 1) });
+    if (stutter) this.busted.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, w, d });
+    if (dead) color = 0x3a3830;
+    this.m.quad([x, this.level.y + at, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, dead ? 0.4 : 1));
   }
   person(u: number, v: number, role: Role, fu = 0, fv = -1, seat?: number) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv, seat }); }
 

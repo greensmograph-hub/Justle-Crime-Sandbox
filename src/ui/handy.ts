@@ -11,8 +11,8 @@ interface Word { x: number; y: number; t: number; text: string; c: string }
 interface Loose { x: number; y: number; vx: number; vy: number; a: number; va: number; w: number; h: number; c: string }
 const DUST: Record<Kind, string[]> = { boards: ['#c89a68', '#8a6844', '#e8d0a8'], boiler: ['#ffb040', '#ff6a2a', '#fff2b0'], fusebox: ['#fff2b0', '#8fd8ff', '#ffffff'], hinges: ['#c8a878', '#d8d8d8', '#8a7a68'], flood: ['#7cc0ff', '#bfe4ff', '#3f7ab0'], patch: ['#e8e4d8', '#bcb4a4', '#8a8478'] };
 /** What each stage sounds like while the button is working, and when something comes right. */
-const WORK: Record<string, Sfx> = { pry: 'crackle', screws: 'crank', pressure: 'pour', lift: 'rattle', pump: 'pour', wipe: 'step', spread: 'step', seek: 'drip' };
-const RIGHT: Record<string, Sfx> = { pry: 'snap', wipe: 'done', valves: 'latch', pressure: 'unlock', pilot: 'whoosh', pull: 'pin', wires: 'click', lift: 'latch', screws: 'pin', latch: 'shut', seek: 'chime', crank: 'unlock', pump: 'done', spread: 'done' };
+export const WORK: Record<string, Sfx> = { pry: 'crackle', screws: 'crank', pressure: 'pour', lift: 'rattle', pump: 'pour', wipe: 'step', spread: 'step', seek: 'drip' };
+export const RIGHT: Record<string, Sfx> = { pry: 'snap', wipe: 'done', valves: 'latch', pressure: 'unlock', pilot: 'whoosh', pull: 'pin', wires: 'click', lift: 'latch', screws: 'pin', latch: 'shut', seek: 'chime', crank: 'unlock', pump: 'done', spread: 'done' };
 
 /** Shows one of the repair games, with all the noise and mess that goes with the work. */
 export class Handy implements MiniGame {

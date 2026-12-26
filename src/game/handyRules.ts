@@ -19,7 +19,7 @@ export const HELP: Record<Stage, string> = {
   pull: 'Click the bad ones. Don’t rush, or it bites.', wires: 'Click a wire, then its match. Don’t rush.', lift: 'Hold to lift, ease off to let it sag.', screws: 'Hold on each. Let go when it sits flush.', latch: 'Click as the edge crosses the frame.',
   seek: 'The drip gets louder as you close in. Click on it.', crank: 'Circle the wheel with the mouse, or tap A and D in turn.', pump: 'Hold to pump. Let the motor cool before it stalls.', spread: 'Hold and sweep until every patch is covered.',
 };
-const STAGES: Record<FaultKind, Stage[]> = {
+export const STAGES: Record<FaultKind, Stage[]> = {
   windows: ['pry', 'wipe'], boiler: ['valves', 'pressure', 'pilot'], fuses: ['pull', 'wires'], door: ['lift', 'screws', 'latch'], flood: ['seek', 'crank', 'pump'],
   holes: ['pull', 'spread'], stairs: ['pull', 'screws'], leak: ['seek', 'spread'], vent: ['lift', 'screws'], storage: ['pull', 'screws'],
 };

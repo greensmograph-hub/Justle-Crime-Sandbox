@@ -125,7 +125,7 @@ export function computerView(g: Game, id: number, state: { app: App } & Partial<
   const { sim } = g, s = sim.state, pc = computers(sim).find(f => f.id === id);
   if (!pc) return { title: 'No signal', skin: 'pc', close: 'Step away', rows: [{ p: 'This computer is gone.' }] };
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-  const apps = (Object.keys(APPS) as App[]).filter(k => (k !== 'coin' && k !== 'virus') || installed(sim, k));
+  const apps = (Object.keys(APPS) as App[]).filter(k => (k !== 'coin' && k !== 'clicks' && k !== 'gigs' && k !== 'virus') || installed(sim, k));
   if (!apps.includes(state.app)) state.app = 'shop';
   const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : virusRows(sim, pc);
   return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) || !installed(sim, 'virus') ? '' : 'Warning: this computer has no anti-virus.',

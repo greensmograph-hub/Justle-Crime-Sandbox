@@ -3,6 +3,7 @@ import { dist2 } from '../core/rng';
 import { buildLevel, type Breakable, type Cache, type Built } from '../interiors/build';
 import type { Hurt } from '../interiors/damage';
 import { spotOf } from '../world/damage';
+import { sagOf, stateOf } from '../interiors/damage';
 import { STUMP, drawBreakable } from '../render/breakables';
 import { Shape } from '../render/shape';
 import type { Theme } from '../sim/decor';
@@ -17,14 +18,16 @@ import { GROUND_TOP, slantOf } from '../world/facade';
 import { DOOR_H, floorY, levelAt, levelY, liftOf, planOf, type Level, type Plan, type Room } from '../world/interior';
 import type { Box, Colliders } from './physics';
 
-interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; cars: Built['cars']; triangles: number; caches: Cache[]; pieces: Piece[]; /** Which rooms were the player's when it was built. */ mine: string }
+/** A dead or stuttering lamp, in the world. */
+export interface Busted { x: number; y: number; z: number; /** Along the lot's front and back. */ w: number; d: number; lot: number }
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; /** Lamps the damage has put out. */ busted: Busted[]; cars: Built['cars']; triangles: number; caches: Cache[]; pieces: Piece[]; /** Which rooms were the player's when it was built. */ mine: string }
 /** A breakable thing as it stands now. */
 interface Piece { q: Breakable; stage: number; mesh: THREE.Mesh; box: Box }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
 /** Buildings load when their street door is this close, shops a little sooner because you can see in, and go when the player is this far from their walls. */
 const PARAPET = 0.55, NEAR = 8, SHOP_NEAR = 13, FAR = 18;
 export interface Host {
-  owned(place: number): boolean; /** Seen to, so not shown as run down. */ tidy?(place: number): boolean;
+  owned(place: number): boolean; /** Seen to, so not shown as run down. */ tidy?(place: number): boolean; /** Whether the shared rooms of a building are the player's to clean. */ swept?(lot: number): boolean;
   /** The wall and floor theme on a place, if it has one. */
   worn?(place: number): Theme | undefined;
   /** How broken a thing is: 0 whole, 1 cracked, 2 wrecked. */
@@ -46,7 +49,7 @@ export class Interiors {
   /** Counters for performance checks. */
   stats = { built: 0, worst: 0, peak: 0 };
   /** The building whose rooms are being lit, and whether the player is in it. */
-  lit: { lot: Lot; inside: boolean; /** Height of its walls, and of its tallest room. */ high: number; tall: number; lamps: CeilingLamp[] } | null = null;
+  lit: { lot: Lot; inside: boolean; /** Height of its walls, and of its tallest room. */ high: number; tall: number; lamps: CeilingLamp[]; busted: Busted[] } | null = null;
   private shells = new Map<number, Box[]>(); private cap: THREE.Mesh; private capKey = '';
   constructor(private city: City, private mat: THREE.Material, private walls: Colliders, private doors: Doors, private host: Host) { for (const l of city.lots) { this.shells.set(l.id, this.shell(l)); if (l.slant) this.slope(l); } this.cap = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.cap.frustumCulled = false; this.group.add(this.cap); }
 
@@ -109,7 +112,7 @@ export class Interiors {
       if (inside) for (const k of [n + 1, n - 1]) if (k >= a.plan.low && k <= top && !a.floors.has(k) && budget-- > 0) this.load(a, k);
     }
     const cut = here ?? this.nearest(p); this.capStairs(cut);
-    this.lit = cut && { lot: cut.plan.lot, inside: cut === here, high: this.high(cut.plan.lot), tall: Math.max(...cut.plan.levels.flatMap(v => [v.ceil, ...v.rooms.map(r => r.high ?? 0)])), lamps: [...cut.floors.values()].flatMap(f => f.lamps) };
+    this.lit = cut && { lot: cut.plan.lot, inside: cut === here, high: this.high(cut.plan.lot), tall: Math.max(...cut.plan.levels.flatMap(v => [v.ceil, ...v.rooms.map(r => r.high ?? 0)])), lamps: [...cut.floors.values()].flatMap(f => f.lamps), busted: [...cut.floors.values()].flatMap(f => f.busted) };
     if (cut) {
       const l = cut.plan.lot, f = lotFrame(l), s = skeleton(l), [a, b] = f.at(s.u + WALL, s.s0 - 0.1), [c, d] = f.at(s.u + 2.75, s.back);
       if (l.slant) { const q = l.slant, [ox, oz] = f.at(0, 0), nx = q.a * f.rx + q.b * f.nx, nz = q.a * f.rz + q.b * f.nz; uniforms.uSlant.value.set(nx, nz, q.c + nx * ox + nz * oz); } else uniforms.uSlant.value.set(0, 0, 1);
@@ -137,11 +140,13 @@ export class Interiors {
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, hurt = this.host.hurt?.(l.id) ?? null,
-      /** Doors that are off their hinges have no leaf, and no lock. */ off = new Set((hurt ?? []).flatMap(w => (w.kind === 'door' ? [spotOf(this.city, l.id, w.area, 'door')?.door?.key] : []))), b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p), hurt), mesh = new THREE.Mesh(b.geometry, this.mat);
+      /** Doors that are off their hinges have no leaf, and no lock. */ off = new Set((hurt ?? []).flatMap(w => (w.kind === 'door' && w.quality === undefined ? [spotOf(this.city, l.id, w.area, 'door')?.door?.key] : []))), b = buildLevel(this.city, a.plan, level, p => this.host.owned(p), p => this.host.worn?.(p), this.host.coat && ((p, side) => this.host.coat!(p, side)), p => !!this.host.tidy?.(p), hurt, !!this.host.swept?.(l.id)), mesh = new THREE.Mesh(b.geometry, this.mat);
     mesh.matrixAutoUpdate = false; this.group.add(mesh);
     const boxes = b.solids.map(s => this.box(l, s.u0, s.v0, s.u1, s.v1, s.y0, s.y1)), /** Those on the street are always there. */ doors = level.openings.filter(o => o.type && o.type !== 'street' && o.type !== 'back' && !(o.along === 'u' && o.v < WALL) && !off.has(o.key));
     for (const o of doors) this.doors.add(l.id, o, level.y);
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), cars: b.cars, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level, l.id) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    // A door that was hung badly hangs crooked.
+    for (const w of hurt ?? []) if (w.kind === 'door' && w.quality !== undefined) { const key = spotOf(this.city, l.id, w.area, 'door')?.door?.key; if (key !== undefined) this.doors.hang(key, sagOf(stateOf(w))); }
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), busted: b.busted.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, w: q.w, d: q.d, lot: l.id }; }), cars: b.cars, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level, l.id) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {
