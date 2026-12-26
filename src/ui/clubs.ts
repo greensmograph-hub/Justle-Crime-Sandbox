@@ -29,7 +29,7 @@ export function openClub(g: Game, panel: Panel, lot: number) {
   const { sim } = g, s = sim.state;
   panel.open((): View => {
     const h = hallAt(sim, lot), b = sim.bizAt(lot)!, why = whyQuiet(sim, lot), m = managerOf(sim, lot), raid = s.x.clubs.raid, risk = searchRisk(sim, lot), room = capacity(sim, lot), rows: Row[] = [];
-    if (!clubLots(sim).includes(lot)) return { title: 'Club', sub: sim.lotName(lot), rows: [{ p: 'It needs a club bar first. Order one on your phone.' }] };
+    if (!clubLots(sim).includes(lot)) return { title: 'Club', sub: sim.lotName(lot), rows: [{ p: 'It needs a club bar first. Order one on your computer.' }] };
     if (raid?.lot === lot && warned(sim, b)) rows.push({ p: `Police will be here in ${Math.max(1, Math.ceil(raid.eta * 20))} seconds. Close the doors and they find nothing.` });
     const [own, beside] = respectOf(sim, lot), want = Math.round(draw(sim, lot));
     rows.push({ h: 'Tonight', tone: 'goal' }, { p: why ? `${why}.` : `Open. ${h.crowd} inside, ${sum(h.tonight)} sold so far.` },

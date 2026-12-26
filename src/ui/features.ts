@@ -52,6 +52,7 @@ import { carworkScreen } from './carwork';
 import { taxiScreen } from './taxi';
 import { warScreen } from './war';
 import { prisonScreen } from './prison';
+import type { Action } from './panel';
 import { endingsScreen } from './endings';
 import { handoverScreen } from './handover';
 import { countyScreen } from './county';
@@ -59,7 +60,9 @@ import { airportScreen } from './airport';
 import { breakingScreen } from './breaking';
 import { carjackScreen } from './cartrouble';
 
-export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'Order' | 'News' | 'Help';
+export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
+/** A short section a feature puts beside the big map. */
+export interface Side { head: string; notes: string[]; acts: Action[] }
 /** What a feature adds to the screens. Rows are asked for again after every click. All are optional. */
 export interface Screen {
   /** A tab of its own on the phone. Leave it out, or return null from `show`, when there is nothing to see yet. */

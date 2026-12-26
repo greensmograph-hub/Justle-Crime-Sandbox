@@ -30,7 +30,7 @@ describe('test tour', () => {
     ['city-trades', /^Talk to/], ['city-cart', /^Buy something to eat/], ['city-cat', /^Pet the cat/],
     ['heist-quiet', /^Cut the alarm/], ['cashboxes', /^Open the cashbox/], ['teller-drawers', /^Empty the cash drawer/], ['check-cashing', /^(Empty the cash drawer|Pick up)/], ['heist-loud', /^Talk to/], ['cars', /^(Break into|Hot-wire)/], ['locks', /^Try/], ['mugging', /Stick them up|Shake/, true], ['pickpocket', /Pick their pocket|Reach into/, true],
     ['growing', /^Load planter/], ['handwork', /^Load still/], ['deliveries', /^Talk to/], ['trust', /^Talk to/], ['fronts', /^Talk to/], ['crew', /^Talk to/], ['energy', /^Talk to/], ['sleep-time', /^Sleep$/], ['clothes', /^Talk to/], ['jewelry', /^Talk to/], ['hours', /^Try the front door/], ['owned-things', /^Take /],
-    ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer$/], ['hacking', /something is wrong/],
+    ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer /], ['hacking', /something is wrong/],
   ];
   it.each(prompts)('%s shows its prompt', (id, label, second) => {
     const g = scene(id);

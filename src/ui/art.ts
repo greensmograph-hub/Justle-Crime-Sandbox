@@ -17,7 +17,7 @@ export function openGallery(g: Game, panel: Panel, lot: number) {
     rows.push({ h: 'The door', tone: 'goal' }, { p: !hall.pieces.length ? 'Bare walls bring nobody. Buy a piece to open the show.' : `${hall.open ? `About ${want} guests a day.` : 'Closed to guests.'}${hall.made ? ` Yesterday ${hall.guests} came and left ${money(hall.made)}.` : ''} Door money goes to your bank.` },
       { row: [{ label: 'Doors open', on: hall.open, run: () => { hall.open = !hall.open; return hall.open ? 'Open to guests.' : 'Closed. Collectors still buy.'; } }] },
       { row: ART.fees.map(([fee], i) => ({ label: fee ? money(fee) : 'Free', on: hall.fee === i, note: i ? 'a head' : 'the biggest crowd', run: () => { hall.fee = i; return fee ? `${money(fee)} at the door.` : 'Free entry.'; } })) },
-      { p: hasBar(sim, lot) ? `The house bar brings more guests, who spend ${money(ART.drinks)} each on drinks.` : 'A house bar (order one on your phone) brings more guests, and sells them drinks.' });
+      { p: hasBar(sim, lot) ? `The house bar brings more guests, who spend ${money(ART.drinks)} each on drinks.` : 'A house bar (order one on your computer) brings more guests, and sells them drinks.' });
     rows.push({ h: 'On the walls', tone: 'bank', n: `${hall.pieces.length} / ${ART.walls}` });
     for (const p of hall.pieces) rows.push({ label: pieceName(p), on: p.selling, note: `paid ${money(p.paid)} · worth about ${money(p.value)}${p.appraised ? ' · appraised' : ''} · ${p.selling ? 'on offer' : 'click to offer it to collectors'}`, run: () => offer(sim, lot, p.id) });
     if (hall.pieces.length) rows.push({ p: `A sale pays into your bank, clean, less ${percent(ART.cut)} for the agent.` });

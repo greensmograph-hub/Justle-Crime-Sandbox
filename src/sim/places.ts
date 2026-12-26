@@ -4,7 +4,7 @@ import { onFloor, onRacks, safeCash, safesIn } from './cash';
 import { accountOf, upkeepOf } from './lease';
 import { BIZ, CASH, FRONTS, FURN, ITEM_KEYS } from './data';
 import { cornerCost, frontAt, tillOf } from './fronts';
-import { avBill, hackRisk, riskText, unprotected } from './hacking';
+import { avBill, hackRisk, installed, riskText, unprotected } from './hacking';
 import { onDuty, roomForCrew } from './posts';
 import { OWN, perDay } from './tally';
 import { dirtAt } from './dirt';
@@ -26,7 +26,7 @@ export function placeStats(sim: Sim, b: Biz): PlaceStats {
   for (const f of here) if (drawOf(f.kind)) draws.set(FURN[f.kind].name, (draws.get(FURN[f.kind].name) ?? 0) + drawOf(f.kind));
   const open = threats(sim, b), pcs = here.filter(f => f.kind === 'computer'), bare = unprotected(sim).filter(f => f.lot === b.lot).length;
   // Anti-virus never makes a computer completely safe, so covered means every one here has some.
-  if (pcs.length) open.push({ risk: 'hacking', covered: !bare, fix: `${bare} ${bare === 1 ? 'computer has' : 'computers have'} no anti-virus, up to ${riskText(Math.max(...pcs.map(f => hackRisk(sim, f))))} a day` });
+  if (pcs.length && installed(sim, 'virus')) open.push({ risk: 'hacking', covered: !bare, fix: `${bare} ${bare === 1 ? 'computer has' : 'computers have'} no anti-virus, up to ${riskText(Math.max(...pcs.map(f => hackRisk(sim, f))))} a day` });
   return {
     power: { used: powerUsed(sim, b.lot), cap: powerCap(sim, b.lot), draws: [...draws].map(([name, kw]) => ({ name, kw })).sort((x, y) => y.kw - x.kw) },
     racks: { held: ITEM_KEYS.reduce((n, k) => n + b.store[k], 0), room: Math.floor(here.reduce((n, f) => n + (FURN[f.kind].stores ?? 0), 0) * rackRoom(sim, b.lot)) },
