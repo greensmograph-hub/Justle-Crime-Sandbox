@@ -2,6 +2,7 @@ import type { Shape } from '../../render/shape';
 import { counterStools, disc, drawers, tyre } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
+import { displays } from './shopDisplays';
 import { shopLevel } from '../../world/city';
 import { binFront, frame, warmer } from './shopDetail';
 import { barStools, COUNTER, shopFixtures } from './shopfront';
@@ -60,6 +61,7 @@ export function shopFittings(k: Kit, a: Shape) {
       },
     });
   }
+  if (k.drawn < 11000) displays(k, a);
   if (l.biz === 'barber') {
     if (shopLevel(l) === 0) {
       const pole = a.at(-0.25, 1.2, -0.14), cap = a.flat(chrome);
