@@ -138,6 +138,7 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
   render: k => {
     for (let i = many(k, 3); i > 0; i--) { const s = k.against(0.8, 0.5, 1.95, 0.6, SIDES); if (s) rack(k, 'gpus', 0xc0a0ff)(s); }
     k.rows(1.2, 0.65, 0.85, 1, (s, i) => { desk(k, [0xe07040, 0x50b0d0, 0x90d060][i % 3])(s); if (i < 2) s.person(s.w / 2, 0.95, 'worker', true); }, many(k, 3));
-    k.hang(1.2, 1.1, 1.9, k.flat(0x604a90, 1), SIDES); k.lamp(k.w / 2, k.d * 0.3, 0.8, 0.12, 0xb090ff);
+    k.hang(1.2, 1.1, 1.9, k.flat(0x604a90, 1), SIDES, undefined,
+      a => frame(a.at(0, 1.1, 0.03), 1.2, 0.8, 0x242838)); k.lamp(k.w / 2, k.d * 0.3, 0.8, 0.12, 0xb090ff);
   },
 };

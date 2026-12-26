@@ -72,6 +72,13 @@ export function services(k: Kit, a: Shape) {
       clock(a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI), 0, 0, 0.3);
       break;
     }
+    case 'render': {
+      reception(a.at(w, 0, z, Math.PI), w - 1.2, 0x646a84);
+      // The blue inset is a flat wall finish, separate from the GPU racks.
+      const end = w - 1.5;
+      frame(a.at(end, 0.9, d - 0.03, Math.PI), end / 2, 1.1, 0x25293a);
+      break;
+    }
     case 'clicks':
       reception(a.at(w, 0, z, Math.PI), w - 1.2, 0x657984);
       break;
