@@ -3,7 +3,7 @@ import * as M from '../../render/models';
 import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
-import { aisleEnd, coffee, cooler, frame, shelves, warmer } from './shopDetail';
+import { aisleEnd, binFront, coffee, cooler, frame, shelves, warmer } from './shopDetail';
 import { BAR } from './nightlife';
 import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
 import { COUNTER, plan, shopLook, type Floor } from './shopfront';
@@ -40,6 +40,8 @@ const corner: Decorator = k => {
   if (s.v !== 2) {
     const n = Math.max(1, Math.floor((k.d - COUNTER - 1.65) / 0.9));
     cooler(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), n * 0.9, n);
+  } else {
+    binFront(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), k.d - COUNTER - 1.65, 0.75, true);
   }
   if (s.v === 0) {
     const a = k.shape(), z = k.d - COUNTER;

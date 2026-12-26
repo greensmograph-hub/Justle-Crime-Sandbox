@@ -149,3 +149,20 @@ export function aisleEnd(a: Shape, w: number, d: number, accent: number) {
   }
   for (const y of [0.12, 0.43, 0.74, 1.05]) a.box(0, y, 0, 0.033, y + 0.023, d, trim);
 }
+
+/** Repeated slats and dividers on the existing full-width planter or produce bin. */
+export function binFront(a: Shape, width: number, h: number, fruit: boolean) {
+  const n = Math.ceil(width / 0.85), step = width / n;
+  const oak = a.flat(0xbf8345), edges = a.flat(0x684228);
+  for (let i = 0; i <= n; i++) {
+    const x = (width - 0.04) * i / n;
+    a.box(x, 0, 0, x + 0.04, h, 0.03, edges);
+    if (i === n) continue;
+    if (fruit) {
+      a.box(i * step, h, -0.68, i * step + 0.035, h + 0.085, 0, oak);
+      const p = a.flat([0x9db843, 0xe6a529, 0xb73420][i % 3]);
+      for (let j = 1; j <= 3; j++) a.lathe((i + j / 4) * step, -0.105, [[0.05, h], [0.076, h + 0.053], [0.04, h + 0.12], [0, h + 0.125]], p, 5);
+    }
+  }
+  for (const y of [0.06, h * 0.5, h - 0.065]) a.box(0, y, 0.001, width, y + 0.06, 0.035, oak);
+}
