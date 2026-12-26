@@ -183,9 +183,10 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         shopTrim.push(() => {
           const start = m.mark;
           kit.fittings?.();
-          shopFittings(kit, art);
           for (const draw of kit.trim) if (m.triangles < 11100) draw();
-          if (m.triangles < 10900) shopDetail(kit, art);
+          if (m.triangles < CROWDED) shopDetail(kit, art);
+          // Last, so that the newer fittings take only what the counter trim leaves of the budget.
+          shopFittings(kit, art);
           cropRoom(start);
         });
       }

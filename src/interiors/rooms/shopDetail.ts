@@ -201,14 +201,14 @@ export function cooler(a: Shape, w: number, n: number) {
   }
 }
 
-export function aisleEnd(a: Shape, w: number, d: number, accent: number) {
+export function aisleEnd(a: Shape, w: number, d: number, accent: number, header = 1.35) {
   const trim = a.flat(steel), label = a.flat(cream);
-  a.box(0, 1.35, d / 2 - 0.018, w, 1.5, d / 2 - 0.001, a.flat(accent));
-  for (const y of [1.35, 1.485]) a.box(0, y, d / 2 - 0.025, w, y + 0.015, d / 2 + 0.025, trim);
+  a.box(0, header, d / 2 - 0.018, w, header + 0.15, d / 2 - 0.001, a.flat(accent));
+  for (const y of [header, header + 0.135]) a.box(0, y, d / 2 - 0.025, w, y + 0.015, d / 2 + 0.025, trim);
   for (let i = 0; i < 3; i++) {
     const x = 0.06 + i * 0.11;
-    a.box(x, 1.35, 0.04, x + 0.098, 1.475, 0.12, a.flat([0xc8452a, 0xe69b33, 0x478879][i]));
-    a.face(x, 1.39, x + 0.098, 1.445, 0.122, label);
+    a.box(x, header, 0.04, x + 0.098, header + 0.125, 0.12, a.flat([0xc8452a, 0xe69b33, 0x478879][i]));
+    a.face(x, header + 0.04, x + 0.098, header + 0.095, 0.122, label);
   }
   for (const y of [0.12, 0.43, 0.74, 1.05]) a.box(0, y, 0, 0.033, y + 0.023, d, trim);
 }

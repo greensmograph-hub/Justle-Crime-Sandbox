@@ -15,17 +15,20 @@ function drums(a: Shape, count: number, pitch: number, enamel: number) {
   const rim = a.flat(chrome), rubber = a.flat(dark), glass = a.flat(0x233b4b);
   for (let i = 0; i < count; i++) {
     const x = i * pitch, cx = x + pitch / 2, r = pitch * 0.31;
-    a.face(x, 0, x + pitch, pitch, 0.001, rubber);
-    a.face(x + 0.009, 0.012, x + pitch - 0.009, pitch - 0.01, 0.004, a.flat(enamel));
-    a.box(x + 0.018, pitch - 0.16, 0, x + pitch - 0.018, pitch - 0.024, 0.033, rim);
-    a.face(x + 0.07, pitch - 0.137, x + 0.28, pitch - 0.06, 0.035, rubber);
-    a.face(x + 0.095, pitch - 0.112, x + 0.19, pitch - 0.084, 0.036, a.flat(0x89d296, 1));
-    a.face(cx, pitch - 0.102, cx + 0.12, pitch - 0.083, 0.035, rubber);
-    disc(a, x + pitch - 0.12, pitch - 0.09, 0.036, 0.047, 0, 0.053, rubber, 8);
-    disc(a, cx, 0.39, 0.005, r, r * 0.83, 0.058, rim, 10);
-    disc(a, cx, 0.39, 0.058, r * 0.83, r * 0.73, 0.031, rubber, 10);
-    disc(a, cx, 0.39, 0.031, r * 0.73, 0, 0.014, glass, 10);
-    a.box(cx + r - 0.04, 0.327, 0.004, cx + r + 0.035, 0.453, 0.062, rubber);
+    // Vertices snap to the low-resolution grid, so sheets a few millimetres apart show through each
+    // other. The seams sit beside the enamel, and each layer stands well clear of the one behind.
+    a.face(x, 0, x + 0.012, pitch, 0.03, rubber);
+    a.face(x + 0.012, 0, x + pitch, 0.012, 0.03, rubber);
+    a.face(x + 0.012, 0.012, x + pitch, pitch, 0.03, a.flat(enamel));
+    a.box(x + 0.018, pitch - 0.16, 0.03, x + pitch - 0.018, pitch - 0.024, 0.052, rim);
+    a.face(x + 0.07, pitch - 0.137, x + 0.28, pitch - 0.06, 0.072, rubber);
+    a.face(x + 0.095, pitch - 0.112, x + 0.19, pitch - 0.084, 0.09, a.flat(0x89d296, 1));
+    a.face(cx, pitch - 0.102, cx + 0.12, pitch - 0.083, 0.072, rubber);
+    disc(a, x + pitch - 0.12, pitch - 0.09, 0.052, 0.047, 0, 0.085, rubber, 8);
+    disc(a, cx, 0.39, 0.035, r, r * 0.83, 0.095, rim, 10);
+    disc(a, cx, 0.39, 0.095, r * 0.83, r * 0.73, 0.07, rubber, 10);
+    disc(a, cx, 0.39, 0.07, r * 0.73, 0, 0.055, glass, 10);
+    a.box(cx + r - 0.04, 0.327, 0.03, cx + r + 0.035, 0.453, 0.1, rubber);
   }
 }
 
@@ -123,7 +126,6 @@ export function shopFittings(k: Kit, a: Shape) {
     warmer(a.at(1.6, 1.05, z + 0.12), 0.6, 0.37, 0.38);
     a.tube(1.24, 0.96, z - 0.025, w - 0.04, 0.96, z - 0.025, 0.034, a.flat(chrome), 0.034, 8, true);
     if (e - x > 0.8) {
-      a.box(x, 1.15, d - 0.06, e, 1.62, d - 0.03, a.flat(0x392d2a));
       for (const u of [x, e - 0.055]) a.box(u, 1.15, d - 0.3, u + 0.055, 1.75, d, a.flat(dark));
       a.block(x, 1.75, d - 0.29, e, 1.95, d, a.flat(chrome));
       a.box(x, 1.73, d - 0.27, e, 1.75, d - 0.19, a.flat(0xffebb0, 1));
@@ -132,6 +134,8 @@ export function shopFittings(k: Kit, a: Shape) {
   }
   if (l.biz === 'bar') {
     barStools(l, counterStools(a, 0x2a2424, true));
+    // A bar already full of people and props keeps its stools and goes without the brass.
+    if (k.drawn > 11400) return;
     const brass = a.flat(0xd8b060), tap = a.at(w * 0.45, 1.05, z + 0.2);
     tap.box(0, 0, 0, 0.5, 0.026, 0.1, a.flat(dark));
     tap.tube(0.05, 0.21, 0.05, 0.45, 0.21, 0.05, 0.049, brass, 0.049, 8, true);
