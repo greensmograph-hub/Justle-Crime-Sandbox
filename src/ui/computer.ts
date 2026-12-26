@@ -3,13 +3,14 @@ import { troubleOf } from '../sim/lease';
 import './computer.css';
 import type { Game } from '../game/game';
 import { BIZ, FURN, ONLINE, SLOTS_PER_COMPUTER } from '../sim/data';
-import { HACK, addAntivirus, avBill, avLevel, computers, cutAntivirus, cyberCrew, hackRisk, pcMakes, riskText } from '../sim/hacking';
+import { HACK, addAntivirus, avBill, avLevel, computers, installed, cutAntivirus, cyberCrew, hackRisk, pcMakes, riskText } from '../sim/hacking';
 import { idleRooms, isMachine, lacking, slotsFor, slotsUsed, wiring, type Machine } from '../sim/hardware';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig, workload } from '../sim/online';
 import { money, type Furn, type Sim } from '../sim/sim';
 import { duplicated } from '../sim/risks';
 import { boardRows } from './hangouts';
-import type { Row, View } from './panel';
+import { shopPage, type Shopping } from './catalog';
+import type { Panel, Row, View } from './panel';
 
 /** What is wrong out there: no power, idle machines, hot rooms. */
 export function warningRows(sim: Sim): Row[] {
@@ -109,6 +110,7 @@ const chart = (prices: number[]): Row[] => {
 /** Little 16 by 16 pictures for the desktop. */
 const art = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${body}</svg>`)}`;
 const APPS = {
+  shop: { name: 'Orders', title: 'SupplyNet 98', art: art('<path fill="#000" d="M1 3h14v12H1z"/><path fill="#c89050" d="M2 4h12v10H2z"/><path fill="#8a5a28" d="M2 7h12v1H2z"/><path fill="#ffe8a0" d="M6 4h4v5H6z"/>') },
   coin: { name: 'Coin', title: 'CoinTrader 98', art: art('<path fill="#000" d="M4 1h8v1h2v2h1v8h-1v2h-2v1H4v-1H2v-2H1V4h1V2h2z"/><path fill="#ffd23c" d="M4 2h8v2h2v8h-2v2H4v-2H2V4h2z"/><path fill="#8a6500" d="M6 4h4v2H8v4h2v2H6z"/>') },
   clicks: { name: 'Clicks', title: 'ClickBroker', art: art('<path fill="#000" d="M3 1h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2h-4v1h1v2h1v3H7v-2H6v-2H5v1H4v1H3z"/><path fill="#fff" d="M4 3h1v1h1v1h1v1h1v1h1v1h1v1H7v2h1v2h1v2H8v-2H7v-2H5v1H4z"/>') },
   gigs: { name: 'Contracts', title: 'RenderMail', art: art('<path fill="#000" d="M0 3h16v11H0z"/><path fill="#fff" d="M1 4h14v9H1z"/><path fill="#808080" d="M1 4h2v1h2v1h2v1h2V6h2V5h2V4h2v1h-2v1h-2v1H9v1H7V7H5V6H3V5H1z"/>') },
@@ -119,11 +121,13 @@ const APPS = {
 export type App = keyof typeof APPS;
 
 
-export function computerView(g: Game, id: number, state: { app: App }): View {
+export function computerView(g: Game, id: number, state: { app: App } & Partial<Shopping>, panel?: Panel): View {
   const { sim } = g, s = sim.state, pc = computers(sim).find(f => f.id === id);
   if (!pc) return { title: 'No signal', skin: 'pc', close: 'Step away', rows: [{ p: 'This computer is gone.' }] };
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-  const rows = state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : virusRows(sim, pc);
-  return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) ? '' : 'Warning: this computer has no anti-virus.',
-    tabs: (Object.keys(APPS) as App[]).map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
+  const apps = (Object.keys(APPS) as App[]).filter(k => (k !== 'coin' && k !== 'virus') || installed(sim, k));
+  if (!apps.includes(state.app)) state.app = 'shop';
+  const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : virusRows(sim, pc);
+  return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) || !installed(sim, 'virus') ? '' : 'Warning: this computer has no anti-virus.',
+    tabs: apps.map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
 }

@@ -27,7 +27,7 @@ describe('crew hangouts and hustle crews', () => {
     }
   });
   it('are found on the local board, not by asking around', () => {
-    const s = new Sim(1); expect(posting(s)).toBeNull();
+    const s = new Sim(1); s.state.furn = s.state.furn.filter(f => f.kind !== 'computer'); expect(posting(s)).toBeNull();
     for (const p of s.state.people) expect(knowsOf(s, p)?.hustle).toBeUndefined();
     s.state.furn.push({ id: s.state.nextId++, kind: 'computer', lot: s.city.home, u: 2, v: 2, rot: 0, load: {}, left: 0, done: 0 });
     const c = posting(s)!; expect(answer(s, c).ok).toBe(true); expect(knownCrew(s, c.corner)).toBe(true); expect(posting(s)).not.toBe(c);

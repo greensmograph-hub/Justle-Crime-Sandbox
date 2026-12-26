@@ -304,6 +304,7 @@ function begin(sim: Sim | null) {
     // A scenario has its own first thing to point the way to, so the bar is only named.
     if (!sim.state.x.scenario.id) session.screens.mark(bar);
     toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's ${sim.state.x.scenario.id ? 'on your map' : 'marked on your map'}.`);
+    toast('Need supplies? Order them on your computer at home: walk up to it and press E.');
   }
   enter();
 }

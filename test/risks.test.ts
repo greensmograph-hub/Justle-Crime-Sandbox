@@ -15,7 +15,7 @@ const spoiled = (s: Sim, f: Furn, batches = 200) => { let lost = 0; for (let i =
 
 describe('production risks', () => {
   it('has bad burns until a duplicator is plugged into the computer running the tower', () => {
-    const s = new Sim(3), lot = s.home().lot, [tower] = put(s, lot, 'burner'); expect(wiring(s).on.has(tower.id)).toBe(false);
+    const s = new Sim(3), lot = s.home().lot; s.state.furn = s.state.furn.filter(f => f.kind !== 'computer'); const [tower] = put(s, lot, 'burner'); expect(wiring(s).on.has(tower.id)).toBe(false);
     put(s, lot, 'computer'); expect(wiring(s).on.has(tower.id)).toBe(true);
     expect(spoiled(s, tower)).toBeGreaterThan(100);
     put(s, lot, 'duplicator'); expect(duplicated(s, tower)).toBe(true); expect(spoiled(s, tower)).toBe(0);
