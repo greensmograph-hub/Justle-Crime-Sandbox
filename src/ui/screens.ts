@@ -283,12 +283,18 @@ export class Screens {
     if (tab) { this.tab = tab; aim(this.hubState, tab); }
     const make = () => (this.actions.newMenus() ? this.newPhone() : this.classicPhone());
     this.shown = make; this.panel.root(make);
+    if (tab === 'Help' && this.actions.newMenus()) this.settings('Keys');
   }
   private newPhone(): View {
     return hubView(this.g, this.panel, this.hubState, {
       pages: () => this.pages(), crewCard: p => this.crewCard(p), computer: f => this.computer(f), mark: lot => this.mark(lot), mapEl: () => { this.mapPage(); return this.bigMap!.el; },
-      help: topic => { this.topic = topic; }, leave: { label: 'Save and go to title', run: () => this.actions.restart() }, swap: { label: 'Classic menus', run: () => this.swapMenus() },
+      swap: { label: '⚙ Settings & Quit', run: () => this.settings() },
     });
+  }
+  /** Help, the settings and the way out, over the phone. */
+  private settings(topic = 'Settings') {
+    this.topic = topic;
+    this.panel.open(() => ({ title: 'Settings & Quit', tone: 'plain', single: true, rows: this.pages().rows('Help') }));
   }
   private classicPhone(): View {
     const s = this.g.sim.state, p = this.pages();

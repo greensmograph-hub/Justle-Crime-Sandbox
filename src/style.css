@@ -467,6 +467,8 @@ body:has(#panel:not([hidden])) #tourcard, body:has(#menu:not([hidden])) #tourcar
 #panel.plan .scroll > .banner { flex: 1; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; }
 #panel.plan .col { flex: none; width: clamp(320px, 28vw, 420px); display: block; overflow-y: auto; padding: 8px; border-left: 1px solid var(--line); border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
 #panel.plan .col section { margin-bottom: 8px; }
+.bigmap .shopsearch { width: 100%; margin-bottom: 6px; padding: 5px 8px; border: 1px solid var(--line); background: #000; color: var(--ink); font: inherit; }
+.bigmap .chip.shop[hidden] { display: none; }
 .bigmap.plan { position: relative; }
 .bigmap.plan aside { position: absolute; left: 12px; top: 44px; bottom: 56px; border: 1px solid var(--line); background: #101012; }
 .bigmap.plan aside[hidden] { display: none; }
@@ -745,3 +747,60 @@ em.bad, small.bad { color: var(--bad); } em.bank, small.bank { color: var(--bank
 .joblist .pinned { position: sticky; top: -10px; z-index: 1; margin: -10px 0 0; padding: 10px 0 6px; background: #141416; }
 .joblist .pinned .jobrow { margin: 0; }
 .jobpane header em.bank { color: var(--bank); } .jobpane header em.cash { color: var(--cash); }
+
+/* The World section: folders, then cards of what is known, with a bar for the one picked. */
+.worldlist .jobrow small.bad { color: var(--bad); } .worldlist .jobrow small.bank { color: var(--bank); } .worldlist .jobrow small.you { color: var(--you); } .worldlist .jobrow small.cash { color: var(--cash); }
+.dfilters { display: flex; flex-wrap: wrap; gap: 6px; }
+#panel .dfilters button { padding: 4px 10px; border: 1px solid var(--tone); background: none; color: var(--tone); }
+#panel .dfilters button[aria-pressed=true] { background: var(--tone); color: var(--on-ink); }
+.dossiers { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+#panel .dossier { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-left: 4px solid var(--tone); background: var(--fill); }
+#panel button.dossier[aria-pressed=true] { border-color: var(--ink); border-left-color: var(--tone); background: rgb(255 255 255 / .18); }
+.dossier .dhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .dhead b { font-size: 24px; line-height: 1.05; overflow-wrap: anywhere; } .dhead small { flex: none; max-width: 45%; text-align: right; color: var(--ink-2); line-height: 1.05; }
+.schips { display: flex; flex-wrap: wrap; gap: 5px; }
+.schip { display: inline-flex; align-items: stretch; border: 1px solid var(--line); line-height: 1.05; max-width: 100%; }
+.schip i { display: flex; align-items: center; padding: 2px 6px; font-style: normal; color: var(--ink-2); background: rgb(0 0 0 / .35); }
+.schip b { padding: 2px 7px; color: var(--tone); overflow-wrap: anywhere; } .schip b * { color: inherit; }
+.segclock { display: flex; align-items: center; gap: 10px; } .segclock .sticks { flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; } .segclock i { height: 12px; background: rgb(255 255 255 / .14); } .segclock i.on { background: var(--tone); } .segclock small { flex: none; color: var(--tone); }
+.dempty { color: var(--ink-2); }
+.dbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .dbar .who b { display: block; font-size: 24px; line-height: 1.05; } .dbar .who small { color: var(--ink-2); } .dbar .dacts { display: flex; flex-wrap: wrap; gap: 8px; }
+#panel .dbar .act { width: auto; min-width: 200px; margin: 0; } .dhead small::first-letter { text-transform: uppercase; }
+.dhead small { display: inline-block; }
+
+/* The Me section: the player in the middle, what they have around them. */
+.me { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.metop { display: flex; flex-direction: column; gap: 6px; }
+.merow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; } .meid { display: flex; align-items: center; gap: 12px; } .meid > b { font-size: 32px; line-height: 1; }
+.mebars { display: flex; gap: 8px; } .mebar { width: 190px; } .mebar small { display: block; color: var(--ink-2); line-height: 1; } .mebar .track { display: block; position: relative; height: 22px; border: 1px solid var(--line); background: rgb(0 0 0 / .4); } .mebar .track i { display: block; height: 100%; background: var(--tone); opacity: .55; } .mebar .track b { position: absolute; inset: 0; text-align: center; font-size: 18px; line-height: 20px; }
+.mestage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } .mestage.withcar { grid-template-columns: minmax(0, 1fr) 290px; }
+.mebody { min-height: 0; display: grid; grid-template-columns: 200px minmax(120px, 1fr) minmax(280px, 1.5fr); overflow: hidden; }
+.mefigure, .mecarpic { min-width: 0; min-height: 0; } .mefigure svg { display: block; width: 100%; height: 100%; overflow: visible; } .mecarpic svg { display: block; width: 100%; }
+.mefigure .skin > *, .mecarpic .skin > * { fill: rgb(61 155 255 / .09); stroke: var(--ink-3); stroke-width: 2; }
+.mecarpic .wheel rect { fill: #22262e; stroke: var(--ink-3); } .mecarpic .boot { fill: rgb(255 203 46 / .2); stroke: var(--bank); stroke-width: 2; }
+.cnode polyline { fill: none; stroke: var(--tone); stroke-width: 1.5; opacity: .7; } .cnode circle { fill: var(--tone); } .cnode.hi polyline { stroke: #fff; stroke-width: 3; opacity: 1; } .cnode.hi circle { fill: #fff; }
+.mebox { position: relative; z-index: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 8px; border: 1px solid var(--line); border-left: 3px solid var(--tone); background: #17171a; }
+.mebox h3 { display: flex; justify-content: space-between; margin: 0; font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--tone); } .mebox h3 em { font-style: normal; color: var(--ink-2); }
+.mewear > .wslot:first-of-type { margin-top: auto; }
+#panel .wslot { display: flex; align-items: center; gap: 8px; padding: 5px 7px; text-align: left; border: 1px solid var(--line); background: var(--fill); } .wslot img, .gslot img { width: 28px; height: 28px; flex: none; } .wslot span { min-width: 0; } .wslot b, .wslot small { display: block; line-height: 1; overflow-wrap: anywhere; } .wslot small { color: var(--ink-3); } #panel .wslot.off { border-style: dashed; }
+.mekit { min-height: 0; display: flex; gap: 8px; } .mecol { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; } .mekit .grow { flex: 1 0 auto; } .mecol > .mebox { flex-shrink: 0; min-height: auto; }
+.mekit .pgrid { flex: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .mekit .ggrid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.mebody.wide { grid-template-columns: 196px minmax(170px, 1fr) minmax(390px, 2.1fr); } .mestage.withcar:has(.mebody.wide) { grid-template-columns: minmax(0, 1fr) 250px; }
+.meleft { position: relative; z-index: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; } .meleft > .mewear { flex: 1 0 auto; } .mecloset { flex: 0 1 auto; min-height: 120px; max-height: 45%; overflow-y: auto; } .mecloset > * { flex: none; }
+.mebox h3.sub { font-size: 19px; margin-top: 4px; }
+#panel .mini { border: 1px solid var(--line); background: var(--fill); padding: 4px 10px; line-height: 1; } #panel .mini:disabled { opacity: .45; }
+.memoney .merow, .mewear .merow { justify-content: flex-start; gap: 6px; }
+#panel .pslot.food b { position: static; }
+#panel .gearrow { display: flex; align-items: center; gap: 8px; padding: 4px 6px; text-align: left; border: 1px solid var(--line); background: var(--fill); } .gearrow img { width: 24px; height: 24px; flex: none; } .gearrow b, .gearrow small { display: block; line-height: 1.05; } .gearrow small { color: var(--ink-3); }
+.mefigure .garb > * { pointer-events: none; }
+.ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; }
+#panel .gslot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 14px 4px 4px; border: 1px solid var(--line); background: var(--fill); line-height: 1; } .gslot .key { position: absolute; top: 2px; left: 4px; color: var(--ink-3); } .gslot small:last-child { color: var(--ink-3); } #panel .gslot[aria-pressed=true] { border-color: var(--bad); background: rgb(255 82 82 / .18); }
+.mehand { flex-direction: row; justify-content: space-between; align-items: center; } .mehand small, .mehand b { display: block; line-height: 1.05; } .mehand small { color: var(--goal); text-transform: uppercase; } #panel .mehand .drop { border: 1px solid var(--goal); color: var(--goal); background: none; padding: 4px 10px; }
+.capstrip { display: block; height: 4px; flex: none; background: rgb(255 255 255 / .12); } .capstrip i { display: block; height: 100%; background: var(--bank); } .capstrip.full i { background: var(--bad); }
+.pgrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(70px, max-content); align-content: start; gap: 5px; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; } .pgrid.two { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(36px, max-content); }
+#panel .pslot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 3px; border: 1px solid var(--line); background: var(--fill); line-height: 1; text-align: center; } .pslot img { width: 30px; height: 30px; } .pslot b { position: absolute; top: 2px; right: 4px; } .pslot em { position: absolute; top: 2px; left: 3px; font-style: normal; color: var(--bad); } .pslot small { overflow-wrap: anywhere; }
+#panel .pslot.hot { border-bottom: 3px solid var(--bad); } #panel .pslot.eat { border-bottom: 3px solid var(--cash); } #panel .pslot.empty { background: none; border-style: dashed; opacity: .5; }
+
+@media (max-width: 1450px) { .mebody.wide { grid-template-columns: 166px minmax(120px, 1fr) minmax(360px, 3fr); } .mestage.withcar:has(.mebody.wide) { grid-template-columns: minmax(0, 1fr) 222px; } } @media (max-width: 1450px) { .mebody:not(.wide) { grid-template-columns: 172px minmax(90px, 1fr) minmax(260px, 1.5fr); } .mestage.withcar { grid-template-columns: minmax(0, 1fr) 232px; } }
+@media (max-width: 1450px) { .pgrid.two .pslot.empty { display: none; } }
+#panel .pgrid.two .pslot { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 34px 4px 6px; text-align: left; } #panel .pgrid.two .pslot img { width: 24px; height: 24px; flex: none; } #panel .pgrid.two .pslot em { position: static; flex: none; } #panel .pgrid.two .pslot.empty { justify-content: center; padding-right: 6px; }
+@media (max-height: 800px) { .pgrid { grid-auto-rows: minmax(56px, max-content); } .pslot img { width: 22px; height: 22px; } #panel .gslot { padding: 8px 4px 3px; } .gslot img { width: 22px; height: 22px; } .mekit, .mebox { gap: 4px; } .mekit > .mebox { padding-top: 5px; padding-bottom: 5px; } }
