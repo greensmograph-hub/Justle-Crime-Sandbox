@@ -65,7 +65,7 @@ export function shopLook(l: Lot): Look {
 
 /** Where fixtures go: metres from the shop's own left wall, from the pavement, and up from the floor. */
 export interface Fixtures {
-  box(u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, side: Paint, top?: Paint, solid?: boolean): void;
+  box(u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, side: Paint, top?: Paint, solid?: boolean, detailOnly?: boolean): void;
   /** An upright rectangle that runs from a to b, left to right as its viewer sees it. */
   face(ua: number, va: number, ub: number, vb: number, y0: number, y1: number, p: Paint): void;
 }
@@ -73,6 +73,12 @@ export interface Fixtures {
 const STAFF = 1.5;
 export { COUNTER };
 const room = (l: Lot) => ({ W: shopSpan(l)[1] - shopSpan(l)[0], D: shopDepth(l) });
+
+/** Shared by the fixed collision boxes and the nearby room mesh. */
+export function dinerStools(l: Lot, place: (u: number, v: number) => void) {
+  const { W, D } = room(l), n = Math.min(6, Math.floor((W - 2.2) / 1.2));
+  for (let i = 0; i < n; i++) place(1.6 + i * (W - 2.6) / Math.max(1, n - 1), D - 3);
+}
 
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
@@ -82,7 +88,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
   const back = (u0: number, y0: number, u1: number, y1: number, p: Paint, out = 0.03) => { u0 = Math.max(u0, L); if (u1 - u0 > 0.05) o.face(u0, D - out, u1, D - out, y0, y1, p); };
   const front = (u0: number, y0: number, u1: number, y1: number, p: Paint) => o.face(u0, c0 - 0.02, u1, c0 - 0.02, y0, y1, p);
   const onLeft = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = 0.03) => o.face(u, v0, u, v1, y0, y1, p), onRight = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = W - 0.03) => o.face(u, v1, u, v0, y0, y1, p);
-  const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0));
+  const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0), false, true);
   /** A lit sign over the back wall. */
   const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = L + 0.7; u < Math.min(E - 0.8, L + 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
   // Cash drawers on the staff side of the counter, and a check casher's little safe.
@@ -110,7 +116,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       const m = Math.min(1.5, E / 3); for (let i = 0; i < 2; i++) back(0.3 + i * (m + 0.1), 1.65, 0.3 + i * (m + 0.1) + m, 2.6, P('menu', 0xffffff, undefined, 1));
       // The pass through to the kitchen, lit from behind.
       const a = 0.6 + m * 2; if (E - a > 0.8) { back(a, 1.15, E, 1.95, F(0xffe0a0, 1)); back(a, 1.75, E, 1.95, F(0x4a4c50), 0.05); o.box(a, D - 0.3, E, D, 1.08, 1.15, F(0xb8bcc0)); }
-      const n = Math.min(6, Math.floor((W - 2.2) / 1.2)); for (let i = 0; i < n; i++) { const u = 1.6 + (i * (W - 2.6)) / Math.max(1, n - 1); o.box(u, D - 3, u + 0.4, D - 2.6, 0, 0.7, F(pad), F(0xd8d8d8), true); }
+      dinerStools(l, (u, v) => o.box(u, v, u + 0.4, v + 0.4, 0, 0.7, F(pad), F(0xd8d8d8), true, true));
       o.box(1.6, c0 + 0.12, 2.2, c0 + 0.5, 1.05, 1.42, F(0xe8d0a0, 1), F(0xc8ccd0)); till(); break;
     }
     case 'laundry': {

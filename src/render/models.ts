@@ -43,6 +43,69 @@ export function cafeChair(a: Shape, color: number, frame = 0x2c2a2a) {
   for (const x of [0.03, w - 0.03]) { a.tube(x, 0, 0.0, x, 0.9, 0.02, 0.013, m, 0.013, n); a.tube(x, 0, w, x, 0.43, w - 0.04, 0.013, m, 0.013, n); }
   a.cushion(0, 0.41, 0.02, w, 0.48, w, p, 0.04, 0.015); a.cushion(0.02, 0.6, -0.01, w - 0.02, 0.92, 0.045, p, 0.03, 0);
 }
+/** Counter register, 40 by 38 cm. The drawer opens toward staff (+z). */
+export function cashRegister(a: Shape) {
+  const shell = a.flat(0xcac5af), edge = a.flat(0x938f82), base = a.flat(0x494b50), dark = a.flat(0x23252a);
+  const ivory = a.flat(0xf5efda), red = a.flat(0xbb3d29), blue = a.flat(0x42758b), amber = a.flat(0xe6a342);
+  // Steel drawer, recessed grip and brass lock.
+  a.block(0, 0, 0, 0.4, 0.088, 0.37, base, base, 0.007);
+  a.box(0.012, 0.01, 0.37, 0.388, 0.074, 0.377, dark);
+  a.face(0.018, 0.015, 0.382, 0.069, 0.378, base);
+  a.face(0.12, 0.03, 0.28, 0.055, 0.379, dark);
+  a.face(0.12, 0.052, 0.28, 0.058, 0.379, a.flat(CHROME));
+  a.face(0.334, 0.032, 0.354, 0.052, 0.379, amber);
+  a.face(0.342, 0.035, 0.346, 0.049, 0.38, dark);
+
+  // Moulded case, paper slot and raised display visible from both sides.
+  a.block(0.014, 0.088, 0.012, 0.386, 0.132, 0.356, shell, shell, 0.009);
+  a.block(0.014, 0.126, 0.012, 0.386, 0.206, 0.144, shell, shell, 0.012);
+  a.box(0.035, 0.206, 0.065, 0.143, 0.21, 0.085, dark);
+  a.box(0.044, 0.21, 0.074, 0.134, 0.247, 0.076, ivory);
+  a.block(0.165, 0.206, 0.023, 0.367, 0.28, 0.116, base, base, 0.009);
+  const glass = a.flat(0x0b211f), phosphor = a.flat(0x68ffc1, 1);
+  for (const screen of [a.at(0.266, 0, 0.117), a.at(0.266, 0, 0.022, Math.PI)]) {
+    screen.face(-0.09, 0.215, 0.09, 0.265, 0, glass);
+    for (const x of [-0.015, 0.013, 0.05]) {
+      screen.face(x, 0.224, x + 0.021, 0.256, 0.001, phosphor);
+      screen.face(x + 0.005, 0.229, x + 0.016, 0.251, 0.002, glass);
+    }
+    screen.face(0.038, 0.224, 0.044, 0.23, 0.001, phosphor);
+  }
+
+  const rear = a.at(0.386, 0, 0.011, Math.PI);
+  for (let i = 0; i < 6; i++) rear.face(0.24 + i * 0.016, 0.15, 0.248 + i * 0.016, 0.184, 0, base);
+
+  // Stepped key banks with a wide total key.
+  for (let row = 0; row < 4; row++) {
+    const z = 0.144 + row * 0.048, y = 0.18 - row * 0.013;
+    a.box(0.028, 0.13, z, 0.379, y, z + 0.048, edge, dark);
+    for (let col = 0; col < 8; col++) {
+      const x = 0.036 + col * 0.041, total = row === 3 && col === 6;
+      const key = total ? amber : col < 2 ? blue : col < 6 ? ivory : row === 0 ? red : base;
+      a.box(x, y, z + 0.005, x + (total ? 0.076 : 0.035), y + 0.015, z + 0.041, key);
+      if (total) break;
+    }
+  }
+}
+
+// Profiles are shared across diners. Each row goes into its room's existing mesh and material.
+const pedestal = [[0.18, 0], [0.18, 0.018], [0.065, 0.05], [0.038, 0.085], [0.038, 0.565], [0.15, 0.59]] as const;
+const footrest = [[0.16, 0.215], [0.178, 0.23], [0.16, 0.245], [0.146, 0.23], [0.16, 0.215]] as const;
+const pad = [[0, 0.58], [0.175, 0.58], [0.2, 0.605], [0.2, 0.66], [0.193, 0.671], [0.162, 0.695], [0, 0.7]] as const;
+
+/** Diner stools, anchored at the lower corner of each 40 cm square. */
+export function counterStools(a: Shape, color: number) {
+  const chrome = a.flat(CHROME), steel = a.flat(0x727c85), vinyl = a.flat(color), piping = a.flat(0xffebc5);
+  const base = [a.flat(DARK), chrome, steel, chrome, steel], seat = [steel, chrome, vinyl, piping, vinyl, vinyl];
+  return (u: number, v: number) => {
+    const x = u + 0.2, z = v + 0.2;
+    a.lathe(x, z, pedestal, base, 8);
+    a.tube(x - 0.16, 0.23, z, x + 0.16, 0.23, z, 0.014, steel, 0.014, 4);
+    a.lathe(x, z, footrest, chrome, 10);
+    a.lathe(x, z, pad, seat, 12);
+  };
+}
+
 /** A round bar stool centred on x, z (about 100). */
 export function stool(a: Shape, x: number, z: number, h: number, color: number, r = 0.18) {
   const c = a.flat(CHROME); a.lathe(x, z, [[r * 1.05, 0], [r, 0.02], [0.03, 0.05]], c, 9); a.tube(x, 0.04, z, x, h - 0.1, z, 0.025, c, 0.025, 6);
