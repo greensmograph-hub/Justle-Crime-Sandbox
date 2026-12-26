@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Phone, World, Rivals: once there is a way out, each one shows as a card of its own at the top of the page.
 - Workers' fingers close round the handle of every tool they hold.
 - Looking straight ahead, you now see your whole mop or broom, head and all. Wiping with level eyes reaches further out, a little to the right of where you look.
 - Taking a plea asks you to confirm, and says how many years you would serve and what you would lose.
