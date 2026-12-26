@@ -1,5 +1,5 @@
 import type { Shape } from '../../render/shape';
-import { counterStools, disc } from '../../render/models';
+import { counterStools, disc, drawers, tyre } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
 import { shopLevel } from '../../world/city';
@@ -43,6 +43,23 @@ export function mirrorStation(a: Shape, width: number) {
 
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'garage') {
+    const cabinet = a.at(1.485, 0, d - 0.01, Math.PI);
+    drawers(cabinet, 1.17, 0.95, 0.54, k.paint('steel', 0xc83c30, 0.6), 2, 4, chrome);
+    shopFixtures(l, {
+      face() {},
+      box(x, v, end, back, y, h, paint) {
+        if (paint.color !== 0x3a3a3c || paint.tex !== 'panel') return;
+        const cx = (x + end) / 2, cz = (v + back) / 2;
+        const count = Math.round(h / 0.22), step = h / count;
+        for (let i = 0; i < count; i++) {
+          if (k.drawn < 10400 && i === count - 1) tyre(a, cx, i * step, cz, 0.325, step);
+          else a.lathe(cx, cz, [[0.29, i * step], [0.325, i * step + 0.04],
+            [0.325, (i + 1) * step - 0.04], [0.29, (i + 1) * step], [0.16, (i + 1) * step]], a.flat(dark), 8);
+        }
+      },
+    });
+  }
   if (l.biz === 'barber') {
     if (shopLevel(l) === 0) {
       const pole = a.at(-0.25, 1.2, -0.14), cap = a.flat(chrome);

@@ -96,7 +96,13 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
-      if (l.biz === 'tattoo' && paint.tex === 'covers') {
+      if (l.biz === 'garage' && paint.tex === 'tools') {
+        frame(panel, width, height, charcoal);
+        for (let x = 0.14; x < width; x += 0.29) {
+          panel.box(x, height - 0.2, 0, x + 0.022, height - 0.18, 0.075, a.flat(steel));
+          panel.box(x, height - 0.18, 0.052, x + 0.022, height - 0.14, 0.075, a.flat(steel));
+        }
+      } else if (l.biz === 'tattoo' && paint.tex === 'covers') {
         const n = Math.ceil(width / 0.82);
         for (let i = 0; i < n; i++) frame(panel.at(i * width / n, 0, 0), width / n, height, charcoal, 0.026);
         panel.box(0, height / 2, 0, width, height / 2 + 0.04, 0.04, a.flat(charcoal));

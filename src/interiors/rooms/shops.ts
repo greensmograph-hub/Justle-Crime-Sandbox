@@ -153,6 +153,14 @@ const garage: Decorator = k => {
       lift.car(len / 2, mid, y, k.rng.pick(SHOP_CARS), k.rng.int(0, 99), s.v ? 'whole' : 'jacked', len - 0.1);
       if (s.v) lift.solid(0.1, 0, mid - 0.9, len - 0.1, 1.4, mid + 0.9);
       else for (const q of [0, wide - 0.15]) { lift.box(len / 2 - 0.12, 0, q, len / 2 + 0.13, 2.3, q + 0.15, k.paint('steel', 0xe0b030, 1)); lift.art.block(len / 2 - 0.35, 0, q ? wide - 0.4 : 0, len / 2 + 0.35, 0.03, q ? wide : 0.4, k.flat(0x3a3a3c)); lift.box(len / 2 - 0.8, y + 0.17, q ? q - 0.55 : 0.15, len / 2 + 0.8, y + 0.27, q ? q : 0.7, k.flat(0xe0b030), undefined, false); }
+      k.trim.push(() => {
+        const metal = k.flat(0x858891);
+        if (y) for (const q of [0, wide - 0.15]) {
+          lift.art.box(len / 2 - 0.065, 0.03, q - 0.004, len / 2 + 0.065, 2.26, q + 0.154, metal);
+          lift.art.box(len / 2 - 0.13, 0.86, q - 0.01, len / 2 + 0.14, 1.08, q + 0.16, k.flat(0x393638));
+        }
+        for (const x of [0.4, 1.27]) lift.art.box(x, 0.1, 0.4, x + 0.03, 0.13, 1.45, metal);
+      });
       lift.art.loft([0.5, 0.65, 1.2, 1.35], 0, [0.4, 0.55, 1.3, 1.45], 0.11, k.flat(0x2a2a2a), k.flat(0x0c0a0a)); maybe(k, lift, 0.6, wide + 0.3, 0.75, 'worker', true);
     } else rows(k, z, 'back', 1.4, 1, 0.8, 0.8, c => { const a = c.art, y = k.flat(0xd8a030), m = k.flat(0x7a7e84), z = 0.5; a.block(0, 0, z - 0.05, 0.1, 1.95, z + 0.05, y); a.block(0, 1.85, z - 0.05, 1.15, 1.95, z + 0.05, y); a.tube(0.05, 1.3, z, 0.6, 1.85, z, 0.03, y, 0.03, 5); for (const q of [0.1, 0.9]) a.tube(0, 0.05, z, 1, 0.05, q, 0.04, y, 0.03, 5); a.tube(1.02, 1.85, z, 1.02, 1.15, z, 0.01, k.flat(0x3a3a3a), 0.01, 4); a.block(0.74, 0.62, z - 0.22, 1.3, 1, z + 0.22, m, k.flat(0x54585c), 0.03); a.block(0.8, 1, z - 0.1, 1.24, 1.12, z + 0.1, k.flat(0xb03028)); for (let i = 0; i < 4; i++) a.tube(0.84 + i * 0.12, 0.86, z + 0.2, 0.84 + i * 0.12, 0.7, z + 0.32, 0.03, k.flat(0x9a6a48), 0.026, 6); M.disc(a.at(1.31, 0, z, Math.PI / 2), 0, 0.8, 0, 0.12, 0, 0.03, k.flat(0x3a3c40), 10); a.block(0.7, 0.5, 0.1, 1.35, 0.55, 0.9, k.paint('wood', 0x8a7058)); for (const x of [0.74, 1.25]) for (const q of [0.14, 0.8]) a.box(x, 0, q, x + 0.06, 0.5, q + 0.06, k.paint('wood', 0x8a7058), undefined, false); c.solid(0, 0, 0.4, 0.1, 1.9, 0.6); c.solid(0.6, 0, 0.1, 1.4, 1, 0.9); }, 2);
   }
