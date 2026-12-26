@@ -16,7 +16,7 @@ const pct = (n: number) => `${Math.round((n - 1) * 100)}%`;
 const share = (n: number) => (n === 1 ? 'as usual' : n > 1 ? `${pct(n)} more` : `${pct(2 - n)} less`);
 const name = (kind: string) => { const n = SPECS[kind as CarKind].name; return n[0].toUpperCase() + n.slice(1); };
 /** How a piece compares with what is worn in its place. */
-const versus = (g: Game, id: PieceId) => { const was = me(g.sim).worn[piece(id).slot], d = piece(id).style - (was ? piece(was).style : 0); return `style ${piece(id).style}, ${d < 0 ? d : `+${d}`} for you`; };
+export const versus = (g: Game, id: PieceId) => { const was = me(g.sim).worn[piece(id).slot], d = piece(id).style - (was ? piece(was).style : 0); return `style ${piece(id).style}, ${d < 0 ? d : `+${d}`} for you`; };
 
 function you(g: Game): Row[] {
   const { sim } = g, s = me(sim), r = rank(sim), tired = fatigue(sim), day = sim.state.day, f = fedOn(sim);

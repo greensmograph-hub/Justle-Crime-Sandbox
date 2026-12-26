@@ -13,6 +13,7 @@ import { tillOf } from '../sim/fronts';
 import type { Game } from '../game/game';
 import { taxiSide } from './taxi';
 import { wholesaleSide } from './wholesale';
+import { shutTo } from '../sim/wholesale';
 
 export const MAX_PINS = 20;
 const wealth = (w: number) => (w > 1.2 ? 'rich' : w > 0.95 ? 'comfortable' : w > 0.75 ? 'getting by' : 'struggling');
@@ -53,7 +54,7 @@ export class BigMap {
   private view = el('div', 'view'); private cv = el('canvas'); private side = el('aside'); private tip = el('div', 'tip');
   /** Screen pixels to a base-map pixel, and the base-map point in the middle. */
   private zoom = 0; private cx = 0; private cy = 0; private w = 0; private h = 0;
-  private said = ''; private hide = new Set<Layer>(); private only = new Set<Place>(); private districtsOpen = false;
+  private said = ''; /** What has been typed in the shop search. */ private query = ''; private hide = new Set<Layer>(); private only = new Set<Place>(); private districtsOpen = false;
   private mouse: { x: number; y: number } | null = null; private drag: { x: number; y: number; moved: boolean } | null = null;
   /** Set before each refresh when this map is for planning. */
   round: Round | null = null;
@@ -141,15 +142,19 @@ export class BigMap {
     const layers = LAYERS.map(([k, name, marks]) => { const b = press(name, () => { if (!this.hide.delete(k)) this.hide.add(k); this.refresh(); }, 'chip'); b.prepend(icons(marks)); b.setAttribute('aria-pressed', String(!this.hide.has(k))); return b; });
     const kinds = new Map<Place, number>(); for (const l of this.g.city.lots) { const k = l.civic ?? l.biz; if (k) kinds.set(k, (kinds.get(k) ?? 0) + 1); }
     const name = (k: Place) => (k === 'police' ? 'Police station' : k === 'clinic' ? 'Clinic' : k === 'home' ? 'Home' : BIZ[k as BizKind].label);
+    // Found by the shop's name or by something it sells.
+    const words = (k: Place) => [name(k), ...(k === 'police' || k === 'clinic' || k === 'home' ? [] : BIZ[k as BizKind].sells.map(i => ITEMS[i].name))].join(' ').toLowerCase();
     const shops = [...kinds].sort(([a], [b]) => name(a).localeCompare(name(b))).map(([k, n]) => {
       const c = document.createElement('canvas'), art = badge(k, 20); c.width = c.height = art.width; c.getContext('2d')!.drawImage(art, 0, 0);
-      const b = press(name(k), () => { if (!this.only.delete(k)) this.only.add(k); this.refresh(); }, 'chip shop'); b.prepend(c); b.append(el('small', '', String(n))); b.setAttribute('aria-pressed', String(this.only.has(k))); return b;
+      const b = press(name(k), () => { if (!this.only.delete(k)) this.only.add(k); this.refresh(); }, 'chip shop'); b.prepend(c); b.append(el('small', '', String(n))); b.setAttribute('aria-pressed', String(this.only.has(k))); b.dataset.words = words(k); return b;
     });
+    const sift = () => { for (const b of shops) b.hidden = !b.dataset.words!.includes(this.query.trim().toLowerCase()); };
+    const search = el('input', 'shopsearch'); search.type = 'text'; search.placeholder = 'Search soil, SIM cards...'; search.value = this.query; search.setAttribute('aria-label', 'Search shops by name or goods'); search.oninput = () => { this.query = search.value; sift(); }; sift();
     const sides = ([0, ...GANGS.filter(f => knownGang(sim, f))] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f)))));
     const key = el('div', 'keyline', swatch('goal'), 'Marker', swatch('car'), 'Your car', swatch('raid'), 'Raid');
     const districts = el('details', '', el('summary', '', 'Districts'), ...this.g.city.districts.map(d => el('p', '', this.district(d.id))));
     districts.open = this.districtsOpen; districts.ontoggle = () => { this.districtsOpen = districts.open; };
-    const find = [head('Find a shop'), ...(this.only.size ? [press('Show all shops', () => { this.only.clear(); this.refresh(); }, 'all')] : []), ...shops];
+    const find = [head('Find a shop'), search, ...(this.only.size ? [press('Show all shops', () => { this.only.clear(); this.refresh(); }, 'all')] : []), ...shops];
     // What can be called for or found from here: a taxi, the wholesalers.
     const calls: Node[] = [taxiSide(this.g), wholesaleSide(this.g)].flatMap(x => (x ? [head(x.head), ...x.notes.map(n => el('p', '', n)), ...x.acts.map(a => { const b = press(a.label, () => { const r = a.run(); this.said = typeof r === 'string' ? r : r ? r.text : ''; this.refresh(); }, 'all'); b.disabled = !!a.off; if (a.note) b.append(el('small', '', ` · ${a.note}`)); return b; })] : []));
     if (this.said) calls.push(el('p', 'said', this.said));
@@ -173,7 +178,7 @@ export class BigMap {
   // ---------- drawing ----------
   private keys = (e: KeyboardEvent) => {
     const k = e.code, moves = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
-    if (!this.el.isConnected) return;
+    if (!this.el.isConnected || (e.target instanceof HTMLInputElement && e.type === 'keydown')) return;
     if (e.type === 'keyup') { this.held.delete(k); return; }
     if (moves.includes(k)) { this.held.add(k); e.preventDefault(); }
     else if (k === 'Equal' || k === 'NumpadAdd') this.zoomBy(1.3); else if (k === 'Minus' || k === 'NumpadSubtract') this.zoomBy(1 / 1.3);
@@ -230,6 +235,12 @@ export class BigMap {
       else if (b.faction < 0 && known && !this.hide.has('people')) mark(g, b.status === 'shut' ? 'shut' : 'known', x + o, y - o, 3.5);
     }
     if (!this.hide.has('names')) this.names(g);
+    // The wholesalers, once there is a way in.
+    if (!shutTo(sim)) for (const place of sim.state.x.wholesale.rooms) {
+      if (place < 0) continue;
+      const [x, y] = this.lot(city.lots[lotOf(place)]);
+      g.fillStyle = TONES.bank; g.fillRect(x - 9, y - 24, 18, 16); g.fillStyle = '#000'; g.font = '16px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W', x, y - 16);
+    }
     world(); this.map.marks(g, this.g, z, this.hide, false);
     flat();
     if (this.round) this.drawRound(g);

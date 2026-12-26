@@ -17,6 +17,7 @@ import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
 import { shopDetail } from './rooms/shopDetail';
+import { shopFittings } from './rooms/shopFittings';
 import { dinerStools, shopFixtures, shopLook, shopSpot, shopStyle } from './rooms/shopfront';
 import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
@@ -183,7 +184,9 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
           const start = m.mark;
           kit.fittings?.();
           for (const draw of kit.trim) if (m.triangles < 11100) draw();
-          if (m.triangles < 10900) shopDetail(kit, art);
+          if (m.triangles < CROWDED) shopDetail(kit, art);
+          // Last, so that the newer fittings take only what the counter trim leaves of the budget.
+          shopFittings(kit, art);
           cropRoom(start);
         });
       }

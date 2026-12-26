@@ -94,13 +94,19 @@ const footrest = [[0.16, 0.215], [0.178, 0.23], [0.16, 0.245], [0.146, 0.23], [0
 const pad = [[0, 0.58], [0.175, 0.58], [0.2, 0.605], [0.2, 0.66], [0.193, 0.671], [0.162, 0.695], [0, 0.7]] as const;
 
 /** Diner stools, anchored at the lower corner of each 40 cm square. */
-export function counterStools(a: Shape, color: number) {
+export function counterStools(a: Shape, color: number, bar = false) {
   const chrome = a.flat(CHROME), steel = a.flat(0x727c85), vinyl = a.flat(color), piping = a.flat(0xffebc5);
   const base = [a.flat(DARK), chrome, steel, chrome, steel], seat = [steel, chrome, vinyl, piping, vinyl, vinyl];
   return (u: number, v: number) => {
     const x = u + 0.2, z = v + 0.2;
-    a.lathe(x, z, pedestal, base, 8);
     a.tube(x - 0.16, 0.23, z, x + 0.16, 0.23, z, 0.014, steel, 0.014, 4);
+    if (bar) {
+      a.lathe(x, z, [[0.18, 0], [0.18, 0.025], [0.04, 0.08], [0.04, 0.61]], [steel, chrome, steel], 7);
+      a.lathe(x, z, footrest, chrome, 7);
+      a.at(0, 0.02, 0).lathe(x, z, pad, seat, 8);
+      return;
+    }
+    a.lathe(x, z, pedestal, base, 8);
     a.lathe(x, z, footrest, chrome, 10);
     a.lathe(x, z, pad, seat, 12);
   };
