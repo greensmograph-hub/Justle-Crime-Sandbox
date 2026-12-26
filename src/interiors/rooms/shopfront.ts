@@ -122,7 +122,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       // The pass through to the kitchen, lit from behind.
       const a = 0.6 + m * 2; if (E - a > 0.8) { back(a, 1.15, E, 1.95, F(0xffe0a0, 1)); back(a, 1.75, E, 1.95, F(0x4a4c50), 0.05); o.box(a, D - 0.3, E, D, 1.08, 1.15, F(0xb8bcc0)); }
       dinerStools(l, (u, v) => o.box(u, v, u + 0.4, v + 0.4, 0, 0.7, F(pad), F(0xd8d8d8), true, true));
-      o.box(1.6, c0 + 0.12, 2.2, c0 + 0.5, 1.05, 1.42, F(0xe8d0a0, 1), F(0xc8ccd0)); till(); break;
+      o.box(1.6, c0 + 0.12, 2.2, c0 + 0.5, 1.05, 1.42, F(0xe8d0a0, 1), F(0xc8ccd0), false, true); till(); break;
     }
     case 'laundry': {
       // One long box a side: the machines are painted along it, a door each.

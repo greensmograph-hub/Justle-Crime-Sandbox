@@ -99,6 +99,7 @@ export function counterStools(a: Shape, color: number, bar = false) {
   const base = [a.flat(DARK), chrome, steel, chrome, steel], seat = [steel, chrome, vinyl, piping, vinyl, vinyl];
   return (u: number, v: number) => {
     const x = u + 0.2, z = v + 0.2;
+    a.tube(x - 0.16, 0.23, z, x + 0.16, 0.23, z, 0.014, steel, 0.014, 4);
     if (bar) {
       a.lathe(x, z, [[0.18, 0], [0.18, 0.025], [0.04, 0.08], [0.04, 0.61]], [steel, chrome, steel], 7);
       a.lathe(x, z, footrest, chrome, 7);
@@ -106,7 +107,6 @@ export function counterStools(a: Shape, color: number, bar = false) {
       return;
     }
     a.lathe(x, z, pedestal, base, 8);
-    a.tube(x - 0.16, 0.23, z, x + 0.16, 0.23, z, 0.014, steel, 0.014, 4);
     a.lathe(x, z, footrest, chrome, 10);
     a.lathe(x, z, pad, seat, 12);
   };

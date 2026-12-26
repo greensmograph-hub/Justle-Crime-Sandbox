@@ -2,6 +2,7 @@ import type { Shape } from '../../render/shape';
 import { counterStools, disc } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
+import { warmer } from './shopDetail';
 import { barStools, COUNTER } from './shopfront';
 
 const dark = 0x24272b, chrome = 0xc3c9cb;
@@ -27,6 +28,22 @@ function drums(a: Shape, count: number, pitch: number, enamel: number) {
 
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'diner') {
+    const e = w - 1.5, x = 0.6 + Math.min(1.5, e / 3) * 2;
+    if (k.drawn > 11500) {
+      a.box(1.6, 1.05, z + 0.12, 2.2, 1.42, z + 0.5, a.flat(0xe8d0a0, 1), a.flat(chrome));
+      return;
+    }
+    warmer(a.at(1.6, 1.05, z + 0.12), 0.6, 0.37, 0.38);
+    a.tube(1.24, 0.96, z - 0.025, w - 0.04, 0.96, z - 0.025, 0.034, a.flat(chrome), 0.034, 8, true);
+    if (e - x > 0.8) {
+      a.box(x, 1.15, d - 0.06, e, 1.62, d - 0.03, a.flat(0x392d2a));
+      for (const u of [x, e - 0.055]) a.box(u, 1.15, d - 0.3, u + 0.055, 1.75, d, a.flat(dark));
+      a.block(x, 1.75, d - 0.29, e, 1.95, d, a.flat(chrome));
+      a.box(x, 1.73, d - 0.27, e, 1.75, d - 0.19, a.flat(0xffebb0, 1));
+      a.box(x, 1.09, d - 0.323, e, 1.155, d - 0.29, a.flat(dark));
+    }
+  }
   if (l.biz === 'bar') {
     barStools(l, counterStools(a, 0x2a2424, true));
     const brass = a.flat(0xd8b060), tap = a.at(w * 0.45, 1.05, z + 0.2);
