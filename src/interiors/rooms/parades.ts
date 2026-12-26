@@ -1,4 +1,6 @@
 import * as M from '../../render/models';
+import type { Shape } from '../../render/shape';
+import { frame } from './shopDetail';
 import { brandOf } from '../../world/brands';
 import type { BizKind } from '../../world/city';
 import { COUNTER } from '../../world/interior';
@@ -11,6 +13,22 @@ const lights = (k: Kit, color = 0xf4fcff) => { const n = Math.max(1, Math.min(4,
 const guest = (k: Kit, n: number, chance = 0.55) => { for (let i = 0; i < n; i++) if (k.rng.chance(chance)) k.person(i ? 1.6 + k.rng.next() * (k.w - 2.8) : k.w / 2 - 0.9, k.d - COUNTER - 0.55, 'guest', 0, 1); };
 /** Bottles stood along a shelf or a case, a few colours at a time. */
 const stand = (k: Kit, s: Spot, y: number, z: number, w: number, step = 0.12, hues = [0x3a6a3a, 0x8a5a2c, 0xc8d8d8, 0x6a2430]) => { for (let x = 0.08; x < w - 0.05; x += step) M.bottle(s.art, x, y, z, k.rng.pick(hues), k.rng.pick([0xf0e8d0, 0xd8b050, 0xc83a30]), 0.24 + k.rng.next() * 0.08); };
+
+function marquee(a: Shape) {
+  const ink = a.flat(0x191728);
+  for (const x of [0.02, 0.64]) {
+    a.quad([x, 1.62, 0.564], [x + 0.06, 1.62, 0.564], [x + 0.06, 1.86, 0.524], [x, 1.86, 0.524], ink);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = 0.14 + i * 0.11;
+    a.quad([x, 1.68, 0.555], [x + 0.075, 1.68, 0.555], [x + 0.12, 1.79, 0.537], [x + 0.045, 1.79, 0.537], ink);
+  }
+  a.face(0.26, 0.39, 0.46, 0.68, 0.623, a.flat(0x4d4a53));
+  for (const x of [0.29, 0.38]) {
+    a.face(x, 0.54, x + 0.05, 0.65, 0.626, a.flat(0xf5532b, 1));
+    a.face(x, 0.422, x + 0.05, 0.493, 0.626, ink);
+  }
+}
 
 export const PARADES: Partial<Record<BizKind, Decorator>> = {
   gas: k => {
@@ -136,11 +154,34 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
   arcade: k => {
     // Dim, carpeted, and every screen lit.
     for (const [u, c] of [[k.w * 0.25, 0xb070ff], [k.w * 0.75, 0x60c0ff]] as const) k.lamp(u, k.d * 0.4, 1.2, 0.2, c); let n = 0;
-    for (let i = many(k, 6); i > 0; i--) { const s = k.against(0.78, 0.8, 1.9, 0.75, SIDES); if (!s) break; arcade(k, s); if (n < 7) { const was = k.people.length; maybe(k, s, 0.38, 1.15, 0.5, 'guest', true); n += k.people.length - was; } }
-    k.rows(1.6, 1.6, 0.95, 0.95, s => { const a = s.art; M.arcade(a.at(0.02, 0, 0.82), 0x7a2838, 0x182030, 0xffd040, k.rnd); M.arcade(a.at(0.86, 0, 0.82), 0x28407a, 0x182030, 0x60e0ff, k.rnd); M.arcade(a.at(0.74, 0, 0.78, Math.PI), 0x3a6a4a, 0x182030, 0xff6090, k.rnd); M.arcade(a.at(1.58, 0, 0.78, Math.PI), 0x2c2c34, 0x182030, 0xffd040, k.rnd); s.solid(0, 0, 0, 1.6, 1.86, 1.6); if (n++ < 6) maybe(k, s, 0.4, 1.95, 0.6, 'guest', true); }, k.w * k.d > 90 ? 2 : 1);
+    for (let i = many(k, 6); i > 0; i--) { const s = k.against(0.78, 0.8, 1.9, 0.75, SIDES); if (!s) break; arcade(k, s); k.trim.push(() => marquee(s.art)); if (n < 7) { const was = k.people.length; maybe(k, s, 0.38, 1.15, 0.5, 'guest', true); n += k.people.length - was; } }
+    k.rows(1.6, 1.6, 0.95, 0.95, s => { const a = s.art; M.arcade(a.at(0.02, 0, 0.82), 0x7a2838, 0x182030, 0xffd040, k.rnd); M.arcade(a.at(0.86, 0, 0.82), 0x28407a, 0x182030, 0x60e0ff, k.rnd); M.arcade(a.at(0.74, 0, 0.78, Math.PI), 0x3a6a4a, 0x182030, 0xff6090, k.rnd); M.arcade(a.at(1.58, 0, 0.78, Math.PI), 0x2c2c34, 0x182030, 0xffd040, k.rnd); k.trim.push(() => {
+      for (const x of [0.02, 0.86]) {
+        marquee(a.at(x, 0, 0.82));
+        marquee(a.at(x + 0.72, 0, 0.78, Math.PI));
+      }
+    });
+    s.solid(0, 0, 0, 1.6, 1.86, 1.6); if (n++ < 6) maybe(k, s, 0.4, 1.95, 0.6, 'guest', true); }, k.w * k.d > 90 ? 2 : 1);
     // A claw machine full of soft toys by the way in, and an air hockey table.
     const c = k.against(0.9, 0.85, 1.9, 0.6, ['front', ...SIDES]); if (c) { const a = c.art, p = k.flat(0xe84a90); c.box(0, 0, 0, 0.9, 0.8, 0.85, p); c.box(0, 1.75, 0, 0.9, 2, 0.85, p, p, false); for (const x of [0, 0.86]) for (const z of [0, 0.81]) a.box(x, 0.8, z, x + 0.04, 1.75, z + 0.04, k.flat(0xd0d4d8)); a.box(0.04, 0.8, 0.02, 0.86, 1.75, 0.04, k.flat(0x80d0ff, 1)); for (let i = 0; i < 12; i++) a.blob(0.15 + (i % 4) * 0.2, 0.9 + (i > 7 ? 0.12 : 0), 0.2 + (Math.floor(i / 4) % 3) * 0.2, 0.1, 0.09, 0.1, k.flat([0xf0c040, 0x60b0f0, 0xf07090, 0x80d070][i % 4], 1), i, 0.2, 6, 4); a.tube(0.45, 1.75, 0.4, 0.45, 1.4, 0.4, 0.015, k.flat(0xc0c4c8), 0.015, 4); c.solid(0, 0.8, 0, 0.9, 2, 0.85); }
     const h = k.middle(2.1, 1.1, 0.7); if (h) { const a = h.art; a.block(0, 0.62, 0, 2.1, 0.82, 1.1, k.flat(0x2a4a9a), k.flat(0xd8f0ff, 1), 0.04); for (const x of [0.2, 1.7]) a.box(x, 0, 0.2, x + 0.2, 0.62, 0.9, k.flat(0x1c1c22)); a.can(0.9, 0.5, 0.05, 0.82, 0.84, k.flat(0xff5030, 1)); h.solid(0, 0, 0, 2.1, 0.82, 1.1); }
+    if (c) k.trim.push(() => {
+      const front = c.art.at(0.16, 0.12, 0.85);
+      frame(front, 0.58, 0.32, 0xbab8c2, 0.04);
+      front.face(0.04, 0.04, 0.54, 0.28, 0.003, k.flat(0x23192b));
+      front.box(0.04, 0.2, 0, 0.54, 0.28, 0.024, k.flat(0x494058));
+    });
+    if (h) k.trim.push(() => {
+      const a = h.art, edge = k.flat(0xc3cbd4);
+      for (const z of [0, 1.04]) a.box(0, 0.795, z, 2.1, 0.84, z + 0.06, edge);
+      for (const x of [0, 2.04]) {
+        for (const z of [0, 0.76]) {
+          a.box(x, 0.795, z, x + 0.06, 0.84, z + 0.34, edge);
+          a.box(x, 0.68, z ? 1.04 : 0, x + 0.06, 0.85, z ? 1.1 : 0.06, k.flat(0xb23138));
+        }
+        a.box(x - 0.001, 0.693, 0.34, x + 0.061, 0.79, 0.76, k.flat(0x171928));
+      }
+    });
     for (const q of [0xff4a9a, 0x40e0ff, 0xffe040]) k.hang(1.1, 2.1, 2.2, k.flat(q, 1), SIDES); posters(k, 2, SIDES);
   },
 };
