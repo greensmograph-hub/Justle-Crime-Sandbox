@@ -107,6 +107,7 @@ export function shopDetail(k: Kit, a: Shape) {
         for (let i = 0; i < n; i++) frame(panel.at(i * width / n, 0, 0), width / n, height, charcoal, 0.026);
         panel.box(0, height / 2, 0, width, height / 2 + 0.04, 0.04, a.flat(charcoal));
         panel.box(0, height - 0.05, 0, width, height, 0.1, a.flat(0xffe5cc, 1));
+        return;
       } else if (l.biz === 'gym' && y1 === 2.1) {
         frame(panel, width, height, charcoal);
         if (paint.tex === 'cloth') {
@@ -119,7 +120,10 @@ export function shopDetail(k: Kit, a: Shape) {
             panel.face(x - 0.03, height - 0.16, x + 0.03, height - 0.12, 0.11, a.flat(steel));
           }
         }
-      } else if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
+        return;
+      }
+
+      if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
         shelves(panel, width, height, Math.max(1, Math.round(height / 0.44)), 0x563c30, paint.tex === 'bottles');
       } else if (paint.tex === 'menu' || paint.tex === 'poster' || (y0 === 2.2 && y1 === 2.62)) {
         frame(panel, width, height, charcoal);
