@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Phone, World: folders down the left with a short status each, and what you know as cards with tags and eight-step bars for gang anger, the federal file, district heat and shipments. People and News can be filtered. The card you pick has its buttons along the bottom, and one more button opens the full old page.
 - The Order screen is gone from the phone, in both menu designs. You buy on a computer now, from SupplyNet, a shop site on its old desktop. There is a computer at home in every game, and saves without one are given one. Taxis and the wholesalers are on the phone's Map.
 - Coin and anti-virus arrive on your computers only once you have a use for them, such as a first mining rig. Nobody can hack you before then.
 - The new phone's Jobs page is rebuilt. Jobs are listed with the most urgent first, and the one you pick shows its stage, its numbers and only the choices for that stage. Bust up jobs can be handed to a corner crew, finished ones can be collected, and a bigger job's reward picked, all from the phone. Heists have a planner at the top of the list: pick the target, the approach and the help, then mark the way. The old heist notes are one click from it.

@@ -1,6 +1,6 @@
 /**
  * The new phone design, from the mockup Brogreen settled on: a rail of sections down the left, a list beside it and the
- * page to the right. Alerts, Places, Crew and Jobs are laid out afresh. Order, World and Me reuse the rows of the old
+ * page to the right. Alerts, Places, Crew and Jobs are laid out afresh. World is in worldpage.ts. Me reuses the rows of the old
  * pages, so nothing a player could do is gone. The classic phone is still in screens.ts, one switch away.
  */
 import type { Game } from '../game/game';
@@ -18,6 +18,7 @@ import { entries } from './jobs';
 import { freshPlanning, heistPane, heistStatus, jobPane, type Planning } from './jobpane';
 import { openBuilding } from './landlord';
 import { troubleTone } from './crew';
+import { freshWorld, worldView, type WorldPick } from './worldpage';
 import { autoAssign, badges, drop, lift, mood, move, takes } from './assign';
 import { crewBar, crewCard, crewRows, draggable, initials, target } from './crewpane';
 import { el, press } from './hubdom';
@@ -28,8 +29,8 @@ import { isHere, markPlace, marked, dayAt, stations, type Station } from './stat
 import type { Tone } from './tone';
 import type { Action, Panel, RailItem, Row, View } from './panel';
 
-export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; /** The right of the floor shows the crew there, not the station. */ pane: 'station' | 'crew'; /** Whose card is open, or -1 for the list. */ crew: number; trouble: boolean; job: string; /** What has been picked on the Jobs pages. */ plans: Planning }
-export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '', plans: freshPlanning() });
+export interface HubState { section: string; /** The page picked inside World and Me. */ sub: Record<string, string>; place: number; station: string; /** The right of the floor shows the crew there, not the station. */ pane: 'station' | 'crew'; /** Whose card is open, or -1 for the list. */ crew: number; trouble: boolean; job: string; /** What has been picked on the Jobs pages. */ plans: Planning; /** The card and filter picked in World. */ world: WorldPick }
+export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '', plans: freshPlanning(), world: freshWorld() });
 /** Where each page of the classic phone lives now. */
 export function aim(st: HubState, tab: string) {
   if (tab === 'Map') st.section = tab;
@@ -201,6 +202,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
 
   const pages = sec === 'Me' ? mine : world, pickName = pages.includes(st.sub[sec]) ? st.sub[sec] : pages[0];
   st.sub[sec] = pickName;
+  if (sec === 'World') return view(worldView(g, panel, world, pickName, st.world, n => { st.sub.World = n; }, { rows: n => hooks.pages().rows(n), crewCard: hooks.crewCard, goPlace: lot => { st.section = 'Empire'; st.place = lot; } }));
   const list = listed(...pages.map(n => pickRow(panel, n === pickName, p.tones[n], n, '', () => { st.sub[sec] = n; })),
     ...(sec === 'Me' && p.closed.length ? [pickRow(panel, false, undefined, `+${p.closed.length} locked`, 'How to open them', () => { st.sub.Me = 'Help'; hooks.help('Unlocks'); })] : []));
   return view({ list, rows: p.rows(pickName), single: pickName === 'Help', title: pickName });
