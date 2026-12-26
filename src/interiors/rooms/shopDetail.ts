@@ -73,6 +73,7 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
 export function shopDetail(k: Kit) {
   const l = k.plan.lot, a = k.shape(), w = k.w, d = k.d, z = d - COUNTER;
   checkout(k, a, w, z);
+  if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
   // upstairs entrance cutout. Never advance the room decorator's RNG.
   shopFixtures(l, {
@@ -165,4 +166,15 @@ export function binFront(a: Shape, width: number, h: number, fruit: boolean) {
     }
   }
   for (const y of [0.06, h * 0.5, h - 0.065]) a.box(0, y, 0.001, width, y + 0.06, 0.035, oak);
+}
+
+/** Match the thin bars on the street mesh, including the transaction opening. */
+export function grille(a: Shape, w: number, z: number, spacing: number, color: number) {
+  const p = a.flat(color), n = Math.min(spacing === 0.4 ? 14 : 20, Math.floor((w - 1.2) / spacing));
+  for (let i = 0; i <= n; i++) {
+    const x = 1.22 + i * (w - 1.3) / n;
+    if (Math.abs(x - w / 2) > 0.5) a.box(x, 1.05, z - 0.018, x + 0.03, 2.3, z + 0.018, p);
+  }
+  for (const h of [1.98, 2.3]) a.box(1.2, h - 0.04, z - 0.028, w, h, z + 0.028, p);
+  for (const x of [w / 2 - 0.52, w / 2 + 0.48]) a.box(x, 1.05, z - 0.03, x + 0.04, 1.98, z + 0.03, p);
 }
