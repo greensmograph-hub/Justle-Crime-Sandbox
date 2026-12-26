@@ -32,7 +32,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       precision highp sampler2DArray;
       uniform sampler2DArray uShape; uniform sampler2D uPose;
       in vec3 aRef; in vec3 aInfo; in vec4 aBone; in vec4 aWeight; in float aSlot;
-      out vec3 vRef; out vec3 vInfo; out vec3 vN; out vec3 vPos; flat out int vSlot; flat out int vKind;
+      out vec3 vFoldAxis; out vec3 vRef; out vec3 vInfo; out vec3 vN; out vec3 vPos; flat out int vSlot; flat out int vKind;
       void main() {
         int s = int(aSlot + 0.5), id = gl_VertexID;
         vec4 t = texelFetch(uShape, ivec3(id % ${WIDE}, id / ${WIDE}, s), 0);
@@ -41,7 +41,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
         for (int k = 0; k < 3; k++) { int b = int(aBone[k] + 0.5) * 3; float w = aWeight[k]; r0 += texelFetch(uPose, ivec2(b, s), 0) * w; r1 += texelFetch(uPose, ivec2(b + 1, s), 0) * w; r2 += texelFetch(uPose, ivec2(b + 2, s), 0) * w; }
         vec4 p = vec4(t.xyz, 1.0); vKind = int(aInfo.x + 0.5); vSlot = s;
-        vPos = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); vN = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); vRef = aRef; vInfo = aInfo;
+        vPos = vec3(dot(r0, p), dot(r1, p), dot(r2, p)); vN = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); vFoldAxis = vec3(r0.y, r1.y, r2.y); vRef = aRef; vInfo = aInfo;
         if (vKind == ${KIND.hem} && aInfo.y > 0.1) {
           // Cloth that hangs is pushed out by the legs under it, along the way it faces, so that knees never come through.
           vec3 out_ = normalize(vN); float size = length(r0.xyz), flat_ = 1.0, seat = 1e3;
@@ -62,7 +62,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uPose, uFace; uniform float uFogFar; ${LIGHT}
-      in vec3 vRef; in vec3 vInfo; in vec3 vN; in vec3 vPos; flat in int vSlot; flat in int vKind; out vec4 frag;
+      in vec3 vFoldAxis; in vec3 vRef; in vec3 vInfo; in vec3 vN; in vec3 vPos; flat in int vSlot; flat in int vKind; out vec4 frag;
       vec4 row(int i) { return texelFetch(uPose, ivec2(${BONES * 3} + i, vSlot), 0); }
       float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       // Read from a small texture of random numbers. Working it out here made the shader take half a minute to build on Windows.
@@ -75,10 +75,15 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
       float noise(vec3 x, float fine) { vec3 i = floor(x), f = clamp(x - i, 0.0, 1.0); f = 0.004 + 0.992 * f * f * (3.0 - 2.0 * f); return textureLod(uNoise, (i + f + 0.5) / ${GRAIN}.0, footLod + log2(fine)).r; }
       /** 1 while a pattern that repeats this many times a metre can be seen, 0 when it is too fine. */
       float seen(float fine) { return clamp(1.8 - foot * (fine * 5.0), 0.0, 1.0); }
-      /** The folds of cloth, for light. Graphics cards blend a texture in 256 steps, which shows as specks once it is turned into slopes, so this one blends by itself. Keep it to the two calls at the end. */
+      // Slope along the weave, in rest space. Differentiate the quintic
+      // interpolant itself, before masking cloth or applying distance fade.
+      // Its slope vanishes on both sides of each row boundary.
       float folds(vec3 x) {
-        ivec3 i = ivec3(floor(x)); vec3 f = clamp(x - floor(x), 0.0, 1.0); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-        vec4 m = mix(texelFetch(uNoise, i & ${GRAIN - 1}, 0), texelFetch(uNoise, (i + ivec3(0, 0, 1)) & ${GRAIN - 1}, 0), f.z); vec2 n = mix(m.xz, m.yw, f.x); return mix(n.x, n.y, f.y);
+        ivec3 i = ivec3(floor(x));
+        vec3 t = fract(x), f = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+        vec4 m = mix(texelFetch(uNoise, i & ${GRAIN - 1}, 0), texelFetch(uNoise, (i + ivec3(0, 0, 1)) & ${GRAIN - 1}, 0), f.z);
+        float dy = t.y * (1.0 - t.y);
+        return mix(m.z - m.x, m.w - m.y, f.x) * (30.0 * dy * dy);
       }
       float band(float x, float a, float b) { float w = fwidth(x) * 0.7 + 1e-5; return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
       float hairline(float a, float f) { return 0.068 + mix(0.009, -0.012, f) * exp(-pow((a - 0.62) / mix(0.2, 0.45, f), 2.0)) - 0.034 * smoothstep(0.75, 1.3, a) - 0.109 * smoothstep(1.8, 2.3, a); }
@@ -261,7 +266,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           if (leg) {
             isSkin = 0.0; float w = noise(vec3(x * 16.0, y * 9.0 + seed, z * 16.0), 16.0), knee = exp(-pow((y - 0.49) / 0.09, 2.0)), hemK = smoothstep(0.32, 0.06, y) * (bareLeg || bottom == 6 || bottom == 9 ? 0.0 : 1.0); bool long_ = S.a < 0.2;
             col = top == 25 ? T.rgb : printed;
-            at1 = vec3(x * 14.0, y * 8.0 + seed, z * 14.0); at2 = vec3(x * 10.0, y * 24.0, z * 10.0 + seed); deep = vec2(0.8, 0.8 * (hemK + knee * 0.6 + exp(-pow((y - 0.86) / 0.05, 2.0)) * 0.7));
+            at1 = vec3(x * 7.0, y * 7.0 + x * 1.6 + seed, z * 7.0); at2 = vec3(x * 8.0, y * 16.0 + z * 4.0, z * 8.0 + seed); deep = vec2(0.8, 0.8 * (hemK + knee * 0.6 + exp(-pow((y - 0.86) / 0.05, 2.0)) * 0.7));
             if (legMat == 5 && top != 25) { col *= 0.86 + 0.28 * (noise(vec3(x, y, z) * 260.0, 260.0) - 0.5) + 0.14 + 0.06; col = mix(col, col * 1.35 + 0.05, (knee * 0.5 + smoothstep(0.86, 0.68, y) * smoothstep(0.42, 0.6, y) * 0.6) * (front ? 1.0 : 0.35)); if (front && y > 0.86) { float p = y - (0.955 - (ax - 0.07) * 0.55); col *= 1.0 - 0.45 * band(p, -0.004, 0.002) * step(0.07, ax); if (ax < 0.006) col *= 0.7; } if (back && y > 0.80 && y < 0.90 && ax > 0.045 && ax < 0.125) col *= 1.0 - 0.3 * (1.0 - band(ax, 0.05, 0.12) * band(y, 0.806, 0.893)); }
             if (legMat == 2) { spec = 0.20; tight = 14.0; } if (legMat == 3 && bottom != 6) { spec = 0.05; tight = 8.0; }
             if ((bottom == 2 || bottom == 7) && front) col *= 1.0 + 0.16 * band(abs(ax - cx + 0.004), -1.0, 0.004) * near;
@@ -274,7 +279,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             if (bag == 4 && y > 0.955 && y < 1.0) col = vec3(0.36, 0.22, 0.11);
           } else {
             isSkin = 0.0; vec3 base = limb && sleeves == 1 ? U.rgb : limb && sleeves == 2 ? R.rgb : T.rgb; col = base;
-            float elbow = limb ? exp(-pow((arm - 0.5) / 0.1, 2.0)) : 0.0; at1 = vec3(x * 13.0, y * 8.0 + seed, z * 13.0); at2 = vec3(x * 14.0, y * 24.0, z * 14.0); deep = vec2(1.0, 0.25 + 0.7 * elbow + (limb ? 0.0 : smoothstep(1.12, 1.0, y) * 0.6));
+            float elbow = limb ? exp(-pow((arm - 0.5) / 0.1, 2.0)) : 0.0; at1 = vec3(x * 7.0, y * 7.0 + x * 1.6 + seed, z * 7.0); at2 = vec3(x * 9.0, y * 16.0 - ax * 4.0, z * 9.0); deep = vec2(1.0, 0.25 + 0.7 * elbow + (limb ? 0.0 : smoothstep(1.12, 1.0, y) * 0.6));
             cut = limb ? sleeve - arm : neck - y; vec2 tx = front ? vec2(-x, y) : vec2(x, y);
             // The pattern of the cloth.
             if (pk > 0) col = printed;
@@ -347,8 +352,11 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
         }
         // ---------- light: the same sky and lamps as the city, with creases from the cloth
         vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-        float bump = folds(at1) * deep.x * seen(14.0) + folds(at2) * deep.y * seen(24.0);
-        if (near > 0.01 && deep.x + deep.y > 0.0) { vec3 px = dFdx(vPos), py = dFdy(vPos), r1 = cross(py, n), r2 = cross(n, px); float d = dot(px, r1); vec3 g = sign(d) * (dFdx(bump) * r1 + dFdy(bump) * r2) * 0.011; g *= min(1.0, 0.7 * abs(d) / (length(g) + 1e-9)); n = normalize(abs(d) * n - g * near * step(1e-9, abs(d))); }
+        if (near > 0.01 && deep.x + deep.y > 0.0) {
+          float slope = folds(at1) * deep.x * seen(10.0) + folds(at2) * deep.y * seen(16.0);
+          vec3 tangent = vFoldAxis - n * dot(n, vFoldAxis);
+          n = normalize(n - tangent * (0.115 * slope * near));
+        }
         vec3 sun = normalize(vec3(0.42, 0.78, 0.46)), fill = normalize(vec3(-0.5, 0.35, -0.7)); float k = dot(n, sun), wrap = max(0.0, k * 0.72 + 0.28), sky = 0.5 + 0.5 * n.y;
         vec3 lit = vec3(0.40 + 0.20 * sky + 0.62 * wrap + 0.14 * max(0.0, dot(n, fill)));
         lit += isSkin * vec3(0.055, 0.008, 0.0) * smoothstep(-0.5, 0.15, k) * smoothstep(0.75, 0.1, k); // light bleeding through skin at the edge of shadow
