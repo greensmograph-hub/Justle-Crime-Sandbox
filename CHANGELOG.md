@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The rest of the shops look better too: each of the other 25 kinds has its own new fittings, from bank teller trays and barber mirrors to bar taps, garage cabinets and laundry drums.
 - Phone, World, Rivals: once there is a way out, each one shows as a card of its own at the top of the page.
 - Workers' fingers close round the handle of every tool they hold.
 - Looking straight ahead, you now see your whole mop or broom, head and all. Wiping with level eyes reaches further out, a little to the right of where you look.
