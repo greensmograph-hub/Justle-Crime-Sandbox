@@ -88,6 +88,13 @@ const print: Decorator = k => {
     if (s.v === 1) rows(k, y, 'back', 1.2, 0.9, 0.7, 0.8, (c, n) => {
       if (n % 2) { const a = c.art; M.pallet(a, 1.2, 0.9); for (const [x, y, z] of [[0.32, 0.13, 0.45], [0.88, 0.13, 0.45], [0.32, 0.56, 0.45]]) a.lathe(x, z, [[0.26, y], [0.26, y + 0.42], [0.06, y + 0.42], [0.05, y + 0.38], [0, y + 0.38]], [k.flat(0xf0ece0), k.flat(0xe0dccc), k.flat(0x6a4a30), k.flat(0x2a1c14)], 13); c.solid(0, 0, 0, 1.2, 0.9, 0.9); M.carton(a, 0.68, 0.56, 0.2, 1.1, 0.82, 0.65); return; }
       // An old press with a feed tray and a red flywheel.
+      k.trim.push(() => {
+        const a = c.art, iron = k.flat(0x282c30);
+        frame(a.at(0.08, 0.22, 0.9), 0.45, 0.41, 0x999f98, 0.026);
+        a.face(0.61, 0.085, 0.63, 0.78, 0.903, iron);
+        for (const x of [0.04, 1.03]) a.box(x, 0, 0.85, x + 0.13, 0.085, 0.906, iron);
+        for (let x = 0.74; x < 1.08; x += 0.055) a.face(x, 0.32, x + 0.024, 0.63, 0.904, iron);
+      });
       c.box(0, 0, 0, 1.2, 0.8, 0.9, k.paint('steel', 0x6a8078, 1.2)); c.box(0.15, 0.8, 0.1, 0.8, 1.3, 0.8, k.flat(0x3a4a48)); for (const [y, q] of [[0.95, 0.7], [1.15, 0.6]]) c.art.tube(0.1, y, q + 0.12, 0.85, y, q + 0.12, 0.09, k.flat(0xc0c4c8), 0.09, 10, true); M.valve(c.art.at(0.02, 0, 0.5, -Math.PI / 2), 0, 0.8, 0, 0.3, 0xb83830); c.box(0.8, 0.85, 0.15, 1.2, 0.9, 0.75, k.flat(0xf4f0e4), undefined, false); c.face(0.1, 0.25, 0.5, 0.6, 0.92, k.flat(0x262a2a));
     }, 5);
     else rows(k, y, i ? 'back' : 'left', i ? 1.3 : 1.1, i ? 0.8 : 1.2, 0.8, 0.5, (c, n) => {

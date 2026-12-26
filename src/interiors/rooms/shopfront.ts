@@ -165,7 +165,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     }
     case 'print': {
       counter(P('panel', 0x98a8b8, 1.5), F(0xe8e8e4)); back(0.3, 1, Math.min(E, 3.3), 2.1, P('poster', 0xffffff, 0.75)); if (E > 4.2) back(3.6, 0.3, E, 2.1, P('crate', 0xf4f4f0, 0.5)); sign(kind === 1 ? 0x7a3020 : 0x1c80a0); till();
-      const n = Math.min(3, Math.floor((lane - 0.8) / 1)); for (let i = 0; i < n; i++) { const v = 0.8 + i; o.box(W - 0.8, v, W, v + 0.85, 0, 1.05, F(0xd4d4cc), F(0x8a9094), true); onRight(v + 0.05, 0.85, v + 0.4, 1, F(0x50c070, 1), W - 0.82); onRight(v + 0.05, 0.2, v + 0.8, 0.3, F(0x5a5c60), W - 0.82); } break;
+      const n = Math.min(3, Math.floor((lane - 0.8) / 1)); for (let i = 0; i < n; i++) { const v = 0.8 + i; o.box(W - 0.8, v, W, v + 0.85, 0, 1.05, F(0xd4d4cc), F(0x8a9094), true, true); } break;
     }
     case 'bank': {
       counter(P('panel', 0xc8a878, 1.3), F(0x3a3430)); back(0.4, 0.3, E, 2.1, P('wood', 0xa87050, 2)); sign(0x1c3a5a, 0xe8c870); front(1.2, 0.12, W, 0.18, F(0xc8a050));
