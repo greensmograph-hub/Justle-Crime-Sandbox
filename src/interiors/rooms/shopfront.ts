@@ -135,7 +135,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       counter(P('wood', 0xa87858, 1.2), F(0x2c2a2a)); back(0.3, 1.1, Math.min(E, 3), 2.1, P('bottles', 0xe0f0ff, 1.4)); back(E - 1.3, 1.15, E - 0.1, 2.3, P('menu', 0xffffff, undefined, 1)); till();
       onRight(0.9, 1.05, lane, 2.15, F(0xb8d4dc, 1)); o.box(W - 0.35, 0.9, W, lane, 0.82, 0.9, P('wood', 0xc09070), F(0xf0ece4), true); onRight(0.9, 2.2, lane, 2.28, F(0xfff4d8, 1));
       // The pole outside, on the pier beside the open front.
-      if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8), undefined, false, true); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0), undefined, false, true); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0), undefined, false, true); break;
+      if (up) break; o.box(-0.35, -0.24, -0.15, -0.04, 1.3, 2.1, P('awning', 0xf06050, 0.4, 1), F(0xe8e8e8), false, true); o.box(-0.38, -0.27, -0.12, 0, 2.1, 2.2, F(0xc8ccd0), undefined, false, true); o.box(-0.38, -0.27, -0.12, 0, 1.2, 1.3, F(0xc8ccd0), undefined, false, true); break;
     }
     case 'gallery': {
       // A plain desk by the back wall, and nothing on the walls that the owner might want.
