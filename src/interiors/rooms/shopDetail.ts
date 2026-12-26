@@ -89,3 +89,51 @@ export function shopDetail(k: Kit) {
     },
   });
 }
+
+/** Open display with a continuous top. Reserve space for the existing till
+ * when both objects share the counter, including in a narrow corner shop. */
+export function warmer(a: Shape, w: number, h: number, d: number, gap?: number) {
+  const rim = a.flat(steel), enamel = a.flat(0xb83f2b), bun = a.flat(0xe69945);
+  a.block(0, h - 0.055, 0, w, h, d, rim, rim, 0.008);
+  a.box(0, h - 0.065, 0, w, h - 0.055, d, a.flat(cream, 1));
+  for (const x of [0, w - 0.024]) for (const z of [0, d - 0.024]) a.box(x, 0, z, x + 0.024, h - 0.065, z + 0.024, rim);
+  const n = Math.max(1, Math.floor(w / 0.24));
+  for (let i = 0; i < n; i++) {
+    const x = i * w / n, end = (i + 1) * w / n;
+    if (gap !== undefined && end > gap && x < gap + 0.4) continue;
+    a.box(x, 0, 0, end, 0.065, d, enamel, rim);
+    for (const y of [0.065, h * 0.51]) {
+      if (y > 0.065) a.box(x, y - 0.016, 0.01, end, y, d - 0.01, rim);
+      for (const v of [0.29, 0.71]) a.block(x + 0.035, y, d * (v - 0.15), end - 0.035, y + 0.074, d * (v + 0.15), bun, bun, 0.025);
+    }
+  }
+}
+
+export function coffee(a: Shape) {
+  const black = a.flat(charcoal), metal = a.flat(steel), red = a.flat(0xcc4020);
+  a.block(0, 0, 0, 0.36, 0.07, 0.32, black);
+  a.box(0.015, 0.07, 0, 0.345, 0.41, 0.073, metal);
+  a.block(0, 0.38, 0, 0.36, 0.5, 0.32, black, metal);
+  a.face(0.04, 0.4, 0.09, 0.45, 0.322, red);
+  a.can(0.18, 0.19, 0.045, 0.337, 0.38, black);
+  a.can(0.18, 0.19, 0.118, 0.07, 0.086, metal);
+  a.lathe(0.18, 0.19, [[0.086, 0.086], [0.115, 0.13], [0.115, 0.225], [0.073, 0.28], [0.085, 0.3], [0, 0.3]], [metal, a.flat(0x673923), metal, red, black], 8);
+  for (const y of [0.145, 0.245]) a.box(0.25, y, 0.17, 0.35, y + 0.025, 0.21, black);
+  a.box(0.324, 0.17, 0.17, 0.35, 0.245, 0.21, black);
+  a.tube(0.12, 0.24, 0.19, 0.04, 0.3, 0.19, 0.026, metal, 0.018, 5);
+  a.can(0.18, 0.16, 0.132, 0.5, 0.518, metal);
+  a.lathe(0.18, 0.16, [[0.105, 0.518], [0.137, 0.56], [0.137, 0.67], [0.085, 0.735], [0.095, 0.77], [0, 0.77]], [metal, a.flat(0x522c20), metal, black, black], 8);
+}
+
+export function cooler(a: Shape, w: number, n: number) {
+  const p = a.flat(steel), trim = a.flat(charcoal);
+  for (let i = 0; i < n; i++) {
+    const door = a.at(i * w / n, 0, 0);
+    frame(door.at(0, 0.14, 0), w / n, 1.56, steel, 0.045);
+    const x = i % 2 ? 0.085 : w / n - 0.115;
+    door.box(x, 0.7, 0.015, x + 0.03, 1.21, 0.073, trim);
+    for (const y of [0.035, 0.067, 0.099]) door.face(0.06, y, w / n - 0.06, y + 0.014, 0.01, trim);
+    door.box(0, 1.69, 0, w / n, 1.73, 0.05, p);
+    door.face(0.1, 1.79, w / n - 0.1, 1.83, 0.04, a.flat(cream, 1));
+  }
+}
