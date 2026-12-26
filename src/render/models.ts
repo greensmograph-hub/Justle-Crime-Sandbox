@@ -43,6 +43,24 @@ export function cafeChair(a: Shape, color: number, frame = 0x2c2a2a) {
   for (const x of [0.03, w - 0.03]) { a.tube(x, 0, 0.0, x, 0.9, 0.02, 0.013, m, 0.013, n); a.tube(x, 0, w, x, 0.43, w - 0.04, 0.013, m, 0.013, n); }
   a.cushion(0, 0.41, 0.02, w, 0.48, w, p, 0.04, 0.015); a.cushion(0.02, 0.6, -0.01, w - 0.02, 0.92, 0.045, p, 0.03, 0);
 }
+// Profiles are shared across diners. Each row goes into its room's existing mesh and material.
+const pedestal = [[0.18, 0], [0.18, 0.018], [0.065, 0.05], [0.038, 0.085], [0.038, 0.565], [0.15, 0.59]] as const;
+const footrest = [[0.16, 0.215], [0.178, 0.23], [0.16, 0.245], [0.146, 0.23], [0.16, 0.215]] as const;
+const pad = [[0, 0.58], [0.175, 0.58], [0.2, 0.605], [0.2, 0.66], [0.193, 0.671], [0.162, 0.695], [0, 0.7]] as const;
+
+/** Diner stools, anchored at the lower corner of each 40 cm square. */
+export function counterStools(a: Shape, color: number) {
+  const chrome = a.flat(CHROME), steel = a.flat(0x727c85), vinyl = a.flat(color), piping = a.flat(0xffebc5);
+  const base = [a.flat(DARK), chrome, steel, chrome, steel], seat = [steel, chrome, vinyl, piping, vinyl, vinyl];
+  return (u: number, v: number) => {
+    const x = u + 0.2, z = v + 0.2;
+    a.lathe(x, z, pedestal, base, 8);
+    a.tube(x - 0.16, 0.23, z, x + 0.16, 0.23, z, 0.014, steel, 0.014, 4);
+    a.lathe(x, z, footrest, chrome, 10);
+    a.lathe(x, z, pad, seat, 12);
+  };
+}
+
 /** A round bar stool centred on x, z (about 100). */
 export function stool(a: Shape, x: number, z: number, h: number, color: number, r = 0.18) {
   const c = a.flat(CHROME); a.lathe(x, z, [[r * 1.05, 0], [r, 0.02], [0.03, 0.05]], c, 9); a.tube(x, 0.04, z, x, h - 0.1, z, 0.025, c, 0.025, 6);

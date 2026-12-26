@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
-import { holding, type Holds } from '../render/models';
+import { counterStools, holding, type Holds } from '../render/models';
 import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom, shopSpan, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
@@ -16,7 +16,7 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
-import { shopFixtures, shopLook, shopSpot } from './rooms/shopfront';
+import { dinerStools, shopFixtures, shopLook, shopSpot, shopStyle } from './rooms/shopfront';
 import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
 import type { Fixture, SiteKind } from '../sim/breaking';
@@ -157,6 +157,11 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
       const from = m.mark; kit.glow = glow; if (r.barn) barnShell(kit); kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) { if (!r.barn) kit.lamp(); } else { const found = holding(() => (look === 'barn' ? (kit.bare ? undefined : barnClutter) : (DECOR as Partial<Record<string, Decorator>>)[look])?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r); } lamps.push(...kit.lamps); cars.push(...kit.cars); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
+      // Draw after decorating so the stools do not spend the shop’s prop budget.
+      if (r.kind === 'shop' && r.place === l.id && l.biz === 'diner' && !vacant(l, l.id)) {
+        const seats = counterStools(kit.shape(), shopStyle(l).pad);
+        dinerStools(l, seats);
+      }
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
@@ -208,7 +213,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   /** The counter and shelves of a business that is up a floor. Those on the street are drawn with the street. */
   function fittings(r: Room) {
     shopFixtures(l, {
-      box: (u0, v0, u1, v1, y0, y1, side, over = side, hard = false) => { const [ax, az] = f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = f.at(r.u0 + u1, r.v0 + v1); m.box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), side, over); if (hard) solid(r.u0 + u0, y + y0, r.v0 + v0, r.u0 + u1, y + y1, r.v0 + v1); },
+      box: (u0, v0, u1, v1, y0, y1, side, over = side, hard = false, detailOnly = false) => { const [ax, az] = f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = f.at(r.u0 + u1, r.v0 + v1); if (!detailOnly) m.box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), side, over); if (hard) solid(r.u0 + u0, y + y0, r.v0 + v0, r.u0 + u1, y + y1, r.v0 + v1); },
       face: (ua, va, ub, vb, y0, y1, p) => { const [ax, az] = f.at(r.u0 + ua, r.v0 + va), [bx, bz] = f.at(r.u0 + ub, r.v0 + vb), n = Math.hypot(ub - ua, vb - va); m.quad([ax, y + y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], p.scale ? n / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95); },
     });
   }

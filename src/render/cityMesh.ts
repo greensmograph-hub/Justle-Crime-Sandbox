@@ -543,9 +543,10 @@ function building(m: CityBuilder, l: Lot, [plain, win]: [Layer, Layer], tints: n
     solid: (u0, y0, u1, y1, v0, v1, clear) => { const box = walls.add(...solids(u0, v0, u1, v1), y + y0 - (y0 ? 0 : y), y + y1); if (clear) box.clear = true; },
   }, glow, look.wall);
   shopFixtures(l, {
-    box: (u0, v0, u1, v1, y0, y1, side, topP = side, solid = false) => {
+    box: (u0, v0, u1, v1, y0, y1, side, topP = side, solid = false, detailOnly = false) => {
       const [x0, z0] = f.at(a + u0, v0), [x1, z1] = f.at(a + u1, v1);
-      m.box(Math.min(x0, x1), y + y0, Math.min(z0, z1), Math.max(x0, x1), y + y1, Math.max(z0, z1), side, topP); if (solid) walls.add(x0, z0, x1, z1, 0, y + y1);
+      if (!detailOnly) m.box(Math.min(x0, x1), y + y0, Math.min(z0, z1), Math.max(x0, x1), y + y1, Math.max(z0, z1), side, topP);
+      if (solid) walls.add(x0, z0, x1, z1, 0, y + y1);
     },
     face: (ua, va, ub, vb, y0, y1, p) => {
       const [x0, z0] = f.at(a + ua, va), [x1, z1] = f.at(a + ub, vb), len = Math.hypot(ub - ua, vb - va);
