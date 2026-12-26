@@ -17,7 +17,10 @@ const K1 = [point('finger2-1.L____head'), point('finger2-1.R____head')], K5 = [p
 /** Something a person is doing with their whole body, and how far into it they are. */
 export interface Doing { clip: Clip; t: number; once?: boolean }
 /** A point for a hand to be on, in metres from between the feet: x to their right, y up, -z ahead. */
-export interface Reach { x: number; y: number; z: number; w: number }
+export interface Reach {
+  x: number; y: number; z: number; w: number;
+  /** For a hand round a handle: which way the handle runs out past the thumb, and how far the fingers close (0 to 1). */ d?: readonly [number, number, number]; close?: number;
+}
 /** Upper-body layer blended per bone across the spine over the base/lower pose. */
 export interface UpperPose { a: Doing; b: Doing; mix: number; weight: number }
 export interface Pose {
@@ -25,6 +28,7 @@ export interface Pose {
   /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number; /** How far round the pedals under the feet are. */ pedal?: number; /** Where the right and left hand have to be, for somebody holding a tool to their work. */ reach?: [Reach | null, Reach | null];
+  /** Filled in by `solve` when there is a `reach`: the middle of the right then the left closed hand, and the way a handle runs through it, in the world. */ grip?: Float32Array;
   /** What each planted foot is held by, kept between frames: offset, pin, planted and on the toe for each foot, then the seconds since the last frame. */ footLock?: Float32Array;
 }
 /** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
@@ -94,7 +98,7 @@ function joints(J: Float32Array, legs: number) {
 function swing(pivot: number, from: number, by: Float32Array, list: readonly number[], w: number) {
   const a = pivot * 3, b = from * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = ux + by[0], vy = uy + by[1], vz = uz + by[2], n = Math.hypot(ux, uy, uz) * Math.hypot(vx, vy, vz) || 1;
   const cx = (uy * vz - uz * vy) / n, cy = (uz * vx - ux * vz) / n, cz = (ux * vy - uy * vx) / n, s = Math.hypot(cx, cy, cz); if (s < 1e-4) return;
-  turn(cx / s, cy / s, cz / s, Math.asin(Math.min(1, s)) * w); for (const o of list) { mul(D, 0, A, 0, G, o * 4); G.set(D, o * 4); }
+  turn(cx / s, cy / s, cz / s, Math.atan2(s, (ux * vx + uy * vy + uz * vz) / n) * w); for (const o of list) { mul(D, 0, A, 0, G, o * 4); G.set(D, o * 4); }
 }
 const away = new Float32Array(3);
 /** How far a joint has to move, sideways or forward, to be `r` clear of the trunk. `frame` is the part of the trunk it is next to. */
@@ -248,25 +252,90 @@ function footHold(fl: Float32Array, J: Float32Array, tall: number, x: number, z:
   }
 }
 
+const unit = (v: number[]) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; };
+const cross = (a: number[], b: number[], out: number[]) => { const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0]; out[0] = x; out[1] = y; out[2] = z; return out; };
+const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** A hand at rest: toward the knuckles, toward the thumb side, out of the palm, and from the wrist to the middle of what the closed fingers go round. */
+const hf = [0, 0, 0], he = [0, 0, 0], hp = [0, 0, 0], hc = [0, 0, 0];
+function handRest(J: Float32Array, side: 0 | 1) {
+  const h = ARM_CHAIN[side][2] * 3, k = K1[side] * 3, m = K5[side] * 3;
+  for (let i = 0; i < 3; i++) { hf[i] = (J[k + i] + J[m + i]) / 2 - J[h + i]; hc[i] = hf[i]; he[i] = J[k + i] - J[m + i]; }
+  unit(hf); const along = dot(he, hf); for (let i = 0; i < 3; i++) he[i] -= hf[i] * along; unit(he);
+  if (side) cross(he, hf, hp); else cross(hf, he, hp);
+  for (let i = 0; i < 3; i++) hc[i] += hp[i] * 0.026 - hf[i] * 0.008;
+}
+/** Where a handle may cross the palm: from a little toward the wrist to steeply along the forearm, in radians. */
+const slant = (a: number[], d: number[]) => Math.max(-0.35, Math.min(0.95, Math.asin(Math.max(-1, Math.min(1, dot(a, d))))));
+/** The slant each hand was last turned for. */
+const slanted = [0, 0];
+const Rq = new Float32Array(4), tf = [0, 0, 0], tp = [0, 0, 0], er = [0, 0, 0], fr = [0, 0, 0], td = [0, 0, 0], ta = [0, 0, 0];
+/** The turn that puts the hand round a handle running along `td`, its fingers carrying on from a forearm that points along `ta`. Into `Rq`. */
+function holding(side: 0 | 1) {
+  const s = (slanted[side] = slant(ta, td)), c = Math.cos(s), n = Math.sin(s); for (let i = 0; i < 3; i++) { er[i] = he[i] * c + hf[i] * n; fr[i] = hf[i] * c - he[i] * n; }
+  const along = dot(ta, td); for (let i = 0; i < 3; i++) tf[i] = ta[i] - td[i] * along; unit(tf);
+  if (side) cross(td, tf, tp); else cross(tf, td, tp);
+  // The matrix that takes (er, fr, hp) to (td, tf, tp), as a quaternion.
+  const r = (i: number, j: number) => td[i] * er[j] + tf[i] * fr[j] + tp[i] * hp[j], m00 = r(0, 0), m11 = r(1, 1), m22 = r(2, 2), t = m00 + m11 + m22;
+  if (t > 0) { const q = Math.sqrt(t + 1) * 2; Rq[3] = q / 4; Rq[0] = (r(2, 1) - r(1, 2)) / q; Rq[1] = (r(0, 2) - r(2, 0)) / q; Rq[2] = (r(1, 0) - r(0, 1)) / q; }
+  else if (m00 > m11 && m00 > m22) { const q = Math.sqrt(1 + m00 - m11 - m22) * 2; Rq[3] = (r(2, 1) - r(1, 2)) / q; Rq[0] = q / 4; Rq[1] = (r(0, 1) + r(1, 0)) / q; Rq[2] = (r(0, 2) + r(2, 0)) / q; }
+  else if (m11 > m22) { const q = Math.sqrt(1 + m11 - m00 - m22) * 2; Rq[3] = (r(0, 2) - r(2, 0)) / q; Rq[0] = (r(0, 1) + r(1, 0)) / q; Rq[1] = q / 4; Rq[2] = (r(1, 2) + r(2, 1)) / q; }
+  else { const q = Math.sqrt(1 + m22 - m00 - m11) * 2; Rq[3] = (r(1, 0) - r(0, 1)) / q; Rq[0] = (r(0, 2) + r(2, 0)) / q; Rq[1] = (r(1, 2) + r(2, 1)) / q; Rq[2] = q / 4; }
+}
+
 const ARM_CHAIN = [[ARML, FOREL, HANDL, FINGL, TIPL], [ARMR, FORER, HANDR, FINGR, TIPR]] as const;
-const elbow = new Float32Array(3);
-/** Bends one arm so that the palm is at (tx, ty, tz), in the body's own unscaled space. The elbow stays on the side it was, leaning down and out. */
-function armIK(J: Float32Array, side: 0 | 1, legs: number, tx: number, ty: number, tz: number, w: number) {
-  const [arm, fore, hand, fing, tip] = ARM_CHAIN[side], k = K1[side] * 3, m = K5[side] * 3;
-  // The palm sits past the wrist, toward the knuckles.
-  const out = (Math.hypot((J[k] + J[m]) / 2 - J[hand * 3], (J[k + 1] + J[m + 1]) / 2 - J[hand * 3 + 1], (J[k + 2] + J[m + 2]) / 2 - J[hand * 3 + 2])) * 0.7;
-  const s = arm * 3, e = fore * 3, h = hand * 3, l1 = Math.hypot(P[e] - P[s], P[e + 1] - P[s + 1], P[e + 2] - P[s + 2]), l2 = Math.hypot(P[h] - P[e], P[h + 1] - P[e + 1], P[h + 2] - P[e + 2]) + out;
+const elbow = new Float32Array(3), bend = [0, 0, 0], wr = [0, 0, 0];
+/**
+ * Bends one arm so that the hand is at (tx, ty, tz), in the body's own unscaled space. The elbow stays on the side it was, leaning
+ * down and out. With a handle's direction `axis` the hand is also turned to close round it.
+ */
+function armIK(J: Float32Array, side: 0 | 1, legs: number, tx: number, ty: number, tz: number, w: number, axis?: readonly [number, number, number]) {
+  const [arm, fore, hand, fing, tip] = ARM_CHAIN[side], s = arm * 3, e = fore * 3, h = hand * 3;
+  const l1 = Math.hypot(P[e] - P[s], P[e + 1] - P[s + 1], P[e + 2] - P[s + 2]), l2 = Math.hypot(P[h] - P[e], P[h + 1] - P[e + 1], P[h + 2] - P[e + 2]);
   if (l1 < 1e-4 || l2 < 1e-4) return;
-  let rx = tx - P[s], ry = ty - P[s + 1], rz = tz - P[s + 2]; const far = Math.hypot(rx, ry, rz); if (far < 1e-4) return;
-  rx /= far; ry /= far; rz /= far; const d = Math.max(Math.abs(l1 - l2) + 0.02, Math.min((l1 + l2) * 0.985, far));
-  let px = P[e] - P[s] + (side ? 0.12 : -0.12), py = P[e + 1] - P[s + 1] - 0.2, pz = P[e + 2] - P[s + 2] + 0.05; const along = px * rx + py * ry + pz * rz; px -= rx * along; py -= ry * along; pz -= rz * along;
-  const pl = Math.hypot(px, py, pz) || 1, cos = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), sin = Math.sqrt(1 - cos * cos);
-  elbow[0] = P[s] + (rx * cos + (px / pl) * sin) * l1 - P[e]; elbow[1] = P[s + 1] + (ry * cos + (py / pl) * sin) * l1 - P[e + 1]; elbow[2] = P[s + 2] + (rz * cos + (pz / pl) * sin) * l1 - P[e + 2];
+  handRest(J, side); slanted[side] = 0;
+  const px = P[e] - P[s] + (side ? 0.12 : -0.12), py = P[e + 1] - P[s + 1] - 0.2, pz = P[e + 2] - P[s + 2] + 0.05;
+  if (axis) { td[0] = axis[0]; td[1] = axis[1]; td[2] = axis[2]; unit(td); }
+  ta[0] = tx - P[s]; ta[1] = ty - P[s + 1]; ta[2] = tz - P[s + 2]; unit(ta);
+  // Where the wrist must be depends on how the hand is turned, which depends on the forearm, so they are settled together.
+  for (let pass = 0; pass < 10; pass++) {
+    if (axis) { holding(side); G.set(Rq, hand * 4); rotVec(hand, hc[0], hc[1], hc[2]); wr[0] = tx - Q2[0]; wr[1] = ty - Q2[1]; wr[2] = tz - Q2[2]; }
+    // Without a handle the open palm goes on the point, a little past the wrist.
+    else { const out = Math.hypot(hc[0], hc[1], hc[2]) * 0.7; wr[0] = tx - ta[0] * out; wr[1] = ty - ta[1] * out; wr[2] = tz - ta[2] * out; }
+    let rx = wr[0] - P[s], ry = wr[1] - P[s + 1], rz = wr[2] - P[s + 2]; const far = Math.hypot(rx, ry, rz); if (far < 1e-4) return;
+    rx /= far; ry /= far; rz /= far; const d = Math.max(Math.abs(l1 - l2) + 0.02, Math.min((l1 + l2) * 0.995, far));
+    const along = px * rx + py * ry + pz * rz; bend[0] = px - rx * along; bend[1] = py - ry * along; bend[2] = pz - rz * along; unit(bend);
+    const cos = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), sin = Math.sqrt(1 - cos * cos);
+    elbow[0] = P[s] + (rx * cos + bend[0] * sin) * l1; elbow[1] = P[s + 1] + (ry * cos + bend[1] * sin) * l1; elbow[2] = P[s + 2] + (rz * cos + bend[2] * sin) * l1;
+    wr[0] = P[s] + rx * d; wr[1] = P[s + 1] + ry * d; wr[2] = P[s + 2] + rz * d;
+    // Half way to the new forearm each time, or a bent arm hunts to and fro.
+    for (let i = 0; i < 3; i++) bend[i] = wr[i] - elbow[i]; unit(bend); for (let i = 0; i < 3; i++) ta[i] += bend[i]; unit(ta);
+  }
+  // The hand's own turn was borrowed to work that out.
+  mul(G, hand * 4, G, fore * 4, L, hand * 4);
+  for (let i = 0; i < 3; i++) elbow[i] -= P[e + i];
   swing(arm, fore, elbow, [arm, fore, hand, fing, tip], w); joints(J, legs);
-  // Then the forearm, so that the wrist stops a palm short of the point.
-  const gx = P[s] + rx * d - P[e], gy = P[s + 1] + ry * d - P[e + 1], gz = P[s + 2] + rz * d - P[e + 2], g = Math.hypot(gx, gy, gz) || 1, wrist = l2 - out;
-  elbow[0] = P[e] + (gx / g) * wrist - P[h]; elbow[1] = P[e + 1] + (gy / g) * wrist - P[h + 1]; elbow[2] = P[e + 2] + (gz / g) * wrist - P[h + 2];
+  // Then the forearm, so that the wrist ends where it has to.
+  for (let i = 0; i < 3; i++) elbow[i] = wr[i] - P[h + i];
   swing(fore, hand, elbow, [fore, hand, fing, tip], w); joints(J, legs);
+  if (!axis) return;
+  for (let i = 0; i < 3; i++) ta[i] = P[h + i] - P[e + i]; unit(ta);
+  // The turn that the wrist was placed for, so that the handle is where it was asked to be.
+  D.set(Rq); blend(hand, w);
+  // The forearm takes half of the hand's twist, as a real one does.
+  const f = fore * 4, q = hand * 4; T[0] = -G[f]; T[1] = -G[f + 1]; T[2] = -G[f + 2]; T[3] = G[f + 3]; mul(D, 0, G, q, T, 0);
+  const g = D[3] < 0 ? -1 : 1, twist = 2 * Math.atan2((D[0] * ta[0] + D[1] * ta[1] + D[2] * ta[2]) * g, D[3] * g);
+  mul(D, 0, turn(ta[0], ta[1], ta[2], twist * 0.5), 0, G, f); G.set(D, f);
+  mul(G, fing * 4, G, hand * 4, L, fing * 4); mul(G, tip * 4, G, fing * 4, L, tip * 4); joints(J, legs);
+}
+/** Where the middle of the closed hand is, and the way a handle runs through it, into `out` from `o`, in the body's own unscaled space. */
+function heldAt(J: Float32Array, side: 0 | 1, out: Float32Array, o: number) {
+  const hand = ARM_CHAIN[side][2], h = hand * 3;
+  handRest(J, side);
+  rotVec(hand, hc[0], hc[1], hc[2]); for (let i = 0; i < 3; i++) out[o + i] = P[h + i] + Q2[i];
+  // A free hand has no handle, and the straight-wrist line stands in for one.
+  rotVec(hand, he[0], he[1], he[2]); const ex = Q2[0], ey = Q2[1], ez = Q2[2]; rotVec(hand, hf[0], hf[1], hf[2]);
+  const c = Math.cos(slanted[side]), n = Math.sin(slanted[side]);
+  out[o + 3] = ex * c + Q2[0] * n; out[o + 4] = ey * c + Q2[1] * n; out[o + 5] = ez * c + Q2[2] * n;
 }
 
 /**
@@ -296,7 +365,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   if (detail === 0) { wrist(J, FOREL, HANDL); wrist(J, FORER, HANDR); }
   // Fingers rest a little curled toward the palm, and close at both joints into a fist or round a grip.
   for (const [f, tip, s] of [[FINGL, TIPL, 0], [FINGR, TIPR, 1]] as const) {
-    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8), side = s ? -1 : 1;
+    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, r = p.reach?.[s ? 0 : 1], close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8, r ? r.w * (r.close ?? (r.d ? 0.85 : 0)) : 0), side = s ? -1 : 1;
     turn(dx / l, dy / l, dz / l, (0.16 + 1.15 * close) * side); L.set(A, f * 4); turn(dx / l, dy / l, dz / l, (0.22 + 1.45 * close) * side); L.set(A, tip * 4);
   }
   for (let b = 0; b < BONES; b++) { norm(L, b * 4); const q = PARENT[b]; if (q < 0) G.set(L.subarray(0, 4), 0); else mul(G, b * 4, G, q * 4, L, b * 4); }
@@ -354,9 +423,14 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   const running = (p.a.clip === 'run' ? 1 - p.mix : 0) + (p.b.clip === 'run' ? p.mix : 0), lift = -(low < 0 ? low : low * (1 - running)) * (1 - falling) + falling * 0.03, rise = p.sit > 0.01 ? lift + (seatY - P[1] - lift) * p.sit : lift;
   if (p.footLock) footHold(p.footLock, J, tall, x, z, yaw, rise, detail === 0 && falling < 0.01 && p.sit < 0.01 && !p.astride);
   if (p.reach && detail < 2) for (const side of [1, 0] as const) {
-    const r = p.reach[side ? 0 : 1]; if (r && r.w > 0.01) armIK(J, side, legs, r.x / tall, r.y / tall - rise, r.z / tall, r.w);
+    const r = p.reach[side ? 0 : 1]; if (r && r.w > 0.01) armIK(J, side, legs, r.x / tall, r.y / tall - rise, r.z / tall, r.w, r.d);
   }
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
+  if (p.reach && p.grip) for (const side of [1, 0] as const) {
+    const o = side ? 0 : 6, g = p.grip; heldAt(J, side, g, o);
+    const gx = g[o], gy = g[o + 1] + rise, gz = g[o + 2], dx = g[o + 3], dz = g[o + 5];
+    g[o] = x + k * (c * gx + s * gz); g[o + 1] = y + k * gy; g[o + 2] = z + k * (c * gz - s * gx); g[o + 3] = c * dx + s * dz; g[o + 5] = c * dz - s * dx;
+  }
   for (let b = 0; b < BONES; b++) {
     const i = b * 4, qx = G[i], qy = G[i + 1], qz = G[i + 2], w = G[i + 3], jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = at + b * 12;
     const m0 = 1 - 2 * (qy * qy + qz * qz), m1 = 2 * (qx * qy - qz * w), m2 = 2 * (qx * qz + qy * w), m3 = 2 * (qx * qy + qz * w), m4 = 1 - 2 * (qx * qx + qz * qz), m5 = 2 * (qy * qz - qx * w), m6 = 2 * (qx * qz - qy * w), m7 = 2 * (qy * qz + qx * w), m8 = 1 - 2 * (qx * qx + qy * qy);

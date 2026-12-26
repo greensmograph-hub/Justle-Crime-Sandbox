@@ -14,12 +14,16 @@ function watch(trade: keyof typeof TRADES, stage: number, seconds = 4) {
   const g = stand(0, 2), view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(2, 1.6, 2); cam.lookAt(0, 1, 0); cam.updateMatrixWorld();
   const work = busy(), b: Body = { x: 0, y: 0, z: 0, yaw: 0.7, look: 11, walk: 0, swing: 0, down: 0, kind: 'civ', mode: 'stand', trade: work.job };
   work.t = stage * (SPELL + 1.6);
-  const miss: number[] = [], joints: Record<string, THREE.Vector3[]> = {};
+  const miss: number[] = [], off: number[] = [], joints: Record<string, THREE.Vector3[]> = {};
   for (let f = 0; f * DT < seconds; f++) {
     ply(g, b, work, trade, 0.5, DT); view.update([b], cam, DT);
     if (f * DT < 2) continue;
-    const [grip] = view.grips, r = work.job.reach[0]!, at = toWorld(b, [r.x, r.y, r.z]);
-    miss.push(Math.hypot(grip.right[0] - at.x, grip.right[1] - at.y, grip.right[2] - at.z));
+    const [grip] = view.grips;
+    for (const [side, r] of work.job.reach.entries()) {
+      if (!r?.d || r.w < 0.999) continue; // only a hand that is on a handle
+      const at = toWorld(b, [r.x, r.y, r.z]), on = side ? grip.left : grip.right, axis = side ? grip.leftAxis : grip.rightAxis, c = Math.cos(b.yaw), s = Math.sin(b.yaw), d = new THREE.Vector3(c * r.d[0] + s * r.d[2], r.d[1], c * r.d[2] - s * r.d[0]).normalize();
+      miss.push(Math.hypot(on[0] - at.x, on[1] - at.y, on[2] - at.z)); off.push(new THREE.Vector3(...axis).angleTo(d));
+    }
     const inner = view as unknown as { pose: THREE.DataTexture; slots: { points: Float32Array }[] }, d = inner.pose.image.data as unknown as Float32Array, points = inner.slots[0].points;
     for (const n of ['footL', 'footR', 'shinL', 'shinR']) {
       const i = bone(n), o = i * 12, [x, y, z] = points.subarray(i * 3, i * 3 + 3);
@@ -27,7 +31,7 @@ function watch(trade: keyof typeof TRADES, stage: number, seconds = 4) {
     }
   }
   const moved = Object.values(joints).map(list => Math.max(...list.map(p => p.distanceTo(list[0]))));
-  return { miss: miss.reduce((a, c) => a + c, 0) / miss.length, moved: Math.max(...moved) };
+  return { miss: Math.max(...miss), off: Math.max(...off), moved: Math.max(...moved) };
 }
 
 describe('workers at a repair', () => {
@@ -37,10 +41,11 @@ describe('workers at a repair', () => {
       for (const q of TRADES[k]) expect(HEAD.clips[q.clip], `${k} ${q.stage}`).toBeDefined();
     }
   });
-  it('keeps the hands on the work, the feet planted and the knees still', () => {
+  it('keeps each hand closed round its handle all the way through, the feet planted and the knees still', () => {
     for (const k of Object.keys(TRADES) as (keyof typeof TRADES)[]) for (let i = 0; i < TRADES[k].length; i++) {
-      const { miss, moved } = watch(k, i);
-      expect(miss, `${k} ${TRADES[k][i].stage} hand`).toBeLessThan(0.12);
+      const { miss, off, moved } = watch(k, i, SPELL + 1.5);
+      expect(miss, `${k} ${TRADES[k][i].stage} hand off the handle`).toBeLessThan(0.03);
+      expect(off, `${k} ${TRADES[k][i].stage} handle across the hand`).toBeLessThan(0.3);
       expect(moved, `${k} ${TRADES[k][i].stage} feet and knees`).toBeLessThan(0.03);
     }
   }, 60000);

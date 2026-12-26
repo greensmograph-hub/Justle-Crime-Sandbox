@@ -22,7 +22,9 @@ function model(part: Part): THREE.BufferGeometry {
     case 'driver': a.tube(0, -0.05, 0, 0, 0.065, 0, 0.021, yellow, 0.019, 8, true); for (const s of [-1, 1]) a.box(s * 0.019 - 0.003, -0.04, -0.006, s * 0.019 + 0.003, 0.05, 0.006, dark); a.tube(0, 0.065, 0, 0, 0.22, 0, 0.007, steel, 0.006, 6, true); break;
     case 'wrench': a.tube(0, -0.08, 0, 0, 0.22, 0, 0.018, red, 0.015, 8, true); a.block(-0.016, 0.2, -0.03, 0.016, 0.25, 0.035, steel, steel, 0.006); a.block(-0.014, 0.248, 0.012, 0.014, 0.31, 0.038, steel, steel, 0.004); a.block(-0.014, 0.248, -0.036, 0.014, 0.292, -0.012, steel, steel, 0.004); a.tube(-0.02, 0.225, 0.004, 0.02, 0.225, 0.004, 0.012, dark, 0.012, 8, true); break;
     case 'crowbar': weaponShape(m, 'crowbar'); break;
-    case 'saw': a.block(-0.014, -0.06, -0.035, 0.014, 0.07, 0.05, wood, wood, 0.012); a.box(-0.002, 0.06, -0.075, 0.002, 0.46, 0.03, steel); for (let i = 0; i < 18; i++) a.box(-0.002, 0.07 + i * 0.021, -0.09, 0.002, 0.082 + i * 0.021, -0.074, steel); break;
+    case 'saw': // a closed handle: the grip stands across the blade, with room for the fingers between them
+      a.tube(0, -0.012, -0.068, 0, 0, 0.068, 0.017, wood, 0.017, 8, true); for (const z of [-0.064, 0.064]) a.tube(0, -0.006, z, 0, 0.075, z * 0.8, 0.011, wood, 0.012, 6, true); a.block(-0.011, 0.062, -0.066, 0.011, 0.085, 0.056, wood, wood, 0.006);
+      a.box(-0.002, 0.08, -0.075, 0.002, 0.46, 0.03, steel); for (let i = 0; i < 18; i++) a.box(-0.002, 0.085 + i * 0.0205, -0.09, 0.002, 0.097 + i * 0.0205, -0.074, steel); break;
     case 'trowel': a.tube(0, -0.05, 0, 0, 0.05, 0, 0.015, wood, 0.015, 8, true); a.tube(0, 0.04, 0, 0, 0.095, 0, 0.008, steel, 0.008, 6); a.block(-0.055, 0.092, -0.11, 0.055, 0.1, 0.11, steel, steel, 0.002); a.block(-0.045, 0.1, -0.09, 0.045, 0.118, 0.05, a.flat(0xd8d2c4, 0.6), white, 0.008); break;
     case 'cloth': a.block(-0.065, -0.02, -0.055, 0.065, 0.045, 0.055, yellow, yellow, 0.02); a.tube(0.04, 0, 0.02, 0.085, -0.09, 0.04, 0.022, yellow, 0.004, 5); break;
     case 'torch': a.tube(0, -0.07, 0, 0, 0.09, 0, 0.022, dark, 0.022, 10, true); a.tube(0, 0.09, 0, 0, 0.13, 0, 0.022, steel, 0.038, 10, true); a.tube(0, 0.13, 0, 0, 0.133, 0, 0.034, a.flat(0xfff4c0, 1), 0.034, 10, true); break;
@@ -84,9 +86,9 @@ export class TradesView {
     this.used++; mesh.geometry = geo; mesh.visible = true; return mesh;
   }
   /** Lays a part from `from` toward `to`, its upper side as near to up as it can be, turned `roll` about its length and stretched to `long` times its size. */
-  private lay(part: Part, from: V3, to: V3, roll = 0, long = 1) {
+  private lay(part: Part, from: V3, to: V3, roll = 0, long = 1, up?: V3) {
     const Y = this.Y.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]); if (Y.lengthSq() < 1e-8) Y.set(0, 1, 0); Y.normalize();
-    const Z = this.Z.set(0, 1, 0).addScaledVector(Y, -Y.y); if (Z.lengthSq() < 1e-6) Z.set(0, 0, 1); Z.normalize();
+    const Z = up ? this.Z.set(...up).addScaledVector(Y, -(up[0] * Y.x + up[1] * Y.y + up[2] * Y.z)) : this.Z.set(0, 1, 0).addScaledVector(Y, -Y.y); if (Z.lengthSq() < 1e-6) Z.set(0, 0, 1); Z.normalize();
     if (roll) Z.applyAxisAngle(Y, roll);
     this.X.crossVectors(Y, Z);
     const mesh = this.take(part); mesh.matrix.makeBasis(this.X, Y.multiplyScalar(long), Z).setPosition(from[0], from[1], from[2]);
@@ -105,16 +107,19 @@ export class TradesView {
       this.stand(t === 'mop' ? 'mopHead' : 'broomHead', tip[0], b.y, tip[2], b.yaw + (job.tip[0] as number) * 0.5);
       this.lay(t === 'mop' ? 'mopPole' : 'broomPole', socket, R, 0, long);
     } else if (t === 'roller') {
-      const long = Math.hypot(tip[0] - R[0], tip[1] - R[1], tip[2] - R[2]);
-      this.lay('mopPole', [R[0] - (tip[0] - R[0]) * 0.35, R[1] - (tip[1] - R[1]) * 0.35, R[2] - (tip[2] - R[2]) * 0.35], tip, 0, long * 1.3);
-      this.stand('rollerHead', tip[0], tip[1] + 0.13, tip[2], b.yaw);
+      // As long a handle as reaches the wall, lying the way the hands hold it.
+      const long = Math.hypot(tip[0] - R[0], tip[1] - R[1], tip[2] - R[2]), A = grip.rightAxis, end: V3 = [R[0] + A[0] * long, R[1] + A[1] * long, R[2] + A[2] * long];
+      this.lay('mopPole', [R[0] - A[0] * 0.2, R[1] - A[1] * 0.2, R[2] - A[2] * 0.2], end, 0, long + 0.2);
+      this.stand('rollerHead', end[0], end[1] + 0.13, end[2], b.yaw);
     } else if (t === 'pump') {
       // The barrel stands on the floor and the handle goes up and down over it.
       const base = toWorld(b, [0.04, 0, job.tip[2]]); this.stand('barrel', base.x, b.y, base.z, b.yaw);
       this.lay('rod', [base.x, b.y + 0.5, base.z], tip, 0, Math.max(0.05, tip[1] - b.y - 0.5)); this.stand('pump', tip[0], tip[1], tip[2], b.yaw);
     } else {
-      this.lay(t, R, tip, job.roll);
-      if (t === 'torch') { this.glow(tip[0], tip[1], tip[2], 0.2, eye); this.glow(tip[0], tip[1], tip[2], 0.07, eye); }
+      // Everything else lies along the closed hand, so it cannot leave it. A saw's blade points at the work, its grip upright in the fist.
+      const A = grip.rightAxis, along: V3 = [R[0] + A[0], R[1] + A[1], R[2] + A[2]];
+      if (t === 'saw') this.lay(t, R, tip, 0, 1, A); else this.lay(t, R, along, job.roll);
+      if (t === 'torch') { const x = R[0] + A[0] * 0.14, y = R[1] + A[1] * 0.14, z = R[2] + A[2] * 0.14; this.glow(x, y, z, 0.2, eye); this.glow(x, y, z, 0.07, eye); }
     }
   }
   private surround(g: Game, job: Job, b: Body, eye: { x: number; y: number; z: number }) {

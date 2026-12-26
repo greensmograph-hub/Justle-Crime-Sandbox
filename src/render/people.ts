@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, dress, point, type Look } from './peopleBody';
+import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, dress, type Look } from './peopleBody';
 import { lookFor, wear, type Who } from './peopleLooks';
 import { paint } from './peoplePaint';
 import type { Room, Scene } from './wardrobe';
@@ -21,8 +21,8 @@ export interface Trade {
   /** Where the right and left hand have to be, from between their feet: x to their right, y up, -z ahead. */ reach: [Reach | null, Reach | null];
   /** How far down the eyes go to the work, in radians. */ look: number;
 }
-/** The middle of each palm of somebody at a trade, this frame, in the world. */
-export interface Grip { body: Body; right: [number, number, number]; left: [number, number, number] }
+/** The middle of each closed hand of somebody at a trade, this frame, in the world, and the way a handle runs through it. */
+export interface Grip { body: Body; right: [number, number, number]; left: [number, number, number]; rightAxis: [number, number, number]; leftAxis: [number, number, number] }
 /** A crate in somebody's arms, where their hands are this frame. */
 export interface Carried { item: Load; furn: null; x: number; y: number; z: number; yaw: number; size: number }
 const HANDS = [bone('handL'), bone('handR')], HIPS_BONE = bone('hips');
@@ -145,7 +145,7 @@ export class PeopleView {
     if (trade && !b.greet) { p.gaze = damp(p.gaze, 0.85, k); p.look = damp(p.look, 0, k); p.lookUp = damp(p.lookUp, -trade.look, k); }
     // The hands ease onto the work and off it again.
     const was = s.hold ?? 0, hold = (s.hold = damp(was, trade ? 1 : 0, k * 0.6)); if (trade) s.reach = trade.reach;
-    p.reach = hold > 0.01 && s.reach ? (s.reach.map(r => r && { ...r, w: r.w * hold }) as [Reach | null, Reach | null]) : undefined; p.time += dt; if (b.working) p.phone = 0;
+    p.reach = hold > 0.01 && s.reach ? (s.reach.map(r => r && { ...r, w: r.w * hold }) as [Reach | null, Reach | null]) : undefined; p.time += dt; if (b.working) p.phone = 0; if (p.reach) p.grip ??= new Float32Array(12);
     // Running for it, fighting, hands up or at work on something, the arms are wanted elsewhere.
     const laden = !!b.carries && alive > 0 && !b.working && !b.seat && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held';
     s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
@@ -196,7 +196,7 @@ export class PeopleView {
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at, l as 0 | 1 | 2); if (b.astride) tip(d, at, b, Math.sin(b.yaw), Math.cos(b.yaw), b.astride, 0); if (b.tumble) tip(d, at, b, Math.cos(b.yaw), -Math.sin(b.yaw), -b.tumble, 0.9);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       if (s.load && s.pose.carry > 0.5) this.carried.push(this.inArms(s, b, d, at));
-      if (b.trade && s.hold! > 0.3 && l < 2) this.grips.push({ body: b, right: palm(s, d, at, PALMS[1]), left: palm(s, d, at, PALMS[0]) });
+      if (b.trade && s.hold! > 0.3 && l < 2) { const g = s.pose.grip!, v = (i: number): [number, number, number] => [g[i], g[i + 1], g[i + 2]]; this.grips.push({ body: b, right: v(0), left: v(6), rightAxis: v(3), leftAxis: v(9) }); }
       this.lods[l].slots.setX(count[l]++, slot); this.triangles += DETAIL[l];
       if (r < 40 && b.astride === undefined && !b.tumble) { const lie = b.down, hx = d[at + 3 + 0] + d[at] * 0 + d[at + 1] * 0.9, hz = d[at + 11] + d[at + 9] * 0.9, w = 0.95 + lie * 0.5; this.shade.setMatrixAt(shades++, this.M.makeScale(w, 1, w).setPosition(hx, b.y + 0.02, hz)); }
     }
@@ -213,12 +213,6 @@ export class PeopleView {
   }
   /** Lets the next city start with nobody in it. */
   dispose() { this.shape.dispose(); this.pose.dispose(); }
-}
-const PALMS = (['L', 'R'] as const).map(side => ({ bone: bone(`hand${side}`), a: point(`finger2-1.${side}____head`), b: point(`finger5-1.${side}____head`) }));
-/** Where the middle of one palm is drawn. */
-function palm(s: Slot, d: Float32Array, at: number, h: { bone: number; a: number; b: number }): [number, number, number] {
-  const o = at + h.bone * 12, q = (i: number) => s.points[h.bone * 3 + i] * 0.3 + (s.points[h.a * 3 + i] + s.points[h.b * 3 + i]) * 0.35, x = q(0), y = q(1), z = q(2);
-  return [d[o] * x + d[o + 1] * y + d[o + 2] * z + d[o + 3], d[o + 4] * x + d[o + 5] * y + d[o + 6] * z + d[o + 7], d[o + 8] * x + d[o + 9] * y + d[o + 10] * z + d[o + 11]];
 }
 /** Turns a whole figure by `angle` about the level line (ax, az) that runs `up` metres over its feet. */
 function tip(d: Float32Array, at: number, b: Body, ax: number, az: number, angle: number, up: number) {
