@@ -38,6 +38,23 @@ export function velvet(a: Shape, width: number) {
   }
 }
 
+export function jewelryCase(k: Kit, s: Spot) {
+  k.trim.push(() => {
+    const a = s.art.at(0, 0.75, 0), gold = a.flat(0xd0a850), lining = a.flat(0x30212d);
+    for (const x of [0.02, s.w - 0.04]) a.box(x, 0.224, 0.02, x + 0.02, 0.242, 0.53, gold);
+    velvet(a.at(0.09, 0, 0.29), 0.36);
+    const cx = s.w / 2;
+    a.lathe(cx, 0.16, [[0.117, 0], [0.13, 0.058], [0.055, 0.15], [0.048, 0.208], [0, 0.208]], lining, 9);
+    for (const dx of [-0.062, 0.062]) a.tube(cx + dx, 0.145, 0.19, cx, 0.06, 0.295, 0.007, gold, 0.007, 4);
+    a.lathe(cx, 0.295, [[0, 0.03], [0.019, 0.049], [0, 0.07]], gold, 6);
+    const watch = a.at(s.w - 0.23, 0, 0.33);
+    watch.box(-0.13, 0, -0.08, 0.13, 0.035, 0.08, lining);
+    watch.box(-0.017, 0.035, -0.02, 0.017, 0.14, 0.02, gold);
+    watch.tube(-0.112, 0.14, 0, 0.112, 0.14, 0, 0.045, lining, 0.045, 8, true);
+    for (const x of [-0.07, 0.07]) watch.box(x - 0.021, 0.093, -0.032, x + 0.021, 0.187, 0.048, gold);
+  });
+}
+
 export function displays(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, z = k.d - COUNTER, span = z - 1.65;
   if (l.biz === 'phones' && shopStyle(l).v !== 1) {
