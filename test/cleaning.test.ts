@@ -4,7 +4,7 @@ import { cloudsOf, press, putAway, takeOut, toolOut, cycleTool } from '../src/ga
 import { vermin } from '../src/game/pests';
 import { MeshBuilder } from '../src/render/mesh';
 import { HANDLE_AT, newArm } from '../src/render/arms';
-import { gripOn } from '../src/render/hands';
+import { HandsView, gripOn } from '../src/render/hands';
 import * as THREE from 'three';
 import { toolShape } from '../src/render/tools';
 import { DIRT, FULL, HALLS, dirtAt, dirtDust, dirtOf, patchesOf, setDirt, swept, wipe, wipedOf } from '../src/sim/dirt';
@@ -103,6 +103,32 @@ describe('tools in the hands', () => {
       expect(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(arm.turn).dot(up))).toBeCloseTo(1);
       expect(new THREE.Vector3(0, 0, 1).applyQuaternion(arm.turn).dot(arm.elbow.clone().sub(arm.wrist).normalize())).toBeCloseTo(1);
     }
+  });
+
+  it('shows the whole mop to eyes that look straight ahead, and draws the head where it wipes', () => {
+    const view = new HandsView(new THREE.MeshBasicMaterial()), head = view.group.children[5];
+    const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.06, 400);
+    camera.rotation.order = 'YXZ';
+    const eyes = 1.6, tool = { kind: 'mop' as const, tip: { x: 0, y: 0.02, z: -2.6 }, normal: [0, 1, 0] as [number, number, number], working: false, sense: false, grime: 0 };
+    const look = (pitch: number, working: boolean) => {
+      camera.position.set(0, eyes, 0); camera.rotation.set(pitch, 0, 0); camera.updateMatrixWorld();
+      tool.working = working;
+      const stance = { yaw: 0, pitch, bob: 0, vy: 0 }, body = { rush: 0, climb: null, gait: 0, slide: 0, dip: 0, grounded: true };
+      for (let i = 0; i < 60; i++) view.update(1 / 30, null, 0, null, stance as never, body as never, false, 0, null, tool, camera);
+      return head.position.clone();
+    };
+    const world = () => new THREE.Vector3(tool.tip.x, tool.tip.y, tool.tip.z).applyMatrix4(camera.matrixWorldInverse);
+    for (const aspect of [16 / 9, 4 / 3]) {
+      camera.aspect = aspect; camera.updateProjectionMatrix();
+      // Carried: well inside the view and below the middle of it.
+      const seen = look(0, false).applyMatrix4(camera.projectionMatrix);
+      expect(seen.y).toBeGreaterThan(-0.7);
+      expect(seen.y).toBeLessThan(-0.25);
+      expect(Math.abs(seen.x)).toBeLessThan(0.5);
+    }
+    // At work, or with the eyes down, it is on the floor where the wiping is.
+    expect(look(0, true).distanceTo(world())).toBeLessThan(1e-3);
+    expect(look(-0.7, false).distanceTo(world())).toBeLessThan(1e-3);
   });
 
   it('takes out the mop and then the sprayer with one key, and holds the fist while either is out', () => {

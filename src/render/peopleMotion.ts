@@ -19,7 +19,7 @@ export interface Doing { clip: Clip; t: number; once?: boolean }
 /** A point for a hand to be on, in metres from between the feet: x to their right, y up, -z ahead. */
 export interface Reach {
   x: number; y: number; z: number; w: number;
-  /** For a hand round a handle: which way the handle runs out past the thumb, and how far the fingers close (0 to 1). */ d?: readonly [number, number, number]; close?: number;
+  /** For a hand round a handle: which way the handle runs out past the thumb, how far the fingers close (0 to 1), and the handle's radius in metres. */ d?: readonly [number, number, number]; close?: number; r?: number;
 }
 /** Upper-body layer blended per bone across the spine over the base/lower pose. */
 export interface UpperPose { a: Doing; b: Doing; mix: number; weight: number }
@@ -28,7 +28,7 @@ export interface Pose {
   /** Optional upper-body layer blended smoothly across spine/chest onto arms, neck, and head. */ upper?: UpperPose;
   phone: number; aim: number; aimPitch: number; fist: number; /** How far the head is dipped in a nod. */ nod?: number; /** Where they look, relative to the body, and how firmly. */ look: number; lookUp: number; gaze: number; hurt: number; seed: number;
   /** How far into sitting down, the height of the seat, and what the arms do: 0 in the lap, 1 on a desk, between for talking with them. */ sit: number; seat: number; busy: number; /** Hands in the air. */ yield: number; /** Working at something at waist height, and the clock their hands move to. */ tend: number; time: number; /** Both arms round a crate held in front. */ carry: number; /** Seated on a motorcycle: knees apart, bent forward to the bars. */ astride?: number; /** How far round the pedals under the feet are. */ pedal?: number; /** Where the right and left hand have to be, for somebody holding a tool to their work. */ reach?: [Reach | null, Reach | null];
-  /** Filled in by `solve` when there is a `reach`: the middle of the right then the left closed hand, and the way a handle runs through it, in the world. */ grip?: Float32Array;
+  /** Filled in by `solve` when there is a `reach`: the middle of the right then the left closed hand, and the way a handle runs through it, in the world, then how each handle lies across its palm, in radians. */ grip?: Float32Array;
   /** What each planted foot is held by, kept between frames: offset, pin, planted and on the toe for each foot, then the seconds since the last frame. */ footLock?: Float32Array;
 }
 /** Per-bone mask for layered upper-body blending: lower stays 0, spine/chest transition smoothly, upper is 1. */
@@ -264,6 +264,15 @@ function handRest(J: Float32Array, side: 0 | 1) {
   if (side) cross(he, hf, hp); else cross(hf, he, hp);
   for (let i = 0; i < 3; i++) hc[i] += hp[i] * 0.026 - hf[i] * 0.008;
 }
+/**
+ * The hand at rest on the joints `J`, right (0) or left (1): the wrist, the ways toward the knuckles, toward the thumb and
+ * out of the palm, how far out the knuckles are, and half how wide they are.
+ */
+export function handFrame(J: Float32Array, side: 0 | 1) {
+  const s = (1 - side) as 0 | 1, h = ARM_CHAIN[s][2] * 3, k = K1[s] * 3, m = K5[s] * 3; handRest(J, s);
+  const knuckle = [0, 1, 2].map(i => (J[k + i] + J[m + i]) / 2 - J[h + i]), across = [0, 1, 2].map(i => J[k + i] - J[m + i]);
+  return { h: [J[h], J[h + 1], J[h + 2]], f: [...hf], e: [...he], p: [...hp], out: dot(knuckle, hf), span: dot(across, he) / 2 };
+}
 /** Where a handle may cross the palm: from a little toward the wrist to steeply along the forearm, in radians. */
 const slant = (a: number[], d: number[]) => Math.max(-0.35, Math.min(0.95, Math.asin(Math.max(-1, Math.min(1, dot(a, d))))));
 /** The slant each hand was last turned for. */
@@ -365,8 +374,10 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   if (detail === 0) { wrist(J, FOREL, HANDL); wrist(J, FORER, HANDR); }
   // Fingers rest a little curled toward the palm, and close at both joints into a fist or round a grip.
   for (const [f, tip, s] of [[FINGL, TIPL, 0], [FINGR, TIPR, 1]] as const) {
-    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, r = p.reach?.[s ? 0 : 1], close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8, r ? r.w * (r.close ?? (r.d ? 0.85 : 0)) : 0), side = s ? -1 : 1;
-    turn(dx / l, dy / l, dz / l, (0.16 + 1.15 * close) * side); L.set(A, f * 4); turn(dx / l, dy / l, dz / l, (0.22 + 1.45 * close) * side); L.set(A, tip * 4);
+    const a = K1[s] * 3, b = K5[s] * 3, dx = J[b] - J[a], dy = J[b + 1] - J[a + 1], dz = J[b + 2] - J[a + 2], l = Math.hypot(dx, dy, dz) || 1, r = p.reach?.[s ? 0 : 1], close = Math.max(p.fist, s ? Math.max(p.phone * 0.62, p.aim * 0.9) : p.aim * 0.8, r && !r.d ? r.w * (r.close ?? 0) : 0), side = s ? -1 : 1;
+    // On a handle the finger bones go straight, with the hand: `grip` in peopleGrip.ts shapes the fingers round it.
+    const bare = r?.d && detail < 2 ? 1 - r.w : 1;
+    turn(dx / l, dy / l, dz / l, (0.16 + 1.15 * close) * bare * side); L.set(A, f * 4); turn(dx / l, dy / l, dz / l, (0.22 + 1.45 * close) * bare * side); L.set(A, tip * 4);
   }
   for (let b = 0; b < BONES; b++) { norm(L, b * 4); const q = PARENT[b]; if (q < 0) G.set(L.subarray(0, 4), 0); else mul(G, b * 4, G, q * 4, L, b * 4); }
   const falling = p.b.clip === 'fall' ? p.mix : p.a.clip === 'fall' ? 1 - p.mix : 0;
@@ -427,7 +438,7 @@ export function solve(p: Pose, J: Float32Array, tall: number, x: number, y: numb
   }
   const c = Math.cos(yaw), s = Math.sin(yaw), k = tall;
   if (p.reach && p.grip) for (const side of [1, 0] as const) {
-    const o = side ? 0 : 6, g = p.grip; heldAt(J, side, g, o);
+    const o = side ? 0 : 6, g = p.grip; heldAt(J, side, g, o); g[12 + o / 6] = slanted[side];
     const gx = g[o], gy = g[o + 1] + rise, gz = g[o + 2], dx = g[o + 3], dz = g[o + 5];
     g[o] = x + k * (c * gx + s * gz); g[o + 1] = y + k * gy; g[o + 2] = z + k * (c * gz - s * gx); g[o + 3] = c * dx + s * dz; g[o + 5] = c * dz - s * dx;
   }

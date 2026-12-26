@@ -3,6 +3,10 @@ import { Sim } from '../src/sim/sim';
 import { addWay, closeEndings, endRun, endingsOpen, openEndings, passOn, pastBosses, recordRun, runOver } from '../src/sim/endings';
 import { WAYS_OUT, windowOpen } from '../src/sim/war';
 import { afterTheWar } from '../src/tour/afterwar';
+import { sentence, span } from '../src/sim/prison';
+import { wayRows } from '../src/ui/endings';
+import type { Action, Row } from '../src/ui/panel';
+import type { Game } from '../src/game/game';
 
 const after = () => { const s = new Sim(7, { rivals: 1 }); afterTheWar(s); return s; };
 
@@ -33,5 +37,15 @@ describe('a plea', () => {
   it('is on offer after the war, and serving it closes the other ways out', () => {
     const s = after(), way = WAYS_OUT.find(w => w.label === 'Take a plea')!; expect(way.off!(s)).toBeNull();
     way.take(s); expect(s.state.stats['ending:prison']).toBe(1); expect(endingsOpen(s)).toBe(false); expect(runOver(s)).toBeNull();
+  });
+  it('is not served by one tap: the warning names the years, and a second yes serves them', () => {
+    const s = after(), g = { sim: s, wanted: false, crowd: { list: [] } } as unknown as Game;
+    const find = (rows: Row[], label: string) => rows.find((r): r is Action => 'label' in r && r.label === label);
+    find(wayRows(g), 'Take a plea')!.run();
+    expect(s.state.x.prison.terms).toBe(0); expect(s.state.stats['ending:prison']).toBeUndefined();
+    const warned = wayRows(g), text = warned.map(r => ('p' in r ? r.p : '')).join(' ');
+    expect(text).toContain(`You would serve ${span(sentence(s, true))} in federal prison.`); expect(s.state.x.prison.terms).toBe(0);
+    find(warned, 'Yes: Take a plea')!.run();
+    expect(s.state.x.prison.terms).toBe(1); expect(s.state.stats['ending:prison']).toBe(1);
   });
 });
