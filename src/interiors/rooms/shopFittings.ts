@@ -2,8 +2,8 @@ import type { Shape } from '../../render/shape';
 import { counterStools, disc } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
-import { warmer } from './shopDetail';
-import { barStools, COUNTER } from './shopfront';
+import { binFront, warmer } from './shopDetail';
+import { barStools, COUNTER, shopFixtures } from './shopfront';
 
 const dark = 0x24272b, chrome = 0xc3c9cb;
 
@@ -28,6 +28,29 @@ function drums(a: Shape, count: number, pitch: number, enamel: number) {
 
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'garden') {
+    const lane = z - 0.85, lean = k.drawn > 10800;
+    const side = a.at(w - 0.7, 0, 0.8, -Math.PI / 2);
+    if (!lean) binFront(side, lane - 0.8, 0.7, false);
+    a.box(w - 0.16, 2.36, 0.9, w, 2.41, lane, a.flat(dark));
+    a.box(w - 0.13, 2.31, 0.9, w - 0.03, 2.36, lane, a.flat(0xffe9b4, 1));
+    shopFixtures(l, {
+      face() {},
+      box(x, v, end, back, y, h, p) {
+        if (p.tex !== 'leaves') return;
+        const pot = a.at((x + end) / 2, y, (v + back) / 2);
+        const clay = a.flat(0xb7603d);
+        pot.lathe(0, 0, [[0.14, 0], [0.19, 0.17], [0.21, 0.17], [0.21, 0.215], [0, 0.215]], [clay, clay, a.flat(0xd08051), a.flat(0x442d20)], lean ? 5 : 8);
+        if (!lean) a.box(x, y, v, end, y + 0.05, v + 0.035, clay);
+        const rise = h - y - 0.21;
+        for (let i = 0; i < (lean ? 1 : 3); i++) {
+          const offset = i === 0 ? 0 : i === 1 ? -0.115 : 0.115;
+          const r = rise * (i ? 0.33 : 0.5);
+          pot.blob(offset, 0.21 + r, offset, 0.14, r, 0.14, p, v + i, 0.09, 5, 3);
+        }
+      },
+    });
+  }
   if (l.biz === 'diner') {
     const e = w - 1.5, x = 0.6 + Math.min(1.5, e / 3) * 2;
     if (k.drawn > 11500) {

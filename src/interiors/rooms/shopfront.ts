@@ -161,7 +161,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     }
     case 'garden': {
       counter(P('crate', 0xe8d8c0, 1.1), P('wood', 0xd8c0a0)); back(0.3, 0.9, Math.min(E, 3.4), 2.1, P('covers', 0xc8f0b0, 1.5)); if (E > 4) back(3.6, 0.2, E, 2.1, P('shelf', 0xb8d0a0, 1.6)); sign(0x2f7a3c); till();
-      o.box(W - 0.7, 0.8, W, lane, 0, 0.7, P('wood', 0xb89870, 1.4), F(0x4a3628), true); for (let v = 0.9; v < Math.min(lane - 0.5, 4.2); v += 0.8) o.box(W - 0.62, v, W - 0.08, v + 0.6, 0.7, 1.15 + rng.next() * 0.45, P('leaves', rng.pick([0xffffff, 0xd8f0a0, 0xf0c8c0]), 0.8)); onRight(0.9, 2.3, lane, 2.36, F(kind === 0 ? 0xe070ff : 0xfff0c0, 1)); break;
+      o.box(W - 0.7, 0.8, W, lane, 0, 0.7, P('wood', 0xb89870, 1.4), F(0x4a3628), true); for (let v = 0.9; v < Math.min(lane - 0.5, 4.2); v += 0.8) o.box(W - 0.62, v, W - 0.08, v + 0.6, 0.7, 1.15 + rng.next() * 0.45, P('leaves', rng.pick([0xffffff, 0xd8f0a0, 0xf0c8c0]), 0.8), undefined, false, true); onRight(0.9, 2.3, lane, 2.36, F(kind === 0 ? 0xe070ff : 0xfff0c0, 1)); break;
     }
     case 'print': {
       counter(P('panel', 0x98a8b8, 1.5), F(0xe8e8e4)); back(0.3, 1, Math.min(E, 3.3), 2.1, P('poster', 0xffffff, 0.75)); if (E > 4.2) back(3.6, 0.3, E, 2.1, P('crate', 0xf4f4f0, 0.5)); sign(kind === 1 ? 0x7a3020 : 0x1c80a0); till();

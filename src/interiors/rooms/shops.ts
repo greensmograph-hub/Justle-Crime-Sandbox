@@ -62,7 +62,13 @@ const garden: Decorator = k => {
   strips(k); const f = plan(k), { s } = f;
   // Tents under purple light in the hydroponics shops, benches of seedlings in the garden centres.
   halves(f, (z, i) => {
-    if (s.v === 0 && !i) { const t = put(k, 'left', 0, 1, Math.min(1.8, deep(z)), 1.3); if (t) { t.box(0, 0, 0, t.w, 2.05, 1.3, k.flat(0x24262a)); t.face(0.15, 0.1, t.w - 0.15, 1.9, 1.32, k.flat(0xb050e0, 1)); for (let x = 0.3; x < t.w - 0.5; x += 0.5) { t.face(x, 0.1, x + 0.4, 0.4, 1.36, k.flat(0x2c2c2c)); t.face(x - 0.03, 0.4, x + 0.43, 1.1 + k.rng.next() * 0.5, 1.35, k.paint('leaves', 0xe0b0ff, 0.8, 1)); } } }
+    if (s.v === 0 && !i) { const t = put(k, 'left', 0, 1, Math.min(1.8, deep(z)), 1.3); if (t) {
+      k.trim.push(() => {
+        frame(t.art.at(0.09, 0.05, 1.3), t.w - 0.18, 1.91, 0x565860, 0.055, 0.08);
+        t.art.tube(0.1, 1.86, 1.37, t.w - 0.1, 1.86, 1.37, 0.074, k.flat(0x333039), 0.074, 7, true);
+        for (let j = 0; j < 4; j++) t.art.box(0.22, 1.58 + j * 0.05, 1.32, 0.52, 1.61 + j * 0.05, 1.36, k.flat(0x38383c));
+      });
+      t.box(0, 0, 0, t.w, 2.05, 1.3, k.flat(0x24262a)); t.face(0.15, 0.1, t.w - 0.15, 1.9, 1.32, k.flat(0xb050e0, 1)); for (let x = 0.3; x < t.w - 0.5; x += 0.5) { t.face(x, 0.1, x + 0.4, 0.4, 1.36, k.flat(0x2c2c2c)); t.face(x - 0.03, 0.4, x + 0.43, 1.1 + k.rng.next() * 0.5, 1.35, k.paint('leaves', 0xe0b0ff, 0.8, 1)); } } }
     const y = { ...z, u0: z.u0 + (i ? 0.1 : s.v === 0 ? 2.1 : 0.1), u1: z.u1 - 0.1 };
     rows(k, y, 'back', 1.3, 0.8, 0.8, 0.8, (c, n) => {
       if ((n + i) % 3 === 2) { for (let q = 0; q < 3; q++) { for (const e of [0, 1]) M.sack(c.art, 0.02 + (q % 2) * 0.06 + e * 0.61, q * 0.17, 0.05, 0.62 + (q % 2) * 0.06 + e * 0.61, q * 0.17 + 0.19, 0.75, [0x8a6a48, 0xc8b058, 0x6a8a50][q]); c.solid(0, 0, 0.05, 1.3, 0.52, 0.75); } return; }
