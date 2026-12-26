@@ -138,13 +138,15 @@ export class Kit {
     }
   }
   /** Something flat on a wall, such as a poster, a clock or a sign. Takes no floor. */
-  hang(w: number, y0: number, y1: number, p: Paint, sides: Side[] = this.rng.shuffle<Side>(['left', 'right', 'back']), /** What to frame it in, if anything. */ frame?: Paint) {
+  hang(w: number, y0: number, y1: number, p: Paint, sides: Side[] = this.rng.shuffle<Side>(['left', 'right', 'back']), /** What to frame it in, if anything. */ frame?: Paint, trim?: (art: Shape) => void) {
     for (const s of sides) {
       const len = s === 'front' || s === 'back' ? this.w : this.d;
       for (let k = 0; k < 6; k++) {
         const a = 0.1 + this.rng.next() * (len - w - 0.2), r = this.strip(s, a, 0, a + w, 0.04);
         if (a < 0.1 || (this.slant && !this.free(r.u0, r.v0, r.u1, r.v1)) || this.taken.some(t => hits(t, { u0: r.u0 + this.room.u0, u1: r.u1 + this.room.u0, v0: r.v0 + this.room.v0, v1: r.v1 + this.room.v0 })) || this.glazed(s, a, w)) continue;
-        const f = this.frame(s, a, 0, w, 0.04); if (frame) picture(f.art, 0, y0, w, y1 - y0, frame, p); else f.face(0, y0, w, y1, 0.03, p); return true;
+        const f = this.frame(s, a, 0, w, 0.04); if (frame) picture(f.art, 0, y0, w, y1 - y0, frame, p); else f.face(0, y0, w, y1, 0.03, p);
+        if (trim) this.trim.push(() => trim(f.art));
+        return true;
       }
     }
     return false;

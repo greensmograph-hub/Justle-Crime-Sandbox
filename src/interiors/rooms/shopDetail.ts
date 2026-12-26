@@ -97,7 +97,18 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
-      if (l.biz === 'jewelry' && paint.tex === 'jewels') {
+      if (l.biz === 'streetwear' && paint.tex === 'cloth') {
+        if (y0 === 0.3) {
+          panel.tube(0, 1.56, 0.11, width, 1.56, 0.11, 0.024, a.flat(steel), 0.024, 6);
+          for (const x of [0, width - 0.055]) panel.box(x, 1.53, 0, x + 0.055, 1.59, 0.13, a.flat(steel));
+        } else {
+          const mid = width / 2;
+          panel.box(mid - 0.02, 0.73, 0.07, mid + 0.02, 0.86, 0.11, a.flat(steel));
+          panel.box(0.04, 0, 0.04, width - 0.04, 0.75, 0.12, paint);
+          panel.box(-0.035, 0.5, 0.03, width + 0.035, 0.73, 0.115, paint);
+          panel.face(mid - 0.085, 0.67, mid + 0.085, 0.75, 0.122, a.flat(charcoal));
+        }
+      } else if (l.biz === 'jewelry' && paint.tex === 'jewels') {
         frame(panel, width, height, brass);
         for (let x = 0.9; x < width; x += 0.9) panel.box(x, 0, 0, x + 0.025, height, 0.065, a.flat(brass));
         for (const y of [0.05, 0.7]) panel.box(0, y, 0, width, y + 0.035, 0.12, a.flat(0x391e25));
