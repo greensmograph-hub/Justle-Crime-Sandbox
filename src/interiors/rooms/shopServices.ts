@@ -25,6 +25,14 @@ function copier(a: Shape) {
 export function services(k: Kit, a: Shape) {
   const w = k.w, d = k.d, z = d - COUNTER;
   switch (k.plan.lot.biz) {
+    case 'cycles': {
+      const panel = a.at(w - 0.08, 0.18, z - 0.02, Math.PI);
+      frame(panel, w - 1.36, 0.7, dark);
+      for (let x = 0.16; x < w - 1.58; x += 0.65) {
+        panel.tube(x, 0.04, 0.025, x + 0.16, 0.66, 0.025, 0.025, a.flat(steel), 0.025, 4);
+      }
+      break;
+    }
     case 'print': {
       const count = Math.min(3, Math.floor(z - 1.65));
       for (let i = 0; i < count; i++) copier(a.at(w, 0, 0.8 + i, -Math.PI / 2));

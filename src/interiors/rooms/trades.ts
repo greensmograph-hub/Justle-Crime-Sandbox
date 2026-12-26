@@ -30,6 +30,16 @@ export const TRADES: Partial<Record<BizKind, Decorator>> = {
     // Bicycles for sale along the walls and across the middle, two high where there is room. render/bicycles.ts draws them, with the same model that is ridden.
     const L = BICYCLE.len + 0.1, list: Shown[] = [];
     const stand = (s: Spot, two: boolean) => {
+      k.trim.push(() => {
+        const a = s.art, metal = k.flat(0x717880), stop = k.flat(0xd4a42a);
+        for (const x of [0.05, s.w - 0.05]) {
+          for (const y of two ? [0.06, 1.06] : [0.06]) {
+            a.box(x - 0.023, y, s.d / 2 - 0.076, x + 0.023, y + 0.085, s.d / 2 + 0.076, stop);
+          }
+          for (const z of [0.04, s.d - 0.1]) a.box(x - 0.04, 0, z, x + 0.04, 0.045, z + 0.06, metal);
+          if (two) a.tube(x, 0.63, 0.04, x, 1.015, s.d / 2, 0.021, metal, 0.021, 4);
+        }
+      });
       RACK(s.art, s.w, s.d, two); s.solid(0, 0, 0, s.w, two ? 2 : 1.1, s.d);
       for (const y of two ? [0.06, 1.06] : [0.06]) { const i = list.length, [x0, h, z0] = s.art.world(s.w / 2, y, s.d / 2), [x1, , z1] = s.art.world(s.w / 2 + 1, y, s.d / 2), grade = ([1, 2, 0] as const)[i % 3]; list.push({ x: x0, y: h, z: z0, yaw: Math.atan2(-(x1 - x0), -(z1 - z0)), grade, seed: k.plan.lot.id * 7 + i }); }
     };
