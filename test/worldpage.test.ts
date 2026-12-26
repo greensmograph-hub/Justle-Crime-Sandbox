@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { storyOf, ticks, folderName } from '../src/ui/worldpage';
+import { storyOf, ticks, folderName, folderSub } from '../src/ui/worldpage';
+import { openEndings } from '../src/sim/endings';
+import { Sim } from '../src/sim/sim';
+import type { Game } from '../src/game/game';
 
 describe('the World pages of the phone', () => {
   it('lights eight ticks in step with the number, and at least one for anything above none', () => {
@@ -15,4 +18,9 @@ describe('the World pages of the phone', () => {
     expect(storyOf('Day 8: Somebody is somebody in this town now').cat).toBe('town');
   });
   it('names the city folder as the design does', () => { expect([folderName('City'), folderName('News')]).toEqual(['City & Laws', 'News']); });
+  it('says the ways out are open on the Rivals folder, only once something has opened them', () => {
+    const sim = new Sim(7), g = { sim } as Game;
+    expect(folderSub(g, 'Rivals').text).not.toBe('Ways out open');
+    openEndings(sim, 'A test', 48); expect(folderSub(g, 'Rivals')).toEqual({ text: 'Ways out open', level: 'cash' });
+  });
 });
