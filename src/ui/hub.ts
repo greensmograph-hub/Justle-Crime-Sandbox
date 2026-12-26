@@ -32,7 +32,7 @@ export interface HubState { section: string; /** The page picked inside World an
 export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1, station: '', pane: 'station', crew: -1, trouble: false, job: '', plans: freshPlanning() });
 /** Where each page of the classic phone lives now. */
 export function aim(st: HubState, tab: string) {
-  if (tab === 'Map' || tab === 'Order') st.section = tab;
+  if (tab === 'Map') st.section = tab;
   else if (tab === 'Empire') { st.section = 'Empire'; st.place = OVERVIEW; }
   else if (tab === 'Heist') { st.section = 'Jobs'; st.job = 'heist'; }
   else { st.section = ME.includes(tab) ? 'Me' : 'World'; st.sub[st.section] = tab; }
@@ -42,8 +42,8 @@ export interface HubHooks {
   crewCard(p: Person): View; computer(f: Furn): void; mark(lot: number): void; mapEl(): HTMLElement; help(topic: string): void;
   leave: View['leave']; swap: { label: string; run: () => void };
 }
-const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Order', 'Heist', ...ME];
-const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', Order: 'bank', World: 'bad', Me: 'plain' };
+const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Heist', ...ME];
+const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', World: 'bad', Me: 'plain' };
 
 const actButton = (panel: Panel, a: Action) => { const b = press(panel, a.main && !a.off ? 'act main' : 'act', a.run, el('span', '', el('b', '', a.label), ...(a.note ? [el('small', '', a.note)] : []))); b.disabled = !!a.off; return b; };
 /** A line in the list column. */
@@ -111,7 +111,7 @@ function floor(g: Game, panel: Panel, st: HubState, lot: number, list: Station[]
   const auto = hands && sim.state.furn.some(f => f.lot === lot && FURN[f.kind].recipe);
   const room = el('div', `room${bad ? ' bad' : ''}`, el('span', 'wall', hands ? 'INTERIOR FLOOR · DRAG CREW ONTO STATIONS' : 'INTERIOR FLOOR'));
   if (auto) room.append(put(el('div', 'autotend', el('b', '', `⚙ Auto-tend (any ${HANDFUL})`), worn(g, panel, 'auto', lot), el('small', '', 'Drop operator here')), 'auto'));
-  room.append(list.length ? grid : el('p', 'calm', 'An empty room. Order something from the Order page.'), put(el('div', `door${guarded.startsWith('NO') ? ' bad' : ''}`, el('b', '', `🛡 DOOR · ${guarded}`), worn(g, panel, 'door', lot), ...(hands ? [el('small', '', 'Drop guard')] : [])), 'door'));
+  room.append(list.length ? grid : el('p', 'calm', 'An empty room. Order something for it on your computer.'), put(el('div', `door${guarded.startsWith('NO') ? ' bad' : ''}`, el('b', '', `🛡 DOOR · ${guarded}`), worn(g, panel, 'door', lot), ...(hands ? [el('small', '', 'Drop guard')] : [])), 'door'));
   return room;
 }
 function inspector(panel: Panel, s: Station | undefined) {
@@ -163,7 +163,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
   const { sim } = g, s = sim.state, p = hooks.pages(), places = sim.owned().map(b => b.lot), crew = sim.crew(), warn = alerts(g, panel, st);
   const building = landOf(sim).building, home = places.length === 1 && building < 0 && !crew.length ? 'Home' : 'Empire';
   const world = p.names.filter(n => !HANDLED.includes(n)), mine = p.names.filter(n => ME.includes(n));
-  const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Empire', 'Jobs', 'Order', ...(world.length ? ['World'] : []), 'Me'];
+  const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Empire', 'Jobs', ...(world.length ? ['World'] : []), 'Me'];
   if (!sections.includes(st.section)) st.section = 'Empire';
   const sec = st.section;
   const rail: RailItem[] = sections.map(n => ({
@@ -177,7 +177,6 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
 
   if (sec === 'Alerts') return view({ body: alertList(panel, warn) });
   if (sec === 'Map') return view({ body: hooks.mapEl() });
-  if (sec === 'Order') return view({ rows: p.rows('Order'), single: true });
 
   if (sec === 'Empire') {
     if (st.place !== OVERVIEW && !(st.place === BUILDING && building >= 0) && !(st.place === EVERYONE && crew.length) && !places.includes(st.place)) st.place = places.find(l => isHere(g, l)) ?? places[0] ?? OVERVIEW;

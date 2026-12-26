@@ -14,6 +14,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'whistle'
   /** Small hard wheels and a loose steel frame. */
   | 'rattle'
+  /** Trade work: a hammer on a nail, a hand saw through a board and a trowel drawn across plaster. */
+  | 'hammer' | 'saw' | 'trowel'
   /** A bicycle: one click of the freewheel, its bell, and a playing card in the spokes. */
   | 'freewheel' | 'bikebell' | 'cards'
   /** What lives in the city besides people, and a ball on asphalt. */
@@ -230,6 +232,21 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const f = low(1100), thud = sweep(150, 62, 0.02), second = 0.1 + rnd() * 0.02;
     const one = (t: number) => (t < 0 ? 0 : thud(t) * decay(t, 0.035) + 0.35 * Math.sin(TAU * 420 * t) * decay(t, 0.012));
     return close(normal(make(0.32, t => one(t) + 0.35 * one(t - second) + f(rnd()) * 1.2 * (decay(t, 0.03) + 0.3 * decay(t - second, 0.02)))));
+  } },
+  // Steel on a nail head, and the board under it taking the blow.
+  hammer: { level: 0.3, variants: 4, bend: 0.07, wave: () => {
+    const f = band(2900, 2), body = sweep(230, 110, 0.02), ping = 1700 + rnd() * 260;
+    return close(normal(make(0.24, t => f(rnd()) * 2.2 * decay(t, 0.006) + 0.9 * body(t) * decay(t, 0.035) + 0.4 * bell(t, ping, 0.035))));
+  } },
+  // One stroke of the teeth through wood.
+  saw: { level: 0.14, variants: 4, bend: 0.1, wave: () => {
+    const f = band(1700 + rnd() * 500, 1.8), g = low(4200); let p = 0;
+    return close(normal(make(0.34, t => { p += (95 + 140 * Math.sin(Math.PI * Math.min(1, t / 0.34))) / SR; return g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.34)) * (0.45 + (p % 1 < 0.35 ? 1.4 : 0)); })));
+  } },
+  // A blade pulled over wet plaster, with grit under it.
+  trowel: { level: 0.1, variants: 4, bend: 0.14, wave: () => {
+    const f = band(3400, 1), g = low(900);
+    return close(normal(make(0.42, t => (f(rnd()) * 0.8 + g(rnd()) * 1.6 + (rnd() > 0.992 ? 1.2 : 0)) * Math.sin(Math.PI * Math.min(1, t / 0.42)) ** 1.5)));
   } },
   // Three loose knocks of a steel frame over the grit under its wheels.
   rattle: { level: 0.07, variants: 4, bend: 0.12, wave: () => {
@@ -774,7 +791,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, hammer: 3.2, saw: 2.4, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);

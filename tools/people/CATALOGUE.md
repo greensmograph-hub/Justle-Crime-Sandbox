@@ -46,6 +46,20 @@ All selected takes use adults only. Youth, child, animal, and novelty takes are 
 | `leanWall` | `40_10` | Casual leaning / waiting posture | full | loop | 54–90 | Steady wait lean, minimal foot drift |
 | `stagger` | `22_12` | Stumbling / knocked off balance | full | once | 0–34 | Crisp stumble recoil (`max` 37.8°); hit visual only |
 
+## Trade work
+
+| Clip | Take | What happens |
+| --- | --- | --- |
+| `hammer` | `62_07` | Hammering a nail |
+| `screwdrive` | `62_04` | Driving a screw |
+| `wrench` | `62_02` | Tightening a bolt |
+| `pryNail` | `62_09` | Pulling a nail |
+| `saw` | `62_03` | Sawing with a hand saw |
+| `mop` | `14_15` | Mopping |
+| `sweep` | `13_23` | Sweeping |
+| `wipeWall` | `13_20` | Washing a window |
+| `paintWall` | `15_11` | Painting a wall |
+
 ## Backup good takes (not packed yet)
 
 - `07_04` — Slow walk (`p95` 16.4°, `max` 25.6°, clean feet)

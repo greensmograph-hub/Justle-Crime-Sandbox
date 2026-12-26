@@ -1,3 +1,4 @@
+import type { Side } from './features';
 import { crossingOf, outOfTown } from '../world/country';
 import type { Game } from '../game/game';
 import { cabFor, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
@@ -68,15 +69,16 @@ function openPay(g: Game, panel: Panel) {
   });
 }
 
+/** The taxi's part of the map's side column. */
+export function taxiSide(g: Game): Side | null {
+  const { sim } = g, t = taxis(sim), cab = cabFor(g), head = 'Taxi';
+  if (g.riding) return null;
+  if (cab) return { head, notes: [cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.'], acts: [] };
+  if (t.call) return { head, notes: ['Your taxi is on its way.'], acts: [{ label: 'Call it off', run: () => cancelCall(sim) }] };
+  return { head, notes: [`${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''}. ${outOfTown(g.city, g.player.x) ? 'It has to come out from town, so give it a while.' : 'Or wave one down when its roof sign is lit.'}`], acts: [{ label: '🚕 Call a taxi', off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }] };
+}
+
 export const taxiScreen: Screen = {
-  page: {
-    Order: g => {
-      const { sim } = g, t = taxis(sim), cab = cabFor(g), head: Row = { h: 'Taxi', tone: 'goal' };
-      if (g.riding) return []; if (cab) return [head, { p: cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.' }];
-      if (t.call) return [head, { p: 'Your taxi is on its way.' }, { label: 'Call it off', run: () => cancelCall(sim) }];
-      return [head, { label: 'Call a taxi', note: `${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''} · Comes to the street nearest you. ${outOfTown(g.city, g.player.x) ? 'It has to come out from town, so give it a while' : 'You can also wave one down when its roof sign is lit'}`, off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }];
-    },
-  },
   hud: g => {
     const t = taxis(g.sim).trip, c = g.riding, cab = cabFor(g);
     if (c && t) return [{ text: `Meter ${money(meter(t))}${t.there || t.cut ? '' : ` · ${t.label}, ${Math.round(lengthOf(c, c.path ?? []) / 10) * 10} m to go`}`, tone: 'cash' }];

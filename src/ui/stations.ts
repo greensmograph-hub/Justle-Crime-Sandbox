@@ -9,7 +9,7 @@ import { money, type Biz, type Furn, type Person } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { dirtAt, dirtOf, dirtWord, setCleaner, cleaningPlace, DIRT } from '../sim/dirt';
 import { pestsAt, sendPestControl } from '../sim/pests';
-import { HACK, addAntivirus, avBill, avLevel, hackRisk, riskText } from '../sim/hacking';
+import { HACK, addAntivirus, avBill, avLevel, hackRisk, installed, riskText } from '../sim/hacking';
 import { slotsUsed } from '../sim/hardware';
 import { cooling } from '../sim/online';
 import { hazardOf, threats } from '../sim/risks';
@@ -100,11 +100,13 @@ export function stations(g: Game, panel: Panel, b: Biz, doors: Doors): Station[]
   const pcs = of('computer');
   pcs.forEach((pc, i) => {
     const risk = hackRisk(sim, pc), av = avLevel(pc), alert = !!s.x.hacking.unseen[pc.id], heat = cooling(sim, lot), slots = slotsUsed(sim, pc.id);
-    const facts: Fact[] = [{ label: 'Hack risk a day', value: riskText(risk), n: risk, of: HACK.most, tone: risk >= 0.08 ? 'bad' : 'you' }, { label: 'Anti-virus', value: av ? `Level ${av}` : 'None', tone: av ? 'you' : 'bank' }, { label: 'Slots', value: `${slots} used`, tone: 'you' }];
+    const bare = !installed(sim, 'virus');
+    let facts: Fact[] = [{ label: 'Hack risk a day', value: riskText(risk), n: risk, of: HACK.most, tone: risk >= 0.08 ? 'bad' : 'you' }, { label: 'Anti-virus', value: av ? `Level ${av}` : 'None', tone: av ? 'you' : 'bank' }, { label: 'Slots', value: `${slots} used`, tone: 'you' }];
     if (alert) facts.push({ label: 'Alert', value: 'Break-in', tone: 'bad' });
     if (heat.pace < 1) facts.push({ label: 'Cooling', value: `${Math.round(heat.pace * 100)}% speed`, n: heat.pace, of: 1, tone: 'bad' });
-    add(`pc-${pc.id}`, '🖥️', pcs.length > 1 ? `Computer ${i + 1}` : 'Computer', facts, pick(alert && ['bad', 'Break-in'], heat.pace < 1 && ['bad', 'Overheating'], !av && ['bank', 'No anti-virus'], ['you', 'Secure'])!,
-      [inPerson(g, lot, 'Open desktop', () => doors.computer(pc)), ...(av < HACK.av.levels ? [{ label: '+1 Anti-virus', note: `${money(HACK.av.fee)} a day`, run: () => addAntivirus(sim, pc.id) }] : [])]);
+    if (bare) facts = facts.filter(x => x.label === 'Slots' || x.label === 'Cooling');
+    add(`pc-${pc.id}`, '🖥️', pcs.length > 1 ? `Computer ${i + 1}` : 'Computer', facts, pick(alert && ['bad', 'Break-in'], heat.pace < 1 && ['bad', 'Overheating'], !av && !bare && ['bank', 'No anti-virus'], ['you', bare ? 'Ready' : 'Secure'])!,
+      [inPerson(g, lot, 'Open desktop', () => doors.computer(pc)), ...(!bare && av < HACK.av.levels ? [{ label: '+1 Anti-virus', note: `${money(HACK.av.fee)} a day`, run: () => addAntivirus(sim, pc.id) }] : [])]);
   });
 
   const room = Math.floor(here.reduce((n, f) => n + (FURN[f.kind].stores ?? 0), 0) * rackRoom(sim, lot));

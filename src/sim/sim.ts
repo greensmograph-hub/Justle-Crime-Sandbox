@@ -1,4 +1,5 @@
 import { mountOnWalls } from './wallfit';
+import { giveHomePc } from './homepc';
 import { flatAt } from './landlord';
 import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
@@ -139,7 +140,7 @@ export const cornersToWin = (corners: number, share: number) => Math.round(corne
 export function goalsFor(corners: number, o: Options): Goal[] {
   const win = cornersToWin(corners, o.win), early = Math.round((win * 10) / 32);
   return [
-    { text: 'Plant your planter', hint: 'A plant at your place is half grown: water it when the soil looks dry. Carry the potting soil to the planter so the next one is ready to go in.', done: s => (s.state.stats.started ?? 0) > 0 },
+    { text: 'Plant your planter', hint: 'A plant at your place is half grown: water it when the soil looks dry. Carry the potting soil to the planter so the next one is ready to go in. Order more on your computer at home.', done: s => (s.state.stats.started ?? 0) > 0 },
     { text: 'Sell weed to someone who trusts you', hint: 'Your cousin will buy once the bar opens at 5 PM. People on the street buy any time, but rarely loose: bag it first. Shops need trust first.', done: s => (s.state.stats.sales ?? 0) > 0 },
     { text: 'Spend a favor on an introduction', hint: 'Ask someone who owes you to vouch for you.', done: s => (s.state.stats.intros ?? 0) > 0 },
     { text: 'Turn a friendly shop into a front', hint: `Needs ${TRUST_TO_FRONT} trust, a favor and ${money(FRONT_COST)}.`, done: s => s.state.biz.some(b => b.status === 'front' && b.faction === 0) },
@@ -185,6 +186,7 @@ export class Sim {
     this.goals = goalsFor(turf(this.city), this.options);
     makeReady(this);
     mountOnWalls(this);
+    giveHomePc(this);
   }
   /** What every feature together makes of a number, 1 being ordinary. See Bend in features.ts. */
   bend(what: Bend, p?: Person, lot?: number) { return bend(this, what, p, lot); }
@@ -1118,6 +1120,7 @@ export class Sim {
     }
     this.spreadInfluence();
     if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} in envelopes, ${money(paid)} wages`);
+    giveHomePc(this);
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
   footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1) * tradeLeft(this, b.lot) * dirtFootfall(this, b.lot); }

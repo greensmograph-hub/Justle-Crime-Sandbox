@@ -8,9 +8,9 @@ const game = () => { const sfx = vi.fn(), g = { puffs: [], sfx, furnPoint: () =>
 describe('juice', () => {
   it('keeps only a few puffs waiting to be drawn', () => {
     const { g } = game();
-    for (let i = 0; i < 20; i++) puff(g, { x: i, y: 0, z: 0 }, 'soil');
-    expect(g.puffs.length).toBe(8);
-    expect(g.puffs[7].x).toBe(19);
+    for (let i = 0; i < 40; i++) puff(g, { x: i, y: 0, z: 0 }, 'soil');
+    expect(g.puffs.length).toBe(24);
+    expect(g.puffs[23].x).toBe(39);
   });
   it('counts out a big deal for longer than a small one', () => {
     const count = (total: number) => { const { g, sfx } = game(); paid(g, total); for (let i = 0; i < 40; i++) juicePlay.step!(g, 0.05); return sfx.mock.calls.filter(c => c[0] === 'tick').length; };

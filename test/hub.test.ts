@@ -10,7 +10,7 @@ const floor = (s: Sim) => stations(game(s), {} as never, s.bizAt(s.city.home)!, 
 
 describe('new phone', () => {
   it('lays a place out as stations, the worst first', () => {
-    const s = new Sim(4); for (const k of ['planter', 'planter', 'shelf', 'computer'] as const) furnish(s, s.city.home, k);
+    const s = new Sim(4); s.state.furn = s.state.furn.filter(f => f.kind !== 'computer'); for (const k of ['planter', 'planter', 'shelf', 'computer'] as const) furnish(s, s.city.home, k);
     const list = floor(s), rank = { bad: 0, bank: 1, you: 2, cash: 3 };
     expect(list.map(x => x.name)).toEqual(expect.arrayContaining(['Planter ×3', 'Computer', 'Storage', 'Security']));
     expect(list.map(x => rank[x.tone])).toEqual(list.map(x => rank[x.tone]).sort());
@@ -18,7 +18,7 @@ describe('new phone', () => {
     expect(list.find(x => x.id === 'm-planter')!.status).toBe('Low potting soil');
   });
   it('only points the way to a computer you are not sitting at', () => {
-    const s = new Sim(4); furnish(s, s.city.home, 'computer');
+    const s = new Sim(4); s.state.furn = s.state.furn.filter(f => f.kind !== 'computer'); furnish(s, s.city.home, 'computer');
     expect(floor(s).find(x => x.id.startsWith('pc-'))!.acts[0].label).toBe('Mark on map');
   });
   it('counts a day against a place and lists only jobs on offer', () => {

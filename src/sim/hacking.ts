@@ -9,7 +9,7 @@ import { share } from './schedule';
 import { ONLINE } from './data';
 import type { Feature } from './features';
 import { wiring, type Machine } from './hardware';
-import { workload } from './online';
+import { workload, hasKiosk } from './online';
 import type { Furn, Result, Sim } from './sim';
 
 export const HACK = {
@@ -23,7 +23,7 @@ export const HACK = {
 };
 export interface Break { computer: number; lot: number; at: number; day: number; text: string }
 export interface Hacking {
-  /** Break-ins, newest first. */ log: Break[];
+  /** Break-ins, newest first. */ log: Break[]; /** Programs that have arrived on the desktop. */ apps?: Partial<Record<Program, boolean>>;
   /** Computer to a break-in nobody has seen on its screen yet. */ unseen: Record<number, string>;
   /** What coin was worth each morning, oldest first, for the chart. */ prices: number[];
 }
@@ -46,9 +46,23 @@ export function breakIn(sim: Sim, pc: Furn, rng: Rng): string | null {
 }
 
 export const computers = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'computer');
+/** The two programs that are not on a computer until there is a use for them. Once on, they stay. */
+export type Program = 'coin' | 'virus';
+const INSTALLED: Record<Program, string> = { coin: 'CoinTrader 98 is now on your computer', virus: 'ShieldGuard 2000 is now on your computer: there is something on it worth hacking' };
+export function installed(sim: Sim, app: Program) {
+  const s = sim.state, h = s.x.hacking; if (h.apps?.[app]) return true;
+  const has = (...kinds: string[]) => s.furn.some(f => kinds.includes(f.kind));
+  // A rig or coin in hand is crypto. Anything hackers would want, or a save that already guards against them, is the rest.
+  return app === 'coin' ? has('rig') || s.crates.some(c => c.furn === 'rig') || s.online.coins > 0 || hasKiosk(sim)
+    : has('rig', 'phonewall', 'node', 'burner') || s.online.coins > 0 || h.log.length > 0 || computers(sim).some(pc => pc.av || pc.subs);
+}
+/** Keeps a program once it has arrived, and says so the once. */
+function install(sim: Sim) {
+  for (const app of ['coin', 'virus'] as const) if (!sim.state.x.hacking.apps?.[app] && installed(sim, app)) { (sim.state.x.hacking.apps ??= {})[app] = true; sim.say(`${INSTALLED[app]}.`); }
+}
 /** Anti-virus on this computer, 0 to 3. A licence bought outright in an older save counts as the first level. */
 export const avLevel = (pc: Furn) => Math.min(HACK.av.levels, (pc.av ? 1 : 0) + (pc.subs ?? 0));
-export const unprotected = (sim: Sim) => computers(sim).filter(f => !avLevel(f));
+export const unprotected = (sim: Sim) => (installed(sim, 'virus') ? computers(sim) : []).filter(f => !avLevel(f));
 /** Dollars a day, roughly, that the machines on this computer make. */
 export function pcMakes(sim: Sim, pc: Furn, host = wiring(sim).host): number {
   return sim.state.furn.reduce((n, f) => n + (host.get(f.id) === pc.id ? HACK.makes[f.kind as Machine] : 0), 0);
@@ -94,6 +108,7 @@ export const hacking = {
   },
   hour(sim) {
     const pcs = computers(sim); if (!pcs.length) return;
+    install(sim); if (!installed(sim, 'virus')) return;
     const h = sim.state.x.hacking, host = wiring(sim).host;
     for (const pc of pcs) {
       const b = sim.bizAt(pc.lot); if (!b || sim.isClosed(b)) continue;

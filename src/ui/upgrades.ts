@@ -70,7 +70,7 @@ export const upgradesScreen: Screen = {
       const s = siteAt(sim, b.lot), left = s?.due ? s.due - sim.state.day : line.days, full = (s?.rounds ?? 0) >= BUILD.waits;
       rows.push({ h: 'Side goods', tone: 'goal' }, { p: `This shop turns out ${listGoods(sideRound(sim, b))} every ${line.days} days. ${full ? 'It has stopped until you clear what is waiting.' : left <= 1 ? 'More tomorrow morning.' : `More in ${left} days.`} With room on a rack here it goes there by itself.` }, ...waitingRows(g, b));
     }
-    if (!sim.has(b.lot, 'workbench')) rows.push({ p: 'A workbench in here lets you build upgrades. Order one on your phone.' });
+    if (!sim.has(b.lot, 'workbench')) rows.push({ p: 'A workbench in here lets you build upgrades. Order one on your computer.' });
     return rows;
   },
   page: {

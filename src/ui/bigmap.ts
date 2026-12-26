@@ -11,6 +11,8 @@ import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } 
 import { TONES, sideTone, type Tone } from './tone';
 import { tillOf } from '../sim/fronts';
 import type { Game } from '../game/game';
+import { taxiSide } from './taxi';
+import { wholesaleSide } from './wholesale';
 
 export const MAX_PINS = 20;
 const wealth = (w: number) => (w > 1.2 ? 'rich' : w > 0.95 ? 'comfortable' : w > 0.75 ? 'getting by' : 'struggling');
@@ -51,7 +53,7 @@ export class BigMap {
   private view = el('div', 'view'); private cv = el('canvas'); private side = el('aside'); private tip = el('div', 'tip');
   /** Screen pixels to a base-map pixel, and the base-map point in the middle. */
   private zoom = 0; private cx = 0; private cy = 0; private w = 0; private h = 0;
-  private hide = new Set<Layer>(); private only = new Set<Place>(); private districtsOpen = false;
+  private said = ''; private hide = new Set<Layer>(); private only = new Set<Place>(); private districtsOpen = false;
   private mouse: { x: number; y: number } | null = null; private drag: { x: number; y: number; moved: boolean } | null = null;
   /** Set before each refresh when this map is for planning. */
   round: Round | null = null;
@@ -148,8 +150,12 @@ export class BigMap {
     const districts = el('details', '', el('summary', '', 'Districts'), ...this.g.city.districts.map(d => el('p', '', this.district(d.id))));
     districts.open = this.districtsOpen; districts.ontoggle = () => { this.districtsOpen = districts.open; };
     const find = [head('Find a shop'), ...(this.only.size ? [press('Show all shops', () => { this.only.clear(); this.refresh(); }, 'all')] : []), ...shops];
+    // What can be called for or found from here: a taxi, the wholesalers.
+    const calls: Node[] = [taxiSide(this.g), wholesaleSide(this.g)].flatMap(x => (x ? [head(x.head), ...x.notes.map(n => el('p', '', n)), ...x.acts.map(a => { const b = press(a.label, () => { const r = a.run(); this.said = typeof r === 'string' ? r : r ? r.text : ''; this.refresh(); }, 'all'); b.disabled = !!a.off; if (a.note) b.append(el('small', '', ` · ${a.note}`)); return b; })] : []));
+    if (this.said) calls.push(el('p', 'said', this.said));
     this.side.replaceChildren(...(this.planning ? [...find, head('Show'), ...layers] : [
       head('Marker'), ...going,
+      ...calls,
       head('Pins', pins.length ? String(pins.length) : ''), ...saved,
       head('Show'), ...layers, key,
       ...find,
