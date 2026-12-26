@@ -62,7 +62,13 @@ const garden: Decorator = k => {
   strips(k); const f = plan(k), { s } = f;
   // Tents under purple light in the hydroponics shops, benches of seedlings in the garden centres.
   halves(f, (z, i) => {
-    if (s.v === 0 && !i) { const t = put(k, 'left', 0, 1, Math.min(1.8, deep(z)), 1.3); if (t) { t.box(0, 0, 0, t.w, 2.05, 1.3, k.flat(0x24262a)); t.face(0.15, 0.1, t.w - 0.15, 1.9, 1.32, k.flat(0xb050e0, 1)); for (let x = 0.3; x < t.w - 0.5; x += 0.5) { t.face(x, 0.1, x + 0.4, 0.4, 1.36, k.flat(0x2c2c2c)); t.face(x - 0.03, 0.4, x + 0.43, 1.1 + k.rng.next() * 0.5, 1.35, k.paint('leaves', 0xe0b0ff, 0.8, 1)); } } }
+    if (s.v === 0 && !i) { const t = put(k, 'left', 0, 1, Math.min(1.8, deep(z)), 1.3); if (t) {
+      k.trim.push(() => {
+        frame(t.art.at(0.09, 0.05, 1.3), t.w - 0.18, 1.91, 0x565860, 0.055, 0.08);
+        t.art.tube(0.1, 1.86, 1.37, t.w - 0.1, 1.86, 1.37, 0.074, k.flat(0x333039), 0.074, 7, true);
+        for (let j = 0; j < 4; j++) t.art.box(0.22, 1.58 + j * 0.05, 1.32, 0.52, 1.61 + j * 0.05, 1.36, k.flat(0x38383c));
+      });
+      t.box(0, 0, 0, t.w, 2.05, 1.3, k.flat(0x24262a)); t.face(0.15, 0.1, t.w - 0.15, 1.9, 1.32, k.flat(0xb050e0, 1)); for (let x = 0.3; x < t.w - 0.5; x += 0.5) { t.face(x, 0.1, x + 0.4, 0.4, 1.36, k.flat(0x2c2c2c)); t.face(x - 0.03, 0.4, x + 0.43, 1.1 + k.rng.next() * 0.5, 1.35, k.paint('leaves', 0xe0b0ff, 0.8, 1)); } } }
     const y = { ...z, u0: z.u0 + (i ? 0.1 : s.v === 0 ? 2.1 : 0.1), u1: z.u1 - 0.1 };
     rows(k, y, 'back', 1.3, 0.8, 0.8, 0.8, (c, n) => {
       if ((n + i) % 3 === 2) { for (let q = 0; q < 3; q++) { for (const e of [0, 1]) M.sack(c.art, 0.02 + (q % 2) * 0.06 + e * 0.61, q * 0.17, 0.05, 0.62 + (q % 2) * 0.06 + e * 0.61, q * 0.17 + 0.19, 0.75, [0x8a6a48, 0xc8b058, 0x6a8a50][q]); c.solid(0, 0, 0.05, 1.3, 0.52, 0.75); } return; }
@@ -112,6 +118,13 @@ const laundry: Decorator = k => {
   // Chairs along the right wall under the notices, then the soap machine and a trolley.
   for (let v = 1, i = 0; v + 0.55 <= f.all.v1 - 1 && i < 5; v += 0.6, i++) { const c = put(k, 'right', k.w - 0.55, v, 0.5, 0.5); if (!c) continue; { const a = c.art, p = k.flat([0xe08040, 0x40a0a0][i % 2]), m = k.flat(0x8a8e92); a.cushion(0.02, 0.39, 0.06, 0.48, 0.45, 0.5, p, 0.04, -0.015); a.cushion(0.03, 0.47, 0.0, 0.47, 0.88, 0.06, p, 0.03, 0, 0.0); for (const x of [0.08, 0.42]) { a.tube(x, 0, 0.45, x, 0.4, 0.4, 0.013, m, 0.013, 4); a.tube(x, 0, 0.05, x, 0.55, 0.05, 0.013, m, 0.013, 4); } c.solid(0, 0, 0, 0.5, 0.9, 0.5); } }
   const soap = put(k, 'right', k.w - 0.5, f.all.v1 - 0.85, 0.8, 0.45); if (soap) { soap.box(0, 0, 0, 0.8, 1.8, 0.45, k.flat(0x3a70b0)); soap.face(0.08, 0.7, 0.72, 1.6, 0.47, k.paint('covers', 0xffffff, undefined, 1)); }
+  if (soap) k.trim.push(() => {
+    const a = soap.art;
+    frame(a.at(0.05, 0.67, 0.45), 0.7, 0.96);
+    a.face(0.11, 0.18, 0.69, 0.46, 0.453, k.flat(0x151820));
+    a.box(0.09, 0.15, 0.45, 0.71, 0.2, 0.54, k.flat(0xadb3b3));
+    for (let i = 0; i < 5; i++) a.box(0.09 + i * 0.13, 0.53, 0.45, 0.18 + i * 0.13, 0.61, 0.48, k.flat(0xffdd88));
+  });
   w.face(1.1, 1.3, Math.min(2.4, f.all.v1), 2, 0.04, k.paint('menu', 0xffffff)); const l = wall(k); l.face(1, 1.4, 1.7, 2.1, 0.04, k.paint('poster', 0x90d0e0)); telly(k, l, 2.2, 1.6); shopper(k, 1, 0.4);
 };
 const pawn: Decorator = k => {

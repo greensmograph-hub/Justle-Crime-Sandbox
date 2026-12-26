@@ -80,6 +80,11 @@ export function dinerStools(l: Lot, place: (u: number, v: number) => void) {
   for (let i = 0; i < n; i++) place(1.6 + i * (W - 2.6) / Math.max(1, n - 1), D - 3);
 }
 
+export function barStools(l: Lot, place: (u: number, v: number) => void) {
+  const { W, D } = room(l), n = Math.min(8, Math.floor((W - 2.2) / 1.1));
+  for (let i = 0; i < n; i++) place(1.6 + i * (W - 2.6) / Math.max(1, n - 1), D - 3);
+}
+
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
   if (!l.biz || l.biz === 'home' || vacant(l, l.id)) return;
@@ -108,8 +113,8 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     case 'bar': {
       counter(P('wood', [0xa86a48, 0x6a3a4a, 0xc09068][kind], 1.2), F([0x5a3628, 0x241c28, 0x3a3028][kind])); front(1.3, 0.12, W - 0.1, 0.18, F(0xc8a050));
       o.box(0.2, D - 0.45, E, D, 0, 0.9, P('wood', 0x8a5a40, 1.2), F(0x3a2820), true); back(0.3, 0.95, E - 0.1, 2.25, P('bottles', 0xffffff, 1.3, 0.95)); back(0.2, 2.28, E, 2.33, F(accent, 1), 0.06);
-      const n = Math.min(8, Math.floor((W - 2.2) / 1.1)); for (let i = 0; i < n; i++) { const u = 1.6 + (i * (W - 2.6)) / Math.max(1, n - 1); o.box(u, D - 3, u + 0.4, D - 2.6, 0, 0.72, F(pad), F(0x2a2424), true); }
-      o.box(W * 0.45, c0 + 0.2, W * 0.45 + 0.5, c0 + 0.3, 1.05, 1.4, F(0xd8b060)); till(); break;
+      barStools(l, (u, v) => o.box(u, v, u + 0.4, v + 0.4, 0, 0.72, F(pad), F(0x2a2424), true, true));
+      o.box(W * 0.45, c0 + 0.2, W * 0.45 + 0.5, c0 + 0.3, 1.05, 1.4, F(0xd8b060), undefined, false, true); till(); break;
     }
     case 'diner': {
       counter(kind === 0 ? P('awning', 0xd8e0e4, 1) : P('wood', 0xd8b088, 1.2), F([0xe8e4dc, 0x5a4038, 0xb84a38][kind])); front(1.2, 0.86, W, 0.96, F(accent));
@@ -117,7 +122,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
       // The pass through to the kitchen, lit from behind.
       const a = 0.6 + m * 2; if (E - a > 0.8) { back(a, 1.15, E, 1.95, F(0xffe0a0, 1)); back(a, 1.75, E, 1.95, F(0x4a4c50), 0.05); o.box(a, D - 0.3, E, D, 1.08, 1.15, F(0xb8bcc0)); }
       dinerStools(l, (u, v) => o.box(u, v, u + 0.4, v + 0.4, 0, 0.7, F(pad), F(0xd8d8d8), true, true));
-      o.box(1.6, c0 + 0.12, 2.2, c0 + 0.5, 1.05, 1.42, F(0xe8d0a0, 1), F(0xc8ccd0)); till(); break;
+      o.box(1.6, c0 + 0.12, 2.2, c0 + 0.5, 1.05, 1.42, F(0xe8d0a0, 1), F(0xc8ccd0), false, true); till(); break;
     }
     case 'laundry': {
       // One long box a side: the machines are painted along it, a door each.
@@ -156,7 +161,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     }
     case 'garden': {
       counter(P('crate', 0xe8d8c0, 1.1), P('wood', 0xd8c0a0)); back(0.3, 0.9, Math.min(E, 3.4), 2.1, P('covers', 0xc8f0b0, 1.5)); if (E > 4) back(3.6, 0.2, E, 2.1, P('shelf', 0xb8d0a0, 1.6)); sign(0x2f7a3c); till();
-      o.box(W - 0.7, 0.8, W, lane, 0, 0.7, P('wood', 0xb89870, 1.4), F(0x4a3628), true); for (let v = 0.9; v < Math.min(lane - 0.5, 4.2); v += 0.8) o.box(W - 0.62, v, W - 0.08, v + 0.6, 0.7, 1.15 + rng.next() * 0.45, P('leaves', rng.pick([0xffffff, 0xd8f0a0, 0xf0c8c0]), 0.8)); onRight(0.9, 2.3, lane, 2.36, F(kind === 0 ? 0xe070ff : 0xfff0c0, 1)); break;
+      o.box(W - 0.7, 0.8, W, lane, 0, 0.7, P('wood', 0xb89870, 1.4), F(0x4a3628), true); for (let v = 0.9; v < Math.min(lane - 0.5, 4.2); v += 0.8) o.box(W - 0.62, v, W - 0.08, v + 0.6, 0.7, 1.15 + rng.next() * 0.45, P('leaves', rng.pick([0xffffff, 0xd8f0a0, 0xf0c8c0]), 0.8), undefined, false, true); onRight(0.9, 2.3, lane, 2.36, F(kind === 0 ? 0xe070ff : 0xfff0c0, 1)); break;
     }
     case 'print': {
       counter(P('panel', 0x98a8b8, 1.5), F(0xe8e8e4)); back(0.3, 1, Math.min(E, 3.3), 2.1, P('poster', 0xffffff, 0.75)); if (E > 4.2) back(3.6, 0.3, E, 2.1, P('crate', 0xf4f4f0, 0.5)); sign(kind === 1 ? 0x7a3020 : 0x1c80a0); till();
@@ -179,7 +184,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     case 'miner': counter(P('metal', 0x3a4048, 1.4), F(0x24282e)); back(0.2, 0.1, E, 2.1, P('gpus', 0xffffff, 0.9, 1)); sign(0x1c2a24, 0x60ffa0); till(); break;
     case 'clicks': counter(F(0xb8c0c8), F(0x5a646e)); back(0.2, 0.3, E, 2.1, P('phoneGrid', 0xffffff, 0.9, 1)); sign(0x2f5a98); till(); break;
     case 'render': counter(F(0x3a4058), F(0x23273a)); back(0.2, 0.1, E * 0.45, 2.1, P('gpus', 0xa8c0ff, 0.9, 1)); back(E * 0.5, 0.9, E, 2, F(0x5080c0, 1)); sign(0x283048, 0x90c0ff); till(); break;
-    case 'gas': { counter(P('panel', accent, 1.4), F(0xe8e4dc)); front(1.3, 0.3, Math.min(W - 0.1, 3.6), 0.95, P('covers', 0xfff0d0, 1)); back(0.2, 0.2, E * 0.55, 2.1, P('bottles', 0xd8f0ff, 0.9, 1)); back(E * 0.58, 0.9, E, 2.1, P('shelf', 0xffffff, 1.4)); sign(accent, brandOf(l)?.ink); till(); o.box(W * 0.45, c0 + 0.1, W * 0.45 + 0.5, c0 + 0.45, 1.05, 1.45, F(0xf0c040, 1), F(0xc8ccd0)); break; }
+    case 'gas': { counter(P('panel', accent, 1.4), F(0xe8e4dc)); front(1.3, 0.3, Math.min(W - 0.1, 3.6), 0.95, P('covers', 0xfff0d0, 1)); back(0.2, 0.2, E * 0.55, 2.1, P('bottles', 0xd8f0ff, 0.9, 1)); back(E * 0.58, 0.9, E, 2.1, P('shelf', 0xffffff, 1.4)); sign(accent, brandOf(l)?.ink); till(); o.box(W * 0.45, c0 + 0.1, W * 0.45 + 0.5, c0 + 0.45, 1.05, 1.45, F(0xf0c040, 1), F(0xc8ccd0), false, true); break; }
     case 'liquor': { counter(P('wood', 0x7a4a30, 1.2), F(0x2a2420)); back(0.2, 0.2, E, 2.15, P('bottles', 0xffffff, 1.3, 0.95)); sign(0x8a1c24, 0xffd880); till(); const n = Math.min(14, Math.floor((W - 1.2) / 0.4)); for (let i = 0; i <= n; i++) { const u = 1.22 + (i * (W - 1.3)) / n; if (Math.abs(u - W / 2) > 0.5) o.face(u, c0 + 0.3, u + 0.03, c0 + 0.3, 1.05, 2.3, F(0x3a3a3c)); } break; }
     case 'gym': counter(P('metal', 0x3a3e44, 1.4), F(0xd8302a)); back(0.3, 1, Math.min(E, 3), 2.1, F(0xb8d0d8, 1)); back(Math.min(E, 3.2), 0.4, E, 2.1, P('cloth', 0xe8e4dc, 0.8)); sign(0xc82820, 0xffffff); till(); break;
     case 'tattoo': counter(P('panel', 0x2a2428, 1.4), F(0x8a2430)); front(1.3, 0.25, W - 0.1, 0.95, P('jewels', 0xe0d8ff, 0.7, 1)); back(0.3, 0.8, E, 2.1, P('covers', 0xf0e8e0, 0.8)); sign(0x1c1a20, 0xff4060); till(); break;
