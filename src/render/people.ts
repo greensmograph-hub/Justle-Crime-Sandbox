@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, dress, type Look } from './peopleBody';
+import { grip } from './peopleGrip';
 import { lookFor, wear, type Who } from './peopleLooks';
 import { paint } from './peoplePaint';
 import type { Room, Scene } from './wardrobe';
@@ -39,7 +40,7 @@ const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
   index: number; d2: number;
   body: Body | null; ready: boolean; used: number; key: string; who: Look; points: Float32Array; tall: number; legs: number; pose: Pose; seed: number;
-  x: number; z: number; yaw: number; yawRate: number; speed: number; fresh: boolean; swing: number; act: number; stagger: number; hp: number; stand: Clip; stride: Clip; talkClip: Clip; habit?: Clip; /** The upper-body clip last asked for, so that a one-off plays once each time it is asked. */ asked?: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; /** How far the hands are on a tool, and where it had them. */ hold?: number; reach?: [Reach | null, Reach | null]; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number; footLock: Float32Array;
+  x: number; z: number; yaw: number; yawRate: number; speed: number; fresh: boolean; swing: number; act: number; stagger: number; hp: number; stand: Clip; stride: Clip; talkClip: Clip; habit?: Clip; /** The upper-body clip last asked for, so that a one-off plays once each time it is asked. */ asked?: Clip; /** What was last in their arms, kept while they lower them. */ load?: Load; /** How far the hands are on a tool, and where it had them. */ hold?: number; /** Their shape with open hands, kept while their hands are closed on something else, and what they are closed on. */ open?: Float32Array; held?: string; reach?: [Reach | null, Reach | null]; call: boolean; blink: number; idle: number; /** Seconds left of a look at the player, and below zero the time since. */ glance: number; footLock: Float32Array;
 }
 const damp = (a: number, b: number, k: number) => a + (b - a) * k, wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2, hash = (n: number) => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -82,6 +83,7 @@ export class PeopleView {
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
     const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first, at: { ...b.at, room: b.here?.room } }, k = s.who = wear(lookFor(who), b.wears), slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
     if (b.holds) k.prop = b.holds; if (b.seat && (k.bag === 'backpack' || k.bag === 'sling' || k.bag === 'tote')) k.bag = 'none'; // put down beside them
+    s.open = undefined; s.held = '';
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.legs = r.points[HIPS_BONE * 3 + 1] / 0.884; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.28, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security';
@@ -97,6 +99,16 @@ export class PeopleView {
     if (b.kind === 'resident' && b.role === 'guest' && hash(b.look + 0.3) < 0.45) s.stand = s.talkClip;
     // Colours and cuts never change, so they are written once, after the bones.
     paint(k, h, this.pose.image.data as Float32Array, (slot * ROW + BONES * 3) * 4, r.points);
+  }
+  /** Shapes their hands round whatever they hold, when that changes. */
+  private clasp(s: Slot, near: boolean) {
+    const p = s.pose; if (!p.reach && !s.held) return;
+    const holds = [0, 1].map(side => { const r = near ? p.reach?.[side] : null; return r?.d && r.w > 0.01 && p.grip ? { r: (r.r ?? 0.016) / s.tall, slant: Math.round(p.grip[12 + side] * 50) / 50, k: Math.round(r.w * 40) / 40 } : null; });
+    const key = holds.some(h => h) ? JSON.stringify(holds) : '';
+    if (key === (s.held ?? '')) return;
+    const n = WIDE * HIGH * 4, shape = (this.shape.image.data as unknown as Float32Array).subarray(s.index * n, s.index * n + VERTS * 4);
+    grip(shape, (s.open ??= shape.slice()), s.points, holds); s.held = key;
+    this.shape.addLayerUpdate(s.index); this.shape.needsUpdate = true;
   }
   /** Chooses what a person's body is doing from how they are moving and what they are up to. */
   private animate(s: Slot, b: Body, dt: number, eye: THREE.Vector3) {
@@ -145,7 +157,7 @@ export class PeopleView {
     if (trade && !b.greet) { p.gaze = damp(p.gaze, 0.85, k); p.look = damp(p.look, 0, k); p.lookUp = damp(p.lookUp, -trade.look, k); }
     // The hands ease onto the work and off it again.
     const was = s.hold ?? 0, hold = (s.hold = damp(was, trade ? 1 : 0, k * 0.6)); if (trade) s.reach = trade.reach;
-    p.reach = hold > 0.01 && s.reach ? (s.reach.map(r => r && { ...r, w: r.w * hold }) as [Reach | null, Reach | null]) : undefined; p.time += dt; if (b.working) p.phone = 0; if (p.reach) p.grip ??= new Float32Array(12);
+    p.reach = hold > 0.01 && s.reach ? (s.reach.map(r => r && { ...r, w: r.w * hold }) as [Reach | null, Reach | null]) : undefined; p.time += dt; if (b.working) p.phone = 0; if (p.reach) p.grip ??= new Float32Array(14);
     // Running for it, fighting, hands up or at work on something, the arms are wanted elsewhere.
     const laden = !!b.carries && alive > 0 && !b.working && !b.seat && b.mode !== 'flee' && b.mode !== 'fight' && b.mode !== 'held';
     s.load = b.carries ?? s.load; p.carry = damp(p.carry, laden ? 1 : 0, k); if (laden) p.phone = 0;
@@ -194,6 +206,7 @@ export class PeopleView {
     for (const s of near) {
       const b = s.body!, slot = s.index, at = slot * ROW * 4, r = Math.sqrt(s.d2), l = r < NEAR.metres && count[0] < NEAR.most ? 0 : r < MIDDLE.metres && count[1] < MIDDLE.most ? 1 : 2;
       solve(s.pose, s.points, s.tall, b.x, b.y, b.z, b.yaw, d, at, l as 0 | 1 | 2); if (b.astride) tip(d, at, b, Math.sin(b.yaw), Math.cos(b.yaw), b.astride, 0); if (b.tumble) tip(d, at, b, Math.cos(b.yaw), -Math.sin(b.yaw), -b.tumble, 0.9);
+      this.clasp(s, l < 2);
       const x = at + (BONES * 3 + 9) * 4; d[at + (BONES * 3 + 1) * 4 + 3] = b.indoors ? 0.88 : 0; d[x + 2] = s.who.prop === 'bat' ? (b.holds === 'bat' && !b.down ? 2 : 0) : s.who.prop === 'pistol' ? (b.armed ? 1 : 0) : s.pose.phone > 0.4 ? 1 : 0; d[x + 3] = s.blink < 0 || b.down > 0.9 ? 1 : 0;
       if (s.load && s.pose.carry > 0.5) this.carried.push(this.inArms(s, b, d, at));
       if (b.trade && s.hold! > 0.3 && l < 2) { const g = s.pose.grip!, v = (i: number): [number, number, number] => [g[i], g[i + 1], g[i + 2]]; this.grips.push({ body: b, right: v(0), left: v(6), rightAxis: v(3), leftAxis: v(9) }); }

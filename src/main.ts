@@ -28,6 +28,7 @@ import { openCycles } from './ui/bicycles';
 import { gearPlay } from './game/gear';
 import { grade } from './sim/tune';
 import { PLAYS } from './game/features';
+import { releaseIfUnread } from './game/prison';
 import type { Car } from './game/traffic';
 import { lostTires } from './sim/damage';
 import { Game, type Input } from './game/game';
@@ -196,7 +197,8 @@ class Session {
   /** Out of federal prison: the sentence, the years and what was waiting. */
   private released() {
     const r = this.game.sim.state.x.prison.last; if (!r) return;
-    this.panel.close(); release(); this.cutscene = true;
+    // Set first, so closing the phone does not grab the pointer over the scene.
+    this.cutscene = true; this.panel.close(); release();
     sentenceScene(r, (n, v) => audio.play(n, v), () => { this.cutscene = false; grab(); });
   }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
@@ -420,6 +422,8 @@ addEventListener('pagehide', () => { if (playing) session.save(); });
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (playing && !session.cutscene && !tour.isOpen && session.game.sim.state.x.handover.scene) stage();
+  // The game does not step while the phone is open, so a plea made from it is let out here, as a step would do.
+  if (playing && session.panel.isOpen && !tour.isOpen && !session.cutscene && session.game.sim.state.x.prison.unread) releaseIfUnread(session.game);
   if (playing && !session.panel.isOpen && !tour.isOpen && !session.cutscene && !runOver(session.game.sim)) { session.step(dt); watchRun(dt); } else if (playing) session.game.crowd.greet(dt); else { menuT += dt; session.game.crowd.update(dt); session.game.traffic.update(dt); }
   if (playing && !session.panel.isOpen && !session.cutscene && runOver(session.game.sim)) finale();
   // A full screen scene hides the street, so it is not drawn.

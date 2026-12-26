@@ -112,6 +112,8 @@ export function stroke(m: Motion, u: number, h: number, t: number): { tip: V3; r
 /** Where the hands are while they are stood back, with whatever they carry. */
 const carry = (tool: ToolId, low: boolean): { at: V3; d: V3 } => tool === 'mop' || tool === 'broom' ? { at: [0.18, 1, -0.3], d: [0, 1, 0] }
   : { at: [0.22, low ? 0.74 : 1.04, -0.24], d: BOTH[tool] ? [-0.72, 0.69, -0.05] : tool === 'saw' ? UPRIGHT : AHEAD };
+/** How thick each tool is where the hand goes round it, in metres: as its model in render/trades.ts has it. */
+export const HANDLE: Record<ToolId, number> = { hammer: 0.019, driver: 0.0225, wrench: 0.018, crowbar: 0.0125, saw: 0.017, cloth: 0.024, trowel: 0.015, torch: 0.022, roller: 0.0145, mop: 0.0145, broom: 0.0145, pump: 0.018, pliers: 0.021 };
 /** How far up the handle from the right hand the left one goes, on the tools held in both. */
 const BOTH: Partial<Record<ToolId, number>> = { crowbar: 0.18, roller: 0.26, mop: 0.27, broom: 0.27 };
 /**
@@ -119,14 +121,14 @@ const BOTH: Partial<Record<ToolId, number>> = { crowbar: 0.18, roller: 0.26, mop
  * is put on the same handle as the first, so that neither can come off it.
  */
 function grasp(m: ReturnType<typeof stroke>, tool: ToolId, low: boolean, k: number): [Reach, Reach | null] {
-  const c = carry(tool, low), r = m.right, pole = tool === 'mop' || tool === 'broom', close = tool === 'cloth' ? 0.5 : undefined;
-  if (tool === 'pump') return [{ ...r, w: k }, m.left && { ...m.left, w: k }];
+  const c = carry(tool, low), r = m.right, pole = tool === 'mop' || tool === 'broom', thick = HANDLE[tool];
+  if (tool === 'pump') return [{ ...r, w: k, r: thick }, m.left && { ...m.left, w: k, r: thick }];
   const at: V3 = [c.at[0] + (r.x - c.at[0]) * k, c.at[1] + (r.y - c.at[1]) * k, c.at[2] + (r.z - c.at[2]) * k];
   // A mop's handle runs from the head on the floor through the hands, and the others the way the tool points.
   let d: V3 = pole ? toward([m.tip[0], 0.11, m.tip[2]], at) : r.d ? [c.d[0] + (r.d[0] - c.d[0]) * k, c.d[1] + (r.d[1] - c.d[1]) * k, c.d[2] + (r.d[2] - c.d[2]) * k] : c.d;
   const long = Math.hypot(...d) || 1; d = [d[0] / long, d[1] / long, d[2] / long];
-  const right = hand(...at, d, close), up = BOTH[tool];
-  if (up) return [right, hand(at[0] + d[0] * up, at[1] + d[1] * up, at[2] + d[2] * up, d)];
+  const right = { ...hand(...at, d), r: thick }, up = BOTH[tool];
+  if (up) return [right, { ...hand(at[0] + d[0] * up, at[1] + d[1] * up, at[2] + d[2] * up, d), r: thick }];
   // A free hand braces on the work or pinches what is being fixed to it.
   return [right, m.left && { ...m.left, w: k, close: 0.35 }];
 }
