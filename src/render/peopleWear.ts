@@ -86,6 +86,7 @@ export const HAIRS = Object.keys(HAIR) as Hair[];
 /** Hats. `over`: covers the top of the head, so hair there is pressed flat. `made`: built as a shape of its own. `peak`: has one, and how far it reaches. */
 export const HAT = {
   none: {}, cap: { over: true, peak: 0.068 }, beanie: { over: true }, police: { over: true, peak: 0.042 }, bandana: {}, fedora: { over: true, made: true }, cowboy: { over: true, made: true }, bucket: { over: true, made: true }, hardhat: { over: true, made: true, peak: 0.036 }, beret: { over: true, made: true }, flatcap: { over: true, made: true, peak: 0.034 }, toque: { over: true, made: true }, visor: { peak: 0.066 }, durag: { over: true }, headband: {}, captain: { over: true, peak: 0.04 }, trucker: { over: true, peak: 0.07 }, hood: { over: true, made: true }, headphones: { made: true }, sunhat: { over: true, made: true }, watchcap: { over: true, made: true },
+  helmet: { over: true, made: true },
 } satisfies Record<string, { over?: boolean; made?: boolean; peak?: number }>;
 export type Hat = keyof typeof HAT;
 export const HATS = Object.keys(HAT) as Hat[];

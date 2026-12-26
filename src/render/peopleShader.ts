@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { BONES, FACE, KIND, WIDE, bone } from './peopleBody';
 import { LIGHT } from './light';
 import { LEGS, PAINT } from './peoplePaint';
-import { TOPS } from './peopleWear';
+import { HATS, TOPS } from './peopleWear';
 import { uniforms } from './psx';
 
 export const ROW = BONES * 3 + PAINT;
@@ -144,11 +144,18 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           if (m == 4) { col *= 0.72 + 0.28 * abs(sin(t * 6.0)); spec = 0.06; } else if (m == 2) { spec = 0.20; tight = 14.0; } else if (m == 3) { spec = 0.05; tight = 8.0; } else if (m == 6) { col *= 0.6 + 0.7 * noise(vec3(a * 26.0, t * 16.0, seed), 150.0); deep = vec2(0.0); }
           if (!gl_FrontFacing) col *= 0.45;
         } else if (vKind == ${KIND.drape}) {
-          float n = noise(vec3(x * 70.0, y * 3.0, seed), 140.0); col = H.rgb * (0.62 + 0.75 * n); bool plaits = hair == 9, rows = hair == 17, locs = hair == 18;
+          float strand = hair == 7 || hair == 8 ? abs(x) : x;
+          float n = noise(vec3(strand * 70.0, y * 3.0, seed), 140.0); col = H.rgb * (0.62 + 0.75 * n); bool plaits = hair == 9, rows = hair == 17, locs = hair == 18;
           if (row(20).a > 0.5) col = mix(col, row(20).rgb * (0.6 + 0.7 * n), smoothstep(0.35, 0.75, y));
-          if (plaits || rows || locs) { float b = abs(sin(x * (locs ? 44.0 : 60.0))); col *= 0.35 + 0.65 * b; col *= locs ? 0.7 + 0.5 * noise(vec3(x * 40.0, y * 22.0, seed), 80.0) : 0.8 + 0.3 * sin(y * 90.0); if (b < 0.18 + (locs ? 0.1 * y : 0.0)) discard; }
+          if (plaits || rows || locs) {
+            float strandPhase = x * (locs ? 44.0 : 60.0);
+            float ridge = abs(sin(strandPhase));
+            float weave = sin(y * 83.0 + 2.1 * cos(strandPhase));
+            col *= mix(0.38, 1.0, smoothstep(0.03, 0.85, ridge)) * (0.93 + (locs ? 0.03 : 0.13) * weave);
+          }
+          if (hair == 7 && abs(y - 0.21) < 0.035) col = vec3(0.09, 0.075, 0.08);
           if (hair == 20) col *= 0.9 + 0.12 * sin(y * 26.0 + x * 12.0);
-          if (y > 0.86 && n * 0.14 + 0.86 < y && hair != 8) discard; spec = 0.10; tight = 12.0; if (!gl_FrontFacing) col *= 0.5;
+          if (y > 0.965 && n * 0.035 + 0.965 < y && hair != 7 && hair != 8) discard; spec = 0.10; tight = 12.0; if (!gl_FrontFacing) col *= 0.5;
         } else if (vKind == ${KIND.peak}) { bool cop = hat == 3 || hat == 15; col = cop ? vec3(0.05) : hat == 10 ? C.rgb * (0.85 + 0.25 * noise(vPos * 160.0, 160.0)) : C.rgb * 0.85; if (hat == 1 && seed > 0.7) col = R.rgb * 0.9; spec = cop || hat == 8 ? 0.4 : 0.0; if (!gl_FrontFacing) col *= 0.6; }
         else if (vKind == ${KIND.glasses}) {
           // Frames are drawn round each lens, so clear glasses show the eyes. z tells lenses from arms.
@@ -167,7 +174,18 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           } else if (crownIs == 3) { col = T.rgb; if (print == 4) col = pattern(4, vec2(a * 0.1, t), vec3(x, t, z) * 0.12, T.rgb, R.rgb, U.rgb, seed); if (mat == 4 || mat == 3) spec = 0.05; col *= 1.0 - 0.3 * band(t, 0.05, 0.08); at1 = vec3(x * 3.0, t * 4.0, z * 3.0) * 0.7; deep.x = 1.0; if (gl_FrontFacing) col *= 0.35; /* the crown is wound facing in, so what faces us from inside is the lining */ }
           else {
             col = C.rgb; float weave = noise(vec3(a * 40.0, t * 60.0, 1.0), 400.0); bool brim = t < 0.34;
-            if (hat == 5) { col *= 0.92 + 0.12 * weave; if (t > 0.34 && t < 0.56) col = vec3(0.07); } // fedora
+            if (hat == ${HATS.indexOf('helmet')}) {
+              spec = 0.32; tight = 24.0;
+              float visor = max(abs(t - 0.418) - 0.085, z + 0.26);
+              if (t < 0.205 || visor < 0.019) col = vec3(0.065);
+              if (visor < 0.0) {
+                col = mix(vec3(0.05, 0.08, 0.12), vec3(0.24, 0.34, 0.41), smoothstep(0.35, 0.49, t));
+                spec = 0.64;
+              } else if (abs(t - 0.61) < 0.019) col = T.rgb;
+              if (abs(z + 0.12) < 0.087 && abs(t - 0.421) < 0.035) col = vec3(0.42);
+              if (ax < 0.18 && z < 0.0 && abs(t - 0.254) < 0.021) col = vec3(0.045);
+            }
+            else if (hat == 5) { col *= 0.92 + 0.12 * weave; if (t > 0.34 && t < 0.56) col = vec3(0.07); } // fedora
             else if (hat == 6) { col *= 0.9 + 0.14 * weave; if (t > 0.34 && t < 0.47) { col = C.rgb * 0.35; if (z < -0.9) { col = vec3(0.75, 0.70, 0.55); spec = 0.6; } } }
             else if (hat == 8) { spec = 0.4; tight = 26.0; if (ax < 0.09 && t > 0.4 && t < 0.97) col *= 0.9; if (z < -0.86 && t > 0.42 && t < 0.62) col = vec3(0.92); } // hard hat
             else if (hat == 9 || hat == 10) { col *= 0.86 + 0.22 * weave; if (hat == 10 && seed > 0.4) col = mix(col, col * 0.6, step(0.5, fract(a * 5.0)) * 0.5 + step(0.5, fract(t * 7.0)) * 0.3); }
@@ -239,7 +257,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           // ---------- clothes
           bool bare = top == 1 || top == 28 || top == 24; float scoop = top == 1 ? 0.5 : bare ? 0.42 : 0.32;
           float neck = mix(Y.x + ax * scoop, bare ? 1.37 : 1.425, smoothstep(-0.075, 0.03, z)); if (top == 14) neck = 1.462;
-          float waist = Y.y > 0.5 || front && open && ax < lapel + (1.04 - y) * 0.16 ? 1.0 : top == 10 && !(front && ax < 0.12) || Y.y > -0.7 ? 0.95 : 0.03 - Y.y;
+          float waist = top == 1 || Y.y > 0.5 || front && open && ax < lapel + (1.04 - y) * 0.16 ? 1.0 : top == 10 && !(front && ax < 0.12) || Y.y > -0.7 ? 0.95 : 0.03 - Y.y;
           // Cut across the continuous rest surface. The arm weights change
           // abruptly at the shoulder and make a poor pattern for an armhole.
           float aa = clamp(foot * 0.68, 0.0009, 0.004);
@@ -248,12 +266,12 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
           if (panel) limb = armhole < 0.0;
           bool tank = top == 1;
           if (tank) {
-            float rise = smoothstep(0.012, mix(0.097, 0.089, A.a), ax);
+            float rise = smoothstep(0.0, mix(0.103, 0.094, A.a), ax);
             neck = mix(mix(1.306, 1.289, A.a), 1.370, smoothstep(-0.085, 0.022, z)) + 0.147 * rise;
             armhole = mix(0.138, 0.123, A.a) - ax + 0.053 * (1.0 - smoothstep(1.18, 1.32, y));
           }
           bool midriff = top == 27 || top == 28; bool covered = limb ? arm < sleeve : (y >= (midriff ? (top == 27 ? 1.10 : 1.17) : waist) && y < neck), leg = !limb && y < waist && y > (bareLeg ? (bottom == 13 ? 0.70 : bottom == 14 ? 0.32 : bottom == 5 ? 0.58 : 0.54) : S.a + (bottom == 3 && vKind == 0 && dist < 11.0 ? 0.061 : 0.0)) && arm > -0.45; // the leg shows inside the end of shorts
-          if (tank && y > 1.15 && !head) {
+          if (tank && y > 1.15 && !head && arm < 0.15) {
             covered = min(neck - y, armhole) > -aa;
             if (covered) limb = false;
           } else if (bare && !limb && ax > 0.115 + (1.36 - y) * 0.25 && y > 1.2 && top != 24) covered = false;
@@ -287,8 +305,8 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             if ((bottom == 2 || bottom == 7) && front) col *= 1.0 + 0.16 * band(abs(ax - cx + 0.004), -1.0, 0.004) * near;
             if ((bottom == 8 || bottom == 16) && out1 > 0.012 && abs(z - 0.02) < 0.052) { float p = band(y, 0.52, 0.64); col *= 1.0 - 0.28 * p * (1.0 - band(y, 0.528, 0.606)) - 0.12 * p; } // cargo pockets
             if (!bareLeg && y < S.a + 0.031) col *= 0.88;
-            if (top == 25 && y > 0.944) col *= 0.86;
-            if (bottom == 16 && front && abs(y - 0.5) < 0.075) col *= 0.86;
+            if (top == 25) col *= 1.0 - 0.12 * smoothstep(0.944, 0.966, y);
+            if (bottom == 16) col *= 1.0 - 0.14 * knee * smoothstep(0.02, 0.08, -z);
             if (bottom == 10 && out1 > 0.0 && abs((z + 0.012) / max(out1, 0.01)) < 0.26) col = R.rgb; if (bottom == 9 && y < S.a + 0.03) col *= 0.75 + 0.15 * sin(atan(x - cx, z) * 40.0) * seen(90.0);
             if (print == 19 && (abs(y - 0.36) < 0.022)) col = vec3(0.88, 0.88, 0.74);
             col *= 1.0 - 0.35 * band(y, S.a, S.a + 0.008);
@@ -313,7 +331,7 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
               col = mix(col, vec3(0.90, 0.90, 0.74), tape);
               spec = 0.2 * tape;
             }
-            if (panel && abs(armhole) < 0.012 && pk == 0) {
+            if (panel && abs(armhole) < 0.012 && pk == 0 && (print == 0 || print == 19)) {
               vec3 sleeveColor = sleeves == 1 ? U.rgb : R.rgb;
               col = mix(sleeveColor, T.rgb, smoothstep(-aa, aa, armhole));
               col *= 0.79 + 0.21 * smoothstep(0.004, 0.010, abs(armhole));
