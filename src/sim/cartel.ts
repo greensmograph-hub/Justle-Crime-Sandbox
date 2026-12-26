@@ -38,7 +38,7 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 const blank = (): Account => ({ who: -1, met: false, orders: 0, sour: 0, short: 0, next: 0, debt: null, favor: null, ask: 0 });
 export const accountOf = (sim: Sim, id: CartelId) => sim.state.x.cartel[id];
 
-/** Where the contact does business: the lobby bar of a hotel. */
+/** Where the contact does business: a hotel lobby. */
 export const meetLot = (sim: Sim) => hotelsOf(sim.city).at(-1)?.lot ?? sim.city.home;
 /** The contact joins the city the first time they are needed, so a game that never gets that far plays as it did. */
 export function contactOf(sim: Sim, id: CartelId): Person {
@@ -58,7 +58,7 @@ export function approach(sim: Sim, id: CartelId) {
   const x = accountOf(sim, id); if (x.met || !(inLine(sim, id) || big(sim))) return;
   x.met = true; x.ask = sim.state.day + CARTEL.favor[0];
   contactOf(sim, id);
-  sim.say(`A well dressed stranger wants a word about glint salts. Ask for them at the bar in ${sim.lotName(meetLot(sim))}`, 'good');
+  sim.say(`A well dressed stranger wants a word about glint salts. Look for them in the lobby of ${sim.lotName(meetLot(sim))}`, 'good');
 }
 
 export const priceOf = (sim: Sim, id: CartelId) => { const c = CARTELS[id], x = accountOf(sim, id); return Math.max(c.floor, c.price - Math.min(c.price - c.floor, x.orders)) + x.sour; };
