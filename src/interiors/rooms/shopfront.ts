@@ -80,6 +80,11 @@ export function dinerStools(l: Lot, place: (u: number, v: number) => void) {
   for (let i = 0; i < n; i++) place(1.6 + i * (W - 2.6) / Math.max(1, n - 1), D - 3);
 }
 
+export function barStools(l: Lot, place: (u: number, v: number) => void) {
+  const { W, D } = room(l), n = Math.min(8, Math.floor((W - 2.2) / 1.1));
+  for (let i = 0; i < n; i++) place(1.6 + i * (W - 2.6) / Math.max(1, n - 1), D - 3);
+}
+
 /** The always-drawn part of a shop. */
 export function shopFixtures(l: Lot, o: Fixtures) {
   if (!l.biz || l.biz === 'home' || vacant(l, l.id)) return;
@@ -108,8 +113,8 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     case 'bar': {
       counter(P('wood', [0xa86a48, 0x6a3a4a, 0xc09068][kind], 1.2), F([0x5a3628, 0x241c28, 0x3a3028][kind])); front(1.3, 0.12, W - 0.1, 0.18, F(0xc8a050));
       o.box(0.2, D - 0.45, E, D, 0, 0.9, P('wood', 0x8a5a40, 1.2), F(0x3a2820), true); back(0.3, 0.95, E - 0.1, 2.25, P('bottles', 0xffffff, 1.3, 0.95)); back(0.2, 2.28, E, 2.33, F(accent, 1), 0.06);
-      const n = Math.min(8, Math.floor((W - 2.2) / 1.1)); for (let i = 0; i < n; i++) { const u = 1.6 + (i * (W - 2.6)) / Math.max(1, n - 1); o.box(u, D - 3, u + 0.4, D - 2.6, 0, 0.72, F(pad), F(0x2a2424), true); }
-      o.box(W * 0.45, c0 + 0.2, W * 0.45 + 0.5, c0 + 0.3, 1.05, 1.4, F(0xd8b060)); till(); break;
+      barStools(l, (u, v) => o.box(u, v, u + 0.4, v + 0.4, 0, 0.72, F(pad), F(0x2a2424), true, true));
+      o.box(W * 0.45, c0 + 0.2, W * 0.45 + 0.5, c0 + 0.3, 1.05, 1.4, F(0xd8b060), undefined, false, true); till(); break;
     }
     case 'diner': {
       counter(kind === 0 ? P('awning', 0xd8e0e4, 1) : P('wood', 0xd8b088, 1.2), F([0xe8e4dc, 0x5a4038, 0xb84a38][kind])); front(1.2, 0.86, W, 0.96, F(accent));

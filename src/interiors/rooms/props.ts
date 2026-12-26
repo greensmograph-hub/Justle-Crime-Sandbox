@@ -51,6 +51,17 @@ export const atBooth = (s: Spot, role: Role, n: number) => { const m = n % 2; s.
 /** A fixed booth: two padded benches and a table. The wall end is z = 0. Give it 1.9 wide (54). */
 export function booth(k: Kit, s: Spot, pad: number, top = 0xe8e4dc) {
   const p = k.paint('cloth', pad), q = s.d;
+  if (k.plan.lot.biz === 'diner' || k.plan.lot.biz === 'bar') k.trim.push(() => {
+    const a = s.art, edge = k.flat(0xffeac0);
+    a.lathe(s.w / 2, q / 2, [[0.21, 0], [0.2, 0.032], [0.075, 0.09], [0.075, 0.64], [0.18, 0.7]], k.flat(0x959fa3), 8);
+    for (const x of [0, s.w - 0.5]) {
+      const back = x ? s.w - 0.12 : 0;
+      a.cushion(x, 0.24, q - 0.13, x + 0.5, 0.45, q + 0.014, p, 0.045);
+      a.cushion(back, 0.45, q - 0.13, back + 0.12, 1.15, q + 0.014, p, 0.034);
+      a.face(x + 0.04, 0.32, x + 0.46, 0.334, q + 0.016, edge);
+      a.face(back + 0.05, 0.46, back + 0.07, 1.11, q + 0.016, edge);
+    }
+  });
   for (const x of [0, s.w - 0.5]) { s.box(x, 0, 0, x + 0.5, 0.45, q, p); s.box(x ? s.w - 0.12 : 0, 0.45, 0, x ? s.w : 0.12, 1.15, q, p); }
   s.box(0.6, 0.7, 0.05, s.w - 0.6, 0.76, q, k.flat(top)); s.box(s.w / 2 - 0.05, 0, q / 2 - 0.05, s.w / 2 + 0.05, 0.7, q / 2 + 0.05, k.flat(0x8a8c90)); M.bottle(s.art, s.w / 2 - 0.05, 0.76, 0.14, 0xc83828, 0xf0ece0, 0.2); M.bottle(s.art, s.w / 2 + 0.05, 0.76, 0.14, 0xe0a830, 0xe0a830, 0.18);
 }
