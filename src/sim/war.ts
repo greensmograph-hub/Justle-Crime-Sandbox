@@ -251,7 +251,9 @@ function check(sim: Sim) {
   if (w.score <= -WAR.win) return finish(sim, 'lost', `${cap(called(sim, q.c))} are broken`);
   if (sim.state.day - w.since >= WAR.days) return finish(sim, w.score >= WAR.edge ? 'won' : w.score <= -WAR.edge ? 'lost' : 'settled', 'After a week nobody can keep it up');
 }
-function finish(sim: Sim, outcome: Outcome, why: string) {
+/** The player has been taken away with the war still being fought, and that loses it. */
+export function takenFromWar(sim: Sim) { finish(sim, 'lost', 'You were taken away in the middle of it', true); }
+function finish(sim: Sim, outcome: Outcome, why: string, gone = false) {
   const x = of(sim), w = x.now; if (!w) return; x.now = null;
   const s = sim.state, c = s.x.rivals.crews.find(q => q.corner === w.crew)!, r = s.x.rise.crews[w.crew]; delete r.war;
   const foes = living(sim).filter(o => w.sides[o.gang] === 'against'), who = called(sim, c);
@@ -288,6 +290,8 @@ function finish(sim: Sim, outcome: Outcome, why: string) {
   for (const q of w.fought) s.x.corners.moods[q] = { relaxed: 0, trendy: 0, rough: outcome === 'lost' ? 100 : Math.max(CORNERS.shows + 20, 70) };
   x.over = { outcome, by: w.by, day: s.day, due: sim.now() + WAR.window * 24, closed: false, text };
   sim.bump(`cityWar:${outcome}`); sim.report(text); sim.say(text, outcome === 'lost' ? 'bad' : 'good');
+  // Somebody already on the way to prison has no days left to get the file down.
+  if (gone) return;
   const feds = s.x.feds; feds.hold = 'window'; pressFile(sim, WAR.top, 'The war for the city. You are at the top of their list'); if (!feds.indicted) feds.file = WAR.top;
   sim.say(`You are at the top of the federal list. You have ${WAR.window} days to get the file under ${WAR.warrant}, or there is a warrant`, 'bad');
 }
