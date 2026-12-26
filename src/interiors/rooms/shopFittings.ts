@@ -2,7 +2,8 @@ import type { Shape } from '../../render/shape';
 import { counterStools, disc } from '../../render/models';
 import { washers } from '../../world/fixtures';
 import type { Kit } from '../kit';
-import { binFront, warmer } from './shopDetail';
+import { shopLevel } from '../../world/city';
+import { binFront, frame, warmer } from './shopDetail';
 import { barStools, COUNTER, shopFixtures } from './shopfront';
 
 const dark = 0x24272b, chrome = 0xc3c9cb;
@@ -26,8 +27,30 @@ function drums(a: Shape, count: number, pitch: number, enamel: number) {
   }
 }
 
+export function mirrorStation(a: Shape, width: number) {
+  const rim = a.flat(dark), metal = a.flat(chrome);
+  frame(a.at(0, 1.05, 0.03), width, 1.1, dark, 0.045);
+  a.box(0, 2.28, 0, width, 2.32, 0.16, rim);
+  a.box(0, 2.22, 0.035, width, 2.28, 0.14, a.flat(0xfff4d8, 1));
+  a.box(0, 0.84, 0.35, width, 0.886, 0.365, metal);
+  const count = Math.ceil(width / 1.35);
+  for (let i = 0; i <= count; i++) {
+    const x = 0.03 + (width - 0.06) * i / count;
+    a.tube(x, 0.55, 0.02, x, 0.82, 0.3, 0.028, metal, 0.028, 4);
+    a.box(x - 0.016, 1.05, 0.03, x + 0.016, 2.15, 0.076, rim);
+  }
+}
+
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'barber') {
+    if (shopLevel(l) === 0) {
+      const pole = a.at(-0.25, 1.2, -0.14), cap = a.flat(chrome);
+      for (const y of [0, 0.9]) pole.lathe(0, 0, [[0, y], [0.13, y + 0.02], [0.13, y + 0.08], [0, y + 0.1]], cap, 8);
+      pole.lathe(0, 0, [[0.1, 0.08], [0.1, 0.92]], k.paint('awning', 0xf06050, 0.4, 1), 10);
+    }
+    if (k.drawn < 11200) mirrorStation(a.at(w, 0, 0.9, -Math.PI / 2), z - 1.75);
+  }
   if (l.biz === 'gas') {
     warmer(a.at(w * 0.45, 1.05, z + 0.1), 0.5, 0.4, 0.35);
   }

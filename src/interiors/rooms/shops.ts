@@ -4,6 +4,7 @@ import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
 import { aisleEnd, binFront, coffee, cooler, frame, shelves, warmer } from './shopDetail';
+import { mirrorStation } from './shopFittings';
 import { BAR } from './nightlife';
 import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
 import { COUNTER, plan, shopLook, type Floor } from './shopfront';
@@ -169,8 +170,17 @@ const barber: Decorator = k => {
     M.barberChair(c.art.at(0.8, 0, 0.84, Math.PI), s.pad); c.solid(0.1, 0, 0.12, 0.7, 1.1, 0.75);
     if (n === 1 || k.rng.chance(0.3)) { c.person(0.4, 1.05, 'staff', true); }
   } };
-  chair('right'); if (k.w > 8.5 && s.v !== 2) { const m = k.frame('left', 1, 0, f.all.v1 - 1, 0.35); k.claim(0, 1, 0.35, f.all.v1); m.box(0, 0.82, 0, m.w, 0.9, 0.35, k.paint('wood', 0xc09070), k.flat(0xf0ece4)); m.face(0, 1.05, m.w, 2.15, 0.03, k.flat(0xb8d4dc, 1)); m.face(0, 2.2, m.w, 2.28, 0.04, k.flat(0xfff4d8, 1)); for (let x = 0.2; x < m.w - 0.3; x += 0.45) M.bottle(m.art, x, 0.9, 0.16, k.rng.pick([0x50a0c8, 0xd86a40, 0xe8e0c8]), 0xf4f0e8, k.rng.range(0.14, 0.22)); chair('left'); }
-  else { const b = put(k, 'left', 0, 1, Math.min(2.6, deep(f.all)), 0.6); if (b) { b.box(0, 0, 0, b.w, 0.45, 0.6, k.paint('cloth', s.accent)); b.box(0, 0.45, 0, b.w, 0.95, 0.12, k.paint('cloth', s.accent)); maybe(k, b, b.w / 2, 0.75, 0.6); } posters(k, 3, ['left']); }
+  chair('right'); if (k.w > 8.5 && s.v !== 2) { const m = k.frame('left', 1, 0, f.all.v1 - 1, 0.35); k.claim(0, 1, 0.35, f.all.v1); m.box(0, 0.82, 0, m.w, 0.9, 0.35, k.paint('wood', 0xc09070), k.flat(0xf0ece4)); m.face(0, 1.05, m.w, 2.15, 0.03, k.flat(0xb8d4dc, 1)); m.face(0, 2.2, m.w, 2.28, 0.04, k.flat(0xfff4d8, 1)); for (let x = 0.2; x < m.w - 0.3; x += 0.45) M.bottle(m.art, x, 0.9, 0.16, k.rng.pick([0x50a0c8, 0xd86a40, 0xe8e0c8]), 0xf4f0e8, k.rng.range(0.14, 0.22)); k.trim.push(() => mirrorStation(m.art, m.w)); chair('left'); }
+  else { const b = put(k, 'left', 0, 1, Math.min(2.6, deep(f.all)), 0.6); if (b) { b.box(0, 0, 0, b.w, 0.45, 0.6, k.paint('cloth', s.accent)); b.box(0, 0.45, 0, b.w, 0.95, 0.12, k.paint('cloth', s.accent)); k.trim.push(() => {
+      const a = b.art, n = Math.ceil(b.w / 0.7);
+      for (let i = 0; i < n; i++) {
+        const x = i * b.w / n, end = (i + 1) * b.w / n;
+        a.cushion(x, 0.25, 0.12, end, 0.45, 0.61, k.flat(s.accent), 0.055, 0);
+        a.cushion(x, 0.45, 0.02, end, 0.95, 0.17, k.flat(s.accent), 0.055, 0);
+      }
+      a.box(0, 0, 0.594, b.w, 0.22, 0.603, k.flat(0x3a322a));
+    });
+    maybe(k, b, b.w / 2, 0.75, 0.6); } posters(k, 3, ['left']); }
   const m = put(k, 'back', k.w / 2 - 1.25, f.all.v0 + 0.4, 0.55, 0.45); if (m) { M.table(m.art, 0.55, 0.45, 0.42, k.paint('wood')); M.papers(m.art, 0.06, 0.42, 0.06, 0.03, 0.1); m.art.at(0.4, 0.42, 0.2, -0.3).box(-0.09, 0, -0.13, 0.09, 0.015, 0.13, k.flat(0xd86a40)); m.solid(0, 0, 0, 0.55, 0.42, 0.45); }
   telly(k, k.frame('left', 0, 0, k.d, 0.5), Math.max(1, f.all.v1 - 0.6), 2); shopper(k, 1, 0.5);
 };
