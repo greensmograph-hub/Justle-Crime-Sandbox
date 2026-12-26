@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Phone, Me: one page with you drawn in the middle. What you wear is on the left, weapons, what is in your hands and your pockets are on the right, and your car's trunk sits beside it once you have a car. Help, settings and quitting are behind "Settings & Quit" at the bottom of the phone.
 - Phone, World: folders down the left with a short status each, and what you know as cards with tags and eight-step bars for gang anger, the federal file, district heat and shipments. People and News can be filtered. The card you pick has its buttons along the bottom, and one more button opens the full old page.
 - Cleaning is done by hand. Press B to take out your mop or broom and hold the left button: grime comes away where the head passes, on floors, up walls and in the webby corners, with suds, litter flying, a shine as each patch goes and a damp streak that dries. Both hands wrap round the handle and stay on it. The right button lights up what you missed.
 - Fixed: dusty air, floating specks and smudges stayed in your apartment building after cleaning. They now clear as you wipe and stay gone after a reload.

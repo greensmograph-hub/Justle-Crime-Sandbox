@@ -1,6 +1,6 @@
 /**
  * The new phone design, from the mockup Brogreen settled on: a rail of sections down the left, a list beside it and the
- * page to the right. Alerts, Places, Crew and Jobs are laid out afresh. World is in worldpage.ts. Me reuses the rows of the old
+ * page to the right. Alerts, Places, Crew and Jobs are laid out afresh. World is in worldpage.ts and Me in mepage.ts. Their longer lists reuse the rows of the old
  * pages, so nothing a player could do is gone. The classic phone is still in screens.ts, one switch away.
  */
 import type { Game } from '../game/game';
@@ -18,6 +18,7 @@ import { entries } from './jobs';
 import { freshPlanning, heistPane, heistStatus, jobPane, type Planning } from './jobpane';
 import { openBuilding } from './landlord';
 import { troubleTone } from './crew';
+import { meView } from './mepage';
 import { freshWorld, worldView, type WorldPick } from './worldpage';
 import { autoAssign, badges, drop, lift, mood, move, takes } from './assign';
 import { crewBar, crewCard, crewRows, draggable, initials, target } from './crewpane';
@@ -40,8 +41,8 @@ export function aim(st: HubState, tab: string) {
 }
 export interface HubHooks {
   pages(): { names: string[]; tones: Record<string, Tone>; closed: string[]; rows(n: string): Row[] };
-  crewCard(p: Person): View; computer(f: Furn): void; mark(lot: number): void; mapEl(): HTMLElement; help(topic: string): void;
-  leave: View['leave']; swap: { label: string; run: () => void };
+  crewCard(p: Person): View; computer(f: Furn): void; mark(lot: number): void; mapEl(): HTMLElement;
+  /** The button in the footer that leads to Help, the settings and the way out. */ swap: { label: string; run: () => void };
 }
 const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Heist', ...ME];
 const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', World: 'bad', Me: 'plain' };
@@ -163,7 +164,7 @@ function jobsView(g: Game, panel: Panel, st: HubState, rows: (n: string) => Row[
 export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): View {
   const { sim } = g, s = sim.state, p = hooks.pages(), places = sim.owned().map(b => b.lot), crew = sim.crew(), warn = alerts(g, panel, st);
   const building = landOf(sim).building, home = places.length === 1 && building < 0 && !crew.length ? 'Home' : 'Empire';
-  const world = p.names.filter(n => !HANDLED.includes(n)), mine = p.names.filter(n => ME.includes(n));
+  const world = p.names.filter(n => !HANDLED.includes(n));
   const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Empire', 'Jobs', ...(world.length ? ['World'] : []), 'Me'];
   if (!sections.includes(st.section)) st.section = 'Empire';
   const sec = st.section;
@@ -173,7 +174,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
     badge: n === 'Alerts' ? warn.length : n === 'Empire' ? new Set(warn.flatMap(a => (a.place === undefined ? [] : [a.place]))).size + crew.filter(q => troubleTone(sim, q).tone).length : 0,
   }));
   const stats = [{ label: `Day ${s.day}`, value: clock(s.hour), tone: 'plain' as Tone }, { label: 'Cash', value: money(s.dirty), tone: 'cash' as Tone }, { label: 'Bank', value: money(s.bank), tone: 'bank' as Tone }];
-  const view = (extra: { rows?: Row[]; list?: HTMLElement; body?: HTMLElement; single?: boolean; title?: string }): View => ({ title: `Phone · ${extra.title ?? (sec === 'Empire' ? home : sec)}`, tone: TONE[sec], rows: extra.rows ?? [], single: extra.single, leave: hooks.leave, hub: { rail, stats, list: extra.list, body: extra.body, swap: hooks.swap } });
+  const view = (extra: { rows?: Row[]; list?: HTMLElement; body?: HTMLElement; single?: boolean; title?: string }): View => ({ title: `Phone · ${extra.title ?? (sec === 'Empire' ? home : sec)}`, tone: TONE[sec], rows: extra.rows ?? [], single: extra.single, hub: { rail, stats, list: extra.list, body: extra.body, swap: hooks.swap } });
   const listed = (...kids: (Node | string)[]) => el('aside', 'hublist', ...kids);
 
   if (sec === 'Alerts') return view({ body: alertList(panel, warn) });
@@ -200,11 +201,10 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
 
   if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist')));
 
-  const pages = sec === 'Me' ? mine : world, pickName = pages.includes(st.sub[sec]) ? st.sub[sec] : pages[0];
-  st.sub[sec] = pickName;
-  if (sec === 'World') return view(worldView(g, panel, world, pickName, st.world, n => { st.sub.World = n; }, { rows: n => hooks.pages().rows(n), crewCard: hooks.crewCard, goPlace: lot => { st.section = 'Empire'; st.place = lot; } }));
-  const list = listed(...pages.map(n => pickRow(panel, n === pickName, p.tones[n], n, '', () => { st.sub[sec] = n; })),
-    ...(sec === 'Me' && p.closed.length ? [pickRow(panel, false, undefined, `+${p.closed.length} locked`, 'How to open them', () => { st.sub.Me = 'Help'; hooks.help('Unlocks'); })] : []));
-  return view({ list, rows: p.rows(pickName), single: pickName === 'Help', title: pickName });
+  if (sec === 'Me') return view({ body: meView(g, panel, { rows: n => hooks.pages().rows(n) }) });
+
+  const pickName = world.includes(st.sub.World) ? st.sub.World : world[0];
+  st.sub.World = pickName;
+  return view(worldView(g, panel, world, pickName, st.world, n => { st.sub.World = n; }, { rows: n => hooks.pages().rows(n), crewCard: hooks.crewCard, goPlace: lot => { st.section = 'Empire'; st.place = lot; } }));
 }
 const clock = (hour: number) => { const h = Math.floor(hour); return `${h % 12 || 12}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
