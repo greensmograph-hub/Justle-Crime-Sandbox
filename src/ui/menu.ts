@@ -7,6 +7,9 @@ import { ANYWHERE, CITIES, CITY_KEYS, HOMES, HOME_KEYS, KIN, PASTS, PAST_KEYS, P
 import { generateCity, lotPoint, type City } from '../world/city';
 import { nameShops } from '../world/shopnames';
 import { CityMap, mark } from './map';
+import { OFFERED, goalLine, offered } from '../game/scenarios';
+import { LENGTHS, LENGTH_KEYS, type Length } from '../sim/lengths';
+import { PLOTS } from '../sim/plot';
 
 declare const __VERSION__: string;
 
@@ -20,7 +23,7 @@ export function savePrefs(p: Prefs) { try { localStorage.setItem(PREFS, JSON.str
 
 export interface MenuHooks {
   saved: { day: number; cash: number; bank: number; corners: number; total: number } | null;
-  resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ start(seed: string, options: Options & Start, forTour: boolean): void; tour(): void;
+  resume(): void; /** `forTour` starts a test game that leaves the real save alone. */ /** `scenario` is empty for an open game. */ start(seed: string, options: Options & Start, forTour: boolean, scenario: string, length: Length): void; tour(): void;
   lines(): number; setLines(n: number): void; sound(): boolean; setSound(on: boolean): void;
 }
 
@@ -37,17 +40,19 @@ const TYPE: Choice<Start['city']>[] = CITY_KEYS.map(value => ({ value, name: CIT
 const FROM: Choice<Start['from']>[] = [{ value: null, name: ANYWHERE.name, note: ANYWHERE.note }, ...HOME_KEYS.map(value => ({ value, name: HOMES[value].name, note: `${HOMES[value].note} People from places like it warm to you ${Math.round((KIN - 1) * 100)}% faster.`.trim() }))];
 const PAST: Choice<Start['past']>[] = PAST_KEYS.map(value => ({ value, name: PASTS[value].name, note: PASTS[value].note }));
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const STEPS = ['City', 'You', 'Money', 'Challenge', 'Start'];
+type Step = 'Game' | 'City' | 'You' | 'Money' | 'Challenge' | 'Start';
+const STEPS: Step[] = ['Game', 'City', 'You', 'Money', 'Challenge', 'Start'];
+const GAMES: Choice<string>[] = [{ value: '', name: 'Open city', note: 'Make your own way' }, ...OFFERED.map(s => ({ value: s.id, name: s.name, note: s.note }))];
 const WORDS = 'brick,neon,harbor,static,copper,velvet,concrete,midnight,rust,signal'.split(',');
 const randomSeed = () => `${WORDS[Math.floor(Math.random() * WORDS.length)]}-${Math.floor(Math.random() * 900 + 100)}`;
-const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
+const KEYS: [string, string][] = [['WASD', 'Move or drive'], ['Mouse', 'Look'], ['E', 'Use, talk, get in or out'], ['Click', 'Hit, shoot, throw or place'], ['B', 'Mop and pest sprayer'], ['Shift', 'Sprint'], ['Space', 'Jump, climb or handbrake'], ['C', 'Crouch or slide'], ['Tab', 'Phone'], ['M', 'Map']];
 
 type Child = Node | string;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Child[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 function button(text: string, cls: string, key: string, run: () => void) { const b = el('button', cls, text); b.type = 'button'; b.dataset.key = key; b.onclick = run; return b; }
 
 export class MainMenu {
-  private view: 'title' | 'setup' | 'options' | 'help' = 'title'; private step = 0; private options: Options & Start = { ...DEFAULTS, ...PLAIN }; private seed = randomSeed();
+  private view: 'title' | 'setup' | 'options' | 'help' = 'title'; private step = 0; private options: Options & Start = { ...DEFAULTS, ...PLAIN }; private seed = randomSeed(); private scenario = ''; private length: Length = 'quick';
   private city: { of: string; city: City; map: CityMap } | null = null; private busy = false; private forTour = false;
   constructor(private root: HTMLElement, private hooks: MenuHooks) {
     addEventListener('keydown', e => {
@@ -91,13 +96,22 @@ export class MainMenu {
     return el('div', 'field', el('h3', '', title), row);
   }
 
+  /** A scenario sets your money, so there is nothing to choose about it. */
+  private steps() { return this.scenario ? STEPS.filter(s => s !== 'Money') : STEPS; }
+  private gameStep() {
+    const s = offered(this.scenario);
+    return el('div', '', this.field('game', 'What kind of game', GAMES, this.scenario, v => {
+      this.scenario = v; this.options.rivals = offered(v)?.rivals ?? DEFAULTS.rivals;
+    }), ...(s ? [this.field('length', 'How long a game', LENGTH_KEYS.map(value => ({ value, name: `${LENGTHS[value].name}: ${PLOTS[s.id][value].title}`, note: goalLine(s.id, value) })), this.length, v => { this.length = v; }), el('div', 'field', el('p', '', PLOTS[s.id][this.length].blurb), el('p', '', s.brief), el('h3', '', 'You start with'), el('p', '', s.kit))] : [el('div', 'field', el('p', '', 'The whole city from the first day, with your own money and rules.'))]));
+  }
+
   private setup() {
-    const o = this.options, list = el('ol', 'steps', ...STEPS.map((s, i) => { const li = el('li', '', `${i + 1}. ${s}`); if (i === this.step) li.setAttribute('aria-current', 'step'); return li; }));
-    const body = [() => this.cityStep(), () => this.youStep(), () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
-      () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
+    const o = this.options, steps = this.steps(), list = el('ol', 'steps', ...steps.map((s, i) => { const li = el('li', '', `${i + 1}. ${s}`); if (i === this.step) li.setAttribute('aria-current', 'step'); return li; }));
+    const body = { Game: () => this.gameStep(), City: () => this.cityStep(), You: () => this.youStep(), Money: () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
+      Challenge: () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
         this.field('win', 'Turf needed to win', WIN.map(w => ({ ...w, note: `${cornersToWin(turf(this.preview().city), w.value)} corners` })), o.win, v => { o.win = v; })),
-      () => this.review()][this.step]();
-    const last = this.step === STEPS.length - 1, back = button('Back', 'plainbtn', 'back', () => (this.step ? this.go('setup', this.step - 1) : this.go('title')));
+      Start: () => this.review() }[steps[this.step]]();
+    const last = this.step === steps.length - 1, back = button('Back', 'plainbtn', 'back', () => (this.step ? this.go('setup', this.step - 1) : this.go('title')));
     const next = button(this.busy ? 'Building the city' : last ? 'Start game' : 'Next', 'go', 'next', () => (last ? this.begin() : this.go('setup', this.step + 1)));
     next.dataset.first = ''; next.disabled = this.busy;
     return this.sheet('New game', list, body, el('footer', '', back, next));
@@ -133,15 +147,17 @@ export class MainMenu {
 
   private review() {
     const o = this.options, name = <T>(c: Choice<T>[], v: T) => c.find(x => x.value === v)!.name, list = el('dl', 'summary'), corners = turf(this.preview().city);
-    for (const [k, v] of [['City', `${name(TYPE, o.city)}, ${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['You', `${name(PAST, o.past)}, from ${name(FROM, o.from).toLowerCase()}`], ['Cash', name(CASH, o.cash)], ['Bank', name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
-      ['To win', `Hold ${cornersToWin(corners, o.win)} of ${corners} corners`]]) list.append(el('dt', '', k), el('dd', '', v));
-    const s = this.hooks.saved;
-    return el('div', '', list, ...(this.forTour ? [el('p', 'warn', 'A test tour game. Your saved game is not touched.')] : s ? [el('p', 'warn', `Starting replaces your saved game on day ${s.day}.`)] : []));
+    const s = offered(this.scenario);
+    for (const [k, v] of [['Game', s ? `${s.name}, ${LENGTHS[this.length].name.toLowerCase()}: ${PLOTS[s.id][this.length].title}` : name(GAMES, this.scenario)], ['City', `${name(TYPE, o.city)}, ${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['You', `${name(PAST, o.past)}, from ${name(FROM, o.from).toLowerCase()}`], ['Cash', s ? money(s.cash) : name(CASH, o.cash)], ['Bank', s ? name(BANK, 0) : name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
+      s ? ['Goal', goalLine(s.id, this.length)] : ['To win', `Hold ${cornersToWin(corners, o.win)} of ${corners} corners`]]) list.append(el('dt', '', k), el('dd', '', v));
+    const old = this.hooks.saved;
+    return el('div', '', list, ...(this.forTour ? [el('p', 'warn', 'A test tour game. Your saved game is not touched.')] : old ? [el('p', 'warn', `Starting replaces your saved game on day ${old.day}.`)] : []));
   }
   private begin() {
     this.busy = true; this.draw();
     // A moment for the button to say so before the city is built.
-    setTimeout(() => { this.hooks.start(this.seed.trim() || 'justle', { ...this.options }, this.forTour); this.busy = false; }, 30);
+    const s = offered(this.scenario), options = { ...this.options, ...(s && { cash: s.cash, bank: 0 }) };
+    setTimeout(() => { this.hooks.start(this.seed.trim() || 'justle', options, this.forTour, this.scenario, this.length); this.busy = false; }, 30);
   }
 
   private back() { const b = button('Back', 'go', 'back', () => this.go('title')); b.dataset.first = ''; return el('footer', '', b); }

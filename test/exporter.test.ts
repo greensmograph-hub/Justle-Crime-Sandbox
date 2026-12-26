@@ -9,15 +9,17 @@ import { Rng } from '../src/core/rng';
 import { CHECKS } from '../src/tour/checks';
 import { SCENARIOS, advanceRun, beginRun } from '../src/tour/scenarios';
 import { setScene, tourSim } from '../src/tour/run';
-import { brought, garages, nameOf, onLot } from '../src/game/exporter';
+import { brought, garageDoor, garageNow, garages, nameOf, onLot } from '../src/game/exporter';
 import { signs } from '../src/game/cartrouble';
-import { Strip } from '../src/game/strip';
+import { PH, PW, Strip } from '../src/game/strip';
 import { Sweep } from '../src/game/theft';
-import { enterCar, leaveCar } from '../src/game/drive';
+import { breakIn, enterCar, leaveCar } from '../src/game/drive';
 import type { Game, Input } from '../src/game/game';
 import { hotStage } from '../src/sim/hotcar';
 import { fetch } from '../src/game/carwork';
 import { street } from './street';
+import { hasFob } from '../src/sim/fobs';
+import { CURB, lotFrame } from '../src/world/city';
 
 const still: Input = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
 const run = (g: Game, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) g.update(1 / 30, still); };
@@ -69,7 +71,24 @@ describe('wanted cars in the street', () => {
     const find = () => g.traffic.cars.find(c => c.mark?.want === w.id)!; expect(find().mode).toBe('traffic'); run(g, 25); expect(w.beat).toContain(find().to);
     g.sim.state.hour = 15.2; run(g, 1); expect(find().mode).not.toBe('traffic'); expect(Math.hypot(find().x - w.x, find().z - w.z)).toBeLessThan(25);
   });
-  it('wait behind a garage door in a tower', () => { const g = scene('exporter-tower'); expect(g.target?.label).toContain('garage'); });
+  it('wait behind a garage door in a tower, and are driven out of it', () => {
+    // Several cities, since towers differ in width and in what is at the foot of them.
+    for (let k = 0; k < 4; k++) {
+      const go = CHECKS.find(c => c.id === 'exporter-tower')!.go!, sim = k ? met(k * 77 + 3) : tourSim(go);
+      if (k) { const q = spotsFor(sim, 'tower')[k], w = of(sim).list[0]; Object.assign(w, { ...q, where: 'tower', kind: 'limo' }); }
+      const g = street(0, sim); setScene(g, go); run(g, 1);
+      const w = of(g.sim).list[0], c = g.traffic.cars.find(q => q.mark?.want === w.id)!, l = g.city.lots[w.lot], f = lotFrame(l), d = garageDoor(l);
+      expect(g.target?.label, `city ${k}`).toContain('garage');
+      // Nothing of the car is on offer while the door is down.
+      expect(g['targets']().filter(t => /Look it over|Steal/.test(t.label) && Math.hypot(t.x - c.x, t.z - c.z) < 4)).toHaveLength(0); expect(c, `city ${k}`).toBeTruthy(); expect(c.open).toBe(false);
+      // The door is solid until it is lifted.
+      const [dx, dz] = f.at(d.u + d.w / 2, 0), at = { x: dx, z: dz }; expect(g.walls.resolve(at, 0.3, CURB)).toBe(true);
+      g.sim.state.x.fobs.have.push(l.id); g['aim'](); g.target!.act(); expect(hasFob(g.sim, l.id), 'the fob the test hands over').toBe(true); run(g, 2.5);
+      expect(garageNow(g)!.open).toBe(1); expect(c.open).toBe(true); const through = { x: dx, z: dz }; expect(g.walls.resolve(through, 0.3, CURB), `doorway ${k}`).toBe(false);
+      breakIn(g, c); g.endMini('won'); const from = { x: c.x, z: c.z }; expect(g.driving, `in ${k}`).toBe(c); for (let t = 0; t < 4 && Math.hypot(c.x - from.x, c.z - from.z) < 6; t += 1 / 30) g.update(1 / 30, { ...still, z: -1 });
+      expect(Math.hypot(c.x - from.x, c.z - from.z), `drive ${k}`).toBeGreaterThan(5); expect(c.damage, `scrape ${k}`).toBeLessThanOrEqual(w.wear + 0.01); expect(w.state).toBe('taken');
+    }
+  });
 });
 
 describe('the lot', () => {
@@ -79,11 +98,37 @@ describe('the lot', () => {
 });
 
 describe('taking a car apart', () => {
-  const work = (j: Strip, order: string[], at = 0.74) => { for (const n of order) { const p = j.pieces.find(q => q.name === n)!; j.x = p.x; j.y = p.y; j.press(true); for (let t = 0; t < 200 && j.on && j.turn < at; t++) j.step(1 / 120); j.press(false); } };
+  /** Does the work of each section named, as hands would, letting go of bolts at `at`. */
+  const work = (j: Strip, order: string[], at = 0.74) => {
+    const wait = (t: number) => { for (let i = 0; i < t * 120; i++) j.step(1 / 120); }, to = (p: number[]) => { j.x = p[0]; j.y = p[1]; };
+    for (const n of order) {
+      const p = j.pieces.find(q => q.name === n)!; j.hit(`Digit${j.pieces.indexOf(p) + 1}`);
+      let nut = 0;
+      while (j.on === p) {
+        const s = j.now!;
+        if (s.kind === 'bolts' || s.kind === 'terminals') { const i = s.at.findIndex((_, k) => !j.did.has(k)); to(s.at[i]); j.press(true); while (j.bolt >= 0 && j.turn < at) wait(1 / 120); j.press(false); }
+        else if (s.kind === 'star') { if (!j.did.size) nut = 0; to(s.at[nut]); j.press(true); j.press(false); wait(0.4); nut = (nut + 2) % 5; }
+        else if (s.kind === 'snip') { for (const q of s.at) { to(q); j.press(true); j.press(false); } }
+        else if (s.kind === 'hoist') { to(s.at[0]); wait(0.5); j.press(true); j.press(false); }
+        else if (s.kind === 'drag') { to(s.at[0]); j.press(true); for (let i = 1; i <= 20; i++) { to([s.at[0][0] + (s.dir![0] * i * 8) / PW, s.at[0][1] + (s.dir![1] * i * 8) / PH]); wait(1 / 30); if (j.now !== s) break; } j.press(false); }
+        else { to(s.at[0]); j.press(true); for (let i = 0; i < 400 && j.now === s; i++) { to([s.at[0][0] + Math.sin(i / 6) * 0.1, s.at[0][1]]); wait(1 / 60); } j.press(false); }
+      }
+    }
+  };
+  const ALL = ['Hood', 'Battery', 'Exhaust', 'Engine', 'Doors', 'Seats', 'Stereo', 'Wheels'];
   it('rewards the right order and a light hand', () => {
-    const good = new Strip(false); work(good, ['Hood', 'Battery', 'Exhaust', 'Engine', 'Doors', 'Seats', 'Stereo', 'Wheels']); expect(good.done).toBe(true); expect(good.score).toBeGreaterThan(0.95);
-    const rough = new Strip(false); work(rough, ['Engine', 'Seats', 'Hood', 'Battery', 'Exhaust', 'Engine', 'Doors', 'Seats', 'Stereo', 'Wheels'], 0.99); expect(rough.wrong).toBe(2); expect(rough.score).toBeLessThan(0.3);
-    const bike = new Strip(true); work(bike, ['Seat', 'Battery', 'Tank', 'Exhaust', 'Engine', 'Wheels']); expect(bike.done).toBe(true);
+    const good = new Strip(false); work(good, ALL); expect(good.done).toBe(true); expect(good.score).toBeGreaterThan(0.95);
+    const rough = new Strip(false); work(rough, ['Engine', 'Seats', ...ALL], 0.99); expect(rough.wrong).toBe(2); expect(rough.score).toBeLessThan(good.score - 0.6);
+    const bike = new Strip(true); work(bike, ['Seat', 'Battery', 'Tank', 'Exhaust', 'Engine', 'Wheels']); expect(bike.done).toBe(true); expect(bike.score).toBeGreaterThan(0.95);
+  });
+  it('takes parts off the car one at a time, and as many doors as it has', () => {
+    const j = new Strip(false, 1, Math.random, { doors: 4, trunk: true }); work(j, [...ALL.slice(0, -1), 'Trunk', 'Wheels']); expect(j.done).toBe(true);
+    expect(j.gone).toEqual(['hood', 'battery', 'exhaust', 'engine', 'door0', 'door1', 'door2', 'door3', 'seats', 'stereo', 'trunk', 'wheel0', 'wheel1', 'wheel2', 'wheel3']);
+  });
+  it('wants the black lead first and nuts crossed over', () => {
+    const j = new Strip(false); work(j, ['Hood']); j.hit('Digit2'); const [black, red] = j.now!.at; j.x = red[0]; j.y = red[1]; j.press(true); j.press(false); expect(j.says).toMatch(/Black lead first/); expect(j.did.size).toBe(0); expect(black).toBeTruthy();
+    const w = new Strip(false); work(w, ['Hood', 'Battery', 'Exhaust', 'Engine']); w.hit('Digit8'); for (const i of [0, 1]) { const p = w.now!.at[i]; w.x = p[0]; w.y = p[1]; w.press(true); w.press(false); for (let t = 0; t < 60; t++) w.step(1 / 60); } expect(w.did.size).toBe(1); expect(w.says).toMatch(/star/);
+    w.hit('KeyQ'); expect(w.on).toBe(null); w.hit('Digit8'); expect(w.did.size).toBe(1);
   });
   it('makes about $400 from two ordinary cars a day', () => { const two = 2 * yieldOf('sedan', 0, 0.9).n * ITEMS.carparts.price; expect(two).toBeGreaterThan(330); expect(two).toBeLessThan(460); });
   it('stops at two a day, and saves a good part that fits the player\'s car', () => {

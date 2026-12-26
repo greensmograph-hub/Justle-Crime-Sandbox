@@ -14,15 +14,17 @@ export const uniforms = {
   uLot: { value: new THREE.Vector4(0, 0, -1, -1) }, uShaft: { value: new THREE.Vector4(0, 0, -1, -1) },
   /** The slanted wall of a corner building: x, z and distance. Ground on the far side of it stays. */
   uSlant: { value: new THREE.Vector3(0, 0, 1) },
+  /** Two boxes cut out of the built city, each x0, z0, x1, z1, and how high each goes: a garage with its door. Nothing while the height is 0. */
+  uHole: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uHoleY: { value: new THREE.Vector2(-1e4, -1e4) },
   ...lightUniforms,
 };
 const SNAP = /* glsl */ `
   vec4 snapped(vec4 p) { if (p.w > 0.0) { p.xy = floor(p.xy / p.w * uGrid + 0.5) / uGrid * p.w; } return p; }`;
 
-export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderMaterial {
+export function worldMaterial(side: THREE.Side = THREE.FrontSide, /** Drawn whole where the city has a hole cut in it. */ whole = false): THREE.ShaderMaterial {
   uniforms.uTex.value ??= buildTextureArray();
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, uniforms, vertexColors: true, side,
+    glslVersion: THREE.GLSL3, uniforms: whole ? { ...uniforms, uHoleY: { value: new THREE.Vector2(-1e4, -1e4) } } : uniforms, vertexColors: true, side,
     vertexShader: /* glsl */ `
       in vec3 aData; // texture layer, glow, how much the instance colour applies
       uniform vec2 uGrid;
@@ -43,10 +45,12 @@ export function worldMaterial(side: THREE.Side = THREE.FrontSide): THREE.ShaderM
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uTex; uniform float uFogFar; uniform vec4 uShaft; ${LIGHT}
+      uniform sampler2DArray uTex; uniform float uFogFar; uniform vec4 uShaft, uHole[2]; uniform vec2 uHoleY; ${LIGHT}
       in vec2 vUv; in vec3 vCol; in float vGlow; in float vDist; flat in float vLayer; flat in float vCut; in vec2 vGround; in vec3 vWorld;
       out vec4 frag;
       void main() {
+        // A single test for almost every pixel of every frame: nothing is that low while no hole is cut.
+        if (vWorld.y < uHoleY.x && ((all(greaterThan(vWorld.xz, uHole[0].xy)) && all(lessThan(vWorld.xz, uHole[0].zw))) || (vWorld.y < uHoleY.y && all(greaterThan(vWorld.xz, uHole[1].xy)) && all(lessThan(vWorld.xz, uHole[1].zw))))) discard;
         if (vCut > 1.5 && vCut < 3.5) { vec4 r = vCut > 2.5 ? uShaft : uLot; if (all(greaterThan(vGround, r.xy)) && all(lessThan(vGround, r.zw)) && dot(vGround, uSlant.xy) < uSlant.z) discard; }
         vec4 t = texture(uTex, vec3(vUv.x, -vUv.y, vLayer));
         if (vCut > 3.5) { // leaves or wire, with nothing between them

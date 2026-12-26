@@ -13,6 +13,14 @@ To rebuild, install `numpy scipy trimesh embreex`, clone MakeHuman, download the
 MAKEHUMAN=<makehuman>/makehuman/data CMU=<folder of .bvh files> tools/people/build.sh
 ```
 
+## Trade work
+
+The repair crew's movements are CMU takes too, under the same terms (free for any use, including in a game): subject 62, construction work (`62_02` wrench, `62_03` hand saw, `62_04` screwdriver, `62_07` hammering a nail, `62_09` pulling a nail), `14_15` mopping, `13_23` sweeping, `13_20` washing windows and `15_11` painting. They play on the arms and back only, and the game places the hands on the tool (`src/game/trades.ts`).
+
+MakeHuman's own animation library was searched for work clips on 2026-12-25 and none was found: what it offers is still poses and tools for bringing in motion from elsewhere, so nothing was taken from it.
+
+`repack_clips.py` rebuilds only the motion and keeps every byte of the bodies: `CMU=<folder of .bvh files> python3 tools/people/repack_clips.py`.
+
 ## More shapes
 
 `shapes.py` adds faces and builds without rebuilding the mesh or the motion. It reads more of MakeHuman's CC0 targets, moves them onto the existing triangulation and writes `src/render/peopleShapes.ts`:

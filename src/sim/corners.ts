@@ -13,6 +13,7 @@ import { dayOfRisk, gangOn, hourOfRisk, RISK, seen, skimmed, squeeze, sweep, swe
 import { onRoad } from './routes';
 import { onClock, within, type Hours } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
+import { sceneOf, stepScene, type Scene } from './scenes';
 import { noteSold } from './tally';
 
 /**
@@ -57,7 +58,7 @@ export interface Pitch {
   /** The seller stays away until this hour, see pressure.ts. */ hide?: number; skim?: Skim; /** The day the takings were last checked. */ counted?: number;
 }
 export interface Corners { /** By corner. */ pitches: Record<number, Pitch>; /** How far each corner has turned each way, out of 100. Nothing is kept for an ordinary one. */ moods: Record<number, Record<Mood, number>>; /** How much of what it buys in a day each corner has had today, up to 1, whoever sold it and whatever it was. */ had: Record<number, number>;
-  /** Guards on the lookout, by corner, and the place they belong to. */ looks: Record<number, { who: number; post: number }>; /** Gangs selling on the player's corners. */ press: Record<number, Press>; /** The last time police swept a corner. */ raid: Sweep | null }
+  /** Guards on the lookout, by corner, and the place they belong to. */ looks: Record<number, { who: number; post: number }>; /** What the block round a corner looks like, see scenes.ts. */ scenes?: Record<number, Scene>; /** Gangs selling on the player's corners. */ press: Record<number, Press>; /** The last time police swept a corner. */ raid: Sweep | null }
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Corners => sim.state.x.corners, none = (): Sales => ({ n: 0, took: 0 });
@@ -143,11 +144,13 @@ export function swing(sim: Sim, corner: number, kind: BizKind) {
   return clamp(GOODS.reduce((n, g) => n + (SELL[g].shops === 'all' || SELL[g].shops.includes(kind) ? (SELL[g].lift * m[SELL[g].mood]) / 100 : 0), 0), -0.45, 0.45);
 }
 function turn(sim: Sim, corner: number, gang: ReturnType<typeof gangOn>) {
-  const x = of(sim), q = x.pitches[corner], m = (x.moods[corner] ??= { relaxed: 0, trendy: 0, rough: 0 }), was = lookOf(sim, corner), up: Partial<Record<Mood, number>> = {}; let soft = 0;
+  const x = of(sim), q = x.pitches[corner], before = sceneOf(sim, corner), m = (x.moods[corner] ??= { relaxed: 0, trendy: 0, rough: 0 }), was = lookOf(sim, corner), up: Partial<Record<Mood, number>> = {}, today: Partial<Record<Good, number>> = {}; let soft = 0;
+  if (q) for (const k of goodsOf(q)) today[k] = k === q.good ? q.today.n - (q.also ?? 0) : q.also ?? 0;
   if (q) for (const k of goodsOf(q)) { const n = k === q.good ? q.today.n - (q.also ?? 0) : q.also ?? 0, trade = Math.min(1, n / (SELL[k].most * CORNERS.trade)); if (trade <= 0) continue; up[SELL[k].mood] = CORNERS.turn * trade; if (SELL[k].mood !== 'rough') soft += CORNERS.soft * trade; }
   // A gang's own corner only turns so far.
   const theirs = gang ? SELL[wareOf(sim, gang)].mood : null; if (theirs) up[theirs] = Math.max(0, Math.min(RISK.turns, RISK.theirs - m[theirs]));
   for (const k of MOODS) m[k] = clamp(m[k] + (up[k] ?? -(k === 'rough' ? CORNERS.heal + soft : CORNERS.fade)) - (k === 'rough' || k === theirs ? 0 : m.rough * 0.06), 0, 100);
+  stepScene(sim, corner, before, today, m);
   const now = lookOf(sim, corner), name = sim.city.corners[corner].name;
   // What a gang does to a corner is only news to somebody who has a place there.
   if (now !== was && (!gang || sim.owned().some(b => sim.lot(b).corner === corner))) sim.say(now ? `${name} is getting ${now}` : `${name} is an ordinary corner again`, now === 'rough' ? 'bad' : 'info');
@@ -216,7 +219,7 @@ export const corners = {
   day(sim) {
     const x = of(sim), s = sim.state;
     const gangs = new Map(sim.city.corners.filter(c => c.adj.length).map(c => [c.id, gangOn(sim, c.id)] as const).filter(([, g]) => g));
-    for (const c of new Set([...[...Object.keys(x.pitches), ...Object.keys(x.moods)].map(Number), ...gangs.keys()])) turn(sim, c, gangs.get(c) ?? 0);
+    for (const c of new Set([...[...Object.keys(x.pitches), ...Object.keys(x.moods), ...Object.keys(x.scenes ?? {})].map(Number), ...gangs.keys()])) turn(sim, c, gangs.get(c) ?? 0);
     dayOfRisk(sim);
     for (const q of Object.values(x.pitches)) { q.last = q.today; q.today = none(); delete q.also; }
     x.had = {};

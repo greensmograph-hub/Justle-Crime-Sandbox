@@ -36,6 +36,40 @@ export function bend(arm: Arm, side: number) {
   const along = (UPPER * UPPER - LOWER * LOWER + far * far) / (2 * far), out = Math.sqrt(Math.max(0, UPPER * UPPER - along * along)), pole = arm.elbow.set(0.55 * s, -1, 0.1); pole.addScaledVector(d, -pole.dot(d)).normalize().multiplyScalar(out).addScaledVector(d, along).add(shoulder); return arm;
 }
 
+/** Where a handle of a mop or broom lies in the right hand, across the palm from the thumb to the little finger. */
+export const HANDLE_AT = [0.012, -0.041, -0.084] as const;
+/** The joints of the thumb and then its tip, round the far side of the handle from the fingers. */
+const THUMB = [[-0.04, -0.056, -0.06], [-0.032, -0.072, -0.089], [-0.012, -0.063, -0.11]] as const;
+/** Fingers closed round a handle: every joint is laid on a circle about it, a finger's half thickness out. */
+const wrapped: (THREE.Quaternion[] | null)[] = [null, null], ROUND = 0.027, TIP = 0.024;
+export function wrap(out: Arm, side: number): Arm {
+  let held = wrapped[side];
+  if (!held) {
+    const first = side * data.BONES, mirror = side ? -1 : 1, fingers = playClip(newArm(), 'relax', side).fingers;
+    const local = Array.from({ length: FINGERS }, (_, i) => at(rest[first + 3 + i].clone().premultiply(rest[first + PARENT[i]].clone().invert())));
+    const world: THREE.Matrix4[] = []; world[2] = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().fromArray(data.BASIS, side * 4).invert());
+    fingers.forEach((q, i) => {
+      const bone = 3 + i, parent = world[PARENT[i]], here = local[i].clone().applyMatrix4(parent);
+      if (bone >= 7) {
+        const joint = bone < 10 ? bone - 7 : (bone - 10) % 3, long = joint < 2 ? local[i + 1].length() : TIP, to = new THREE.Vector3();
+        if (bone < 10) to.set(THUMB[joint][0] * mirror, THUMB[joint][1], THUMB[joint][2]);
+        else {
+          // In the plane across the handle (ahead, up): the next point on the circle one bone's length on, going over the top and down.
+          const f = HANDLE_AT[2] - here.z, u = here.y - HANDLE_AT[1], d = Math.hypot(f, u), a = Math.max(-ROUND, Math.min(ROUND, (d * d + ROUND * ROUND - long * long) / (2 * d))), h = Math.sqrt(ROUND * ROUND - a * a);
+          to.set(here.x, HANDLE_AT[1] + (a * u - h * f) / d, HANDLE_AT[2] - (a * f + h * u) / d);
+        }
+        const above = new THREE.Quaternion().setFromRotationMatrix(parent), now = above.clone().multiply(q), swing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0).applyQuaternion(now), to.sub(here).normalize());
+        q.copy(above.invert().multiply(swing.multiply(now)));
+      }
+      world[bone] = new THREE.Matrix4().compose(local[i], q, ONE).premultiply(parent);
+    });
+    held = wrapped[side] = fingers;
+  }
+  held.forEach((q, i) => out.fingers[i].copy(q)); return out;
+}
+/** Puts the elbow straight back from the hand along `to`, so that the wrist doesn't bend. */
+export function inLine(arm: Arm, to: THREE.Vector3) { arm.elbow.copy(arm.wrist).addScaledVector(to, LOWER); return arm; }
+
 /** Both arms as one skinned mesh. There are so few points that moving them here costs less than a second shader path would. */
 export class ArmsMesh {
   readonly mesh: THREE.Mesh; readonly shown = [true, true];
@@ -54,6 +88,8 @@ export class ArmsMesh {
     this.mesh = new THREE.Mesh(g, skinMaterial(map, skin)); this.mesh.frustumCulled = false;
     if (typeof Image !== 'undefined') { const i = new Image(); i.onload = () => { map.image = i; map.needsUpdate = true; }; i.src = data.SKIN; }
   }
+  /** Whose arms these are, by skin colour. */
+  tint(skin: number) { const s = new THREE.Color().setHex(skin, THREE.LinearSRGBColorSpace); ((this.mesh.material as THREE.ShaderMaterial).uniforms.uTint.value as THREE.Vector3).set(s.r / 0.635, s.g / 0.451, s.b / 0.357); }
   /** Dresses the arms in a long sleeve of this colour, or leaves them bare. */
   sleeve(color: number | null) { const u = (this.mesh.material as THREE.ShaderMaterial).uniforms.uSleeve.value as THREE.Vector4, c = new THREE.Color().setHex(color ?? 0, THREE.LinearSRGBColorSpace); u.set(c.r, c.g, c.b, color === null ? -99 : 0.93); }
   pose(arms: Arm[]) {

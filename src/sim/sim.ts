@@ -1,5 +1,9 @@
+import { mountOnWalls } from './wallfit';
+import { giveHomePc } from './homepc';
 import { flatAt } from './landlord';
+import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
+import { curfew } from './war';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
@@ -19,9 +23,11 @@ import { addressOf } from '../world/address';
 import { layout, settleOld } from './layout';
 import { moveShops, pickMoves } from './bodyshops';
 import { regrow } from './growth';
+import { placeTerminal } from '../world/airport';
 import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
+import { onCar } from './carstore';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { noteMade, noteSold, OWN } from './tally';
 import { cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
@@ -100,9 +106,9 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
-  car: { x: number; z: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
+  car: { x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
-  station?: { after: number; small?: number };
+  station?: { after: number; small?: number; terminal?: number };
   health: number; stats: Record<string, number>; goal: number; won: boolean;
   /** Places you have saved on the map. */
   pins?: { x: number; z: number; label: string }[];
@@ -134,7 +140,7 @@ export const cornersToWin = (corners: number, share: number) => Math.round(corne
 export function goalsFor(corners: number, o: Options): Goal[] {
   const win = cornersToWin(corners, o.win), early = Math.round((win * 10) / 32);
   return [
-    { text: 'Plant your planter', hint: 'A plant at your place is half grown: water it when the soil looks dry. Carry the potting soil to the planter so the next one is ready to go in.', done: s => (s.state.stats.started ?? 0) > 0 },
+    { text: 'Plant your planter', hint: 'A plant at your place is half grown: water it when the soil looks dry. Carry the potting soil to the planter so the next one is ready to go in. Order more on your computer at home.', done: s => (s.state.stats.started ?? 0) > 0 },
     { text: 'Sell weed to someone who trusts you', hint: 'Your cousin will buy once the bar opens at 5 PM. People on the street buy any time, but rarely loose: bag it first. Shops need trust first.', done: s => (s.state.stats.sales ?? 0) > 0 },
     { text: 'Spend a favor on an introduction', hint: 'Ask someone who owes you to vouch for you.', done: s => (s.state.stats.intros ?? 0) > 0 },
     { text: 'Turn a friendly shop into a front', hint: `Needs ${TRUST_TO_FRONT} trust, a favor and ${money(FRONT_COST)}.`, done: s => s.state.biz.some(b => b.status === 'front' && b.faction === 0) },
@@ -163,10 +169,10 @@ export class Sim {
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city);
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeTerminal(this.city);
       const moved = pickMoves(this.city); moveShops(this.city, moved);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
-      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0 }; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved };
+      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved };
     } else {
       this.state = seedOrState;
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced, !!this.options.country, !!this.options.airport); if (this.options.branded) nameShops(this.city);
@@ -179,6 +185,8 @@ export class Sim {
     for (const b of this.state.biz) this.bizByLot.set(b.lot, b);
     this.goals = goalsFor(turf(this.city), this.options);
     makeReady(this);
+    mountOnWalls(this);
+    giveHomePc(this);
   }
   /** What every feature together makes of a number, 1 being ordinary. See Bend in features.ts. */
   bend(what: Bend, p?: Person, lot?: number) { return bend(this, what, p, lot); }
@@ -241,7 +249,7 @@ export class Sim {
       people.push(p);
       return p;
     };
-    // People live on the side of the tunnel that they work on.
+    // People live on the side of the county line that they work on.
     const all = city.lots.filter(l => !l.biz && !l.slant && !l.mark && !l.barn), rural = (l: { corner: number }) => !!city.corners[l.corner].roads, inTown = all.filter(l => !rural(l)), outside = all.filter(rural);
     for (const l of city.lots) {
       if (!l.biz || l.slant) continue;
@@ -333,6 +341,7 @@ export class Sim {
   /** A business in a building that has just gone up, see growth.ts. */
   addShop(b: Biz) { this.state.biz.push(b); this.bizByLot.set(b.lot, b); }
   lotName(id: number) {
+    if (id < 0) return `the ${id === CELLAR ? 'basement' : 'halls'} of your building`;
     const own = customName(this, id); if (own) return own;
     const l = this.city.lots[lotOf(id)], u = unitOf(this.city, id), at = addressOf(this.city, l.id).text;
     return u ? `${specOf(u).label.toLowerCase()} ${u.name} at ${(!l.civic && l.name) || at}` : l.name || at;
@@ -358,8 +367,8 @@ export class Sim {
   isClosed(b: Biz) { return this.offline(b) || this.afterHours(b); }
   /** Out of action whatever the time, so it earns nothing and holds no corner. */
   offline(b: Biz) { return b.closedUntil > this.now() || dark(this, b.lot); }
-  /** Outside opening hours, see burglary.ts. Your own places open when you like. The bank's cash machine still works. */
-  afterHours(b: Biz) { return b.faction !== 0 && !openAt(this.kind(b), this.state.hour); }
+  /** Outside opening hours, see burglary.ts, or shut early for a war, see war.ts. Your own places open when you like. The bank's cash machine still works. */
+  afterHours(b: Biz) { return b.faction !== 0 && (!openAt(this.kind(b), this.state.hour) || curfew(this)); }
   /** The trust somebody wants before they agree to this. */
   trustFor(ask: Ask, p: Person) { return { deal: TRUST_TO_DEAL, front: TRUST_TO_FRONT, sellup: TRUST_TO_SELL_UP, hire: TRUST_TO_HIRE, protect: -5 }[ask] + wants(this, ask, p); }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }
@@ -647,7 +656,7 @@ export class Sim {
     if (!b || b.status !== 'owned' || lockedOut(this, lotId)) return false;
     if (isDepot(this, lotId) && (FURN[kind].recipe || FURN[kind].runs || FURN[kind].game || FURN[kind].club)) return false;
     const size = (k: FurnKind, r: number) => (r % 2 ? [FURN[k].d, FURN[k].w] : [FURN[k].w, FURN[k].d]), [w, d] = size(kind, rot);
-    if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 })) return false;
+    if (!floorFree(this.city, lotId, { u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2 }) || onCar(this, lotId, kind, u, v, rot)) return false;
     return this.state.furn.every(f => {
       if (f.lot !== lotId || f.id === ignore) return true;
       if (kind === 'vent' && f.kind === 'still' && sameSpot(f, u, v)) return true;
@@ -1111,6 +1120,7 @@ export class Sim {
     }
     this.spreadInfluence();
     if (clean + tribute + crew.length) this.say(`Day ${s.day}: ${money(clean)} to the bank, ${money(tribute)} in envelopes, ${money(paid)} wages`);
+    giveHomePc(this);
   }
   /** How busy a shop is: rich, quiet districts bring customers; police heat keeps them home. */
   footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1) * tradeLeft(this, b.lot) * dirtFootfall(this, b.lot); }

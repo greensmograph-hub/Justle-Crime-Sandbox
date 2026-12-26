@@ -10,7 +10,7 @@ import type { Play } from './features';
 import type { Game } from './game';
 import { unseen } from './schedule';
 
-/** The two county gangs in the world, and what happens when a stranger comes through the tunnel. */
+/** The two county gangs in the world, and what happens when a stranger comes over from town. */
 const NEAR = 60;
 interface Live { out: boolean | null; clock: number; people: Map<string, Actor> }
 const games = new WeakMap<Game, Live>(), belongs = new WeakMap<Actor, Outfit>();
@@ -27,10 +27,10 @@ export function haunt(g: Game, o: Outfit): { x: number; z: number; yaw: number; 
 
 function fill(g: Game, s: Live) {
   const { player: p, sim } = g;
-  for (const o of ['bikers', 'family'] as const) for (const i of [0, 1]) {
+  for (const o of ['bikers', 'family'] as const) for (const i of o === 'bikers' ? [0, 1, 2, 3] : [0, 1]) {
     const key = `${o}${i}`, q = haunt(g, o); if (!q) continue;
     let a = s.people.get(key); if (a && !g.crowd.list.includes(a)) { s.people.delete(key); a = undefined; }
-    const x = q.x + i * 1.1, z = q.z + i * 0.3, near = dist2(x, z, p.x, p.z) < NEAR * NEAR;
+    const x = q.x + i * 1.1, z = q.z + (i % 2) * 0.6, near = dist2(x, z, p.x, p.z) < NEAR * NEAR;
     if (a) {
       if (a.mode === 'down') crossed(sim, o);
       else if (!near && unseen(g, a)) { g.crowd.list = g.crowd.list.filter(b => b !== a); s.people.delete(key); }
@@ -39,11 +39,13 @@ function fill(g: Game, s: Live) {
     if (!near) continue;
     a = g.crowd.make('civ', x, z, null); const who = outfits(sim)[o];
     Object.assign(a, { look: (sim.city.seed + (o === 'bikers' ? 40 : 90) + i) >>> 0, yaw: q.yaw, rest: q.yaw, title: i ? `one of ${who.gang.replace(/^The /, 'the ')}` : who.boss, kept: 'county' });
+    // The club dresses as one, patch and all, however differently each of them wears it.
+    if (o === 'bikers') { a.at = { ...a.at, dress: ['biker'] }; a.wears = { word: who.gang.split(' ').at(-1)!.toUpperCase() }; }
     g.walls.resolve(a, 0.35, a.y); belongs.set(a, o); s.people.set(key, a);
   }
 }
 
-/** A stranger with something to find, seen coming out of the tunnel. */
+/** A stranger with something to find, seen coming in from town. */
 function arrive(g: Game) {
   const { sim } = g, held = sim.state.hand, hot = !!g.driving && !!g.lastCar?.stolen;
   const load = ITEM_KEYS.reduce((n, k) => n + (contraband(sim, k) ? sim.state.bag[k] : 0), 0) + (held?.item && held.item !== 'cash' && contraband(sim, held.item) ? held.n : 0);

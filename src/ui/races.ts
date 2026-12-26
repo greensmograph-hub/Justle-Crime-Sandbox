@@ -2,7 +2,9 @@ import type { Actor } from '../game/actors';
 import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { paid } from '../game/juice';
-import { atMeet, entryOf, keepPrize, mineHere, racerIn, startRace, watchRace } from '../game/races';
+import { atMeet, entryOf, keepPrize, mineHere, racerIn, startRace, stowWon, watchRace } from '../game/races';
+import { driveFee, garages } from '../sim/carstore';
+import { nearest, placeNote } from './carstore';
 import { money } from '../core/money';
 import type { Gang } from '../sim/data';
 import { RACING, agree, askAbout, askAround, chanceOf, coverLoss, debtTo, driveFor, forCars, isBike, limitOf, markedBy, meetNow, meetText, nameWord, oddsOn, openBook, paceOf, payDebt, placeBet, racerName, racerOf, refusesRace, resale, room, skillWord, spotOf, takeDrive, winOf, wouldKnow, type Entry, type Meet, type Racer } from '../sim/racing';
@@ -32,14 +34,16 @@ const done = (g: Game, r: Result) => { panelOf?.close(); g.hooks.toast(r.text, r
 // ---------- one of the racers ----------
 function prizeView(g: Game, r: Racer): View {
   const { sim } = g, own = me(sim).ride, name = SPECS[r.kind].name, old = own && SPECS[own.kind as Racer['kind']].name, trunk = sim.state.trunk.length;
-  return { title: `You won a ${name.toLowerCase()}`, tone: 'cash', sub: cash(g), rows: [{ p: `${cap(racerName(sim, r))} throws you the keys and walks off without a word.` },
-    { label: old ? `Keep it, and sell your ${old.toLowerCase()}` : 'Keep it', main: true, note: old ? `${money(Math.min(resale({ kind: own!.kind as Racer['kind'], tune: own!.tune, damage: own!.damage }), room(sim.state.x.racing.meet!)))} for the old one${trunk ? '. What is in the trunk moves over' : ''}` : 'It is yours from now on', run: () => { done(g, keepPrize(g, r, true)); } },
+  const to = nearest(g), fee = driveFee(sim), send: Row[] = to.map((q, i) => ({ label: `Send it to ${q.name}`, main: !i, off: sim.state.dirty < fee, note: placeNote(g, q), run: () => { done(g, stowWon(g, r, q.place)); } }));
+  const none: Row[] = to.length ? [] : [{ p: garages(sim).length ? 'There is no floor left for it in your places.' : 'With a warehouse, a garage or a chop shop of your own, you could keep it as well.' }];
+  return { title: `You won a ${name.toLowerCase()}`, tone: 'cash', sub: cash(g), rows: [{ p: `${cap(racerName(sim, r))} throws you the keys and walks off without a word.` }, ...send, ...none,
+    { label: old ? `Keep it, and sell your ${old.toLowerCase()}` : 'Keep it', main: !to.length, note: old ? `${money(Math.min(resale({ kind: own!.kind as Racer['kind'], tune: own!.tune, damage: own!.damage }), room(sim.state.x.racing.meet!)))} for the old one${trunk ? '. What is in the trunk moves over' : ''}` : 'It is yours from now on', run: () => { done(g, keepPrize(g, r, true)); } },
     { label: 'Sell it here', note: `${money(Math.min(resale({ kind: r.kind, tune: r.tune }), room(sim.state.x.racing.meet!)))} from somebody in the crowd`, run: () => { done(g, keepPrize(g, r, false)); } }] };
 }
 function slipView(g: Game, m: Meet, e: Entry, r: Racer): View {
   const { sim } = g, mine = SPECS[e.kind].name.toLowerCase(), n = sim.state.trunk.length;
   return { title: 'Your car against theirs', tone: 'bad', sub: `${cap(racerName(sim, r))} · ${skillWord(r.skill)}`, rows: [{ h: 'You can lose your car', tone: 'bad' },
-    { p: `This is the only car you own. If you lose, your ${mine} is gone for good, with all the work done to it${n ? ` and the ${n === 1 ? 'crate' : `${n} crates`} in its trunk` : ''}. You will not get it back.` }, pace(g, e, r),
+    { p: `${sim.state.x.carstore.cars.length ? '' : 'This is the only car you own. '}If you lose, your ${mine} is gone for good, with all the work done to it${n ? ` and the ${n === 1 ? 'crate' : `${n} crates`} in its trunk` : ''}. You will not get it back.` }, pace(g, e, r),
     { label: `Bet my ${mine}`, tone: 'bad', main: true, note: `Against a ${SPECS[r.kind].name.toLowerCase()}`, run: () => go(g, panelOf!, agree(sim, e, r, 'car', 0, true)) }, { label: 'Keep my car', note: 'Go back', run: () => { pick(g).slip = -1; } }] };
 }
 const pace = (g: Game, e: Entry, r: Racer): Row => { const a = paceOf(e), b = paceOf(r); return { meters: [{ label: 'Your car', n: 20 - a, of: 7, value: secs(a), tone: 'you' }, { label: 'Their car', n: 20 - b, of: 7, value: secs(b), tone: 'goal' }] }; };

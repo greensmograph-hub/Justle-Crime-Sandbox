@@ -9,7 +9,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { hangoutAt } from './hangouts';
 import { flatAt, flats } from './landlord';
-import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sprayHold } from './dirt';
+import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sharedPlaces, sprayHold } from './dirt';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
 import { onClock } from './schedule';
@@ -23,6 +23,7 @@ import type { Person, Result, Sim } from './sim';
 export interface Call { place: number; pay: number; /** Day after which they give up. */ due: number; taken: boolean; who: string }
 export interface Pests {
   /** The day each sprayed place is free until. */ clear: Record<number, number>; calls: Call[]; /** The day the calls were last topped up. */ filled: number;
+  /** Places where a can has been opened: how many have dropped on each floor, until the place is clear. */ dosed?: Record<number, Record<number, number>>;
   errands: Record<number, { place: number; left: number }>; /** Crew who go on their own, by id. */ duty: number[];
   /** Whether the player has come across any yet. The phone says nothing before. */ seen: boolean;
 }
@@ -35,14 +36,15 @@ export const PESTS = {
 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const pestsOf = (sim: Sim): Pests => sim.state.x.pests;
-const wealth = (sim: Sim, place: number) => sim.state.wealth[sim.district(lotOf(place))];
+const wealth = (sim: Sim, place: number) => sim.state.wealth[sim.district(place < 0 ? sim.state.x.landlord.building : lotOf(place))];
 const chance = (sim: Sim, place: number) => PESTS.odds.find(([w]) => wealth(sim, place) <= w)![1];
 const luck = (sim: Sim, place: number, what: string) => new Rng(hashSeed(`${sim.city.seed}:pest:${what}:${place}`)).next();
 
 /** What is crawling about in a place, or null when it is clean. Banks, public buildings and the landmarks never have any. */
 export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number } | null {
   const l = sim.city.lots[lotOf(place)];
-  if (place < 0 || !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
+  // The only places below zero with pests are the shared parts of the player's building, which go by their dirt.
+  if (place < 0 ? !isDirtPlace(sim, place) : !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
   if (sim.state.day < (pestsOf(sim).clear[place] ?? 0)) return null;
   if (isDirtPlace(sim, place)) {
     if (!hasDirtPests(sim, place)) return null;
@@ -55,7 +57,7 @@ export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number }
   return { rats, bugs: 3 + Math.floor(luck(sim, place, 'bugs') * 6) };
 }
 /** The player's own places that need spraying. */
-export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim)].filter(place => pestsAt(sim, place));
+export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim), ...sharedPlaces(sim)].filter(place => pestsAt(sim, place));
 export const callAt = (sim: Sim, place: number) => pestsOf(sim).calls.find(c => c.place === place);
 export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PESTS.rich * wealth(sim, place)) * sim.bend('job')) / 5) * 5;
 /** The shopkeeper who would pay for a spraying nobody asked for: theirs, and open. */
@@ -74,6 +76,7 @@ function treat(sim: Sim, place: number, by: Person | null): string {
   }
   const hold = PESTS.holds + Math.round(3 * wealth(sim, place));
   clearInfested(sim, place);
+  delete P.dosed?.[place];
   P.clear[place] = sim.state.day + (isDirtPlace(sim, place) ? sprayHold(sim, place, hold) : hold);
   P.calls = P.calls.filter(c => c.place !== place);
   if (pay) { sim.state.dirty += pay; sim.bump('earned', pay); sim.bump('pestjobs'); }
@@ -85,6 +88,22 @@ export function spray(sim: Sim, place: number): Result {
   if (sim.state.bag.bugspray < 1) return no('You need pest spray in your pockets. Corner stores and garden supplies sell it.');
   sim.state.bag.bugspray--; pestsOf(sim).seen = true;
   return ok(`${treat(sim, place, null)}.`);
+}
+/** Starts a can on a place, one can however long it takes to get them all. False with none to start. */
+export function openCan(sim: Sim, place: number): boolean {
+  const P = pestsOf(sim), dosed = (P.dosed ??= {});
+  if (dosed[place]) return true;
+  if (sim.state.bag.bugspray < 1) return false;
+  sim.state.bag.bugspray--; P.seen = true; dosed[place] = {};
+  return true;
+}
+export const opened = (sim: Sim, place: number): boolean => !!pestsOf(sim).dosed?.[place];
+/** How many have dropped on a floor of a place since its can was opened. */
+export const felled = (sim: Sim, place: number, floor: number): number => pestsOf(sim).dosed?.[place]?.[floor] ?? 0;
+export function fell(sim: Sim, place: number, floor: number) { const d = pestsOf(sim).dosed?.[place]; if (d) d[floor] = (d[floor] ?? 0) + 1; }
+/** The last of them is down: the place counts as sprayed. */
+export function finishSpray(sim: Sim, place: number): Result {
+  return pestsAt(sim, place) && opened(sim, place) ? ok(`${treat(sim, place, null)}.`) : no('Nothing to spray here.');
 }
 export function takeCall(sim: Sim, place: number): Result {
   const c = callAt(sim, place); if (!c) return no('They found somebody else.');

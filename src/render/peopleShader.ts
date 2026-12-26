@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import { BONES, FACE, KIND, WIDE, bone } from './peopleBody';
 import { LIGHT } from './light';
 import { LEGS, PAINT } from './peoplePaint';
+import { TOPS } from './peopleWear';
 import { uniforms } from './psx';
 
 export const ROW = BONES * 3 + PAINT;
@@ -309,7 +310,9 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
             if (top == 10 && !limb && front && y < 1.27 && ax < 0.12) col = U.rgb * 0.95; if (top == 10 && !limb && y > 1.2 && ax > 0.055 && ax < 0.075) col = U.rgb * 0.85;
             if (top == 36) { bool bib = !limb && (front ? y < 1.25 && ax < 0.095 : y < 1.10), strap = !limb && y > 1.08 && abs(ax - 0.078 + (front ? 0.0 : (y - 1.1) * 0.1)) < 0.014; if (bib || strap) { col = B.rgb * (0.9 + 0.2 * noise(q3 * 260.0, 260.0)); if (strap && front && abs(y - 1.235) < 0.008) { col = vec3(0.72, 0.6, 0.35); spec = 0.5; } if (bib && front && ax < 0.045 && y > 1.13 && y < 1.21) col *= 0.88; } else col = T.rgb; }
             if (top == 35 && !limb && abs(ax - (front ? 0.076 : 0.076 - (y - 1.0) * 0.15)) < 0.011) col = R.rgb;
-            if (top == 8) { if (front && !limb && length(vec2(x + 0.072, (y - 1.255) * 0.85)) < 0.017) { col = vec3(0.86, 0.70, 0.28); spec = 0.7; } if (front && !limb && x > 0.05 && x < 0.095 && abs(y - 1.262) < 0.006) { col = vec3(0.86, 0.70, 0.28); } if (front && !limb && ax < 0.017 && y > 1.06 && nw == 1) col = U.rgb; if (limb && abs(arm - 0.19) < 0.07) { float p = length(vec2((arm - 0.19) * 0.5, z - 0.02)); if (p < 0.033) col = vec3(0.75, 0.62, 0.25); } if (!limb && front && x > 0.094 && x < 0.120 && y > 1.305 && y < 1.35) col = vec3(0.05); }
+            // A club wears its patch on the chest as well as the back.
+            if ((top == ${TOPS.indexOf('kutte')} || top == ${TOPS.indexOf('kutteshirt')}) && print == 18 && front && !limb) { float p = length(vec2(ax - 0.098, y - 1.235)); if (p < 0.024) col = p > 0.017 || p < 0.008 ? R.rgb : T.rgb * 0.5; }
+            if (top == 8 || top == ${TOPS.indexOf('deputy')}) { vec2 sp = vec2(x + 0.072, y - 1.252); bool badge = top == 8 ? length(vec2(sp.x, sp.y * 0.85)) < 0.017 : length(sp) < mix(0.013, 0.031, abs(fract(atan(sp.x, sp.y) * 0.795775) - 0.5) * 2.0); if (front && !limb && badge) { col = vec3(0.86, 0.70, 0.28); spec = 0.7; } if (front && !limb && x > 0.05 && x < 0.095 && abs(y - 1.262) < 0.006) { col = vec3(0.86, 0.70, 0.28); } if (front && !limb && ax < 0.017 && y > 1.06 && nw == 1) col = U.rgb; if (limb && abs(arm - 0.19) < 0.07) { float p = length(vec2((arm - 0.19) * 0.5, z - 0.02)); if (p < 0.033) col = vec3(0.75, 0.62, 0.25); } if (!limb && front && x > 0.094 && x < 0.120 && y > 1.305 && y < 1.35) col = vec3(0.05); }
             if (open && !limb && front) {
               if (ax < lapel) {
                 col = U.rgb; spec = 0.0; deep *= vec2(0.7, 0.0); ao *= 0.75 + 0.25 * smoothstep(0.0, 0.03, lapel - ax); if (cut < 0.004 && !shirt) col = U.rgb * 0.8; if (shirt && ax < 0.004 && fract(y * 13.0) < 0.12) col *= 0.8;

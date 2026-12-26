@@ -45,6 +45,16 @@ PICK = {
     'leanTable': ('22_18', 'idle', 24, 48, 8, 64),
     'leanWall': ('40_10', 'idle', 36, 56, 40, 102),
     'stagger': ('22_12', 'once', 0, 0, 0, 34),
+    # Trade work for the apartment building's repairs (CMU subjects 62, 13, 14 and 15)
+    'hammer': ('62_07', 'idle', 30, 48, 30, 110),
+    'screwdrive': ('62_04', 'idle', 30, 48, 48, 130),
+    'wrench': ('62_02', 'idle', 36, 56, 36, 105),
+    'pryNail': ('62_09', 'idle', 30, 50, 40, 100),
+    'saw': ('62_03', 'idle', 30, 48, 62, 150),
+    'mop': ('14_15', 'idle', 40, 64, 30, 160),
+    'sweep': ('13_23', 'idle', 36, 60, 30, 200),
+    'wipeWall': ('13_20', 'idle', 36, 60, 340, 470),
+    'paintWall': ('15_11', 'idle', 36, 60, 540, 700),
 }
 
 def far(t, a0, a1, lo):

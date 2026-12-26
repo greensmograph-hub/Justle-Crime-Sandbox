@@ -1,3 +1,5 @@
+import { wallSpot } from '../sim/wallfit';
+import { putAway, toolOut } from './dirt';
 import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { swingAt, type Hittable } from './breaking';
@@ -65,7 +67,7 @@ const DRONE = { sight: 14, speed: 5, gives: 14 };
 export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
-  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** How far a search has got, or nothing when there is none. */ search(s: { label: string; k: number } | null): void; /** What was just taken, to pop up on screen. */ found(took: Ware[]): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void;
+  talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** How far a search has got, or nothing when there is none. */ search(s: { label: string; k: number } | null): void; /** What was just taken, to pop up on screen. */ found(took: Ware[]): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** A bank guard wants an answer. */ guard(lot: number): void; fade(text: string): void; save(): void; /** Out of federal prison: what became of everything. */ released(): void; /** Keeps the game as it stands under its own key, to come back to after an ending. */ keepCopy?(): void;
   /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** In the back of a taxi: where to, or paying. */ taxi(): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void;
 }
 
@@ -82,7 +84,7 @@ export class Game {
   /** Down the sights: whether the button is held to any purpose, and how far the gun has come up, 0 to 1. */
   aiming = false; ads = 0;
   rounds: Round[] = []; impacts: Impact[] = []; shots: Shot[] = [];
-  radio = 1; weapon = 0; cool = 0; wanted = 0; unseen = 0; cuffing = 0; target: Target | null = null;
+  radio = 1; weapon = 0; cool = 0; wanted = 0; /** Wanted over a small sale only, so no extra officers are sent. Anything else that brings police ends it. */ petty = false; unseen = 0; cuffing = 0; target: Target | null = null;
   ghost: Furn | null = null; ghostOk = false; turn = 0;
   /** Bills on their way out of a drawer, waiting for the picture to draw them. */
   bursts: { x: number; y: number; z: number; n: number; wait: number }[] = [];
@@ -151,18 +153,20 @@ export class Game {
   setWanted(n: number) {
     // A sergeant on the payroll keeps their officers out of small things.
     if (n === 1 && !this.wanted && looksAway(this.sim, this.corner().district)) { if (this.quietAt < this.sim.now() - 0.2) this.hooks.toast('The officers here are paid to look the other way'); this.quietAt = this.sim.now(); return; }
+    this.petty = false;
     if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }
   /** Somebody can tell the police where the player is right now. */
   seen() { this.unseen = 0; this.crowd.tip(); }
   /** The ground the police are searching, which the maps draw. Getting clear of it shakes them sooner. */
   searchZone(): { x: number; z: number; r: number } | null { return this.wanted ? { ...this.crowd.lastSeen, r: 20 + 18 * this.wanted } : null; }
   /** A crime at the player's feet. It only brings police if somebody saw it, not counting the victim if one is given. */
-  commit(severity: number, victim?: Actor): boolean {
+  commit(severity: number, victim?: Actor, /** Given when somebody has to ring it in: called instead, if no officer saw it and the player is not already wanted. */ call?: () => void): boolean {
     const p = this.player;
     this.sim.crime(this.corner().district, severity); for (const f of PLAYS) f.crime?.(this, severity);
-    const eyes = this.crowd.list.some(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
-    if (eyes) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
-    return eyes;
+    const eyes = this.crowd.list.filter(a => a !== victim && a.mode !== 'down' && a.kind !== 'goon' && a.kind !== 'guard' && !a.person?.crew && dist2(a.x, a.z, p.x, p.z) < (a.kind === 'cop' ? 900 : 324) && Math.abs(a.y - p.y) < 2 && this.walls.clear(a.x, a.z, p.x, p.z, p.y));
+    if (call && !this.wanted && !eyes.some(a => a.kind === 'cop')) { if (eyes.length) call(); }
+    else if (eyes.length) this.setWanted(Math.max(this.wanted, severity >= 14 ? 2 : 1) + (this.wanted && severity >= 10 ? 1 : 0));
+    return eyes.length > 0;
   }
   hurtPlayer(n: number) {
     if (this.fallen) return;
@@ -193,6 +197,8 @@ export class Game {
     for (let i = 0; i < 12; i++) this.interiors.update(this.player); this.syncRooms(true);
     return at === 'police' ? 'You are turned loose at Central Booking.' : `You come round in the waiting room at ${l.name}.`;
   }
+  /** The player gave themself up, and comes out at Central Booking. */
+  turnedIn(text: string) { this.respawn(text, 'police'); }
   private respawn(text: string, at: Civic) {
     letGo(this);
     abandonRaid(this); this.rounds = []; this.shots = []; this.impacts = []; this.aiming = false; this.ads = 0;
@@ -203,11 +209,12 @@ export class Game {
 
   // ---------- hands ----------
   /** Takes out what is in a slot. Pressing its key again changes to the next weapon that fits there. */
-  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; letGo(this); if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
+  draw(slot: 1 | 2) { if (!inSlot(this.sim, slot)) return; putAway(this); letGo(this); if (this.weapon === slot) cycle(this.sim, slot); this.weapon = slot; }
   /** The button is still down, which only matters to guns that keep firing. */
   hold() { const id = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon); if (id && WEAPONS[id].auto && this.cool <= 0 && this.sim.state.weapons.ammo > 0) this.attack(); }
   attack() {
-    if (this.fallen || this.flung || this.drone.on || this.driving || this.riding || this.mini) return;
+    // With a mop or a sprayer out the button works that instead, see game/dirt.ts.
+    if (this.fallen || this.flung || this.drone.on || this.driving || this.riding || this.mini || toolOut(this)) return;
     const s = this.sim.state;
     if (letGo(this)) return;
     if (s.hand) {
@@ -312,7 +319,7 @@ export class Game {
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
       else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
-      else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer', act: () => this.hooks.computer(f), alt: box(f) });
+      else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer · orders and more', act: () => this.hooks.computer(f), alt: box(f) });
       else if (spec.runs) out.push({ ...t, label: lacking(this.sim, f) ? `${spec.name} ${lacking(this.sim, f)}` : `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });
       else if (onStill(s.furn, f)) out.push({ ...t, y: q.y + 1.6, label: `${spec.name} on the still`, act: box(f).act, alt: box(f) });
       else out.push({ ...t, label: spec.name, act: box(f).act, alt: box(f) });
@@ -366,7 +373,7 @@ export class Game {
   toggleDrone() {
     const d = this.drone, p = this.player;
     if (d.on) { d.on = false; return; }
-    if (!this.sim.state.drone) { this.hooks.toast('Buy a drone on your phone first', 'bad'); return; }
+    if (!this.sim.state.drone) { this.hooks.toast('Order a drone on your computer first', 'bad'); return; }
     if (this.driving || this.riding || d.power < 0.15) { this.hooks.toast(this.driving || this.riding ? 'Not while driving' : 'The drone is charging', 'bad'); return; }
     const r = this.roomAt(p.x, p.z, p.y); if (r) { this.hooks.toast('Take it outside first', 'bad'); return; }
     Object.assign(d, { on: true, x: p.x, y: p.y + 2.8, z: p.z, yaw: p.yaw, pitch: -0.2 });
@@ -433,6 +440,8 @@ export class Game {
       const near = (f: Furn) => Math.hypot(f.u - u, f.v - v), still = this.sim.furnIn(r.lot).filter(f => f.kind === 'still' && near(f) < 1.1 && !this.sim.furnIn(r.lot).some(q => q.kind === 'vent' && Math.hypot(q.u - f.u, q.v - f.v) < 0.01)).sort((a, b) => near(a) - near(b))[0];
       if (still) ({ u, v, rot } = still);
     }
+    // Some things only go on a wall, and take the nearest one.
+    if (FURN[h.furn].wall) ({ u, v, rot } = wallSpot(this.sim, r.lot, h.furn, u, v) ?? { u, v, rot });
     this.ghost = { id: -99, kind: h.furn, lot: r.lot, u, v, rot, load: {}, left: 0, done: 0 }; this.ghostOk = this.sim.fits(r.lot, h.furn, u, v, rot) && !powerShort(this.sim, r.lot, h.furn);
   }
 
@@ -442,7 +451,7 @@ export class Game {
     if (this.fallen) { this.fallStep(dt); return; }
     if (this.mini || this.flung) { i = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false }; const o = this.mini?.game.step(dt); if (o) this.endMini(o); }
     const held = this.sim.state.hand || pushed(this.sim) ? null : inSlot(this.sim, this.weapon);
-    this.aiming = !!i.aim && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
+    this.aiming = !!i.aim && !toolOut(this) && !!held && WEAPONS[held].slot === 'gun' && !this.driving && !this.riding && !this.drone.on && !this.mini && !this.body.swimming && !this.body.climb;
     this.ads += ((this.aiming ? 1 : 0) - this.ads) * (1 - Math.exp(-14 * dt));
     if (this.aiming) i = { ...i, run: false };
     this.interiors.update(p); if (!this.mini?.game.still) this.sim.tick(dt); this.cool = Math.max(0, this.cool - dt); this.cuffing = Math.max(0, this.cuffing - dt * 0.5);
@@ -470,7 +479,7 @@ export class Game {
   snapshot() {
     const p = this.player, c = this.lastCar, s = this.sim.state;
     // In a taxi that has not set off they are saved on the pavement beside it. A ride under way goes on when it is loaded, see taxi.ts.
-    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null, ...(c.mark && { mark: c.mark }) } : null;
+    const at = this.riding && !s.x.taxi.trip ? beside(this, this.riding, 3) : p; s.at = { x: at.x, y: p.y, z: at.z, yaw: p.yaw }; keepRide(this); s.car = c && !c.bought ? { x: c.x, z: c.z, ...(c.y > 1 && { y: c.y }), yaw: c.yaw, color: c.color, seen: !!c.seen, kind: (KINDS as readonly string[]).indexOf(c.kind), damage: c.damage, harm: c.harm, hot: c.hot ?? null, ...(c.mark && { mark: c.mark }) } : null;
     return this.sim.snapshot();
   }
 }

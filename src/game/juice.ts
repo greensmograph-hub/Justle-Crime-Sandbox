@@ -8,13 +8,16 @@ import type { Furn, Person } from '../sim/sim';
 import type { Play } from './features';
 import type { Game } from './game';
 
-export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper' | 'dust' | 'shine';
-export interface Puff { x: number; y: number; z: number; kind: PuffKind }
+export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper' | 'dust' | 'shine' | 'suds' | 'sweepings' | 'gas'
+  /** Electric sparks, hot metal off a tool, one falling drop and where it lands, plaster crumbs, a cloud of wall dust, wood chips, glass and black smoke. */
+  | 'zap' | 'weld' | 'drip' | 'splash' | 'crumb' | 'grit' | 'chips' | 'shards' | 'smoke';
+/** `floor` is the height that falling bits land on. Without it they fall until their time is up. */
+export interface Puff { x: number; y: number; z: number; kind: PuffKind; floor?: number }
 /** More than this waiting means nobody is drawing them. */
-const WAITING = 8;
+const WAITING = 24;
 
-export function puff(g: Game, at: { x: number; y: number; z: number }, kind: PuffKind) {
-  g.puffs.push({ x: at.x, y: at.y, z: at.z, kind });
+export function puff(g: Game, at: { x: number; y: number; z: number }, kind: PuffKind, floor?: number) {
+  g.puffs.push({ x: at.x, y: at.y, z: at.z, kind, floor });
   if (g.puffs.length > WAITING) g.puffs.shift();
 }
 /** A burst over a piece of furniture, at a height above the floor, with its sound. */
@@ -77,10 +80,9 @@ export function handOver(g: Game, p: Person, total: number) {
   if (g.bursts.length > 6) g.bursts.shift();
 }
 
-/** Somebody else's deal, out of the corner of the player's eye: two nods, a couple of bills and a quiet till. */
+/** Somebody else's deal, out of the corner of the player's eye: two nods and a quiet till. Bills only fly when the money comes to the player. */
 export function quickHand(g: Game, from: { x: number; y: number; z: number; nod?: number }, to: { nod?: number }) {
-  from.nod = to.nod = NOD; const at = { x: from.x, y: from.y + 1.05, z: from.z }; g.sfx('cash', 0.35, at);
-  g.bursts.push({ ...at, n: 3, wait: 0.25 }); if (g.bursts.length > 6) g.bursts.shift();
+  from.nod = to.nod = NOD; g.sfx('cash', 0.35, { x: from.x, y: from.y + 1.05, z: from.z });
 }
 
 export const juicePlay: Play = {

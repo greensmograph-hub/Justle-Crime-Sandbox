@@ -1,8 +1,9 @@
 import { dist2 } from '../core/rng';
+import { withRoom } from '../sim/carstore';
 import { dexterity, me } from '../sim/needs';
 import { low } from '../sim/rivals';
 import { called, riseOf } from '../sim/rise';
-import { RACING, afterRace, arrive, carOf, checkCar, formOf, isBike, looksWrong, meetNow, raided, racerName, racerOf, runNext, settle, spotOf, spotsIn, squareUp, takePrize, type Bet, type Entry, type Meet, type Racer, type Slot, type Trouble } from '../sim/racing';
+import { RACING, afterRace, arrive, carOf, checkCar, formOf, isBike, looksWrong, meetNow, raided, racerName, racerOf, runNext, settle, spotOf, spotsIn, squareUp, stowPrize, takePrize, type Bet, type Entry, type Meet, type Racer, type Slot, type Trouble } from '../sim/racing';
 import { grade } from '../sim/tune';
 import { RaceView } from '../ui/race';
 import type { Actor } from './actors';
@@ -28,6 +29,9 @@ export const racerIn = (g: Game, a: Actor): Racer | null => { const n = Number(a
 const far = (g: Game, q: { x: number; z: number }) => Math.hypot(q.x - g.player.x, q.z - g.player.z);
 /** The meet the player is standing at, if they are. */
 export const atMeet = (g: Game): Meet | null => { const m = meetNow(g.sim); return m && far(g, spotOf(g.sim, m)) < HERE ? m : null; };
+
+/** How much of a crowd can be heard at the meet, 0 to 1: it takes the people standing there, and fades with distance. */
+export const meetNoise = (g: Game) => Math.min(1, g.crowd.list.reduce((n, a) => n + (a.kept === 'racefan' && a.mode === 'stand' ? Math.max(0, 1 - far(g, a) / 40) : 0), 0) / 9) * 0.3;
 
 // ---------- setting it up ----------
 /** Whose cars belong to nobody in particular, and can make room. */
@@ -77,7 +81,8 @@ function finish(g: Game, drag: Drag, c: Car | null) {
   if (sim.state.dirty > was) paid(g, sim.state.dirty - was); g.hooks.toast(out.text, out.good ? 'good' : 'bad'); if (!m) return;
   for (const a of g.crowd.list) if (a.kept === 'racefan') { a.greet = 2; if (out.good) a.nod = NOD; }
   if (out.sore !== undefined) { const a = actorOf(g, racerKey(out.sore)); if (a) { a.pose = undefined; a.mode = 'fight'; a.temper = 25; a.hold = 1; } else tell(g, squareUp(sim, false)); }
-  if (out.prize) { const a = actorOf(g, racerKey(out.prize.id)); if (a) g.hooks.talk(a); else keepPrize(g, out.prize, false); }
+  // Nobody there to talk to: the car is put away if there is somewhere for it, and otherwise sold.
+  if (out.prize) { const a = actorOf(g, racerKey(out.prize.id)), to = withRoom(sim)[0]; if (a) g.hooks.talk(a); else if (!to || !stowWon(g, out.prize, to.place).ok) keepPrize(g, out.prize, false); }
   s.think = 0;
 }
 const tell = (g: Game, r: { ok: boolean; text: string }) => { if (r.text) g.hooks.toast(r.text, r.ok ? 'good' : 'bad'); };
@@ -87,6 +92,12 @@ export function keepPrize(g: Game, r: Racer, keep: boolean) {
     s.cars.delete(r.id); const ride = me(g.sim).ride; if (keep && ride) { const old = g.traffic.bought(), last = !g.lastCar || g.lastCar === old, n = g.traffic.bring({ ...ride, x: c.x, z: c.z, yaw: c.yaw }, c); n.tune = ride.tune; if (last) g.lastCar = n; Object.assign(ride, { x: n.x, z: n.z, yaw: n.yaw }); } else g.traffic.cars = g.traffic.cars.filter(q => q !== c);
   }
   if (g.sim.state.dirty > was) paid(g, g.sim.state.dirty - was); return a;
+}
+/** A car won goes off the street to one of the player's places. */
+export function stowWon(g: Game, r: Racer, place: number) {
+  const s = live(g), c = s.cars.get(r.id), was = g.sim.state.dirty, a = stowPrize(g.sim, r, place);
+  if (a.ok && c) { s.cars.delete(r.id); g.traffic.cars = g.traffic.cars.filter(q => q !== c); }
+  if (g.sim.state.dirty < was) g.sfx('cash', 0.6); return a;
 }
 /** The next race between two others, watched from the fence, with or without money on it. */
 export function watchRace(g: Game, bet: Bet | null) {

@@ -1,8 +1,10 @@
 import { money } from '../core/money';
 import type { Game } from '../game/game';
-import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, isDirtPlace, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
+import { toolOut } from '../game/dirt';
+import { CLEAN_TOOLS, DIRT, buyTool, cleanFloor, cleanRate, cleanersAt, cleaningPlace, dirtAt, dirtOf, dirtPlaces, dirtRates, dirtWord, isDirtPlace, placeAt, setCleaner, toolOf, type CleanTool } from '../sim/dirt';
 import { memberOf } from '../sim/crew';
 import { lotOf, lotPoint } from '../world/city';
+import { levelAt } from '../world/interior';
 import type { Screen } from './features';
 import type { Row } from './panel';
 
@@ -58,7 +60,7 @@ export const dirtScreen: Screen = {
         .sort((a, b) => b.d - a.d);
       const rows: Row[] = [
         { h: 'Cleanliness', tone: 'goal', n: tool ? CLEAN_TOOLS[tool].name : 'no broom or mop' },
-        { tip: 'Running machines, foot traffic and waste build up dirt. Filthy places attract pests and lose a few shop customers. Look at a stain and press E with a broom or mop, or tell a crew member to keep it clean.' },
+        { tip: 'Running machines, foot traffic and waste build up dirt. Filthy places attract pests and lose a few shop customers. Indoors, press B to take out your mop or broom, then hold the left button and wipe. Hold the right button to see what you missed. Or tell a crew member to keep the place clean.' },
       ];
       for (const { place, d, crew } of dirty) {
         const who = crew.length ? ` · cleaned by ${crew.map(p => p.first).join(', ')}` : '';
@@ -97,13 +99,15 @@ export const dirtScreen: Screen = {
   },
   hud(g) {
     const r = g.roomAt(g.player.x, g.player.z, g.player.y);
-    if (!r || r.lot < 0) return [];
-    const d = dirtAt(g.sim, r.lot);
+    if (!r) return [];
+    const d = dirtAt(g.sim, placeAt(g.sim, r.building, levelAt(g.player.y), r.lot));
     if (d < 20) return [];
-    const tool = toolOf(g.sim);
-    const hint = tool
-      ? `look at a stain and press E to ${tool === 'mop' ? 'mop' : 'sweep'}`
-      : 'buy a broom or mop at a corner store or garden supply';
+    const tool = toolOf(g.sim), out = toolOut(g)?.kind;
+    const hint = out && out !== 'sprayer'
+      ? 'hold click to wipe, right button shows what is left'
+      : tool
+        ? `B takes out your ${tool}`
+        : 'buy a broom or mop at a corner store or garden supply';
     return [{ text: `${dirtWord(d)} here (${Math.round(d)}%) · ${hint}`, tone: d >= DIRT.filthy ? 'bad' : 'goal' }];
   },
 };

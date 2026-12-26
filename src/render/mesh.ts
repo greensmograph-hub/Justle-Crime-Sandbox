@@ -50,6 +50,10 @@ export class MeshBuilder {
   }
   /** Shrinks or grows everything drawn so far about the origin. */
   resize(k: number) { for (let i = 0; i < this.nv * 3; i++) this.pos[i] *= k; }
+  /** Moves the corners added since corner number `from` (see `verts`). */
+  shift(from: number, x: number, y: number, z: number) { for (let i = from * 3; i < this.nv * 3; i += 3) { this.pos[i] += x; this.pos[i + 1] += y; this.pos[i + 2] += z; } }
+  /** Stretches the corners added since corner number `from` upwards from y = 0. */
+  stretch(from: number, k: number) { for (let i = from * 3 + 1; i < this.nv * 3; i += 3) this.pos[i] *= k; }
   /** A place to crop from. */
   get mark() { return this.ni; }
   /** Cuts off whatever was drawn since a mark on the far side of an upright plane: what stays has a * x + b * z <= c. */
@@ -71,6 +75,13 @@ export class MeshBuilder {
       // Whatever lies outside one side of the hole is kept, and the rest goes on to the next side.
       let rest = t; for (const [axis, v, dir] of sides) { const out: number[] = [], into: number[] = []; rest.forEach((p, k) => { const q = rest[(k + 1) % rest.length], a = (at(p, axis) - v) * dir, b = (at(q, axis) - v) * dir; (a >= 0 ? into : out).push(p); if (a >= 0 !== b >= 0) { const n = this.between(p, q, a / (a - b)); into.push(n); out.push(n); } }); for (let k = 2; k < out.length; k++) this.tri(out[0], out[k - 1], out[k]); rest = into; if (rest.length < 3) break; }
     }
+  }
+  /**
+   * Paint let into a level surface drawn since a mark: that part of the surface is cut out and the paint laid in its place.
+   * Two surfaces a centimetre or two apart flicker from a distance, because the corners snap to the pixels.
+   */
+  inlay(from: number, x0: number, z0: number, x1: number, z1: number, y: number, p: Paint) {
+    this.carve(from, x0, y - 0.005, z0, x1, y + 0.005, z1); this.quad([x0, y, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 1, 1, p);
   }
   /** A new corner part of the way from one to another. */
   private between(p: number, q: number, t: number): number {

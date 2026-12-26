@@ -54,11 +54,18 @@ import { porch } from './porch';
 import { dolly } from './dolly';
 import { bicyclesPart } from './bicycles';
 import { trial } from './trial';
+import { scenario } from './scenario';
 import { grade } from './grade';
 import { corners } from './corners';
 import { rise } from './rise';
+import { war } from './war';
+import { prison } from './prison';
+import { endings } from './endings';
+import { handover } from './handover';
+import { leaving } from './leaving';
 import { visits } from './visits';
 import { racing } from './racing';
+import { carstore } from './carstore';
 import { hotcar } from './hotcar';
 import { exporter } from './exporter';
 import { carwork } from './carwork';
@@ -137,12 +144,12 @@ export const FEATURES = {
   // After everything that takes a room for itself.
   council,
   hangouts, talent, art, bicycles: bicyclesPart,
-  dirt, pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
+  dirt, pests, grow, names, porch, dolly, fobs, decor, reno, landlord, trial, scenario, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
   // Takes rooms too, after the others have theirs.
   wholesale,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, racing,
-  county, airport,
+  corners, rise, war, endings, handover, prison, racing, carstore,
+  county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,
 };

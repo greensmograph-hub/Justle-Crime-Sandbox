@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng, wrapAngle } from '../src/core/rng';
-import { SIDEWALK, lotFrame, onLot } from '../src/world/city';
+import { SIDEWALK, houseOf, lotFrame, onLot } from '../src/world/city';
 import { planOf } from '../src/world/interior';
 import { officer, pass, put, street } from './street';
 
@@ -26,6 +26,17 @@ describe('officers after a wanted player', () => {
       if (until(60, () => cuffed > 0) === null) lost.push(`${s.what} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
     }
     expect(lost.length / tries, lost.join('\n')).toBeLessThan(0.05);
+  });
+  it('go on in from a doorstep, not stop on it', () => {
+    start(90.4, 0.15, -199.4); officer(g, 30);
+    expect(until(60, () => cuffed > 0)).not.toBeNull();
+  });
+  it('take the stairs on the right side of a duplex, even from upstairs next door', () => {
+    const l = g.city.lots.find(q => houseOf(q) === 'duplex')!, up = planOf(g.city, l.id).levels.find(v => v.n === 1)!, f = lotFrame(l);
+    const [a, b] = up.rooms.filter(r => r.kind === 'bedroom').map(r => { const [x, z] = f.at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); return { x, z }; });
+    for (const here of [a, b]) { start(here.x, up.y, here.z); officer(g, 30); expect(until(60, () => cuffed > 0)).not.toBeNull(); }
+    start(b.x, up.y, b.z); const cop = officer(g, 30); Object.assign(cop, { x: a.x, z: a.z, y: up.y, floor: up.y });
+    expect(until(60, () => cuffed > 0)).not.toBeNull();
   });
   it('turn round for somebody who steps out behind them', () => {
     const b = g.city.blocks.find(q => q.x1 - q.x0 > 40)!, z = b.z0 + SIDEWALK / 2, x = b.x0 + 14; put(g, x, 0.15, z); g.wanted = 0; g.setWanted(1); cuffed = 0;

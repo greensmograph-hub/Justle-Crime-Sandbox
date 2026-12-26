@@ -7,7 +7,7 @@ import type { Look } from './peopleWear';
  * racks are open to them. Everybody in the city is a grown adult, and gangs are told apart by how they dress.
  */
 export type District = DistrictKind; export type Trade = BizKind; export type Room = RoomKind;
-export interface Scene { district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room; /** What they came out to do, when it takes its own clothes. One of these is picked. */ dress?: readonly RackName[] }
+export interface Scene { district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room; /** What they came out to do, when it takes its own clothes. One of these is picked. */ dress?: readonly RackName[]; /** Out in the county, where the law is the sheriff's. */ county?: boolean }
 type Pieces = { [K in keyof Look]?: Look[K] | readonly Look[K][] };
 /** `f` and `m` replace pieces for women and men. `also` adds more, each with its odds. */
 export interface Rack extends Pieces { f?: Pieces; m?: Pieces; also?: readonly (readonly [number, Pieces])[] }
@@ -75,6 +75,16 @@ export const RACKS = {
   crew: { top: ['leather', 'bomber', 'hoodie', 'denim', 'track', 'polo'], print: 'plain', topColor: [BLACK, 0x3a2a20, CHAR, NAVY, OLIVE], trim: [WHITE, GREY], under: [WHITE, BLACK, GREY], bottom: ['jeans', 'cargo', 'jeans'], bottomColor: [...INDIGO, BLACK], shoe: ['boot', 'sneaker', 'hightop'], shoes: [BLACK, WHITE, BROWN], also: [[0.3, { neckwear: 'chain', neckColor: SHINE }], [0.25, { ink: [1, 3] }], [0.3, { hat: ['cap', 'beanie'], hatColor: [BLACK, CHAR] }]] },
   /** Whoever minds a door for the player: black bomber, earpiece manners. */
   minder: { top: ['bomber', 'bomber', 'turtle', 'leather'], print: 'plain', topColor: [BLACK, 0x1e2024], trim: [CHAR], under: [BLACK, BLACK, WHITE], bottom: ['slacks', 'cargo', 'jeans'], bottomColor: [BLACK, 0x24262c], shoe: ['boot', 'combat'], shoes: BLACK, gloves: [0, BLACK], shades: [0, 1, 0, 4], neckwear: ['none', 'chain'], neckColor: SILVER, hat: ['none', 'none', 'beanie'], hatColor: BLACK },
+  // ---------- the county airfield
+  airdesk: { top: 'blazer', print: 'plain', topColor: 0x22345c, under: [WHITE, SKY], trim: [GOLD], bottom: 'slacks', bottomColor: 0x1c2440, shoe: 'dress', shoes: BLACK, neckwear: ['tie', 'lanyard'], neckColor: [GOLD, RED], f: { bottom: ['skirt', 'slacks'], shoe: 'pump', neckwear: ['bandana', 'lanyard'] } },
+  airsecurity: { top: 'uniform', print: 'word', word: 'SECURITY', topColor: 0xe8e8e4, under: NAVY, trim: NAVY, bottom: 'slacks', bottomColor: 0x1c2440, shoe: 'boot', shoes: BLACK, hat: 'police', hatColor: 0x1c2440, neckwear: 'tie', neckColor: NAVY, bag: 'duty', bagColor: BLACK },
+  airbags: { top: 'vest', print: 'tape', topColor: [0xd8d030], under: [NAVY, CHAR], trim: [SILVER], bottom: ['cargo', 'work'], bottomColor: [NAVY, CHAR], shoe: 'boot', shoes: [BROWN, BLACK], hat: ['cap', 'beanie'], hatColor: [NAVY, BLACK], gloves: [TAN, CHAR] },
+  airground: { top: 'vest', print: 'tape', topColor: ORANGE, under: [NAVY, GREY], trim: [SILVER], bottom: ['work', 'cargo'], bottomColor: [NAVY, CHAR], shoe: 'boot', shoes: [BLACK], hat: 'headphones', hatColor: [0xd8d030, RED], gloves: [CHAR, TAN], shades: [0, 1] },
+  airpilot: { top: 'shirt', print: 'plain', topColor: WHITE, trim: [NAVY], bottom: 'slacks', bottomColor: 0x141b2e, shoe: 'dress', shoes: BLACK, hat: 'captain', hatColor: 0x141b2e, neckwear: 'tie', neckColor: 0x141b2e, shades: [4, 0], watch: GOLD },
+  // ---------- out in the county
+  /** The motorcycle club: a leather or denim vest with their patch on it, jeans, boots, and a lot of hair and ink. The word on the back is the club's. */
+  biker: { top: ['kutte', 'kutte', 'kutteshirt', 'kutteshirt', 'cutoff'], print: 'patch', word: 'MC', topColor: [0x1c1816, 0x1c1816, 0x141416, 0x3a2416, 0x2c3a55], trim: [WHITE, CREAM, 0xc83a2a, MUSTARD], under: [BLACK, CHAR, 0x6a2a24, WHITE, 0x56687f], bottom: ['jeans', 'jeans', 'jeans', 'leathers'], bottomColor: [...INDIGO, ...FADED, BLACK], shoe: ['boot', 'combat', 'cowboy'], shoes: [BLACK, BLACK, BROWN], hat: ['bandana', 'bandana', 'none', 'none', 'beanie'], hatColor: [BLACK, 0x7a2a24, NAVY, BLACK], neckwear: ['none', 'chain', 'bandana', 'none'], neckColor: [SILVER, 0x7a2a24, BLACK], gloves: [0, 0, BLACK, 0x3a2416], shades: [0, 0, 1, 4], ink: [1, 3, 5, 7, 11], mouth: ['none', 'none', 'cigarette', 'toothpick'], bag: 'none',
+    m: { hairKind: ['long', 'shoulder', 'tail', 'mullet', 'buzz', 'bald', 'slick', 'short'], beard: [0.95, 0.85, 0.75, 0.9], beardKind: ['full', 'big', 'horseshoe', 'goatee', 'chops', 'mustache', 'full'] }, f: { bottom: ['jeans', 'leathers'], shoe: ['boot', 'heelboot', 'combat'], earrings: [1, 2] } },
   // ---------- crews who hold a corner
   corner: { top: ['puffer', 'tee', 'hoodie', 'bomber', 'jersey', 'denim', 'leather'], print: ['plain', 'plain', 'camo', 'number', 'plain'], word: ['01', '34', '8', '50'], topColor: [BLACK, WHITE, CHAR, OLIVE, 0x6a2a24, NAVY], trim: [WHITE, BLACK], under: [WHITE, WHITE, BLACK], bottom: ['baggy', 'baggy', 'cargo', 'joggers'], bottomColor: [...INDIGO, BLACK, GREY], shoe: ['boot', 'boot', 'hightop', 'sneaker'], shoes: [TIMBS[0], TIMBS[0], WHITE, BLACK], hat: ['durag', 'cap', 'beanie', 'none', 'hood', 'cap'], hatColor: [BLACK, BLACK, WHITE, NAVY], turn: [0, 0.12, 1, 0], neckwear: ['chain', 'rope', 'none', 'pendant'], neckColor: SHINE, bag: ['none', 'sling', 'fanny', 'none'], bagColor: BLACK, ink: [1, 3, 7, 0], mouth: ['none', 'toothpick', 'cigarette'] },
 } satisfies Record<string, Rack>;
@@ -187,9 +197,23 @@ export const COPS: readonly Rack[] = [
   { ...DUTY, top: 'windbreaker', print: 'word', word: 'POLICE', topColor: 0x22315a, under: POLICE, bottom: 'cargo', bottomColor: DARK, hat: 'cap', hatColor: 0x141b2e },
 ];
 export const SERGEANT: Rack = { ...DUTY, top: 'uniform', topColor: 0xdcdcd6, under: 0x14161c, neckwear: 'tie', neckColor: 0x14161c, bottom: 'slacks', bottomColor: DARK, hat: 'police', hatColor: 0x141b2e };
+/** The county sheriff's people are in tan and brown, with a wide hat and a star, so nobody takes one for a city officer. */
+const BEAT = { ...DUTY, top: 'deputy', shoes: 0x3a2416, bagColor: 0x4a2c1a, trim: 0x5a3c22, under: 0x4a3220, topColor: 0xc4a46c, bottom: 'slacks', bottomColor: 0x5a3e26, hat: 'cowboy' } as const;
+export const DEPUTIES: readonly Rack[] = [
+  { ...BEAT, neckwear: ['none', 'tie'], neckColor: 0x4a3220, hatColor: 0x8a6a42 },
+  { ...BEAT, hatColor: 0x6a4a2c, gloves: [0, 0x3a2416] },
+  { ...BEAT, topColor: 0xb8945c, neckwear: 'tie', neckColor: 0x4a3220, hatColor: 0x8a6a42, shoe: 'cowboy' },
+];
+export const SHERIFF: Rack = { ...BEAT, topColor: 0xd8c092, neckwear: 'tie', neckColor: 0x3a2416, hatColor: 0x3a2618, shoe: 'cowboy' };
 export const AGENTS: readonly Rack[] = [
   { top: 'suit', topColor: [0x1e222a, 0x24282e], under: WHITE, neckwear: 'tie', neckColor: [0x22283a, 0x4a1c22], bottom: 'slacks', bottomColor: 0x1e222a, shoe: 'dress', shoes: 0x121214, shades: 1, bag: 'holster', bagColor: 0x16161a },
   { top: 'windbreaker', print: 'word', word: 'FEDS', topColor: 0x1a2440, trim: 0xe8c040, under: WHITE, neckwear: 'tie', neckColor: 0x22283a, bottom: ['slacks', 'chinos'], bottomColor: [0x2a2c32, KHAKI], shoe: 'boot', shoes: 0x121214, shades: 1, bag: 'duty', bagColor: 0x16161a },
+];
+/** Detectives out of uniform: street clothes, a badge on a cord and a holster. */
+export const DETECTIVES: readonly Rack[] = [
+  { top: 'bomber', topColor: [0x2a2420, 0x23281f, 0x1c1e22], under: [WHITE, 0x6a6e74], neckwear: 'lanyard', neckColor: 0xe8c040, bottom: 'jeans', bottomColor: [0x2c3a55, 0x1e222a], shoe: 'boot', shoes: 0x2a1c13, bag: 'holster', bagColor: 0x16161a },
+  { top: 'blazer', topColor: [0x4a3f33, 0x34383f, 0x3c2b24], under: [WHITE, 0x22283a], neckwear: 'lanyard', neckColor: 0xe8c040, bottom: ['jeans', 'chinos'], bottomColor: [0x2c3a55, KHAKI], shoe: 'dress', shoes: 0x2a1c13, bag: 'holster', bagColor: 0x16161a },
+  { top: 'shirt', topColor: [0x8fa4bd, 0x6a6e74, 0xb8b0a0], under: WHITE, neckwear: 'lanyard', neckColor: 0xe8c040, bottom: 'chinos', bottomColor: [KHAKI, 0x2a2c32], shoe: 'boot', shoes: 0x121214, shades: [0, 1], bag: 'holster', bagColor: 0x16161a },
 ];
 /** Hired security: grey and black, with the word across the back. */
 export const GUARDS: readonly Rack[] = [

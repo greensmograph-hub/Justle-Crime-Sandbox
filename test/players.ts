@@ -14,7 +14,7 @@ import { canWork, watered, wetness, workByHand, drawWater, rackWater } from '../
 import { JEWELRY } from '../src/sim/data';
 import { looksAfter } from '../src/sim/posts';
 import { pestsAt, spray } from '../src/sim/pests';
-import { DIRT, buyTool, cleanSpot, dirtAt, dirtSpots, hasTool, setCleaner } from '../src/sim/dirt';
+import { DIRT, buyTool, cleanSpot, dirtAt, hasTool, setCleaner, FULL, patchesOf, wipedOf } from '../src/sim/dirt';
 import { jewelryPrice } from '../src/sim/needs';
 import { isStraight } from '../src/sim/straight';
 import { coming, contact, districtOf, exports, imports, openUp, risk, sendFor, sendOut, steps, swap } from '../src/sim/smuggling';
@@ -480,8 +480,8 @@ export class Player {
     // Keep dirty places swept with a broom so filth doesn't bring pests or cost customers.
     if (dirtAt(s, b.lot) >= DIRT.warnAt && (hasTool(s) || st.dirty > 100)) {
       if (!hasTool(s)) { buyTool(s, 'broom'); this.pass(ACT); }
-      for (let i = 0; i < 4 && dirtAt(s, b.lot) >= 20; i++) {
-        const spot = dirtSpots(s, b.lot)[0];
+      for (let i = 0; i < 30 && dirtAt(s, b.lot) >= 20; i++) {
+        const spot = patchesOf(s, b.lot).find(p => wipedOf(s, b.lot, p.id) !== FULL);
         if (!spot) break;
         cleanSpot(s, b.lot, spot.id);
       }

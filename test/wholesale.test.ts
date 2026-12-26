@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isLocked } from '../src/game/locks';
 import { wholesalePlay } from '../src/game/wholesale';
+import { wholesaleSide } from '../src/ui/wholesale';
 import { BIZ, ITEMS, TRUST_TO_DEAL, type Item } from '../src/sim/data';
 import { is } from '../src/sim/persona';
 import { isHideout } from '../src/sim/rivals';
@@ -24,6 +25,10 @@ const takes = (stance: Stance) => (p: Person) => stanceOf(p) === stance && !is(p
 const sold = (s: Sim, b: Biz) => soldTo(s, b, 500);
 
 describe('wholesalers', () => {
+  it("leave the map's side column working in a new game, where some shops have nobody behind the counter", () => {
+    const s = new Sim(4);
+    expect(() => wholesaleSide({ sim: s, city: s.city } as never)).not.toThrow();
+  });
   it('carry everything the shops that make things use', () => {
     for (const spec of Object.values(BIZ)) for (const k of spec.uses ?? []) expect(supplierOf(k as Item), k).toBeGreaterThanOrEqual(0);
   });

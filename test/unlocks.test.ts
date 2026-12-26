@@ -13,7 +13,7 @@ describe('phone pages', () => {
     for (const p of ['Online', 'Heist', 'Rivals', 'Smuggling', 'City', 'Tables', 'Feds']) expect(isOpen(s, p)).toBe(false);
   });
   it('open once, say so, and stay open', () => {
-    const s = new Sim(4); furnish(s, s.city.home, 'computer'); s.feed.length = 0;
+    const s = new Sim(4); unlock(s); expect(isOpen(s, 'Online')).toBe(false); furnish(s, s.city.home, 'rig'); s.feed.length = 0;
     unlock(s); unlock(s);
     expect(isOpen(s, 'Online')).toBe(true);
     expect(s.feed.filter(f => f.text.includes('Online'))).toHaveLength(1);

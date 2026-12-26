@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RIM, SPECS, type CarKind } from '../game/carPhysics';
-import { CURB, type Prop } from '../world/city';
-import { lostTires, type Harm } from '../sim/damage';
+import { CURB, type Landmark, type Prop } from '../world/city';
+import { DECKS } from '../world/garage';
+import { fresh, lostTires, type Harm } from '../sim/damage';
 import type { Car, Traffic } from '../game/traffic';
 import { type Part } from './carData';
 import { KIND } from './vehicles';
@@ -14,7 +15,7 @@ import { NEONS, PAINTS, RIMS, STRIPES, TINTS, boostOf } from '../sim/tune';
 /** Closer than this a car has turning wheels and working doors. */
 const NEAR = 55, PIECES = 900, SPRITES = 900;
 /** Damaged cars drawn at once. Each has a row in a small table the shader reads: its dents, glass, state, and where its doors hang. */
-const HARMED = 64, COLS = 22, DOORS = 10, /** Paint, stripes, rims and window tint, after the doors. */ TUNED = 18;
+export const HARMED = 64, COLS = 22, DOORS = 10, /** Paint, stripes, rims and window tint, after the doors. */ TUNED = 18;
 /** What a piece is, for the shader: the body, a door (from 1), a bare rim, its barrel, a tire with no wheel in it, or a wheel with new rims. */
 const PIECE = { body: 0, rim: 20, barrel: 21, tire: 22, /** A wheel with other rims in it. */ custom: 23 };
 type Ids = { whole: number; open: number; inside: number; far: number; wheel: number; parts: number[]; stand: number };
@@ -27,6 +28,8 @@ export class CarView {
   readonly group = new THREE.Group();
   /** Burnt out husks that never move, lying where the city left them: their walls are part of the city's. */
   husks: Husk[] = [];
+  /** Parking garages, and where the player stands, to leave out the decks that a floor hides. */
+  garages: readonly Landmark[] = []; viewer = { x: 0, y: 0, z: 0 };
   /** Cars in body shops and on lifts, set each frame. */
   indoors: readonly IndoorCar[] = [];
   private batch: THREE.BatchedMesh; private ids = {} as Record<CarKind, Ids>; private crate: number; private used = 0; private shown = 0; private sprites = new Sprites(); private shape: number[] = []; private rows = 1;
@@ -53,26 +56,18 @@ export class CarView {
     this.batch.setMatrixAt(i, this.Q.multiplyMatrices(m, this.S)); this.batch.setColorAt(i, this.C.setRGB(skin, row, piece));
   }
   /** Writes a car into the table and returns its row. Row 0 is a sound car in the paint it came with. */
-  private harm(c: Car): number {
+  private harm(c: Pick<Car, 'harm' | 'kind' | 'tune' | 'color'>): number {
     const h = c.harm; const bike = SPECS[c.kind].bike;
     const u = c.tune, dressed = !!u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined;
     if (this.rows >= HARMED || (!dressed && !h.burnt && (bike ? !h.fire : !h.dents.length && !h.glass.some(v => v > 0)))) return 0;
-    const s = SPECS[c.kind], row = this.rows++, at = row * COLS * 4, t = this.table; t.fill(0, at, at + COLS * 4);
-    // A dent sized for a car would fold a motorcycle up.
-    if (!bike) h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
-    t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, this.coat[KIND[c.kind].skins[c.color % KIND[c.kind].skins.length]]], at + 36);
-    if (dressed) {
-      const put = (col: number, hex: number, w: number) => { t.set([((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, w], at + (TUNED + col) * 4); };
-      // The finish is the whole number, and how badly it went on is the rest.
-      if (u!.paint !== undefined) put(0, PAINTS[u!.paint].hex, 1 + (u!.finish ?? 0) + 0.9 * (1 - (u!.coat ?? 1)));
-      if (u!.stripe !== undefined) put(1, STRIPES[u!.stripe].hex, 1); if (u!.rims !== undefined) put(2, RIMS[u!.rims].hex, 1 + RIMS[u!.rims].cut); if (u!.tint !== undefined) put(3, TINTS[u!.tint].hex, 1);
-    }
-    KIND[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4)); return row;
+    const row = this.rows++; dressRow(this.table, row, c, this.coat); return row;
   }
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
   update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
-    for (const c of t.cars) {
+    const p = this.viewer, within = (l: Landmark, x: number, z: number) => Math.abs(x - l.x) < l.w! / 2 && Math.abs(z - l.z) < l.d! / 2, inside = this.garages.find(l => within(l, eye.x, eye.z) && within(l, p.x, p.z) && eye.y < 4 * DECKS.high);
+    for (const c of t.decor.length ? [...t.cars, ...t.decor] : t.cars) {
+      if (inside && c !== t.shown && Math.abs(c.y - p.y) > 2.2 && within(inside, c.x, c.z)) continue; // on another floor of the garage you are in
       const dx = c.x - eye.x, dz = c.z - eye.z, d = Math.hypot(dx, dz); if (d > far || dx * look.x + dz * look.z < -7) continue; // behind the camera
       if (SPECS[c.kind].pedal) continue; // see bicycles.ts
       if (t.shown && c !== t.shown && d < 5) continue; // in the way of the one being looked at
@@ -97,19 +92,21 @@ export class CarView {
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(s.wide * 1.32, s.len * 1.14, 1)), 0x000000, 0.62, 2);
       this.glow(c, night); this.lamps(c, B, night, t.clock, true, alert);
     }
-    for (const q of this.husks) {
+    for (const q of t.scrap.length ? [...this.husks, ...t.scrap] : this.husks) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > far * far || dx * look.x + dz * look.z < -7) continue;
       G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z); this.put(this.ids.wreck.far, G, KIND.wreck.skins[0]);
       sprites.add(M.copy(G).multiply(T.makeTranslation(0, 0.035, 0)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(SPECS.wreck.wide * 1.32, SPECS.wreck.len * 1.14, 1)), 0x000000, 0.62, 2);
     }
     for (const q of this.indoors) {
       const dx = q.x - eye.x, dz = q.z - eye.z; if (dx * dx + dz * dz > NEAR * NEAR || dx * look.x + dz * look.z < -7) continue;
-      const k = KIND[q.kind], id = this.ids[q.kind], s = SPECS[q.kind], skin = k.skins[q.color % k.skins.length];
+      const k = KIND[q.kind], id = this.ids[q.kind], s = SPECS[q.kind], skin = k.skins[q.color % k.skins.length], row = q.tune || q.harm ? this.harm({ kind: q.kind, color: q.color, tune: q.tune, harm: q.harm ?? fresh() }) : 0, rim = q.tune?.rims !== undefined && row ? PIECE.custom : 0;
       G.makeRotationY(q.yaw).setPosition(q.x, q.y, q.z).multiply(T.makeScale(q.size, q.size, q.size));
-      if (q.stage === 'stripped') { this.put(id.open, G, skin); this.put(id.inside, G, 0); } else this.put(id.whole, G, skin);
+      if (q.stage === 'stripped') { this.put(id.open, G, skin); this.put(id.inside, G, 0); } else this.put(id.whole, G, skin, row);
+      // A motorcycle is put away on its stand, its wheels in line.
+      if (s.bike) { this.put(id.stand, G, skin, row); for (const w of wheelSpots(q.kind)) this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(0, s.wheel, w.z)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin, rim ? row : 0, rim); continue; }
       if (q.stage === 'whole' || q.stage === 'jacked') for (const [i, w] of wheelSpots(q.kind).entries()) {
         if (q.stage === 'jacked' && i === 0) continue;
-        this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z)).multiply(T.makeRotationY(w.x > 0 ? Math.PI : 0)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin);
+        this.put(id.wheel, M.copy(G).multiply(T.makeTranslation(w.x, s.wheel, w.z)).multiply(T.makeRotationY(w.x > 0 ? Math.PI : 0)).multiply(T.makeScale(s.wheel, s.wheel, s.wheel)), skin, rim ? row : 0, rim);
       }
     }
     for (const q of t.tires) {
@@ -170,7 +167,21 @@ export class CarView {
     if (c.reversing && tail) { const t = l.tail; put([t[0] - t[3] * 0.32, t[1], t[2], 0.08, t[4]], 1, 0xffffff, 1, 0.04); }
     if (on && near && !flash) this.beam(c, night);
   }
-  private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
+  private beam(c: Car, night: number) { const { M, T } = this; this.sprites.add(M.makeRotationY(c.yaw).setPosition(c.x, c.y > 0.3 ? c.y + 0.05 : 0.05, c.z).multiply(T.makeTranslation(0, 0, -SPECS[c.kind].len / 2 - 6.6)).multiply(T.makeRotationX(-Math.PI / 2)).multiply(T.makeScale(7, 15, 1)), 0xffdf9c, 0.4 * night, 1); }
+}
+/** One car's row of the table: its dents, glass, state, new paint, and where its doors hang. */
+export function dressRow(t: Float32Array, row: number, c: Pick<Car, 'kind' | 'color' | 'tune' | 'harm'>, coat: number[]) {
+  const s = SPECS[c.kind], h = c.harm, u = c.tune, at = row * COLS * 4; t.fill(0, at, at + COLS * 4);
+  // A dent sized for a car would fold a motorcycle up.
+  if (!s.bike) h.dents.forEach((d, i) => { const [px, pz] = inwards(d); t.set([(d.x * s.wide) / 2, (d.z * s.len) / 2, d.deep, Math.atan2(px, pz)], at + i * 4); });
+  t.set(h.glass, at + 32); t.set([h.burnt ? 1 : h.fire ? Math.min(0.6, h.fire / 30) : 0, s.tall, s.len / 2, coat[KIND[c.kind].skins[c.color % KIND[c.kind].skins.length]]], at + 36);
+  if (u && (u.paint ?? u.stripe ?? u.rims ?? u.tint) !== undefined) {
+    const put = (col: number, hex: number, w: number) => { t.set([((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, w], at + (TUNED + col) * 4); };
+    // The finish is the whole number, and how badly it went on is the rest.
+    if (u.paint !== undefined) put(0, PAINTS[u.paint].hex, 1 + (u.finish ?? 0) + 0.9 * (1 - (u.coat ?? 1)));
+    if (u.stripe !== undefined) put(1, STRIPES[u.stripe].hex, 1); if (u.rims !== undefined) put(2, RIMS[u.rims].hex, 1 + RIMS[u.rims].cut); if (u.tint !== undefined) put(3, TINTS[u.tint].hex, 1);
+  }
+  KIND[c.kind].parts.forEach((p, i) => t.set(p.at, at + (DOORS + i) * 4));
 }
 /** The box on the roof of a taxi, in metres from the middle of the car on the road. */
 const SIGN = { x: 0, y: 1.55, z: 0.2, w: 0.5, h: 0.12, deep: 0.1 };
@@ -179,7 +190,7 @@ function inwards(d: { x: number; z: number }): [number, number] { const x = -Mat
 /** A lamp goes out when the metal round it has been pushed in. */
 const broken = (h: Harm, x: number, z: number, kind: CarKind) => h.burnt || h.dents.some(d => d.deep > 0.09 && Math.hypot((d.x * SPECS[kind].wide) / 2 - x, (d.z * SPECS[kind].len) / 2 - z) < 0.35 + d.deep * 1.6);
 /** Turns `m` from the body's place into the place of one of its doors. */
-function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
+export function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   const [x, y, z] = p.at;
   if (p.kind === 'slide') { const out = Math.min(1, at * 5) * 0.07; return m.multiply(T.makeTranslation(x + p.side * out, y, z + Math.max(0, at - 0.1) * 1.11 * p.travel!)); }
   m.multiply(T.makeTranslation(x, y, z));
@@ -188,7 +199,7 @@ function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   return m.multiply(T.makeRotationX(p.kind === 'up' ? -at * 1.2 : at * 1.5));
 }
 /** The world's look, with its own small skins. The colour slot of each piece carries the number of its skin. */
-function carMaterial(models: CarModels, table: THREE.DataTexture) {
+export function carMaterial(models: CarModels, table: THREE.DataTexture) {
   const tex = new THREE.DataArrayTexture(models.skins, SKIN, SKIN, models.layers); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...uniforms, uSkins: { value: tex }, uHarm: { value: table } },

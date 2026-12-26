@@ -10,6 +10,7 @@ import { craftPlay } from './craft';
 import { juicePlay } from './juice';
 import { cashPlay } from './cash';
 import { fedsPlay } from './feds';
+import { prisonPlay } from './prison';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
 import { needsPlay } from './needs';
@@ -44,13 +45,16 @@ import { deliveriesPlay } from './deliveries';
 import { pestsPlay } from './pests';
 import { dirtPlay } from './dirt';
 import { cornersPlay } from './corners';
+import { blockScenePlay } from './blockScene';
 import { risePlay } from './rise';
 import { racesPlay } from './races';
+import { carstorePlay } from './carstore';
 import { fobPlay } from './fob';
 import { dollyPlay } from './dolly';
 import { bicyclesPlay } from './bicycles';
 import { gearPlay } from './gear';
 import { renoPlay } from './reno';
+import { damageFxPlay } from './damageFx';
 import { landlordPlay } from './landlord';
 import { visitsPlay } from './visits';
 import { hotcarPlay } from './hotcar';
@@ -62,8 +66,11 @@ import { breakingPlay, type Hittable } from './breaking';
 import { taxiPlay } from './taxi';
 import { flashPlay } from './flash';
 import { tunnelPlay } from './tunnel';
+import { warPlay } from './war';
+import { krollPlay } from './kroll';
 import { countyPlay } from './county';
 import { airportPlay } from './airport';
+import { leavingPlay } from './leaving';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -86,7 +93,7 @@ export interface Play {
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
+export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
   missionsPlay, stashPlay,
   crewPlay,
   frontsPlay,
@@ -99,7 +106,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, craftPl
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, risePlay, racesPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

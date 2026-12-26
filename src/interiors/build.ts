@@ -2,12 +2,13 @@ import type * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
-import { holding, type Holds } from '../render/models';
+import { cashRegister, counterStools, holding, type Holds } from '../render/models';
 import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom, shopSpan, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Side, type Skin } from './kit';
-import { decayFlats, decayWall } from './decay';
+import { boardUp, decayFlats, decayWall, type Card } from './decay';
+import { clearFor, drawDamage, stateOf, windowState, type Hurt } from './damage';
 import { neglected } from '../world/rundown';
 import { keepsOwn, type Theme } from '../sim/decor';
 import { CLUB_THEMES } from './themes';
@@ -15,7 +16,8 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
-import { shopFixtures, shopLook, shopSpot } from './rooms/shopfront';
+import { shopDetail } from './rooms/shopDetail';
+import { dinerStools, shopFixtures, shopLook, shopSpot, shopStyle } from './rooms/shopfront';
 import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
 import type { Fixture, SiteKind } from '../sim/breaking';
@@ -26,8 +28,10 @@ import { HALLS, HALL_SKINS } from './rooms/halls';
 import { LANDMARKS, LANDMARK_SKINS } from './rooms/landmarks';
 import { HANGOUTS, HANGOUT_SKINS } from './rooms/hangouts';
 import { PRECINCT, PRECINCT_SKINS } from './rooms/precinct';
+import { AIRPORT_ROOMS, AIRPORT_SKINS } from './rooms/airport';
+import { BARN_SKINS, barnClutter, barnShell } from './rooms/barn';
 
-const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS, ...PRECINCT }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS, ...PRECINCT_SKINS };
+const DECOR = { ...HOMES, ...WORK, ...NIGHTLIFE, ...SHOPS, ...SERVICE, ...LANDMARKS, ...HALLS, ...HANGOUTS, ...PRECINCT, ...AIRPORT_ROOMS }, SKINS: Partial<Record<string, Skin | Skin[]>> = { ...HOME_SKINS, ...WORK_SKINS, ...NIGHTLIFE_SKINS, ...SHOP_SKINS, ...SERVICE_SKINS, ...LANDMARK_SKINS, ...HALL_SKINS, ...HANGOUT_SKINS, ...PRECINCT_SKINS, ...AIRPORT_SKINS, barn: BARN_SKINS };
 const TALL_LOOK: Record<string, string> = { loft: 'skyloft', open: 'openplan' };
 const PLAIN: Skin = { wall: { tex: 'plaster' }, floor: { tex: 'wood' }, glow: 0.8 };
 /** A solid box in lot coordinates. */
@@ -40,7 +44,7 @@ export interface Breakable {
   /** Its frame: where its back left corner stands, and where a metre along it and a metre out from it go. */ ox: number; oy: number; oz: number; ax: number; az: number; bx: number; bz: number; glow: number;
   /** The space it takes, in the world. */ x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
 }
-export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; cars: Kit['cars']; triangles: number }
+export interface Built { breakables: Breakable[]; caches: Cache[]; geometry: THREE.BufferGeometry; solids: Solid[]; people: PersonSpot[]; /** Ceiling lamps, in lot metres. */ lamps: Kit['lamps']; /** Ceiling lamps the damage has put out, in lot metres. */ busted: Kit['busted']; cars: Kit['cars']; triangles: number }
 /** Rooms whose fittings are a bank's or nobody's to go through. */
 const NOT_SEARCHED: RoomKind[] = ['vault', 'stairs', 'hut'];
 /** Rooms where what stands on shelves is goods rather than somebody's belongings. */
@@ -51,11 +55,12 @@ const SAME = 1.3;
 const FULL = 5200, /** The one floor of City Hall is big, and worth looking at. */ GRAND = 9000, size = (r: Rect) => (r.u1 - r.u0) * (r.v1 - r.v0) + 8;
 /** Past this many triangles a floor gets no more wear. */
 const CROWDED = 11600;
-const HALF = 0.06, STEPS = 16, TREAD = 0.28, LANDING = 0.6;
+const HALF = 0.06, LANDING = 0.6;
+export const STEPS = 16, TREAD = 0.28;
 
 /** Builds one floor of one building as a single mesh and a list of solid boxes. `owned` says which places are the player's, and `worn` what they have put on one's walls and floor. */
-export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn, /** Places somebody has seen to, which are not run down. */ tidy: (place: number) => boolean = () => false): Built {
-  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], cars: Kit['cars'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
+export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: number) => boolean, worn: (place: number) => Theme | undefined = () => undefined, /** A side on its own, while a place is being done up: 0 to 3 are walls, 4 the floor and ceiling. */ coat: (place: number, side: number) => Theme | undefined = worn, /** Places somebody has seen to, which are not run down. */ tidy: (place: number) => boolean = () => false, /** What is broken in an apartment house. Null where the building is not one, and wear decides about boards. */ hurt: Hurt[] | null = null, /** The player's own building: its shared rooms show their dirt, which mops off, and none of the old wear. */ swept = false): Built {
+  const l = plan.lot, f = lotFrame(l), k = skeleton(l), m = new MeshBuilder(), solids: Solid[] = [], people: PersonSpot[] = [], lamps: Kit['lamps'] = [], busted: Kit['busted'] = [], cars: Kit['cars'] = [], caches: Cache[] = [], breakables: Breakable[] = [];
   const solid = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => { slice(l, u0, v0, u1, v1, (a, b, c, d) => solids.push({ u0: a, v0: b, u1: c, v1: d, y0, y1 })); };
   const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
   const box = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number, p: Paint, top = p) => { const [ax, az] = f.at(u0, v0), [bx, bz] = f.at(u1, v1); m.box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), p, top); solid(u0, y0, v0, u1, y1, v1); };
@@ -66,17 +71,20 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   const glass = [...windowsOf(city, l, level.n, false).map(p => ({ ...p, v0: 0, v1: 0 })), ...(l.slant ? [] : windowsOf(city, l, level.n, true)).map(p => ({ ...p, v0: 1, v1: 1 }))];
   const cut = l.slant, S = cut && slantOf(l), slantGlass = cut ? slantPanes(city, l, level.n) : [];
 
+  // Blown fuses put out every lamp, and a dead boiler is cold wherever it is drawn.
+  const outOf = (kind: Hurt['kind']) => { const w = hurt?.find(q => q.kind === kind); return w ? stateOf(w) : undefined; }, fuses = outOf('fuses'), boiler = outOf('boiler');
   let area = level.rooms.reduce((n, r) => n + size(r), 0); const cabinet = fobCabinet(plan);
   // Wear goes on once everything else is in, so it takes nothing from the furniture and is the first to be left out of a crowded floor.
+  const shopTrim: (() => void)[] = [];
   const wear: (() => void)[] = [];
   for (const r of level.rooms) {
     // A list of skins gives each building its own look, and each unit in it. Lists of one length stay matched across the rooms of a unit.
     // The council clerk works on the ground floor of the clock tower, so its back room is an office.
     // A council member's office is furnished as one, whatever the room was built as.
-    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : house && r.kind === 'corridor' ? 'househall' : r.kind === 'penthouse' ? TALL_LOOK[plan.units.get(r.place)?.grade ?? ''] ?? r.kind : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : plan.units.get(r.place)?.with ?? r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, base: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, done = r.place >= 0 && !keepsOwn(r.kind), theme = done ? coat(r.place, 4) : undefined, club = r.kind === 'club', skin: Skin = theme ? { wall: theme.wall, floor: theme.floor, ceil: (club && theme.ceil) || base.ceil, glow: (club && theme.glow) || base.glow } : base, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
+    const office = r.place >= 0 && wardOffices.get(city)?.has(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath', hang = r.kind === 'warehouse' || r.kind === 'loft' ? hangoutRooms.get(city)?.get(r.place) : undefined, look = hang ?? (r.barn ? 'barn' : office ? (r.kind === 'bedroom' || r.kind === 'study' || r.kind === 'meeting' ? 'office' : 'ward') : l.mark === 'clocktower' && !level.n && r.kind === 'staff' ? 'office' : house && r.kind === 'corridor' ? 'househall' : r.kind === 'penthouse' ? TALL_LOOK[plan.units.get(r.place)?.grade ?? ''] ?? r.kind : r.kind), found = SKINS[look] ?? PLAIN, own = Array.isArray(found) ? found[((city.seed ^ Math.imul((r.place < 0 ? l.id : plan.units.get(r.place)?.with ?? r.place) + 1, 0x9e3779b1)) >>> 8) % found.length] : found, lookUp = r.kind === 'shop' && !streetShop(l) ? shopLook(l) : null, base: Skin = lookUp ? { ...lookUp, ceil: { tex: 'white', color: lookUp.ceil ?? 0xd8d2c4 } } : own, done = r.place >= 0 && !keepsOwn(r.kind), theme = done ? coat(r.place, 4) : undefined, club = r.kind === 'club', skin: Skin = theme ? { wall: theme.wall, floor: theme.floor, ceil: (club && theme.ceil) || base.ceil, glow: (club && theme.glow) || base.glow } : base, glow = skin.glow, wall: Paint = { ...skin.wall, glow }, baked = r.kind === 'shop' && !lookUp, shaft = r.kind === 'stairs' || r.kind === 'hut';
     // Halls reach up through the floor above, and have its windows too.
     const top = y + (r.high ?? level.ceil), bands = r.high ? [[y, flatTop], [flatTop, top]] : [[y, top]], panes = r.high ? [...glass, ...windowsOf(city, l, level.n + 1, false).map(p => ({ ...p, v0: 0, v1: 0 }))] : glass;
-    const decay = neglected(city, l, r, q => owned(q) || tidy(q)) ? new Rng((city.seed ^ Math.imul(l.id * 64 + (level.n + 1) * 4096 + level.rooms.indexOf(r) + 3, 0x2545f491)) >>> 0) : null;
+    const decay = !(swept && r.place < 0) && neglected(city, l, r, q => owned(q) || tidy(q)) ? new Rng((city.seed ^ Math.imul(l.id * 64 + (level.n + 1) * 4096 + level.rooms.indexOf(r) + 3, 0x2545f491)) >>> 0) : null;
     const W = r.u1 - r.u0, D = r.v1 - r.v0, up = (h: number): [number, number, number] => [0, h, 0], R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n], N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
     // Four walls, each cut into strips around its openings. Side: which edge, where it sits, and which way it faces.
     const sides: ['u' | 'v' | 's', number, number, number, 1 | -1][] = [['u', r.v0, r.u0, r.u1, -1], ['u', r.v1, r.u0, r.u1, 1], ['v', r.u0, r.v0, r.v1, -1], ['v', r.u1, r.v0, r.v1, 1]];
@@ -115,10 +123,23 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         }
       }
       panel(t, b, low, high); } block(s, b);
+      // Boards go only where the windows really are smashed in, on a clean wall or not. A repair shows how it was done.
+      const pane = hurt?.find(w => w.kind === 'windows' && w.area === (r.place >= 0 ? r.place : level.n < 0 ? 'basement' : 'common'));
+      if (pane && !baked && axis !== 's') {
+        const from = (x: number) => (flip ? b - x : a + x), rough = new Rng((city.seed ^ Math.imul(l.id * 64 + (level.n + 1) * 4096 + n + 11, 0x2545f491)) >>> 0), state = stateOf(pane);
+        const card: Card = (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const e = dirv(from(x1) - from(x0)); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); };
+        for (const h of holes) if (!h.door) {
+          const at = { ...h, a: flip ? b - h.b : h.a - a, b: flip ? b - h.a : h.b - a };
+          if (state !== 'broken') { windowState(rough, card, b - a, at, state, glow); continue; }
+          boardUp(rough, card, b - a, at, glow);
+          // The glass lies where it fell.
+          for (let i = 0; i < 9; i++) { const t = from(rough.range(at.a, at.b)), size = rough.range(0.04, 0.13), e = dirv(size), over = dirv === along ? out(-dir) : axis === 'u' ? N(-dir) : R(-dir), far = rough.range(0.06, 0.5), turn = rough.range(-0.6, 0.6); m.quad(at3(t, y + 0.028 + i * 0.0005, -far), [e[0], 0, e[2]], [(over[0] * size) * 0.7 + e[0] * turn, 0, (over[2] * size) * 0.7 + e[2] * turn], 1, 1, { tex: 'white', color: rough.pick([0xc8e4f0, 0x90b8c8, 0xe8f4ff]), glow: 0.9 }); }
+        }
+      }
       if (decay && !baked && axis !== 's') {
         // Measured from the left as somebody in the room sees it.
         const from = (x: number) => (flip ? b - x : a + x), left = holes.map(h => ({ ...h, a: flip ? b - h.b : h.a - a, b: flip ? b - h.a : h.b - a }));
-        wear.push(() => decayWall(decay, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const n = from(x1) - from(x0), e = dirv(n); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, y, top, left, glow));
+        wear.push(() => decayWall(decay, (x0, x1, h0, h1, off, paint, mirror = false, tilt = 0) => { const n = from(x1) - from(x0), e = dirv(n); m.quad(at3(from(x0), h0, -off), [e[0], tilt, e[2]], up(h1 - h0), mirror ? -1 : 1, 1, paint, 0.95); }, b - a, y, top, left, glow, !hurt));
       }
     }
     // Floor and ceiling. The stairwell only has a floor where nothing leads down, and no ceiling at all.
@@ -126,12 +147,15 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     const deck = (u0: number, v0: number, u1: number, v1: number) => cut ? sheet({ u0, v0, u1, v1 }, y + 0.02, floor, fs, 1, true) : m.quad(P(u0, y + 0.02, v0), R(u1 - u0), N(v1 - v0), (u1 - u0) / fs, (v1 - v0) / fs, floor);
     if (!shaft || bottom(r)) { if (!baked) deck(e0, e1, e2, e3); solid(e0, y - 0.3, e1, e2, y, e3); }
     else { deck(r.u0, r.v0 - HALF, r.u1, k.s1); solid(r.u0 - HALF, y - 0.3, r.v0 - HALF, r.u1 + HALF, y, k.s1); }
-    if (!baked && (r.kind !== 'stairs' || last)) { const c: Paint = { ...(skin.ceil ?? { tex: 'white', color: 0xc8c2b4 }), glow: glow * 0.75 }, cs = c.scale || 2; if (cut) sheet(r, top, c, cs, 0.8, false); else m.quad(P(r.u0, top, r.v1), R(W), N(-D), W / cs, D / cs, c, 0.8); }
+    if (!baked && !r.barn && (r.kind !== 'stairs' || last)) { const c: Paint = { ...(skin.ceil ?? { tex: 'white', color: 0xc8c2b4 }), glow: glow * 0.75 }, cs = c.scale || 2; if (cut) sheet(r, top, c, cs, 0.8, false); else m.quad(P(r.u0, top, r.v1), R(W), N(-D), W / cs, D / cs, c, 0.8); }
     if (r.kind === 'stairs') { if (last) rail(r); else stairs(r); } if (r.kind === 'hut') hut(r);
-    if (decay && r.kind !== 'stairs') wear.push(() => decayFlats(decay, m, P, R, N, r, y, top, glow, (u, v) => within(l, u, v, WALL), !shaft));
+    if (decay && r.kind !== 'stairs' && !r.barn) wear.push(() => decayFlats(decay, m, P, R, N, r, y, top, glow, (u, v) => within(l, u, v, WALL), !shaft));
     if (r.kind !== 'hut') {
       const kit = new Kit(r, level, plan, new Rng((city.seed ^ Math.imul(l.id * 64 + level.n * 4096 + level.rooms.indexOf(r) + 7, 0x85ebca6b)) >>> 0), m, f, solid, glass, r.place >= 0 && owned(r.place) && level.n === (plan.units.get(r.place)?.level ?? level.n));
       if (r.kind === 'shop') { if (baked) kit.claim(0, 0, W, 1); if (l.biz !== 'home') kit.claim(0, D - 2.45, W, D); }
+      kit.out = { power: fuses === 'broken', boiler, fuses };
+      // Nothing is stood in front of a thing that wants repairing, so it can be seen and got at.
+      if (hurt) for (const q of clearFor(city, l.id, level, hurt, r)) kit.claim(...q);
       // Shop equipment goes in first, so that everything else finds room round it. The player's own shop has none.
       if (r.kind === 'shop' && r.place === l.id && hasEquipment(l.biz) && !owned(r.place) && !vacant(l, r.place)) equip(kit, r);
       // The caretaker's key cabinet hangs where nothing else is put in front of it.
@@ -146,13 +170,32 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
       // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
-      const from = m.mark; kit.glow = glow; kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) kit.lamp(); else { const found = holding(() => (DECOR as Partial<Record<string, Decorator>>)[look]?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r); } lamps.push(...kit.lamps); cars.push(...kit.cars); // Nobody at City Hall comes to work in a hard hat.
+      const from = m.mark; kit.glow = glow; if (r.barn) barnShell(kit); kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) { if (!r.barn) kit.lamp(); } else { const found = holding(() => (look === 'barn' ? (kit.bare ? undefined : barnClutter) : (DECOR as Partial<Record<string, Decorator>>)[look])?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r, kit); } lamps.push(...kit.lamps); busted.push(...kit.busted); cars.push(...kit.cars); // Nobody at City Hall comes to work in a hard hat.
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
+      // Draw after decorating so the stools do not spend the shop’s prop budget.
+      if (r.kind === 'shop' && r.place === l.id && l.biz === 'diner' && !vacant(l, l.id)) {
+        const seats = counterStools(kit.shape(), shopStyle(l).pad);
+        dinerStools(l, seats);
+      }
+      if (r.kind === 'shop' && r.place === l.id && l.biz && l.biz !== 'home' && !vacant(l, r.place)) {
+        const art = kit.shape();
+        shopTrim.push(() => {
+          const start = m.mark;
+          kit.fittings?.();
+          for (const draw of kit.trim) if (m.triangles < 11100) draw();
+          if (m.triangles < 10900) shopDetail(kit, art);
+          cropRoom(start);
+        });
+      }
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
-      if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
+      cropRoom(from);
+      function cropRoom(mark: number) {
+        if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(mark, a, b, c); }
+      }
     }
   }
   for (const put of wear) if (m.triangles < CROWDED) put();
+  if (hurt?.length) drawDamage(city, l.id, level, m, hurt, y, 0.8);
   if (plan.lift && !roof) {
     // Lift doors on the corridor. The shaft behind them is never seen.
     const steel: Paint = { tex: 'metal', color: 0xb8bcc4, glow: 0.8 }, q = liftOf(l), eu = -q.dv, ev = q.du;
@@ -160,7 +203,8 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
     plate(-0.59, -0.01, y, DOOR_H, 0.4, steel); plate(0.01, 0.59, y, DOOR_H, 0.4, steel);
     plate(-0.26, 0.24, y + DOOR_H + 0.08, 0.18, 1, { tex: 'white', color: 0xffb040, glow: 1 }); if (!cut) plate(0.67, 0.77, y + 1.05, 0.16, 1, { tex: 'white', color: 0xffe0a0, glow: 1 });
   }
-  return { geometry: m.build(), solids, people, lamps, cars, triangles: m.triangles, caches, breakables };
+  for (const draw of shopTrim) draw();
+  return { geometry: m.build(), solids, people, lamps, busted, cars, triangles: m.triangles, caches, breakables };
 
   /** The two pieces that can be smashed, against a side wall in the customers' half, or wherever else there is room. */
   function equip(kit: Kit, r: Room) {
@@ -187,10 +231,12 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   }
 
   /** The register, the drawer, the safe and the rest, round the counter. */
-  function shopCaches(r: Room) {
+  function shopCaches(r: Room, kit: Kit) {
     const u0 = streetShop(l) ? shopSpan(l)[0] : r.u0, v0 = streetShop(l) ? shopFrom(l) : r.v0;
     spotsFor(l.biz!).forEach((kind, i) => {
       const q = shopSpot(l, kind), [x, z] = f.at(u0 + q.u, v0 + q.v), [px, pz] = f.at(u0 + q.u, v0 + q.v - 0.05);
+      // The search point is centred on the staff edge, 10 cm beyond the drawer.
+      if (kind === 'register') cashRegister(kit.shape().at(u0 - r.u0 + q.u - 0.2, 1.05, v0 - r.v0 + q.v - 0.48));
       caches.push({ kind, x, y: y + q.y, z, place: r.place, room: 'shop', id: (level.n + 1) * 1000 + 900 + i, ...(q.behind ? { behind: { px, pz, nx: f.nx, nz: f.nz } } : {}) });
     });
   }
@@ -198,7 +244,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
   /** The counter and shelves of a business that is up a floor. Those on the street are drawn with the street. */
   function fittings(r: Room) {
     shopFixtures(l, {
-      box: (u0, v0, u1, v1, y0, y1, side, over = side, hard = false) => { const [ax, az] = f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = f.at(r.u0 + u1, r.v0 + v1); m.box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), side, over); if (hard) solid(r.u0 + u0, y + y0, r.v0 + v0, r.u0 + u1, y + y1, r.v0 + v1); },
+      box: (u0, v0, u1, v1, y0, y1, side, over = side, hard = false, detailOnly = false) => { const [ax, az] = f.at(r.u0 + u0, r.v0 + v0), [bx, bz] = f.at(r.u0 + u1, r.v0 + v1); if (!detailOnly) m.box(Math.min(ax, bx), y + y0, Math.min(az, bz), Math.max(ax, bx), y + y1, Math.max(az, bz), side, over); if (hard) solid(r.u0 + u0, y + y0, r.v0 + v0, r.u0 + u1, y + y1, r.v0 + v1); },
       face: (ua, va, ub, vb, y0, y1, p) => { const [ax, az] = f.at(r.u0 + ua, r.v0 + va), [bx, bz] = f.at(r.u0 + ub, r.v0 + vb), n = Math.hypot(ub - ua, vb - va); m.quad([ax, y + y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], p.scale ? n / p.scale : 1, p.scale ? (y1 - y0) / p.scale : 1, p, 0.95); },
     });
   }

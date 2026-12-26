@@ -17,6 +17,7 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { inView, unseen, wayInto } from './schedule';
+import { busyHere } from './landlord';
 import { spotAt } from './seating';
 
 /**
@@ -212,7 +213,7 @@ export const postsPlay: Play = {
     const r = rosterOf(g), { sim } = g;
     for (const [id, t] of r.away) if (t <= dt) r.away.delete(id); else r.away.set(id, t - dt);
     for (const p of sim.state.people) {
-      if (!p.crew || !due(g, p) || away(sim, p) || onRoad(sim, p) || withYou(sim, p) || !floorUp(g, p.post)) continue;
+      if (!p.crew || busyHere(g, p.id) || !due(g, p) || away(sim, p) || onRoad(sim, p) || withYou(sim, p) || !floorUp(g, p.post)) continue;
       if (!r.hands.has(p.id) && !r.away.has(p.id)) arrive(g, r, p, !r.loaded.has(nestOf(g, p.post)));
     }
     // Floors that are up now, whether or not anybody works on them, so a new arrival there is seen to walk in.
@@ -224,6 +225,6 @@ export const postsPlay: Play = {
 /** What a worker in sight is doing just now, or nothing for one who is somewhere else. */
 export const doing = (g: Game, p: Person) => rosters.get(g)?.hands.get(p.id)?.doing ?? sellingNow(g, p.id);
 export const jobLabel = (g: Game, p: Person) => {
-  const j = jobOf(g.sim, p); if (!j) return '';
+  const j = jobOf(g.sim, p); if (!j) return ''; if (j.idle) return 'unassigned';
   return j.chain ? ASSIGN.chains.find(c => c.id === j.chain)?.name ?? '' : `${j.at?.length ?? 0} picked`;
 };

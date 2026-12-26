@@ -1,3 +1,5 @@
+import type { Side } from './features';
+import type { Game } from '../game/game';
 import { money } from '../core/money';
 import { BIZ, ITEMS } from '../sim/data';
 import { HINTS, HOUSES, WHOLESALE, armed, askWord, buyCrate, canAsk, comeClean, cratesLeft, holdUp, keeperOf, shutTo, stanceOf, supplierOut, voucherOf, wholesalePrice } from '../sim/wholesale';
@@ -23,14 +25,13 @@ export const wholesaleScreen: Screen = {
     if (voucherOf(sim) !== p || sim.state.x.wholesale.deal !== 'none') return [];
     return [{ h: 'Their supplier', tone: 'goal' }, { label: 'Say you might sell supplies round their wholesaler', note: HINTS[stanceOf(p)], run: () => comeClean(sim) }];
   },
-  page: {
-    Order: g => {
-      const { sim } = g, x = sim.state.x.wholesale, why = shutTo(sim), v = voucherOf(sim);
-      // Nothing to see until there is a way in, or a shopkeeper who might give one.
-      if (why && !sim.state.biz.some(b => canAsk(sim, sim.state.people[b.owner], b))) return [];
-      return [{ h: 'Wholesalers', tone: why ? 'plain' : 'cash' }, ...(why ? [{ p: why }] : []), ...(v ? [{ p: `${sim.name(v)} (${BIZ[sim.kind(sim.bizAt(v.lot)!)].label.toLowerCase()}) put in the word.` }] : []),
-        ...x.rooms.flatMap((place, i): Row[] => (place < 0 ? [] : [{ label: `Mark ${HOUSES[i].name}`, note: sim.directions(place), run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(place)], 0), label: sim.directions(place) }; return 'Marked on your map.'; } }])),
-        { tip: `Shops that make things get their deliveries from these two. They sell to you at ${Math.round(WHOLESALE.cut * 100)}% of the list price.` }];
-    },
-  },
 };
+
+/** Where the wholesalers are, for the map's side column. Nothing until there is a way in, or a shopkeeper who might give one. */
+export function wholesaleSide(g: Game): Side | null {
+  const { sim } = g, x = sim.state.x.wholesale, why = shutTo(sim), v = voucherOf(sim);
+  if (why && !sim.state.biz.some(b => canAsk(sim, sim.state.people[b.owner], b))) return null;
+  return { head: 'Wholesalers',
+    notes: [...(why ? [why] : [`They sell to you at ${Math.round(WHOLESALE.cut * 100)}% of the list price.`]), ...(v ? [`${sim.name(v)} (${BIZ[sim.kind(sim.bizAt(v.lot)!)].label.toLowerCase()}) put in the word.`] : [])],
+    acts: x.rooms.flatMap((place, i) => (place < 0 ? [] : [{ label: `📍 ${HOUSES[i].name}`, note: sim.directions(place), run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(place)], 0), label: sim.directions(place) }; return 'Marked on your map.'; } }])) };
+}

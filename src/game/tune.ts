@@ -11,7 +11,7 @@ import type { Game } from './game';
 import type { Car } from './traffic';
 
 /** The player's own car outside a garage or chop shop, being looked over from the street side. */
-export interface Bay { car: Car; lot: number; /** Which way the open side is, for the view. */ out: number; t: number }
+export interface Bay { car: Car; lot: number; /** Which way the open side is, for the view. */ out: number; t: number; /** Shown inside the garage set instead of where it stands. */ garage?: boolean }
 
 /** The player's own car, if it is parked in front of this shop. */
 export function carAt(g: Game, b: Biz): Car | null {

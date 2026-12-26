@@ -7,8 +7,10 @@ import type { Game } from '../game/game';
 import { AIRPORT, abroadPay, airPrice, handlerPaid, payHandler, sendByAir, sendRoom, sendable, shipCar, shipRefusal } from '../sim/airport';
 import { ITEMS } from '../sim/data';
 import { inStrip } from '../world/airport';
+import { board } from '../game/leaving';
+import { planOf } from '../sim/leaving';
 import type { Screen } from './features';
-import type { Row, View } from './panel';
+import type { Panel, Row, View } from './panel';
 
 function freight(g: Game): Row[] {
   const { sim } = g, a = g.city.country!.airport!, c = g.lastCar, here = !!c && !c.bought && !g.driving && inStrip(a.freight, c.x, c.z);
@@ -23,11 +25,17 @@ function handler(g: Game): Row[] {
 }
 const ROWS: Record<Staff, { title: string; say: string; rows?: (g: Game) => Row[] }> = {
   security: { title: 'Airport security', say: 'No guns past this gate, and bags get searched. The fence has cameras, and the people behind them are federal.' },
-  clerk: { title: 'Ticket counter', say: 'Commuter flights, and a connection to anywhere for whoever has a passport in a good enough name. You have no reason to leave yet.' },
+  clerk: { title: 'Ticket counter', say: 'Commuter flights, and a connection to anywhere for whoever has a passport in a good enough name. Come back when you have to.' },
   pilot: { title: 'Private hangar', say: 'I fly people who would rather not queue. It costs more than a ticket and I ask less. Come back when you need to be gone.' },
+  ground: { title: 'Ramp chief', say: 'Jets, fuel and bags all go through me. Keep off the runway and we will get on fine.' },
   handler: { title: 'Baggage handler', say: 'Everything goes through my hands before it goes anywhere.', rows: handler },
   freight: { title: 'Air freight', say: 'Cars go out crated, one a day. Clean papers, no questions abroad.', rows: freight },
 };
-const meet = (g: Game, who: Staff): View => { const q = ROWS[who]; return { title: q.title, tone: 'goal', rows: [{ p: q.say }, ...(q.rows?.(g) ?? [])] }; };
+/** The one who is taking the player out of the country, once they have set out. */
+function boarding(g: Game, who: Staff): Row[] | null {
+  const x = planOf(g.sim); if (!x?.out || who !== (x.route === 'ticket' ? 'clerk' : x.route === 'jet' ? 'pilot' : null)) return null;
+  return [{ p: who === 'clerk' ? '"Name on the ticket, and no looking back. Gate is past security."' : '"Engines are warm. Walk to the steps like you own them."' }, { label: 'Board', main: true, off: !!g.wanted, note: g.wanted ? 'Not with police after you' : 'Past the people watching. There is no coming back', run: () => board(g) }];
+}
+const meet = (g: Game, who: Staff, panel?: Panel): View => { const q = ROWS[who], out = boarding(g, who); if (out) out.forEach(r => { if ('run' in r) { const run = r.run; r.run = () => { panel?.close(); run(); }; } }); return { title: q.title, tone: 'goal', rows: out ?? [{ p: q.say }, ...(q.rows?.(g) ?? [])] }; };
 
-export const airportScreen: Screen = { meet: (g, a) => { const who = staffOf(a); return who ? meet(g, who) : null; } };
+export const airportScreen: Screen = { meet: (g, a, panel) => { const who = staffOf(a); return who ? meet(g, who, panel) : null; } };

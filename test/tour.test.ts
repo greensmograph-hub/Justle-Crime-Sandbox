@@ -30,7 +30,7 @@ describe('test tour', () => {
     ['city-trades', /^Talk to/], ['city-cart', /^Buy something to eat/], ['city-cat', /^Pet the cat/],
     ['heist-quiet', /^Cut the alarm/], ['cashboxes', /^Open the cashbox/], ['teller-drawers', /^Empty the cash drawer/], ['check-cashing', /^(Empty the cash drawer|Pick up)/], ['heist-loud', /^Talk to/], ['cars', /^(Break into|Hot-wire)/], ['locks', /^Try/], ['mugging', /Stick them up|Shake/, true], ['pickpocket', /Pick their pocket|Reach into/, true],
     ['growing', /^Load planter/], ['handwork', /^Load still/], ['deliveries', /^Talk to/], ['trust', /^Talk to/], ['fronts', /^Talk to/], ['crew', /^Talk to/], ['energy', /^Talk to/], ['sleep-time', /^Sleep$/], ['clothes', /^Talk to/], ['jewelry', /^Talk to/], ['hours', /^Try the front door/], ['owned-things', /^Take /],
-    ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer$/], ['hacking', /something is wrong/],
+    ['gambling', /^Run the house/], ['debts', /^Run the house/], ['takings', /^Pick up/], ['thieves', /^Run the house/], ['washing', /^Talk to/], ['straight', /^Talk to/], ['car-sale', /^Talk to/], ['bridges', /^(Drive|Shut|Open)/], ['computer', /^Use the computer /], ['hacking', /something is wrong/],
   ];
   it.each(prompts)('%s shows its prompt', (id, label, second) => {
     const g = scene(id);
@@ -67,6 +67,10 @@ describe('test tour', () => {
   });
   it('arrests you if you stand still', () => {
     const g = scene('arrest'), before = g.sim.state.dirty; run(g, 15); expect(g.sim.state.dirty).toBeLessThan(before); expect(g.sim.state.bag.weed).toBe(0);
+  });
+  it('sends you to federal prison from the check, and you come out', () => {
+    const g = scene('prison'), day = g.sim.state.day;
+    run(g, 15); expect(g.sim.state.x.prison.served).toBe(4); expect(g.sim.state.day).toBeGreaterThan(day + 40); expect(g.sim.state.x.prison.unread).toBe(false);
   });
   it('opens a gambling house that evening', () => {
     const g = scene('gambling'), lot = +Object.keys(g.sim.state.x.gambling.dens)[0]; g.sim.advance(2); expect(g.sim.state.x.gambling.dens[lot].crowd).toBeGreaterThan(0);

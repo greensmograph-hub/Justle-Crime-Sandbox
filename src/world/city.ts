@@ -6,7 +6,7 @@ import { backyards } from './backyards';
 import { backGardens, yards } from './yards';
 import { dealBrands, type BrandId } from './brands';
 import { FLOORS_NEW, MIX_NEW, TITLES, enliven, isCompound, raise, wishes, type Compound, type Life } from './variety';
-import { FILLS, addCountry, inBore, inLake, outOfTown, type Country } from './country';
+import { BANK_OUT, FILLS, addCountry, inBore, inLake, outOfTown, type Country } from './country';
 import { carve, quaySpan, terrain, type MapKind } from './terrain';
 
 /** City layout as plain data. Nothing here knows about rendering. Units are metres; +x is east, +z is south. */
@@ -53,7 +53,7 @@ export type Wealth = 0 | 1 | 2;
 export const wealthOf = (kind: DistrictKind): Wealth => (kind === 'downtown' ? 2 : kind === 'projects' || kind === 'industrial' ? 0 : 1);
 /** Landmarks with rooms: half their width, how far their front and back are from the middle, how many floors, and the height of their walls. */
 export const MARKS = { clocktower: { half: 3.4, front: 3.4, back: 3.4, floors: 7, h: 31 }, church: { half: 5, front: 6, back: 12, floors: 1, h: 14 }, powerplant: { half: 11, front: 2, back: 9, floors: 1, h: 12 }, lighthouse: { half: 1.6, front: 1.6, back: 1.6, floors: 1, h: 13.2 }, cityhall: { half: 13, front: 8, back: 10, floors: 1, h: 11 },
-  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 }, precinct: { half: 8, front: 8.5, back: 8.5, floors: 1, h: 7.6 }, substation: { half: 6, front: 6, back: 6, floors: 1, h: 5.4 } } as const;
+  theater: { half: 8, front: 9, back: 11, floors: 1, h: 12 }, museum: { half: 10, front: 7, back: 9, floors: 1, h: 9 }, capitol: { half: 9, front: 8, back: 10, floors: 1, h: 14 }, mill: { half: 10, front: 6, back: 8, floors: 1, h: 9 }, market: { half: 11, front: 8, back: 8, floors: 1, h: 8 }, observatory: { half: 6.5, front: 6.5, back: 6.5, floors: 1, h: 8 }, terminal: { half: 14, front: 9.5, back: 9.5, floors: 1, h: 4.6 }, precinct: { half: 8, front: 8.5, back: 8.5, floors: 1, h: 7.6 }, substation: { half: 6, front: 6, back: 6, floors: 1, h: 5.4 } } as const;
 
 export type Marked = keyof typeof MARKS;
 /** A line across a lot, in its u and v. Inside is where a * u + b * v <= c. (a, b) is a unit vector and b is never negative. */
@@ -187,7 +187,14 @@ export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
 export const hasLobby = (l: Lot) => !streetShop(l) && !l.slant && !l.mark && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
-export const entryU = (l: Lot) => (hasLobby(l) || l.mark ? lotFrame(l).w / 2 : core(l) + 1.4);
+export const entryU = (l: Lot) => (hasLobby(l) || l.mark || openBarn(l) ? lotFrame(l).w / 2 : core(l) + 1.4);
+/** Barns a save holds on to as they were inside, with rooms and a cellar, because the player has something in them. */
+const oldBarns = new WeakSet<Lot>();
+export const keepOldBarn = (l: Lot, on = true) => { if (on) oldBarns.add(l); else oldBarns.delete(l); };
+/** A barn that is one open floor under a high roof, with wide doors, stalls and a hayloft. */
+export const openBarn = (l: Lot) => !!l.barn && !oldBarns.has(l);
+/** How wide its doors are. */
+export const BARN_DOOR = 4.4;
 
 // ---------- how much room a business takes ----------
 /** What a business wants: how wide and how deep its shop floor is, in metres, and how often it is up a floor in an office suite instead of on the street. */
@@ -287,6 +294,7 @@ export const shedOffice = (l: Lot): number | null => { const end = lotFrame(l).w
 export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
+  if (openBarn(l)) return [{ u: lotFrame(l).w / 2, w: BARN_DOOR, place: l.id, key: l.id * 10000 + 9990 }];
   if (!shedOf(l)) return []; const office = shedOffice(l);
   return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
 }
@@ -827,8 +835,9 @@ export function blockAt(c: City, x: number, z: number): Block | null {
 export const SEA = -1.6;
 /** Whether there is water here: a river or channel inside the town, or the open sea past its edge. */
 export function isWater(c: City, x: number, z: number): boolean {
-  if (outOfTown(c, x)) return inLake(c.country!, x, z);
   if (c.country && inBore(c, x, z) !== null) return false;
+  // Where a bridge leads to the county, the river runs along its whole west side.
+  if (outOfTown(c, x)) return inLake(c.country!, x, z) || (!c.ringed && x < c.country!.roadX[0] - ROAD_HALF - BANK_OUT);
   const X0 = c.roadX[0] - ROAD_HALF, X1 = c.roadX[c.roadX.length - 1] + ROAD_HALF, Z0 = c.roadZ[0] - ROAD_HALF, Z1 = c.roadZ[c.roadZ.length - 1] + ROAD_HALF;
   const on = (s: Strip) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
   if (x >= X0 && x <= X1 && z >= Z0 && z <= Z1) return c.water.some(on);

@@ -3,13 +3,14 @@ import { money } from '../core/money';
 import { SPECS, specWith, type CarKind } from '../game/carPhysics';
 import { makeNamer } from '../world/names';
 import { blockAt, type City } from '../world/city';
+import { putAway, withRoom } from './carstore';
 import { CHAIN, tieOf, warm } from './chain';
 import { RIVALS, type Gang } from './data';
 import { machine, runRace, timeOf, type Lane, type Machine } from './dragrace';
 import type { Feature } from './features';
 import { SHOWROOM, me } from './needs';
 import { atPeace, breakDeals, fighting, low, outfitOf, the, wordName, type CornerCrew } from './rivals';
-import { called, friendsOf, jobDone, like, riseOf } from './rise';
+import { called, friendsOf, jobDone, like, riseOf, tally } from './rise';
 import type { Result, Sim } from './sim';
 import { helpedRival } from './turning';
 import { knownGang } from './unlocks';
@@ -215,6 +216,12 @@ export function takePrize(sim: Sim, r: Racer, keep: boolean): Result {
   // They turn up in something plainer next time.
   r.tune = { paint: r.tune.paint, parts: { engine: 1 } }; return ok(keep ? `It's yours${got ? `, and somebody gives you ${money(got)} for the old one` : ''}` : `Sold on the spot for ${money(got)}`);
 }
+/** A car won, driven to one of the player's places instead. */
+export function stowPrize(sim: Sim, r: Racer, place: number): Result {
+  const x = of(sim); if (x.prize !== r.id) return no('');
+  const a = putAway(sim, place, { kind: r.kind, color: r.color, damage: 0, tune: r.tune }); if (!a.ok) return a;
+  x.prize = null; r.tune = { paint: r.tune.paint, parts: { engine: 1 } }; return a;
+}
 
 // ---------- driving for somebody ----------
 /** The gang that counts the player as one of theirs, from all the driving. */
@@ -250,8 +257,9 @@ function settleDrive(sim: Sim, m: Meet, d: Drive, r: Racer, o: Outcome): { text:
   const x = of(sim), s = sim.state, foe = racerName(sim, r), h = s.hostility; if (o.won) known(sim, 4); else known(sim, o.foul ? -3 : -1); m.drive = null; sim.bump('drives');
   if (!d.gang) {
     const c = crewOn(sim, d.crew), v = c && riseOf(sim, c); if (!c || !v) return { text: '', good: false }; const name = called(sim, c);
-    if (o.won) { jobDone(sim, c, true); like(v, 4); return { text: `You beat ${foe} ${o.by} for ${name}. Your share is ${money(gain(sim, m, d.bet * d.share))}, and they won't stop talking about it`, good: true }; }
-    jobDone(sim, c, false); const cash = d.bet + (o.blown ? RACING.engine : 0); x.cover = { corner: d.crew, cash, until: sim.now() + 72 }; return { text: `${o.foul ? 'You jumped the start' : o.blown ? 'You ruined their engine' : `${cap(foe)} beat you ${o.by}`}. ${cap(name)} lost ${money(cash)} on you. Cover it within three days, or they will remember`, good: false };
+    const moved = tally(sim, c);
+      if (o.won) { jobDone(sim, c, true); like(v, 4); return { text: `You beat ${foe} ${o.by} for ${name}. Your share is ${money(gain(sim, m, d.bet * d.share))}, and they won't stop talking about it${moved()}`, good: true }; }
+    jobDone(sim, c, false); const cash = d.bet + (o.blown ? RACING.engine : 0); x.cover = { corner: d.crew, cash, until: sim.now() + 72 }; return { text: `${o.foul ? 'You jumped the start' : o.blown ? 'You ruined their engine' : `${cap(foe)} beat you ${o.by}`}. ${cap(name)} lost ${money(cash)} on you. Cover it within three days, or they will remember${moved()}`, good: false };
   }
   const g = d.gang; if (r.gang) { h[r.gang] = clamp(h[r.gang] + (o.won ? 3 : 0), 0, 100); const pot = Math.min(d.bet, s.gangCash[o.won ? r.gang : g]); s.gangCash[g] += o.won ? pot : -pot; s.gangCash[r.gang] += o.won ? -pot : pot; }
   if (o.won) {
@@ -321,7 +329,7 @@ function ready(sim: Sim) {
 function hour(sim: Sim) {
   const x = of(sim), s = sim.state, now = sim.now(), t = x.meet?.trouble;
   // With the player elsewhere it happens all the same.
-  if (t?.is === 'raid' && !t.done && now >= t.at + 1) raided(sim); if (x.meet && now >= x.meet.until) { if (x.prize !== null) { const a = takePrize(sim, racerOf(sim, x.prize), false); if (a.text) sim.say(a.text, 'good'); } if (x.meet.sore) x.meet.sore = null; x.heard = false; if (s.hour >= 12) x.meet = null; }
+  if (t?.is === 'raid' && !t.done && now >= t.at + 1) raided(sim); if (x.meet && now >= x.meet.until) { if (x.prize !== null) { const r = racerOf(sim, x.prize), to = withRoom(sim)[0], kept = to ? stowPrize(sim, r, to.place) : null, a = kept?.ok ? kept : takePrize(sim, r, false); if (a.text) sim.say(a.text, 'good'); } if (x.meet.sore) x.meet.sore = null; x.heard = false; if (s.hour >= 12) x.meet = null; }
   if (Math.floor(s.hour) === 12) plan(sim);
   if (x.meet && !x.heard && x.name >= RACING.told && Math.floor(s.hour) === 18) { x.heard = true; sim.say(`${meetText(sim, x.meet)}. It's under Racing on your phone`, 'good'); }
   for (const t of x.thrown.filter(q => now >= q.due)) {

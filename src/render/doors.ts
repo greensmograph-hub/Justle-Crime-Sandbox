@@ -11,6 +11,8 @@ const COLORS: Record<string, number[]> = { back: [0x8a9490, 0x7a5a50, 0x5f7486, 
 const SHOP_COLORS: Record<string, number[]> = { glass: [0x34383e, 0xa8aeb4, 0x7a5038, 0x3a6054, 0xe0dcd0], stone: [0xb89850], pub: [0x9a5a48, 0x5a7a64, 0x80506a], roller: [0x9aa4ac], blank: [0x8a949c], house: [0xb06050] };
 /** Warehouse doors. */
 const STEEL = [0x9aaab4, 0x8a9a7c, 0xb0705c, 0xa8a498];
+/** A barn's doors are boards, painted once. */
+const TIMBER = [0x8a5a40, 0x7a4c38, 0x946a4c];
 export const STREET_KEY = (lot: number) => lot * 10000 + 9999, SHOP_KEY = (lot: number) => lot * 10000 + 9998;
 
 interface Leaf { batch: Batch; slot: number; /** The pane in it, or -1. */ pane: number; /** 1 hangs from the high end of the opening, -1 from the low end. */ end: 1 | -1 }
@@ -18,6 +20,7 @@ export interface Door {
   key: number; lot: number; o: Opening; x: number; y: number; z: number; box: Box; lock: Lock | null; leaves: Leaf[];
   open: boolean; /** How far open it is, 0 to 1. */ t: number; /** Which way it swings: 1 into the building. */ dir: 1 | -1;
   /** It shuts itself. True of every shop door, and of any door somebody else opened. */ closer: boolean; hold: number;
+  /** How far a badly hung leaf has dropped at its handle edge, in radians. */ sag?: number;
 }
 export interface Walker { x: number; y: number; z: number; /** Unit direction they are heading, or 0, 0. */ dx: number; dz: number; /** Opens any door in the way, not only shop doors. */ opens: boolean }
 export type DoorSound = 'latch' | 'shut' | 'chime';
@@ -100,7 +103,7 @@ export class Doors {
   }
   add(lot: number, o: Opening, y: number) {
     const l = this.city.lots[lot], f = lotFrame(l), h = o.w / 2, [a, b] = o.along === 'u' ? [f.at(o.u - h, o.v - 0.05), f.at(o.u + h, o.v + 0.05)] : [f.at(o.u - 0.05, o.v - h), f.at(o.u + 0.05, o.v + h)];
-    const shop = o.type === 'shop' ? shopDoor(l) : null, big = o.h === BAY_H, c = big ? STEEL : shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
+    const shop = o.type === 'shop' ? shopDoor(l) : null, big = o.h === BAY_H, c = big ? (l.barn ? TIMBER : STEEL) : shop ? SHOP_COLORS[frontKind(l)] : COLORS[o.type!], color = c[(lot + (shop ? 0 : o.key)) % c.length], batch = big ? this.barn : shop?.glazed ? this.glazed : this.solid, leaves: Leaf[] = [];
     for (const end of shop?.pair || big || o.w > 1.5 ? [1, -1] as const : [1] as const) { const slot = batch.take(color); if (slot >= 0) leaves.push({ batch, slot, end, pane: shop?.glazed ? this.glass.add(0xb8d0d4, 0.2, undefined, lot) : -1 }); }
     if (!leaves.length) return;
     const [x, z] = f.at(o.u, o.v), d: Door = { key: o.key, lot, o, x, y, z, box: this.walls.add(...a, ...b, y, y + o.h), lock: lockOn(this.city, lot, o), leaves, open: false, t: 0, dir: 1, closer: !!shop || o.type === 'stair', hold: 0 };
@@ -122,6 +125,8 @@ export class Doors {
     if (open) d.box.y1 = d.box.y0; else if (now) d.box.y1 = d.y + d.o.h;
     this.pose(d);
   }
+  /** Hangs a door crooked, or straight again with 0. */
+  hang(key: number, sag: number) { const d = this.all.get(key); if (d && (d.sag ?? 0) !== sag) { d.sag = sag; this.pose(d); } }
   point(d: Door) { return { x: d.x, y: d.y + 1.15, z: d.z }; }
   /** Once a frame: people open what they walk into, closers pull doors to, and leaves swing. The player comes first in `folk`. */
   update(dt: number, folk: Walker[], locked: (d: Door) => boolean, sound: (n: DoorSound, d: Door) => void) {
@@ -163,7 +168,10 @@ export class Doors {
       const e = leaf.end, h = (o.w / 2) * e, [x, z] = along ? f.at(o.u + h, o.v) : f.at(o.u, o.v + h), dx = (along ? -f.rx : -f.nx) * e, dz = (along ? -f.rz : -f.nz) * e;
       // Frames differ in handedness, so work out which turn goes into the building.
       const ix = along ? f.nx : f.rx, iz = along ? f.nz : f.rz, turn = dz * ix - dx * iz > 0 ? 1 : -1;
-      this.M.makeRotationY(Math.atan2(-dz, dx) + turn * k).setPosition(x, d.y, z).multiply(this.S.makeScale(w - 0.01, o.h / DOOR_H, 1));
+      this.M.makeRotationY(Math.atan2(-dz, dx) + turn * k).setPosition(x, d.y, z);
+      // A sagging leaf drops at the handle, so the hinge side is lifted by as much to keep it off the floor.
+      if (d.sag) this.M.multiply(this.S.makeRotationZ(-d.sag).setPosition(0, Math.sin(d.sag) * w, 0));
+      this.M.multiply(this.S.makeScale(w - 0.01, o.h / DOOR_H, 1));
       leaf.batch.put(leaf.slot, this.M);
       if (leaf.pane >= 0) this.glass.move(leaf.pane, this.T.copy(this.M).multiply(this.S.makeScale(0.82, DOOR_H - 0.36, 1).setPosition(0.09, 0.26, 0)));
     }

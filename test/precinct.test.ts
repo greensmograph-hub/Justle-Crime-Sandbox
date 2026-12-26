@@ -44,7 +44,7 @@ describe('the station house', () => {
     const t = new Sim(old);
     expect(station(t).id).toBe(l.id);
     expect(onLot(station(t), t.state.at!.x, t.state.at!.z)).toBe(false);
-    expect(t.state.station).toEqual({ after: 0, small: 0 });
+    expect(t.state.station).toEqual({ after: 0, small: 0, terminal: 0 });
   });
 
   it('can be walked: into every room on both floors, and down the stairs and back', () => {
@@ -128,6 +128,6 @@ describe('small station houses', () => {
     delete save.station.small;
     const again = new Sim(save);
     expect(again.city.lots.map(l => [l.id, l.x0, l.z0, l.mark, l.civic])).toEqual(s.city.lots.map(l => [l.id, l.x0, l.z0, l.mark, l.civic]));
-    expect(again.state.station).toEqual({ after: 0, small: 0 });
+    expect(again.state.station).toEqual({ after: 0, small: 0, terminal: 0 });
   });
 });

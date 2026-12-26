@@ -6,7 +6,7 @@ import { ITEMS, ITEM_KEYS, RIVALS, type Gang } from './data';
 import { working } from './schedule';
 import { crewsHere, low, outfitOf, person, bossOf, the, type CornerCrew } from './rivals';
 import { laidUp } from './rough';
-import { beaten, bossOfCrew, broke, called, dailyNeed, friendsOf, holdOdds, like, RISE, riseOf, settleTrouble, turfOf, type Rise, type Standing } from './rise';
+import { beaten, bossOfCrew, broke, called, dailyNeed, friendsOf, holdOdds, like, RISE, riseOf, settleTrouble, tally, turfOf, type Rise, type Standing } from './rise';
 import type { Person, Result, Sim } from './sim';
 import { pickVenue, seatWord, venueName, wayIn } from './sitdown';
 import { pitchAt, worked } from './corners';
@@ -33,7 +33,7 @@ export const TURNING = {
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), days = (sim: Sim, n: number) => sim.state.day - n;
 // Best first, so the ones sent are the best there are.
-const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0).sort((a, b) => sim.bend('fight', b) - sim.bend('fight', a));
+export const guardsFree = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard' && working(sim, p) && watching(sim, p) < 0).sort((a, b) => sim.bend('fight', b) - sim.bend('fight', a));
 /** What the two who would go are worth: a new, unarmed guard counts one, a seasoned or armed one more. */
 export const backing = (sim: Sim) => guardsFree(sim).slice(0, 2).reduce((n, p) => n + sim.bend('fight', p), 0);
 
@@ -49,7 +49,7 @@ export function driftOf(r: Rise): number {
 export const reasons = (sim: Sim, r: Rise): Cause[] => (Object.keys(r.grudges) as Cause[]).filter(k => days(sim, r.grudges[k]!) < 14);
 /** The player sold to a gang, or made it stronger some other way. Friends it is after take that badly. */
 export function helpedRival(sim: Sim, g: Gang) {
-  for (const { c, r } of friendsOf(sim)) if ((r.trouble?.gang ?? r.foe) === g && days(sim, r.grudges.rival ?? -99) >= TURNING.again) { r.grudges.rival = sim.state.day; like(r, -TURNING.foe); sim.say(`${cap(called(sim, c))} heard you did business with ${low(sim, g)}, who are after them`, 'bad'); }
+  for (const { c, r } of friendsOf(sim)) if ((r.trouble?.gang ?? r.foe) === g && days(sim, r.grudges.rival ?? -99) >= TURNING.again) { const moved = tally(sim, c); r.grudges.rival = sim.state.day; like(r, -TURNING.foe); sim.say(`${cap(called(sim, c))} heard you did business with ${low(sim, g)}, who are after them${moved()}`, 'bad'); }
 }
 /** The gang they would go to: one that is after nobody they love, and is not finished. */
 function suitor(sim: Sim, r: Rise): Gang | 0 { const l = sim.state.x.rivals.outfits.filter(o => !o.gone && o.gang !== r.foe).map(o => o.gang); return l.length ? sim.rng.pick(l) : 0; }
@@ -104,13 +104,13 @@ export function hourOfTurning(sim: Sim) {
   const x = sim.state.x.rise, now = sim.now(), t = x.talk;
   for (const { c, r } of friendsOf(sim)) {
     if (r.trouble && now >= r.trouble.until) settleTrouble(sim, c, r, sim.rng.chance(holdOdds(r, 'none')), false);
-    if (r.offer && now >= r.offer.until) { r.gang = r.offer.gang; r.offer = null; r.grudges.offer = sim.state.day; like(r, -TURNING.ignored); sim.say(`You let the offer to ${called(sim, c)} stand. They are thinking about it`, 'bad'); }
+    if (r.offer && now >= r.offer.until) { const moved = tally(sim, c); r.gang = r.offer.gang; r.offer = null; r.grudges.offer = sim.state.day; like(r, -TURNING.ignored); sim.say(`You let the offer to ${called(sim, c)} stand. They are thinking about it${moved()}`, 'bad'); }
   }
   if (!t) return; const c = crewsHere(sim).find(q => q.corner === t.corner), r = c && riseOf(sim, c); if (!c || !r) { x.talk = null; return; }
   // A gang's boss comes first: there is only one table.
   const first = sim.state.x.rivals.talk; if (first && !t.met && t.at < first.until && t.until > first.at) { t.at = first.until + 1; t.until = t.at + TURNING.stay; t.told = false; }
   if (!t.told && now >= t.at) { t.told = true; sim.say(`${bossOfCrew(sim, c).first} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
-  if (now >= t.until) { x.talk = null; if (!t.met) { like(r, -8); sim.say(`You stood ${bossOfCrew(sim, c).first} up`, 'bad'); } }
+  if (now >= t.until) { x.talk = null; if (!t.met) { const moved = tally(sim, c); like(r, -8); sim.say(`You stood ${bossOfCrew(sim, c).first} up${moved()}`, 'bad'); } }
 }
 
 // ---------- answers ----------

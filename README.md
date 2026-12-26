@@ -107,6 +107,7 @@ New games set `options.variety`. Without it a city is drawn as it was before, wh
 - `src/world/brands.ts` has the chains. A brand changes how a shop looks and what its goods are called (`called`), never prices or effects.
 - `src/render/district.ts` has the architecture of each district, the houses and the tower tops; `sights.ts` the landmarks and compounds; `flavor.ts` the street furniture. Each has a plain version for far away (`lite`). Keep it plain: most of what a view costs is distant blocks.
 - `src/interiors/rooms/halls.ts` furnishes the landmarks, and `parades.ts` the six newer trades and the chains' own fittings.
+- `src/world/garage.ts` has the parking garages' posts and the cars on their decks, worked out from the city alone so saves don't carry them. They are ordinary `Car`s in the traffic with a height of their own. Inside a garage, `Traffic.floor` finds the deck or ramp under each wheel and only what is level with a car is in its way; anything that looks for a kerbside car by place must also check `c.y`.
 - `src/game/life.ts` puts people at those places near the player, at most `LIFE.most` at once, by the hours in `HOURS`. They have `kept = 'life'` and scatter when there is shooting. To add something to do, add a `Doing`, a place for it in `enliven()`, its hours and its `cast()`.
 - `src/game/animals.ts` moves the animals and `src/render/creatures.ts` draws them, instanced.
 - People in the game are adults, and not old ones. Don't add children, or places meant for them.
@@ -144,7 +145,7 @@ Every business has a brand worked out from the city seed. Nothing about it is sa
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
 
-The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $3,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there.
+The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $5,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there. New game offers Grow house in three lengths (`src/game/scenarios.ts`): quick is that goal, medium goes on to a small gang and full to the war for the city (`src/sim/lengths.ts`). The end screen is `src/ui/finale.ts`, with its figures in `src/sim/record.ts`; other endings can use both. Each length has a story: data in `src/sim/plots/`, told by `src/sim/plot.ts`; a new scenario adds its own file there.
 
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
@@ -346,6 +347,22 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 `src/sim/landlord.ts`, numbers in `LAND`. One run-down building of 3 to 8 flats, bought with bank money. A repair is a renovation job (`REPAIR` in `sim/reno.ts`), so materials, the ladder, the mini-games and delivery are shared; the superintendent is its crew. Tenants are people off the street who then live in the flat (`sim/visits.ts`), pay each morning under the grace and notice of `sim/lease.ts`, and can be seized from (`sim/seize.ts`). Bills and troubles have luck of their own, so the rest of the game rolls as before. Screens are in `ui/landlord.ts`.
 
+**Damage and repairs** (`sim/repairs.ts`, numbers in `FIX` and `FAULTS`). What is wrong with a building comes from the city seed and the lot alone (`world/damage.ts`), so a walk-through before buying (`viewBuilding`) shows what will be there after. Areas are each flat, the halls, the basement and the roof, and the price comes down by what it would cost to put right. `interiors/damage.ts` draws it, broken or as mended: `gradeOf` turns the saved repair quality into clean, fair or bad (hired labor comes out fair). What moves (lamps, loose tubes, live wires, floating junk, ripples) is in `render/damageFx.ts`, and `game/damageFx.ts` throws the sparks, drips and dust through the shared `puff` of `game/juice.ts`. `game/ambience.ts` keeps broken things silent: no boiler loop with a dead boiler, nothing electric with blown fuses. Broken doors have no leaf or lock, so nobody is shut in or out. A fault is fixed by hand (rules in `game/handyRules.ts`, drawing in `ui/handy.ts`), by operators posted to the building and the superintendent, or by hired labor. A flat's walls and floor are still the renovation job and take their turn in the same queue. Work goes on in `labor()` as time passes; `game/landlord.ts` only shows it. Buildings bought before there was damage gain none.
+
+**Workers at work** (`game/trades.ts`, drawing in `render/trades.ts`). Each fault has a list of steps after the stages of its repair game, and a worker goes through them, 9 seconds each with a short stand back between. A step names a tool, a captured movement for the arms and back, a height, a sound (the mini-game's own, plus a hammer, saw and trowel) and what each stroke throws up. `stroke` says where both hands and the end of the tool are, and which way each handle runs. `armIK` in `render/peopleMotion.ts` turns each hand round its handle and closes the fingers on it, and the tool is drawn along the closed hand so it cannot come out. The second hand of a two-handed tool is put on the same handle as the first. All the while the legs hold one moment of standing or squatting so that feet cannot slide. The mop, broom and painting pole are drawn from the work through the hands. Nothing is saved, and nobody further than 32 m is heard. A new trade needs only a row in `TRADES`.
+
+A building bought with damage also has two dirt places of the ordinary dirt system (`HALLS` and `CELLAR` in `sim/dirt.ts`), which start filthy. Tenants and floodwater add to them, the same mop and pest spray clear them, whoever has no repair to do cleans them, and dirt or vermin there takes a tenth each off the rent.
+
+## Cleaning and pest spray
+
+Places the player owns or rents gather dirt (`src/sim/dirt.ts`, numbers in `DIRT`), and dirt draws pests (`src/sim/pests.ts`). B takes out the mop or broom, then the pest sprayer; the left button works it and the right button lights up what has been missed. The controls are in `src/game/dirt.ts`. Checked by `test/cleaning.test.ts`.
+
+- **What there is to wipe** (`roomPatches`): stains and litter on the floor, marks up the walls from 40% dirt and cobwebs from 65%. It follows from the city, the place and how dirty it is, so only the wiping is saved.
+- **Bit by bit.** Each patch is 5 by 5 squares. A wiped square takes its share off the dirt level, so the dusty air thins as you go. While a clean-up is under way (`jobs`) the patches stay where they were; a patch mostly wiped comes away whole, and below 10% the place is spotless. New dirt brings patches back, and a cleaner from the crew takes whole ones off.
+- **Spray** is a cloud. Whatever is inside drops, with no aiming at each one (`src/game/pests.ts`). One can is opened on the first to drop and does the whole place; those already down stay down after a reload. Crew spray as before.
+- **In the player's apartment building** the halls and basement show only their dirt (`swept`), not the baked wear of a run-down building, which no mop could take off.
+- **Tool models** for any pair of hands are in `src/render/tools.ts` (`toolShape`). Grime is one see-through mesh (`src/render/dirt.ts`, `grime.ts`), the mop's damp and the clouds are `src/render/cleanfx.ts`, and suds and grit use the juice pool.
+
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
@@ -521,6 +538,10 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Cars put away
+
+`src/sim/carstore.ts` (numbers in `STORE`) keeps cars in places of the player's own: a warehouse unit with a big door on the ground floor, or a garage or chop shop they own. Lock-ups are basements and take none. Each car has a patch of floor, found with `floorFree`, so a shop's counter and doorways stay clear, and `sim.fits` refuses furniture on it. They are drawn with the cars in body shops (`storedCars` in `render/indoorCars.ts`) and are solid (`game/carstore.ts`). A race prize can be sent there (`stowPrize`), and the phone's Empire page puts the player's car away, brings one round by swapping the two, or sells it. A place that stops being the player's moves its cars to another, or sells them. `test/carstore.test.ts` checks it.
+
 ### Stolen cars
 
 A stolen car gets hotter the longer it is kept: not reported, reported, police looking for it, every patrol after it (`HOTCAR` in `src/sim/hotcar.ts`, in game hours). A theft somebody saw, and any carjacking, starts at reported. `src/game/hotcar.ts` is the street: officers who get a clear look may run the plates, and a car left standing may be towed, faster from outside one of the player's places, which also brings heat to that door. Parked at the door of a chop shop or garage that takes the player's cars, it is out of sight and the clock stops. Such a shop can respray it once. The price falls with heat (`HOT_CUT` in `data.ts`), and a garage that isn't the player's refuses one the police are looking for. Thefts in one district bring an extra officer and alarmed cars for a few days. A crew van taken off the street is hot for the player at its wheel; for the crew it works as before. A bought car has none of this.
@@ -534,8 +555,11 @@ The rules are in `src/sim/exporter.ts` (the contact, the list, prices), `carwork
 - **`Car.mark`** is what sets one car apart: its list entry and color, a tracker, a chase, new papers, bait, a gang boss, or a customer's order. It is saved with the car the player drives, and older saves have none.
 - **Trackers.** `onTracked` decides when a car is taken. A live one brings police to wherever the car stands for `TRACKER.calls` hours. `Sweep` in `theft.ts` is the fob scanner's game with a time limit, and a chop shop looks for $90.
 - **Finishing a car.** Hand it over as it is, strip it, or give it a new identity in a garage of the player's own (two days, out of the street). New papers hold for half a day, and then the ordinary clock runs again.
-- **Stripping** (`Strip`) takes parts off in an order that makes sense, two cars a day at most. A neat job on a better car saves one good part, which fits the player's own car whatever steps it skips. An operator at level 2 posted in the shop can do it instead, and customers' jobs too.
+- **Stripping** (`Strip` in `src/game/strip.ts`) takes a car apart a section at a time, two cars a day at most. Each section is a list of hand steps (`bolts`, `terminals`, `star`, `drag`, `snip`, `hoist`, `saw`), laid out on a picture of `PW` by `PH`, so the rules run without a screen. A section's mark is how cleanly its bolts came loose, less anything yanked, sawn too hard or done out of turn. The pay is still `yieldOf`. A neat job on a better car saves one good part, which fits the player's own car whatever steps it skips. An operator at level 2 posted in the shop can do it instead, and customers' jobs too.
+- **The stripping picture.** `src/render/breaker.ts` draws the car in the shared garage set (`src/render/garageSet.ts`) on a scissor lift. It cuts the pack's meshes at run time: the hood out of the body, the seats out of the cabin, and a motorcycle's tank, seat, engine and exhaust. The engine, battery, stereo, exhaust, brake discs and crane are drawn in code. `src/ui/strip.ts` draws the hands, the sparks and the list over it.
 - **Trouble** is planted at most once every several days. Everything can be seen coming: "Look it over" from in front of a car says what is wrong with it. A boss's car can be put back, and carjackers never keep the player's car.
+- **Garages.** `src/render/garageSet.ts` is the one garage set: lift, chests, bench, tire racks, lamps, oil stains and the roller door. `GarageStage` shows it, with the car in it, in place of the street while `Bay.garage` is set (stripping and customers' jobs). `garageSet()` and `garageLight()` give it to any other scene.
+- **A tower's garage** is a room cut out of the building while the player is near (`src/game/towerGarage.ts`): `Colliders.holes` cuts what is solid, the `uHole` uniforms cut what is drawn once the door starts up, and `src/render/exporter.ts` draws the room into it. No floor plan or save changes.
 - **Customers** leave cars at the player's garage for paint, rims, dents or a tune-up, with the mini-games from "Working on your own car". It is paid into the bank.
 
 What thirty days bring, from the lists and prices in the game (`thirty days` in `test/exporter.test.ts`; how often each thief slips up is assumed, and the garage and the $900 scanner are not counted):
@@ -568,7 +592,7 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 - **Odds.** A win pays more against a quicker car, and less the better the player has been doing (`form`).
 - **Driving for somebody** uses what was there: a gang must trust the player (`chain.ts`), a loss becomes a daily debt (`barter.ts`), a thrown race that comes out costs word and may call for a sit-down, and crews remember a loss that is not covered (`rise.ts`).
 - **In the street**, `src/game/races.ts` parks the cars, puts people beside them when nobody is looking, and takes them away again. Everybody it brings has a `kept` that starts with `race`.
-- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake and sounds. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge and lights. A mini-game with `still` stops the city's clock.
+- **The window.** `src/game/race.ts` is one race as it is played, with smoke, fire, shake, the crowd's noise (`roar`, which builds down the strip and peaks at the start and a close finish) and horns. `src/render/strip.ts` draws the strip with the city's paint, cars and people into the main canvas, and copies it into the window before the city is drawn over it. `src/ui/race.ts` adds the gauge, lights and confetti. The `crowd` and `yell` loops in `src/audio.ts` follow `roar`, and `meetNoise` gives a soft murmur at the meet in the street. A mini-game with `still` stops the city's clock.
 - **What it earns**, over 30 days in 4 cities, about 23 meets each, racing for cash as long as the odds look good:
 
 | Car | Poor (skill 0.15) | Average (0.5) | Good (0.85) |
@@ -611,17 +635,23 @@ New games have a county outside town (`options.country`; older saves leave it ou
 
 - **One city, two places.** The county is part of the same `City`, added by `addCountry` in `src/world/country.ts` to the end of every list, more than 700 m east of town. A house, shop or barn there works like any other. `outOfTown(city, x)` says which side something is on, and `cornersBy` gives the corners on that side. The fog is much shorter than the gap, so only one of the two is ever drawn, and each has its own ground mesh and lamp map.
 - **Roads.** County corners have `roads` and an empty `adj`, so they are nobody's turf. Use `roadsAt(corner)` for anything that drives and `waysAt(city, corner)` for anything that plans a way, which counts the tunnel as a road.
+- **Layout.** Four blocks by three: one of shops by the main road, three of houses, five farms, two woods and a lake with a jetty. Barns (`Lot.barn`) are one open floor under a high roof, planned by `barnPlan` in `src/world/interior.ts` and built by `src/interiors/rooms/barn.ts`: wide doors, stalls and a hayloft up a flight of steps (`barnFixed` says where, and furniture can't go on the stalls or steps). A save from before keeps the old rooms in any barn where the player has something (`openBarn`).
+- **Roads.** County corners have `roads` and an empty `adj`, so they are nobody's turf. Use `roadsAt(corner)` for anything that drives and `waysAt(city, corner)` for anything that plans a way, which counts the crossing as a road.
 - **Layout.** Four blocks by three: one of shops by the main road, three of houses, five farms, two woods and a lake with a jetty. Barns are one-floor sheds with a hayloft on the roof (`Lot.barn`).
 - **The suburbs** are left out of town and `FILLS` says what goes in their place: rowhouses, then old town. Somebody whose home neighborhood is the suburbs keeps them in town.
-- **The tunnel** is `src/game/tunnel.ts`, with its times in `TUNNEL_RIDE`. Going through moves the clock, clears the street and brings new traffic. It is shut while the player is wanted. A motorcycle goes through in a car's time.
-- **Taxis** go both ways. The cab drives to the mouth, comes out the other side and drives on (`cross` in `src/game/taxi.ts`). The tunnel adds `TAXI.tunnel` to the fare and takes `TAXI.tunnelHours`. No cabs cruise the county, so one has to be called from the phone, and takes `TAXI.away` hours longer to come.
+- **The crossing** out of town follows what map generation put past the city's edge (`crossingOf` in `src/world/country.ts`): a bridge where it is river or sea (Harbor Grid, Port Ashby, Bellmont, The Narrows), a tunnel where hills ring the city (Three Forks, Cutler Heights). It is worked out and never saved, so games with the county get the right one on loading. The county end matches, with a river along its west side where there is a bridge.
+- **Going across** is `src/game/tunnel.ts`, with times in `TUNNEL_RIDE` and distances in `CROSS`. It moves the clock, clears the street and brings new traffic. It is shut while the player is wanted, and on a bridge a police barrier stands where the deck stops, with patrol cars behind it (`patrol`, drawn like other set dressing). A motorcycle takes a car's time. A bridge is drawn `SPAN_OUT` metres out, past the fog, and travelled for `DECK`; the screen fades well before that, and only for somebody heading out over the water.
+- **Taxis** go both ways. The cab drives onto the bridge or into the tunnel, comes out the other side and drives on (`cross` in `src/game/taxi.ts`). It adds `TAXI.tunnel` to the fare (a toll on a bridge) and takes `TAXI.tunnelHours`. No cabs cruise the county, so one has to be called from the phone, and takes `TAXI.away` hours longer to come.
 - **Meshes** of the county are built on the first visit (`visitCounty` in `src/render/cityMesh.ts`). At load its builders run dry (`MeshBuilder.dry`), so its walls and window panes are there from the start.
 - **Crew vans** go through too: `way` in `src/sim/routes.ts` marks the hop from one mouth to the other, and the van spends 20 minutes in between.
+- **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff. The sheriff's people dress from `DEPUTIES` and the motorcycle club from the `biker` rack, both in `src/render/wardrobe.ts`.
+- **Crew vans** go across too: `way` in `src/sim/routes.ts` marks the hop from one mouth to the other, and the van spends 20 minutes in between.
 - **People.** Each side's shopkeepers and customers live on their own side. No gang or street crew starts out there. The county is a district like the others, with its own heat, and its sergeant is called sheriff.
 - **Gangs** (`src/sim/county.ts`, `src/game/county.ts`). A motorcycle club waits outside the roadhouse and a liquor family by the house on the furthest farm. Neither holds corners. A week's dues ($150 and $120) keeps them off the player's places out here, and lets the player sell to them, up to 40 units a day each: the club takes anything illegal at 75% of the street price, the family moonshine and fake top shelf at 90%. Unpaid, the family raids a place with a still and the club one with plants or goods, less often with a camera, a fob lock or guards. Hurting one of them ends the deal for a week.
 - **The sheriff and strangers.** The player is a stranger until the sheriff trusts them (12), is paid off, or they hold a place out here. A stranger's crimes raise the county's heat by 60% more, and one who comes through with a stolen car or five illegal items is sometimes wanted on arrival.
 - **Lying low.** While the player is out of town, the city's heat falls three times as fast. The roadhouse has a room upstairs for $40. Places out here draw 60% of the attention from agents and gambling raids, and a barn hides three times the lamps before the power bill shows.
-- **The airfield** (`src/world/airport.ts`, `src/sim/airport.ts`, `src/game/airport.ts`). New games (`options.airport`) have one where the furthest farm field would be, built with the rest of the county on the first visit. Security keeps guns at the gate and hands them back on the way out, and finds illegal goods six times in ten unless the baggage handler has had $80 that day. Getting airside any other way, or breaking the law anywhere on the field, is filmed: two stars and the federal file. The handler also flies goods out at 115% of the street price, 20 a day. The freight agent sends one car abroad a day for twice a chop shop's pay, less $120 for papers, and refuses a hot one. The ticket window (`spots.clerk`) and the private hangar (`spots.pilot`) are where leaving the country will start, and `spots.arrivals` is left empty for whoever flies in.
+- **The airfield** (`src/world/airport.ts`, `src/sim/airport.ts`, `src/game/airport.ts`). New games (`options.airport`) have one where the furthest farm field would be, built with the rest of the county on the first visit. Its terminal is a building you walk through (`terminal` in `src/world/interior.ts`, furnished by `src/interiors/rooms/airport.ts`): ticket hall, security and baggage claim, with the back door the only gate in the fence. Out on the apron are the jets, trucks and windsocks (`src/render/airfield.ts`) and a ground crew who load carts, marshal and fix things (`CREW` in `src/game/airport.ts`). Older saves with an airfield get the terminal on loading, placed so that no saved building id moves. Security keeps guns at the gate and hands them back on the way out, and finds illegal goods six times in ten unless the baggage handler has had $80 that day. Getting airside any other way, or breaking the law anywhere on the field, is filmed: two stars and the federal file. The handler also flies goods out at 115% of the street price, 20 a day. The freight agent sends one car abroad a day for twice a chop shop's pay, less $120 for papers, and refuses a hot one. The ticket window (`spots.clerk`) and the private hangar (`spots.pilot`) are where leaving the country will start, and `spots.arrivals` is left empty for whoever flies in.
+- **Wild plants.** `wilds` in `src/world/wilds.ts` says where each tuft and bush stands, worked out from the seed and never saved, so older saves with a county have them too. They keep off roads, buildings, doorways, drives, farm tracks, fields, parked cars and anything standing about, and are thicker round trees and fences. `src/render/wilds.ts` paints their pictures and draws the near ones in one call: upright cards turned to the camera, alpha tested, lit at their corners, thinning away between 34 and 52 m. Crates and pickups lying outside push down the growth round them. Anything new that puts bare ground or water in the county has to be added to `bare`.
 - **On the map** the county is drawn close to the city; `CityMap.px` and `CityMap.world` turn places into map points and back.
 
 - **Money.** The players in `test/balance.test.ts` stay in town. Over 16 cities each they earn about what they did before: day 30 medians with and without the county are trader $15,490 and $15,097, racketeer $35,531 and $32,056, weed $12,158 and $10,551, jars $13,015 and $15,990, counterfeit $19,188 and $21,813. `new Sim(seed, { country: false })` builds a city without the county.
@@ -722,6 +752,76 @@ Corners bunched in one district earn little or lose money, chips worst: police h
 - **What you see:** `CornerView` pastes bills and boards windows in one draw call, rebuilt only when a corner turns or the player has walked on. `wallsAt` finds the clear wall. Crowds grow with the mood, up to 7 round a seller.
 - **Feel:** `quickHand` in `src/game/juice.ts` is a deal between two other people, seen up close. The `whistle` sound comes from the lookout.
 - `standsOf` finds clear bits of pavement for the seller, a lookout and a rival; `standOf` finds the seller a clear bit of pavement by the crossing, away from doors, café tables and whatever else goes on in the street. Everybody comes and goes through `comeIn` and `goHome`.
+
+## The war for the city
+
+The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `src/game/war.ts` the day's flashpoint, `src/ui/war.ts` the rows at the top of the Rivals page. `test/war.test.ts` checks them.
+
+- **Who can start it.** A street crew the player raised to a small gang, with three corners, muscle of 30 and loyalty of 60 (`barred`). The player starts it, or advises them to (loyalty 65). The phone asks to confirm. One war per game.
+- **Sides.** A gang with a pact is with the player, one with another deal stays out, and at least one of the rest is against.
+- **Each morning** there is one fight (`odds`): a win wrecks one of their shops and the crew may take its corner, a loss costs the crew a corner. Guns, guards, allies and the crew's muscle move the odds. Shops shut from 7 PM, three more officers are about and heat rises.
+- **What the player does.** Clears the day's flashpoint, puts their people down, takes shops, empties safehouses, buys guns, sends guards, buys a gang off, or agrees a peace at the ordinary sit-down table.
+- **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
+- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
+- **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
+
+### How the block looks
+
+The blocks round a corner also change with what sells there most (`src/sim/scenes.ts`). The level rises at most 20 a day and fades when selling stops. A new product starts only after the old look has gone. It covers gang corners too, and it changes looks only: no price, sale or police number reads it.
+
+| Sells most | What turns up |
+|---|---|
+| Brick | Rusted cars at the kerb and in lots, tents and tarps, trash, barrel fires, stray cats and dogs. Seats and tables give way to fires and concrete barriers |
+| Vapes | A park jam with a boombox and dancers, people hanging about, graffiti, tuner cars, and a meet if there is a parking lot |
+| Weed | Vendors with CDs and racks of clothes, a perfume oil stand with a radio and incense, performers and dog walkers |
+
+`src/world/blockScene.ts` decides where things go, from the city's seed. Nothing goes on a road, in an alley, across a door or driveway, or in the middle of a pavement, and the fronts of your own places are left alone. `src/game/blockScene.ts` puts things out only where you are not looking, for at most three corners near you, with up to 18 extra people.
+
+
+## Handing over
+
+One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player leaves the outfit to somebody on the payroll and carries on as them. Nothing in it depends on the war: any ending that opens the ways out offers it, and `handOver(sim, id)` can be called directly. `test/handover.test.ts` checks it.
+
+- **Who.** Anybody on the payroll who is free and fit (`src/sim/standin.ts`, shared with anything else that needs somebody to stand in). Loyalty counts for 55% of their score and skill (level, captaincy, skills) for 45%: 65 or more is ready, 35 or more could manage, under that is out of their depth. Somebody talking to the federal agents makes it go badly whatever their score, and the phone can't warn of that.
+
+| | Ready | Could manage | Out of their depth |
+| --- | --- | --- | --- |
+| Federal file and district heat left | 25% | 40% | 50% |
+| Goodwill that carries over | 75% | 50% | 25% |
+| Cash that goes missing | none | 10% | 25% |
+| Crew who may walk | none | a quarter, if under 20 trust | half, if under 30 trust |
+| What you had learned from people | all | half | none |
+| Gangs' hostility | no change | +10 | +25 |
+
+- **Carrying on.** The new boss leaves the city's people and the payroll, and the player takes their name and skin, rested and in their own clothes. Home, places, bank, stock and weapons stay. Their crew skills work for the whole outfit a little (careful, talker, quick, solid), and the past picked in the new game screens no longer applies. The old boss's record is kept with `passOn` for the final screen.
+- **The scene.** `src/ui/torch.ts` plays over a still game: the flame goes across, the old boss walks off, and the new name, the federal file counting down and what was lost land in turn. A key or click skips to the end. `handOver` leaves it in `state.x.handover.scene` until it has been seen, so it survives a reload.
+
+## Federal prison
+
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+
+- **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
+- **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
+- **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
+- **Money and places.** The court takes 33% to 60% of the bank. Work under way is dropped, stock is gone, rented places lapse unless the bank covers them, and fronts may be lost to a gang. Owned places and machines stay.
+- **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.
+- **The town.** Shops close or change sides, people the player knew are replaced by strangers at the same address, trust fades and prices move.
+- **A plea.** One of the ways out (`addWay`): 60% of the time and a smaller share of the bank.
+## Endings
+
+A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every way shares and depends on neither the war nor any product. A way out is a `WayOut` (in `src/sim/war.ts`) added with `addWay`; the phone lists them while `endingsOpen`, which is the war's four days or whatever another endgame opens with `openEndings`. `recordRun` makes the record of the run, `endRun` finishes the game and `passOn` keeps an old boss's record while it goes on. The final screen is the shared one (`src/ui/finale.ts`, figures from `src/sim/record.ts`). The game keeps a copy from before the last step, so the final screen can go back.
+
+### Leaving the country
+
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
+
+| Way out | From | Passage and papers | Seats besides yours | Most cash |
+| --- | --- | --- | --- | --- |
+| Commuter flight | the ticket clerk | $900 and $1,500 | 1 | $5,000 |
+| Private jet | the pilot in the hangar | $7,000 and $1,500 | 2 | $50,000 |
+| Freighter | the end of the pier | $3,000 and $1,000 | 4 | $200,000 |
+
+A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. Aboard the last stretch, a heavier federal file and more company make the agents look longer and more often, and a baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

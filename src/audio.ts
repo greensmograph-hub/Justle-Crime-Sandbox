@@ -14,6 +14,8 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'whistle'
   /** Small hard wheels and a loose steel frame. */
   | 'rattle'
+  /** Trade work: a hammer on a nail, a hand saw through a board and a trowel drawn across plaster. */
+  | 'hammer' | 'saw' | 'trowel'
   /** A bicycle: one click of the freewheel, its bell, and a playing card in the spokes. */
   | 'freewheel' | 'bikebell' | 'cards'
   /** What lives in the city besides people, and a ball on asphalt. */
@@ -46,6 +48,8 @@ export interface AudioState {
   space?: Space;
   /** A race the player drives or watches: the revs of each engine, 0 to 1, and how loud it is. It takes the place of the car they sit in. */
   race?: { revs: number; loud: number; pan: number; skid: number }[];
+  /** A crowd within earshot, from 0, nobody, to 1, all of them yelling. */
+  crowd?: number;
   /** The way they face, in radians. Distant sounds keep their place when the player turns. */
   yaw?: number;
 }
@@ -229,6 +233,21 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
     const one = (t: number) => (t < 0 ? 0 : thud(t) * decay(t, 0.035) + 0.35 * Math.sin(TAU * 420 * t) * decay(t, 0.012));
     return close(normal(make(0.32, t => one(t) + 0.35 * one(t - second) + f(rnd()) * 1.2 * (decay(t, 0.03) + 0.3 * decay(t - second, 0.02)))));
   } },
+  // Steel on a nail head, and the board under it taking the blow.
+  hammer: { level: 0.3, variants: 4, bend: 0.07, wave: () => {
+    const f = band(2900, 2), body = sweep(230, 110, 0.02), ping = 1700 + rnd() * 260;
+    return close(normal(make(0.24, t => f(rnd()) * 2.2 * decay(t, 0.006) + 0.9 * body(t) * decay(t, 0.035) + 0.4 * bell(t, ping, 0.035))));
+  } },
+  // One stroke of the teeth through wood.
+  saw: { level: 0.14, variants: 4, bend: 0.1, wave: () => {
+    const f = band(1700 + rnd() * 500, 1.8), g = low(4200); let p = 0;
+    return close(normal(make(0.34, t => { p += (95 + 140 * Math.sin(Math.PI * Math.min(1, t / 0.34))) / SR; return g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.34)) * (0.45 + (p % 1 < 0.35 ? 1.4 : 0)); })));
+  } },
+  // A blade pulled over wet plaster, with grit under it.
+  trowel: { level: 0.1, variants: 4, bend: 0.14, wave: () => {
+    const f = band(3400, 1), g = low(900);
+    return close(normal(make(0.42, t => (f(rnd()) * 0.8 + g(rnd()) * 1.6 + (rnd() > 0.992 ? 1.2 : 0)) * Math.sin(Math.PI * Math.min(1, t / 0.42)) ** 1.5)));
+  } },
   // Three loose knocks of a steel frame over the grit under its wheels.
   rattle: { level: 0.07, variants: 4, bend: 0.12, wave: () => {
     const f = band(1500, 0.8), g = band(3100, 5), knocks = [0, 0.05 + rnd() * 0.025, 0.12 + rnd() * 0.03];
@@ -405,6 +424,13 @@ const BEDS = {
   },
   /** Between stations, while the next one is being recorded. */
   static: () => { const f = band(1700, 0.6), g = low(3); return loop(2, () => f(rnd()) * (0.5 + 6 * Math.abs(g(rnd()))), 0.95); },
+  /** A couple of dozen people waiting for something, and somebody clapping. */
+  crowd: () => { const v = Array.from({ length: 9 }, (_, i) => talker(105 + i * 17, 0.85)), air = band(900, 0.8), clap = band(1400, 1.2); return half(loop(7, t => v.reduce((n, f) => n + f(), 0) * 0.3 + air(rnd()) * (0.5 + 0.15 * Math.sin(TAU * t / 3.5)) + (Math.abs(rnd()) > 0.9985 ? 3 : 0) * clap(rnd()), 0.8)); },
+  /** The same people on their feet: shouting over each other, whooping and clapping. */
+  yell: () => {
+    const v = Array.from({ length: 11 }, (_, i) => talker(180 + i * 23, 0.97)), air = band(1500, 0.7), clap = band(1300, 1.1); let p = 0;
+    return half(loop(6, t => { const u = (t % 2) / 0.7, up = u < 1 ? Math.sin(Math.PI * u) : 0; p = (p + (520 + 420 * u) / SR) % 1; return v.reduce((n, f) => n + f(), 0) * 0.32 + air(rnd()) * (1 + 0.3 * Math.sin(TAU * t / 1.5)) + 0.16 * up * Math.sin(TAU * p) + (Math.abs(rnd()) > 0.995 ? 2.5 : 0) * clap(rnd()); }, 0.85));
+  },
   /** A desktop computer: fan air, a spindle whine and the heads chattering now and then. */
   hdd: () => {
     const a = low(700), h = band(2600, 3);
@@ -508,6 +534,21 @@ const BEDS = {
       const beat = t / B, u = (beat % 1) * B, bar = Math.floor(beat / 4) % 4, eighth = Math.floor(beat * 2) % 8, v = ((beat * 2) % 1) * B / 2, off = ((beat + 0.5) % 1) * B, n = rnd(), hz = 440 * 2 ** ((notes[bar] - 69) / 12);
       const kick = Math.sin(TAU * (46 * u + 95 * 0.03 * (1 - Math.exp(-u / 0.03)))) * decay(u, 0.12), clap = Math.floor(beat) % 2 ? claps(n) * decay(u, 0.05) : claps(0);
       return Math.tanh(1.5 * kick + 0.8 * clap) + (bass[eighth] ? f(((v * hz * 2) % 1) - 0.5) * decay(v, 0.11) * 1.3 : f(0)) + (n - hats(n)) * decay(off, 0.03) * 0.3;
+    }, 0.9);
+  },
+  /** A boombox in a park: two bars of a slow, swung beat with a walking bass, a chopped chord and a scratch at the end. All of it made here. */
+  jam: () => {
+    const B = 60 / 92, f = low(520), snap = band(1900, 1.2), hats = low(5200), air = band(900, 2), crackle = low(3000);
+    const bass = [41, -1, 41, 44, 46, -1, 44, -1, 41, -1, 41, 48, 46, 44, 39, -1], chord = [[65, 68, 72], [63, 67, 70]], hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
+    return loop(B * 16, t => {
+      const beat = t / B, b4 = beat % 4, n = rnd(), swung = (beat * 2) % 2 < 1.16 ? ((beat * 2) % 2) / 1.16 : ((beat * 2) % 2 - 1.16) / 0.84, h = swung * B / 2;
+      // Kick on one and the "and" of two, snare on two and four.
+      let kick = 0; for (const k of [0, 2.5]) { const u = ((b4 - k + 4) % 4) * B; kick += Math.sin(TAU * (48 * u + 2.6 * (1 - Math.exp(-u / 0.03)))) * decay(u, 0.14); }
+      const su = (((beat + 1) % 2)) * B, clap = snap(n) * decay(su, 0.07) * 1.4;
+      const e = Math.floor(beat * 2) % 16, v = ((beat * 2) % 1) * B / 2, low1 = bass[e] < 0 ? f(0) : f(Math.sin(TAU * hz(bass[e] - 12) * v) + 0.4 * ((v * hz(bass[e])) % 1 - 0.5)) * decay(v, 0.22);
+      const cu = ((beat + 0.5) % 2) * B, stab = chord[Math.floor(beat / 8) % 2].reduce((a, m) => a + Math.sin(TAU * hz(m) * cu), 0) * decay(cu, 0.16) * 0.14;
+      const su2 = beat - 14.5, scratch = su2 > 0 && su2 < 1.4 ? air(rnd()) * Math.sin(TAU * 3.4 * su2) ** 2 * 2.2 : air(0);
+      return Math.tanh(1.6 * kick + clap) + low1 * 1.1 + stab + (n - hats(n)) * decay(h, 0.025) * 0.35 + scratch * 0.5 + crackle(rnd() > 0.985 ? rnd() : 0) * 0.3;
     }, 0.9);
   },
   /** Four small rotors, never quite in tune. */
@@ -750,7 +791,7 @@ const MAX_VOICES = 20, GEARS = [8, 15, 24, Infinity];
 /** Megabytes of loops, tracks and rings to keep, and how many seconds one has to go unheard before it may be thrown out. */
 const KEEP_MB = 10, KEEP_FOR = 30;
 /** How far off each effect is still at full strength, in metres. Where it can't be heard at all is REACH times that. */
-const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
+const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, hammer: 3.2, saw: 2.4, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
 const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);
@@ -975,7 +1016,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const n = r ? r.variants : 4, bend = r ? r.bend : 0.06, b = wave((r ? name : surface) + Math.floor(Math.random() * n));
       if (b) shoot(b, level, 1 + (Math.random() * 2 - 1) * bend, heard ? world : fx, heard ?? { pan: 0, wet: PLAIN.has(name) ? 0 : here.wet / Math.max(1, here.reach) });
     },
-    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0, race }) {
+    ambience({ speed, night, drone, driving = speed !== 0, skid = 0, radio = 1, volume = 1, low = false, sources = [], air = {}, outside = { gain: 1, hz: 11000, pan: 0 }, space, yaw = 0, race, crowd = 0 }) {
       if (!ctx || ctx.state !== 'running') return;
       const now = ctx.currentTime;
       // Twenty updates a second is smoother than an ear can tell.
@@ -993,6 +1034,9 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       hold('engine', other ? 0.1 * other.loud : 0, body, other ? 0.5 + other.revs * 1.55 : 1, 0.05, 'engine2', other?.pan ?? 0.4);
       hold('road', car && v > 1 ? Math.min(0.09, v * 0.004) : 0, body, 0.8 + Math.min(0.6, v * 0.02));
       hold('skid', own ? own.skid * 0.13 : car && skid > 0.12 ? skid * 0.13 : 0, body, 0.86 + skid * 0.2 + Math.min(0.12, v * 0.005), 0.05);
+      // People standing about, and over that the yelling, which only comes in once they are worked up.
+      hold('crowd', crowd > 0.02 ? 0.03 + crowd * 0.1 : 0, body, 0.94 + crowd * 0.12, 0.15);
+      hold('yell', Math.max(0, crowd - 0.4) * 0.34, body, 0.96 + crowd * 0.08, 0.12);
       hold('drone', drone ? 0.05 : 0, body, 1 + Math.min(0.35, v * 0.02));
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;

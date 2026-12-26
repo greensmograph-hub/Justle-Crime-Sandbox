@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import {
-  CLEAN_TOOLS, DIRT, MAX_DECALS_PER_ROOM, buyTool, cleanFloor, cleanRate, cleanSpot, cleanersAt, cleaningPlace,
-  dirt, dirtAt, dirtDust, dirtFootfall, dirtOf, dirtRates, dirtSpots, hasDirtPests, isDirtPlace, isInfested, setCleaner, setDirt, sprayHold,
-} from '../src/sim/dirt';
+import { CLEAN_TOOLS, DIRT, MAX_DECALS_PER_ROOM, buyTool, cleanFloor, cleanRate, cleanSpot, cleanersAt, cleaningPlace, dirt, dirtAt, dirtDust, dirtFootfall, dirtOf, dirtRates, dirtSpots, hasDirtPests, isDirtPlace, isInfested, setCleaner, setDirt, sprayHold, FULL, patchesOf, wipedOf } from '../src/sim/dirt';
 import { pestsAt, sendPestControl, spray } from '../src/sim/pests';
 import { openCorner } from '../src/sim/corners';
 import { postLookout } from '../src/sim/pressure';
@@ -17,7 +14,7 @@ import { mainRoom, placeY, planOf } from '../src/world/interior';
 import { DirtView } from '../src/render/dirt';
 import { DustView } from '../src/render/dust';
 import { JuiceView } from '../src/render/juice';
-import { startCleaning, scrubbingOf } from '../src/game/dirt';
+import { press, takeOut, toolOut } from '../src/game/dirt';
 import { CHECKS } from '../src/tour/checks';
 import { setScene, tourSim } from '../src/tour/run';
 import { put, street } from './street';
@@ -33,6 +30,12 @@ function addFurn(s: Sim, lot: number, kind: Furn['kind'], extra: Partial<Furn> =
   const f: Furn = { id: s.state.nextId++, kind, lot, u: (r.u0 + r.u1) / 2, v: (r.v0 + r.v1) / 2, rot: 0, load: {}, left: 0, done: 0, ...extra };
   s.state.furn.push(f);
   return f;
+}
+
+/** Turns the player toward a spot on the floor. */
+function face(g: ReturnType<typeof street>, x: number, z: number) {
+  g.player.yaw = Math.atan2(g.player.x - x, g.player.z - z);
+  g.player.pitch = -0.9;
 }
 
 function firstRentableUnit(s: Sim): number {
@@ -200,8 +203,8 @@ describe('dirt and pests', () => {
     // 3. Mopping an infested place clean does NOT remove existing pests — they stay until sprayed (and survive save/load).
     s.state.dirty = 100;
     expect(buyTool(s, 'mop').ok).toBe(true);
-    for (let i = 0; i < 5 && dirtAt(s, b.lot) > 0; i++) {
-      const spot = dirtSpots(s, b.lot)[0];
+    for (let i = 0; i < 40 && dirtAt(s, b.lot) > 0; i++) {
+      const spot = patchesOf(s, b.lot).find(p => wipedOf(s, b.lot, p.id) !== FULL)!;
       expect(cleanSpot(s, b.lot, spot.id).ok).toBe(true);
     }
     expect(dirtAt(s, b.lot)).toBe(0);
@@ -260,24 +263,26 @@ describe('cleaning by player and crew', () => {
     expect(buyTool(s, 'mop').ok).toBe(true);
     expect(s.state.dirty).toBe(50 - CLEAN_TOOLS.broom.price - CLEAN_TOOLS.mop.price);
 
-    // Stand inside shop and scrub a spot for ~1.5s via game/dirt.ts
+    // Stand in the shop with the mop out, look down at a stain and hold the button
     const spot = spotsBefore[0];
-    put(g, spot.x, spot.y, spot.z);
-    startCleaning(g, b.lot, spot);
-    expect(scrubbingOf(g)).not.toBeNull();
-
-    const puffs: string[] = [];
+    put(g, spot.x, spot.y, spot.z + 1.2);
+    face(g, spot.x, spot.z);
+    expect(takeOut(g, 'mop')).toBe(true);
+    press(g, true, false);
+    const puffs: string[] = [], levels = [dirtAt(s, b.lot)];
     const still = { x: 0, z: 0, run: false, jump: false, brake: false, up: 0, crouch: false };
-    for (let t = 0; t < 1.8; t += 1 / 30) {
+    for (let t = 0; t < 2.5; t += 1 / 30) {
       g.update(1 / 30, still);
       for (const p of g.puffs.splice(0)) puffs.push(p.kind);
+      levels.push(dirtAt(s, b.lot));
     }
-    expect(scrubbingOf(g)).toBeNull();
+    expect(toolOut(g)!.working).toBe(true);
+    // Bit by bit: the level never rises and drops in more than one step
+    expect(levels.every((v, k) => !k || v <= levels[k - 1] + 1e-9)).toBe(true);
+    expect(new Set(levels).size).toBeGreaterThan(2);
     expect(dirtAt(s, b.lot)).toBeLessThan(65);
     expect(puffs).toContain('dust');
-    expect(puffs).toContain('shine');
-    // That specific spot is now cleared from dirtSpots
-    expect(dirtSpots(s, b.lot).some(q => q.id === spot.id)).toBe(false);
+    expect(puffs).toContain('suds');
   });
 
   it('lets a crew member keep a place clean and improve with experience', () => {
@@ -427,8 +432,7 @@ describe('dirt visuals, decal cap, dust fade and performance', () => {
     expect(spots.some(q => q.kind === 'door')).toBe(true);
     expect(spots.some(q => q.kind === 'machine')).toBe(true);
 
-    const mat = new THREE.MeshBasicMaterial();
-    const dirtView = new DirtView(mat), dustView = new DustView(), juiceView = new JuiceView();
+    const dirtView = new DirtView(), dustView = new DustView(), juiceView = new JuiceView();
     const eye = new THREE.Vector3(px, y + 1.6, pz);
 
     // Visuals fade in with dirt and strictly obey the per-room decal cap
@@ -439,7 +443,8 @@ describe('dirt visuals, decal cap, dust fade and performance', () => {
       expect(count).toBeLessThanOrEqual(MAX_DECALS_PER_ROOM);
     }
     const dirtyTris = dirtView.mesh.geometry.index!.count / 3;
-    expect(dirtyTris).toBeLessThanOrEqual(MAX_DECALS_PER_ROOM * 2 * 4);
+    // Two coats of 5 by 5 squares and a little litter for each patch
+    expect(dirtyTris).toBeLessThanOrEqual(MAX_DECALS_PER_ROOM * 170);
 
     // Lowering dirt reduces decals and dust intensity
     const highDust = dirtDust(s, b.lot);
@@ -491,7 +496,7 @@ describe('dirt visuals, decal cap, dust fade and performance', () => {
     const b = g.sim.state.biz.find(x => x.faction === 0 && x.status === 'owned' && x.lot !== g.sim.city.home)!;
     expect(dirtAt(g.sim, b.lot)).toBeGreaterThan(80);
     expect(pestsAt(g.sim, b.lot)).not.toBeNull();
-    expect(g.targets().some(t => t.label.startsWith('Mop '))).toBe(true);
+    expect(g.targets().some(t => t.label === 'Take out the mop (B)')).toBe(true);
     expect(lotOf(b.lot)).toBe(b.lot);
   });
 });
