@@ -8,6 +8,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Crystal tanks give one harvest a night. They need an air conditioner, blackout curtains and a testing kit, and lamps spoil them. Tanks you already had keep what was growing.
 - Sell inhalers by hand in bars and cellar clubs at night. Sell enough at one place and its promoter offers to make you the house supplier on Thursdays, Fridays and Saturdays.
 - Sparkle inhalers are worth $90, and shops buy fewer of them.
+
+## 0.77.0
+
+- The rest of the shops look better too: each of the other 25 kinds has its own new fittings, from bank teller trays and barber mirrors to bar taps, garage cabinets and laundry drums.
+- Phone, World, Rivals: once there is a way out, each one shows as a card of its own at the top of the page.
 - Workers' fingers close round the handle of every tool they hold.
 - Looking straight ahead, you now see your whole mop or broom, head and all. Wiping with level eyes reaches further out, a little to the right of where you look.
 - Taking a plea asks you to confirm, and says how many years you would serve and what you would lose.
