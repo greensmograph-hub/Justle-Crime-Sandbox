@@ -106,10 +106,10 @@ function view(g: Game) {
   const p = g.player, x = p.x, y = p.y + g.body.eye, z = p.z, c = Math.cos(p.pitch);
   return { x, y, z, dx: -Math.sin(p.yaw) * c, dy: Math.sin(p.pitch), dz: -Math.cos(p.yaw) * c };
 }
-/** A spot on the floor the way the player is looking, between `near` and `far` metres out, short of any wall. */
-function floorSpot(g: Game, v: ReturnType<typeof view>, near: number, far: number) {
+/** A spot on the floor the way the player is looking, between `near` and `far` metres out, short of any wall. Looking level, `ahead` metres out. */
+function floorSpot(g: Game, v: ReturnType<typeof view>, near: number, far: number, ahead = far * 0.75) {
   const floor = g.player.y, flat = Math.hypot(v.dx, v.dz) || 1e-3, fx = v.dx / flat, fz = v.dz / flat;
-  let d = v.dy < -0.05 ? ((floor - v.y) / v.dy) * flat : far * 0.75;
+  let d = v.dy < -0.05 ? ((floor - v.y) / v.dy) * flat : ahead;
   d = Math.max(near, Math.min(far, d));
   d = Math.min(d, Math.max(0.3, g.walls.ray(v.x, floor + 0.3, v.z, fx, 0, fz, d + 0.2) - 0.15));
   return { x: v.x + fx * d, y: floor + 0.02, z: v.z + fz * d, fx, fz };
@@ -135,7 +135,10 @@ function mop(g: Game, s: State, tool: Tool, kind: 'mop' | 'broom', dt: number) {
   const dirty = place !== null && isDirtPlace(g.sim, place) && dirtAt(g.sim, place) > 0, patches = dirty ? patchesFor(g, place) : [];
   const v = view(g), left = patches.filter(q => Math.abs(q.o[1] - p.y) < 3.6 && wipedOf(g.sim, place!, q.id) !== FULL), seen = lookedAt(v, left.filter(q => q.kind === 'wall' || q.kind === 'web'), 3.4);
   const wall = seen && seen.t < g.walls.ray(v.x, v.y, v.z, v.dx, v.dy, v.dz, seen.t + 0.3) + 0.12 ? seen : null;
-  const floor = floorSpot(g, v, 0.75, 1.9);
+  // To somebody looking straight ahead the head still shows at the foot of the view: far out, and off to the right,
+  // where neither forearm is in the way.
+  const floor = floorSpot(g, v, 0.75, 2.6, 2.6), level = Math.max(0, Math.min(1, (v.dy + 0.45) / 0.25));
+  const aside = level && Math.max(0, Math.min(0.8 * level, g.walls.ray(floor.x, p.y + 0.3, floor.z, -floor.fz, 0, floor.fx, 1.3) - 0.35));
   if (s.use) s.phase += dt * 9;
   const swing = s.use ? Math.sin(s.phase) * 0.34 : 0, push = s.use ? Math.sin(s.phase * 0.47) * 0.14 : 0;
   let x: number, y: number, z: number;
@@ -144,7 +147,8 @@ function mop(g: Game, s: State, tool: Tool, kind: 'mop' | 'broom', dt: number) {
     x = v.x + v.dx * wall.t + ax * swing; y = v.y + v.dy * wall.t + push * 1.6; z = v.z + v.dz * wall.t + az * swing;
     tool.normal = n;
   } else {
-    x = floor.x - floor.fz * swing + floor.fx * push; y = floor.y; z = floor.z + floor.fx * swing + floor.fz * push;
+    const side = swing + aside;
+    x = floor.x - floor.fz * side + floor.fx * push; y = floor.y; z = floor.z + floor.fx * side + floor.fz * push;
     tool.normal = [0, 1, 0];
   }
   smooth(tool.tip, x, y, z, 1 - Math.exp(-22 * dt));
