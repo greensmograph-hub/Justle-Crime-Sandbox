@@ -19,6 +19,40 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
     const c = k.against(1.9, 0.6, 1, 0.6, SIDES); if (c) { const a = c.art; c.box(0, 0, 0, 1.9, 0.88, 0.6, k.paint('panel', 0x8a5a40, 1.4), k.flat(0xd8d4c8)); for (const [x, p] of [[0.15, 0xc83a30], [0.6, 0x3a70b8]]) { a.block(x, 0.88, 0.1, x + 0.36, 1.5, 0.45, k.flat(0xd8dce0), undefined, 0.02); a.lathe(x + 0.18, 0.28, [[0.13, 1.5], [0.15, 1.85], [0.04, 1.92], [0, 1.92]], k.flat(p, 1), 10); } for (let i = 0; i < 3; i++) M.pot(a, 1.2 + i * 0.24, 0.88, 0.3, 0x2a2422, 0.09); for (let i = 0; i < 4; i++) M.mug(a, 1.15 + i * 0.18, 0.88, 0.5, 0xf0ece0); }
     const m = k.middle(0.6, 0.6, 0.6); if (m) { const a = m.art; a.tube(0.3, 0, 0.3, 0.3, 1.7, 0.3, 0.025, k.flat(0x8a8e92), 0.025, 6); for (const t of [0, 1, 2, 3]) a.at(0.3, 0, 0.3, (t * Math.PI) / 2).face(-0.2, 0.5, 0.2, 1.65, 0.2, k.paint('covers', 0xf0f4d8, 0.8)); m.solid(0.08, 0, 0.08, 0.52, 1.7, 0.52); }
     const o = k.against(1, 0.55, 1, 0.3, SIDES); if (o) { for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) o.art.block(0.06 + i * 0.24 + r * 0.12, r * 0.28, 0.14, 0.27 + i * 0.24 + r * 0.12, r * 0.28 + 0.26, 0.42, k.flat([0xe0b020, 0xc83828, 0x2a5a9a][r]), undefined, 0.03); o.solid(0, 0, 0.1, 1, 0.8, 0.45); }
+    if (c) k.trim.push(() => {
+      const a = c.art, dark = k.flat(0x282832), silver = k.flat(0xaab4bc);
+      for (const x of [0.02, 0.64, 1.26]) {
+        a.face(x, 0.07, x + 0.014, 0.84, 0.602, dark);
+        a.box(x + 0.07, 0.69, 0.6, x + 0.24, 0.72, 0.641, silver);
+      }
+      for (const x of [0.33, 0.78]) {
+        a.lathe(x, 0.28, [[0.15, 1.85], [0.15, 1.88], [0.045, 1.92], [0, 1.92]], dark, 10);
+        a.box(x - 0.14, 0.88, 0.43, x + 0.14, 0.92, 0.59, dark);
+        a.face(x - 0.13, 0.94, x + 0.13, 1.36, 0.451, dark);
+        a.box(x - 0.04, 1.24, 0.45, x + 0.04, 1.32, 0.55, silver);
+        a.box(x - 0.02, 1.18, 0.51, x + 0.02, 1.44, 0.55, dark);
+      }
+      a.box(1.08, 0.88, 0.06, 1.85, 0.905, 0.4, silver);
+      a.box(1.08, 0.905, 0.06, 1.85, 1.32, 0.12, dark);
+      a.box(1.08, 1.29, 0.06, 1.85, 1.37, 0.4, dark);
+    });
+    if (m) k.trim.push(() => {
+      const a = m.art;
+      a.lathe(0.3, 0.3, [[0.21, 0], [0.21, 0.04], [0.025, 0.095]], k.flat(0x494948), 8);
+      for (let j = 0; j < 4; j++) {
+        const rack = a.at(0.3, 0, 0.3, j * Math.PI / 2);
+        for (const y of [0.5, 0.88, 1.26]) rack.box(-0.2, y, 0.18, 0.2, y + 0.06, 0.22, k.flat(0xadb6ba));
+        rack.box(-0.2, 0.5, 0.18, -0.18, 1.65, 0.21, k.flat(0x585858));
+      }
+    });
+    if (o) k.trim.push(() => {
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) {
+        const jug = o.art.at(0.06 + i * 0.24 + r * 0.12, r * 0.28, 0.14);
+        jug.box(0.035, 0.26, 0.05, 0.175, 0.28, 0.23, k.flat(0x333030));
+        jug.face(0.036, 0.045, 0.174, 0.149, 0.282, k.flat(0xffeabd));
+        jug.face(0.04, 0.09, 0.17, 0.125, 0.283, k.flat(0x282839));
+      }
+    });
     posters(k, 2, SIDES); guest(k, 3);
   },
   liquor: k => {

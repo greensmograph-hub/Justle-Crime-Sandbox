@@ -28,6 +28,9 @@ function drums(a: Shape, count: number, pitch: number, enamel: number) {
 
 export function shopFittings(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
+  if (l.biz === 'gas') {
+    warmer(a.at(w * 0.45, 1.05, z + 0.1), 0.5, 0.4, 0.35);
+  }
   if (l.biz === 'garden') {
     const lane = z - 0.85, lean = k.drawn > 10800;
     const side = a.at(w - 0.7, 0, 0.8, -Math.PI / 2);
