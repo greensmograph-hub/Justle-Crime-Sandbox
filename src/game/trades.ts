@@ -47,7 +47,7 @@ export const TRADES: Record<FaultKind | 'walls' | 'floor' | 'clean', readonly St
   storage: [step('pull', 'saw', 'saw', 0.95, 'weld', { sound: 'saw' }), step('screws', 'hammer', 'strike', 1.07, 'weld', { sound: 'hammer' })],
   walls: [step('pull', 'crowbar', 'pry', 1.3, 'crumb'), step('spread', 'trowel', 'wipe', 1.3, 'grit', { sound: 'trowel' }), step('wipe', 'roller', 'roll', 1.35, 'splash')],
   floor: [step('pull', 'crowbar', 'pry', 0.15, 'chips'), step('screws', 'hammer', 'strike', 0.15, 'chips', { sound: 'hammer' })],
-  clean: [step('mop', 'mop', 'sweep', 0, 'splash', { sound: 'pour', end: 'chime' }), step('broom', 'broom', 'sweep', 0, 'grit', { sound: 'slip', end: 'chime' })],
+  clean: [step('mop', 'mop', 'sweep', 0, 'splash', { sound: 'pour', end: 'chime' }), step('broom', 'broom', 'sweep', 0, 'sweepings', { sound: 'slip', end: 'chime' })],
 };
 const KIT: Record<keyof typeof TRADES, readonly Kit[]> = {
   windows: ['box', 'lamp', 'boards'], boiler: ['box', 'lamp'], fuses: ['box', 'lamp'], door: ['box', 'boards'], flood: ['bucket', 'lamp'], holes: ['tub', 'lamp'],

@@ -170,7 +170,7 @@ function mop(g: Game, s: State, tool: Tool, kind: 'mop' | 'broom', dt: number) {
     s.fresh += w.cells;
     tool.grime = Math.min(1, tool.grime + w.cells * 0.006);
     // What the head picks up flies off it: suds from a mop, dirt from a broom.
-    if (s.fresh >= 3) { s.fresh = 0; puff(g, tool.tip, wet ? 'suds' : 'grit'); }
+    if (s.fresh >= 3) { s.fresh = 0; puff(g, tool.tip, wet ? 'suds' : 'sweepings'); }
   }
   if (w.spotless) {
     let n = 0;

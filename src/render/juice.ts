@@ -19,7 +19,7 @@ const KINDS: Record<PuffKind, Kind> = {
   spark: { n: 12, colors: [0xfff2b0, 0xc8e88a, 0xffffff], size: 0.018, spread: 0.8, rise: 0.9, fall: 2.5, life: 0.45, from: 0 },
   dust: { n: 9, colors: [0x9a8260, 0x7c6848, 0xb8a484], size: 0.022, spread: 0.48, rise: 0.55, fall: 0.9, life: 0.65, from: 0.04 },
   suds: { n: 14, colors: [0xffffff, 0xe6f6ff, 0xc4e4f8], size: 0.028, spread: 0.45, rise: 0.75, fall: 1.6, life: 0.8, from: 0.02 },
-  grit: { n: 12, colors: [0x5a452c, 0x3a2e20, 0x8a7452, 0xd8d0bc], size: 0.024, spread: 0.95, rise: 1.5, fall: 7, life: 0.55, from: 0.02 },
+  sweepings: { n: 12, colors: [0x5a452c, 0x3a2e20, 0x8a7452, 0xd8d0bc], size: 0.024, spread: 0.95, rise: 1.5, fall: 7, life: 0.55, from: 0.02 },
   gas: { n: 16, colors: [0xd8f0a0, 0xb8d878, 0xf0ffd0], size: 0.015, spread: 0.6, rise: 0.15, fall: 0.5, life: 0.9, from: 0 },
   shine: { n: 14, colors: [0xffffff, 0xfff6cc, 0xd8f4ff], size: 0.022, spread: 0.65, rise: 0.85, fall: -0.15, life: 0.65, from: 0.08 },
   zap: { n: 16, colors: [0xffffff, 0x9ad8ff, 0xfff2a0], size: 0.012, spread: 1.7, rise: 1.2, fall: 7, life: 0.5, from: 0, ring: 0.02, streak: 0.045, bounce: 0.4 },

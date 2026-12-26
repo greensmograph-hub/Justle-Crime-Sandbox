@@ -68,7 +68,7 @@ function run(g: Game, v: Vermin, lot: number, dt: number) {
     // One can does the whole place, opened on the first of them to drop.
     if (!openCan(g.sim, v.place)) return;
     v.die = 1e-3; fell(g.sim, v.place, levelAt(v.y));
-    puff(g, { x: v.x, y: v.y + 0.05, z: v.z }, 'grit');
+    puff(g, { x: v.x, y: v.y + 0.05, z: v.z }, 'sweepings');
     g.sfx(v.rat ? 'slip' : 'tick', 0.6, { x: v.x, y: v.y, z: v.z });
     g.hooks.save();
     return;

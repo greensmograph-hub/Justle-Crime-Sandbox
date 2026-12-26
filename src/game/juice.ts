@@ -8,9 +8,7 @@ import type { Furn, Person } from '../sim/sim';
 import type { Play } from './features';
 import type { Game } from './game';
 
-export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper' | 'dust' | 'shine' | 'suds' | 'grit' | 'gas'
-  /** Electric sparks, hot metal off a tool, one falling drop and where it lands, plaster crumbs, a cloud of wall dust, wood chips, glass and black smoke. */
-  | 'zap' | 'weld' | 'drip' | 'splash' | 'crumb' | 'grit' | 'chips' | 'shards' | 'smoke'
+export type PuffKind = 'soil' | 'water' | 'leaf' | 'steam' | 'spark' | 'mist' | 'paper' | 'dust' | 'shine' | 'suds' | 'sweepings' | 'gas'
   /** Electric sparks, hot metal off a tool, one falling drop and where it lands, plaster crumbs, a cloud of wall dust, wood chips, glass and black smoke. */
   | 'zap' | 'weld' | 'drip' | 'splash' | 'crumb' | 'grit' | 'chips' | 'shards' | 'smoke';
 /** `floor` is the height that falling bits land on. Without it they fall until their time is up. */
