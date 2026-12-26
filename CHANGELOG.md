@@ -4,6 +4,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Moonshine is its own business, slower and riskier. Ferment sugar and water in a mash barrel for two days, then run the still with propane and empty bottles for 16 bottles.
+- Pour off the bad first jar by hand, or let a worker do it. Skip it and the batch can come out rough.
+- Age a batch in an oak barrel for five days and sell it for about three times as much.
+- A still fire can spread to whatever stands nearby. Vents and extinguishers help.
+- Fake top shelf now needs printed labels, and upscale places can spot it. Bars buy more liquor at weekends.
+- A still already running in an older save finishes its batch.
+- Test tour: a new Moonshine run.
 - Workers' fingers close round the handle of every tool they hold.
 - Looking straight ahead, you now see your whole mop or broom, head and all. Wiping with level eyes reaches further out, a little to the right of where you look.
 - Taking a plea asks you to confirm, and says how many years you would serve and what you would lose.

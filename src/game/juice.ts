@@ -33,6 +33,11 @@ export function collected(g: Game, f: Furn) {
   // A few crumbs, and the heat sealer snapping shut.
   else if (f.kind === 'bagger') puffAt(g, f, 'leaf', 1.05, 'shut', 0.5);
   else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1, 'latch', 0.8);
+  // Moonshine: the barrel sloshes, the still lets off steam, the oak knocks, and the labelled bottles gleam.
+  else if (f.kind === 'mashbarrel') puffAt(g, f, 'suds', 1.1, 'pour', 0.9);
+  else if (f.kind === 'still') { puffAt(g, f, 'steam', 1.5, 'latch', 0.8); puffAt(g, f, 'shine', 0.5, 'chime', 0.5); }
+  else if (f.kind === 'oakbarrel') { puffAt(g, f, 'chips', 0.95, 'latch', 0.9); puffAt(g, f, 'shine', 1.1, 'chime', 0.6); }
+  else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.15, 'shut', 0.6);
   else g.sfx('cash');
 }
 

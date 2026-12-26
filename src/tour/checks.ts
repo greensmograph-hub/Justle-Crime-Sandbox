@@ -451,7 +451,7 @@ function cornerSet(s: Sim, good: Good, second?: Good) {
   s.state.influence[at] = s.state.influence[at].map((_, f) => (f ? 0 : 80)); s.assign(seller, 'runner', b.lot); openCorner(s, at, seller, good, second); cash(s, 1000); return { at, seller };
 }
 /** A block made to look all the way like what it sells, and somewhere to see it from. */
-function blockLook(good: Good): Jump {
+function blockLook(good: Exclude<Good, 'hooch'>): Jump {
   let at = -1;
   return {
     sim: s => {

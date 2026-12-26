@@ -22,8 +22,11 @@ import { noteSold } from './tally';
  * helps or hurts the shops on it. What goods cost and where they come from is not decided here, only how they sell on a corner.
  * What can go wrong is in src/sim/pressure.ts, and what it looks like in src/game/corners.ts and src/render/corners.ts.
  */
-export type Good = 'weed' | 'vapes' | 'chip';
-export const GOODS: Good[] = ['weed', 'vapes', 'chip'];
+export type Good = 'weed' | 'vapes' | 'chip' | 'hooch';
+export const GOODS: Good[] = ['weed', 'vapes', 'chip', 'hooch'];
+/** What gangs and crews pick from by habit. Moonshine is the player's to bring, so it changes nothing for them. */
+export type Habit = Exclude<Good, 'hooch'>;
+export const HABITS: Habit[] = ['weed', 'vapes', 'chip'];
 export type Mood = 'relaxed' | 'trendy' | 'rough';
 export interface GoodSpec {
   name: string; mood: Mood; crowd: string; /** Customers an hour on an ordinary corner. */ rate: number; /** The most an ordinary corner buys in a day. */ most: number; /** Against the usual price of the goods. */ price: number;
@@ -35,6 +38,8 @@ export const SELL: Record<Good, GoodSpec> = {
   weed: { name: 'Weed', mood: 'relaxed', crowd: 'Laid-back working people. Steady, at a low price', rate: 1.6, most: 12, price: 1.05, peak: [15, 23], fits: { rowhouse: 1.3, industrial: 1.2, projects: 1.1, oldtown: 1, downtown: 0.8, suburb: 0.7 }, heat: 0.9, shops: ['corner', 'diner', 'gas', 'liquor'], lift: 0.2 },
   vapes: { name: 'Vapes', mood: 'trendy', crowd: 'Hipsters and techies. They pay what the trend says', rate: 0.9, most: 7, price: 1.2, peak: [11, 21], fits: { oldtown: 1.35, downtown: 1.3, rowhouse: 0.8, suburb: 0.8, projects: 0.7, industrial: 0.5 }, heat: 0.7, shops: ['phones', 'records', 'streetwear', 'arcade', 'video'], lift: 0.25 },
   chip: { name: 'Brick', mood: 'rough', crowd: 'Rough outcasts and the poor. They come at night, and so do the police', rate: 2, most: 18, price: 1.72, peak: [20, 5], fits: { projects: 1.35, industrial: 1.3, rowhouse: 0.9, oldtown: 0.7, downtown: 0.6, suburb: 0.4 }, heat: 1.4, shops: 'all', lift: -0.4 },
+  // It shares the relaxed mood with weed, whose row already says what that does for the shops.
+  hooch: { name: 'Moonshine', mood: 'relaxed', crowd: 'Night shifts and porch drinkers. They take a bottle or two, late', rate: 1.2, most: 10, price: 1.05, peak: [17, 1], fits: { industrial: 1.35, projects: 1.2, rowhouse: 1.1, oldtown: 0.8, suburb: 0.7, downtown: 0.6 }, heat: 0.9, shops: [], lift: 0 },
 };
 export const CORNERS = {
   /** Customers in the hours its crowd is out, and in the others. */ busy: 1.3, slow: 0.7, /** More of them once the corner is known for it. */ known: 0.4,
@@ -133,7 +138,7 @@ export function forecast(sim: Sim, corner: number, good: Good, p: Person, second
 /** What is on the racks for a seller. The weed crowd gets bags first, then jars and edibles, and loose or dry weed only when there is nothing else. */
 export function supply(sim: Sim, p: Person, good: Good): { item: Item; n: number } {
   const b = sim.bizAt(p.post), left = (k: Item) => (b ? Math.max(0, Math.floor(b.store[k] - (sim.keptBack(b.lot)[k] ?? 0))) : 0);
-  const item: Item = good === 'weed' ? CORNER_WEED.find(k => left(k) > 0) ?? 'baggies' : good;
+  const item: Item = good === 'weed' ? CORNER_WEED.find(k => left(k) > 0) ?? 'baggies' : good === 'hooch' && !left('hooch') && left('rotgut') ? 'rotgut' : good;
   return { item, n: left(item) };
 }
 

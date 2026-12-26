@@ -50,8 +50,8 @@ describe('batches', () => {
   const machine = (kind: FurnKind, load: object) => { const s = new Sim(21); s.state.furn = [{ id: 900, kind, lot: s.city.home, u: 2, v: 2, rot: 0, load: {}, left: 0, done: 0 }]; Object.assign(s.state.bag, load); const f = s.state.furn[0]; expect(s.load(f).ok).toBe(true); return { s, f }; };
   it('pay back work by hand, and stay as they were without it', () => {
     for (const [score, want] of [[undefined, 8], [0, 8], [1, 10]] as const) {
-      const { s, f } = machine('still', { sugar: 4 }); expect(canWork(f)).toBe(true); if (score !== undefined) { workByHand(f, score); expect(canWork(f)).toBe(false); }
-      s.advance(4.1); s.collect(f, at); expect(s.carrying('hooch')).toBe(want); expect(f.extra).toBe(0);
+      const { s, f } = machine('bottler', { hooch: 8, labels: 1 }); expect(canWork(f)).toBe(true); if (score !== undefined) { workByHand(f, score); expect(canWork(f)).toBe(false); }
+      s.advance(4.1); s.collect(f, at); expect(s.carrying('topshelf')).toBe(want); expect(f.extra).toBe(0);
     }
   });
   it('add up sowing and trimming on plants', () => {

@@ -1,5 +1,5 @@
 import type { Sfx } from '../audio';
-import { Cut, Fill, Harvest, Heat, Knead, Lay, Load, Mist, PLANTS, Pack, Pour, Roll, Trim, type Job } from '../game/craftRules';
+import { Cut, Fill, Harvest, FirstJar, Heat, Knead, Lay, Load, Mist, PLANTS, Pack, Pour, Roll, Trim, type Job } from '../game/craftRules';
 import type { MiniGame, Outcome } from '../game/minigame';
 import type { Task } from '../sim/craft';
 import type { FurnKind } from '../sim/data';
@@ -12,14 +12,14 @@ export const craftScreen: Screen = {};
 
 const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)';
 const HINT: Record<Task, string> = {
-  sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band',
+  sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band', jar: 'The first jar runs cloudy. Swap jars once it runs clear',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
   knead: 'Fold as each ring closes on the clay', cut: 'Start at the top of the dashed line and hold to draw the blade down it', pack: 'Fill the mould. Every chunk has a place', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
   mist: 'Hold and sweep a light mist over every leaf. Keep it moving, or they burn',
   roll: 'Hold and roll it over the wall. Dip at the tray when it runs dry', lay: 'Set each piece as it passes over its place',
 };
-const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '', mist: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', roll: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', lay: '' };
-const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it', mist: 'pump, then hold' };
+const KEYS: Record<Task, string> = { sow: '<kbd>Mouse</kbd> move', water: '<kbd>Mouse</kbd> move', trim: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', heat: '', jar: '', fill: '', weigh: '', knead: '', cut: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', pack: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> turn', harvest: '<kbd>Mouse</kbd> or <kbd>A</kbd><kbd>D</kbd> move', load: '', mist: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', roll: '<kbd>Mouse</kbd> or <kbd>WASD</kbd> move', lay: '' };
+const PRESS: Partial<Record<Task, string>> = { trim: 'snip', knead: 'fold', pack: 'drop', harvest: 'lift', load: 'drop a dose', lay: 'set it', mist: 'pump, then hold', jar: 'swap jars' };
 /** Shows a job by hand and passes the mouse and keys to it. */
 export class CraftView implements MiniGame {
   private g!: CanvasRenderingContext2D; private note!: HTMLElement; private hint!: HTMLElement; private t = 0; private end = 0; private quit = false; private said = ''; private keys = new Set<string>(); private hush = 0; private shake = 0; private bits: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = []; /** When each bag was sealed, and when a bud last landed. */ private sealed: number[] = []; private landed = -9;
@@ -57,6 +57,7 @@ export class CraftView implements MiniGame {
     if (j instanceof Harvest) return [60 + j.rod * 100, 120];
     if (j instanceof Cut) return [40 + j.x * 440, 24 + Math.max(0, Math.min(1, j.reach)) * 180];
     if (j instanceof Heat) return [112, 110];
+    if (j instanceof FirstJar) return [260, j.swapped ? 170 : 110];
     if (j instanceof Roll) return [j.x * W, 20 + j.y * 190];
     if (j instanceof Mist) return [j.x * W, j.y * H];
     if (j instanceof Lay) return [76 + (j.off.length % 5) * 92, j.off.length < 5 ? 110 : 168];
@@ -96,7 +97,7 @@ export class CraftView implements MiniGame {
   private draw() {
     const { job: j, g } = this, bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1b1d22'); bg.addColorStop(1, '#0d0e11'); g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 34, (Math.random() - 0.5) * this.shake * 34);
-    if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof Fill) { if (this.kind === 'bagger') this.bags(j); else this.jars(j); }
+    if (j instanceof Pour) this.bed(j); else if (j instanceof Trim) this.plants(j); else if (j instanceof Heat) this.fire(j); else if (j instanceof FirstJar) this.firstJar(j); else if (j instanceof Fill) { if (this.kind === 'bagger') this.bags(j); else this.jars(j); }
     else if (j instanceof Knead) this.clay(j); else if (j instanceof Cut) this.slab(j); else if (j instanceof Pack) this.mould(j); else if (j instanceof Harvest) this.tank(j); else if (j instanceof Load) this.press(j); else if (j instanceof Roll) this.wall(j); else if (j instanceof Lay) this.laying(j); else if (j instanceof Mist) this.misting(j);
     for (const b of this.bits) this.box(b.c, b.x - 2, b.y - 2, 4, 4);
     g.restore(); g.textBaseline = 'alphabetic'; if (j.done) this.stamp(j.score);
@@ -217,6 +218,28 @@ export class CraftView implements MiniGame {
     this.box(c, x0, y - 2, w, 4); g.fillStyle = c; g.beginPath(); g.moveTo(x0 - 14, y - 9); g.lineTo(x0 - 1, y); g.lineTo(x0 - 14, y + 9); g.fill();
     g.font = '20px "Jersey 10", sans-serif'; g.fillStyle = INK; g.textAlign = 'left'; g.fillText(j.inside ? 'Just right' : hot > j.mark ? 'Too hot' : 'Too cold', x0, 200);
     this.box('rgba(255,255,255,.18)', x0, 210, w, 8); this.box(INK, x0, 210, w * Math.min(1, j.time / Heat.LONG), 8);
+  }
+  /** The spout, the slop bucket and the good jar. What comes out goes from murky to clear. */
+  private firstJar(j: FirstJar) {
+    const { g } = this, c = j.cloudy, x = 260, drip = `rgb(${Math.round(225 - 20 * c)},${Math.round(235 - 40 * c)},${Math.round(245 - 170 * c)})`;
+    // The copper pot and its arm.
+    g.fillStyle = '#c87a45'; g.beginPath(); g.arc(92, 108, 62, 0, 7); g.fill(); this.box('#e8a070', 56, 70, 8, 70); this.box('#8a4e28', 34, 128, 116, 6);
+    this.line([[92, 48], [92, 30], [x, 30], [x, 62]], '#c87a45', 10); this.box('#8a4e28', x - 10, 60, 20, 8);
+    for (let i = 0; i < 9; i++) { const f = 16 * (0.7 + 0.3 * Math.sin(this.t * 17 + i * 2.1)), fx = 48 + i * 11; g.fillStyle = i % 2 ? '#3a8cff' : '#8ad0ff'; g.beginPath(); g.moveTo(fx - 5, 192); g.quadraticCurveTo(fx, 192 - f * 1.6, fx + 5, 192); g.fill(); }
+    for (let i = 0; i < 5; i++) { const k = (this.t * 0.6 + i * 0.2) % 1; g.globalAlpha = (1 - k) * 0.3; g.fillStyle = INK; g.beginPath(); g.arc(92 + Math.sin(i * 3 + this.t) * 16, 46 - k * 30, 5 + k * 8, 0, 7); g.fill(); } g.globalAlpha = 1;
+    // The stream and its drops.
+    this.box(drip, x - 2, 68, 4, 70); for (let i = 0; i < 4; i++) { const k = (this.t * 2.2 + i * 0.25) % 1; this.box(drip, x - 4, 72 + k * 62, 8, 9); }
+    if (c > 0.05) for (let i = 0; i < 6; i++) this.box('rgba(110,120,40,.8)', x - 4 + ((i * 5) % 8), 72 + ((this.t * 90 + i * 23) % 62), 2, 2);
+    // Bucket and jar slide across as they are swapped, with a little overshoot.
+    const k = j.swapped ? Math.min(1.12, (j.time - j.swapped + this.end) * 6) : 0, s = k > 1 ? 1 - (k - 1) : k, bx = x - 130 * s, jx = x + 120 * (1 - s);
+    g.fillStyle = '#5a6068'; g.beginPath(); g.moveTo(bx - 34, 146); g.lineTo(bx - 26, 208); g.lineTo(bx + 26, 208); g.lineTo(bx + 34, 146); g.fill(); this.box('#8a9260', bx - 29, 158, 58, 8);
+    this.box('rgba(200,220,235,.16)', jx - 24, 140, 48, 68); if (j.swapped) this.box(j.score > 0.6 ? '#e8f0e0' : '#c8c470', jx - 24, 208 - Math.min(52, k * 46), 48, Math.min(52, k * 46));
+    this.line([[jx - 24, 140], [jx - 24, 208], [jx + 24, 208], [jx + 24, 140]], INK, 3); this.box('#9aa0a8', jx - 26, 132, 52, 8);
+    // A dipped sample, big enough to judge by.
+    this.box('#08090b', 392, 62, 74, 112); this.box(drip, 402, 82, 54, 82); this.line([[402, 72], [402, 164], [456, 164], [456, 72]], INK, 3);
+    if (c > 0.05) for (let i = 0; i < 14; i++) { g.globalAlpha = c; this.box('#6a7020', 406 + ((i * 17) % 46), 86 + ((i * 29 + this.t * 12) % 72), 4, 4); } g.globalAlpha = 1;
+    g.font = '20px "Jersey 10", sans-serif'; g.textAlign = 'center'; g.fillStyle = c > 0.4 ? TONES.bad : c > 0.05 ? TONES.goal : TONES.cash; g.fillText(c > 0.4 ? 'Cloudy' : c > 0.05 ? 'Clearing' : 'Clear', 429, 196);
+    this.box('rgba(255,255,255,.18)', 20, 218, W - 40, 6); this.box(INK, 20, 218, (W - 40) * Math.min(1, j.time / FirstJar.LONG), 6);
   }
   private jars(j: Fill) {
     const { g } = this, base = 206, tall = 120, vape = this.kind === 'vaper', wide = vape ? 38 : 56, tint = j.lumpy ? '#6f9a48' : vape ? '#d8a83c' : '#b8752c';

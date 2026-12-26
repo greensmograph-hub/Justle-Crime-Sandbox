@@ -9,23 +9,23 @@ import { CURB, ROAD_HALF, SIDEWALK, lotFrame } from '../src/world/city';
 import { halves, inTheWay, layoutOf, SIZES } from '../src/world/blockScene';
 import { put, street } from './street';
 
-const GOODS: Good[] = ['chip', 'vapes', 'weed'], MOOD = { weed: 'relaxed', vapes: 'trendy', chip: 'rough' } as const;
+const GOODS: Good[] = ['chip', 'vapes', 'weed'], MOOD = { weed: 'relaxed', vapes: 'trendy', chip: 'rough', hooch: 'relaxed' } as const;
 const keep = (s: Sim, c: number) => { s.state.influence[c] = s.state.influence[c].map((_, f) => (f === 0 ? 80 : 0)); };
 function set(seed: number, good: Good, second?: Good) {
   const s = new Sim(seed), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), c = s.lot(b).corner, p = s.state.people.filter(q => q.job === 'street').slice(-1)[0];
-  furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 900, vapes: 900, chip: 900 }); s.assign(p, 'runner', b.lot); keep(s, c); s.state.hour = 12; expect(openCorner(s, c, p, good, second).ok).toBe(true);
+  furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 900, vapes: 900, chip: 900, hooch: 900 }); s.assign(p, 'runner', b.lot); keep(s, c); s.state.hour = 12; expect(openCorner(s, c, p, good, second).ok).toBe(true);
   return { s, b, c, p };
 }
 const days = (s: Sim, c: number, n: number) => { for (let h = 0; h < n * 24; h++) { keep(s, c); s.state.heat.fill(0); s.advance(1); } };
 /** A corner made to look like this all the way, without the weeks of selling. */
-const looks = (s: Sim, c: number, good: Good, level = 100) => { s.state.x.corners.moods[c] = { relaxed: 0, trendy: 0, rough: 0, [MOOD[good]]: level }; (s.state.x.corners.scenes ??= {})[c] = { good, level, sold: {} }; };
+const looks = (s: Sim, c: number, good: Exclude<Good, 'hooch'>, level = 100) => { s.state.x.corners.moods[c] = { relaxed: 0, trendy: 0, rough: 0, [MOOD[good]]: level }; (s.state.x.corners.scenes ??= {})[c] = { good, level, sold: {} }; };
 
 describe('the look of a block', () => {
   it('builds up a step a day with what sells, and goes when selling stops', () => {
     for (const good of GOODS) {
       const { s, c } = set(4, good), seen: number[] = [];
       for (let d = 0; d < 6; d++) { days(s, c, 1); seen.push(sceneOf(s, c)?.level ?? 0); }
-      expect(sceneOf(s, c)!.good).toBe(good); expect(seen[0]).toBeLessThanOrEqual(20); expect(seen[5]).toBeGreaterThanOrEqual(CORNERS.shows);
+      expect(sceneOf(s, c)!.good).toBe(good === 'hooch' ? 'weed' : good); expect(seen[0]).toBeLessThanOrEqual(20); expect(seen[5]).toBeGreaterThanOrEqual(CORNERS.shows);
       seen.forEach((v, i) => expect(v - (seen[i - 1] ?? 0)).toBeLessThanOrEqual(20));
       delete s.state.x.corners.pitches[c]; const top = sceneOf(s, c)!.level; days(s, c, 2); expect(sceneOf(s, c)?.level ?? 0).toBeLessThan(top); days(s, c, 40); expect(sceneOf(s, c)).toBeNull();
     }

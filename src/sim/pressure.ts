@@ -10,7 +10,7 @@ import { habit, working } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
 import { seeGang } from './unlocks';
 import { bodyOf } from './wellbeing';
-import { GOODS, SELL, held, kindOf, pitchAt, worked, type Good, type Pitch } from './corners';
+import { HABITS, SELL, type Habit, held, kindOf, pitchAt, worked, type Pitch } from './corners';
 
 /**
  * What can go wrong on a corner, and what helps: police sweeps and a lookout who whistles, gangs who push in and guards or a
@@ -130,7 +130,7 @@ export function warnSeller(sim: Sim, corner: number): Result {
 
 // ---------- the gangs' own corners ----------
 /** What a gang sells on its corners. It never changes. */
-export const wareOf = (sim: Sim, g: Gang): Good => GOODS[(Math.floor(habit(sim.state.seed, 77) * 3) + g) % 3];
+export const wareOf = (sim: Sim, g: Gang): Habit => HABITS[(Math.floor(habit(sim.state.seed, 77) * 3) + g) % 3];
 /** The gang that sells on a corner: one that holds it and has a shop there. */
 export function gangOn(sim: Sim, corner: number): Gang | 0 {
   const f = sim.control(corner); if (f <= 0 || !(GANGS as readonly number[]).includes(f) || outfitOf(sim, f as Gang)?.gone) return 0;

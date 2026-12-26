@@ -1,7 +1,7 @@
 import { clamp, dist2 } from '../core/rng';
 import { money } from '../core/money';
 import { WEAPONS, dropWeapon, giveWeapon, type WeaponId } from './arms';
-import { CORNERS, GOODS, SELL, kindOf, pitchAt, type Good } from './corners';
+import { CORNERS, GOODS, HABITS, SELL, kindOf, pitchAt, type Good } from './corners';
 import { ITEMS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { dealt } from './feds';
@@ -94,7 +94,7 @@ export const tradeOf = (r: Rise): Trade | null => { const k = TRADE_KEYS.reduce(
 /** For whoever writes the endings: how far each crew got, how loyal it is, and how it stands with the player. */
 export const crewRecords = (sim: Sim) => sim.state.x.rivals.crews.filter(c => riseOf(sim, c)).map(c => { const r = riseOf(sim, c)!; return { corner: c.corner, hustle: !!c.hustle, name: r.name, stage: r.stage, stageName: stageName(c, r), loyalty: r.loyalty, standing: r.standing, shape: shapeOf(r), trade: tradeOf(r), corners: turfOf(sim, c).length, clients: r.clients }; });
 /** What they sell in the street: the player's goods, or else something of their own. */
-export const wareOfCrew = (sim: Sim, c: CornerCrew): Good => { const k = riseOf(sim, c)?.deal?.item; return (GOODS as Item[]).includes(k!) ? (k as Good) : GOODS[bossOfCrew(sim, c).look % GOODS.length]; };
+export const wareOfCrew = (sim: Sim, c: CornerCrew): Good => { const k = riseOf(sim, c)?.deal?.item; return (GOODS as Item[]).includes(k!) ? (k as Good) : HABITS[bossOfCrew(sim, c).look % HABITS.length]; };
 
 // ---------- what changed ----------
 /** Notes where a crew stands now. Call what comes back afterwards for the words that say what moved, to end a message with. */
