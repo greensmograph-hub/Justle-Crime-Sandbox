@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArmsMesh, bend, blendArm, clipLength, curl, newArm, playClip, type Arm, type Clip } from './arms';
+import { ArmsMesh, HANDLE_AT, bend, blendArm, clipLength, curl, inLine, newArm, playClip, wrap, type Arm, type Clip } from './arms';
 import type { Stance, Walker } from '../game/walker';
 import type { WeaponId } from '../sim/arms';
 import type { Held } from '../sim/sim';
@@ -35,14 +35,16 @@ function loosen(out: Arm, side: number) { playClip(slack, 'relax', side); out.fi
 /** An arm for one of our own poses, with its fingers taken from a clip. The clips that open a hand each move only one. */
 function hold(out: Arm, [x, y, z, p, w, r]: Pose, side: number, fingers: Clip, t = 0) { if (fingers === 'open' && side) curl(out, 'push', 1, 0.4); else curl(out, fingers, side, t); if (fingers === 'grip') loosen(out, side); out.wrist.set(x, y, z); out.turn.setFromEuler(TURN.set(p, w, r)); return bend(out, side); }
 
-/** Puts a hand round a handle at `at`, which runs along `up`. */
+/** Puts a hand round a handle at `at`, which runs along `up`, with the forearm carrying straight on toward where `elbow` says. */
 const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), HANDLE = new THREE.Matrix4(), PALMED = new THREE.Vector3();
-function gripOn(out: Arm, side: number, at: THREE.Vector3, up: THREE.Vector3) {
-  curl(out, 'grip', side); loosen(out, side);
-  AX.copy(up).multiplyScalar(side ? 1 : -1); AZ.set(side ? -0.6 : 0.6, 0.25, 1).addScaledVector(AX, -AZ.dot(AX)).normalize(); AY.crossVectors(AZ, AX);
+const ELBOWS = [new THREE.Vector3(0.55, -0.55, 0.6), new THREE.Vector3(-0.75, -0.55, 0.35)];
+export function gripOn(out: Arm, side: number, at: THREE.Vector3, up: THREE.Vector3) {
+  wrap(out, side);
+  // Both thumbs point up the handle, and the hand rolls round it until the forearm runs on in a line.
+  AX.copy(up).multiplyScalar(side ? 1 : -1); AZ.copy(ELBOWS[side]).addScaledVector(AX, -AZ.copy(ELBOWS[side]).dot(AX)).normalize(); AY.crossVectors(AZ, AX);
   out.turn.setFromRotationMatrix(HANDLE.makeBasis(AX, AY, AZ));
-  out.wrist.copy(at).sub(PALMED.set(side ? -PALM[0] : PALM[0], PALM[1], PALM[2]).applyQuaternion(out.turn));
-  return bend(out, side);
+  out.wrist.copy(at).sub(PALMED.set(side ? -HANDLE_AT[0] : HANDLE_AT[0], HANDLE_AT[1], HANDLE_AT[2]).applyQuaternion(out.turn));
+  return inLine(out, AZ);
 }
 
 /** What the player sees of themself: arms, and whatever is in them. */
@@ -105,15 +107,15 @@ export class HandsView {
     const level = Math.floor(tool.grime * 4);
     if (level !== this.dirty) { this.dirty = level; const m = new MeshBuilder(); headShape(m, tool.kind, level / 4); this.head.geometry.dispose(); this.head.geometry = m.build(); }
     const face = this.face.set(...tool.normal).applyQuaternion(this.inverse), socket = this.socket.copy(tip).addScaledVector(face, 0.11);
-    // The hands stay low and to the right, and follow the head a little way.
-    const grip = this.grip.set(0.27 + Math.max(-0.1, Math.min(0.1, tip.x * 0.2)), -0.36 + Math.max(-0.05, Math.min(0.05, (tip.y + 0.9) * 0.06)), -0.5);
+    // The hands stay to the right and follow the head a little way, coming up as it goes out of sight below so both stay in view.
+    const grip = this.grip.set(0.2 + Math.max(-0.07, Math.min(0.07, tip.x * 0.15)), -0.25 + Math.max(0, Math.min(0.07, -(tip.y + 0.6) * 0.09)), -0.52);
     const up = this.along.copy(grip).sub(socket).normalize();
     gripOn(right, 0, grip, up);
-    gripOn(left, 1, this.low.copy(grip).addScaledVector(up, -Math.min(0.25, grip.distanceTo(socket) * 0.3)), up);
-    this.pole.position.copy(socket); this.pole.quaternion.setFromUnitVectors(AY.set(0, 1, 0), up); this.pole.scale.set(1, grip.distanceTo(socket) + 0.17, 1);
+    gripOn(left, 1, this.low.copy(grip).addScaledVector(up, -Math.min(0.22, grip.distanceTo(socket) * 0.26)), up);
+    this.pole.quaternion.setFromUnitVectors(AY.set(0, 1, 0), up); this.pole.scale.set(1, grip.distanceTo(socket) + 0.1, 1);
     // The head lies on the surface with its front away from the player.
     AY.copy(face); AZ.copy(up).addScaledVector(AY, -up.dot(AY)).normalize(); AX.crossVectors(AY, AZ);
-    this.head.position.copy(tip); this.head.quaternion.setFromRotationMatrix(HANDLE.makeBasis(AX, AY, AZ));
+    this.head.quaternion.setFromRotationMatrix(HANDLE.makeBasis(AX, AY, AZ));
   }
 
   update(dt: number, held: Held | null, weapon: number, id: WeaponId | null, p: Stance, body: Walker, hidden: boolean, ads = 0, /** The bar of a hand truck, as up from the eyes and ahead of them (ahead is negative), to put both hands on. */ bar: { y: number; z: number } | null = null, /** A cleaning tool out, and the camera that sees where it is working. */ job: Tool | null = null, camera: THREE.Camera | null = null) {
@@ -127,9 +129,9 @@ export class HandsView {
     const s = this.sway, turn = Math.atan2(Math.sin(p.yaw - s.yaw), Math.cos(p.yaw - s.yaw)), nod = p.pitch - s.pitch; s.yaw = p.yaw; s.pitch = p.pitch;
     if (dt > 0) { s.x += (Math.max(-1, Math.min(1, turn / dt / 6)) - s.x) * k(9); s.y += (Math.max(-1, Math.min(1, nod / dt / 6)) - s.y) * k(9); }
 
-    const full = !!this.held && this.shown[0] === 'h', w = this.weapon, cleaning = !full && !!job && !!camera && this.shown === `t${job.kind}`, run = full || cleaning ? 0 : Math.min(1, body.rush), busy = !full && this.hit < LENGTH[w], gait = Math.min(1.5, body.gait), climb = body.climb, { next, aside } = this;
+    const full = !!this.held && this.shown[0] === 'h', w = this.weapon, /** Something for cleaning is in the hands, out or on its way away. */ tooled = !full && this.shown[0] === 't', cleaning = tooled && !!job && !!camera && this.shown === `t${job.kind}`, two = tooled && this.head.visible, run = full || tooled ? 0 : Math.min(1, body.rush), busy = !full && this.hit < LENGTH[w], gait = Math.min(1.5, body.gait), climb = body.climb, { next, aside } = this;
     this.stowed += ((busy || climb ? 0 : run) - this.stowed) * k(busy ? 30 : 9);
-    if (full) for (const i of [0, 1]) hold(next[i], i ? flip(CARRY) : CARRY, i, 'open'); else if (cleaning) this.clean(job!, camera!); else this.armed(w);
+    if (full) for (const i of [0, 1]) hold(next[i], i ? flip(CARRY) : CARRY, i, 'open'); else if (cleaning) this.clean(job!, camera!); else if (!tooled) this.armed(w);
     let speed = busy || cleaning ? 60 : 24;
     // Both hands stay on the bar wherever the eyes turn.
     const push = !full && !!bar && this.shown === 'bar';
@@ -141,13 +143,13 @@ export class HandsView {
       if (w === 2) swing[0] = [0.2, -0.25 + f * 0.02, -0.36, -0.55, 0.75, -1.35]; if (w === 1) swing[0] = [0.27, -0.27 + f * 0.03, -0.34, 0.9, 0.1, -1.2];
       for (const i of [0, 1]) blendArm(next[i], hold(aside, swing[i], i, w && !i ? 'grip' : 'guard'), this.stowed);
     }
-    if (climb && !full) {
+    if (climb && !full && !tooled) {
       // Both palms land on the ledge, then push it down past the hips.
       const press = Math.max(0, (climb.t - 0.3) / 0.7), up = Math.min(1, climb.t / 0.2), palm: Pose = [0.2, -0.13 - press * 0.42, -0.42 + press * 0.12, 0.25 + press * 0.5, 0.2, 0.05]; speed = 40;
       blendArm(next[1], hold(aside, flip(palm), 1, 'open'), up); if (!w) blendArm(next[0], hold(aside, palm, 0, 'open'), up); else { next[0].wrist.y -= 0.12 * up; next[0].elbow.y -= 0.12 * up; }
     }
     // Reaching out to use something with the left hand.
-    const reach: Clip = this.push ? 'push' : 'grab', span = clipLength(reach) / 1.5, touching = this.touch < span && !busy && !full && !climb && !push;
+    const reach: Clip = this.push ? 'push' : 'grab', span = clipLength(reach) / 1.5, touching = this.touch < span && !busy && !full && !climb && !push && !(tooled && job?.working);
     if (touching) blendArm(next[1], playClip(aside, reach, 1, this.touch * 1.5), Math.min(1, this.touch / 0.08, (span - this.touch) / 0.12));
 
     // The wrist tips a bat forward, most of all as it lands.
@@ -157,9 +159,12 @@ export class HandsView {
     const x = (Math.sin(p.bob) * 0.011 * gait - s.x * 0.035) * still, y = ((1 + Math.cos(p.bob * 2)) * -0.008 * gait + breath + body.dip * 0.35 - air * 0.025 - s.y * 0.03) * still - down * 0.42;
     LEAN.setFromEuler(TURN.set((body.dip * 0.6 - s.y * 0.07) * still - down * 0.5, s.x * 0.09 * still, s.x * 0.05 * still));
     this.now.forEach((a, i) => {
+      // Hands on a handle go exactly where it goes: no lag, sway or stride of their own, only down and up to change.
+      if (tooled) { blendArm(a, next[i], touching && i ? 1 - Math.exp(-40 * dt) : 1); const d = this.drawn[i]; blendArm(d, a, 1); d.wrist.y -= down * 0.42; d.elbow.y -= down * 0.42; return; }
       blendArm(a, next[i], k(speed)); const d = this.drawn[i]; blendArm(d, a, 1); d.elbow.sub(a.wrist).applyQuaternion(LEAN).add(a.wrist); d.turn.premultiply(LEAN); OFF.set(x, y, 0); d.wrist.add(OFF); d.elbow.add(OFF);
     });
-    this.arms.shown[1] = (cleaning ? job!.kind !== 'sprayer' : false) || full || push || (!cleaning && w !== 1) || this.stowed > 0.05 || !!climb || touching; this.arms.pose(this.drawn);
+    if (two) { this.pole.position.set(this.socket.x, this.socket.y - down * 0.42, this.socket.z); this.head.position.set(this.tip.x, this.tip.y - down * 0.42, this.tip.z); }
+    this.arms.shown[1] = two || full || push || (!tooled && w !== 1) || this.stowed > 0.05 || !!climb || touching; this.arms.pose(this.drawn);
     const l = this.drawn[1]; this.watch.scale.setScalar(this.arms.shown[1] ? 1 : 0); AXIS.subVectors(l.elbow, l.wrist).normalize(); this.watch.position.copy(l.wrist).addScaledVector(AXIS, 0.004);
     // Along the forearm, with its face on the back of the wrist.
     UP.set(0, 1, 0).applyQuaternion(l.turn).addScaledVector(AXIS, -UP.dot(AXIS)).normalize(); SIDE.crossVectors(UP, AXIS); this.watch.quaternion.setFromRotationMatrix(BASIS.makeBasis(SIDE, UP, AXIS));

@@ -39,16 +39,18 @@ export function headShape(m: MeshBuilder, kind: 'mop' | 'broom', grime = 0) {
     a.tube(0, 0.11, 0, 0, 0.145, 0, 0.02, a.flat(0x3a3d42, 0.4), 0.016, 8, true);
     return;
   }
-  // A clamp over a fan of cotton strings lying on the floor.
+  // A wide clamp over a thick fan of cotton strings lying on the floor.
   const clamp = a.flat(0x2a6ac8, 0.6), metal = a.flat(0xb8bcc4, 0.5);
-  a.block(-0.085, 0.06, -0.028, 0.085, 0.092, 0.028, clamp, clamp, 0.01);
-  a.tube(0, 0.085, 0, 0, 0.14, 0, 0.02, metal, 0.015, 8, true);
+  a.block(-0.14, 0.072, -0.034, 0.14, 0.11, 0.034, clamp, clamp, 0.012);
+  a.tube(0, 0.1, 0, 0, 0.14, 0, 0.022, metal, 0.016, 8, true);
   const mix = (c: number, d: number, k: number) => [16, 8, 0].reduce((out, s) => out | (Math.round(((c >> s) & 255) * (1 - k) + ((d >> s) & 255) * k) << s), 0);
   const tones = [0xeae6da, 0xd6d0c0, 0xc4ccd4].map(c => a.flat(mix(c, 0x6a5436, Math.min(1, grime) * 0.85), 0.55));
-  for (let i = 0; i < 30; i++) {
-    const t = (i / 30) * Math.PI * 2, far = 0.11 + ((i * 13) % 7) * 0.012, x = Math.cos(t) * far * 1.45, z = Math.sin(t) * far * 0.8, p = tones[i % 3];
-    a.tube(Math.cos(t) * 0.05, 0.065, Math.sin(t) * 0.014, x * 0.62, 0.028, z * 0.62, 0.0095, p, 0.0095, 5);
-    a.tube(x * 0.62, 0.028, z * 0.62, x, 0.008, z + ((i % 3) - 1) * 0.02, 0.0095, p, 0.0075, 5, true);
+  // Two rings of strings, long ones flat on the floor and shorter ones heaped over them.
+  for (const [n, out, lift, turn] of [[34, 0.175, 0, 0], [20, 0.11, 0.022, 0.17]] as const) for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2 + turn, far = out + ((i * 13) % 7) * 0.008, x = Math.cos(t) * far * 1.45, z = Math.sin(t) * far * 0.85, p = tones[(i + (lift ? 1 : 0)) % 3];
+    const rx = Math.cos(t) * 0.11, rz = Math.sin(t) * 0.02, mx = x * 0.65, mz = z * 0.65;
+    a.tube(rx, 0.074, rz, mx, 0.036 + lift, mz, 0.017, p, 0.017, 4);
+    a.tube(mx, 0.036 + lift, mz, x, 0.012 + lift, z + ((i % 3) - 1) * 0.022, 0.017, p, 0.012, 4, true);
   }
 }
 

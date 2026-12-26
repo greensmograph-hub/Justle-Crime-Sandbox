@@ -3,6 +3,9 @@ import { buildLevel } from '../src/interiors/build';
 import { cloudsOf, press, putAway, takeOut, toolOut, cycleTool } from '../src/game/dirt';
 import { vermin } from '../src/game/pests';
 import { MeshBuilder } from '../src/render/mesh';
+import { HANDLE_AT, newArm } from '../src/render/arms';
+import { gripOn } from '../src/render/hands';
+import * as THREE from 'three';
 import { toolShape } from '../src/render/tools';
 import { DIRT, FULL, HALLS, dirtAt, dirtDust, dirtOf, patchesOf, setDirt, swept, wipe, wipedOf } from '../src/sim/dirt';
 import { pestsAt, pestsOf } from '../src/sim/pests';
@@ -92,6 +95,16 @@ describe('wiping a place clean', () => {
 });
 
 describe('tools in the hands', () => {
+  it('puts the handle through each palm, with the forearm running straight on from the hand', () => {
+    for (const side of [0, 1]) for (const dir of [[0.2, 0.55, 0.8], [0, 0.9, 0.4], [-0.1, -0.5, 0.85]]) {
+      const up = new THREE.Vector3(...dir as [number, number, number]).normalize(), at = new THREE.Vector3(0.2, -0.3, -0.5), arm = gripOn(newArm(), side, at, up);
+      const palm = new THREE.Vector3(side ? -HANDLE_AT[0] : HANDLE_AT[0], HANDLE_AT[1], HANDLE_AT[2]).applyQuaternion(arm.turn).add(arm.wrist);
+      expect(palm.distanceTo(at)).toBeLessThan(1e-6);
+      expect(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(arm.turn).dot(up))).toBeCloseTo(1);
+      expect(new THREE.Vector3(0, 0, 1).applyQuaternion(arm.turn).dot(arm.elbow.clone().sub(arm.wrist).normalize())).toBeCloseTo(1);
+    }
+  });
+
   it('takes out the mop and then the sprayer with one key, and holds the fist while either is out', () => {
     const s = new Sim(9), b = ownShop(s), g = street(9, s);
     s.state.bag.bugspray = 0;
