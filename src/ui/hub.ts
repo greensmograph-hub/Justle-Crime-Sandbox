@@ -201,7 +201,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
 
   if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist')));
 
-  if (sec === 'Me') return view({ body: meView(g, panel, { rows: n => hooks.pages().rows(n) }) });
+  if (sec === 'Me') return view({ body: meView(g, panel) });
 
   const pickName = world.includes(st.sub.World) ? st.sub.World : world[0];
   st.sub.World = pickName;

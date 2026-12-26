@@ -84,7 +84,7 @@ export class Panel {
     // Opening a screen that is already behind this one goes back to it, rather than stacking a second copy.
     if (fresh) { const at = this.trail.findIndex(t => t.title === v.title); if (at >= 0) this.trail.length = at; }
     this.title = v.title; this.rail = v.hub?.rail ?? [];
-    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, crewed = this.el.querySelector('.crewlist')?.scrollTop ?? 0, filed = this.el.querySelector('.dossiers')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, crewed = this.el.querySelector('.crewlist')?.scrollTop ?? 0, filed = this.el.querySelector('.dossiers')?.scrollTop ?? 0, packed = [...this.el.querySelectorAll('.mecol')].map(e => e.scrollTop), racked = this.el.querySelector('.mecloset')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
     x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', `msg${v.hub && this.msg ? ` ${this.msgTone}` : ''}`, msg), x);
@@ -144,6 +144,6 @@ export class Panel {
       screen.push(main, foot);
     } else screen.push(body, foot);
     this.el.className = `${v.tone ?? 'goal'}${this.wide || v.hub ? ' wide' : ''}${v.skin ? ` ${v.skin}` : ''}${v.hub ? ' hubbed' : ''}`; this.el.setAttribute('aria-label', v.title); this.el.replaceChildren(...screen); this.el.hidden = false;
-    if (!fresh) { body.scrollTop = old; const list = this.el.querySelector('.hublist'); if (list) list.scrollTop = listed; const hands = this.el.querySelector('.crewlist'); if (hands) hands.scrollTop = crewed; const files = this.el.querySelector('.dossiers'); if (files) files.scrollTop = filed; if (v.skin === 'plan') col.scrollTop = side; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
+    if (!fresh) { body.scrollTop = old; const list = this.el.querySelector('.hublist'); if (list) list.scrollTop = listed; const hands = this.el.querySelector('.crewlist'); if (hands) hands.scrollTop = crewed; const files = this.el.querySelector('.dossiers'); if (files) files.scrollTop = filed; this.el.querySelectorAll('.mecol').forEach((e, i) => { e.scrollTop = packed[i] ?? 0; }); const rack = this.el.querySelector('.mecloset'); if (rack) rack.scrollTop = racked; if (v.skin === 'plan') col.scrollTop = side; [...this.el.querySelectorAll('button')][focus]?.focus({ preventScroll: true }); }
   }
 }
