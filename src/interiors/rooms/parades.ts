@@ -110,8 +110,26 @@ export const PARADES: Partial<Record<BizKind, Decorator>> = {
   records: k => {
     lights(k, 0xffe8c0); const oak = k.paint('wood', 0xb08050), cover = (h: number) => k.paint('covers', h, 0.55);
     // Bins of records to flick through, a listening post, posters and a drum kit in the corner.
-    k.rows(1.5, 0.95, 0.9, 0.95, (s, i) => { const a = s.art; a.loft([0, 0, 1.5, 0.95], 0.45, [-0.02, -0.02, 1.52, 0.97], 0.85, oak, k.flat(0x2a1c14)); for (const x of [0.05, 1.37]) for (const z of [0.05, 0.82]) a.box(x, 0, z, x + 0.08, 0.45, z + 0.08, oak); for (let q = 0; q < 3; q++) for (const z of [0.1, 0.55]) for (let j = 0; j < 3; j++) a.quad([0.08 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 1.05, z + j * 0.1 - 0.06], [0.08 + q * 0.48, 1.05, z + j * 0.1 - 0.06], cover([0xffffff, 0xffd0c0, 0xc0e0ff][(q + j + i) % 3])); s.solid(0, 0, 0, 1.5, 0.95, 0.95); if (i < 4) maybe(k, s, 0.75, 1.25, 0.55, 'guest', true); }, many(k, 3) + 1);
-    const b = k.against(1.5, 0.5, 1, 0.7, SIDES); if (b) { const a = b.art; b.box(0, 0, 0, 1.5, 0.92, 0.5, oak); for (const x of [0.1, 0.8]) { a.block(x, 0.92, 0.06, x + 0.46, 1.04, 0.44, k.flat(0x2a2a2e)); a.can(x + 0.2, 0.25, 0.15, 1.04, 1.055, k.flat(0x101012), undefined, 14); a.can(x + 0.2, 0.25, 0.05, 1.055, 1.06, k.flat(0xd84030), undefined, 8); a.tube(x + 0.4, 1.09, 0.12, x + 0.29, 1.07, 0.3, 0.008, k.flat(0xc0c4c8), 0.008, 4); } b.person(0.6, 0.85, 'guest', true); }
+    k.rows(1.5, 0.95, 0.9, 0.95, (s, i) => { const a = s.art; a.loft([0, 0, 1.5, 0.95], 0.45, [-0.02, -0.02, 1.52, 0.97], 0.85, oak, k.flat(0x2a1c14)); for (const x of [0.05, 1.37]) for (const z of [0.05, 0.82]) a.box(x, 0, z, x + 0.08, 0.45, z + 0.08, oak); for (let q = 0; q < 3; q++) for (const z of [0.1, 0.55]) for (let j = 0; j < 3; j++) a.quad([0.08 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 0.78, z + j * 0.1], [0.44 + q * 0.48, 1.05, z + j * 0.1 - 0.06], [0.08 + q * 0.48, 1.05, z + j * 0.1 - 0.06], cover([0xffffff, 0xffd0c0, 0xc0e0ff][(q + j + i) % 3])); k.trim.push(() => {
+      for (let q = 0; q < 3; q++) {
+        const x = 0.04 + q * 0.48;
+        a.box(x, 0.85, 0.03, x + 0.023, 0.96, 0.93, oak);
+        for (const z of [0.1, 0.55]) {
+          const h = z + 0.32;
+          a.quad([x + 0.045, 0.85, h], [x + 0.4, 0.85, h], [x + 0.4, 1.02, h - 0.044], [x + 0.045, 1.02, h - 0.044], cover(0xe8ded0));
+          a.box(x + 0.05, 1.016, h - 0.05, x + 0.17, 1.075, h - 0.035, k.flat(0xffe8ae));
+        }
+      }
+    });
+    s.solid(0, 0, 0, 1.5, 0.95, 0.95); if (i < 4) maybe(k, s, 0.75, 1.25, 0.55, 'guest', true); }, many(k, 3) + 1);
+    const b = k.against(1.5, 0.5, 1, 0.7, SIDES); if (b) { const a = b.art; b.solid(0, 0, 0, 1.5, 0.92, 0.5);
+      b.box(0, 0.84, 0, 1.5, 0.92, 0.5, oak, undefined, false);
+      k.fittings = () => {
+        a.box(0, 0, 0, 1.5, 0.84, 0.09, k.flat(0x2e221d));
+        for (const x of [0, 0.72, 1.44]) a.box(x, 0, 0.09, x + 0.06, 0.84, 0.5, oak);
+        for (const y of [0.06, 0.42]) a.box(0, y, 0.09, 1.5, y + 0.04, 0.5, oak);
+        for (const x of [0.08, 0.8]) a.box(x, 0.1, 0.13, x + 0.47, 0.4, 0.46, cover(0xdce2ec));
+      }; for (const x of [0.1, 0.8]) { a.block(x, 0.92, 0.06, x + 0.46, 1.04, 0.44, k.flat(0x2a2a2e)); a.can(x + 0.2, 0.25, 0.15, 1.04, 1.055, k.flat(0x101012), undefined, 14); a.can(x + 0.2, 0.25, 0.05, 1.055, 1.06, k.flat(0xd84030), undefined, 8); a.tube(x + 0.4, 1.09, 0.12, x + 0.29, 1.07, 0.3, 0.008, k.flat(0xc0c4c8), 0.008, 4); } b.person(0.6, 0.85, 'guest', true); }
     const d = k.against(1.7, 1.3, 1.2, 0.2, ['front', ...SIDES]); if (d) { M.drumKit(d.art.at(0.85, 0, 0.55), 0xd8a030); d.solid(0.2, 0, 0.1, 1.5, 1, 1.1); } for (let i = 0; i < 2; i++) { const s = k.against(0.5, 0.4, 1.2, 0, SIDES); if (s) { M.speaker(s.art, 0.03, 0.02, 0.44, 1.15, 0.36); s.solid(0, 0, 0, 0.5, 1.15, 0.4); } }
     for (let i = 0; i < 8; i++) k.hang(0.5, i % 2 ? 1.2 : 1.8, i % 2 ? 1.7 : 2.3, k.paint(i % 3 ? 'covers' : 'poster', 0xffffff, 0.5), SIDES, k.flat(0x1c1c20)); guest(k, 1);
   },

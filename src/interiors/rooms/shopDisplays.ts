@@ -71,6 +71,11 @@ export function tapes(a: Shape, width: number) {
 
 export function displays(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, z = k.d - COUNTER, span = z - 1.65;
+  if (l.biz === 'records') {
+    const counter = a.at(w - 0.1, 0.2, z - 0.02, Math.PI);
+    frame(counter, w - 1.4, 0.75, ink);
+    for (let x = 0.6; x < w - 1.5; x += 0.6) counter.box(x, 0, 0, x + 0.025, 0.75, 0.025, a.flat(ink));
+  }
   if (l.biz === 'video') tapes(a.at(w - 0.4, 0, 0.8, -Math.PI / 2), span);
   if (l.biz === 'phones' && shopStyle(l).v !== 1) {
     const wall = a.at(w - 0.7, 0, 0.8, -Math.PI / 2);
