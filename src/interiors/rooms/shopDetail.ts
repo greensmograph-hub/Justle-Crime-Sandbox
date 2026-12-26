@@ -20,7 +20,7 @@ export function shelves(a: Shape, w: number, h: number, rows: number, color: num
   const bays = Math.ceil(w / 1.65);
   for (let i = 0; i <= bays; i++) {
     const x = i * (w - 0.035) / bays;
-    a.box(x, 0, 0, x + 0.035, h, 0.09, p);
+    a.face(x, 0, x + 0.035, h, 0.004, p);
   }
   for (let i = 0; i <= rows; i++) {
     const y = (h - 0.04) * i / rows;
@@ -30,12 +30,12 @@ export function shelves(a: Shape, w: number, h: number, rows: number, color: num
       const x = (j + 0.5) * w / bays;
       a.face(x - 0.065, y + 0.005, x + 0.065, y + 0.035, 0.107, tag);
     }
-    if (bottles && !a.lite && w > 0.8) {
+    if (bottles && !a.lite && w > 0.8 && i % 2 === 0) {
       const base = y + 0.04, height = Math.min(0.27, h / rows - 0.065);
-      for (let j = 0; j < 3; j++) {
-        const x = (i % 2 ? w - 0.36 : 0.12) + j * 0.105;
+      for (let j = 0; j < 2; j++) {
+        const x = (i % 4 ? w - 0.36 : 0.12) + j * 0.105;
         a.lathe(x, 0.053, [[0.041, base], [0.041, base + height * 0.68], [0.018, base + height * 0.8], [0.018, base + height], [0, base + height]], a.flat([0x38583b, 0x843f25, 0xa37830][j]), 5);
-        a.face(x - 0.026, base + 0.04, x + 0.026, base + 0.11, 0.094, tag);
+        a.face(x - 0.024, base + 0.04, x + 0.024, base + 0.11, 0.092, tag);
       }
     }
   }
