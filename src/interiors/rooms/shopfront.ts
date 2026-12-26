@@ -88,7 +88,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
   const back = (u0: number, y0: number, u1: number, y1: number, p: Paint, out = 0.03) => { u0 = Math.max(u0, L); if (u1 - u0 > 0.05) o.face(u0, D - out, u1, D - out, y0, y1, p); };
   const front = (u0: number, y0: number, u1: number, y1: number, p: Paint) => o.face(u0, c0 - 0.02, u1, c0 - 0.02, y0, y1, p);
   const onLeft = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = 0.03) => o.face(u, v0, u, v1, y0, y1, p), onRight = (v0: number, y0: number, v1: number, y1: number, p: Paint, u = W - 0.03) => o.face(u, v1, u, v0, y0, y1, p);
-  const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0));
+  const counter = (side: Paint, top: Paint, h = 1.05) => o.box(1.2, c0, W, c1, 0, h, side, top, true), till = (u = W * 0.72, h = 1.05) => o.box(u, c0 + 0.12, u + 0.4, c0 + 0.5, h, h + 0.28, F(0x4a4c50), F(0xc8c4b0), false, true);
   /** A lit sign over the back wall. */
   const sign = (color: number, ink = 0xfff4d8) => { back(0.3, 2.2, E, 2.62, F(color, 1), 0.05); for (let u = L + 0.7; u < Math.min(E - 0.8, L + 4.4); u += 0.62) back(u, 2.32, u + 0.44, 2.5, F(ink, 1), 0.07); };
   // Cash drawers on the staff side of the counter, and a check casher's little safe.
