@@ -46,19 +46,22 @@ export function breakIn(sim: Sim, pc: Furn, rng: Rng): string | null {
 }
 
 export const computers = (sim: Sim) => sim.state.furn.filter(f => f.kind === 'computer');
-/** The two programs that are not on a computer until there is a use for them. Once on, they stay. */
-export type Program = 'coin' | 'virus';
-const INSTALLED: Record<Program, string> = { coin: 'CoinTrader 98 is now on your computer', virus: 'ShieldGuard 2000 is now on your computer: there is something on it worth hacking' };
+/** The programs that are not on a computer until there is a use for them. Once on, they stay. */
+export type Program = 'coin' | 'clicks' | 'gigs' | 'virus';
+const INSTALLED: Record<Program, string> = { coin: 'CoinTrader 98 is now on your computer', clicks: 'ClickBroker is now on your computer', gigs: 'RenderMail is now on your computer', virus: 'ShieldGuard 2000 is now on your computer: there is something on it worth hacking' };
 export function installed(sim: Sim, app: Program) {
   const s = sim.state, h = s.x.hacking; if (h.apps?.[app]) return true;
   const has = (...kinds: string[]) => s.furn.some(f => kinds.includes(f.kind));
+  const owns = (kind: 'rig' | 'phonewall' | 'node') => has(kind) || s.crates.some(c => c.furn === kind);
+  if (app === 'clicks') return owns('phonewall') || s.online.clicks > 0;
+  if (app === 'gigs') return owns('node') || s.online.rep > 0 || s.online.gigs.some(j => j.taken);
   // A rig or coin in hand is crypto. Anything hackers would want, or a save that already guards against them, is the rest.
-  return app === 'coin' ? has('rig') || s.crates.some(c => c.furn === 'rig') || s.online.coins > 0 || hasKiosk(sim)
+  return app === 'coin' ? owns('rig') || s.online.coins > 0 || hasKiosk(sim)
     : has('rig', 'phonewall', 'node', 'burner') || s.online.coins > 0 || h.log.length > 0 || computers(sim).some(pc => pc.av || pc.subs);
 }
 /** Keeps a program once it has arrived, and says so the once. */
 function install(sim: Sim) {
-  for (const app of ['coin', 'virus'] as const) if (!sim.state.x.hacking.apps?.[app] && installed(sim, app)) { (sim.state.x.hacking.apps ??= {})[app] = true; sim.say(`${INSTALLED[app]}.`); }
+  for (const app of ['coin', 'clicks', 'gigs', 'virus'] as const) if (!sim.state.x.hacking.apps?.[app] && installed(sim, app)) { (sim.state.x.hacking.apps ??= {})[app] = true; sim.say(`${INSTALLED[app]}.`); }
 }
 /** Anti-virus on this computer, 0 to 3. A licence bought outright in an older save counts as the first level. */
 export const avLevel = (pc: Furn) => Math.min(HACK.av.levels, (pc.av ? 1 : 0) + (pc.subs ?? 0));
