@@ -157,7 +157,7 @@ export function shopFixtures(l: Lot, o: Fixtures) {
     }
     case 'video': {
       counter(P('panel', 0x5060a0, 1.5), F(0xd8d0b8)); front(1.2, 0.8, W, 0.9, F(0xffd040, 1)); back(0.3, 0.3, E, 2.1, P('covers', 0xffffff, 1.6)); sign(kind ? 0xd06010 : 0x2030a0, 0xffe040); till();
-      o.box(W - 0.4, 0.8, W, lane, 0, 1.9, P('covers', 0xffffff, 1.6), undefined, true); o.box(1.3, D - 2.2, 2.1, D - 1.6, 2.05, 2.6, F(0x26262a)); o.face(1.36, D - 2.22, 2.04, D - 2.22, 2.1, 2.55, F(rng.pick([0x5a90c8, 0xc86a50, 0x60a870]), 1)); break;
+      o.box(W - 0.4, 0.8, W, lane, 0, 1.9, P('covers', 0xffffff, 1.6), undefined, true); o.box(1.3, D - 2.2, 2.1, D - 1.6, 2.05, 2.6, F(0x26262a), F(rng.pick([0x5a90c8, 0xc86a50, 0x60a870]), 1), false, true); break;
     }
     case 'garden': {
       counter(P('crate', 0xe8d8c0, 1.1), P('wood', 0xd8c0a0)); back(0.3, 0.9, Math.min(E, 3.4), 2.1, P('covers', 0xc8f0b0, 1.5)); if (E > 4) back(3.6, 0.2, E, 2.1, P('shelf', 0xb8d0a0, 1.6)); sign(0x2f7a3c); till();

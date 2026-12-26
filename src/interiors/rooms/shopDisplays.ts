@@ -55,8 +55,23 @@ export function jewelryCase(k: Kit, s: Spot) {
   });
 }
 
+export function tapes(a: Shape, width: number) {
+  shelves(a, width, 1.9, 5, 0x292b3c);
+  for (let i = 0; i < 5; i++) {
+    const y = i * 1.86 / 5 + 0.04;
+    for (let x = 0.08 + (i % 2) * 0.28; x < width - 0.25; x += 1.3) {
+      a.box(x, y, 0, x + 0.21, y + 0.27, 0.08, a.flat(0x20222c));
+      for (let j = 0; j < 3; j++) {
+        const u = x + j * 0.07;
+        a.face(u, y + 0.025, u + 0.062, y + 0.235, 0.081, a.flat([0xd88c2c, 0xe2e2dc, 0xb0382c][(j + i) % 3]));
+      }
+    }
+  }
+}
+
 export function displays(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, z = k.d - COUNTER, span = z - 1.65;
+  if (l.biz === 'video') tapes(a.at(w - 0.4, 0, 0.8, -Math.PI / 2), span);
   if (l.biz === 'phones' && shopStyle(l).v !== 1) {
     const wall = a.at(w - 0.7, 0, 0.8, -Math.PI / 2);
     caseFront(wall, span, 1.6);
