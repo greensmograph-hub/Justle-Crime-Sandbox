@@ -70,8 +70,8 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
   }
 }
 
-export function shopDetail(k: Kit) {
-  const l = k.plan.lot, a = k.shape(), w = k.w, d = k.d, z = d - COUNTER;
+export function shopDetail(k: Kit, a: Shape) {
+  const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
   checkout(k, a, w, z);
   if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
@@ -95,7 +95,7 @@ export function shopDetail(k: Kit) {
  * when both objects share the counter, including in a narrow corner shop. */
 export function warmer(a: Shape, w: number, h: number, d: number, gap?: number) {
   const rim = a.flat(steel), enamel = a.flat(0xb83f2b), bun = a.flat(0xe69945);
-  a.block(0, h - 0.055, 0, w, h, d, rim, rim, 0.008);
+  if (gap === undefined) a.block(0, h - 0.055, 0, w, h, d, rim, rim, 0.008);
   a.box(0, h - 0.065, 0, w, h - 0.055, d, a.flat(cream, 1));
   for (const x of [0, w - 0.024]) for (const z of [0, d - 0.024]) a.box(x, 0, z, x + 0.024, h - 0.065, z + 0.024, rim);
   const n = Math.max(1, Math.floor(w / 0.24));
@@ -113,8 +113,8 @@ export function warmer(a: Shape, w: number, h: number, d: number, gap?: number) 
 export function coffee(a: Shape) {
   const black = a.flat(charcoal), metal = a.flat(steel), red = a.flat(0xcc4020);
   a.block(0, 0, 0, 0.36, 0.07, 0.32, black);
-  a.box(0.015, 0.07, 0, 0.345, 0.41, 0.073, metal);
-  a.block(0, 0.38, 0, 0.36, 0.5, 0.32, black, metal);
+  a.box(0.015, 0.07, 0, 0.345, 0.38, 0.073, metal);
+
   a.face(0.04, 0.4, 0.09, 0.45, 0.322, red);
   a.can(0.18, 0.19, 0.045, 0.337, 0.38, black);
   a.can(0.18, 0.19, 0.118, 0.07, 0.086, metal);
@@ -123,7 +123,7 @@ export function coffee(a: Shape) {
   a.box(0.324, 0.17, 0.17, 0.35, 0.245, 0.21, black);
   a.tube(0.12, 0.24, 0.19, 0.04, 0.3, 0.19, 0.026, metal, 0.018, 5);
   a.can(0.18, 0.16, 0.132, 0.5, 0.518, metal);
-  a.lathe(0.18, 0.16, [[0.105, 0.518], [0.137, 0.56], [0.137, 0.67], [0.085, 0.735], [0.095, 0.77], [0, 0.77]], [metal, a.flat(0x522c20), metal, black, black], 8);
+
 }
 
 export function cooler(a: Shape, w: number, n: number) {
@@ -141,7 +141,7 @@ export function cooler(a: Shape, w: number, n: number) {
 
 export function aisleEnd(a: Shape, w: number, d: number, accent: number) {
   const trim = a.flat(steel), label = a.flat(cream);
-  a.box(0, 1.35, d / 2 - 0.018, w, 1.5, d / 2 + 0.018, a.flat(accent));
+  a.box(0, 1.35, d / 2 - 0.018, w, 1.5, d / 2 - 0.001, a.flat(accent));
   for (const y of [1.35, 1.485]) a.box(0, y, d / 2 - 0.025, w, y + 0.015, d / 2 + 0.025, trim);
   for (let i = 0; i < 3; i++) {
     const x = 0.06 + i * 0.11;

@@ -26,27 +26,35 @@ const wall = (k: Kit) => k.frame('left', 0, 0, k.d, 0.05);
 
 const corner: Decorator = k => {
   strips(k); const f = plan(k), { s } = f;
-  const chest = put(k, 'left', 0, 1, Math.min(1.6, deep(f.all)), 0.75); if (chest) { chest.box(0, 0, 0, chest.w, 0.85, 0.75, k.flat(0xe8ecf0), k.flat(0xa8d0e0, 1)); frame(chest.art.at(0.02, 0.28, 0.75), chest.w - 0.04, 0.44); chest.art.box(chest.w / 2 - 0.015, 0.85, 0, chest.w / 2 + 0.015, 0.866, 0.75, k.flat(0x68747c)); chest.face(0.08, 0.3, chest.w - 0.08, 0.7, 0.77, k.flat(0x3a88c8)); wall(k).face(1, 1.2, 1 + chest.w, 2.1, 0.03, k.paint('menu', 0xc0e8ff, undefined, 1)); }
+  const chest = put(k, 'left', 0, 1, Math.min(1.6, deep(f.all)), 0.75); if (chest) { chest.box(0, 0, 0, chest.w, 0.85, 0.75, k.flat(0xe8ecf0), k.flat(0xa8d0e0, 1)); k.trim.push(() => { frame(chest.art.at(0.02, 0.28, 0.75), chest.w - 0.04, 0.44); chest.art.box(chest.w / 2 - 0.015, 0.85, 0, chest.w / 2 + 0.015, 0.866, 0.75, k.flat(0x68747c)); }); chest.face(0.08, 0.3, chest.w - 0.08, 0.7, 0.77, k.flat(0x3a88c8)); wall(k).face(1, 1.2, 1 + chest.w, 2.1, 0.03, k.paint('menu', 0xc0e8ff, undefined, 1)); }
   halves(f, (z, i) => {
     const y = { ...z, u0: z.u0 + (i ? 0.1 : 0.95), u1: z.u1 - 0.1 }; let n = 0;
     if (s.v === 2) rows(k, y, 'back', 1.2, 0.9, 0.9, 0.8, c => { const a = c.art, wd = k.paint('wood', 0xc8a070); a.box(0.03, 0, 0.47, 1.17, 0.42, 0.88, wd, undefined, false); a.box(0.03, 0, 0.02, 1.17, 0.75, 0.45, wd, undefined, false); for (const [x, col] of [[0, 0xe08040], [0.6, 0xc83c34]] as const) { M.produce(a, x, 0.42, 0.46, 0.58, 0.44, k.rng.pick([col, 0xe8c840, 0x8ab040, 0x9a3a60]), k.rnd); M.produce(a, x, 0.75, 0, 0.58, 0.44, k.rng.pick([col, 0x6aa038, 0xd8b050]), k.rnd); } c.solid(0, 0, 0, 1.2, 0.95, 0.9); c.face(0.4, 0.95, 0.8, 1.2, 0.2, k.flat(0xf8f0d0)); }, 5);
-    else rows(k, y, s.v ? 'left' : 'back', Math.min(s.v ? deep(z) : breadth(y), s.v ? 2.6 : 1.7), 0.6, 0.95, 0.9, c => { gondola(k, c, n % 2 ? 'covers' : 'shelf', k.rng.pick([0xffffff, 0xfff0d0, 0xe0f0ff])); aisleEnd(c.art, c.w, c.d, s.accent); if (n++ < 2) { M.carton(c.art, c.w - 0.42, 1.35, 0.1, c.w - 0.1, 1.58, 0.5, 0xffffff, true); } }, 5);
+    else rows(k, y, s.v ? 'left' : 'back', Math.min(s.v ? deep(z) : breadth(y), s.v ? 2.6 : 1.7), 0.6, 0.95, 0.9, c => { gondola(k, c, n % 2 ? 'covers' : 'shelf', k.rng.pick([0xffffff, 0xfff0d0, 0xe0f0ff])); c.face(0, 1.35, c.w, 1.5, c.d / 2, k.flat(s.accent)); k.trim.push(() => aisleEnd(c.art, c.w, c.d, s.accent)); if (n++ < 2) { M.carton(c.art, c.w - 0.42, 1.35, 0.1, c.w - 0.1, 1.58, 0.5, 0xffffff, true); } }, 5);
   });
   const mags = put(k, 'left', 0, 1 + 1.7, 0.9, 0.35); if (mags) {
     mags.box(0, 0.3, 0, 0.9, 1.5, 0.35, k.paint('covers', 0xffffff, 1));
-    mags.art.box(0.06, 0, 0.03, 0.84, 0.3, 0.31, k.flat(0x46352b));
-    shelves(mags.art.at(0, 0.3, 0.345), 0.9, 1.2, 3, 0x78432c);
+    k.trim.push(() => {
+      mags.art.box(0.06, 0, 0.03, 0.84, 0.3, 0.31, k.flat(0x46352b));
+      shelves(mags.art.at(0, 0.3, 0.345), 0.9, 1.2, 3, 0x78432c);
+    });
   }
   if (s.v !== 2) {
     const n = Math.max(1, Math.floor((k.d - COUNTER - 1.65) / 0.9));
-    cooler(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), n * 0.9, n);
+    k.trim.push(() => cooler(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), n * 0.9, n));
   } else {
-    binFront(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), k.d - COUNTER - 1.65, 0.75, true);
+    k.trim.push(() => binFront(k.shape().at(k.w - 0.7, 0, 0.8, -Math.PI / 2), k.d - COUNTER - 1.65, 0.75, true));
   }
   if (s.v === 0) {
-    const a = k.shape(), z = k.d - COUNTER;
-    warmer(a.at(k.w - 2.6, 1.05, z + 0.05), 1.4, 0.45, 0.5, k.w * 0.72 - (k.w - 2.6));
-    coffee(a.at(1.68, 1.05, z + 0.46, Math.PI));
+    const z = k.d - COUNTER;
+    k.box(k.w - 2.6, 1.445, z + 0.05, k.w - 1.2, 1.5, z + 0.55, k.flat(0xaeb8bc));
+    const a = k.shape(), brewer = a.at(1.68, 1.05, z + 0.46, Math.PI);
+    a.block(1.32, 1.43, z + 0.14, 1.68, 1.55, z + 0.46, k.flat(0x28262a));
+    brewer.lathe(0.18, 0.16, [[0.105, 0.518], [0.137, 0.65], [0.085, 0.74], [0, 0.77]], [k.flat(0x522c20), k.flat(0xbac2c4), k.flat(0x28262a)], 9);
+    k.fittings = () => {
+      warmer(a.at(k.w - 2.6, 1.05, z + 0.05), 1.4, 0.45, 0.5, k.w * 0.72 - (k.w - 2.6));
+      coffee(brewer);
+    };
   }
   posters(k, 2, ['left']); shopper(k, 3);
 };
