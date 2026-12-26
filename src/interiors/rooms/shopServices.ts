@@ -1,4 +1,4 @@
-import { disc } from '../../render/models';
+import { clock } from '../../render/models';
 import { shopSpan } from '../../world/city';
 import { tellerDrawers } from '../../world/interior';
 import type { Shape } from '../../render/shape';
@@ -49,13 +49,19 @@ function tellers(k: Kit, a: Shape, z: number, bank: boolean) {
 export function services(k: Kit, a: Shape) {
   const w = k.w, d = k.d, z = d - COUNTER;
   switch (k.plan.lot.biz) {
+    case 'checks': {
+      tellers(k, a, z, false);
+      const panel = a.at(w, 0, z - 0.02, Math.PI);
+      for (const y of [0.768, 0.9]) panel.box(0, y, 0, w - 1.2, y + 0.032, 0.027, a.flat(dark));
+      const board = a.at(Math.min(w - 1.5, 3.6), 1.2, d - 0.03, Math.PI);
+      const span = Math.min(w - 2.8, 2.3);
+      board.box(0, -0.057, 0, span, 0, 0.12, a.flat(steel));
+      board.box(0, 0.9, 0, span, 0.96, 0.14, a.flat(dark));
+      break;
+    }
     case 'bank': {
       tellers(k, a, z, true);
-      const clock = a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI);
-      disc(clock, 0, 0, 0, 0.3, 0.266, 0.046, a.flat(dark), 16);
-      disc(clock, 0, 0, 0.046, 0.266, 0, 0.039, a.flat(0xfff6dc, 1), 16);
-      clock.box(-0.012, -0.015, 0.04, 0.012, 0.223, 0.054, a.flat(dark));
-      clock.box(0, -0.018, 0.04, 0.155, 0.018, 0.054, a.flat(dark));
+      clock(a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI), 0, 0, 0.3);
       break;
     }
     case 'cycles': {
