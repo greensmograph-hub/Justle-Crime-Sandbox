@@ -36,7 +36,7 @@ const corner: Decorator = k => {
     mags.box(0, 0.3, 0, 0.9, 1.5, 0.35, k.paint('covers', 0xffffff, 1));
     k.trim.push(() => {
       mags.art.box(0.06, 0, 0.03, 0.84, 0.3, 0.31, k.flat(0x46352b));
-      shelves(mags.art.at(0, 0.3, 0.345), 0.9, 1.2, 3, 0x78432c);
+      shelves(mags.art.at(0, 0.3, 0.351), 0.9, 1.2, 'covers', 1, 0x78432c);
     });
   }
   if (s.v !== 2) {

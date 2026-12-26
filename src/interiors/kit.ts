@@ -160,7 +160,12 @@ export class Kit {
     const at = r.kind === 'shop' && this.ceil > 4.5 ? 3.9 : this.ceil - 0.03;
     if (at < this.ceil - 0.5) { for (const e of [0.1, w - 0.1]) this.box(u - w / 2 + e - 0.015, at, v - 0.015, u - w / 2 + e + 0.015, this.ceil, v + 0.015, this.flat(0x2a2c30)); this.box(u - w / 2 - 0.04, at + 0.005, v - d / 2 - 0.04, u + w / 2 + 0.04, at + 0.09, v + d / 2 + 0.04, this.flat(0x54585c)); }
     this.lamps.push({ u: r.u0 + u, v: r.v0 + v, y: this.level.y + at, size: 0.55 + Math.min(0.6, w * d * 1.2) });
-    if (r.kind === 'shop' && at >= this.ceil - 0.5) this.trim.push(() => this.box(u - w / 2 - 0.03, at + 0.002, v - d / 2 - 0.03, u + w / 2 + 0.03, this.ceil, v + d / 2 + 0.03, this.flat(0x484c50)));
+    // The housing goes round the panel and never behind it: two surfaces that close together flicker, and the dark one wins from across a room.
+    if (r.kind === 'shop' && at >= this.ceil - 0.5) this.trim.push(() => {
+      const p = this.flat(0x484c50), e = 0.03, u0 = u - w / 2, u1 = u + w / 2, v0 = v - d / 2, v1 = v + d / 2;
+      for (const [a, b] of [[u0 - e, u0], [u1, u1 + e]]) this.box(a, at - 0.006, v0 - e, b, this.ceil, v1 + e, p);
+      for (const [a, b] of [[v0 - e, v0], [v1, v1 + e]]) this.box(u0, at - 0.006, a, u1, this.ceil, b, p);
+    });
     this.m.quad([x, this.level.y + at, z], [f.rx * w, 0, f.rz * w], [-f.nx * d, 0, -f.nz * d], 1, 1, this.flat(color, 1));
   }
   person(u: number, v: number, role: Role, fu = 0, fv = -1, seat?: number) { this.people.push({ u: this.room.u0 + u, v: this.room.v0 + v, y: this.level.y, role, fu, fv, seat }); }

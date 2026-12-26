@@ -14,28 +14,32 @@ export function frame(a: Shape, w: number, h: number, color = steel, r = 0.035, 
   for (const y of [0, h - r]) a.box(r, y, 0, w - r, y + r, depth, p);
 }
 
-/** Timber or enamel lips divide the printed stock. Keep long runs cheap. */
-export function shelves(a: Shape, w: number, h: number, rows: number, color: number, bottles = false) {
-  const p = a.flat(color), tag = a.flat(cream);
-  const bays = Math.ceil(w / 1.65);
-  for (let i = 0; i <= bays; i++) {
-    const x = i * (w - 0.035) / bays;
-    a.face(x, 0, x + 0.035, h, 0.004, p);
-  }
-  for (let i = 0; i <= rows; i++) {
-    const y = (h - 0.04) * i / rows;
-    a.box(0, y, 0, w, y + 0.04, 0.105, p);
-    if (i === rows) break;
+/** Where the boards are painted on each stock picture, in parts of one repeat of it, measured up from its foot.
+ * See the pictures themselves: `shelf` in render/surfaces.ts, `bottles` and `covers` in interiors/tiles. */
+const BOARDS = { shelf: { every: 0.25, thick: 1 / 32 }, bottles: { every: 0.5, thick: 1 / 16 }, covers: { every: 0.25, thick: 1 / 32 } };
+export type Stock = keyof typeof BOARDS;
+
+/** A lip and price tags on each painted shelf board, so that none of them crosses the goods. `scale` is the picture's repeat
+ * in metres; without one it covers the panel once. */
+export function shelves(a: Shape, w: number, h: number, stock: Stock, scale: number | undefined, color: number) {
+  const p = a.flat(color), tag = a.flat(cream), repeat = scale || h;
+  const every = BOARDS[stock].every * repeat, thick = BOARDS[stock].thick * repeat, bays = Math.ceil(w / 1.65);
+  for (const x of [0, w - 0.035]) a.box(x, 0, 0, x + 0.035, h, 0.035, p);
+  for (let i = 0; i * every + thick <= h; i++) {
+    const y = i * every, top = y + thick;
+    a.box(0, y, 0, w, top, 0.035, p);
     for (let j = 0; j < bays; j++) {
       const x = (j + 0.5) * w / bays;
-      a.face(x - 0.065, y + 0.005, x + 0.065, y + 0.035, 0.107, tag);
+      a.face(x - 0.065, y + thick * 0.15, x + 0.065, top - thick * 0.15, 0.039, tag);
     }
-    if (bottles && !a.lite && w > 0.8 && i % 2 === 0) {
-      const base = y + 0.04, height = Math.min(0.27, h / rows - 0.065);
+    const height = Math.min(0.27, every - thick - 0.035);
+    if (stock === 'bottles' && !a.lite && w > 0.8 && height > 0.12 && top + height <= h) {
+      const at = i % 2 ? w - 0.36 : 0.12;
+      a.box(at - 0.06, y, 0, at + 0.165, top, 0.1, p);
       for (let j = 0; j < 2; j++) {
-        const x = (i % 4 ? w - 0.36 : 0.12) + j * 0.105;
-        a.lathe(x, 0.053, [[0.041, base], [0.041, base + height * 0.68], [0.018, base + height * 0.8], [0.018, base + height], [0, base + height]], a.flat([0x38583b, 0x843f25, 0xa37830][j]), 5);
-        a.face(x - 0.024, base + 0.04, x + 0.024, base + 0.11, 0.092, tag);
+        const x = at + j * 0.105;
+        a.lathe(x, 0.053, [[0.041, top], [0.041, top + height * 0.68], [0.018, top + height * 0.8], [0.018, top + height], [0, top + height]], a.flat([0x38583b, 0x843f25, 0xa37830][j]), 5);
+        a.face(x - 0.024, top + 0.04, x + 0.024, top + 0.11, 0.096, tag);
       }
     }
   }
@@ -46,7 +50,7 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
   const front = a.at(w, 0, z, Math.PI), span = w - 1.2;
   front.box(0, 0, 0, span, 0.105, 0.025, trim);
   front.box(0, 0.97, 0, span, 1.045, 0.045, edge);
-  front.face(0, 0.98, span, 1.005, 0.046, trim);
+  front.face(0, 0.98, span, 1.005, 0.052, trim);
   const panels = Math.ceil(span / 1.3);
   for (let i = 0; i <= panels; i++) {
     const x = (span - 0.025) * i / panels;
@@ -82,7 +86,7 @@ export function shopDetail(k: Kit, a: Shape) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
       if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
-        shelves(panel, width, height, Math.max(1, Math.round(height / 0.44)), 0x563c30, paint.tex === 'bottles');
+        shelves(panel, width, height, paint.tex, paint.scale, 0x563c30);
       } else if (paint.tex === 'menu' || paint.tex === 'poster' || (y0 === 2.2 && y1 === 2.62)) {
         frame(panel, width, height, charcoal);
         panel.box(0, height, 0, width, height + 0.028, 0.085, a.flat(steel));
