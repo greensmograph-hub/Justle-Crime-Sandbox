@@ -82,7 +82,7 @@ describe('break-ins', () => {
 
 describe('the desktop', () => {
   it('draws every app, and clears the alert once it is read', () => {
-    const g = street(0), s = g.sim, [pc] = put(s, 'computer'); put(s, 'rig'); s.state.online.coins = 3; breakIn(s, pc, new Rng(2));
+    const g = street(0), s = g.sim, [pc] = put(s, 'computer'); put(s, 'rig'); put(s, 'phonewall'); put(s, 'node'); s.state.online.coins = 3; breakIn(s, pc, new Rng(2));
     for (const app of ['coin', 'clicks', 'gigs', 'machines', 'board', 'virus'] as App[]) { const v = computerView(g, pc.id, { app }); expect(v.skin).toBe('pc'); expect(v.tabs).toHaveLength(7); expect(v.rows.length).toBeGreaterThan(1); }
     const v = computerView(g, pc.id, { app: 'virus' }), okay = v.rows.find(r => 'label' in r && r.label === 'OK') as { run: () => void }; okay.run(); expect(s.state.x.hacking.unseen[pc.id]).toBeUndefined();
     expect(computerView(g, -1, { app: 'coin' }).title).toBe('No signal');
@@ -124,5 +124,11 @@ describe('the computer at home', () => {
     expect([installed(s, 'coin'), installed(s, 'virus'), s.state.x.hacking.log.length, unprotected(s).length]).toEqual([false, false, 0, 0]);
     put(s, 'rig'); s.advance(1); expect([installed(s, 'coin'), installed(s, 'virus'), unprotected(s).map(f => f.id)]).toEqual([true, true, [pc.id]]);
     s.state.furn = s.state.furn.filter(f => f.kind !== 'rig'); expect(installed(s, 'coin')).toBe(true);
+  });
+  it('keeps Clicks and Contracts off until their machine is bought, or the work is already there', () => {
+    const s = new Sim(9), both = () => [installed(s, 'clicks'), installed(s, 'gigs')]; s.advance(48); expect(both()).toEqual([false, false]);
+    s.state.online.clicks = 40; s.state.online.rep = 1; expect(both()).toEqual([true, true]);
+    s.state.online.clicks = 0; s.state.online.rep = 0; s.advance(1); expect(both()).toEqual([false, false]);
+    put(s, 'phonewall'); put(s, 'node'); s.advance(1); s.state.furn = s.state.furn.filter(f => f.kind === 'computer'); expect(both()).toEqual([true, true]);
   });
 });
