@@ -21,6 +21,8 @@ function track(keys: [number, Pose][], t: number): Pose {
   return keys[keys.length - 1][1];
 }
 const PALM = [0.002, -0.036, -0.09] as const;
+/** Where the end of a mop or broom is carried while it is not at work and the eyes are about level: the socket of its head, and which way the head's top faces. */
+const CARRIED = new THREE.Vector3(-0.13, -0.35, -1.45), SHOWN = new THREE.Vector3(0.3, 0.72, 0.62).normalize();
 const flip = ([x, y, z, p, w, r]: Pose): Pose => [-x, y, z, p, -w, -r];
 
 const GUARD: Pose = [0.2, -0.24, -0.34, 0.5, 0.28, -0.75], CARRY: Pose = [0.262, -0.25, -0.5, 0.02, -0.03, -1.42], AIM: Pose = [0.13, -0.205, -0.46, 0.02, 0.03, -Math.PI / 2], BAT: Pose = [0.27, -0.28, -0.42, 0.3, 0.22, -1.6];
@@ -58,6 +60,8 @@ export class HandsView {
   private ads = 0;
   /** A mop or broom out: the pole, and the end that does the work. */
   private pole: THREE.Mesh; private head: THREE.Mesh; private job: Tool | null = null; private dirty = -1;
+  /** 1 while the head is carried up in view, 0 while it is on what it cleans, and below 0 for a tool just taken out. */
+  private lift = -1;
   private tip = new THREE.Vector3(); private face = new THREE.Vector3(); private socket = new THREE.Vector3(); private grip = new THREE.Vector3(); private along = new THREE.Vector3(); private low = new THREE.Vector3(); private inverse = new THREE.Quaternion();
   private sway = { x: 0, y: 0, yaw: 0, pitch: 0 }; private clock = 0; private stowed = 0;
   /** Where the arms are, where they are going, and where they are drawn once the stride and sway are added. */
@@ -97,11 +101,14 @@ export class HandsView {
     const tool = new MeshBuilder(), cargo = new MeshBuilder(), pole = new MeshBuilder(), kind = this.shown[0] === 't' ? this.job?.kind : undefined;
     if (this.held) cargoShape(cargo, this.held); else if (kind === 'sprayer') sprayerShape(tool); else if (kind) poleShape(pole, kind); else weaponShape(tool, this.id);
     for (const [m, b] of [[this.tool, tool], [this.cargo, cargo], [this.pole, pole]] as const) { m.geometry.dispose(); m.visible = b.triangles > 0; m.geometry = b.build(); }
-    this.head.visible = !!kind && kind !== 'sprayer'; this.dirty = -1;
+    this.head.visible = !!kind && kind !== 'sprayer'; this.dirty = -1; this.lift = -1;
   }
 
-  /** A mop or broom from the hands down to where it is working, or the sprayer held out ahead. */
-  private clean(tool: Tool, camera: THREE.Camera) {
+  /**
+   * A mop or broom from the hands to where it is working, or the sprayer held out ahead. The floor in front is out of sight
+   * to eyes that look straight on, so until it is put to work the head is held up where it can be seen.
+   */
+  private clean(tool: Tool, camera: THREE.Camera, dt: number) {
     const [right, left] = this.next;
     this.inverse.copy(camera.quaternion).invert();
     const tip = camera.worldToLocal(this.tip.set(tool.tip.x, tool.tip.y, tool.tip.z));
@@ -111,11 +118,17 @@ export class HandsView {
       hold(left, flip(GUARD), 1, 'guard');
       return;
     }
-    const level = Math.floor(tool.grime * 4);
-    if (level !== this.dirty) { this.dirty = level; const m = new MeshBuilder(); headShape(m, tool.kind, level / 4); this.head.geometry.dispose(); this.head.geometry = m.build(); }
+    const soiled = Math.floor(tool.grime * 4);
+    if (soiled !== this.dirty) { this.dirty = soiled; const m = new MeshBuilder(); headShape(m, tool.kind, soiled / 4); this.head.geometry.dispose(); this.head.geometry = m.build(); }
     const face = this.face.set(...tool.normal).applyQuaternion(this.inverse), socket = this.socket.copy(tip).addScaledVector(face, 0.11);
+    // Looking down it goes back to the floor, and on a wall it stays on the wall.
+    const level = Math.max(0, Math.min(1, (AY.set(0, 0, -1).applyQuaternion(camera.quaternion).y + 0.45) / 0.25)), want = tool.working || tool.normal[1] < 0.5 ? 0 : level;
+    this.lift = this.lift < 0 ? want : this.lift + (want - this.lift) * (1 - Math.exp(-14 * dt));
+    const floored = tool.normal[1] > 0.5 ? level * (1 - this.lift) : 0;
+    socket.lerp(CARRIED, this.lift); face.lerp(SHOWN, this.lift).normalize(); tip.copy(socket).addScaledVector(face, -0.11);
     // The hands stay to the right and follow the head a little way, coming up as it goes out of sight below so both stay in view.
-    const grip = this.grip.set(0.2 + Math.max(-0.07, Math.min(0.07, tip.x * 0.15)), -0.25 + Math.max(0, Math.min(0.07, -(tip.y + 0.6) * 0.09)), -0.52);
+    // Mopping with the eyes level, the hands come up a little so that more of the handle is in view.
+    const grip = this.grip.set(0.2 + Math.max(-0.07, Math.min(0.07, tip.x * 0.15)), -0.25 + 0.1 * floored + Math.max(0, Math.min(0.07, -(tip.y + 0.6) * 0.09)), -0.52 - 0.08 * floored);
     const up = this.along.copy(grip).sub(socket).normalize();
     gripOn(right, 0, grip, up);
     gripOn(left, 1, this.low.copy(grip).addScaledVector(up, -Math.min(0.22, grip.distanceTo(socket) * 0.26)), up);
@@ -138,7 +151,7 @@ export class HandsView {
 
     const full = !!this.held && this.shown[0] === 'h', w = this.weapon, /** Something for cleaning is in the hands, out or on its way away. */ tooled = !full && this.shown[0] === 't', cleaning = tooled && !!job && !!camera && this.shown === `t${job.kind}`, two = tooled && this.head.visible, run = full || tooled ? 0 : Math.min(1, body.rush), busy = !full && this.hit < LENGTH[w], gait = Math.min(1.5, body.gait), climb = body.climb, { next, aside } = this;
     this.stowed += ((busy || climb ? 0 : run) - this.stowed) * k(busy ? 30 : 9);
-    if (full) for (const i of [0, 1]) hold(next[i], i ? flip(CARRY) : CARRY, i, 'open'); else if (cleaning) this.clean(job!, camera!); else if (!tooled) this.armed(w);
+    if (full) for (const i of [0, 1]) hold(next[i], i ? flip(CARRY) : CARRY, i, 'open'); else if (cleaning) this.clean(job!, camera!, dt); else if (!tooled) this.armed(w);
     let speed = busy || cleaning ? 60 : 24;
     // Both hands stay on the bar wherever the eyes turn.
     const push = !full && !!bar && this.shown === 'bar';

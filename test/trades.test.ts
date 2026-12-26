@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game/game';
-import { OFF, SPELL, TRADES, busy, ply, toWorld } from '../src/game/trades';
+import { HANDLE, OFF, SPELL, TRADES, busy, ply, toWorld } from '../src/game/trades';
 import { PeopleView, type Body } from '../src/render/people';
-import { bone } from '../src/render/peopleBody';
+import { FIXED, VERTS, bone } from '../src/render/peopleBody';
+import { HAND_VERTS, fingersOf } from '../src/render/peopleGrip';
 import { HEAD } from '../src/render/peopleData';
 import { FAULTS } from '../src/sim/repairs';
 
@@ -34,6 +35,36 @@ function watch(trade: keyof typeof TRADES, stage: number, seconds = 4) {
   return { miss: Math.max(...miss), off: Math.max(...off), moved: Math.max(...moved) };
 }
 
+/**
+ * Each finger of each hand that is on a handle, at one stage of a trade, skinned as the graphics card does it: how near it
+ * comes to the surface of the handle and how far any of it gets from that, in metres.
+ */
+function fingers(trade: keyof typeof TRADES, stage: number) {
+  const g = stand(0, 2), view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(2, 1.6, 2); cam.lookAt(0, 1, 0); cam.updateMatrixWorld();
+  const work = busy(), b: Body = { x: 0, y: 0, z: 0, yaw: 0.7, look: 11, walk: 0, swing: 0, down: 0, kind: 'civ', mode: 'stand', trade: work.job };
+  work.t = stage * (SPELL + 1.6);
+  const inner = view as unknown as { shape: THREE.DataArrayTexture; pose: THREE.DataTexture; slots: { points: Float32Array; open: Float32Array }[] }, out: [string, number, number][] = [];
+  for (let f = 0; f * DT < 6; f++) {
+    ply(g, b, work, trade, 0.5, DT); view.update([b], cam, DT);
+    if (f * DT < 2 || f % 6) continue;
+    const [grip] = view.grips, shape = inner.shape.image.data as unknown as Float32Array, pose = inner.pose.image.data as unknown as Float32Array, { points, open } = inner.slots[0];
+    for (const [side, r] of work.job.reach.entries()) {
+      if (!r?.d || r.w < 0.999) continue;
+      const on = new THREE.Vector3(...(side ? grip.left : grip.right)), along = new THREE.Vector3(...(side ? grip.leftAxis : grip.rightAxis)).normalize(), which = fingersOf(open, points, side as 0 | 1);
+      for (let n = 0; n < 4; n++) {
+        const far = HAND_VERTS[side].filter((_, i) => which[i] === n).map(v => {
+          const at = new THREE.Vector3();
+          for (let q = 0; q < 4; q++) { const w = FIXED.weights[v * 4 + q] / 255, m = FIXED.bones[v * 4 + q] * 12, row = (a: number) => pose[m + a * 4] * shape[v * 4] + pose[m + a * 4 + 1] * shape[v * 4 + 1] + pose[m + a * 4 + 2] * shape[v * 4 + 2] + pose[m + a * 4 + 3]; if (w) at.add(new THREE.Vector3(row(0), row(1), row(2)).multiplyScalar(w)); }
+          at.sub(on); return at.addScaledVector(along, -at.dot(along)).length() - HANDLE[work.job.tool];
+        });
+        expect(far.length).toBeGreaterThan(2);
+        out.push([`${side ? 'left' : 'right'} ${n}`, Math.min(...far), Math.max(...far)]);
+      }
+    }
+  }
+  return out;
+}
+
 describe('workers at a repair', () => {
   it('has a trade for everything that can be broken, with captured movements for it', () => {
     for (const k of [...Object.keys(FAULTS), 'walls', 'floor', 'clean'] as (keyof typeof TRADES)[]) {
@@ -49,6 +80,24 @@ describe('workers at a repair', () => {
       expect(moved, `${k} ${TRADES[k][i].stage} feet and knees`).toBeLessThan(0.03);
     }
   }, 60000);
+  it('closes every finger round whatever tool is held, none through it and none standing off', () => {
+    for (const k of Object.keys(TRADES) as (keyof typeof TRADES)[]) for (let i = 0; i < TRADES[k].length; i++) {
+      for (const [finger, near, far] of fingers(k, i)) {
+        const what = `${k} ${TRADES[k][i].stage} finger ${finger}`;
+        expect(near, what).toBeGreaterThan(0); expect(near, what).toBeLessThan(0.008); expect(far, what).toBeLessThan(0.03);
+      }
+    }
+  }, 60000);
+  it('leaves hands as they were once the tool is put away', () => {
+    const g = stand(0, 2), view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(2, 1.6, 2); cam.lookAt(0, 1, 0); cam.updateMatrixWorld();
+    const work = busy(), b: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 11, walk: 0, swing: 0, down: 0, kind: 'civ', mode: 'stand' };
+    view.update([b], cam, DT);
+    const shape = () => ((view as unknown as { shape: THREE.DataArrayTexture }).shape.image.data as unknown as Float32Array).slice(0, VERTS * 4), open = shape();
+    ply(g, b, work, 'door', 0, DT); b.trade = work.job; for (let f = 0; f < 90; f++) { ply(g, b, work, 'door', 0, DT); view.update([b], cam, DT); }
+    expect(shape()).not.toEqual(open);
+    b.trade = undefined; for (let f = 0; f < 90; f++) view.update([b], cam, DT);
+    expect(shape()).toEqual(open);
+  });
   it('is heard and throws things up at each stroke, only by somebody near', () => {
     for (const [far, x] of [[false, 2], [true, 80]] as const) {
       const g = stand(x, 0), work = busy(), at = { x: 0, y: 0, z: 0, yaw: 0 };
