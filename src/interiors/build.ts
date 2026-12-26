@@ -16,6 +16,7 @@ import { HOMES, HOME_SKINS } from './rooms/homes';
 import { WORK, WORK_SKINS } from './rooms/work';
 import { NIGHTLIFE, NIGHTLIFE_SKINS } from './rooms/nightlife';
 import { SERVICE, SERVICE_SKINS } from './rooms/service';
+import { shopDetail } from './rooms/shopDetail';
 import { dinerStools, shopFixtures, shopLook, shopSpot, shopStyle } from './rooms/shopfront';
 import { spotsFor, type Furnishing } from '../sim/burglary';
 import { SIZE } from '../render/breakables';
@@ -162,6 +163,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
         const seats = counterStools(kit.shape(), shopStyle(l).pad);
         dinerStools(l, seats);
       }
+      if (r.kind === 'shop' && r.place === l.id && l.biz && l.biz !== 'home' && !vacant(l, r.place)) shopDetail(kit);
       // Fittings with a fixed place don't know about the slanted wall, so what would stick out through it is cut off there.
       if (cut && !within(l, cut.a > 0 ? r.u1 : r.u0, r.v1, WALL)) { const [ox, oz] = f.at(0, 0), a = cut.a * f.rx + cut.b * f.nx, b = cut.a * f.rz + cut.b * f.nz, c = cut.c - WALL + 0.02 + a * ox + b * oz; m.crop(from, a, b, c); }
     }
