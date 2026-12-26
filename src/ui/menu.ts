@@ -9,6 +9,7 @@ import { nameShops } from '../world/shopnames';
 import { CityMap, mark } from './map';
 import { OFFERED, goalLine, offered } from '../game/scenarios';
 import { LENGTHS, LENGTH_KEYS, type Length } from '../sim/lengths';
+import { PLOTS } from '../sim/plot';
 
 declare const __VERSION__: string;
 
@@ -101,7 +102,7 @@ export class MainMenu {
     const s = offered(this.scenario);
     return el('div', '', this.field('game', 'What kind of game', GAMES, this.scenario, v => {
       this.scenario = v; this.options.rivals = offered(v)?.rivals ?? DEFAULTS.rivals;
-    }), ...(s ? [this.field('length', 'How long a game', LENGTH_KEYS.map(value => ({ value, name: LENGTHS[value].name, note: goalLine(s.id, value) })), this.length, v => { this.length = v; }), el('div', 'field', el('p', '', s.brief), el('h3', '', 'You start with'), el('p', '', s.kit))] : [el('div', 'field', el('p', '', 'The whole city from the first day, with your own money and rules.'))]));
+    }), ...(s ? [this.field('length', 'How long a game', LENGTH_KEYS.map(value => ({ value, name: `${LENGTHS[value].name}: ${PLOTS[s.id][value].title}`, note: goalLine(s.id, value) })), this.length, v => { this.length = v; }), el('div', 'field', el('p', '', PLOTS[s.id][this.length].blurb), el('p', '', s.brief), el('h3', '', 'You start with'), el('p', '', s.kit))] : [el('div', 'field', el('p', '', 'The whole city from the first day, with your own money and rules.'))]));
   }
 
   private setup() {
@@ -147,7 +148,7 @@ export class MainMenu {
   private review() {
     const o = this.options, name = <T>(c: Choice<T>[], v: T) => c.find(x => x.value === v)!.name, list = el('dl', 'summary'), corners = turf(this.preview().city);
     const s = offered(this.scenario);
-    for (const [k, v] of [['Game', s ? `${s.name}, ${LENGTHS[this.length].name.toLowerCase()}` : name(GAMES, this.scenario)], ['City', `${name(TYPE, o.city)}, ${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['You', `${name(PAST, o.past)}, from ${name(FROM, o.from).toLowerCase()}`], ['Cash', s ? money(s.cash) : name(CASH, o.cash)], ['Bank', s ? name(BANK, 0) : name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
+    for (const [k, v] of [['Game', s ? `${s.name}, ${LENGTHS[this.length].name.toLowerCase()}: ${PLOTS[s.id][this.length].title}` : name(GAMES, this.scenario)], ['City', `${name(TYPE, o.city)}, ${name(MAP, o.map)}, ${name(SIZES, o.size).toLowerCase()}, seed ${this.seed}`], ['You', `${name(PAST, o.past)}, from ${name(FROM, o.from).toLowerCase()}`], ['Cash', s ? money(s.cash) : name(CASH, o.cash)], ['Bank', s ? name(BANK, 0) : name(BANK, o.bank)], ['Rival gangs', name(RIVAL, o.rivals)], ['Police', name(LAW, o.police)], ['Day', name(DAY, o.day)],
       s ? ['Goal', goalLine(s.id, this.length)] : ['To win', `Hold ${cornersToWin(corners, o.win)} of ${corners} corners`]]) list.append(el('dt', '', k), el('dd', '', v));
     const old = this.hooks.saved;
     return el('div', '', list, ...(this.forTour ? [el('p', 'warn', 'A test tour game. Your saved game is not touched.')] : old ? [el('p', 'warn', `Starting replaces your saved game on day ${old.day}.`)] : []));

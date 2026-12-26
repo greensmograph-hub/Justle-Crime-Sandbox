@@ -4,6 +4,7 @@ import type { Stance, Walker } from '../game/walker';
 import type { WeaponId } from '../sim/arms';
 import type { Held } from '../sim/sim';
 import { ballistic } from '../game/ballistics';
+import { lookFor } from './peopleLooks';
 import { MUZZLES, cargoShape, watchShape, weaponShape } from './held';
 import { piece, type Self } from '../sim/needs';
 import { MeshBuilder } from './mesh';
@@ -70,6 +71,12 @@ export class HandsView {
     this.group.add(front(this.arms.mesh), this.palm, this.cargo, this.watch, this.pole, this.head); this.palm.add(this.tool);
     // A weapon sits in the palm: its handle lies across the hand, its barrel along it.
     this.tool.position.set(...PALM); this.tool.rotation.set(0, 0, Math.PI / 2, 'YXZ');
+  }
+  /** The player may have handed over to somebody with a different skin. `null` is whoever started the game. */
+  private whose: number | null = null;
+  person(look: { seed: number; first: string } | null) {
+    const seed = look?.seed ?? null; if (seed === this.whose) return; this.whose = seed;
+    this.arms.tint(look ? lookFor({ seed: look.seed, kind: 'civ', first: look.first }).skin : SKIN);
   }
   /** Puts on what the player wears: long sleeves for everything but a tee, and the watch. */
   dress({ worn: { top, watch } }: Self) {

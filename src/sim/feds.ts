@@ -8,6 +8,7 @@ import { arrest } from './crew';
 import { hiddenGoods, quiet } from './upgrades';
 import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
+import { sentence, serve } from './prison';
 import { loseBank, tablesIn } from './gambling';
 import { keptAt, loseCash, onFloor, onRacks } from './cash';
 import { contraband } from './laws';
@@ -48,7 +49,7 @@ export function fieldOffice(sim: Sim): number {
 
 /** Something for the file. */
 export function evidence(sim: Sim, what: Proof, text: string, times = 1) {
-  const f = sim.state.x.feds; f.last = sim.now(); f.known = true; add(sim, FEDS[what] * times);
+  const f = sim.state.x.feds; f.last = sim.now(); f.known = true; sim.bump(`proof:${what}`); add(sim, FEDS[what] * times);
   if (f.proof[0] !== text) { f.proof.unshift(text); f.proof.length = Math.min(f.proof.length, 6); }
 }
 /** Puts the file at least this high, whatever is in it, with a line saying why. For things no lawyer could miss. */
@@ -157,6 +158,8 @@ export const feds = {
   crime(sim, _d, amount) { if (amount >= FEDS.serious) sim.state.x.feds.last = sim.now(); add(sim, amount * FEDS.perCrime); },
   busted(sim) {
     const s = sim.state, f = s.x.feds; if (!f.indicted) return;
+    // Something serious enough costs years, see prison.ts.
+    const years = sentence(sim); if (years) return serve(sim, years);
     const cost = Math.round(s.bank * FEDS.bankShare); s.bank -= cost; f.indicted = false; f.file = FEDS.after; f.told = stageOf(sim); f.rat = -1; f.search = null; sim.advance(FEDS.hours);
     return `The federal charges cost you another day and ${money(cost)} from the bank.`;
   },
