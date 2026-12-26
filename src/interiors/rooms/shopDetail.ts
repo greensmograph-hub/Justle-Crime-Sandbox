@@ -86,7 +86,7 @@ export function shopDetail(k: Kit, a: Shape) {
     const panel = a.at(w - 0.1, 0.2, z - 0.026, Math.PI);
     frame(panel, w - 1.4, 0.66, 0xac3028, 0.075, 0.05);
     panel.face(0.075, 0.075, w - 1.475, 0.585, 0.001, a.flat(0x262830));
-    for (let x = 0.25; x < w - 1.6; x += 0.36) panel.box(x, 0.075, 0, x + 0.045, 0.585, 0.025, a.flat(steel));
+    for (let x = 0.25; x < w - 1.6; x += 0.36) panel.face(x, 0.075, x + 0.045, 0.585, 0.025, a.flat(steel));
   }
   if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
@@ -115,8 +115,8 @@ export function shopDetail(k: Kit, a: Shape) {
           for (let x = 0.19; x < width - 0.15; x += 0.38) {
             const shirt = a.flat(x % 0.76 < 0.38 ? 0xb53226 : 0x242939);
             panel.box(x - 0.125, height - 0.66, 0.06, x + 0.125, height - 0.16, 0.13, shirt);
-            panel.box(x - 0.175, height - 0.3, 0.05, x + 0.175, height - 0.16, 0.12, shirt);
-            panel.box(x - 0.03, height - 0.16, 0.08, x + 0.03, height - 0.12, 0.11, a.flat(steel));
+            panel.face(x - 0.175, height - 0.3, x + 0.175, height - 0.16, 0.12, shirt);
+            panel.face(x - 0.03, height - 0.16, x + 0.03, height - 0.12, 0.11, a.flat(steel));
           }
         }
       } else if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
