@@ -2,9 +2,10 @@ import type { Sfx } from '../audio';
 import { dist2, hashSeed } from '../core/rng';
 import { landOf } from '../sim/landlord';
 import { dexterity, tire } from '../sim/needs';
-import { FAULTS, areaName, assignments, botched, broken, cantMend, faultName, faultsIn, hands, idOf, mend, type Fault } from '../sim/repairs';
+import { FAULTS, areaName, assignments, botched, broken, cantMend, faultName, faultsIn, gradeOf, hands, idOf, mend, type Fault } from '../sim/repairs';
 import { Handy } from '../ui/handy';
 import { CURB, frontDoors, lotFrame } from '../world/city';
+import { sagOf } from '../interiors/damage';
 import { spotOf, type Spot } from '../world/damage';
 import { floorY, unitOf } from '../world/interior';
 import type { Actor } from './actors';
@@ -128,6 +129,8 @@ function frontDoor(g: Game) {
     const wrecked = faultsIn(g.sim, 'common').some(f => f.kind === 'door');
     if (wrecked) { d.closer = false; if (!d.open) g.doors.set(d, true, { x: d.x, z: d.z - 1 }); }
     else if (L.faults.some(f => f.area === 'common' && f.kind === 'door') && d.open && !d.closer) d.closer = true;
+    const hung = L.faults.find(f => f.area === 'common' && f.kind === 'door')?.fixed;
+    g.doors.hang(q.key, hung ? sagOf(gradeOf(hung.quality)) : 0);
   }
 }
 

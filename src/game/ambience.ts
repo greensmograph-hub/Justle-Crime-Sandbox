@@ -12,6 +12,8 @@ import type { Game } from './game';
 import { sceneSounds } from './blockScene';
 import { lifeSounds } from './life';
 import { machineHums, type Emitter } from './hums';
+import { gradeOf, hurtIn } from '../sim/repairs';
+import { spotOf, type FaultKind } from '../world/damage';
 import { surfaceAt } from './ground';
 import { steamSounds } from './steam';
 import { grade } from '../sim/tune';
@@ -121,7 +123,7 @@ export class Ambience {
       if (l.x0 > ears.x + 34 || l.x1 < ears.x - 34 || l.z0 > ears.z + 34 || l.z1 < ears.z - 34) continue;
       const f = lotFrame(l), at = (u: number, v: number, y: number): Point => { const [x, z] = f.at(u, v); return { x, y, z }; };
       // One building in four has an air conditioner on its front.
-      if (own(l.id) < 0.25 && l.floors > 1) still.push({ id: `v${l.id}`, loop: 'filter', ...at(f.w * (0.2 + 0.6 * own(l.id + 5)), -0.6, 4.4), level: 0.07, rate: 1.1 + 0.4 * own(l.id + 9), ref: 2, reach: 24 });
+      if (own(l.id) < 0.25 && l.floors > 1 && !hurtIn(g.sim, l.id)?.some(w => w.kind === 'fuses' && w.quality === undefined)) still.push({ id: `v${l.id}`, loop: 'filter', ...at(f.w * (0.2 + 0.6 * own(l.id + 5)), -0.6, 4.4), level: 0.07, rate: 1.1 + 0.4 * own(l.id + 9), ref: 2, reach: 24 });
       if (streetShop(l)) {
         this.tones(`s${l.id}`, SHOPS[l.biz!] ?? [], at(shopCentre(l), shopDepth(l) * 0.6, CURB + 1.7), hour, l);
         if (night > 0.4 && (l.biz === 'bar' || l.biz === 'diner' || l.biz === 'video') && openAt(l.biz, hour)) still.push({ id: `n${l.id}`, loop: 'tube', ...at(shopCentre(l), -0.4, 3), level: 0.02, ref: 1.6, reach: 14, rate: 0.95 + 0.1 * own(l.id) });
@@ -154,8 +156,16 @@ export class Ambience {
     const { ears, g } = this, hour = g.sim.state.hour;
     for (const a of g.interiors.active.values()) for (const n of a.floors.keys()) {
       const level = a.plan.levels.find(v => v.n === n), l = a.plan.lot, f = lotFrame(l); if (!level || Math.abs(level.y + 1.6 - ears.y) > 4.5) continue;
+      // What is broken makes no noise until it is put right: with the fuses blown nothing electric runs, and a dead boiler is cold.
+      const hurt = hurtIn(g.sim, l.id), dead = (kind: FaultKind) => !!hurt?.some(w => w.kind === kind && w.quality === undefined), unpowered = dead('fuses'), cold = dead('boiler');
+      for (const w of hurt ?? []) if ((w.kind === 'boiler' && w.quality !== undefined && gradeOf(w.quality) === 'bad') || (w.kind === 'vent' && w.quality !== undefined && !unpowered)) {
+        const s = spotOf(g.city, l.id, w.area, w.kind); if (!s || s.level !== n) continue;
+        const [x, z] = f.at(s.u + s.du * 0.3, s.v + s.dv * 0.3);
+        // A taped joint hisses. A roof vent that stands again turns in the wind.
+        this.still.push(w.kind === 'vent' ? { id: `hv${l.id}`, loop: 'filter', x, y: level.y + 0.8, z, level: 0.04, rate: 0.75, ref: 1.6, reach: 14 } : { id: `hb${l.id}`, loop: 'hiss', x, y: level.y + 1.4, z, level: 0.02, rate: 1.2, ref: 1.2, reach: 10 });
+      }
       level.rooms.forEach((r, i) => {
-        const shop = r.kind === 'shop'; if (r.kind === 'club' || (shop && streetShop(l))) return;
+        const shop = r.kind === 'shop'; if (r.kind === 'club' || (shop && streetShop(l)) || unpowered || (cold && r.kind === 'boiler')) return;
         const list = shop ? SHOPS[l.biz!] : HOMES.has(r.kind) && own(r.place) < 0.33 && g.sim.bizAt(r.place)?.faction !== 0 ? [NEIGHBOUR] : ROOMS[r.kind]; if (!list) return;
         const [x, z] = f.at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); if (Math.hypot(x - ears.x, z - ears.z) < 30) this.tones(`r${l.id}:${n}:${i}`, list, { x, y: level.y + 1.7, z }, hour, l);
       });
