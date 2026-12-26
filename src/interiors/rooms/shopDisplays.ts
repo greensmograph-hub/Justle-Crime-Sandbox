@@ -30,6 +30,14 @@ export function demoPlinth(k: Kit, s: Spot, h: number) {
   });
 }
 
+export function velvet(a: Shape, width: number) {
+  const gold = a.flat(0xe8bc66);
+  a.loft([0, 0, width, 0.18], 0, [0.018, 0.012, width - 0.018, 0.17], 0.045, gold, a.flat(0x5e1d2c));
+  for (let x = 0.06; x < width - 0.03; x += 0.092) {
+    a.lathe(x, 0.09, [[0.019, 0.045], [0.024, 0.056], [0.014, 0.061], [0.014, 0.045]], gold, 6);
+  }
+}
+
 export function displays(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, z = k.d - COUNTER, span = z - 1.65;
   if (l.biz === 'phones' && shopStyle(l).v !== 1) {

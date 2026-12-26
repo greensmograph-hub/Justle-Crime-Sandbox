@@ -4,7 +4,7 @@ import type { BizKind } from '../../world/city';
 import type { RoomKind } from '../../world/interior';
 import type { Decorator, Kit, Skin, Spot } from '../kit';
 import { aisleEnd, binFront, coffee, cooler, frame, shelves, warmer } from './shopDetail';
-import { caseFront, demoPlinth } from './shopDisplays';
+import { caseFront, demoPlinth, velvet } from './shopDisplays';
 import { mirrorStation } from './shopFittings';
 import { BAR } from './nightlife';
 import { arcade, atBooth, atTable, booth, fridge, gondola, jukebox, maybe, plant, posters, put, rows, showcase, table, telly, terminal, type Zone } from './props';
@@ -134,9 +134,23 @@ const pawn: Decorator = k => {
   // Guitars, bikes and stacks of televisions for the general pawnbroker; lit cases of gold for the other kind.
   const guitar = (g: Spot, x: number, c: number) => { const a = g.art, p = k.flat(c), d = k.flat(0x1c1814), X = x + 0.18; M.disc(a, X, 1.32, 0.03, 0.18, 0.17, 0.09, p, 11); M.disc(a, X, 1.32, 0.09, 0.17, 0, 0.09, p, 11); M.disc(a, X, 1.55, 0.03, 0.135, 0.125, 0.09, p, 10); M.disc(a, X, 1.55, 0.092, 0.125, 0, 0.092, p, 10); M.disc(a, X, 1.43, 0.097, 0.05, 0, 0.097, d, 8); a.box(X - 0.025, 1.45, 0.09, X + 0.025, 2.12, 0.11, k.paint('wood', 0x5a3a28)); a.block(X - 0.045, 2.12, 0.08, X + 0.045, 2.3, 0.1, d); a.box(X - 0.05, 1.25, 0.092, X + 0.05, 1.275, 0.105, d); };
   for (const g of [w, r]) for (let v = 1.1; v < f.all.v1 - 0.4; v += 0.62) guitar(g, v, k.rng.pick([0xb84028, 0xd8a050, 0x1c1c20, 0x3a6a90, 0xe8e0d0]));
-  for (const side of ['left', 'right'] as const) { const c = put(k, side, side === 'left' ? 0 : k.w - 0.6, 1, Math.min(2.8, deep(f.all)), 0.6); if (c) showcase(k, c, 'covers', s.v === 1 ? 0xffe080 : 0xf0e0d0); }
+  for (const side of ['left', 'right'] as const) { const c = put(k, side, side === 'left' ? 0 : k.w - 0.6, 1, Math.min(2.8, deep(f.all)), 0.6); if (c) {
+      showcase(k, c, 'covers', s.v === 1 ? 0xffe080 : 0xf0e0d0);
+      k.trim.push(() => {
+        caseFront(c.art.at(0, 0, c.d), c.w, 0.99, 0xb79765);
+        velvet(c.art.at(0.1, 0.99, 0.31), 0.48);
+      });
+    } }
   halves(f, (z, i) => rows(k, { ...z, u0: z.u0 + (i ? 0.1 : 1.4), u1: z.u1 - (i ? 1.4 : 0.1) }, 'back', 1.1, 0.8, 0.8, 0.8, (c, n) => {
-    if (s.v === 1) { showcase(k, c, 'covers', 0xffd870); c.box(0.4, 1, 0.3, 0.7, 1.3, 0.5, k.flat(0xe8c050), undefined, false); return; }
+    if (s.v === 1) { showcase(k, c, 'covers', 0xffd870);
+      k.trim.push(() => {
+        const a = c.art;
+        caseFront(a.at(0, 0, c.d), c.w, 0.99, 0xb79765);
+        velvet(a.at(0.28, 0.99, 0.54), 0.54);
+        a.box(0.38, 0.99, 0.28, 0.72, 1.025, 0.52, k.flat(0x3a2020));
+        a.face(0.42, 1.04, 0.68, 1.28, 0.502, k.paint('jewels', 0xffffff, 0.5, 1));
+      });
+      c.box(0.4, 1, 0.3, 0.7, 1.3, 0.5, k.flat(0xe8c050), undefined, false); return; }
     if (n % 2) { M.drawers(c.art.at(0.1, 0, 0.1), 0.8, 0.85, 0.6, k.paint('wood', 0xb08868), 1, 3); c.solid(0.1, 0, 0.1, 0.9, 0.85, 0.7); M.phone(c.art, 0.2, 0.85, 0.3, 0x8a2a28); M.clock(c.art.at(0, 0, 0.35), 0.65, 1, 0.13, 0xc8a050); return; }
     for (let q = 0; q < 2; q++) { const x = q * 0.08; M.tubeTv(c.art, x, q * 0.62, 0.1, 0.8, k.flat(q ? 0x20262c : 0x6a98b8, 1), q ? 0x5a4a3c : 0x2a2a2e); if (!q) c.solid(0, 0, 0.05, 0.93, 1.2, 0.65); }
   }, 4));

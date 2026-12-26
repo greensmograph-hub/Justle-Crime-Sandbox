@@ -88,6 +88,7 @@ export function shopDetail(k: Kit, a: Shape) {
     panel.face(0.075, 0.075, w - 1.475, 0.585, 0.001, a.flat(0x262830));
     for (let x = 0.25; x < w - 1.6; x += 0.36) panel.face(x, 0.075, x + 0.045, 0.585, 0.025, a.flat(steel));
   }
+  if (l.biz === 'pawn') grille(a, w, z + 0.3, 0.32, 0x444446);
   if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
   // upstairs entrance cutout. Never advance the room decorator's RNG.
@@ -208,11 +209,14 @@ export function binFront(a: Shape, width: number, h: number, fruit: boolean) {
 
 /** Match the thin bars on the street mesh, including the transaction opening. */
 export function grille(a: Shape, w: number, z: number, spacing: number, color: number) {
+  const height = spacing === 0.32 ? 2.6 : 2.3;
+  const opening = spacing === 0.32 ? 1.75 : 1.98;
   const p = a.flat(color), n = Math.min(spacing === 0.4 ? 14 : 20, Math.floor((w - 1.2) / spacing));
   for (let i = 0; i <= n; i++) {
     const x = 1.22 + i * (w - 1.3) / n;
-    if (Math.abs(x - w / 2) > 0.5) a.box(x, 1.05, z - 0.018, x + 0.03, 2.3, z + 0.018, p);
+    if (Math.abs(x - w / 2) > 0.5) a.box(x, 1.05, z - 0.018, x + 0.03, height, z + 0.018, p);
+    else if (height > 2.3) a.box(x, opening, z - 0.018, x + 0.04, height, z + 0.018, p);
   }
-  for (const h of [1.98, 2.3]) a.box(1.2, h - 0.04, z - 0.028, w, h, z + 0.028, p);
-  for (const x of [w / 2 - 0.52, w / 2 + 0.48]) a.box(x, 1.05, z - 0.03, x + 0.04, 1.98, z + 0.03, p);
+  for (const h of [opening, height]) a.box(1.2, h - 0.04, z - 0.028, w, h, z + 0.028, p);
+  for (const x of [w / 2 - 0.52, w / 2 + 0.48]) a.box(x, 1.05, z - 0.03, x + 0.04, opening, z + 0.03, p);
 }
