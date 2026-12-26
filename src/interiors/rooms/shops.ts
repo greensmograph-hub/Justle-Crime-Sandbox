@@ -112,6 +112,13 @@ const laundry: Decorator = k => {
   // Chairs along the right wall under the notices, then the soap machine and a trolley.
   for (let v = 1, i = 0; v + 0.55 <= f.all.v1 - 1 && i < 5; v += 0.6, i++) { const c = put(k, 'right', k.w - 0.55, v, 0.5, 0.5); if (!c) continue; { const a = c.art, p = k.flat([0xe08040, 0x40a0a0][i % 2]), m = k.flat(0x8a8e92); a.cushion(0.02, 0.39, 0.06, 0.48, 0.45, 0.5, p, 0.04, -0.015); a.cushion(0.03, 0.47, 0.0, 0.47, 0.88, 0.06, p, 0.03, 0, 0.0); for (const x of [0.08, 0.42]) { a.tube(x, 0, 0.45, x, 0.4, 0.4, 0.013, m, 0.013, 4); a.tube(x, 0, 0.05, x, 0.55, 0.05, 0.013, m, 0.013, 4); } c.solid(0, 0, 0, 0.5, 0.9, 0.5); } }
   const soap = put(k, 'right', k.w - 0.5, f.all.v1 - 0.85, 0.8, 0.45); if (soap) { soap.box(0, 0, 0, 0.8, 1.8, 0.45, k.flat(0x3a70b0)); soap.face(0.08, 0.7, 0.72, 1.6, 0.47, k.paint('covers', 0xffffff, undefined, 1)); }
+  if (soap) k.trim.push(() => {
+    const a = soap.art;
+    frame(a.at(0.05, 0.67, 0.45), 0.7, 0.96);
+    a.face(0.11, 0.18, 0.69, 0.46, 0.453, k.flat(0x151820));
+    a.box(0.09, 0.15, 0.45, 0.71, 0.2, 0.54, k.flat(0xadb3b3));
+    for (let i = 0; i < 5; i++) a.box(0.09 + i * 0.13, 0.53, 0.45, 0.18 + i * 0.13, 0.61, 0.48, k.flat(0xffdd88));
+  });
   w.face(1.1, 1.3, Math.min(2.4, f.all.v1), 2, 0.04, k.paint('menu', 0xffffff)); const l = wall(k); l.face(1, 1.4, 1.7, 2.1, 0.04, k.paint('poster', 0x90d0e0)); telly(k, l, 2.2, 1.6); shopper(k, 1, 0.4);
 };
 const pawn: Decorator = k => {
