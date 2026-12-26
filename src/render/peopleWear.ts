@@ -22,7 +22,7 @@ export interface Cut {
   open?: keyof typeof OPEN; close?: keyof typeof CLOSE; mat?: Material; pockets?: keyof typeof POCKETS; /** Colour of the sleeves: the garment's, what is under it, or the trim. */ sleeves?: 'top' | 'under' | 'trim'; /** Ribbed cuffs and waist. */ rib?: boolean; /** A turned-down collar, in the garment's colour or that of the shirt under it. */ fold?: 'top' | 'under'; /** The neckline of what is worn under it, for a shirt and tie. */ shirt?: boolean;
 }
 export const CUT = {
-  tee: { sleeve: 0.36, ease: 0.008, belly: 0.012, hem: 0.86, flare: 0.012, neck: 1.375, collar: 0 }, tank: { sleeve: -0.2, ease: 0.003, belly: 0.004, hem: 0.93, flare: 0.004, neck: 1.31, collar: 0 },
+  tee: { sleeve: 0.36, ease: 0.008, belly: 0.012, hem: 0.86, flare: 0.012, neck: 1.375, collar: 0 }, tank: { sleeve: -0.2, ease: 0.005, belly: 0.006, hem: 0.925, flare: 0.003, neck: 1.31, collar: 0 },
   shirt: { sleeve: 0.97, ease: 0.009, belly: 0.012, hem: 1.02, flare: 0, neck: 1.40, collar: 0.008, close: 'buttons', pockets: 'chest', fold: 'top' }, hoodie: { sleeve: 0.99, ease: 0.019, belly: 0.024, hem: 0.85, flare: 0.016, neck: 1.385, collar: 0.045, pockets: 'pouch', rib: true },
   jacket: { sleeve: 1, ease: 0.017, belly: 0.02, hem: 0.87, flare: 0.014, neck: 1.40, collar: 0.018, open: 'slit', close: 'zip', mat: 'satin' }, puffer: { sleeve: 0.99, ease: 0.036, belly: 0.040, hem: 0.86, flare: 0.026, neck: 1.42, collar: 0.03, close: 'zip', mat: 'puffer' },
   suit: { sleeve: 0.98, ease: 0.014, belly: 0.016, hem: 0.79, flare: 0.022, neck: 1.40, collar: 0.01, open: 'lapels', mat: 'wool', fold: 'under', shirt: true }, track: { sleeve: 0.99, ease: 0.014, belly: 0.018, hem: 0.88, flare: 0.01, neck: 1.41, collar: 0.012, close: 'zip', mat: 'satin', rib: true },

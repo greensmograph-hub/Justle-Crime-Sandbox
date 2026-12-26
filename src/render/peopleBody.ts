@@ -181,7 +181,7 @@ function seam(edges: Uint16Array, level: number, of: (v: number) => number, flat
 const RIM = new Float32Array(CUFF.cols * CUFF.rows * CUFF.n * 3), LEG_RIM = new Float32Array(LEGEND.cols * LEGEND.rows * LEGEND.n * 3);
 /** Lets trousers, shirts and sleeves hang from where the body is widest, in place of following every muscle. */
 function loosen(k: Look, cut: Cut, scale: number, boots: number) {
-  const at = (n: number, j: number) => P[(BODY + n) * 3 + j], width = WIDTH[k.bottom], soft = k.female ? 0.55 : 1, end = LEG[k.bottom][3];
+  const at = (n: number, j: number) => P[(BODY + n) * 3 + j], width = WIDTH[k.bottom], soft = k.female ? 0.72 : 1, end = LEG[k.bottom][3];
   if (width) for (const [i, s] of SIDES.entries()) {
     const list = LEGS_OF[i], joints = [bone(`thigh${s}`), bone(`shin${s}`), bone(`foot${s}`)], thigh = new Float32Array(WAYS), round = new Float32Array(WAYS), side = Math.sign(at(joints[0], 0));
     const middle = (y: number, j: number) => { const n = y > at(joints[1], 1) ? 0 : 1, a = joints[n], b = joints[n + 1], t = clamp((at(a, 1) - y) / (at(a, 1) - at(b, 1))); return at(a, j) + (at(b, j) - at(a, j)) * t; };
@@ -192,6 +192,12 @@ function loosen(k: Look, cut: Cut, scale: number, boots: number) {
       const u = clamp((0.72 - ry) / 0.24), w = clamp((0.48 - ry) / 0.3), knee = Math.min(width[0], top * 1.02 + 0.012), hem = width[1]; let want = ry > 0.48 ? top + (knee - top) * u : knee + (hem - knee) * w;
       if (k.bottom === 'joggers') want = knee + (hem - knee) * smooth(0.24, 0.12, ry); // gathered over the ankle
       let grow = Math.max(0, want - r) * smooth(0.84, 0.72, ry) * (r + soft * Math.max(0, want - r) > hem || ry > 0.3 ? soft : Math.max(soft, 0.75)); if (boots) grow *= smooth(boots + 0.02, boots + 0.14, ry);
+      // A little spare length pools above the knee and trouser opening.
+      if (end < 0.2) {
+        const kneeFold = 1 - smooth(0, 0.078, Math.abs(ry - 0.51 - 0.025 * z / r));
+        const ankleFold = 1 - smooth(0, 0.052, Math.abs(ry - 0.175));
+        grow += soft * (0.006 * kneeFold + 0.005 * ankleFold);
+      }
       const sx = x / r; if (sx * side < 0) grow = Math.min(grow, Math.max(0, (Math.abs(P[v * 3]) - 0.006) / -(sx * side)));
       // The last points of the leg make the opening: the ones inside the shoe come up under it, so that it stays wide to the end.
       if (!boots && end < 0.2 && ry < 0.16) { const inside = smooth(0.112, 0.09, ry); P[v * 3 + 1] = (0.046 + 0.022 * Math.max(0, -z / r) + 0.012 * inside + (k.bottom === 'joggers' ? 0.03 : 0)) * scale; grow -= 0.02 * inside; }
@@ -233,7 +239,7 @@ function loosen(k: Look, cut: Cut, scale: number, boots: number) {
     if (rim) {
       const n = long ? 1 : 0, b = a[n], e = a[n + 1].map((x, j) => x - b[j]), l = Math.hypot(...e), d = e.map(x => x / l), g = Math.hypot(d[0], d[1]), u = [-d[1] / g, d[0] / g, 0], w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]], to = (p: Float32Array, f: number[]) => (p[0] - b[0]) * f[0] + (p[1] - b[1]) * f[1] + (p[2] - b[2]) * f[2];
       const top = seam(ARM_EDGES[i], from, v => ARM[v], p => [to(p, w), to(p, u)], CUFF.cols, CUFF0 + (i * 2 + n) * CUFF.rows * CUFF.cols), end = skin + (tube(cut.sleeve) - skin) * big;
-      for (let c = 0; c < CUFF.cols; c++) { const q = top.subarray(c * 3, c * 3 + 3), start = Math.hypot(to(q, u), to(q, w)) + 0.0015, way = Math.atan2(to(q, w), to(q, u)) / (Math.PI * 2) * CUFF.cols, first = (to(q, d) / l + n) / 2, last = Math.max(skin + 0.003, long ? Math.min(end, start) : start * 0.6 + end * 0.4); for (let r = 0; r < CUFF.rows; r++) { const t = r / (CUFF.rows - 1); RIM.set(cuffAt(P, s, long, first + (cut.sleeve - first) * t, way, start + (last - start) * t), (((i * 2 + n) * CUFF.rows + r) * CUFF.cols + c) * 3); } }
+      for (let c = 0; c < CUFF.cols; c++) { const q = top.subarray(c * 3, c * 3 + 3), start = Math.hypot(to(q, u), to(q, w)) + 0.0015, way = Math.atan2(to(q, w), to(q, u)) / (Math.PI * 2) * CUFF.cols, first = (to(q, d) / l + n) / 2, last = Math.max(skin + 0.003, long ? Math.min(end, start) : start * 0.6 + end * 0.4); for (let r = 0; r < CUFF.rows; r++) { const t = r / (CUFF.rows - 1); RIM.set(cuffAt(P, s, long, first + (cut.sleeve - first) * t, way, start + (last - start) * t + (long ? 0.004 : 0.002) * Math.sin(Math.PI * t)), (((i * 2 + n) * CUFF.rows + r) * CUFF.cols + c) * 3); } }
     }
   }
 }
@@ -291,6 +297,13 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
         c = arm ? 1 : smooth(neck + 0.02, neck - 0.03, y); const t = arm ? smooth(0, 0.3, a) : smooth(1.3, 1.02, y);
         e = arm ? cut.ease * (0.75 + 0.35 * t) + (cut.sleeve < 0.7 ? 0.01 * smooth(cut.sleeve - 0.25, cut.sleeve, a) : -cut.ease * 0.4 * smooth(0.8, 0.95, a)) : cut.ease + (cut.belly - cut.ease) * t;
         if (snug) e *= 0.6;
+        if (arm && cut.sleeve > 0.7) {
+          e += 0.005 * (1 - smooth(0, 0.13, Math.abs(a - 0.46)));
+        } else if (!arm && !snug) {
+          const waistFit = smooth(1.02, 1.10, y) * (1 - smooth(1.10, 1.25, y));
+          e *= 1 + (k.female ? -0.24 : 0.12) * waistFit;
+          e += 0.004 * smooth(1.25, 1.36, y) * smooth(0.055, 0.14, Math.abs(x));
+        }
         if (cut.open === 'lapels' && !arm && y > 1.33) e += 0.006;
         if (hangs && !arm && y < 1.06) e = 0.002 + e * smooth(1.03, 1.06, y);
         e *= c;
@@ -323,6 +336,10 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
     if (!hang) { set3(v, 0, 0.9, cz); continue; }
     if (r) reach[at] = Math.max(reach[at], reach[at - HEM.cols] * (tube ? 0.985 : 0.97)); // cloth hangs from the widest point above
     let d = reach[at] + (r ? 0.004 + (tube ? (k.bottom === 'mini' ? 0.012 : 0.03) : cut.flare * (hem > 0.7 ? 0.45 : 1)) * t : 0.0015); if (k.top === 'apron' && !tube && Math.cos(an) < -0.15) d = r ? 0.05 : d;
+    if (r && !tube && k.top !== 'apron') {
+      d += 0.003 * Math.sin(5 * an) * t;
+      if (r === HEM.rows - 1) d += 0.002;
+    }
     set3(v, d * Math.sin(an), !r && belt ? belt[q * 3 + 1] : (topY + (hem - topY) * t) * scale, cz - d * Math.cos(an));
   }
 
