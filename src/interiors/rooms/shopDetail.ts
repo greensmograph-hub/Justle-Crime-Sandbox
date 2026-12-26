@@ -73,6 +73,12 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
 export function shopDetail(k: Kit, a: Shape) {
   const l = k.plan.lot, w = k.w, d = k.d, z = d - COUNTER;
   checkout(k, a, w, z);
+  if (l.biz === 'gym') {
+    const panel = a.at(w - 0.1, 0.2, z - 0.026, Math.PI);
+    frame(panel, w - 1.4, 0.66, 0xac3028, 0.075, 0.05);
+    panel.face(0.075, 0.075, w - 1.475, 0.585, 0.001, a.flat(0x262830));
+    for (let x = 0.25; x < w - 1.6; x += 0.36) panel.box(x, 0.075, 0, x + 0.045, 0.585, 0.025, a.flat(steel));
+  }
   if (l.biz === 'liquor') grille(a, w, z + 0.3, 0.4, 0x4b4842);
   // Replay the fixture layout to share exact panel bounds, including the
   // upstairs entrance cutout. Never advance the room decorator's RNG.
@@ -81,7 +87,19 @@ export function shopDetail(k: Kit, a: Shape) {
     face(x0, v0, x1, v1, y0, y1, paint) {
       if (v0 !== v1 || v0 < d - 0.1 || x1 - x0 < 0.4) return;
       const panel = a.at(x1, y0, v0, Math.PI), width = x1 - x0, height = y1 - y0;
-      if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
+      if (l.biz === 'gym' && y1 === 2.1) {
+        frame(panel, width, height, charcoal);
+        if (paint.tex === 'cloth') {
+          panel.box(0, 0, 0, width, 0.075, 0.24, a.flat(steel));
+          panel.tube(0, height - 0.12, 0.1, width, height - 0.12, 0.1, 0.025, a.flat(steel), 0.025, 6);
+          for (let x = 0.19; x < width - 0.15; x += 0.38) {
+            const shirt = a.flat(x % 0.76 < 0.38 ? 0xb53226 : 0x242939);
+            panel.box(x - 0.125, height - 0.66, 0.06, x + 0.125, height - 0.16, 0.13, shirt);
+            panel.box(x - 0.175, height - 0.3, 0.05, x + 0.175, height - 0.16, 0.12, shirt);
+            panel.box(x - 0.03, height - 0.16, 0.08, x + 0.03, height - 0.12, 0.11, a.flat(steel));
+          }
+        }
+      } else if (paint.tex === 'bottles' || paint.tex === 'shelf' || paint.tex === 'covers') {
         shelves(panel, width, height, Math.max(1, Math.round(height / 0.44)), 0x563c30, paint.tex === 'bottles');
       } else if (paint.tex === 'menu' || paint.tex === 'poster' || (y0 === 2.2 && y1 === 2.62)) {
         frame(panel, width, height, charcoal);
