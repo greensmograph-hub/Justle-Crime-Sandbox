@@ -1,3 +1,6 @@
+import { disc } from '../../render/models';
+import { shopSpan } from '../../world/city';
+import { tellerDrawers } from '../../world/interior';
 import type { Shape } from '../../render/shape';
 import type { Kit } from '../kit';
 import { frame, shelves } from './shopDetail';
@@ -22,9 +25,39 @@ function copier(a: Shape) {
   }
 }
 
+function tellers(k: Kit, a: Shape, z: number, bank: boolean) {
+  const w = k.w, n = Math.max(2, Math.min(5, Math.floor((w - 1.2) / (bank ? 1.7 : 1.2))));
+  const step = (w - 1.2) / n, tone = bank ? 0xc5a256 : steel;
+  for (let i = 0; i < n; i++) {
+    const bay = a.at(1.2 + (i + 1) * step, 1.05, z + 0.25, Math.PI);
+    frame(bay, step, bank ? 0.92 : 1.06, tone, 0.033, 0.05);
+    const tray = bay.at(step / 2, 0, 0);
+    tray.box(-0.24, 0, -0.19, 0.24, 0.009, 0.204, a.flat(dark));
+    for (const x of [-0.26, 0.24]) tray.box(x, 0, -0.2, x + 0.02, 0.03, 0.22, a.flat(tone));
+    tray.box(-0.24, 0, 0.204, 0.24, 0.025, 0.22, a.flat(tone));
+    tray.box(-0.24, 0.19, -0.02, 0.24, 0.22, 0.05, a.flat(tone));
+    for (const x of [-0.24, 0.21]) tray.box(x, 0.009, -0.02, x + 0.03, 0.19, 0.05, a.flat(tone));
+  }
+  const lot = k.plan.lot;
+  for (const drawer of tellerDrawers(lot)) {
+    const face = a.at(drawer.u - shopSpan(lot)[0] - 0.28, 0.67, z + 0.62);
+    frame(face, 0.56, 0.32, dark, 0.018);
+    face.box(0.2, 0.13, 0, 0.36, 0.17, 0.057, a.flat(tone));
+  }
+}
+
 export function services(k: Kit, a: Shape) {
   const w = k.w, d = k.d, z = d - COUNTER;
   switch (k.plan.lot.biz) {
+    case 'bank': {
+      tellers(k, a, z, true);
+      const clock = a.at((w - 1.5) / 2, 1.7, d - 0.075, Math.PI);
+      disc(clock, 0, 0, 0, 0.3, 0.266, 0.046, a.flat(dark), 16);
+      disc(clock, 0, 0, 0.046, 0.266, 0, 0.039, a.flat(0xfff6dc, 1), 16);
+      clock.box(-0.012, -0.015, 0.04, 0.012, 0.223, 0.054, a.flat(dark));
+      clock.box(0, -0.018, 0.04, 0.155, 0.018, 0.054, a.flat(dark));
+      break;
+    }
     case 'cycles': {
       const panel = a.at(w - 0.08, 0.18, z - 0.02, Math.PI);
       frame(panel, w - 1.36, 0.7, dark);

@@ -259,7 +259,12 @@ const bank: Decorator = k => {
       for (const q of [0.2, 1.1]) { const b = k.flat(0xd0a850), r = k.flat(0x8a2030); for (const x of [0.05, 0.75, 1.45]) c.art.lathe(x, q, [[0.15, 0], [0.13, 0.025], [0.025, 0.04], [0.022, 0.88], [0.04, 0.92], [0, 0.97]], b, 9); for (const x of [0.05, 0.75]) { const y = [0.86, 0.76, 0.76, 0.86]; for (let i = 0; i < 3; i++) c.art.tube(x + i * 0.2333, y[i], q, x + (i + 1) * 0.2333, y[i + 1], q, 0.022, r, 0.022, 5); } c.solid(0, 0, q - 0.05, 1.5, 0.9, q + 0.05); }
     }, 2);
   });
-  for (const v of [1, f.all.v1 - 0.9]) { const c = put(k, 'left', 0, v, 0.8, 0.6); if (c) { c.box(0, 0, 0, 0.8, 1.7, 0.6, k.flat(0x3a5a7a)); c.face(0.12, 1, 0.68, 1.4, 0.62, k.flat(0x60c0e0, 1)); c.face(0.05, 1.45, 0.75, 1.65, 0.62, k.flat(0xf0c040, 1)); c.face(0.2, 0.7, 0.6, 0.85, 0.63, k.flat(0x1c1c1e)); } }
+  for (const v of [1, f.all.v1 - 0.9]) { const c = put(k, 'left', 0, v, 0.8, 0.6); if (c) { k.trim.push(() => {
+      frame(c.art.at(0.08, 0.96, 0.6), 0.64, 0.48, 0x223448, 0.035, 0.052);
+      c.art.box(0.02, 0.05, 0.595, 0.78, 0.16, 0.614, k.flat(0x243445));
+      c.art.box(0.04, 1.65, 0.59, 0.76, 1.7, 0.65, k.flat(0x1d3148));
+    });
+    c.box(0, 0, 0, 0.8, 1.7, 0.6, k.flat(0x3a5a7a)); c.face(0.12, 1, 0.68, 1.4, 0.62, k.flat(0x60c0e0, 1)); c.face(0.05, 1.45, 0.75, 1.65, 0.62, k.flat(0xf0c040, 1)); c.face(0.2, 0.7, 0.6, 0.85, 0.63, k.flat(0x1c1c1e)); } }
   plant(k, put(k, 'right', k.w - 0.5, 1, 0.5, 0.5)); plant(k, put(k, 'right', k.w - 0.5, f.all.v1 - 0.55, 0.5, 0.5)); k.frame('right', 1.8, 0, 1.2, 0.05).face(0, 1.1, 1.2, 2, 0.04, k.paint('menu', 0xffffff)); shopper(k, 3);
 };
 const other: Decorator = k => { k.hang(0.6, 1.3, 2, k.paint('poster', k.rng.pick([0xf08060, 0x70c0c8, 0xf0c860]))); };
