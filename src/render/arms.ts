@@ -54,6 +54,8 @@ export class ArmsMesh {
     this.mesh = new THREE.Mesh(g, skinMaterial(map, skin)); this.mesh.frustumCulled = false;
     if (typeof Image !== 'undefined') { const i = new Image(); i.onload = () => { map.image = i; map.needsUpdate = true; }; i.src = data.SKIN; }
   }
+  /** Whose arms these are, by skin colour. */
+  tint(skin: number) { const s = new THREE.Color().setHex(skin, THREE.LinearSRGBColorSpace); ((this.mesh.material as THREE.ShaderMaterial).uniforms.uTint.value as THREE.Vector3).set(s.r / 0.635, s.g / 0.451, s.b / 0.357); }
   /** Dresses the arms in a long sleeve of this colour, or leaves them bare. */
   sleeve(color: number | null) { const u = (this.mesh.material as THREE.ShaderMaterial).uniforms.uSleeve.value as THREE.Vector4, c = new THREE.Color().setHex(color ?? 0, THREE.LinearSRGBColorSpace); u.set(c.r, c.g, c.b, color === null ? -99 : 0.93); }
   pose(arms: Arm[]) {

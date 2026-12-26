@@ -145,7 +145,7 @@ Every business has a brand worked out from the city seed. Nothing about it is sa
 
 **Test tour** on the title screen is a checklist of everything in the game, for playtesting. Each check says what to do and what should happen, **Jump to it** builds a fixed city and sets the scene, and you mark it works or broken with a note. In a tour game, F1 opens the list, F2 and F3 mark, and F4 goes on. **Copy report** gives the marks as text. A mark counts for the version it was made on: after an update it shows as needing a retest, with your note kept.
 
-The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $5,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there. New game offers Grow house in three lengths (`src/game/scenarios.ts`): quick is that goal, medium goes on to a small gang and full to the war for the city (`src/sim/lengths.ts`). The end screen is `src/ui/finale.ts`, with its figures in `src/sim/record.ts`; other endings can use both.
+The list has a second tab, **Scenarios**: bite-sized games with a set start, one goal and the ordinary rules, played on their own saved game. Their tasks tick off as you reach them, F2 and F3 mark the one just done, and F4 shows another. The tab and the report give the run's numbers: days, money in and out, and losses. The first is **Grow house** (sell $5,000 of weed). They are in `src/tour/scenarios.ts`; add the next chain's there. New game offers Grow house in three lengths (`src/game/scenarios.ts`): quick is that goal, medium goes on to a small gang and full to the war for the city (`src/sim/lengths.ts`). The end screen is `src/ui/finale.ts`, with its figures in `src/sim/record.ts`; other endings can use both. Each length has a story: data in `src/sim/plots/`, told by `src/sim/plot.ts`; a new scenario adds its own file there.
 
 - A tour game is saved under its own key and never touches the real save.
 - The list and its scenes are in `src/tour/checks.ts`, helpers in `stage.ts`. `test/tour.test.ts` sets up every scene without a screen. A new feature should get a check here.
@@ -349,7 +349,7 @@ Rules and numbers in `src/sim/lease.ts` (`LEASE`), the chain on the door in `src
 
 **Damage and repairs** (`sim/repairs.ts`, numbers in `FIX` and `FAULTS`). What is wrong with a building comes from the city seed and the lot alone (`world/damage.ts`), so a walk-through before buying (`viewBuilding`) shows what will be there after. Areas are each flat, the halls, the basement and the roof, and the price comes down by what it would cost to put right. `interiors/damage.ts` draws it. Broken doors have no leaf or lock, so nobody is shut in or out. A fault is fixed by hand (rules in `game/handyRules.ts`, drawing in `ui/handy.ts`), by operators posted to the building and the superintendent, or by hired labor. A flat's walls and floor are still the renovation job and take their turn in the same queue. Work goes on in `labor()` as time passes; `game/landlord.ts` only shows it. Buildings bought before there was damage gain none.
 
-**Workers at work** (`game/trades.ts`, drawing in `render/trades.ts`). Each fault has a list of steps after the stages of its repair game, and a worker goes through them, 9 seconds each with a short stand back between. A step names a tool, a captured movement for the arms and back, a height, a sound (the mini-game's own, plus a hammer, saw and trowel) and what each stroke throws up. `stroke` says where both hands and the end of the tool are, and which way each handle runs. `armIK` in `render/peopleMotion.ts` turns each hand round its handle and closes the fingers on it, and the tool is drawn along the closed hand so it cannot come out. The second hand of a two-handed tool is put on the same handle as the first. Meanwhile while the legs hold one moment of standing or squatting so that feet cannot slide. The mop, broom and painting pole are drawn from the work through the hands. Nothing is saved, and nobody further than 32 m is heard. A new trade needs only a row in `TRADES`.
+**Workers at work** (`game/trades.ts`, drawing in `render/trades.ts`). Each fault has a list of steps after the stages of its repair game, and a worker goes through them, 9 seconds each with a short stand back between. A step names a tool, a captured movement for the arms and back, a height, a sound (the mini-game's own, plus a hammer, saw and trowel) and what each stroke throws up. `stroke` says where both hands and the end of the tool are, and which way each handle runs. `armIK` in `render/peopleMotion.ts` turns each hand round its handle and closes the fingers on it, and the tool is drawn along the closed hand so it cannot come out. The second hand of a two-handed tool is put on the same handle as the first. All the while the legs hold one moment of standing or squatting so that feet cannot slide. The mop, broom and painting pole are drawn from the work through the hands. Nothing is saved, and nobody further than 32 m is heard. A new trade needs only a row in `TRADES`.
 
 A building bought with damage also has two dirt places of the ordinary dirt system (`HALLS` and `CELLAR` in `sim/dirt.ts`), which start filthy. Tenants and floodwater add to them, the same mop and pest spray clear them, whoever has no repair to do cleans them, and dirt or vermin there takes a tenth each off the rent.
 
@@ -767,6 +767,51 @@ The blocks round a corner also change with what sells there most (`src/sim/scene
 
 `src/world/blockScene.ts` decides where things go, from the city's seed. Nothing goes on a road, in an alley, across a door or driveway, or in the middle of a pavement, and the fronts of your own places are left alone. `src/game/blockScene.ts` puts things out only where you are not looking, for at most three corners near you, with up to 18 extra people.
 
+
+## Handing over
+
+One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player leaves the outfit to somebody on the payroll and carries on as them. Nothing in it depends on the war: any ending that opens the ways out offers it, and `handOver(sim, id)` can be called directly. `test/handover.test.ts` checks it.
+
+- **Who.** Anybody on the payroll who is free and fit (`src/sim/standin.ts`, shared with anything else that needs somebody to stand in). Loyalty counts for 55% of their score and skill (level, captaincy, skills) for 45%: 65 or more is ready, 35 or more could manage, under that is out of their depth. Somebody talking to the federal agents makes it go badly whatever their score, and the phone can't warn of that.
+
+| | Ready | Could manage | Out of their depth |
+| --- | --- | --- | --- |
+| Federal file and district heat left | 25% | 40% | 50% |
+| Goodwill that carries over | 75% | 50% | 25% |
+| Cash that goes missing | none | 10% | 25% |
+| Crew who may walk | none | a quarter, if under 20 trust | half, if under 30 trust |
+| What you had learned from people | all | half | none |
+| Gangs' hostility | no change | +10 | +25 |
+
+- **Carrying on.** The new boss leaves the city's people and the payroll, and the player takes their name and skin, rested and in their own clothes. Home, places, bank, stock and weapons stay. Their crew skills work for the whole outfit a little (careful, talker, quick, solid), and the past picked in the new game screens no longer applies. The old boss's record is kept with `passOn` for the final screen.
+- **The scene.** `src/ui/torch.ts` plays over a still game: the flame goes across, the old boss walks off, and the new name, the federal file counting down and what was lost land in turn. A key or click skips to the end. `handOver` leaves it in `state.x.handover.scene` until it has been seen, so it survives a reload.
+
+## Federal prison
+
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+
+- **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
+- **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
+- **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
+- **Money and places.** The court takes 33% to 60% of the bank. Work under way is dropped, stock is gone, rented places lapse unless the bank covers them, and fronts may be lost to a gang. Owned places and machines stay.
+- **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.
+- **The town.** Shops close or change sides, people the player knew are replaced by strangers at the same address, trust fades and prices move.
+- **A plea.** One of the ways out (`addWay`): 60% of the time and a smaller share of the bank.
+## Endings
+
+A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every way shares and depends on neither the war nor any product. A way out is a `WayOut` (in `src/sim/war.ts`) added with `addWay`; the phone lists them while `endingsOpen`, which is the war's four days or whatever another endgame opens with `openEndings`. `recordRun` makes the record of the run, `endRun` finishes the game and `passOn` keeps an old boss's record while it goes on. The final screen is the shared one (`src/ui/finale.ts`, figures from `src/sim/record.ts`). The game keeps a copy from before the last step, so the final screen can go back.
+
+### Leaving the country
+
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
+
+| Way out | From | Passage and papers | Seats besides yours | Most cash |
+| --- | --- | --- | --- | --- |
+| Commuter flight | the ticket clerk | $900 and $1,500 | 1 | $5,000 |
+| Private jet | the pilot in the hangar | $7,000 and $1,500 | 2 | $50,000 |
+| Freighter | the end of the pier | $3,000 and $1,000 | 4 | $200,000 |
+
+A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. Aboard the last stretch, a heavier federal file and more company make the agents look longer and more often, and a baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

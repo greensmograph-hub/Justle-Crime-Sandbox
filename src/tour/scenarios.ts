@@ -1,4 +1,5 @@
 import { aftermath, warNow } from '../sim/war';
+import { afterTheWar } from './afterwar';
 /**
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
  * that tick themselves off, and you mark each as working or broken. To add one for the next chain, add it to SCENARIOS.
@@ -54,6 +55,7 @@ const dirtyShopOf = (s: Sim) => s.state.biz.find(b => b.faction === 0 && b.statu
 /** How far the furthest street crew the player backs has got: 0 for a corner crew, 2 for a small gang. */
 const furthest = (s: Sim) => backed(s).reduce((n, { c, r }) => (c.hustle ? n : Math.max(n, r.stage)), 0);
 const war = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('war', id, title, todo, expect, done);
+const after = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('after', id, title, todo, expect, done);
 export const SCENARIOS: Scenario[] = [
   {
     id: 'weed', title: 'Grow house',
@@ -254,6 +256,25 @@ export const SCENARIOS: Scenario[] = [
     numbers: s => { const a = aftermath(s), w = warNow(s); return [
       ['The war', a ? a.outcome : w ? `day ${s.state.day - w.since + 1}, score ${Math.round(w.score)}` : 'not started'], ['Flashpoints held', `${stat(s, 'cityFlash')}`], ['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ]; },
+  },
+  {
+    id: 'after', title: 'After the war',
+    brief: 'The war for the city is over and you won it. Now the federal agents have you at the top of their list, and there are four days before they ask a judge for a warrant. Decide how this ends.',
+    kit: '$9,000 in your pocket and $14,000 banked, a small gang that follows you, two guards, a shop of your own, a pistol and a bat.',
+    goal: { text: 'Find a way out', want: 1, have: s => stat(s, 'endings') + stat(s, 'ending:handover') + stat(s, 'ending:prison'), show: n => (n ? 'Out' : 'Still here'), par: 3 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 9000 }, sim: afterTheWar,
+      place: g => atHome(g),
+    },
+    // Each way out adds its own task here.
+    tasks: [
+      after('look', 'See where you stand', 'Open the phone (Tab) and go to Rivals.', 'It says how the war ended, how long is left, and lists the ways out.', s => stat(s, 'afterLooked') > 0),
+      after('handover', 'Hand it over', 'Under Rivals, pick one of your people to take over. Read the warning, say not yet, then pick again and say yes. Look at Empire and Feds afterwards.', 'Each name says how ready they are. Nothing changes before you say yes. Then you are that person, with their hands, the federal file is at half or less, a rougher choice costs cash, goodwill and crew, and Empire says who runs it and who did before.', s => stat(s, 'ending:handover') > 0),
+      after('plea', 'Take a plea', 'Under Feds, pick who looks after things. Then, under Rivals, choose "Take a plea".', 'You come out at Central Booking to a Released card: the years counted off, then what became of your money, places, crew and the town.', s => stat(s, 'ending:prison') > 0),
+      after('leave', 'Plan your way out', 'Under "Leave the country", pick a way, pay for it, order papers, choose who comes and how much cash, then set out. Sleep while the papers are made.', 'Police start looking for you, the way out is marked, and two federal agents are waiting near it.', s => stat(s, 'leaveSetOut') > 0),
+      after('gone', 'Get aboard', 'Lose the police, then go aboard at the end of the pier, or talk to the clerk or pilot at the airfield. Hold W to walk, and stand still when they look.', 'The game ends on a screen with the money, places, crew, corners, the war, and who left or stayed. You can go back to before you set out.', s => stat(s, 'ending:abroad') > 0),
+    ],
+    numbers: s => [['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)], ['How it ended', s.state.x.endings.over?.title ?? 'not yet']],
   },
   {
     id: 'race', title: 'Quarter mile',

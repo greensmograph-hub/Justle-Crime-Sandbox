@@ -68,6 +68,10 @@ describe('test tour', () => {
   it('arrests you if you stand still', () => {
     const g = scene('arrest'), before = g.sim.state.dirty; run(g, 15); expect(g.sim.state.dirty).toBeLessThan(before); expect(g.sim.state.bag.weed).toBe(0);
   });
+  it('sends you to federal prison from the check, and you come out', () => {
+    const g = scene('prison'), day = g.sim.state.day;
+    run(g, 15); expect(g.sim.state.x.prison.served).toBe(4); expect(g.sim.state.day).toBeGreaterThan(day + 40); expect(g.sim.state.x.prison.unread).toBe(false);
+  });
   it('opens a gambling house that evening', () => {
     const g = scene('gambling'), lot = +Object.keys(g.sim.state.x.gambling.dens)[0]; g.sim.advance(2); expect(g.sim.state.x.gambling.dens[lot].crowd).toBeGreaterThan(0);
   });

@@ -3,11 +3,12 @@ import { FEDS } from '../sim/data';
 import { money, type Sim } from '../sim/sim';
 import { the } from '../sim/rivals';
 import { called } from '../sim/rise';
-import { WAR, WAYS_OUT, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, enemies, forces, odds, parley, payChest, pickTarget, sendMen, warNow, windowOpen, daysLeft, warrantComing, type By } from '../sim/war';
+import { WAR, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, enemies, forces, odds, parley, payChest, pickTarget, sendMen, warNow, windowOpen, daysLeft, warrantComing, type By } from '../sim/war';
 import { lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row } from './panel';
 import { sideTone } from './tone';
+import { wayRows } from './endings';
 
 /** The war for the city on the phone, at the top of the Rivals page. The rules are in src/sim/war.ts. */
 const asked = new WeakMap<Game, { corner: number; by: By } | null>();
@@ -58,10 +59,10 @@ function running(g: Game): Row[] {
   return rows;
 }
 function after(g: Game): Row[] {
-  const { sim } = g, a = aftermath(sim)!;
+  const { sim } = g, a = aftermath(sim)!; if (!sim.state.stats.afterLooked) sim.bump('afterLooked');
   return [{ h: 'After the war', tone: a.outcome === 'lost' ? 'bad' : 'cash', n: a.outcome }, { p: `${a.text}.` },
     ...(windowOpen(sim) ? [{ p: standing(sim) },
-      ...WAYS_OUT.map(way => { const off = way.off?.(sim); return { label: way.label, note: off ?? way.note, off: !!off, run: () => way.take(sim) }; }),
+      ...wayRows(g),
       { tip: `A lawyer on the Feds page takes ${FEDS.lawyer.off} off, and burning their file takes ${FEDS.file.off}. New crimes put it back.` }] : [])];
 }
 export const warRows = (g: Game): Row[] => (warNow(g.sim) ? running(g) : aftermath(g.sim) ? after(g) : offer(g));
