@@ -4,7 +4,10 @@ import { PRISON, charges, keeperOf, pickKeeper, sentence, serve } from '../src/s
 import { Sim } from '../src/sim/sim';
 import { runRecord } from '../src/sim/record';
 import { rentUnit, accounts } from '../src/sim/lease';
-import { WAYS_OUT } from '../src/sim/war';
+import { WAYS_OUT, aftermath, begin, warNow, windowOpen } from '../src/sim/war';
+import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
+import { setUpScenario, watchScenario } from '../src/game/scenarios';
+import { endingsOpen } from '../src/sim/endings';
 import { timeRows } from '../src/ui/prison';
 import { SCENE, lapseSeconds, served } from '../src/ui/prisonScene';
 import { planOf, unitOf } from '../src/world/interior';
@@ -80,6 +83,17 @@ describe('the time-lapse', () => {
       const length = lapseSeconds(years); expect(length).toBeGreaterThanOrEqual(SCENE.least); expect(length).toBeLessThanOrEqual(SCENE.most);
       expect(served(0, years)).toEqual({ years: 0, months: 0, done: false }); expect(served(length, years)).toEqual({ years, months: 0, done: true });
       let last = 0; for (let t = 0; t <= length; t += 0.1) { const s = served(t, years), m = s.years * 12 + s.months; expect(m).toBeGreaterThanOrEqual(last); last = m; }
+    }
+  });
+  it('loses a war that is still being fought, and the Full story with it', () => {
+    for (const by of ['you', 'crew'] as const) {
+      const s = new Sim(7); setUpScenario(s, 'weed', 'full'); s.state.x.scenario.done = 2;
+      const c = s.state.x.rivals.crews.find(q => !q.hustle)!; bossOfCrew(s, c).rel = 20; s.state.dirty = 9e5; back(s, c); const r = riseOf(s, c)!;
+      stageUp(s, c, r); stageUp(s, c, r); r.loyalty = 90; r.shape.muscle = 45; r.care = 8;
+      expect(begin(s, c, by).ok).toBe(true); serve(s, 5);
+      expect(warNow(s)).toBeNull(); expect(aftermath(s)).toMatchObject({ outcome: 'lost', closed: true }); expect(windowOpen(s)).toBe(false); expect(endingsOpen(s)).toBe(false);
+      expect(s.state.x.feds.hold).toBeUndefined(); expect(s.state.x.prison.last!.lines.map(l => l.text)).toContain('The war for the city was lost when they took you.');
+      s.advance(48); expect(aftermath(s)!.outcome).toBe('lost'); watchScenario(s); expect(s.state.x.scenario.lost).toBeGreaterThan(0); expect(s.state.x.scenario.won).toBeFalsy();
     }
   });
 });

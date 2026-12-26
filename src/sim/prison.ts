@@ -8,6 +8,7 @@ import { shady, stageOf } from './feds';
 import type { Feature } from './features';
 import { accounts, vacate } from './lease';
 import { posts, shopsOf } from './rivals';
+import { takenFromWar, warNow } from './war';
 import type { Biz, Person, Sim } from './sim';
 import { cannot, standIns, standing } from './standin';
 import { addWay, closeEndings } from './endings';
@@ -75,6 +76,9 @@ export function serve(sim: Sim, years: number, plea = false): string {
   const before = mine().length;
   if (keeper) say(`${sim.name(keeper)} looked after things. ${care >= 0.65 ? 'They kept it tight.' : care >= 0.35 ? 'They did what they could.' : 'It was more than they could handle.'}`, care >= 0.35 ? 'good' : 'bad');
   else say('Nobody was looking after things.', 'bad');
+
+  // A war still being fought is lost the moment they take you.
+  if (warNow(sim)) { takenFromWar(sim); say('The war for the city was lost when they took you.', 'bad'); }
 
   // Whatever was under way stops where it was.
   s.jobs = []; s.raid = null; s.bag.parcel = 0;
