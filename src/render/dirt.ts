@@ -1,154 +1,108 @@
 import * as THREE from 'three';
 import { Rng, hashSeed } from '../core/rng';
-import { stainPaint, webPaint } from '../interiors/decay';
 import type { Game } from '../game/game';
-import { MAX_DECALS_PER_ROOM, dirtAt, isDirtPlace, placeAt, roomDirtSpots, scrubbedSpots } from '../sim/dirt';
-import { WALL, lotFrame, within } from '../world/city';
-import type { Level, Room } from '../world/interior';
-import { MeshBuilder } from './mesh';
+import { patchesFor, toolOut } from '../game/dirt';
+import { FULL, GRID, dirtAt, isDirtPlace, placeAt, wipedOf, type Patch } from '../sim/dirt';
+import { GrimeMesh, grimeMaterial, type V3 } from './grime';
 
 /**
- * Dynamic dirt overlay for places the player owns or rents. Reuses the exact stain and cobweb decals from
- * src/interiors/decay.ts on the shared worldMaterial (one draw call total, no new materials, no floor rebuilds).
- * Rebuilt only when a loaded dirty place's dirt bucket, scrubbed spots, or machines change.
+ * What there is to clean in places the player owns or rents: stains and litter on the floor, marks up the walls and
+ * cobwebs, each wiped away a square at a time (sim/dirt.ts). One mesh and one draw call over the whole building, rebuilt
+ * only when something is wiped or the dirt changes.
  */
+const STAINS = [0x4a3016, 0x2e2212, 0x1e1a10, 0x54380e, 0x2c2a08], SCRAPS = [0xd8d2c0, 0xb89a68, 0x8a3a2a, 0x3a5a7a, 0x6a5a40, 0x2a241c];
+
 export class DirtView {
   readonly mesh: THREE.Mesh;
   private key = '';
-  /** Last drawn decal counts by room key, for tests and performance checks. */
+  private draw = new GrimeMesh();
+  /** Patches drawn in each room, by room key, for tests and performance checks. */
   lastCounts = new Map<string, number>();
 
-  constructor(material: THREE.Material) {
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  constructor() {
+    this.mesh = new THREE.Mesh(this.draw.geometry, grimeMaterial());
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+    this.mesh.renderOrder = 1;
   }
 
-  update(g: Game) {
-    const { sim, city, interiors } = g;
-    let key = '';
-    const furn = sim.state.furn;
+  update(g: Game, dt = 0) {
+    const { sim, interiors } = g;
+    const sense = (this.mesh.material as THREE.ShaderMaterial).uniforms.uSense, want = toolOut(g)?.sense ? 1 : 0;
+    sense.value += (want - sense.value) * Math.min(1, dt * 10);
+    (this.mesh.material as THREE.ShaderMaterial).uniforms.uPulse.value += dt;
 
+    const shown: { place: number; lot: number; patches: Patch[] }[] = [], seen = new Set<string>();
+    let key = '';
     for (const active of interiors.active.values()) {
-      const lotId = active.plan.lot.id;
+      const lot = active.plan.lot.id;
       for (const n of active.floors.keys()) {
         const level = active.plan.levels.find(v => v.n === n);
         if (!level) continue;
-        const rooms = level.rooms;
-        for (let idx = 0; idx < rooms.length; idx++) {
-          const room = rooms[idx];
-          const place = placeAt(sim, lotId, n, room.place);
-          if (!isDirtPlace(sim, place) || room.kind === 'stairs' || room.kind === 'hut') continue;
-          const d = dirtAt(sim, place);
-          if (d < 8) continue;
-          const bucket = Math.floor(d / 4);
-          const scrubbed = scrubbedSpots(sim, place);
-          let mach = 0;
-          for (let i = 0; i < furn.length; i++) {
-            const f = furn[i];
-            if (f.lot === place) mach = (mach * 31 + f.id * 4 + (f.left > 0 ? 2 : 0) + (f.done > 0 ? 1 : 0)) | 0;
-          }
-          key += `${lotId}:${n}:${idx}:${bucket}:${scrubbed.length}:${scrubbed[scrubbed.length - 1] ?? ''}:${mach}|`;
+        for (const room of level.rooms) {
+          const place = placeAt(sim, lot, n, room.place);
+          if (!isDirtPlace(sim, place) || dirtAt(sim, place) <= 0 || seen.has(`${lot}:${n}:${place}`)) continue;
+          seen.add(`${lot}:${n}:${place}`);
+          const patches = patchesFor(g, place).filter(p => p.level === n);
+          let h = patches.length;
+          for (const p of patches) h = (Math.imul(h, 31) + wipedOf(sim, place, p.id) + Math.round(p.strength * 40)) | 0;
+          key += `${lot}:${n}:${place}:${h}|`;
+          shown.push({ place, lot, patches });
         }
       }
     }
-
     if (key === this.key) return;
     this.key = key;
     this.lastCounts.clear();
-    this.mesh.geometry.dispose();
-    if (!key) {
-      this.mesh.geometry = new THREE.BufferGeometry();
-      this.mesh.visible = false;
-      return;
-    }
-
-    const m = new MeshBuilder();
-    for (const active of interiors.active.values()) {
-      const lotId = active.plan.lot.id;
-      for (const n of active.floors.keys()) {
-        const level = active.plan.levels.find(v => v.n === n);
-        if (!level) continue;
-        const rooms = level.rooms;
-        for (let idx = 0; idx < rooms.length; idx++) {
-          const room = rooms[idx];
-          const place = placeAt(sim, lotId, n, room.place);
-          if (!isDirtPlace(sim, place) || room.kind === 'stairs' || room.kind === 'hut') continue;
-          const d = dirtAt(sim, place);
-          if (d < 8) continue;
-          const count = drawRoomDirt(m, sim, city, lotId, level, room, idx, d);
-          this.lastCounts.set(`${lotId}:${level.n}:${idx}`, count);
-        }
+    this.draw.clear();
+    for (const { place, lot, patches } of shown) {
+      for (const p of patches) {
+        const wiped = wipedOf(sim, place, p.id);
+        if (wiped === FULL) continue;
+        paintPatch(this.draw, p, wiped, sim.city.seed);
+        const room = `${lot}:${p.level}:${p.roomIndex}`;
+        this.lastCounts.set(room, (this.lastCounts.get(room) ?? 0) + 1);
       }
     }
-    this.mesh.geometry = m.build();
-    this.mesh.visible = m.triangles > 0;
+    this.mesh.geometry = this.draw.build(this.mesh.geometry);
+    this.mesh.visible = this.draw.triangles > 0;
   }
 }
 
-/** Draws floor stains (door, machine, general), lower wall grime, and corner webs for one room, strictly capped. */
-export function drawRoomDirt(m: MeshBuilder, sim: Game['sim'], city: Game['city'], lotId: number, level: Level, room: Room, idx: number, dirt: number): number {
-  const l = city.lots[lotId], f = lotFrame(l), y = level.y, top = y + (room.high ?? level.ceil), glow = 0.8;
-  const P = (u: number, h: number, v: number): [number, number, number] => { const [x, z] = f.at(u, v); return [x, h, z]; };
-  const R = (n: number): [number, number, number] => [f.rx * n, 0, f.rz * n];
-  const N = (n: number): [number, number, number] => [f.nx * n, 0, f.nz * n];
-  const r = new Rng(hashSeed(`${city.seed}:dirtdraw:${room.place}:${idx}`));
-  const intensity = Math.max(0, Math.min(1, (dirt - 8) / 92));
-  let drawn = 0;
-
-  // 1. Floor stains (near doors, near busy machines, and scattered grime).
-  const spots = roomDirtSpots(sim, lotId, level, room, idx);
-  for (let i = 0; i < spots.length && drawn < MAX_DECALS_PER_ROOM; i++) {
-    const s = spots[i];
-    const paint = stainPaint(r, glow);
-    // Fade visual contrast gently as dirt rises: lighter at low dirt, darker when filthy.
-    const shade = 0.65 + 0.35 * s.strength;
-    m.quad(P(s.u - s.w / 2, y + 0.028 + i * 0.001, s.v - s.d / 2), R(s.w), N(s.d), 1, 1, paint, shade);
-    drawn++;
-  }
-
-  // 2. Low wall grime when dirty (40+), capped to keep decals light.
-  if (dirt >= 40 && drawn < MAX_DECALS_PER_ROOM) {
-    const wallBudget = Math.min(3, Math.ceil(((dirt - 40) / 60) * 3), MAX_DECALS_PER_ROOM - drawn);
-    const W = room.u1 - room.u0, D = room.v1 - room.v0;
-    const walls: { u0: number; v0: number; u1: number; v1: number; e: [number, number, number]; len: number }[] = [
-      { u0: room.u0 + 0.3, v0: room.v1 - 0.016, u1: room.u1 - 0.3, v1: room.v1 - 0.016, e: R(1), len: W - 0.6 },
-      { u0: room.u0 + 0.016, v0: room.v0 + 0.3, u1: room.u0 + 0.016, v1: room.v1 - 0.3, e: N(1), len: D - 0.6 },
-      { u0: room.u1 - 0.016, v0: room.v1 - 0.3, u1: room.u1 - 0.016, v1: room.v0 + 0.3, e: N(-1), len: D - 0.6 },
-    ];
-    for (let i = 0; i < wallBudget && i < walls.length && drawn < MAX_DECALS_PER_ROOM; i++) {
-      const w = walls[i];
-      if (w.len < 1.2) continue;
-      if (!within(l, w.u0, w.v0, WALL) || !within(l, w.u1, w.v1, WALL)) continue;
-      const span = Math.min(1.5, w.len * 0.45), off = r.range(0, Math.max(0.01, w.len - span)), h = r.range(0.32, 0.62) * (0.6 + 0.4 * intensity);
-      const base = P(w.u0, y + 0.02, w.v0);
-      const start: [number, number, number] = [base[0] + w.e[0] * off, base[1], base[2] + w.e[2] * off];
-      m.quad(start, [w.e[0] * span, 0, w.e[2] * span], [0, h, 0], 1, 1, stainPaint(r, glow), 0.72 + 0.23 * intensity);
-      drawn++;
+/** One patch with what is left on it, thinning out softly round the squares that have been wiped. */
+function paintPatch(m: GrimeMesh, p: Patch, wiped: number, seed: number) {
+  const r = new Rng(hashSeed(`${seed}:paint:${p.id}`));
+  const left = (i: number, j: number) => (wiped & (1 << (j * GRID + i)) ? 0 : 1);
+  /** How much is left at a corner of the grid: the average of the squares that meet there. */
+  const corner = (i: number, j: number) => {
+    let sum = 0, n = 0;
+    for (let y = Math.max(0, j - 1); y <= Math.min(GRID - 1, j); y++) for (let x = Math.max(0, i - 1); x <= Math.min(GRID - 1, i); x++) { sum += left(x, y); n++; }
+    return sum / n;
+  };
+  const at = (s: number, t: number, off: number): V3 => [p.o[0] + p.a[0] * s + p.b[0] * t + p.n[0] * off, p.o[1] + p.a[1] * s + p.b[1] * t + p.n[1] * off, p.o[2] + p.a[2] * s + p.b[2] * t + p.n[2] * off];
+  const web = p.kind === 'web';
+  const layer = (color: number, alpha: number, off: number, flipS: boolean, flipT: boolean) => {
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+      const c = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
+      if (!c.some(v => v > 0)) continue;
+      const s0 = i / GRID, s1 = (i + 1) / GRID, t0 = j / GRID, t1 = (j + 1) / GRID, u = (s: number) => (flipS ? 1 - s : s), v = (t: number) => (flipT ? 1 - t : t);
+      m.quad([at(s0, t0, off), at(s1, t0, off), at(s1, t1, off), at(s0, t1, off)], [[u(s0), v(t0)], [u(s1), v(t0)], [u(s1), v(t1)], [u(s0), v(t1)]], web ? 'web' : 'stain', color, c.map(k => k * alpha), 0.55);
     }
-  }
+  };
+  const tone = STAINS[r.int(0, STAINS.length - 1)];
+  if (web) { layer(0xe4e0d4, 0.95, 0, false, false); return; }
+  layer(tone, 0.8 + 0.2 * p.strength, 0, r.chance(0.5), r.chance(0.5));
+  // Filth is built up in two coats.
+  if (p.strength > 0.45) layer(STAINS[r.int(0, STAINS.length - 1)], 0.5 + p.strength * 0.5, 0.002, r.chance(0.5), true);
+  if (p.kind === 'wall') return;
 
-  // 3. Corner cobwebs when very dirty (65+), reusing webPaint from decay.ts.
-  if (dirt >= 65 && drawn < MAX_DECALS_PER_ROOM) {
-    const W = room.u1 - room.u0, D = room.v1 - room.v0, s = Math.min(0.7, W / 3, D / 3) * (0.7 + 0.3 * ((dirt - 65) / 35));
-    const webBudget = Math.min(2, dirt >= 82 ? 2 : 1, MAX_DECALS_PER_ROOM - drawn);
-    const corners: [number, number, number, number][] = [
-      [room.u0, room.v1, 1, -1],
-      [room.u1, room.v1, -1, -1],
-      [room.u0, room.v0, 1, 1],
-      [room.u1, room.v0, -1, 1],
-    ];
-    let webs = 0;
-    for (const [u, v, du, dv] of corners) {
-      if (webs >= webBudget || drawn >= MAX_DECALS_PER_ROOM) break;
-      if (!within(l, u + du * s, v + dv * s, WALL)) continue;
-      const a = P(u + du * s, top - s * 0.55, v), b = P(u, top - s * 0.55, v + dv * s);
-      const [p, q] = du * dv > 0 ? [a, b] : [b, a];
-      m.quad(p, [q[0] - p[0], 0, q[2] - p[2]], [0, s * 0.54, 0], 1, 1, webPaint(glow));
-      webs++;
-      drawn++;
-    }
+  // Litter lying in it: scraps of paper, bottle caps and crumbs, each gone with the square it is on.
+  const w = Math.hypot(...p.a), h = Math.hypot(...p.b);
+  for (let k = 0, n = Math.round(2 + p.strength * 9); k < n; k++) {
+    const s = r.range(0.14, 0.86), t = r.range(0.14, 0.86), turn = r.range(0, Math.PI), size = r.range(0.018, 0.05), color = SCRAPS[r.int(0, SCRAPS.length - 1)], tall = r.range(0.006, 0.022);
+    if (!left(Math.floor(s * GRID), Math.floor(t * GRID))) continue;
+    const c = Math.cos(turn) * size, q = Math.sin(turn) * size, long = r.range(0.45, 1);
+    const pt = (x: number, y: number, up: number): V3 => at(s + x / w, t + y / h, up);
+    m.quad([pt(-c, -q, 0.006), pt(q * long, -c * long, 0.006), pt(c, q, tall), pt(-q * long, c * long, 0.006 + tall * 0.5)], [[0, 0], [1, 0], [1, 1], [0, 1]], 'white', color, [1, 1, 1, 1], 0.6);
   }
-
-  return drawn;
 }

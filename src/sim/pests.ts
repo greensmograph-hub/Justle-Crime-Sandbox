@@ -23,6 +23,7 @@ import type { Person, Result, Sim } from './sim';
 export interface Call { place: number; pay: number; /** Day after which they give up. */ due: number; taken: boolean; who: string }
 export interface Pests {
   /** The day each sprayed place is free until. */ clear: Record<number, number>; calls: Call[]; /** The day the calls were last topped up. */ filled: number;
+  /** Places where a can has been opened: how many have dropped on each floor, until the place is clear. */ dosed?: Record<number, Record<number, number>>;
   errands: Record<number, { place: number; left: number }>; /** Crew who go on their own, by id. */ duty: number[];
   /** Whether the player has come across any yet. The phone says nothing before. */ seen: boolean;
 }
@@ -75,6 +76,7 @@ function treat(sim: Sim, place: number, by: Person | null): string {
   }
   const hold = PESTS.holds + Math.round(3 * wealth(sim, place));
   clearInfested(sim, place);
+  delete P.dosed?.[place];
   P.clear[place] = sim.state.day + (isDirtPlace(sim, place) ? sprayHold(sim, place, hold) : hold);
   P.calls = P.calls.filter(c => c.place !== place);
   if (pay) { sim.state.dirty += pay; sim.bump('earned', pay); sim.bump('pestjobs'); }
@@ -86,6 +88,22 @@ export function spray(sim: Sim, place: number): Result {
   if (sim.state.bag.bugspray < 1) return no('You need pest spray in your pockets. Corner stores and garden supplies sell it.');
   sim.state.bag.bugspray--; pestsOf(sim).seen = true;
   return ok(`${treat(sim, place, null)}.`);
+}
+/** Starts a can on a place, one can however long it takes to get them all. False with none to start. */
+export function openCan(sim: Sim, place: number): boolean {
+  const P = pestsOf(sim), dosed = (P.dosed ??= {});
+  if (dosed[place]) return true;
+  if (sim.state.bag.bugspray < 1) return false;
+  sim.state.bag.bugspray--; P.seen = true; dosed[place] = {};
+  return true;
+}
+export const opened = (sim: Sim, place: number): boolean => !!pestsOf(sim).dosed?.[place];
+/** How many have dropped on a floor of a place since its can was opened. */
+export const felled = (sim: Sim, place: number, floor: number): number => pestsOf(sim).dosed?.[place]?.[floor] ?? 0;
+export function fell(sim: Sim, place: number, floor: number) { const d = pestsOf(sim).dosed?.[place]; if (d) d[floor] = (d[floor] ?? 0) + 1; }
+/** The last of them is down: the place counts as sprayed. */
+export function finishSpray(sim: Sim, place: number): Result {
+  return pestsAt(sim, place) && opened(sim, place) ? ok(`${treat(sim, place, null)}.`) : no('Nothing to spray here.');
 }
 export function takeCall(sim: Sim, place: number): Result {
   const c = callAt(sim, place); if (!c) return no('They found somebody else.');
