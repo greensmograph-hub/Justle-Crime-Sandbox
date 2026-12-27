@@ -47,7 +47,8 @@ import { report, title, troubleRows, troubleTone } from './crew';
 import { ordersRows } from './orders';
 import { SCREENS, type Page } from './features';
 import { UNLOCKS, isOpen, unlock } from '../sim/unlocks';
-import { safeRows, rackCashRows, bagCashRows } from './cash';
+import { safeRows, bagCashRows } from './cash';
+import { rackView } from './rack';
 import { envelopeNote, placesChart } from './places';
 import { keptAt, washable } from '../sim/cash';
 import { meet, wear, piece, PIECE_KEYS } from '../sim/needs';
@@ -88,13 +89,6 @@ import { crewThere, crowdNote, workRows } from './posts';
 import { shiftRows } from './schedule';
 import { aboutText, crewUsed } from '../sim/schedule';
 import { doing, jobLabel } from '../game/posts';
-
-/** Each kind of small thing in your pockets, to put on the rack a few at a time. */
-function pocketRows(sim: Sim, b: Biz): Row[] {
-  const mine = ITEM_KEYS.filter(k => sim.state.bag[k] > 0 && ITEMS[k].pocket && !['parcel', 'jammer', 'file'].includes(k));
-  if (!mine.length) return [];
-  return [{ h: 'Put away from your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...mine.flatMap(k => [{ p: `${tagged(k, ITEMS[k].name)}: ${sim.state.bag[k]} on you` }, { row: [1, 5, 1e9].map(n => ({ label: n > 1e6 ? 'Put all' : `Put ${n}`, run: () => sim.storeFromPocket(b, k, n) })) }])];
-}
 
 export class Screens {
   private hubState: HubState = freshHub(); private tab = 'Map'; private topic = 'Keys';
@@ -233,15 +227,7 @@ export class Screens {
     if (f.kind === 'housebar' && isGallery(this.g.sim, f.lot) && !tablesIn(this.g.sim, f.lot).length) return openGallery(this.g, this.panel, f.lot);
     if (FURN[f.kind].game || f.kind === 'housebar') return openHouse(this.g, this.panel, f.lot);
     if (f.kind === 'safe') return this.panel.open(() => ({ title: 'Safe', tone: 'bank', sub: this.g.sim.lotName(f.lot), rows: safeRows(this.g, f.lot, () => this.at()) }));
-    const { sim } = this.g, b = sim.bizAt(f.lot)!;
-    this.panel.open(() => {
-      const held = ITEM_KEYS.filter(k => b.store[k] > 0);
-      return { title: 'Storage rack', sub: `${sim.lotName(f.lot)} · room for ${sim.storeRoom(b)} more`, rows: [
-        ...rackCashRows(this.g, f.lot), { label: 'Empty my pockets onto the rack', run: () => sim.load(f) }, ...pocketRows(sim, b), { h: 'Take a crate', n: held.reduce((n, k) => n + b.store[k], 0) },
-        { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: b.store[k], label: `${ITEMS[k].name}${banned(sim, k)}, ${b.store[k]} stored. Click to take a crate.`, run: () => sim.takeFromStore(b, k, this.at()) })), room: 12 },
-        ...(held.some(k => ITEMS[k].pocket) ? [{ h: 'Take some into your pockets', n: `${sim.pocketUsed()} / ${POCKET}` }, ...held.filter(k => ITEMS[k].pocket).flatMap(k => [{ p: `${ITEMS[k].name}: ${b.store[k]} stored` }, { row: [1, 5, POCKET].map(n => ({ label: n === POCKET ? 'Fill up' : `Take ${n}`, run: () => sim.pocketFromStore(b, k, n) })) }])] : []),
-        { p: 'Runners sell from these racks and operators feed machines from them.' }] };
-    });
+    this.panel.open(rackView(this.g, this.panel, f.lot, () => this.at()));
   }
   door(d: Door) {
     const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: picksOf(sim) ? `${lockGrade(this.g, d).name} · ${picksLeft(sim)}` : noPicks(otherWay(this.g, d)), off: !picksOf(sim), run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };

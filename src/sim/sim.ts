@@ -58,7 +58,7 @@ import { backing, groundOf, ringThem, squeeze } from './squeeze';
 import { collected, cornerNote, riskPay, type Manner, type Push } from './collect';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
-import { loseCash, payFrom, safeCash, safeGoods, safesIn, stashHeld, lockGoods, takeKept, washable, pocketCash } from './cash';
+import { loseCash, payFrom, safeCash, safeGoods, safesIn, emptyRackCash, lockGoods, takeKept, washable, pocketCash } from './cash';
 import { openAt } from './burglary';
 import { shuttered } from './rundown';
 import { SCHEDULE, crewFull, handsAt, onClock, shiftOf, startsOnDays, suits, working } from './schedule';
@@ -142,7 +142,8 @@ export { money };
 const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert', 'baggies', 'propane', 'empties', 'labels', 'rotgut', 'aged', 'drybags', 'picks'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
-const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks' && k !== 'picks');
+/** What is put away from your pockets all at once: goods and the like, not your food or your picks. */
+export const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks' && k !== 'picks');
 const sameSpot = (f: Furn, u: number, v: number) => Math.abs(f.u - u) < 0.01 && Math.abs(f.v - v) < 0.01;
 /** A vent hood that stands over a still. */
 export const onStill = (furn: Furn[], f: Furn) => f.kind === 'vent' && furn.some(o => o.kind === 'still' && o.lot === f.lot && sameSpot(o, f.u, f.v));
@@ -229,6 +230,7 @@ export class Sim {
       if (paper) { const [x, z] = lotFrame(this.city.lots[lotOf(f.lot)]).at(f.u, f.v - FURN.press.d); s.crates.push({ id: s.nextId++, item: 'paper', furn: null, n: paper, x, y: placeY(this.city, f.lot) + 0.05, z }); }
     }
     fillExtras(s);
+    emptyRackCash(this);
     // There used to be two gangs.
     for (const v of s.influence) while (v.length <= GANGS.length) v.push(0);
     while (s.hostility.length <= GANGS.length) s.hostility.push(25); while (s.gangCash.length <= GANGS.length) s.gangCash.push(1500);
@@ -672,7 +674,7 @@ export class Sim {
     if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash' && q.on === undefined)), 1);
     return c;
   }
-  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in cash` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
+  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in a duffel bag` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
   /** Move small goods from the crate in your hands into your pockets. */
   pocketHeld(): Result {
     const h = this.state.hand;
@@ -723,7 +725,6 @@ export class Sim {
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
     if (lastTable(this, f)) return no('Take the money out of the bank first.');
     if (f.kind === 'safe' && (safeCash(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safe || safeGoods(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safeGoods)) return no('Empty the safe first.');
-    if (f.kind === 'shelf' && this.state.x.cash.rack[f.lot] && this.furnIn(f.lot).filter(q => q.kind === 'shelf').length === 1) return no('Take the cash off the rack first.');
     if (inWork(this, f)) return no('It is being rebuilt. Wait until it is done, or call it off at the workbench.');
     // A club bar's stock can't be taken off it like a rack's, so say where the button is.
     if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
@@ -736,11 +737,11 @@ export class Sim {
     if (r && dark(this, f.lot)) return no('There is no power. Pay what is owed on this place.');
     if (f.kind === 'safe') return lockGoods(this, f.lot);
     if (FURN[f.kind].stores) {
-      if (h?.item === 'cash' && f.kind === 'shelf') return stashHeld(this, f.lot, 'rack');
+      if (h?.item === 'cash') return no('Cash does not go on racks. Set the duffel down, or lock it in a safe.');
       let n = 0;
       const put = (k: Item, want: number) => { const a = Math.max(0, Math.min(want, this.storeRoom(b))); b.store[k] += a; n += a; return a; };
       if (h?.item && h.item !== 'parcel') { h.n -= put(h.item, h.n); if (!h.n) this.state.hand = null; }
-      else if (!h) for (const k of ITEM_KEYS.filter(stowed)) this.state.bag[k] -= put(k, this.state.bag[k]);
+      else if (!h) return this.emptyPockets(b);
       return n ? ok(`Stored ${n}.`) : no(h ? 'No room left on the racks.' : 'Nothing to store.');
     }
     if (!r) return no('Nothing happens.');
@@ -761,6 +762,12 @@ export class Sim {
     const lack = (Object.keys(r.needs) as Item[]).filter(k => (f.load[k] ?? 0) < r.needs[k]!);
     if (f.left <= 0 && alt && f.load[alt.take]) return ok(`Loaded. It needs ${r.needs[lack[0]]} ${ITEMS[alt.take].name.toLowerCase()} for a batch.`);
     return ok(f.left > 0 ? `${r.verb}. Ready in ${Math.ceil(f.left)} hours.` : `Loaded. It still needs ${lack.map(k => ITEMS[k].name.toLowerCase()).join(' and ')}.`);
+  }
+  /** Puts everything that is stored out of your pockets onto the racks, whatever is in your hands. */
+  emptyPockets(b: Biz): Result {
+    let n = 0, left = 0;
+    for (const k of ITEM_KEYS.filter(stowed)) { const a = Math.max(0, Math.min(this.state.bag[k], this.storeRoom(b))); b.store[k] += a; this.state.bag[k] -= a; n += a; left += this.state.bag[k]; }
+    return n ? ok(left ? `Stored ${n}. ${left} stayed in your pockets, the racks are full.` : `Stored ${n}.`) : no(left ? 'No room left on the racks.' : 'Nothing to store.');
   }
   /** The most of one supply a machine holds. */
   loadCap(f: Furn, k: Item) { return k === 'dtgink' ? INK_TANK : FURN[f.kind].recipe!.needs[k]! * 3; }

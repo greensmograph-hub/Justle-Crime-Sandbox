@@ -6,6 +6,7 @@ import { powerCap, powerUsed } from '../src/sim/power';
 import { breakInHome, burglaryChance, duplicated, exposed, finishRisk, flawChance, inkFlaw, trackedCar } from '../src/sim/risks';
 import { loot } from '../src/sim/risks';
 import { payDay, settle, tillOf } from '../src/sim/fronts';
+import { onFloor, toFloor } from '../src/sim/cash';
 import { Sim, type Biz, type Furn, type State } from '../src/sim/sim';
 
 const put = (s: Sim, lot: number, kind: FurnKind, n = 1): Furn[] => Array.from({ length: n }, () => { const f: Furn = { id: s.state.nextId++, kind, lot, u: 0, v: 0, rot: 0, load: {}, left: 0, done: 0 }; s.state.furn.push(f); return f; });
@@ -55,10 +56,10 @@ describe('production risks', () => {
     payDay(s); expect(settle(s, lot).ok).toBe(true); tills[lot] = 80; breakInHome(s, home); expect(tillOf(s, lot), 'picked up, so the new one is safe').toBe(80);
   });
   it('burgles a safehouse of what is not in the safe, and less often with a camera and a guard', () => {
-    const s = new Sim(3), home = s.home(); put(s, home.lot, 'safe'); s.state.x.cash.rack[home.lot] = 800; s.state.x.cash.safe[home.lot] = { cash: 500, goods: { weed: 10 } }; home.store.weed = 12;
+    const s = new Sim(3), home = s.home(); put(s, home.lot, 'safe'); toFloor(s, home.lot, 800); s.state.x.cash.safe[home.lot] = { cash: 500, goods: { weed: 10 } }; home.store.weed = 12;
     const bare = burglaryChance(s, home.lot); expect(exposed(s, home).join()).toContain('burglars');
     put(s, home.lot, 'camera'); const g = s.state.people.find(p => p.job === 'street')!; s.assign(g, 'guard', home.lot); expect(burglaryChance(s, home.lot)).toBeLessThan(bare / 5);
-    breakInHome(s, home); expect(home.store.weed).toBe(0); expect(s.state.x.cash.rack[home.lot] ?? 0).toBe(0); expect(s.state.x.cash.safe[home.lot]).toEqual({ cash: 500, goods: { weed: 10 } });
+    breakInHome(s, home); expect(home.store.weed).toBe(0); expect(onFloor(s, home.lot)).toBe(0); expect(s.state.x.cash.safe[home.lot]).toEqual({ cash: 500, goods: { weed: 10 } });
   });
 });
 
