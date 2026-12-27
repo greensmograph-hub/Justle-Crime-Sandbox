@@ -58,7 +58,7 @@ export function drawBreakable(s: Shape, kind: Fixture, stage: number, seed: numb
   }
   if (stage === 1) {
     // Cracks across the front.
-    const z = d + 0.02, ink = s.flat(0x101014, 1), cx = w * (0.3 + rng.next() * 0.4), cy = h * (0.35 + rng.next() * 0.3), front = kind === 'mirror' ? 0.22 : kind === 'screen' ? 0.28 : z;
+    const z = d + 0.02, ink = s.flat(panel?.ink ?? 0x101014, 1), cx = w * (0.3 + rng.next() * 0.4), cy = h * (0.35 + rng.next() * 0.3), front = kind === 'mirror' ? 0.22 : kind === 'screen' ? 0.28 : z;
     const point = (x: number, y: number) => panel ? [panel.x + x / w * panel.w, panel.y + y / h * panel.h, panel.z] : [x, y, front];
     for (let i = 0; i < 6; i++) {
       const a = i * 1.05 + rng.next() * 0.6, len = 0.15 + rng.next() * 0.3, x = Math.max(0.02, Math.min(w - 0.02, cx + Math.cos(a) * len)), y = Math.max(0.05, Math.min(h - 0.05, cy + Math.sin(a) * len)), nx = -Math.sin(a) * 0.012, ny = Math.cos(a) * 0.012;

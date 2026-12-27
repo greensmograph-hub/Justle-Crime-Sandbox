@@ -85,7 +85,8 @@ export function showcase(s: Shape, biz: BizKind, slot: number) {
 }
 
 // Restrict the existing crack decal to a solid part of an open model.
-export interface Panel { x: number; y: number; z: number; w: number; h: number }
+export interface Panel { x: number; y: number; z: number; w: number; h: number; /** For a dark surface, where black cracks would not show. */ ink?: number }
+const pale = 0xd8e4e8;
 
 function controls(s: Shape, y: number, z: number) {
   s.face(0.09, y, 0.81, y + 0.14, z, s.flat(rubber));
@@ -169,7 +170,7 @@ export function machine(s: Shape, biz: BizKind, slot: number): Panel | undefined
     }
     s.block(0.012, 0.91, 0.045, 0.888, 1.15, 0.24, dark);
     controls(s, 0.96, 0.243);
-    return { x: 0.1, y: 0.935, z: 0.271, w: 0.7, h: 0.18 };
+    return { x: 0.1, y: 0.935, z: 0.271, w: 0.7, h: 0.18, ink: pale };
   }
   if (biz === 'garage' || biz === 'chop') {
     const paint = s.flat(red);
@@ -198,12 +199,12 @@ export function machine(s: Shape, biz: BizKind, slot: number): Panel | undefined
       s.box(0.21, 1.09, 0.28, 0.74, 1.15, 0.36, dark);
       for (const x of [0.51, 0.71]) s.tube(x, 0.49, 0.58, x, 0.29, 0.676, 0.021, paint);
       s.tube(0.51, 0.29, 0.676, 0.71, 0.29, 0.676, 0.021, paint);
-      return { x: 0.13, y: 0.29, z: 0.612, w: 0.35, h: 0.55 };
+      return { x: 0.13, y: 0.29, z: 0.612, w: 0.35, h: 0.55, ink: pale };
     }
     // Horizontal pressure vessel, with stepped ends and a motor above.
     s.tube(0.11, 0.484, 0.35, 0.79, 0.484, 0.35, 0.3, paint, 0.3, 12);
     for (const x of [0.11, 0.79]) s.tube(x, 0.484, 0.35, x < 0.45 ? 0.01 : 0.89, 0.484, 0.35, 0.3, paint, 0.17, 12, true);
-    s.box(0.19, 0.4, 0.61, 0.71, 0.57, 0.65, cream);
+    s.box(0.19, 0.34, 0.61, 0.71, 0.66, 0.65, cream);
     s.box(0.14, 0.75, 0.18, 0.76, 0.8, 0.52, bright);
     s.block(0.16, 0.8, 0.18, 0.52, 1.12, 0.52, dark);
     for (let j = 0; j < 5; j++) s.box(0.19, 0.84 + j * 0.05, 0.52, 0.49, 0.86 + j * 0.05, 0.55, bright);
@@ -211,7 +212,7 @@ export function machine(s: Shape, biz: BizKind, slot: number): Panel | undefined
     dial(s, 0.66, 1.03, 0.39, 0.119, dark);
     dial(s, 0.66, 1.03, 0.415, 0.09, cream);
     s.tube(0.66, 1.03, 0.444, 0.7, 1.08, 0.444, 0.009, paint);
-    return { x: 0.2, y: 0.41, z: 0.653, w: 0.5, h: 0.15 };
+    return { x: 0.2, y: 0.34, z: 0.653, w: 0.5, h: 0.32 };
   }
 }
 
@@ -230,5 +231,5 @@ export function salonChair(s: Shape, tattoo: boolean): Panel {
   }
   for (const x of [0.195, 0.505]) s.tube(x, 0.414, 0.55, x, 0.168, 0.746, 0.022, chrome);
   s.box(0.119, 0.15, 0.649, 0.581, 0.192, 0.8, chrome, dark);
-  return { x: 0.13, y: 0.6, z: 0.208, w: 0.44, h: 0.28 };
+  return { x: 0.13, y: 0.6, z: 0.208, w: 0.44, h: 0.28, ink: tattoo ? pale : undefined };
 }
