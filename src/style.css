@@ -804,3 +804,6 @@ em.bad, small.bad { color: var(--bad); } em.bank, small.bank { color: var(--bank
 #panel .pgrid.two .pslot { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 34px 4px 6px; text-align: left; } #panel .pgrid.two .pslot img { width: 24px; height: 24px; flex: none; } #panel .pgrid.two .pslot em { position: static; flex: none; } #panel .pgrid.two .pslot.empty { justify-content: center; padding-right: 6px; }
 @media (max-height: 800px) { .pgrid { grid-auto-rows: minmax(56px, max-content); } .pslot img { width: 22px; height: 22px; } #panel .gslot { padding: 8px 4px 3px; } .gslot img { width: 22px; height: 22px; } .mekit, .mebox { gap: 4px; } .mekit > .mebox { padding-top: 5px; padding-bottom: 5px; } }
 .dossier .dnote { display: block; color: var(--ink-2); line-height: 1.05; }
+/* A notification is a sentence, so it gets the whole width and smaller letters. */
+.dossiers:has(.line) { grid-template-columns: 1fr; }
+.dossier.line .dhead b { font-size: 19px; line-height: 1.2; }

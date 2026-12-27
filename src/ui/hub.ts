@@ -45,6 +45,8 @@ export interface HubHooks {
   /** The button in the footer that leads to Help, the settings and the way out. */ swap: { label: string; run: () => void };
 }
 const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Heist', ...ME];
+/** Said in place of a page that failed while it was being made, so that one bad page does not take the phone with it. */
+export const BROKEN = "This page couldn't open. The rest of the phone still works.";
 const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', World: 'bad', Me: 'plain' };
 
 const actButton = (panel: Panel, a: Action) => { const b = press(panel, a.main && !a.off ? 'act main' : 'act', a.run, el('span', '', el('b', '', a.label), ...(a.note ? [el('small', '', a.note)] : []))); b.disabled = !!a.off; return b; };
@@ -162,7 +164,9 @@ function jobsView(g: Game, panel: Panel, st: HubState, rows: (n: string) => Row[
 
 // ---------- the whole phone ----------
 export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): View {
-  const { sim } = g, s = sim.state, p = hooks.pages(), places = sim.owned().map(b => b.lot), crew = sim.crew(), warn = alerts(g, panel, st);
+  const { sim } = g, s = sim.state, p = hooks.pages(), places = sim.owned().map(b => b.lot), crew = sim.crew();
+  let warn: Alert[] = [];
+  try { warn = alerts(g, panel, st); } catch (e) { console.error(e); }
   const building = landOf(sim).building, home = places.length === 1 && building < 0 && !crew.length ? 'Home' : 'Empire';
   const world = p.names.filter(n => !HANDLED.includes(n));
   const sections = [...(warn.length ? ['Alerts'] : []), 'Map', 'Empire', 'Jobs', ...(world.length ? ['World'] : []), 'Me'];
@@ -177,34 +181,37 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
   const view = (extra: { rows?: Row[]; list?: HTMLElement; body?: HTMLElement; single?: boolean; title?: string }): View => ({ title: `Phone · ${extra.title ?? (sec === 'Empire' ? home : sec)}`, tone: TONE[sec], rows: extra.rows ?? [], single: extra.single, hub: { rail, stats, list: extra.list, body: extra.body, swap: hooks.swap } });
   const listed = (...kids: (Node | string)[]) => el('aside', 'hublist', ...kids);
 
-  if (sec === 'Alerts') return view({ body: alertList(panel, warn) });
-  if (sec === 'Map') return view({ body: hooks.mapEl() });
+  const page = (): View => {
+    if (sec === 'Alerts') return view({ body: alertList(panel, warn) });
+    if (sec === 'Map') return view({ body: hooks.mapEl() });
 
-  if (sec === 'Empire') {
-    if (st.place !== OVERVIEW && !(st.place === BUILDING && building >= 0) && !(st.place === EVERYONE && crew.length) && !places.includes(st.place)) st.place = places.find(l => isHere(g, l)) ?? places[0] ?? OVERVIEW;
-    // With one place and nobody working for you there is nothing to pick between, so the floor has the room.
-    const solo = places.length === 1 && building < 0 && !crew.length, list = solo ? undefined : placeList(g, panel, st, places, building);
-    if (st.place === OVERVIEW) return view({ list: list ?? listed(pickRow(panel, false, undefined, sim.lotName(places[0]), 'The floor', () => { st.place = places[0]; })), rows: p.rows('Empire') });
-    if (st.place === EVERYONE) return view({ list, body: everyone(g, panel, st, hooks) });
-    if (st.place === BUILDING) {
-      const todo = queue(sim).length;
-      return view({ list, rows: [{ h: 'Your building', tone: 'bank', n: `${flats(sim).length} flats` }, { chips: [{ text: todo ? `${todo} things to fix` : 'Nothing to fix', tone: todo ? 'bad' : 'cash' }] }, { label: 'Building page', main: true, run: () => openBuilding(g, panel) }] });
+    if (sec === 'Empire') {
+      if (st.place !== OVERVIEW && !(st.place === BUILDING && building >= 0) && !(st.place === EVERYONE && crew.length) && !places.includes(st.place)) st.place = places.find(l => isHere(g, l)) ?? places[0] ?? OVERVIEW;
+      // With one place and nobody working for you there is nothing to pick between, so the floor has the room.
+      const solo = places.length === 1 && building < 0 && !crew.length, list = solo ? undefined : placeList(g, panel, st, places, building);
+      if (st.place === OVERVIEW) return view({ list: list ?? listed(pickRow(panel, false, undefined, sim.lotName(places[0]), 'The floor', () => { st.place = places[0]; })), rows: p.rows('Empire') });
+      if (st.place === EVERYONE) return view({ list, body: everyone(g, panel, st, hooks) });
+      if (st.place === BUILDING) {
+        const todo = queue(sim).length;
+        return view({ list, rows: [{ h: 'Your building', tone: 'bank', n: `${flats(sim).length} flats` }, { chips: [{ text: todo ? `${todo} things to fix` : 'Nothing to fix', tone: todo ? 'bad' : 'cash' }] }, { label: 'Building page', main: true, run: () => openBuilding(g, panel) }] });
+      }
+      // The crew are on the floor and in their own pane, so they are not a station as well.
+      const b = sim.bizAt(st.place)!, parts = stations(g, panel, b, { crewCard: q => panel.open(() => hooks.crewCard(q)), computer: f => hooks.computer(f) }).filter(x => x.id !== 'crew');
+      if (!parts.some(x => x.id === st.station)) st.station = parts[0]?.id ?? '';
+      if (!crew.length) st.pane = 'station';
+      const cams = s.furn.some(f => f.lot === b.lot && f.kind === 'camera'), guards = sim.guards(b).length > 0;
+      const top = placeHead(g, panel, st, b.lot, crew.filter(q => q.post === b.lot).length); if (solo) top.querySelector('.title')!.append(press(panel, 'mark', () => { st.place = OVERVIEW; }, 'Overview →'));
+      return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(g, panel, st, b.lot, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), st.pane === 'crew' ? crewPane(g, panel, st, b.lot, hooks) : inspector(panel, parts.find(x => x.id === st.station)))) });
     }
-    // The crew are on the floor and in their own pane, so they are not a station as well.
-    const b = sim.bizAt(st.place)!, parts = stations(g, panel, b, { crewCard: q => panel.open(() => hooks.crewCard(q)), computer: f => hooks.computer(f) }).filter(x => x.id !== 'crew');
-    if (!parts.some(x => x.id === st.station)) st.station = parts[0]?.id ?? '';
-    if (!crew.length) st.pane = 'station';
-    const cams = s.furn.some(f => f.lot === b.lot && f.kind === 'camera'), guards = sim.guards(b).length > 0;
-    const top = placeHead(g, panel, st, b.lot, crew.filter(q => q.post === b.lot).length); if (solo) top.querySelector('.title')!.append(press(panel, 'mark', () => { st.place = OVERVIEW; }, 'Overview →'));
-    return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(g, panel, st, b.lot, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), st.pane === 'crew' ? crewPane(g, panel, st, b.lot, hooks) : inspector(panel, parts.find(x => x.id === st.station)))) });
-  }
 
-  if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist')));
+    if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist')));
 
-  if (sec === 'Me') return view({ body: meView(g, panel) });
+    if (sec === 'Me') return view({ body: meView(g, panel) });
 
-  const pickName = world.includes(st.sub.World) ? st.sub.World : world[0];
-  st.sub.World = pickName;
-  return view(worldView(g, panel, world, pickName, st.world, n => { st.sub.World = n; }, { rows: n => hooks.pages().rows(n), crewCard: hooks.crewCard, goPlace: lot => { st.section = 'Empire'; st.place = lot; } }));
+    const pickName = world.includes(st.sub.World) ? st.sub.World : world[0];
+    st.sub.World = pickName;
+    return view(worldView(g, panel, world, pickName, st.world, n => { st.sub.World = n; }, { rows: n => hooks.pages().rows(n), crewCard: hooks.crewCard, goPlace: lot => { st.section = 'Empire'; st.place = lot; } }));
+  };
+  try { return page(); } catch (e) { console.error(e); return view({ rows: [{ p: BROKEN }] }); }
 }
 const clock = (hour: number) => { const h = Math.floor(hour); return `${h % 12 || 12}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
