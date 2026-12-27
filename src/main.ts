@@ -401,7 +401,11 @@ addEventListener('keydown', e => {
   if (open) {
     const menus = options.newMenus;
     // In the new menus Esc steps back one screen, M goes to the map and the number keys pick a section.
-    if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
+    // In a conversation the numbers are the replies, Space finishes the line, and Esc puts a tab away before it leaves.
+    if (session.panel.talking && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); session.panel.choose(Number(e.code.slice(5)) - 1); }
+    else if (session.panel.talking && e.code === 'Space') { e.preventDefault(); session.panel.hurry(); }
+    else if (session.panel.talking && e.code === 'Escape' && (session.panel.shutSheet() || session.panel.canBack)) { e.preventDefault(); if (session.panel.canBack) session.panel.back(); }
+    else if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
     else if (menus && e.code === 'KeyM' && !session.screens.onMap && !g.mini && !g.bay) { e.preventDefault(); session.panel.close(); session.show(() => session.screens.phone('Map')); }
     else if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); }
     else if (menus && /^Digit[1-9]$/.test(e.code)) session.panel.jump(Number(e.code.slice(5)) - 1);
