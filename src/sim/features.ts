@@ -11,6 +11,7 @@ import { politics } from './politics';
 import { precinct } from './precinct';
 import { street } from './street';
 import { persona } from './persona';
+import { said } from './said';
 import { missions } from './missions';
 import { crew } from './crew';
 import { schedule } from './schedule';
@@ -87,6 +88,7 @@ import { cartel } from './cartel';
 import { sparkle } from './sparkle';
 import { drybuyer } from './drybuyer';
 import { storage } from './storage';
+import { nightlife } from './nightlife';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -139,12 +141,12 @@ export interface Feature<T extends object> {
 }
 
 export const FEATURES = {
-  needs, arms, heist, feds, craft, street, gambling, persona,
+  needs, arms, heist, feds, craft, street, gambling, persona, said,
   missions,
   crew, schedule, wellbeing, orders,
   fronts,
   rivals, barter, nemesis, chain, outreach,
-  clubs,
+  clubs, nightlife,
   routes, rough,
   smuggling, hall, rare, tied,
   schemes,

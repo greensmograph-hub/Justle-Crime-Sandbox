@@ -22,7 +22,7 @@ const PRINTS = [69778216, 1079246885, 1360151765, 1764782672, 699695308], /** As
 const start = (s: Partial<Start>): Start => ({ ...PLAIN, ...s }), copy = (s: Sim) => new Sim(JSON.parse(JSON.stringify(s.snapshot())) as State);
 /** The city as a game has it, with the station house built. */
 const housed = (c: City) => { placePrecinct(c); placeStations(c); placeTerminal(c); moveShops(c, pickMoves(c)); placeStorage(c); return c; };
-const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '', biz: l.was ?? l.biz, was: undefined })) });
+const print = (c: City) => hashSeed(JSON.stringify(c)), /** Hotels write their names on the buildings later. */ bare = (c: City) => print({ ...c, lots: c.lots.map(l => ({ ...l, name: '', biz: l.was ?? l.biz, was: undefined, nightspot: undefined, bigClub: undefined })) });
 
 describe('city types', () => {
   it('leave every city from before them exactly as it was', () => { expect([1, 9, 77, 7920, 23758].map(n => print(generateCity(n)))).toEqual(PRINTS); });

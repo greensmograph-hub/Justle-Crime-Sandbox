@@ -1,6 +1,7 @@
 import { highBay, houseOf, keepDockHall, keepLowBay, keepOldBarn, keepPlain, keepSnug, keepWhole, lotFrame, lotOf, onLot, settle, tallOf, type City } from '../world/city';
 import { cellarClub, hits, keepClub, levelAt, planOf, replan, washAt } from '../world/interior';
 import { FURN } from './data';
+import type { Spot } from '../world/nightspots';
 import type { Feature } from './features';
 import type { Sim, State } from './sim';
 
@@ -11,7 +12,7 @@ import type { Sim, State } from './sim';
 /** `barns`: barns that stay as they were before they were one open floor, because the player has something in them. */
 /** `clubs`: cellars that stay one storey. `unwashed`: those of them with something where the washroom would go. */
 /** `low`: body shops that keep the low ceiling, and the floor over it. */
-export interface Layout { /** Body shops given a warehouse, see bodyshops.ts. */ moved?: [number, number][]; low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[]; barns?: number[] }
+export interface Layout { /** Clubs that are not in cellars, see world/nightspots.ts. */ spots?: Spot[]; /** Body shops given a warehouse, see bodyshops.ts. */ moved?: [number, number][]; low?: number[]; keep: number[]; whole?: number[]; plain?: number[]; snug?: number[]; clubs?: number[]; unwashed?: number[]; barns?: number[] }
 export const layout = { fresh: (): Layout => ({ low: [], keep: [], whole: [], plain: [], snug: [], clubs: [], unwashed: [], barns: [] }) } satisfies Feature<Layout>;
 
 /** Every whole number anywhere in a save, as a value or a key. Looks and seeds are numbers too, but never places. */

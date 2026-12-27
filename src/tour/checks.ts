@@ -316,8 +316,8 @@ const workshop = (kind: 'planter' | 'still', item: 'soil' | 'sugar', n: number, 
 function hall(s: Sim) {
   const near = (l: Lot) => { const a = lotPoint(l, 0), b = lotPoint(home(s), 0); return (a.x - b.x) ** 2 + (a.z - b.z) ** 2; };
   const halls = s.city.lots.filter(l => !l.biz && !l.slant).sort((a, b) => near(a) - near(b)).flatMap(l => [...planOf(s.city, l.id).units].filter(([, u]) => u.kind === 'warehouse' && u.level === 0).map(([id]) => id));
-  const lot = halls.find(id => s.space(id) >= 130) ?? halls[0];
-  s.buyFlat(lot, true); return lot;
+  // Somebody else may already have one, so go down the list until one can be had.
+  return [...halls.filter(id => s.space(id) >= 130), ...halls].find(id => s.buyFlat(id, true).ok)!;
 }
 /** Spreads a casino's pieces about a hall: the bar at the back, the tables down both sides with room to walk between them. */
 function casinoFloor(s: Sim, lot: number) {
@@ -1031,6 +1031,7 @@ export const CHECKS: Check[] = [
     { id: 'corners', title: 'Corner buildings', todo: 'Go in through the street door of this slanted building. Walk along the slanted wall, try the rooms, go upstairs.', expect: 'The slanted wall is solid and smooth to walk along, doors and stairs line up, and you never see outside through a gap.',
       go: { place: g => { const l = buildings(g.sim, l => !!l.slant)[0]; stand(g, front(l, 2.5)); face(g, front(l, 0)); } } },
     { id: 'chatter', title: 'Street chatter', todo: 'You are on the pavement. Stand about for half a minute and watch the people near you. Then take a swing at somebody.', expect: 'Short lines pop up over heads now and then, some of them answered by whoever is beside them, and nobody speaks through a wall. The ones who run shout as they go. Nobody walks through walls, fences or posts, even after running. Options turns the lines off.', go: flush(500, s => { s.state.hour = 13; }) },
+    { id: 'talk-window', title: 'Talking to people', todo: 'Walk up to somebody on the pavement and press E. Press 1, then the last number to ask what is new, a few times. Open a tab and close it with Esc. Then talk to a shopkeeper and buy something.', expect: 'A column at the right shows both sides of the talk and keeps the earlier lines, with their name and trust on top. Their lines fit the hour, the block and how they feel about you. Buttons never wait for the typing. Everything the old menu had is on a tab or a numbered reply.', go: flush(500, s => { s.state.hour = 13; }) },
     { id: 'cars', title: 'Stealing and driving cars', todo: 'Press E at the car: work the slim jim, then the wires. Drive it. T changes the radio, C looks behind, Space is the handbrake. Carry the crate to the back and load the trunk.', expect: 'Both mini games work, the car steers and crashes sensibly, the radio changes, and the crate goes in the trunk and comes out again.',
       go: { place: g => { const l = home(g.sim); park(g, l, 'sedan'); const q = front(l, SIDEWALK - 1); stand(g, q); face(g, front(l, SIDEWALK + 1.3)); crate(g.sim, front(l, SIDEWALK - 0.5, 1.5), 'snacks', 20); } } },
     { id: 'motorcycles', title: 'Motorcycles', todo: 'Three motorcycles are at the kerb. Press E at one and work the wires, then ride it. Lean into a few corners, then crash into a wall at speed. Stand the bike up again, and watch for other riders in the traffic.', expect: 'No door to force. You can see yourself on the bike, it eases into bends without sliding, and a crash sends you over the bars: you fly, land, get up, and the bike lies where it hit. Parked bikes rest on their stands. A garage sells them too.',
