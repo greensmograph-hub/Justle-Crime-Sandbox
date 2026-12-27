@@ -26,6 +26,10 @@ PICK = {
     'box': ('13_17', 'idle', 24, 48, 0, 500),
     'dance': ('55_02', 'idle', 40, 80, 0, 400),
     'fall': ('90_18', 'once', 0, 0, 9, 32),
+    # More dancing for a block that has turned into a party: salsa, the Charleston, and the twist and its friends
+    'salsa': ('60_01', 'idle', 48, 80, 150, 282),
+    'charleston': ('93_03', 'idle', 24, 52, 0, 56),
+    'twist': ('15_12', 'idle', 40, 72, 760, 1060),
     # Upper-body gestures & variants (layered across spine)
     'talk2': ('18_08', 'idle', 36, 60, 145, 225),
     'talk3': ('18_09', 'idle', 14, 24, 0, 28),
