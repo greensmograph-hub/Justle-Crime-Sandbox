@@ -7,6 +7,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Food trucks now wear six distinct made-up street-food wraps (tacos, fried chicken, halal plates, coffee and donuts, burgers, and noodles) with painted side, rear and windshield-brow art, printed awnings, readable menus, glowing night lights and menu boards, worn steel counters, grease, scuffs, stickers and road dirt.
+
 - Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
