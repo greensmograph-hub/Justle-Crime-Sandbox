@@ -8,6 +8,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
 - Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
 - Bosses can owe you a favor, spent once: have them stay out, back you, end a war, or tell you another boss's secret. A secret held over a boss keeps them from moving against you until it gets out.
+- Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
+- Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
 - Motorcycles: the wheels no longer wobble as they turn. The three models were posed leaning on their stands, so their wheels sat tilted; the bikes now stand straight when ridden, and the red 80s bike's side stand is on the side it leans to when parked.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.

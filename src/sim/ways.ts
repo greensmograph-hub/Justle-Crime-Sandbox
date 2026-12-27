@@ -8,7 +8,7 @@ import { JOBS, crowned, fileOf, fullName, known, scattered } from './nemesis';
 import { officers, paidOff, rankName } from './precinct';
 import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, starving, the, type Member, type Outfit } from './rivals';
 import type { Result, Sim } from './sim';
-import { fallen } from './war';
+import { fallen, forces } from './war';
 
 /**
  * The five ways to finish a gang: wipe them out (rivals.ts), starve them, lock their leaders up, take them over, or break
@@ -19,7 +19,8 @@ export const WAYS = {
   /** Mornings with no shop before the rest of them drift away. */ starve: 3,
   /** What one favor from a paid sergeant adds to a case, a tip to police, and a raid. It takes 100. */ favor: 25, tip: 35, raid: 20,
   /** A gang is beaten down with this few shops or people, and folds if its boss is this scared. */ shops: 1, people: 2, fold: 45, /** A boss the player is holding something over folds this much sooner. */ sooner: 20,
-  /** What a lieutenant wants for each of their levels, and days until they move. */ price: 600, plot: 3,
+  /** What a lieutenant wants for each of their levels, and days until they move. */
+  /** The daily chance the lieutenant gives themselves away. Each helper adds their own, see HELPERS. */ slip: 0.02, price: 600, plot: 5,
   /** A day's share from a gang that works for the player, for each of its shops. */ tribute: 60,
 };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -81,12 +82,17 @@ export function takeOver(sim: Sim, g: Gang): Result {
 export const summon = (sim: Sim, g: Gang): Result => (proud(sim, g) ? no(proud(sim, g)!) : askTalk(sim, g));
 
 // ---------- break them from inside ----------
+export type Helper = 'sergeant' | 'crew' | 'mouth';
+/** Who can be brought in on it: what each adds to the odds, and the daily chance they give it away. */
+export const HELPERS: Record<Helper, { odds: number; slip: number; price: number }> = {
+  sergeant: { odds: 0.15, slip: 0.01, price: 0 }, crew: { odds: 0.1, slip: 0.03, price: 0 }, mouth: { odds: 0.2, slip: 0.05, price: 800 },
+};
 export const turnPrice = (sim: Sim, m: Member) => WAYS.price * (fileOf(sim, m.who)?.level ?? 1);
 /** The lieutenants of theirs the player knows well enough to approach. */
 export const approachable = (sim: Sim, g: Gang) => outfitOf(sim, g).members.filter(m => { const f = fileOf(sim, m.who); return !m.boss && m.cell <= sim.now() && !!f?.job && known(sim, f, 'name') && known(sim, f, 'job'); });
 export function turnOdds(sim: Sim, m: Member, g: Gang) {
   const f = fileOf(sim, m.who)!, t = outfitOf(sim, g).temper;
-  return clamp(0.35 + (f.weak === 'greedy' ? 0.3 : 0) + (f.job === 'right' ? 0.15 : 0) + (weakened(sim, g) ? 0.15 : 0) + fear(sim, g) / 500 - (t === 'proud' ? 0.1 : 0), 0.1, 0.9);
+  return clamp(0.35 + (mindOf(sim, g).plot?.who === m.who ? mindOf(sim, g).plot!.helpers ?? [] : []).reduce((n, h) => n + HELPERS[h].odds, 0) + (f.weak === 'greedy' ? 0.3 : 0) + (f.job === 'right' ? 0.15 : 0) + (weakened(sim, g) ? 0.15 : 0) + fear(sim, g) / 500 - (t === 'proud' ? 0.1 : 0), 0.1, 0.9);
 }
 export function turnLieutenant(sim: Sim, g: Gang, who: number): Result {
   const m = mindOf(sim, g), q = approachable(sim, g).find(k => k.who === who); if (vassal(sim, g) || !q) return no('You can\'t get to them.'); if (m.plot) return no('One of theirs is already working on it.');
@@ -94,23 +100,43 @@ export function turnLieutenant(sim: Sim, g: Gang, who: number): Result {
   sim.state.dirty -= n; m.plot = { who, at: sim.now() + WAYS.plot * 24 }; sim.bump('turned');
   return ok(`"Give me ${WAYS.plot} days. If this gets out, you never met me."`);
 }
+export const slipOdds = (sim: Sim, g: Gang) => WAYS.slip + (mindOf(sim, g).plot?.helpers ?? []).reduce((n, h) => n + HELPERS[h].slip, 0);
+/** Who could still be brought in: a sergeant with a favor, a raised crew, or another of theirs who can be bought. */
+export function helpersFor(sim: Sim, g: Gang): Helper[] {
+  const p = mindOf(sim, g).plot; if (!p) return [];
+  const mouth = outfitOf(sim, g).members.some(m => { const f = fileOf(sim, m.who); return !m.boss && m.who !== p.who && m.cell <= sim.now() && f?.weak === 'greedy' && known(sim, f, 'weak'); });
+  const able: Record<Helper, boolean> = { sergeant: !!contact(sim), crew: !!forces(sim)[0], mouth };
+  return (Object.keys(able) as Helper[]).filter(h => able[h] && !p.helpers?.includes(h));
+}
+export function addHelper(sim: Sim, g: Gang, h: Helper): Result {
+  const p = mindOf(sim, g).plot; if (!p || !helpersFor(sim, g).includes(h)) return no('They can\'t be brought in.');
+  if (sim.state.dirty < HELPERS[h].price) return no(`They want ${money(HELPERS[h].price)}.`);
+  sim.state.dirty -= HELPERS[h].price; if (h === 'sergeant') contact(sim).o.favors--;
+  (p.helpers ??= []).push(h); return ok('They are in. One more person who knows.');
+}
+function caught(sim: Sim, g: Gang, q: Member, name: string) {
+  const o = outfitOf(sim, g); mindOf(sim, g).plot = null;
+  scattered(sim, g, 'Found out, and never seen again', q.who); person(sim, q).job = 'gone'; o.members = o.members.filter(k => k !== q); posts(sim, o);
+  remember(sim, g, 'plotted'); startWar(sim, g, `${the(sim, g)} found out ${name} was working for you. It's war`);
+}
 function spring(sim: Sim, g: Gang) {
-  const m = mindOf(sim, g), o = outfitOf(sim, g), plot = m.plot!, q = o.members.find(k => k.who === plot.who), boss = bossOf(o); m.plot = null;
+  const m = mindOf(sim, g), o = outfitOf(sim, g), plot = m.plot!, q = o.members.find(k => k.who === plot.who), boss = bossOf(o);
+  const odds = q ? turnOdds(sim, q, g) : 0; m.plot = null;
   if (!q || !boss || q.boss) { say(sim, `Your man inside ${low(sim, g)} never got his chance`); return; }
   const f = fileOf(sim, q.who)!, name = fullName(sim, f);
-  if (sim.rng.chance(turnOdds(sim, q, g))) {
+  if (sim.rng.chance(odds)) {
     const old = sim.name(person(sim, boss)); scattered(sim, g, 'Brought down from inside', boss.who); person(sim, boss).job = 'gone'; o.members = o.members.filter(k => k !== boss);
     q.boss = true; crowned(sim, q); posts(sim, o); sim.bump('broughtDown'); say(sim, `${name} brought ${old} down, and runs ${low(sim, g)} for you now`, 'good'); serve(sim, o);
-  } else {
-    scattered(sim, g, 'Found out, and never seen again', q.who); person(sim, q).job = 'gone'; o.members = o.members.filter(k => k !== q); posts(sim, o);
-    remember(sim, g, 'plotted'); startWar(sim, g, `${the(sim, g)} found out ${name} was working for you. It's war`);
-  }
+  } else caught(sim, g, q, name);
 }
 
 // ---------- time ----------
 function day(sim: Sim) {
   for (const g of GANGS) {
     const o = outfitOf(sim, g), m = mindOf(sim, g); if (o.gone) continue;
+    // Every day it takes is another day somebody can give it away.
+    const q = m.plot && o.members.find(k => k.who === m.plot!.who);
+    if (q && sim.rng.chance(slipOdds(sim, g))) { caught(sim, g, q, fullName(sim, fileOf(sim, q.who)!)); continue; }
     if (m.works) { const n = Math.min(sim.state.gangCash[g], shopsOf(sim, g).length * WAYS.tribute); sim.state.gangCash[g] -= n; sim.state.dirty += n; if (n) sim.bump('earned', n); continue; }
     // Starving: only a gang the player has gone after, so the city doesn't empty on its own.
     if (starving(sim, g)) {

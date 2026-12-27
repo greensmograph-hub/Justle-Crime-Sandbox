@@ -7,9 +7,11 @@ import { strikeDeal, officers, raidRival } from '../src/sim/precinct';
 import { askTalk, atPeace, bossOf, crossed, emptyLair, fell, outfitOf, seal, shopsOf, startWar } from '../src/sim/rivals';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
 import { Sim } from '../src/sim/sim';
-import { WAR, aftermath, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
+import { WAR, aftermath, begin, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
 import { WAYS, approachable, beaten, buildCase, finished, proud, takeOver, turnLieutenant } from '../src/sim/ways';
 import { fileOf } from '../src/sim/nemesis';
+import { PACT, allianceNow, needed, out, strength } from '../src/sim/alliance';
+import { addHelper, helpersFor, slipOdds, turnOdds } from '../src/sim/ways';
 import { askAbout, askStayOut, expose, holdOf, holdOver, holding, pullFile, quiet, secretOf } from '../src/sim/leverage';
 import { rivalsScreen, stance } from '../src/ui/rivals';
 import { bossRows, warRows } from '../src/ui/war';
@@ -221,5 +223,51 @@ describe('favors and secrets', () => {
     const { s } = ready(), g = { sim: s } as never, labels = () => JSON.stringify(bossRows(g, 1));
     expect(labels()).not.toContain('Favors and secrets');
     holdOf(s, 1).favors = 1; expect(labels()).toContain('Favors and secrets');
+  });
+});
+
+describe('quiet alliances', () => {
+  /** A war on, and these gangs with every reason to hate the player. */
+  function sour(gangs: Gang[] = [1, 2]) { const { s } = ready(); begin(s, 'test'); for (const g of gangs) for (let i = 0; i < 3; i++) remember(s, g, 'robbed'); return s; }
+  const run = (s: Sim, days: number, each: () => void = () => {}) => { for (let i = 0; i < days; i++) day(s, () => { s.state.x.rivals.talk = null; each(); }); };
+  const form = (s: Sim, members: Gang[] = [1, 2]) => (s.state.x.alliance.now = { members, since: s.state.day, at: 0, known: true, moved: false });
+  it('forms only among unhappy bosses, and never takes every gang', () => {
+    let formed = 0;
+    for (const seed of [3, 7, 11, 19]) { const s = new Sim(seed); begin(s, 'test'); run(s, 12); expect(allianceNow(s)).toBeNull(); for (const g of GANGS) for (let i = 0; i < 3; i++) remember(s, g, 'robbed'); run(s, 20, () => { const a = allianceNow(s); if (a) { formed++; expect(a.members.length).toBeLessThan(GANGS.length); for (const g of a.members) expect(opinion(s, g).total).toBeLessThan(0); } }); }
+    expect(formed).toBeGreaterThan(0);
+  });
+  it('moves once strong enough, with days of warning', () => {
+    const s = sour(); form(s); expect(strength(s)).toBeGreaterThanOrEqual(needed(s));
+    run(s, PACT.talks + 1); expect(allianceNow(s)!.at).toBeGreaterThan(s.state.day - 1); expect(allianceNow(s)!.moved).toBe(false);
+    run(s, PACT.warning); expect(allianceNow(s)!.moved).toBe(true); for (const g of [1, 2] as Gang[]) expect(outfitOf(s, g).war).toBeGreaterThan(0);
+  });
+  it('breaks up when one of two is won round, held or scared', () => {
+    const a = sour(); form(a); seal(a, 1, 'peace', 0); run(a, 1); expect(allianceNow(a)).toBeNull();
+    const b = sour(); form(b); holdOf(b, 2).quiet = b.state.day + 6; run(b, 1); expect(allianceNow(b)).toBeNull();
+    const c = sour(); form(c); for (let i = 0; i < 60; i++) c.bump('fallen'); run(c, 1); expect(allianceNow(c)).toBeNull();
+    expect(out(c, 1)).toBe('scared');
+  });
+  it('shows on the phone only once the player has heard', () => {
+    const s = sour(), g = { sim: s } as never, text = () => JSON.stringify(warRows(g)); form(s); s.state.x.alliance.now!.known = false;
+    expect(text()).not.toContain('Talks against you'); s.state.x.alliance.now!.known = true; expect(text()).toContain('Talks against you');
+  });
+});
+
+describe('slow schemes', () => {
+  it('takes helpers, who add to the odds and to the risk', () => {
+    const s = new Sim(7), m = outfitOf(s, 1).members.find(q => !q.boss && fileOf(s, q.who)?.job)!; fileOf(s, m.who)!.know.push('name', 'job');
+    officers(s)[0].rel = 50; s.state.dirty = 9e5; strikeDeal(s, 0); officers(s)[0].favors = 1;
+    expect(turnLieutenant(s, 1, m.who).ok).toBe(true); const odds = turnOdds(s, m, 1), risk = slipOdds(s, 1);
+    expect(helpersFor(s, 1)).toContain('sergeant'); expect(addHelper(s, 1, 'sergeant').ok).toBe(true); expect(officers(s)[0].favors).toBe(0);
+    expect(turnOdds(s, m, 1)).toBeGreaterThan(odds); expect(slipOdds(s, 1)).toBeGreaterThan(risk); expect(addHelper(s, 1, 'sergeant').ok).toBe(false);
+  });
+  it('can be given away before the day', () => {
+    let early = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = new Sim(seed), m = outfitOf(s, 1).members.find(q => !q.boss && fileOf(s, q.who)?.job); if (!m) continue;
+      fileOf(s, m.who)!.know.push('name', 'job'); s.state.dirty = 9e5; turnLieutenant(s, 1, m.who); day(s); day(s); day(s);
+      if (!mindOf(s, 1).plot) { early++; expect(outfitOf(s, 1).war).toBeGreaterThan(0); }
+    }
+    expect(early).toBeGreaterThan(0); expect(early).toBeLessThan(12);
   });
 });

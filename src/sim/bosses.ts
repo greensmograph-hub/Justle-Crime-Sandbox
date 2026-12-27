@@ -41,7 +41,7 @@ export interface Mind {
   // What the five ways keep, see ways.ts.
   /** The police case against their leaders, 0 to 100, and the day the player last added to it. */ file: number; filed: number;
   /** Mornings with no shop and no corner. */ starved: number; /** The day they started working for the player, or 0. */ works: number;
-  /** A lieutenant of theirs the player has turned, and when they move. */ plot: { who: number; at: number } | null;
+  /** A lieutenant of theirs the player has turned, and when they move. */ plot: { who: number; at: number; /** Who else is in on it, see ways.ts. */ helpers?: ('sergeant' | 'crew' | 'mouth')[] } | null;
 }
 export interface Bosses { minds: Mind[] }
 const blank = (): Mind => ({ deeds: [], blows: {}, acted: -9, last: null, stirred: 0, asked: null, shows: 0, file: 0, filed: -1, starved: 0, works: 0, plot: null });

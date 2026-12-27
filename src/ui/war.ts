@@ -6,7 +6,8 @@ import { atPeace, low, outfitOf, shopsOf, the } from '../sim/rivals';
 import { called } from '../sim/rise';
 import { LEVERAGE, askAbout, askBack, askPeace, askStayOut, buySecret, expose, holdOf, holdOver, holding, lastStruck, pullFile, secretOf, secretText, talker } from '../sim/leverage';
 import { WAR, aftermath, buyGuns, buyOff, buyoffPrice, callOff, forces, odds, parley, pushing, sendCrew, sendMen, standing, warNow, windowOpen, daysLeft, warrantComing } from '../sim/war';
-import { WAYS, approachable, beaten, buildCase, contact, finished, jobLabel, proud, summon, turnLieutenant, turnOdds, turnPrice } from '../sim/ways';
+import { allianceNow, names, needed, plotting, strength } from '../sim/alliance';
+import { HELPERS, WAYS, addHelper, helpersFor, slipOdds, type Helper, approachable, beaten, buildCase, contact, finished, jobLabel, proud, summon, turnLieutenant, turnOdds, turnPrice } from '../sim/ways';
 import { fileOf, fullName } from '../sim/nemesis';
 import { knownGang } from '../sim/unlocks';
 import { lotPoint } from '../world/city';
@@ -33,6 +34,7 @@ export function sideOf(sim: Sim, g: Gang): { text: string; tone: 'cash' | 'bad' 
   return o.war ? { text: 'At war with you', tone: 'bad' } : atPeace(sim, g) ? { text: 'A truce, no more', tone: 'goal' } : { text: 'Against you', tone: 'bad' };
 }
 
+const HELP_LABEL: Record<Helper, string> = { sergeant: 'Have your sergeant cover for them', crew: 'Put your crew behind them', mouth: 'Buy another of theirs to help' };
 /** The five ways, for one gang. */
 function wayList(g: Game, G: Gang): Row[] {
   const { sim } = g, o = outfitOf(sim, G), m = mindOf(sim, G), shops = shopsOf(sim, G).length, cash = sim.state.dirty, c = contact(sim), why = proud(sim, G), crew = forces(sim)[0], out = pushing(sim);
@@ -45,9 +47,13 @@ function wayList(g: Game, G: Gang): Row[] {
     { label: 'Make them work for you', note: why ?? 'A sit-down, where you tell them how it is', off: !!why || !!sim.state.x.rivals.talk, run: () => summon(sim, G) },
   ];
   const inside = approachable(sim, G);
-  if (m.plot) rows.push({ p: `Somebody of theirs is working for you. They move in ${Math.max(1, Math.ceil((m.plot.at - sim.now()) / 24))} days.` });
+  if (m.plot) {
+    const q = o.members.find(k => k.who === m.plot!.who);
+    rows.push({ p: `Somebody of theirs is working for you. They move in ${Math.max(1, Math.ceil((m.plot.at - sim.now()) / 24))} days.${q ? ` About ${near5(turnOdds(sim, q, G))} they pull it off.` : ''} Each day there is a ${Math.round(slipOdds(sim, G) * 100)}% chance it gets out.` },
+      ...helpersFor(sim, G).map(h => ({ label: HELP_LABEL[h], note: `+${Math.round(HELPERS[h].odds * 100)}% to pull it off, +${Math.round(HELPERS[h].slip * 100)}% a day it gets out${HELPERS[h].price ? ` · ${money(HELPERS[h].price)}` : ''}`, off: cash < HELPERS[h].price, run: () => addHelper(sim, G, h) })));
+  }
   else if (!inside.length) rows.push({ p: 'Break them from inside: find out the name and job of one of their lieutenants first. Your board shows who you know.' });
-  else rows.push(...inside.map(q => { const n = turnPrice(sim, q); return { label: `Turn ${fullName(sim, fileOf(sim, q.who)!)}, their ${jobLabel(sim, q)}`, note: `${money(n)} · about ${near5(turnOdds(sim, q, G))} they pull it off. If not, it is war`, off: cash < n, run: () => turnLieutenant(sim, G, q.who) }; }));
+  else rows.push(...inside.map(q => { const n = turnPrice(sim, q); return { label: `Turn ${fullName(sim, fileOf(sim, q.who)!)}, their ${jobLabel(sim, q)}`, note: `${money(n)} · ${WAYS.plot} days, about ${near5(turnOdds(sim, q, G))} they pull it off. If not, it is war`, off: cash < n, run: () => turnLieutenant(sim, G, q.who) }; }));
   if (crew && out?.g !== G) rows.push({ label: `Send ${called(sim, crew.c)} after them`, note: 'They go for a shop a day, and it means war', off: !!(aftermath(sim)), run: () => sendCrew(sim, G) });
   return rows;
 }
@@ -81,7 +87,7 @@ export function bossRows(g: Game, G: Gang): Row[] {
   const { sim } = g, o = outfitOf(sim, G), m = mindOf(sim, G); if (o.gone) return [];
   if (vassal(sim, G)) return [{ p: `They work for you, and send ${money(shopsOf(sim, G).length * WAYS.tribute)} a day. Turn on them and that ends.` }];
   const view = opinion(sim, G), scared = fear(sim, G), rows: Row[] = [
-    { chips: [{ text: `${opinionWord(view.total)} ${signed(view.total)}`, tone: view.total >= BOSS.warm ? 'cash' : view.total <= -15 ? 'bad' : 'goal' }, { text: fearWord(scared), tone: scared >= BOSS.scared ? 'cash' : 'goal' }, ...(holding(sim, G) ? [{ text: 'Keeping quiet', tone: 'cash' as const }] : [])] },
+    { chips: [{ text: `${opinionWord(view.total)} ${signed(view.total)}`, tone: view.total >= BOSS.warm ? 'cash' : view.total <= -15 ? 'bad' : 'goal' }, { text: fearWord(scared), tone: scared >= BOSS.scared ? 'cash' : 'goal' }, ...(holding(sim, G) ? [{ text: 'Keeping quiet', tone: 'cash' as const }] : []), ...(plotting(sim, G) ? [{ text: 'In the talks against you', tone: 'bad' as const }] : [])] },
   ];
   if (view.reasons.length) rows.push({ p: `${view.reasons.slice(0, 4).map(r => `${r.why} ${signed(r.n)}`).join(' · ')}.` });
   if (m.last && sim.state.day - m.last.day < 7) rows.push({ p: `${MOVES[m.last.move === 'both' && !m.shows ? 'arm' : m.last.move]} ${low(sim, m.last.about)}.` });
@@ -102,6 +108,13 @@ function running(g: Game): Row[] {
   const rows: Row[] = [{ h: 'The city', tone: 'bad', n: `day ${sim.state.day - w.since + 1}` },
     { meters: [{ label: 'Bosses no longer against you', n: GANGS.length - left.length, of: GANGS.length, value: `${GANGS.length - left.length} of ${GANGS.length}`, tone: 'cash' }] },
     { pairs: GANGS.map((G): [string, string] => [knownGang(sim, G) ? cap(sim.factionName(G)) : 'A gang you have not met', sideOf(sim, G).text]) }];
+  const a = allianceNow(sim);
+  if (a?.known) {
+    rows.push({ h: a.moved ? 'They moved together' : 'Talks against you', tone: 'bad' }, { p: `${cap(names(sim, a.members))}.` });
+    if (!a.moved) rows.push({ meters: [{ label: 'Their strength, together', n: Math.min(strength(sim), needed(sim)), of: needed(sim), value: `${strength(sim)}`, tone: 'goal' }] },
+      { p: a.at ? `That is past the ${needed(sim)} they need. They move in ${Math.max(1, a.at - sim.state.day)} days.` : `They move once they reach ${needed(sim)}.` },
+      { tip: 'Pull one out to break it up: make a truce, send something, call in a favor, hold a secret, or make them scared of you. Taking their shops and people makes them weaker too.' });
+  }
   if (x) {
     rows.push({ h: `Your crew is after ${low(sim, x.g)}`, tone: sideTone(x.g) }, { p: `${cap(called(sim, x.c))} go for a shop a day. The next fight goes their way about ${near5(odds(sim))} of the time.` });
     if (f && !f.done) rows.push({ label: `Fight at ${sim.city.corners[f.corner].name}`, main: true, note: `${the(sim, f.gang)} are there today. Clear them out yourself`, run: () => { g.waypoint = { ...lotPoint(g.city.lots[f.lot], 0), label: 'Flashpoint' }; return 'Marked on your map.'; } });
