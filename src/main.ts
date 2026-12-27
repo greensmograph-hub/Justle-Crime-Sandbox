@@ -103,6 +103,8 @@ import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms, useLamps } from './render/light';
 import { outOfTown } from './world/country';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
+import { portraits } from './render/portrait';
+import { setPortraits } from './ui/talkwith';
 import { inSlot } from './sim/arms';
 import { builtSoFar } from './sim/upgrades';
 import { dexterity, me, piece, type Self } from './sim/needs';
@@ -145,6 +147,7 @@ const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); 
 const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
+setPortraits(portraits(psx.gl));
 const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
 
@@ -410,7 +413,11 @@ addEventListener('keydown', e => {
   if (open) {
     const menus = options.newMenus;
     // In the new menus Esc steps back one screen, M goes to the map and the number keys pick a section.
-    if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
+    // In a conversation the numbers are the replies, Space finishes the line, and Esc puts a tab away before it leaves.
+    if (session.panel.talking && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); session.panel.choose(Number(e.code.slice(5)) - 1); }
+    else if (session.panel.talking && e.code === 'Space') { e.preventDefault(); session.panel.hurry(); }
+    else if (session.panel.talking && e.code === 'Escape' && (session.panel.shutSheet() || session.panel.canBack)) { e.preventDefault(); if (session.panel.canBack) session.panel.back(); }
+    else if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
     else if (menus && e.code === 'KeyM' && !session.screens.onMap && !g.mini && !g.bay) { e.preventDefault(); session.panel.close(); session.show(() => session.screens.phone('Map')); }
     else if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); }
     else if (menus && /^Digit[1-9]$/.test(e.code)) session.panel.jump(Number(e.code.slice(5)) - 1);

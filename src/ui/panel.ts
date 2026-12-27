@@ -1,9 +1,10 @@
 import type { Result } from '../sim/sim';
 import { icon, type Icon } from './icons';
 import { rich, type Tone } from './tone';
+import { CHOICES, Convo, drawTalk, groups, quoted, type Spoken, type Talk } from './talk';
 
 /** on: draws a switch, for picking one of several. main: the solid button, for the step a screen is about. tone: a colour stripe. icon: the goods it deals in. */
-export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; /** The note is written in the tone's colour too, for something wrong. */ alert?: boolean; icon?: Icon; run: () => Result | string | void }
+export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; /** The note is written in the tone's colour too, for something wrong. */ alert?: boolean; icon?: Icon; /** What you say in a conversation, when the label would sound like a form. */ say?: string; /** In a conversation: true makes it one of the numbered replies, threats included, and false keeps it off them. */ choice?: boolean; run: () => Result | string | void }
 /** One square of a slot grid. The label shows under the grid when it is pointed at. */
 export interface Slot { icon: Icon; n?: number; label: string; key?: string; on?: boolean; off?: boolean; /** Colour of the bottom edge. */ tone?: Tone; run?: Action['run'] }
 /** A small fact set in a box. */
@@ -35,26 +36,50 @@ export class Panel {
   stacking: () => boolean = () => false;
   private trail: { make: () => View; title: string }[] = []; private title = ''; private rail: RailItem[] = [];
   get canBack() { return !!this.make && this.trail.length > 0; }
+  /** The conversation on screen, if that is what this is. */
+  private convo: Convo | null = null; private logs = new Map<string, Spoken[]>(); private hurried: (() => void) | null = null;
+  get talking() { return !!this.make && !!this.convo; }
+  /** Opens a screen as a conversation. Screens opened from it stay in the same window. */
+  converse(make: () => View, talk: Talk) {
+    let log = this.logs.get(talk.key); if (!log) this.logs.set(talk.key, log = []);
+    this.trail = []; this.make = null; this.convo = new Convo(talk, log); this.open(make);
+    if (!talk.open || !this.convo) return;
+    // A short screen of buttons needs no tab: what it says goes in the talk, and the buttons are the numbered replies.
+    const rows = this.make!().rows;
+    if (rows.filter(r => 'label' in r && !r.off).length < CHOICES && rows.every(r => 'label' in r || 'p' in r || 'h' in r || 'tip' in r)) for (const r of rows) { if ('p' in r && !quoted(r.p) && !log.some(l => l.text === r.p)) this.convo.add({ by: '', text: r.p }); }
+    else this.convo.sheet = groups(rows)[0]?.name ?? null;
+    this.draw();
+  }
+  /** Adds what somebody says, from a button that has its own words for it. */
+  hear(...lines: Spoken[]) { this.convo?.add(...lines); }
+  /** The numbered reply, from the keyboard. */
+  choose(n: number) { if (!this.make || !this.convo) return false; const a = this.convo.replies(groups(this.make().rows))[n]; if (!a) return false; this.onClick(); this.act(a.run, a); return true; }
+  hurry() { this.hurried?.(); }
+  /** Puts away an open tab. */
+  shutSheet() { if (!this.convo?.sheet || !this.make) return false; this.convo.sheet = null; this.draw(); return true; }
   back() { const last = this.trail.pop(); if (!last) return this.close(); this.make = last.make; this.msg = ''; this.draw(true); }
   /** Jumps to the nth section of the rail, when one is showing. */
   jump(n: number) { const r = this.rail[n]; if (!this.make || !r) return false; this.onClick(); this.msg = ''; r.go(); this.draw(true); return true; }
   /** Opens a screen with nothing behind it, such as the phone. */
-  root(make: () => View, msg = '') { this.trail = []; this.make = null; this.open(make, msg); }
+  root(make: () => View, msg = '') { this.trail = []; this.make = null; this.endTalk(); this.open(make, msg); }
+  private endTalk() { const c = this.convo; this.convo = null; this.hurried?.(); this.hurried = null; c?.talk.left?.(); }
   open(make: () => View, msg = '') {
     if (this.make && this.stacking()) this.trail.push({ make: this.make, title: this.title }); else this.trail = [];
     this.make = make; this.msg = msg; this.draw(true);
+    // A screen opened from a conversation shows what it holds.
+    if (this.convo && this.trail.length) { this.convo.sheet = groups(make().rows)[0]?.name ?? null; this.draw(); }
   }
-  close() { if (!this.make) return; this.make = null; this.trail = []; this.rail = []; this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run']) { const r = run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.msgTone = 't-you'; } else if (r) { this.msg = r.text; this.msgTone = r.ok ? 't-cash' : 't-bad'; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
+  close() { if (!this.make) return; this.make = null; this.trail = []; this.rail = []; this.endTalk(); this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
+  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run'], from?: Action) { const talk = this.convo, r = talk && from ? talk.press(from, run) : run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.msgTone = 't-you'; } else if (r) { this.msg = r.text; this.msgTone = r.ok ? 't-cash' : 't-bad'; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
     text.append(h('b', '', a.label)); if (a.note) text.append(h('small', '', a.note)); b.append(text);
     if (a.on !== undefined) { b.setAttribute('aria-pressed', String(a.on)); b.append(h('i', 'switch')); }
-    b.onclick = () => { if (this.pc) this.onClick(); this.act(a.run); }; return b;
+    b.onclick = () => { if (this.pc) this.onClick(); this.act(a.run, a); }; return b;
   }
   private tile(t: Tile) {
-    const b = this.button({ label: t.label, note: t.note, off: t.off, on: undefined, tone: t.tone, icon: t.icon, run: t.run }); b.classList.add('tile');
+    const b = this.button({ label: t.label, note: t.note, off: t.off, on: undefined, tone: t.tone, icon: t.icon, say: t.say, run: t.run }); b.classList.add('tile');
     const text = b.querySelector('span')!;
     if (t.chips?.length) text.append(this.chips(t.chips, 'span'));
     // A button that is off cannot be pointed at everywhere, so the wrapper carries the detail.
@@ -73,10 +98,32 @@ export class Panel {
       const b = h('button', s.tone ? `slot ${s.tone}` : 'slot'), i = h('img'); i.src = icon(s.icon); i.alt = ''; b.append(i); if (s.n !== undefined) b.append(h('b', '', String(s.n))); if (s.key) b.append(h('small', '', s.key));
       b.setAttribute('aria-label', s.label); if (s.on !== undefined) b.setAttribute('aria-pressed', String(s.on)); if (s.off || !s.run) b.setAttribute('aria-disabled', 'true');
       b.onpointerenter = b.onfocus = () => { says.replaceChildren(rich(s.label)); };
-      b.onclick = () => { if (s.run && !s.off) this.act(s.run); }; box.append(b);
+      b.onclick = () => { if (s.run && !s.off) this.act(s.run, { label: s.label.split(/[.,]/)[0], run: s.run }); }; box.append(b);
     }
     for (let i = slots.length; i < room; i++) box.append(h('div', 'slot'));
     out.append(box, says); return out;
+  }
+  /** One box of rows, under its heading. */
+  private section(rows: Row[], key: string) {
+      const box = h('section');
+      for (const r of rows) {
+        if ('h' in r) { if (r.h) { const t = h('h3', r.tone, r.h); if (r.n !== undefined) t.append(h('span', '', String(r.n))); box.append(t); } }
+        else if ('total' in r) box.append(h('p', `total ${r.tone ?? ''}`, r.total)); else if ('p' in r) box.append(h('p', '', r.p)); else if ('tip' in r) continue;
+        else if ('chips' in r) box.append(this.chips(r.chips)); else if ('meters' in r) box.append(...r.meters.map(m => this.meter(m)));
+        else if ('tiles' in r) { const d = h('div', 'tiles'); d.append(...r.tiles.map(t => this.tile(t))); box.append(d); }
+        else if ('seg' in r) { const d = h('div', 'seg'); d.append(...r.seg.map(a => { const b = h('button', a.tone ?? '', a.label); b.setAttribute('aria-pressed', String(!!a.on)); b.onclick = () => this.act(a.run, a); return b; })); box.append(d); }
+        else if ('pairs' in r) { const d = h('div', r.keys ? 'pairs keys' : 'pairs'); for (const [a, b] of r.pairs) d.append(h(r.keys ? 'kbd' : 'b', '', a), h('span', '', b)); box.append(d); }
+        else if ('el' in r) box.append(r.el); else if ('slots' in r) box.append(this.grid(r.slots, r.room));
+        else if ('banner' in r) continue; else if ('mem' in r) { const d = h('div', 'mem'); d.append(h('b', '', r.mem[0]), h('span', '', r.mem[1])); box.append(d); }
+        else if ('row' in r) { const d = h('div', 'row'); d.append(...r.row.map(a => this.button(a))); box.append(d); } else box.append(this.button(r));
+      }
+      const tips = rows.flatMap(r => ('tip' in r ? [r.tip] : [])); if (!tips.length) return box;
+      const open = this.told.has(key), q = h('button', 'ask', '?');
+      q.setAttribute('aria-expanded', String(open)); q.setAttribute('aria-label', 'What is this?'); q.title = 'What is this?';
+      q.onclick = () => { if (open) this.told.delete(key); else this.told.add(key); this.draw(); };
+      const head = box.querySelector('h3'); if (head) head.append(q); else box.prepend(q);
+      if (open) box.append(...tips.map(t => { if (typeof t !== 'string') return t; return h('p', 'tip', t); }));
+      return box;
   }
   private draw(fresh = false) {
     if (!this.make) return;
@@ -84,6 +131,15 @@ export class Panel {
     // Opening a screen that is already behind this one goes back to it, rather than stacking a second copy.
     if (fresh) { const at = this.trail.findIndex(t => t.title === v.title); if (at >= 0) this.trail.length = at; }
     this.title = v.title; this.rail = v.hub?.rail ?? [];
+    this.hurried?.(); this.hurried = null;
+    // Some screens a conversation leads to, such as a club's books, are their own thing.
+    if (this.convo && !v.skin && !v.hub) {
+      this.el.className = `talk ${v.tone ?? 'goal'}`; this.el.setAttribute('aria-label', v.title); this.el.hidden = false;
+      if (v.msg && this.convo.log[this.convo.log.length - 1]?.text !== v.msg) this.convo.add({ by: '', text: v.msg });
+      this.hurried = drawTalk(this.el, this.convo, v.rows, { title: v.title, msg: this.msg, close: v.close ?? 'Leave', back: this.trail.length ? () => this.back() : undefined,
+        press: a => { this.onClick(); this.act(a.run, a); }, section: rows => this.section(rows, `talk ${v.title} ${'h' in rows[0] ? rows[0].h : ''}`), shut: () => this.close(), redraw: () => this.draw() });
+      return;
+    }
     const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, crewed = this.el.querySelector('.crewlist')?.scrollTop ?? 0, filed = this.el.querySelector('.dossiers')?.scrollTop ?? 0, packed = [...this.el.querySelectorAll('.mecol')].map(e => e.scrollTop), racked = this.el.querySelector('.mecloset')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
@@ -108,24 +164,7 @@ export class Panel {
     parts.forEach((rows, i) => {
       const first = rows[0];
       if (i && this.split && 'h' in first && first.h === this.split) body.append(col = h('div', 'col'));
-      const box = h('section'); col.append(box);
-      for (const r of rows) {
-        if ('h' in r) { if (r.h) { const t = h('h3', r.tone, r.h); if (r.n !== undefined) t.append(h('span', '', String(r.n))); box.append(t); } }
-        else if ('total' in r) box.append(h('p', `total ${r.tone ?? ''}`, r.total)); else if ('p' in r) box.append(h('p', '', r.p)); else if ('tip' in r) continue;
-        else if ('chips' in r) box.append(this.chips(r.chips)); else if ('meters' in r) box.append(...r.meters.map(m => this.meter(m)));
-        else if ('tiles' in r) { const d = h('div', 'tiles'); d.append(...r.tiles.map(t => this.tile(t))); box.append(d); }
-        else if ('seg' in r) { const d = h('div', 'seg'); d.append(...r.seg.map(a => { const b = h('button', a.tone ?? '', a.label); b.setAttribute('aria-pressed', String(!!a.on)); b.onclick = () => this.act(a.run); return b; })); box.append(d); }
-        else if ('pairs' in r) { const d = h('div', r.keys ? 'pairs keys' : 'pairs'); for (const [a, b] of r.pairs) d.append(h(r.keys ? 'kbd' : 'b', '', a), h('span', '', b)); box.append(d); }
-        else if ('el' in r) box.append(r.el); else if ('slots' in r) box.append(this.grid(r.slots, r.room));
-        else if ('banner' in r) continue; else if ('mem' in r) { const d = h('div', 'mem'); d.append(h('b', '', r.mem[0]), h('span', '', r.mem[1])); box.append(d); }
-        else if ('row' in r) { const d = h('div', 'row'); d.append(...r.row.map(a => this.button(a))); box.append(d); } else box.append(this.button(r));
-      }
-      const tips = rows.flatMap(r => ('tip' in r ? [r.tip] : [])); if (!tips.length) return;
-      const key = `${v.tabs?.find(t => t.on)?.name ?? v.title} ${'h' in first ? first.h : ''}`, open = this.told.has(key), q = h('button', 'ask', '?');
-      q.setAttribute('aria-expanded', String(open)); q.setAttribute('aria-label', 'What is this?'); q.title = 'What is this?';
-      q.onclick = () => { if (open) this.told.delete(key); else this.told.add(key); this.draw(); };
-      const head = box.querySelector('h3'); if (head) head.append(q); else box.prepend(q);
-      if (open) box.append(...tips.map(t => { if (typeof t !== 'string') return t; return h('p', 'tip', t); }));
+      col.append(this.section(rows, `${v.tabs?.find(t => t.on)?.name ?? v.title} ${'h' in first ? first.h : ''}`));
     });
     const screen: HTMLElement[] = [head];
     if (v.tabs) { const n = h('nav'); for (const t of v.tabs) { const b = h('button', t.tone, t.name); b.setAttribute('aria-current', String(t.on)); if (t.art) { const i = h('img'); i.src = t.art; i.alt = ''; b.prepend(i); } b.onclick = () => { if (this.pc) this.onClick(); this.msg = ''; t.go(); this.draw(true); }; n.append(b); } screen.push(n); }
