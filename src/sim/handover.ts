@@ -8,7 +8,7 @@ import { me } from './needs';
 import { backed } from './rise';
 import type { Person, Result, Sim } from './sim';
 import { about, cannot, standIns, standing, type Fit } from './standin';
-import { warNow, type WayOut } from './war';
+import { atWar, type WayOut } from './war';
 
 /**
  * Handing the game to somebody in the crew. The old boss walks away, the federal case against the outfit loses most of its
@@ -39,7 +39,7 @@ export const FRIENDS = 10;
 export const bossNow = (sim: Sim) => { const b = sim.state.x.handover.boss; return b ? { seed: b.seed, first: b.first } : null; };
 /** Why the player can't step down just now, or null. */
 export function held(sim: Sim): string | null {
-  if (warNow(sim)) return 'Not in the middle of a war.'; if (sim.state.raid?.active) return 'Not while your place is being raided.';
+  if (atWar(sim)) return 'Not in the middle of a war.'; if (sim.state.raid?.active) return 'Not while your place is being raided.';
   return standIns(sim).length ? null : 'Nobody on your payroll is free and fit to take over.';
 }
 /** Whether they are the one talking to the agents, which nobody can see coming. It turns any handover rough. */

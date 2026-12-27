@@ -7,6 +7,7 @@ import { flatAt } from './landlord';
 import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
 import { curfew } from './war';
+import { remember as bossRemembers } from './bosses';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
 import { tradeLeft } from './shopfit';
@@ -988,7 +989,7 @@ export class Sim {
   /** Cash to cool a gang off for a while. A treaty is something else: see rivals.ts. */
   sitDown(g: Gang): Result {
     if (this.state.dirty < TRUCE) return no(`They want ${money(TRUCE)} to talk.`);
-    this.state.dirty -= TRUCE; this.state.gangCash[g] += TRUCE; this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 45);
+    this.state.dirty -= TRUCE; this.state.gangCash[g] += TRUCE; this.state.hostility[g] = Math.max(0, this.state.hostility[g] - 45); bossRemembers(this, g, 'truce');
     return ok(`The ${this.factionName(g)} will leave you be for a while.`);
   }
   /** Gangs buy in bulk below street price. No trust needed, but it pays for their next move. */

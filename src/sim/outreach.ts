@@ -1,5 +1,6 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
+import { remember, vassal } from './bosses';
 import { warm, tieOf } from './chain';
 import { away, memberOf } from './crew';
 import { GANGS, type Gang } from './data';
@@ -58,7 +59,7 @@ export function found(sim: Sim, f: Feeler): string {
 }
 export function sendAhead(sim: Sim, g: Gang): Result {
   const f = feelerOf(sim, g); if (!f) return no('Nobody is asking.'); if (f.gift) return no('You sent something already.'); if (sim.state.dirty < OUTREACH.gift) return no(`You need ${money(OUTREACH.gift)}.`);
-  sim.state.dirty -= OUTREACH.gift; sim.state.gangCash[g] += OUTREACH.gift; f.gift = true; anger(sim, g, -OUTREACH.soothed); warm(sim, g, 8); return ok('"They took it, and they liked it."');
+  sim.state.dirty -= OUTREACH.gift; sim.state.gangCash[g] += OUTREACH.gift; f.gift = true; remember(sim, g, 'gift'); anger(sim, g, -OUTREACH.soothed); warm(sim, g, 8); return ok('"They took it, and they liked it."');
 }
 export function takeAlong(sim: Sim, g: Gang): Result {
   const f = feelerOf(sim, g); if (!f) return no('Nobody is asking.'); const p = sim.state.people[f.by]; f.backup = !f.backup;
@@ -89,7 +90,7 @@ export function springTrap(sim: Sim): 'talk' | 'deterred' | 'ambush' {
 function morning(sim: Sim) {
   const s = sim.state, by = listener(sim); if (!by) return;
   for (const g of GANGS) {
-    const o = outfitOf(sim, g), boss = bossOf(o); if (o.gone || !boss || boss.cell > sim.now() || feelerOf(sim, g) || s.x.rivals.talk?.gang === g) continue;
+    const o = outfitOf(sim, g), boss = bossOf(o); if (o.gone || vassal(sim, g) || !boss || boss.cell > sim.now() || feelerOf(sim, g) || s.x.rivals.talk?.gang === g) continue;
     if (o.wants) { const w = o.wants; o.wants = null; arrive(sim, g, by, w.kind, w.against, false); continue; }
     const rng = new Rng((s.seed ^ Math.imul(s.day * 8 + g, 0x2545f491)) >>> 0), step = tieOf(sim, g)?.step ?? 'none';
     if (o.war || step !== 'none' || s.day < OUTREACH.day || s.day < (of(sim).next[g] ?? 0) || sim.corners(0) < OUTREACH.corners || !rng.chance(OUTREACH.odds)) continue;

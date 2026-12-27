@@ -9,7 +9,9 @@ import { AGENT, leash } from '../src/sim/plots/growHouse';
 import { PLAIN } from '../src/sim/story';
 import { outfitOf, shopsOf } from '../src/sim/rivals';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
-import { begin, forces } from '../src/sim/war';
+import { forces, sendCrew, standing } from '../src/sim/war';
+import { seal } from '../src/sim/rivals';
+import { opinion, BOSS, remember } from '../src/sim/bosses';
 import type { Gang } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
 import { lotPoint } from '../src/world/city';
@@ -58,7 +60,7 @@ describe('the stories of grow house', () => {
     s.state.stats.weedCash = 5000; watchScenario(s);
     const heard = hear(s); expect(heard.at(-1)).toContain('found behind the bar');
     days(s, 1); expect(hear(s)[0]).toContain('Kroll'); days(s, 1); hear(s);
-    const f = gang(s); watchScenario(s); expect(begin(s, f.c, 'you').ok).toBe(true);
+    const f = gang(s); watchScenario(s); expect(sendCrew(s, s.state.x.scenario.target as Gang).ok).toBe(true); expect(f).toBeTruthy();
     hear(s); days(s, 1); expect(hear(s).some(t => t.includes('Kroll drinks'))).toBe(true);
     return g;
   };
@@ -69,14 +71,15 @@ describe('the stories of grow house', () => {
     expect(bar.first).toBe('Dolores'); expect(s.canDeal(s.bizAt(bar.lot)!)).toBe(true);
     days(s, 1); hear(s); s.state.dirty = 2000; days(s, AGENT.every); leash(s); expect(s.state.dirty).toBe(1800);
   });
-  it('has the target on the other side, and Kroll there to be taken out during the war', () => {
+  it('wants the target finished, and won\'t take an alliance with them, and Kroll there to be taken out during the war', () => {
     const g = toWar(), s = g.sim, run = s.state.x.scenario;
-    expect(s.state.x.war.now!.sides[run.target as Gang]).toBe('against');
+    const G = run.target as Gang, other = ([1, 2, 3, 4] as Gang[]).find(q => q !== G && !outfitOf(s, q).gone)!;
+    remember(s, G, 'kept'); remember(s, G, 'kept'); for (let i = 0; i < 3; i++) remember(s, G, 'truce'); seal(s, G, 'pact', other); expect(opinion(s, G).total).toBeGreaterThanOrEqual(BOSS.loyal); expect(standing(s)).toContain(G);
     const at = lotPoint(s.city.lots[run.agent!.lot], 3); Object.assign(g.player, { x: at.x, z: at.z });
     krollOut(g); const kroll = g.crowd.list.find(a => a.kept === 'kroll')!; expect(kroll.title).toBe(AGENT.name);
     const file = s.state.x.feds.file; g.crowd.hurt(kroll, 999, true); krollOut(g);
     expect(run.agent!.down).toBeGreaterThan(0); expect(run.leash).toBeUndefined(); expect(s.state.x.feds.file).toBeGreaterThanOrEqual(Math.min(100, file + 1));
-    s.state.x.war.over = { outcome: 'won', by: 'you', day: s.state.day, due: 0, closed: true, text: '' };
+    s.state.x.war.over = { outcome: 'won', day: s.state.day, due: 0, closed: true, text: '' };
     expect(plotOf(s)!.closing(s)[1]).toContain('Kroll is gone');
   });
 });

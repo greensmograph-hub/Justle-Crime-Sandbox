@@ -7,6 +7,8 @@ import { evidence } from './feds';
 import type { Feature } from './features';
 import { law } from './laws';
 import { pinch } from './rivals';
+import { remember } from './bosses';
+import { WAYS, addCase } from './ways';
 import type { Gang, Person, Result, Sim } from './sim';
 
 /**
@@ -136,7 +138,7 @@ export function raidRival(sim: Sim, district: number): Result {
   if (!all.length) return no('No rival has a shop open here.'); if (o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
   o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
   const free = sim.rng.chance(R.frees); if (free) { b.faction = -1; b.status = 'free'; s.influence[sim.lot(b).corner][f] *= 0.3; }
-  const held = pinch(sim, f); sim.report(`Police raided ${name}`); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
+  const held = pinch(sim, f); sim.report(`Police raided ${name}`); remember(sim, f, 'police'); addCase(sim, f, WAYS.raid); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
 }
 /** An officer was killed here. Word gets round the precinct. */
 export function officerDown(sim: Sim, district: number) {

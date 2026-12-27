@@ -20,7 +20,7 @@ function staffed(seed = 7) {
 /** The war is won and its four days are running. */
 function afterwar(s: Sim) {
   const due = s.now() + WAR.window * 24;
-  s.state.x.war.over = { outcome: 'won', by: 'you', day: s.state.day, due, closed: false, text: 'The city is yours' };
+  s.state.x.war.over = { outcome: 'won', day: s.state.day, due, closed: false, text: 'The city is yours' };
   Object.assign(s.state.x.feds, { hold: 'window', known: true, file: WAR.top });
 }
 

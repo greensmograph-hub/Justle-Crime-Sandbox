@@ -9,6 +9,15 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - They answer whatever you press in their own words, and say why when it is a no. Their face is at the top of the conversation.
 - Tenants, elections, parties, race nights, your gambling houses, new and closed places, the county outfits, the war, new laws, the federal case and payday all come up in talk. People remember what they have told you, so somebody you see every day finds something else to say.
 - People also talk about their own day, being hurt or visited at home, the shops around them, places the police shut, what your crew would change and, late on, one drink too many. The same town talk stops after two people in a day.
+- Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
+- The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
+- Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
+- Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
+- Bosses can owe you a favor, spent once: have them stay out, back you, end a war, or tell you another boss's secret. A secret held over a boss keeps them from moving against you until it gets out.
+- Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
+- Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
+- A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
+- Set what each of your corners charges: high price, standard or discount, on the corner's card. A high price earns more on each sale but fewer people buy, and a discount brings a bigger crowd and moves stock faster. Where money is tight a discount pays best, and where people are well off a high price holds up.
 - Self storage, in new games: a building of numbered roll-up units with a manager at the desk.
 - Storage auctions: look in from the doorway, outbid three regulars, keep what is inside and clear it within two days. Some units are a loss, and some bring the owner or the police after you.
 - Rent a unit by the month, or break into somebody else's past the cameras and the guard.
