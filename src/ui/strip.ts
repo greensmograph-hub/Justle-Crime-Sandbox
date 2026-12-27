@@ -2,12 +2,13 @@ import type { Sfx } from '../audio';
 import type { MiniGame, Outcome } from '../game/minigame';
 import { NUTS, PH, PW, type Piece, type Spot, type Step, type Strip } from '../game/strip';
 import { layout, type BreakerScene, type Scene } from '../render/breaker';
+import { CARWORK, spared } from '../sim/carwork';
 import { TONES } from './tone';
 
 /** The picture, with the list beside it. */
 const W = 960, H = PH;
 /** What the job is worth: the car's parts if every section comes off perfectly, and the good one hiding in it. */
-export interface Worth { full: number; good?: { section: string; name: string }; /** The yard's share is already out. */ yard?: boolean }
+export interface Worth { full: number; /** How many crates that is. */ crates: number; good?: { section: string; name: string }; /** The yard's share is already out. */ yard?: boolean }
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number; fall: number }
 const money = (n: number) => `$${Math.round(n)}`;
 
@@ -17,7 +18,7 @@ const money = (n: number) => `$${Math.round(n)}`;
  */
 export class BreakerView implements MiniGame {
   readonly still = true; readonly scene: Scene; readonly picture: CanvasRenderingContext2D;
-  private box: HTMLCanvasElement; private note: HTMLElement | null = null; private end = 0; private quit = false; private keys = new Set<string>(); private bits: Bit[] = []; private floats: { x: number; y: number; t: number; text: string; color: string }[] = []; private flash = 0; private seen = { off: 0, wrong: 0, did: 0, progress: 0 }; private stage: BreakerScene | null = null;
+  private box: HTMLCanvasElement; private note: HTMLElement | null = null; private end = 0; private quit = false; private keys = new Set<string>(); private bits: Bit[] = []; private floats: { x: number; y: number; t: number; text: string; color: string }[] = []; private flash = 0; private seen = { off: 0, faults: 0, did: 0, progress: 0 }; private stage: BreakerScene | null = null;
   constructor(readonly job: Strip, car: Scene['car'], readonly worth: Worth, private play: (n: Sfx, v?: number) => void, private random: () => number = Math.random) {
     this.scene = { car, gone: job.gone, on: null, sub: 0, pulled: null, progress: 0, swing: 0, clock: 0, shake: 0 };
     this.box = document.createElement('canvas'); this.box.width = W; this.box.height = H; this.box.setAttribute('role', 'img'); this.box.setAttribute('aria-label', 'A car being taken apart in a garage, and the list of its parts'); this.picture = this.box.getContext('2d')!;
@@ -46,20 +47,22 @@ export class BreakerView implements MiniGame {
   private juice(dt: number) {
     const j = this.job, was = this.seen, x = j.x * PW, y = j.y * PH, step = j.now, did = j.did.size;
     if (did > was.did) { this.burst(x, y, 10, '#ffd27a'); this.scene.shake = Math.max(this.scene.shake, 0.35); }
-    if (j.wrong > was.wrong || (j.since < dt * 1.5 && j.says)) { this.flash = 0.35; this.scene.shake = 1; if (/arcs/.test(j.says)) this.burst(x, y, 30, '#9fd4ff', 380); }
+    if (j.since < dt * 1.5 && j.says) { this.flash = 0.35; this.scene.shake = 1; if (/arcs/.test(j.says)) this.burst(x, y, 30, '#9fd4ff', 380); }
+    if (j.faults.length > was.faults) { const cost = this.lost(j.faults.length) - this.lost(was.faults); this.floats.push({ x: Math.max(90, Math.min(PW - 90, x)), y: Math.max(80, y - 40), t: 0, text: cost ? `-${money(cost)}` : 'Damaged', color: TONES.bad }); }
     if (step?.kind === 'saw' && j.progress > was.progress) this.burst(x, step.at[0][1] * PH + 6, 3, this.random() < 0.5 ? '#ffd27a' : '#ff9a3c', 320);
     if (step?.kind === 'star' && j.bolt >= 0 && this.random() < 0.4) { const p = step.at[j.bolt]; this.burst(p[0] * PW, p[1] * PH, 1, '#ffd27a', 160); }
-    if (j.off.size > was.off) { const name = [...j.off.keys()].at(-1)!, p = j.pieces.find(o => o.name === name)!, got = this.got(p); this.floats.push({ x: PW / 2, y: PH * 0.3, t: 0, text: `${name} off  +${money(got)}`, color: (j.off.get(name) ?? 0) > 0.5 ? TONES.cash : TONES.bad }); this.play('cash'); }
-    Object.assign(was, { off: j.off.size, wrong: j.wrong, did, progress: j.progress });
+    if (j.off.size > was.off) { const name = [...j.off.keys()].at(-1)!, p = j.pieces.find(o => o.name === name)!, spoiled = j.faults.some(q => q.section === name); this.floats.push({ x: PW / 2, y: PH * 0.3, t: 0, text: `${name} off  +${money(this.price(p))}`, color: spoiled ? TONES.bank : TONES.cash }); this.play('cash'); }
+    Object.assign(was, { off: j.off.size, faults: j.faults.length, did, progress: j.progress });
     for (const l of this.stage?.landed.splice(0) ?? []) { const lx = Math.max(20, Math.min(PW - 20, l.at[0] * PW)), ly = Math.max(20, Math.min(PH - 20, l.at[1] * PH)); this.burst(lx, ly, 16, '#8a8478', 150, 120, 7); this.burst(lx, ly, 8, '#ffd27a', 280); this.scene.shake = Math.max(this.scene.shake, l.key === 'engine' ? 1 : 0.55); this.play(l.key === 'engine' ? 'crash' : 'ram', 0.6); }
     this.flash = Math.max(0, this.flash - dt); for (const b of this.bits) { b.life -= dt; b.vy += b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; } this.bits = this.bits.filter(b => b.life > 0); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 1.4);
   }
   private total() { return this.job.pieces.reduce((n, p) => n + p.share, 0); }
   private price(p: Piece) { return (this.worth.full * p.share) / this.total(); }
-  private got(p: Piece) { return this.price(p) * (0.45 + 0.55 * (this.job.off.get(p.name) ?? 0)); }
+  /** What so many mistakes take off the pay. */
+  private lost(faults: number) { const n = this.worth.crates; return ((n - spared(n, faults)) * this.worth.full) / n; }
   private tell() {
     const j = this.job, step = j.now; if (!this.note) return;
-    const bad = j.since < 1.8 && !!j.says, text = j.done ? `A bare shell. ${Math.round(j.score * 100)}%${j.score > 0.85 ? ', not a bolt lost' : ''}` : bad ? j.says : step ? `${j.on!.name}: ${step.say}` : `Pick a section. ${j.pieces.length - j.off.size} to go`;
+    const bad = j.since < 1.8 && !!j.says, n = j.faults.length, cost = this.lost(n), text = j.done ? `A bare shell. ${n ? `${n} mistake${n > 1 ? 's' : ''}${cost ? ` cost you ${money(cost)}` : ''}` : 'Not a bolt lost'}` : bad ? j.says : step ? `${j.on!.name}: ${step.say}` : `Pick a section. ${j.pieces.length - j.off.size} to go`;
     if (this.note.textContent !== text) this.note.textContent = text; const cls = `ui-hint says${j.done ? (j.score > 0.5 ? ' cash' : ' bad') : bad ? ' bad' : ''}`; if (this.note.className !== cls) this.note.className = cls;
   }
 
@@ -159,12 +162,14 @@ export class BreakerView implements MiniGame {
       const color = done !== undefined ? '#8a9099' : free ? '#fff' : '#62666e', mid = y + (row - 4) / 2;
       this.text(g, done !== undefined ? '✓' : String(i + 1), x + 26, mid, 22, done !== undefined ? (done > 0.5 ? TONES.cash : TONES.bad) : color, 'center'); this.text(g, p.name, x + 42, mid, 23, color);
       if (this.worth.good?.section === p.name) this.text(g, '★', x + w - 82, mid, 22, TONES.bank, 'center');
-      this.text(g, money(done !== undefined ? this.got(p) : this.price(p)), x + w - 18, mid, 23, done !== undefined ? TONES.cash : color, 'right');
+      this.text(g, money(this.price(p)), x + w - 18, mid, 23, done !== undefined ? TONES.cash : color, 'right');
     });
-    const bag = j.pieces.reduce((n, p) => n + (j.off.has(p.name) ? this.got(p) : 0), 0);
+    const cost = this.lost(j.faults.length), bag = Math.max(0, j.pieces.reduce((n, p) => n + (j.off.has(p.name) ? this.price(p) : 0), 0) - cost);
     g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x + 10, H - 108, w - 20, 2);
     this.text(g, 'In the bag', x + 16, H - 86, 24, '#c3c8cf'); this.text(g, money(bag), x + w - 18, H - 84, 36, TONES.cash, 'right');
-    this.text(g, `Whole car ${money(this.worth.full)}${this.worth.yard ? ' after the yard' : ''}`, x + 16, H - 58, 20, '#8a9099');
-    if (this.worth.good) { this.text(g, `★ ${this.worth.good.name}`, x + 16, H - 34, 20, TONES.bank); this.text(g, 'comes out whole if you are neat', x + 16, H - 15, 18, '#8a9099'); }
+    if (j.faults.length) { this.text(g, `Mistakes ${j.faults.length}`, x + 16, H - 58, 22, TONES.bad); this.text(g, `-${money(cost)}`, x + w - 18, H - 58, 22, TONES.bad, 'right'); }
+    else this.text(g, `Whole car ${money(this.worth.full)}${this.worth.yard ? ' after the yard' : ''}`, x + 16, H - 58, 20, '#8a9099');
+    const ruined = 1 - j.faults.length * 0.1 < CARWORK.neat;
+    if (this.worth.good) { this.text(g, `★ ${this.worth.good.name}`, x + 16, H - 34, 20, ruined ? '#8a9099' : TONES.bank); this.text(g, ruined ? 'ruined: too many mistakes' : 'comes out whole if you are neat', x + 16, H - 15, 18, ruined ? TONES.bad : '#8a9099'); }
   }
 }

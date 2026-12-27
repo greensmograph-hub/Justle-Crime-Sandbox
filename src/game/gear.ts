@@ -82,9 +82,9 @@ export class Wheel extends Job {
 
 /** Energy a repair takes. */
 const EFFORT = 5;
-/** Runs a repair with the car in view. */
-function mend(g: Game, c: Car, job: Dents | Wheel, after: (score: number) => string, back?: () => void) {
-  g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0 }; g.traffic.shown = c;
+/** Runs a repair with the car in view: in the garage if a shop has lent its tools, and otherwise where the car stands. */
+function mend(g: Game, c: Car, job: Dents | Wheel, after: (score: number) => string, back?: () => void, garage = false) {
+  g.bay = { car: c, lot: -1, out: Math.atan2(g.player.x - c.x, g.player.z - c.z), t: 0, garage }; g.traffic.shown = c;
   g.startMini(new MendView(job, (n, v) => g.sfx(n, v)), o => {
     leaveBay(g); if (o !== 'won') { if (o === 'quit') back?.(); return; } tire(g.sim, EFFORT); g.hooks.toast(after(job.score), job.score > 0.5 ? 'good' : 'bad'); back?.();
   });
@@ -92,10 +92,10 @@ function mend(g: Game, c: Car, job: Dents | Wheel, after: (score: number) => str
 /** Whether a car's body can still be hammered straight. */
 export const dented = (c: Car) => !c.harm.burnt && !c.harm.fire && bodywork(c.damage, c.harm) > 0.03;
 export const bare = (c: Car) => (c.harm.burnt || SPECS[c.kind].bike ? -1 : c.harm.tires.findIndex(t => t >= 1));
-export function beat(g: Game, c: Car, back?: () => void) { mend(g, c, new Dents(dexterity(g.sim)), n => { c.damage = beatOut(c.damage, c.harm, n); return n > 0.85 ? 'You can hardly tell it was hit' : n > 0.5 ? 'Straighter than it was' : 'You made as many dents as you took out'; }, back); }
-export function boltOn(g: Game, c: Car, back?: () => void) {
+export function beat(g: Game, c: Car, back?: () => void) { mend(g, c, new Dents(dexterity(g.sim)), n => { c.damage = beatOut(c.damage, c.harm, n); return n > 0.85 ? 'You can hardly tell it was hit' : n > 0.5 ? 'Straighter than it was' : 'You made as many dents as you took out'; }, back, true); }
+export function boltOn(g: Game, c: Car, back?: () => void, garage = false) {
   const i = bare(c); if (i < 0) return;
-  mend(g, c, new Wheel(dexterity(g.sim)), n => { c.damage = newWheel(c.damage, c.harm, i, n); g.traffic.look(c, c.harm); return n > 0.6 ? 'The wheel is on tight' : 'It is on, but it wobbles'; }, back);
+  mend(g, c, new Wheel(dexterity(g.sim)), n => { c.damage = newWheel(c.damage, c.harm, i, n); g.traffic.look(c, c.harm); return n > 0.6 ? 'The wheel is on tight' : 'It is on, but it wobbles'; }, back, garage);
 }
 /** The car a garage could look at: the one the player drives now or bought, parked in front. */
 export function outside(g: Game, b: Biz): Car | null {
