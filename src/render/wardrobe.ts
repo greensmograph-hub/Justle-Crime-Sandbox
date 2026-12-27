@@ -1,5 +1,6 @@
 import type { BizKind, DistrictKind } from '../world/city';
 import type { RoomKind } from '../world/interior';
+import { STREETWEAR } from './streetwear';
 import type { Look } from './peopleWear';
 
 /**
@@ -230,6 +231,9 @@ export function choose(rack: Rack | Pieces, female: boolean, d: Dice): Partial<L
 /** Everyday clothes for somebody, before their hair and face are taken into account. */
 export function clothes(kind: string, role: string, at: Scene, female: boolean, d: Dice): Partial<Look> {
   const odds = racksFor(kind, role, at); let t = d.next() * odds.reduce((n, q) => n + q[1], 0), pick = odds[0][0]; for (const [k, w] of odds) { if ((t -= w) <= 0) { pick = k; break; } }
+  // Keep district and time weights, plus explicit dress and work assignments.
+  if (!female && kind === 'civ' && !role && !at.dress && (pick === 'street' || pick === 'casual')
+      && d.chance(pick === 'street' ? .5 : .25)) return { ...d.pick(STREETWEAR) };
   const c: Partial<Look> = { ...none, ...choose(RACKS[pick] as Rack, female, d) };
   // Darker clothes after dark in the rough parts of town, and something warmer.
   if (isNight(at.hour) && at.district !== 'downtown' && !at.dress && c.top === 'tank' && kind === 'civ' && d.chance(0.6)) c.top = 'hoodie';

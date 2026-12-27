@@ -83,7 +83,7 @@ const BASE: Look = { ...choose({ hat: 'none' }, false, dice(1)), female: false, 
 /** Puts chosen clothes on somebody. What went with the old top, such as a tie or a print, goes with it. */
 export function wear(k: Look, w?: Partial<Look>): Look { return w ? settle({ ...k, ...(w.top && w.top !== k.top ? { print: 'plain', neckwear: 'none', bag: 'none' } as const : {}), ...(w.bottom ? { legPrint: 'plain' } as const : {}), ...w }) : k; }
 /** Tops with a collar that a tie goes with, and tops whose collar leaves no room for anything round the neck. */
-const TIED = new Set(['shirt', 'suit', 'waistcoat', 'uniform', 'deputy', 'braces', 'blazer', 'windbreaker']), HIGH = new Set(['turtle', 'puffer', 'fur', 'hoodie', 'track']), BULKY = new Set(['puffer', 'fur', 'coat', 'duster']), SUITED = new Set(['suit', 'waistcoat', 'blazer', 'coat', 'peacoat']);
+const TIED = new Set(['shirt', 'suit', 'waistcoat', 'uniform', 'deputy', 'braces', 'blazer', 'windbreaker']), HIGH = new Set(['turtle', 'puffer', 'fur', 'hoodie', 'looseHoodie', 'track']), BULKY = new Set(['puffer', 'fur', 'coat', 'duster']), SUITED = new Set(['suit', 'waistcoat', 'blazer', 'coat', 'peacoat']);
 // Only the render copy wears riding gear. A bicycle has a pedal phase,
 // including zero, while even an upright motorcycle has a lean of zero.
 export function riderLook(k: Look, lean?: number, pedal?: number): Look {
@@ -93,8 +93,9 @@ export function riderLook(k: Look, lean?: number, pedal?: number): Look {
 
 /** Takes back pieces that would push through each other. Run it again after changing anything a person has on. */
 export function settle(k: Look): Look {
-  if ((k.hat === 'hood' && k.top !== 'hoodie')) k.hat = 'beanie';
-  if (k.hat === 'hood') k.neckwear = 'none'; else if (k.top === 'hoodie') k.neckwear = k.neckwear === 'phones' || k.neckwear === 'chain' || k.neckwear === 'pendant' ? k.neckwear : 'hood';
+  const hooded = k.top === 'hoodie' || k.top === 'looseHoodie';
+  if (k.hat === 'hood' && !hooded) k.hat = 'beanie';
+  if (k.hat === 'hood') k.neckwear = 'none'; else if (hooded) k.neckwear = k.neckwear === 'phones' || k.neckwear === 'chain' || k.neckwear === 'pendant' ? k.neckwear : 'hood';
   else if (HIGH.has(k.top) && ['tie', 'bowtie', 'bolo', 'lanyard', 'roll'].includes(k.neckwear)) k.neckwear = 'none';
   if ((k.neckwear === 'tie' || k.neckwear === 'bowtie' || k.neckwear === 'bolo') && !TIED.has(k.top) && k.neckwear !== 'bolo') k.neckwear = 'none';
   if (k.neckwear === 'phones' && k.hat === 'headphones') k.neckwear = 'none';
