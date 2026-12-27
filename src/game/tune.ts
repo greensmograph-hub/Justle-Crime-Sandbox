@@ -10,7 +10,7 @@ import { Job } from './craftRules';
 import type { Game } from './game';
 import type { Car } from './traffic';
 
-/** The player's own car outside a garage or chop shop, being looked over from the street side. */
+/** A car being looked over or worked on: at a shop it is shown inside the garage, anywhere else where it stands. */
 export interface Bay { car: Car; lot: number; /** Which way the open side is, for the view. */ out: number; t: number; /** Shown inside the garage set instead of where it stands. */ garage?: boolean }
 
 /** The player's own car, if it is parked in front of this shop. */
@@ -19,7 +19,7 @@ export function carAt(g: Game, b: Biz): Car | null {
   return c && g.driving !== c && c.mode === 'parked' && Math.hypot(c.x - q.x, c.z - q.z) < TUNE.near ? c : null;
 }
 export function enterBay(g: Game, b: Biz, car: Car) {
-  const l = g.city.lots[lotOf(b.lot)]; g.bay = { car, lot: b.lot, out: Math.atan2(car.x - (l.x0 + l.x1) / 2, car.z - (l.z0 + l.z1) / 2), t: g.bay?.t ?? 0 }; g.traffic.shown = car;
+  const l = g.city.lots[lotOf(b.lot)]; g.bay = { car, lot: b.lot, out: Math.atan2(car.x - (l.x0 + l.x1) / 2, car.z - (l.z0 + l.z1) / 2), t: g.bay?.t ?? 0, garage: true }; g.traffic.shown = car;
 }
 /** Tries a look on, without paying for it. */
 export function tryOn(g: Game, look: Look) { const r = me(g.sim).ride; if (g.bay && r) g.bay.car.tune = { parts: r.tune?.parts, tuned: r.tune?.tuned, ...look, coat: newPaint(r.tune ?? {}, look) ? TUNE.hiredCoat : r.tune?.coat }; }
