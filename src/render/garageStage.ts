@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPECS } from '../game/carPhysics';
-import type { Car, Traffic } from '../game/traffic';
+import type { Car } from '../game/traffic';
 import type { CarModels } from './carModels';
 import { CarView } from './cars';
 import { garageLight, garageSet } from './garageSet';
@@ -20,7 +20,7 @@ export class GarageStage {
     cam.aspect = canvas.width / canvas.height; cam.updateProjectionMatrix(); cam.rotation.order = 'YXZ';
     cam.position.set(Math.sin(a) * cp * far, 0.7 + Math.sin(up) * far, Math.cos(a) * cp * far); cam.rotation.set(panel ? -up : -up - 0.25, a + (panel ? 0.3 : 0), 0); cam.updateMatrixWorld();
     const shown = { ...car, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, steer: 0, mode: 'parked', alarm: 0, braking: false, reversing: false, cab: undefined } as Car;
-    this.cars.update({ cars: [shown], tires: [], marks: [], puffs: [], clock: t, shown: null } as unknown as Traffic, cam, 60, 0);
+    this.cars.update({ cars: [shown], decor: [], scrap: [], inside: null, tires: [], marks: [], puffs: [], clock: t, shown: null }, cam, 60, 0);
     const restore = garageLight(uniforms); psx.render(this.scene, cam); restore();
   }
 }
