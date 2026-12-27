@@ -7,7 +7,7 @@ import { PART_KEYS, boostOf, type Tune } from '../sim/tune';
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
  * Each axle has its own grip. The back one loses it to the handbrake, to spinning wheels and to speed.
  */
-export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike', 'oldbike', 'citybike', 'racebike'] as const; // saves count along this list: only add at the end
+export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike', 'oldbike', 'citybike', 'racebike', 'tow', 'boxtruck', 'ambulance', 'armored'] as const; // saves count along this list: only add at the end
 /** A wreck is scenery. It can be shoved but not driven. */
 export type CarKind = (typeof KINDS)[number] | 'wreck';
 export interface CarSpec {
@@ -22,6 +22,8 @@ export const SPECS: Record<CarKind, CarSpec> = {
   taxi: spec('taxi', 'taxi', 7.8, 30, 14.4, 1.2, 1.3, 0.4), police: spec('police', 'police car', 9.4, 35, 15.4, 1.25, 1, 0.9), truck: spec('truck', 'step van', 5.6, 23, 13.4, 1.9, 1.5, 0.5),
   icecream: spec('icecream', 'ice cream truck', 5.4, 22, 13.3, 1.9, 1.6, 0.3), riot: spec('riot', 'riot van', 6.6, 26, 13.9, 2.3, 1.3, 1), vintage: spec('vintage', 'old timer', 5.8, 24, 13.8, 0.95, 1.4, 0),
   pickup: spec('pickup', 'pickup', 8.2, 30, 14.2, 1.2, 1.2, 0.45), limo: spec('limo', 'limousine', 7, 30, 14, 1.6, 1.35, 0.95), offroad: spec('offroad', 'off-roader', 7.8, 28, 14.3, 1.35, 1.45, 0.65), wreck: spec('wreck', 'wreck', 0, 1, 14, 0.9, 1, 1),
+  tow: spec('tow', 'tow truck', 7.1, 26, 14, 1.65, 1.25, 0.45), boxtruck: spec('boxtruck', 'box truck', 5.1, 22, 13.4, 2.1, 1.55, 0.5),
+  ambulance: spec('ambulance', 'ambulance', 7, 28, 14, 1.8, 1.35, 0.45), armored: spec('armored', 'armored cash truck', 5.6, 23, 13.9, 2.5, 1.2, 1),
   // Bicycles. `lock` is not used: they have chains instead of wires.
   oldbike: spec('oldbike', 'old bicycle', 2.7, 8.6, 8.5, 0.12, 0.5, 0), citybike: spec('citybike', 'city bicycle', 3.3, 10, 9.2, 0.12, 0.5, 0), racebike: spec('racebike', 'road racer', 4.1, 12, 9.8, 0.11, 0.5, 0),
   roadster: spec('roadster', 'street bike', 9, 32, 15.2, 0.4, 0.7, 0.15), sportbike: spec('sportbike', 'sport bike', 11.5, 39, 16.2, 0.4, 0.55, 0.6), steambike: spec('steambike', 'steam bike', 7.6, 28, 14.8, 0.55, 0.8, 0.4),
