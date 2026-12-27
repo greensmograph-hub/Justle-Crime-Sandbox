@@ -21,6 +21,6 @@ export function afterTheWar(s: Sim) {
   s.state.day = 12; s.state.hour = 10; s.state.bank += 14000;
   Object.assign(s.state.stats, { earned: 46000, weedCash: 27000, weedSold: 900, cityWars: 1, 'cityWar:won': 1 });
   const feds = s.state.x.feds; feds.hold = 'window';
-  s.state.x.war.over = { outcome: 'won', by: 'you', day: s.state.day, due: s.now() + WAR.window * 24, closed: false, text: 'The city is yours. You and your crew won it' };
+  s.state.x.war.over = { outcome: 'won', day: s.state.day, due: s.now() + WAR.window * 24, closed: false, text: 'The city is yours. You and your crew won it' };
   pressFile(s, WAR.top, 'The war for the city. You are at the top of their list'); if (!feds.indicted) feds.file = WAR.top;
 }

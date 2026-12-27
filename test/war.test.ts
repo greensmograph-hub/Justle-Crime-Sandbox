@@ -1,73 +1,149 @@
 import { describe, expect, it } from 'vitest';
 import { flashOut } from '../src/game/war';
-import { GANGS } from '../src/sim/data';
-import { seal, shopsOf, outfitOf } from '../src/sim/rivals';
+import { BOSS, act, fear, leanings, mindOf, opinion, remember, vassal } from '../src/sim/bosses';
+import { FEDS, GANGS, type Gang } from '../src/sim/data';
+import { burnFile, evidence, payLawyer } from '../src/sim/feds';
+import { strikeDeal, officers, raidRival } from '../src/sim/precinct';
+import { askTalk, atPeace, bossOf, crossed, emptyLair, fell, outfitOf, seal, shopsOf, startWar } from '../src/sim/rivals';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
 import { Sim } from '../src/sim/sim';
-import { FEDS } from '../src/sim/data';
-import { WAR, aftermath, barred, begin, buyGuns, buyOff, buyoffPrice, curfew, daysLeft, enemies, flashWon, forces, odds, parley, sendMen, warNow, warrantComing, windowOpen } from '../src/sim/war';
-import { burnFile, evidence, payLawyer } from '../src/sim/feds';
+import { WAR, aftermath, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
+import { WAYS, approachable, beaten, buildCase, finished, proud, takeOver, turnLieutenant } from '../src/sim/ways';
+import { fileOf } from '../src/sim/nemesis';
 import { rivalsScreen } from '../src/ui/rivals';
-import { warRows } from '../src/ui/war';
-import { street, put } from './street';
+import { bossRows, warRows } from '../src/ui/war';
 import { lotPoint } from '../src/world/city';
+import { street, put } from './street';
 
-/** A small gang of the player's raising, strong enough for a war. */
+/** A small gang of the player's raising. */
 function ready(seed = 7) {
   const s = new Sim(seed), c = s.state.x.rivals.crews.find(q => !q.hustle)!; bossOfCrew(s, c).rel = 20; s.state.dirty = 9e5; expect(back(s, c).ok).toBe(true); const r = riseOf(s, c)!;
   stageUp(s, c, r); stageUp(s, c, r); r.loyalty = 90; r.shape.muscle = 45; r.care = 8;
-  expect(r.more.length).toBeGreaterThanOrEqual(2); return { s, c, r };
+  return { s, c, r };
 }
 const day = (s: Sim, each: () => void = () => {}) => { s.state.health = 100; s.state.dirty = 9e5; each(); s.advance(24); };
-const out = (s: Sim) => { for (let i = 0; i < 12 && warNow(s); i++) day(s); expect(warNow(s)).toBeNull(); return aftermath(s)!; };
+/** Everybody in the gang is dead by the player's hand, and the safehouse emptied. */
+const wipe = (s: Sim, g: Gang) => { const o = outfitOf(s, g); while (o.members.length) fell(s, o.members[o.members.length - 1].who); emptyLair(s, o); };
+/** All four, the quick way. */
+const wipeAll = (s: Sim) => { for (const g of GANGS) if (!finished(s, g)) wipe(s, g); s.advance(2); };
+const copy = (q: Sim) => JSON.parse(JSON.stringify(q.snapshot()));
 
-describe('the war for the city', () => {
-  it('needs a strong small gang the player raised', () => {
-    const s = new Sim(7), c = s.state.x.rivals.crews.find(q => !q.hustle)!; expect(forces(s)).toEqual([]); expect(begin(s, c, 'you').ok).toBe(false);
-    const k = ready(); k.r.shape.muscle = 0; expect(barred(k.s, k.c, 'you')).toContain('guns'); k.r.shape.muscle = 45; k.r.loyalty = 62; expect(barred(k.s, k.c, 'you')).toBeNull(); expect(barred(k.s, k.c, 'crew')).not.toBeNull();
+describe('how the war starts', () => {
+  it('has no start button, and nothing on the phone until the player makes a move', () => {
+    const k = ready(); expect(warNow(k.s)).toBeNull(); expect(warRows(street(7, k.s))).toEqual([]);
   });
-  it('puts the federal agents on a player who runs it, and only hints at one who advises', () => {
-    const you = ready(), crew = ready();
-    expect(begin(you.s, you.c, 'you').ok).toBe(true); expect(begin(crew.s, crew.c, 'crew').ok).toBe(true);
-    expect(you.s.state.x.feds.file).toBeGreaterThanOrEqual(WAR.named); expect(crew.s.state.x.feds.file).toBeLessThan(FEDS.stages[1]);
-    expect(enemies(you.s).length).toBeGreaterThan(0); expect(begin(you.s, you.c, 'you').ok).toBe(false);
-    for (const o of enemies(you.s)) expect(o.war).toBeGreaterThan(0); for (const o of enemies(crew.s)) expect(o.war).toBe(0);
+  it('takes more than a scuffle: a shop, a boss, or three of one gang', () => {
+    const s = new Sim(7), o = outfitOf(s, 1), men = () => o.members.filter(m => !m.boss);
+    fell(s, men()[0].who); fell(s, men()[0].who); expect(warNow(s)).toBeNull(); fell(s, men()[0].who); expect(warNow(s)).toBeTruthy();
+    const two = new Sim(7); two.signOver(shopsOf(two, 2)[0], 'front'); expect(warNow(two)).toBeTruthy();
+    const boss = new Sim(7); fell(boss, bossOf(outfitOf(boss, 3))!.who); expect(warNow(boss)).toBeTruthy();
   });
-  it('shuts shops early and puts heat on the streets while it lasts', () => {
-    const { s, c } = ready(); const b = s.state.biz.find(q => q.faction === -1 && s.kind(q) === 'bar')!; s.state.hour = 21; expect(s.afterHours(b)).toBe(false);
-    begin(s, c, 'you'); expect(curfew(s)).toBe(true); expect(s.afterHours(b)).toBe(true); s.state.hour = 12; expect(curfew(s)).toBe(false);
-    const heat = s.state.heat.reduce((a, n) => a + n, 0); day(s); if (warNow(s)) expect(s.state.heat.reduce((a, n) => a + n, 0)).toBeGreaterThan(heat - 25 * s.state.heat.length);
+  it('has no clock', () => {
+    const { s } = ready(); expect(sendCrew(s, 1).ok).toBe(true); callOff(s); for (let i = 0; i < 20; i++) day(s); expect(warNow(s)).toBeTruthy(); expect(aftermath(s)).toBeNull();
   });
-  it('gets better odds with guns and guards, and counts a flashpoint once', () => {
-    const { s, c } = ready(); begin(s, c, 'you'); const was = odds(s); expect(buyGuns(s).ok).toBe(true); expect(odds(s)).toBeGreaterThan(was);
-    expect(sendMen(s).ok).toBe(false); const p = s.state.people.find(q => q.job === 'street' && !q.crew)!; s.assign(p, 'guard', s.city.home);
-    const score = warNow(s)!.score; flashWon(s); flashWon(s); expect(warNow(s)?.score ?? score + WAR.flash).toBe(score + WAR.flash);
+});
+
+describe('what each boss makes of the player', () => {
+  it('keeps the reasons, and lets them fade', () => {
+    const s = new Sim(7); remember(s, 1, 'police'); expect(opinion(s, 1).reasons.map(r => r.why)).toContain('You set the police on them');
+    const was = opinion(s, 1).total; expect(was).toBeLessThan(0); for (let i = 0; i < 12; i++) day(s); expect(mindOf(s, 1).deeds.find(e => e.is === 'police')!.n).toBeGreaterThan(-25);
   });
-  it('can be settled by buying the other side off, and always ends within a week', () => {
-    const { s, c } = ready(); begin(s, c, 'you');
-    for (const o of enemies(s)) { s.state.dirty = buyoffPrice(s, o.gang); expect(buyOff(s, o.gang).ok).toBe(true); }
-    expect(warNow(s)).toBeNull(); expect(aftermath(s)!.outcome).toBe('settled'); expect(begin(s, c, 'you').ok).toBe(false);
-    for (const seed of [3, 4, 11, 19]) { const k = ready(seed); begin(k.s, k.c, 'you'); expect(['won', 'lost', 'settled']).toContain(out(k.s).outcome); }
+  it('lets every other boss choose for themselves', () => {
+    const s = new Sim(7); s.signOver(shopsOf(s, 1)[0], 'front');
+    for (const g of [2, 3, 4] as Gang[]) expect(mindOf(s, g).stirred).toBe(1);
+    day(s); day(s); expect([2, 3, 4].filter(g => mindOf(s, g as Gang).last?.about === 1).length).toBeGreaterThan(0);
+    expect([2, 3, 4].every(g => outfitOf(s, g as Gang).war > 0)).toBe(false);
   });
-  it('can be settled at the table', () => {
-    const { s, c } = ready(); begin(s, c, 'you'); const foes = enemies(s).map(o => o.gang); expect(parley(s, foes[0]).ok).toBe(true); expect(s.state.x.rivals.talk?.gang).toBe(foes[0]);
-    for (const g of foes) seal(s, g, 'peace', 0); s.advance(2); expect(warNow(s)).toBeNull();
+  it('picks in character, and fear keeps a hater quiet', () => {
+    const s = new Sim(7), o = outfitOf(s, 2), of = () => Object.fromEntries(leanings(s, 2, 1));
+    for (let i = 0; i < 4; i++) remember(s, 2, 'killed');
+    o.temper = 'hothead'; expect(of().strike).toBeGreaterThan(0); o.temper = 'greedy'; expect(of().profit ?? 0).toBeGreaterThan(of().strike ?? 0);
+    for (let i = 0; i < 60; i++) s.bump('fallen'); expect(fear(s, 2)).toBeGreaterThanOrEqual(BOSS.scared); o.temper = 'hothead'; expect(of().strike).toBeUndefined();
   });
-  it('leaves the winner richer with their shops, and the loser with nothing of the crew', () => {
-    const won = ready(); begin(won.s, won.c, 'you'); const foes = enemies(won.s).map(o => o.gang), cash = won.s.state.dirty, fronts = () => won.s.state.biz.filter(b => b.faction === 0).length, had = fronts();
-    warNow(won.s)!.score = WAR.win; won.s.advance(2);
-    expect(aftermath(won.s)!.outcome).toBe('won'); expect(won.s.state.dirty).toBeGreaterThan(cash); expect(fronts()).toBeGreaterThan(had); for (const g of foes) { expect(shopsOf(won.s, g)).toHaveLength(0); expect(outfitOf(won.s, g).war).toBe(0); }
-    expect(Object.values(won.s.state.x.corners.moods).some(m => m.rough >= 40)).toBe(true);
-    const lost = ready(); begin(lost.s, lost.c, 'you'); warNow(lost.s)!.score = -WAR.win; const money = lost.s.state.dirty; lost.s.advance(2);
-    expect(aftermath(lost.s)!.outcome).toBe('lost'); expect(lost.s.state.dirty).toBeLessThan(money); expect(lost.c.state).toBe('beaten'); expect(lost.r.standing).toBe('over');
+  it('can take your side, arm your enemy, ask for peace, or come for you', () => {
+    const s = new Sim(7);
+    act(s, 2, 1, 'broker'); expect(outfitOf(s, 1).wants?.kind).toBe('peace'); s.signOver(shopsOf(s, 1)[0], 'front'); expect(mindOf(s, 2).deeds.map(e => e.is)).toContain('spurned');
+    const cash = s.state.gangCash[1]; act(s, 3, 1, 'arm'); expect(s.state.gangCash[1]).toBeGreaterThan(cash);
+    const shops = shopsOf(s, 1).length; act(s, 4, 1, 'profit'); expect(shopsOf(s, 1).length).toBeLessThan(Math.max(1, shops));
+    act(s, 3, 1, 'strike'); expect(outfitOf(s, 3).war).toBeGreaterThan(0);
   });
-  it('lets a crew that runs it come apart under the strain', () => {
-    const { s, c, r } = ready(); begin(s, c, 'crew'); r.loyalty = 15; day(s); expect(aftermath(s)!.outcome).toBe('lost'); expect(r.standing).not.toBe('with');
+});
+
+describe('the five ways to finish a gang', () => {
+  it('wipes them out, but not until the safehouse is emptied', () => {
+    const s = new Sim(7), o = outfitOf(s, 1); while (o.members.length) fell(s, o.members[0].who); expect(finished(s, 1)).toBe(false); expect(standing(s)).toContain(1);
+    emptyLair(s, o); expect(finished(s, 1)).toBe(true); expect(standing(s)).not.toContain(1);
   });
-  /** A war just won, with an operation loud enough that an ordinary day adds to the file. */
-  function loud() {
-    const k = ready(); begin(k.s, k.c, 'you'); warNow(k.s)!.score = WAR.win; k.s.advance(2); expect(k.s.state.x.feds.file).toBe(WAR.top); return k.s;
-  }
+  it('starves a gang the player went after, and leaves the others be', () => {
+    const s = new Sim(7); s.signOver(shopsOf(s, 1)[0], 'front'); for (const g of [1, 2] as Gang[]) { for (const b of shopsOf(s, g)) { b.faction = -1; b.status = 'free'; } for (const v of s.state.influence) v[g] = 0; }
+    for (let i = 0; i < WAYS.starve + 1; i++) day(s); expect(finished(s, 1)).toBe(true); expect(finished(s, 2)).toBe(false);
+  });
+  it('locks their leaders up with a sergeant’s help', () => {
+    const s = new Sim(7); expect(buildCase(s, 1).ok).toBe(false); const o = officers(s)[0]; o.rel = 50; s.state.dirty = 9e5; expect(strikeDeal(s, 0).ok).toBe(true);
+    for (let i = 0; i < 4; i++) { o.favors = 1; expect(buildCase(s, 1).ok).toBe(true); s.state.day++; }
+    expect(finished(s, 1)).toBe(true);
+    const k = new Sim(7), p = officers(k)[0]; p.rel = 50; k.state.dirty = 9e5; strikeDeal(k, 0); p.favors = 2; const b = k.state.biz.find(q => q.faction > 0 && q.status === 'gang' && k.district(q.lot) === 0);
+    if (b) { expect(raidRival(k, 0).ok).toBe(true); expect(Math.max(...GANGS.map(g => mindOf(k, g).file))).toBe(WAYS.raid); }
+  });
+  /** Down to one shop, and scared. */
+  function beatDown(s: Sim, g: Gang) { for (const b of shopsOf(s, g).slice(1)) { b.faction = -1; b.status = 'free'; } for (let i = 0; i < 40; i++) s.bump('fallen'); }
+  it('takes them over across the table, once they are beaten down and scared', () => {
+    const s = new Sim(7); expect(proud(s, 1)).toContain('Beat them down'); beatDown(s, 1); expect(proud(s, 1)).toBeNull();
+    expect(takeOver(s, 1).ok).toBe(false); expect(askTalk(s, 1).ok).toBe(true); expect(takeOver(s, 1).ok).toBe(true);
+    expect(vassal(s, 1)).toBe(true); expect(atPeace(s, 1)).toBe(true); expect(standing(s)).not.toContain(1);
+    const cash = s.state.dirty, their = shopsOf(s, 1).length; s.state.gangCash[1] = 5000; s.state.day++; s.advance(30); if (their) expect(s.state.dirty).toBeGreaterThan(cash - 200);
+    crossed(s, 1, 4); expect(vassal(s, 1)).toBe(false); expect(outfitOf(s, 1).war).toBeGreaterThan(0);
+  });
+  it('breaks them from inside through a lieutenant, or starts a war trying', () => {
+    let won = 0, lost = 0;
+    for (const seed of [3, 4, 7, 11, 19, 23, 31, 42]) {
+      const s = new Sim(seed), m = outfitOf(s, 1).members.find(q => !q.boss && fileOf(s, q.who)?.job)!, f = fileOf(s, m.who)!; expect(approachable(s, 1)).not.toContain(m); f.know.push('name', 'job'); expect(approachable(s, 1)).toContain(m);
+      s.state.dirty = 9e5; const boss = bossOf(outfitOf(s, 1))!.who; expect(turnLieutenant(s, 1, m.who).ok).toBe(true); for (let i = 0; i < WAYS.plot + 1; i++) day(s);
+      if (vassal(s, 1)) { won++; expect(bossOf(outfitOf(s, 1))!.who).toBe(m.who); expect(outfitOf(s, 1).members.some(q => q.who === boss)).toBe(false); } else { lost++; expect(outfitOf(s, 1).war).toBeGreaterThan(0); }
+    }
+    expect(won).toBeGreaterThan(0); expect(lost).toBeGreaterThan(0);
+  });
+  it('counts a loyal ally, but not a truce', () => {
+    const s = new Sim(7); seal(s, 1, 'peace', 0); expect(beaten(s, 1)).toBe(false); seal(s, 1, 'pact', 2); expect(beaten(s, 1)).toBe(false);
+    for (let i = 0; i < 3; i++) { remember(s, 1, 'kept'); remember(s, 1, 'truce'); remember(s, 1, 'gift'); } expect(beaten(s, 1)).toBe(true);
+  });
+});
+
+describe('the city', () => {
+  it('is yours when no boss is left against you', () => {
+    const s = new Sim(7), cash = s.state.dirty; wipeAll(s);
+    expect(warNow(s)).toBeNull(); expect(aftermath(s)!.outcome).toBe('won'); expect(s.state.dirty).toBeGreaterThanOrEqual(cash + WAR.reward.cash);
+    expect(s.state.biz.filter(b => b.faction === 0 && b.status === 'front').length).toBeGreaterThan(0);
+  });
+  it('goes jumpy when a gang falls, and calms down again', () => {
+    const s = new Sim(7); s.state.hour = 21; wipe(s, 1); expect(curfew(s)).toBe(true); for (let i = 0; i <= WAR.jumpy; i++) day(s); s.state.hour = 21; expect(curfew(s)).toBe(false); expect(warNow(s)).toBeTruthy();
+  });
+  it('can set a raised crew on a gang, with guns, guards and a flashpoint', () => {
+    const { s } = ready(); expect(forces(s).length).toBe(1); expect(sendCrew(s, 1).ok).toBe(true); expect(outfitOf(s, 1).war).toBeGreaterThan(0);
+    const was = odds(s); expect(buyGuns(s).ok).toBe(true); expect(odds(s)).toBeGreaterThan(was);
+    expect(sendMen(s).ok).toBe(false); const p = s.state.people.find(q => q.job === 'street' && !q.crew)!; s.assign(p, 'guard', s.city.home); expect(sendMen(s).ok).toBe(true);
+    const shops = shopsOf(s, 1).length; flashWon(s); flashWon(s); expect(shopsOf(s, 1).length).toBe(shops - 1);
+    day(s); expect(warNow(s)!.log.length).toBeGreaterThan(1);
+  });
+  it('lets a war be bought off or talked out of', () => {
+    const { s } = ready(); sendCrew(s, 1); expect(parley(s, 1).ok).toBe(true); expect(s.state.x.rivals.talk?.gang).toBe(1);
+    s.state.x.rivals.talk = null; s.state.dirty = buyoffPrice(s, 1); expect(buyOff(s, 1).ok).toBe(true); expect(outfitOf(s, 1).war).toBe(0); expect(warNow(s)!.target).toBe(0);
+  });
+  it('can be fought in the street', () => {
+    const { s } = ready(), g = street(7, s); sendCrew(s, 1); const f = warNow(s)!.flash!, q = lotPoint(g.city.lots[f.lot], -6);
+    put(g, q.x, 0, q.z); flashOut(g); const foes = g.crowd.list.filter(a => a.kept === 'war'); expect(foes).toHaveLength(3); expect(foes[0].gang).toBe(1);
+    for (const a of foes) a.mode = 'down'; flashOut(g); expect(f.done).toBe(true);
+  });
+  it('shows each boss and the ways on the phone', () => {
+    const { s } = ready(), g = street(7, s); s.signOver(shopsOf(s, 1)[0], 'front');
+    expect(warRows(g)[0]).toMatchObject({ h: 'The city' }); expect(rivalsScreen.tab!.rows(g, {} as never)[0]).toMatchObject({ h: 'The city' });
+    const rows = bossRows(g, 2), open = rows.find(r => 'label' in r && r.label === 'Ways to finish them') as { run(): void }; open.run(); expect(bossRows(g, 2).length).toBeGreaterThan(rows.length + 4);
+  });
+});
+
+describe('after it', () => {
+  /** The city just won, with an operation loud enough that an ordinary day adds to the file. */
+  function loud() { const s = new Sim(7); wipeAll(s); expect(s.state.x.feds.file).toBe(WAR.top); return s; }
   const noisy = (s: Sim) => day(s, () => { s.state.heat.fill(100); s.state.x.feds.last = s.now(); });
   it('gives the full 4 days at the top of the federal list, then a warrant, and the game goes on', () => {
     const s = loud(); expect(windowOpen(s)).toBe(true); expect(daysLeft(s)).toBe(WAR.window);
@@ -87,21 +163,24 @@ describe('the war for the city', () => {
     const s = loud(); s.state.bank = FEDS.lawyer.cost; payLawyer(s); evidence(s, 'robbery', 'A bank, the week after'); expect(warrantComing(s)).toBe(true); expect(s.state.x.feds.indicted).toBe(false);
     for (let i = 0; i < WAR.window; i++) day(s); expect(s.state.x.feds.indicted).toBe(true);
   });
-  it('signs no warrant while the war is still on', () => {
-    const { s, c } = ready(); begin(s, c, 'you'); evidence(s, 'robbery', 'In the middle of it', 10); expect(s.state.x.feds.file).toBeLessThan(100); expect(s.state.x.feds.indicted).toBe(false);
+  it('happens once', () => {
+    const s = loud(); startWar(s, 1, 'again'); expect(sendCrew(s, 1).ok).toBe(false); expect(warNow(s)).toBeNull();
   });
-  it('loads a save from before it, and keeps a war across a save', () => {
-    const copy = (q: Sim) => JSON.parse(JSON.stringify(q.snapshot()));
-    const { s, c } = ready(), old = copy(s); delete old.x.war; expect(new Sim(old).state.x.war).toEqual({ now: null, over: null });
-    begin(s, c, 'you'); const two = new Sim(copy(s)); expect(warNow(two)).toEqual(warNow(s)); expect(out(two).outcome).toBeTruthy();
+});
+
+describe('old saves', () => {
+  it('loads one from before any of it', () => {
+    const { s } = ready(), old = copy(s); delete old.x.war; delete old.x.bosses; delete old.x.ways; const two = new Sim(old);
+    expect(two.state.x.war).toEqual({ now: null, over: null }); expect(two.state.x.bosses.minds).toHaveLength(4);
   });
-  it('stays off the phone until a small gang exists', () => {
-    const s = new Sim(7), g = street(7, s); expect(warRows(g)).toEqual([]);
-    const k = ready(), h = street(7, k.s); expect(warRows(h).length).toBeGreaterThan(0); expect(rivalsScreen.tab!.rows(h, {} as never)[0]).toMatchObject({ h: 'The war for the city' });
+  it('carries on a war that was under way', () => {
+    const { s, c, r } = ready(), old = copy(s); r.war = true;
+    old.x.war = { now: { by: 'crew', crew: c.corner, since: 1, sides: { 1: 'against', 2: 'out' }, score: 12, target: 1, crates: 1, help: 0, helped: -1, flash: null, ask: null, asked: 1, named: false, fought: [], seen: { fallen: 0, takeovers: 0, lairs: 0 }, log: ['Day 1: war'] }, over: null };
+    old.x.feds.hold = 'war'; old.x.rise.crews[c.corner].war = true;
+    const two = new Sim(old), w = warNow(two)!; expect(w).toMatchObject({ crew: c.corner, target: 1, crates: 1, freed: [], jumpy: 0 }); expect('sides' in w).toBe(false); expect(two.state.x.feds.hold).toBeUndefined();
+    day(two); expect(warNow(two)).toBeTruthy();
   });
-  it('can be fought in the street', () => {
-    const { s, c } = ready(), g = street(7, s); begin(s, c, 'you'); const f = warNow(s)!.flash!, q = lotPoint(g.city.lots[f.lot], -6);
-    put(g, q.x, 0, q.z); flashOut(g); const foes = g.crowd.list.filter(a => a.kept === 'war'); expect(foes).toHaveLength(3); expect(foes[0].gang).toBe(f.gang);
-    const score = warNow(s)!.score; for (const a of foes) a.mode = 'down'; flashOut(g); expect(f.done).toBe(true); expect(warNow(s)!.score).toBeGreaterThan(score); expect(GANGS).toContain(f.gang);
+  it('keeps a war and the bosses across a save', () => {
+    const { s } = ready(); sendCrew(s, 1); const two = new Sim(copy(s)); expect(warNow(two)).toEqual(warNow(s)); expect(two.state.x.bosses).toEqual(s.state.x.bosses);
   });
 });

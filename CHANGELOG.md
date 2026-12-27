@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
+- Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
+- Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
+- A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
 - Bagging and jarring weed by hand take quicker reflexes: the buds speed up much faster while you hold the button, so let go early and tap the last ones in. Bags now take a few big buds each. You get the same goods for the same work, and crew results are unchanged.
 - Test tour: the bagging check is updated, and there is a new one for jarring.
 - People's clothes: cloth folds are drawn a new way, to get rid of the thin lines over them. Vests, sleeves, tank tops, collars and cuffs fit better, long hair hangs as one piece, and motorcycle riders wear full-face helmets.

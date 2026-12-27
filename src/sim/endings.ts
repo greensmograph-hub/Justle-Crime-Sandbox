@@ -17,7 +17,7 @@ export interface RunRecord {
   places: { name: string; how: 'home' | 'owned' | 'front' }[];
   crew: Mate[];
   /** Corners held on the map, and the crews the player raised with how far each got. */ corners: number; raised: { name: string; stage: string; standing: string }[];
-  war: { outcome: Outcome; by: 'you' | 'crew'; text: string } | null;
+  war: { outcome: Outcome; text: string } | null;
   /** Who went along, and who stayed behind. */ with: string[]; behind: string[];
 }
 export interface EndingsState {
@@ -53,7 +53,7 @@ export function recordRun(sim: Sim, how: { way: string; title: string; text: str
     places: sim.owned().map(b => ({ name: sim.lotName(b.lot), how: b.lot === sim.city.home ? 'home' as const : b.status === 'front' ? 'front' as const : 'owned' as const })),
     crew: crew.map(p => ({ name: sim.name(p), role: role(p) })),
     corners: sim.corners(0), raised: backed(sim).map(({ c, r }) => ({ name: called(sim, c), stage: stageName(c, r), standing: r.standing })),
-    war: a ? { outcome: a.outcome, by: a.by, text: a.text } : null,
+    war: a ? { outcome: a.outcome, text: a.text } : null,
     with: [...took].map(id => sim.name(s.people[id])), behind: crew.filter(p => !took.has(p.id)).map(p => sim.name(p)),
   };
 }

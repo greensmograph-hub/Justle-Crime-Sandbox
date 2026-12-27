@@ -85,11 +85,6 @@ function hideout(sim: Sim) {
   const bar = sim.state.biz.filter(b => b.lot < 1000 && b.lot !== sim.city.home && b.faction === -1 && ['bar', 'diner'].includes(sim.kind(b)) && b.owner !== cousin(sim)?.id).sort((a, b) => far(b.lot) - far(a.lot))[0] ?? sim.state.biz.find(b => b.lot < 1000 && b.lot !== sim.city.home);
   if (bar) run(sim).agent = { lot: bar.lot, down: 0 };
 }
-/** The target goes on the other side, whatever they had promised. */
-function mustFight(sim: Sim) {
-  const w = warNow(sim), g = target(sim); if (!w || !g || outfitOf(sim, g).gone) return;
-  w.sides[g] = 'against'; w.target = g;
-}
 const WAR_BEATS: Beat[] = [
   { id: 'open', from: sim => `${kin(sim)}, from the bar`, text: '"Good, you\'re growing. Sell me what you like, I\'ll pay fair. Just do me one thing. If anybody comes around asking about me, you don\'t know a thing."' },
   { id: 'strange', when: sim => sold(1500)(sim) || since(sim, 'open', 3), from: sim => `${kin(sim)}, late at night`, text: '"If something happens to me, look under the till. No. Forget it. I\'ve had too much. Forget I called."' },
@@ -97,7 +92,7 @@ const WAR_BEATS: Beat[] = [
   { id: 'deal', when: sim => since(sim, 'dead', 1), from: `${LEAD}, federal`, text: sim => `"Your cousin was telling us things for a year. Now you will. We want ${mark(sim)} finished and ${theirs(sim)} with them, and we want somebody we own standing where they stood. The others are collateral. Say no and we take your plants, your money and you. This is Agent Kroll. Kroll will look after you."`, then: sim => { run(sim).leash = sim.state.day; } },
   { id: 'note', when: sim => since(sim, 'deal', 1), from: 'Under the till', text: sim => `Dolores, who runs the bar now, found a note in ${kin(sim)}'s hand: "Kroll takes a cut. Kroll is not on anybody's books. Mercer doesn't know. Don't trust Kroll."` },
   { id: 'muscle', when: sim => reached(1)(sim) && since(sim, 'deal', 1), from: LEAD, text: '"You can\'t take a city by yourself. Find a corner crew and make something of them. Guns are your problem. I never heard of them."' },
-  { id: 'war', when: sim => !!warNow(sim), from: LEAD, text: sim => `"It's started. Good. ${cap(mark(sim))} is the one that matters. Don't let them talk you into a truce."`, then: mustFight },
+  { id: 'war', when: sim => !!warNow(sim), from: LEAD, text: sim => `"It's started. Good. ${cap(mark(sim))} is the one that matters. Don't let them talk you into a truce."` },
   { id: 'kroll', when: sim => { const w = warNow(sim); return !!w && sim.state.day - w.since >= 1; }, from: 'A number you don\'t know', text: sim => { const a = run(sim).agent; return `"Kroll drinks at ${a ? sim.lotName(a.lot) : 'a bar across town'} while your war is on, with two friends and no badge. Nobody would look very hard for who did it. That's all I'm saying."`; } },
 ];
 // Where Kroll drinks is settled before the call that says so.

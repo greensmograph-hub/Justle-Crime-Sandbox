@@ -765,15 +765,15 @@ Corners bunched in one district earn little or lose money, chips worst: police h
 
 ## The war for the city
 
-The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `src/game/war.ts` the day's flashpoint, `src/ui/war.ts` the rows at the top of the Rivals page. `test/war.test.ts` checks them.
+The street endgame. Nobody starts it from a menu: it begins when the player goes after a gang for real (takes a shop, kills a boss or three of one gang, empties a safehouse, sets the police or a raised crew on them), and it has no clock. `src/sim/war.ts` has the campaign, `src/sim/bosses.ts` what each boss thinks and does, `src/sim/ways.ts` the ways to finish a gang, `src/ui/war.ts` the phone. `test/war.test.ts` checks them.
 
-- **Who can start it.** A street crew the player raised to a small gang, with three corners, muscle of 30 and loyalty of 60 (`barred`). The player starts it, or advises them to (loyalty 65). The phone asks to confirm. One war per game.
-- **Sides.** A gang with a pact is with the player, one with another deal stays out, and at least one of the rest is against.
-- **Each morning** there is one fight (`odds`): a win wrecks one of their shops and the crew may take its corner, a loss costs the crew a corner. Guns, guards, allies and the crew's muscle move the odds. Shops shut from 7 PM, three more officers are about and heat rises.
-- **What the player does.** Clears the day's flashpoint, puts their people down, takes shops, empties safehouses, buys guns, sends guards, buys a gang off, or agrees a peace at the ordinary sit-down table.
-- **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
-- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
-- **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
+- **Won** when no boss left will stand against the player (`standing`): finished, working for them, or a loyal ally (fighting beside them and thinking well of them; a truce is not enough). In the full Grow house story the boss the agents want has to be finished or working for the player. **Lost** if the player is sent to prison while it is on. One per game.
+- **Five ways to finish a gang.** Wipe them out and empty the safehouse. Starve a gang you have struck of every shop and corner for 3 mornings. Build a police case to 100 with favors from a paid sergeant (a tip or a raid adds to it). Beat them down to 1 shop or 2 people and, if the boss is scared, tell them across the table that they work for you. Turn a lieutenant you know by name and job, who takes over for you in 3 days or starts a war by being caught.
+- **Opinions** (`DEEDS`) are a list of reasons that fade. **Fear** (`fear`) rises with corners, shops, guards, crew muscle and gangs dealt with, and a scared boss keeps quiet. After a blow to one gang each other boss picks a move by temper (`leanings`): stay out, help themselves, side with the player, ask for peace, arm the enemy, play both sides or strike first.
+- **A raised small gang** can be set on one gang: a fight each morning and a flashpoint the player can clear, with guns and guards to help.
+- **When a gang falls** shops shut early, police are out and heat rises for 3 days, and the federal file gains 12.
+- **After it** the file goes to 96 and the player has 4 full days (`aftermath`, `windowOpen`) to get it under 90 or there is a warrant.
+- **Old saves** with a war under way carry on under these rules (`ready` in `war.ts`).
 
 ### How the block looks
 
@@ -811,7 +811,7 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 `src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
 
 - **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
-- **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
+- **In a war.** Being sentenced while the war for the city is still being fought loses it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
 - **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
 - **Money and places.** The court takes 33% to 60% of the bank. Work under way is dropped, stock is gone, rented places lapse unless the bank covers them, and fronts may be lost to a gang. Owned places and machines stay.
 - **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.
