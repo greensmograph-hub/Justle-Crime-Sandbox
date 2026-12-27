@@ -12,6 +12,7 @@ import { MeshBuilder } from './mesh';
 import * as M from './models';
 import { Shape } from './shape';
 import { Panels, Sheet, sheetMaterial, type Pen } from './signkit';
+import { addFoodTruckPanels, buildFoodTruckAtlas } from './foodTrucks';
 import { sceneOf } from '../sim/scenes';
 
 /**
@@ -33,16 +34,24 @@ const MODELS: Partial<Record<ExtraKind | `${ExtraKind}${number}` | 'barrier' | '
   rack: (a, rnd) => { const steel = a.flat(0xb8bcc0); for (const x of [-0.8, 0.8]) { a.tube(x, 0, -0.22, x, 0.06, 0, 0.018, steel, 0.018, 4); a.tube(x, 0, 0.22, x, 0.06, 0, 0.018, steel, 0.018, 4); a.tube(x, 0.04, 0, x, 1.55, 0, 0.018, steel, 0.018, 5); } a.tube(-0.82, 1.55, 0, 0.82, 1.55, 0, 0.018, steel, 0.018, 5); const cols = [0xc83a48, 0x2f5a98, 0xe0b030, 0x3a7a58, 0xe8e4dc, 0x26262c, 0x8a3a8a, 0xd86a30]; for (let i = 0; i < 13; i++) { const x = -0.72 + i * 0.115, c = cols[Math.floor(rnd() * cols.length)], low = 0.55 + rnd() * 0.3; a.box(x, low, -0.21, x + 0.075, 1.44, 0.21, a.tex('cloth', c, 0.6)); a.box(x + 0.02, 1.44, -0.02, x + 0.05, 1.55, 0.02, steel); } },
   cds: (a, rnd) => { const wood = a.tex('grain', 0xa8794a, 1); for (const x of [-0.68, 0.68]) for (const z of [-0.26, 0.26]) a.tube(x, 0, z, x, 0.74, z, 0.022, a.flat(0x2a2c2e), 0.022, 4); a.box(-0.74, 0.74, -0.32, 0.74, 0.79, 0.32, wood); a.box(-0.72, 0.18, 0.3, 0.72, 0.72, 0.33, a.tex('cloth', 0x4a2a5a, 0.8)); for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) { const x = -0.7 + i * 0.158, z = -0.27 + row * 0.19; a.box(x, 0.79, z, x + 0.13, 0.8 + rnd() * 0.02, z + 0.13, a.flat(0xd8dce0), a.tex('covers', 0xffffff, 0.3)); } for (let i = 0; i < 4; i++) a.quad([-0.6 + i * 0.34, 0.83, -0.33], [-0.34 + i * 0.34, 0.83, -0.33], [-0.34 + i * 0.34, 1.07, -0.37], [-0.6 + i * 0.34, 1.07, -0.37], a.tex('covers', 0xffffff, 0.4)); },
   oils: (a, rnd) => { const cloth = a.tex('cloth', 0x8a2030, 0.8); a.box(-0.62, 0.02, -0.3, 0.62, 0.8, 0.3, cloth); a.box(-0.66, 0.8, -0.34, 0.66, 0.82, 0.34, a.tex('cloth', 0xd8b050, 0.5)); for (let row = 0; row < 2; row++) for (let i = 0; i < 10; i++) M.bottle(a, -0.54 + i * 0.12, 0.82 + row * 0.1, 0.12 - row * 0.2, [0xd8a040, 0x8a4a20, 0x60a0c0, 0xc86080, 0x80b060][Math.floor(rnd() * 5)], 0xf4ecd8, 0.12 + rnd() * 0.07); a.box(-0.56, 0.82, -0.14, 0.56, 0.92, 0.0, cloth); a.tube(0.56, 0.82, 0.24, 0.56, 1.05, 0.24, 0.006, a.flat(0xc8a060), 0.006, 3); },
-  // What a food truck adds to the step van, in the truck's place: hatch and counter, striped awning, menu board and lamps.
-  truck: (a, rnd) => {
-    const side = -1.02, steel = a.flat(0xb8bcc0), lit = a.flat(0xffd890, 1), dark = a.flat(0x221c18);
-    a.box(side - 0.02, 1.12, -0.95, side + 0.02, 1.98, 0.75, a.flat(0x30343a)); a.box(side - 0.035, 1.18, -0.88, side - 0.02, 1.9, 0.68, lit);
-    for (let i = 0; i < 4; i++) a.box(side - 0.05, 1.2, -0.7 + i * 0.36, side - 0.035, 1.42 + rnd() * 0.18, -0.55 + i * 0.36, a.flat([0x8a3020, 0x2a6a48, 0x40342c, 0xa86020][i]));
-    a.box(side - 0.3, 1.08, -1, side, 1.14, 0.8, steel);
-    for (let i = 0; i < 8; i++) { const z0 = -1.05 + i * 0.235, z1 = z0 + 0.235, c = a.flat(i % 2 ? 0xf0ece0 : 0xc83828); a.quad([side, 2.14, z1], [side - 0.75, 1.96, z1], [side - 0.75, 1.96, z0], [side, 2.14, z0], c); a.quad([side, 2.13, z0], [side - 0.75, 1.95, z0], [side - 0.75, 1.95, z1], [side, 2.13, z1], c, 0.7); a.box(side - 0.77, 1.86, z0, side - 0.74, 1.96, z1, c); a.blob(side - 0.74, 1.83, z0 + 0.11, 0.035, 0.035, 0.035, a.flat([0xffe080, 0xff70a0, 0x70e0ff][i % 3], 1), i, 0, 5, 3); }
-    a.box(-0.55, 2.34, -0.9, 0.55, 2.72, 0.5, a.flat(0xf0b840)); for (const x of [-0.57, 0.55]) for (let i = 0; i < 5; i++) a.box(x, 2.43 + (i % 2) * 0.05, -0.72 + i * 0.22, x + 0.02, 2.62 - (i % 3) * 0.04, -0.58 + i * 0.22, dark);
-    a.quad([side - 0.75, 0, 1.55], [side - 0.75, 0, 1.0], [side - 0.55, 0.95, 1.0], [side - 0.55, 0.95, 1.55], dark); a.quad([side - 0.55, 0.95, 1.55], [side - 0.55, 0.95, 1.0], [side - 0.35, 0, 1.0], [side - 0.35, 0, 1.55], dark);
-    for (let i = 0; i < 4; i++) a.quad([side - 0.725, 0.2 + i * 0.17, 1.48], [side - 0.725, 0.2 + i * 0.17, 1.07 + rnd() * 0.15], [side - 0.71, 0.26 + i * 0.17, 1.1], [side - 0.71, 0.26 + i * 0.17, 1.48], a.flat(0xf4f0e8, 1));
+  // Structural frame for a food truck on the step van: hatch surround, steel counter lip, awning struts + string bulbs, roof sign box and A-frame legs. Painted art, menus and lit hatch interior come from foodTrucks.ts on one shared texture.
+  truck: a => {
+    const side = -0.97, steel = a.flat(0x9aa0a6), dark = a.flat(0x221c18);
+    // Hatch surround frame
+    a.box(side - 0.03, 1.12, -0.98, side + 0.02, 1.15, 0.78, dark);
+    a.box(side - 0.03, 1.95, -0.98, side + 0.02, 2.00, 0.78, dark);
+    a.box(side - 0.03, 1.12, -0.98, side + 0.02, 2.00, -0.92, dark);
+    a.box(side - 0.03, 1.12, 0.72, side + 0.02, 2.00, 0.78, dark);
+    // Worn steel counter shelf base (textured top sits at y=1.145)
+    a.box(side - 0.34, 1.07, -1.0, side, 1.14, 0.8, steel);
+    // Awning frame struts & warm glowing string bulbs underneath valance
+    for (const z of [-1.02, 0.8]) a.tube(side, 2.13, z, side - 0.78, 1.96, z, 0.016, steel, 0.016, 4);
+    for (let i = 0; i < 8; i++) { const z0 = -1.05 + i * 0.235; a.blob(side - 0.77, 1.83, z0 + 0.11, 0.032, 0.032, 0.032, a.flat([0xffe080, 0xffd070, 0xfff0b0][i % 3], 1), i, 0, 5, 3); }
+    // Roof sign box housing
+    a.box(-0.55, 2.34, -0.9, 0.55, 2.72, 0.5, dark);
+    // A-frame menu board stand frame on the pavement
+    a.quad([side - 0.75, 0, 1.55], [side - 0.75, 0, 1.0], [side - 0.55, 0.95, 1.0], [side - 0.55, 0.95, 1.55], dark);
+    a.quad([side - 0.55, 0.95, 1.55], [side - 0.55, 0.95, 1.0], [side - 0.35, 0, 1.0], [side - 0.35, 0, 1.55], dark);
   },
   // The DJ's end of a party: a clothed table, two turntables and a mixer, speakers on stands and a bar of colored lamps.
   dj: a => {
@@ -111,6 +120,7 @@ export class BlockSceneView {
   readonly group = new THREE.Group(); private kinds = new Map<string, THREE.InstancedMesh>(); private version = -1; private hidden: Prop[] = [];
   private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private P = new THREE.Vector3(); private S = new THREE.Vector3();
   private sheet = new Sheet(); private cells: ReturnType<Sheet['cell']>[]; private art: THREE.Material; private tags: THREE.Mesh | null = null; private tagKey = ''; private pieces: { x: number; z: number; corner: number; level: number }[] = [];
+  private truckAtlas = buildFoodTruckAtlas(); private truckPanels: THREE.Mesh | null = null;
   private smoke = new Puffs(dot('puff'), 160, false); private rings = new Puffs(dot('ring'), 64, true); private notes = new Puffs(dot('note'), 96, true); private scraps = new Puffs(dot('scrap'), 60, false);
   private fronts: { x: number; z: number; yaw: number; w: number; rx: number; rz: number; nx: number; nz: number }[] = []; private floors: Extra[] = []; private cooking: Extra[] = []; private boxes: Extra[] = []; private oils: Extra[] = []; private trash: Extra[] = []; private people: { x: number; z: number; kind: string }[] = [];
   constructor(private mat: THREE.Material, private city: THREE.Group, private fumes: FumesView) {
@@ -141,6 +151,13 @@ export class BlockSceneView {
     for (const mesh of this.kinds.values()) { mesh.visible = mesh.count > 0; if (mesh.visible) mesh.instanceMatrix.needsUpdate = true; }
     this.fumes.also(fires);
     this.boxes = d.items.filter(o => o.kind === 'boombox'); this.floors = d.items.filter(o => o.kind === 'dj'); this.oils = d.items.filter(o => o.kind === 'oils'); this.trash = d.items.filter(o => o.kind === 'trash'); this.people = d.spots.filter(s => s.kind === 'jam' || s.kind === 'hang' || s.kind === 'meet' || s.kind === 'stoop' || s.kind === 'rave'); this.cooking = d.items.filter(o => o.kind === 'truck');
+    if (this.truckPanels) { this.group.remove(this.truckPanels); this.truckPanels.geometry.dispose(); this.truckPanels = null; }
+    if (this.cooking.length) {
+      const tp = new Panels();
+      for (const o of this.cooking) addFoodTruckPanels(tp, this.truckAtlas, o.x, y(o), o.z, o.yaw, o.tint);
+      this.truckPanels = tp.build(this.truckAtlas.sheet, this.truckAtlas.material);
+      this.group.add(this.truckPanels);
+    }
   }
   /** Big pieces on the clear walls of party blocks, a few at first and more as it builds. They only change out of sight. */
   private paint(g: Game, eye: { x: number; z: number }) {

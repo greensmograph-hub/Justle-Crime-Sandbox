@@ -3,6 +3,7 @@ import { emptyFlat, flatAt, onView } from '../sim/landlord';
 import { jobAt } from '../sim/reno';
 import { pushed } from '../sim/dolly';
 import { stashOpen } from './stash';
+import { cartelOpen } from './cartel';
 import { READER_SAYS, readerLocked } from './fob';
 import { accountOf, chained, hoursLeft, inPlace } from '../sim/lease';
 import { ChainCut } from '../ui/chaincut';
@@ -43,7 +44,7 @@ export const officeHours = (hour: number) => within(hour, JOBS.office);
 export function isLocked(g: Game, d: Door): boolean {
   const k = d.lock; if (k?.kind === 'fob') return readerLocked(g, d);
   if (k?.kind === 'unit') { if (chained(g.sim, k.place)) return !inside(g, k.place); }
-  if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
+  if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k) || cartelOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // Behind a gate there is no lock to get at.
   if (k.kind === 'shop' && b && shuttered(g.sim, b) && !inside(g, k.place)) return true;

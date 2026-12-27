@@ -1,21 +1,23 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+
+## 0.79.0
+
+- Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
 - Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
 - At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
-
-## Unreleased
-
-- The newer clubs come in medium and large, and a large one has its whole floor, with a bigger crowd and a lounge of its own. The phone list says which are large.
-- The newer clubs have their own furniture: a stage, piano and chandeliers in a supper club, a lighting rig, speaker stacks and a pallet bar in a warehouse, and a coat check and ropes at street level.
-- Three new kinds of club, in new games: clubs at street level in the parts of town with shops, warehouse clubs, and supper clubs high up in tall buildings. You can buy and run them like a cellar club.
-- Clubs go on your map once you know of them: hear the music at night, walk in, read a flyer near one, or ask somebody on the street. The phone's Map page lists them. This works in older saves too, for their cellar clubs.
+- The Brick supplier now works out of a back room, open day and night. An order is no longer left on the pavement: it is hidden in a shop's back room, an empty unit, a basement lock-up, the trunk of a car up in a parking garage or a dumpster, and you take it a crate at a time.
+- The salt contact now holds court at the back of a cellar club in a good part of town, with two armed guards. Keep your weapon away and they leave you be. Draw it or lay a hand on anyone there and they shoot, and the contact won't sell to you for four days, then charges more.
+- Salts wait in a shipping container on the docks that you open, or in duffel bags that a concierge hands you in their lobby.
+- Seven more vehicles are built: a lowrider, a sports compact, a grand tourer, a minivan, a hearse and two SUVs. They drive like the others, but they are not on the streets yet.
 - **Gangs notice collections.** A collection job on a gang's corner says so and pays more. Word of it can reach them, sooner and harder the rougher it got: a warning, their end of what you collected, or people at the door. A pass, a cut or a truce keeps them off.
 - **Shops on gang corners have backing.** Most pay the gang. Protection, debts, threats, takings and crews all go by one rule there: harder to push, likelier to ring, and heard by the gang. Ask at the counter who looks after a place, and win it over with real trust or force.
 - **Not everybody pays for the asking.** Somebody who doesn't trust you may stall, refuse, ring the police or the gang, or come at you. You can lean on them, once, or take it out in valuables.
 - Rivals who sell the same thing a corner or two away react to your price. A discount takes their buyers: first they tell you to stop, then they move in on your corner or go for your seller, then they come for you. A high price sends buyers their way and calms them. A corner's card says who is near and how they are taking it.
 - Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
+- Food trucks now wear six distinct made-up street-food wraps (tacos, fried chicken, halal plates, coffee and donuts, burgers, and noodles) with painted side, rear and windshield-brow art, printed awnings, readable menus, glowing night lights and menu boards, worn steel counters, grease, scuffs, stickers and road dirt.
 - Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
@@ -33,6 +35,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
 - A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
 - Test tour: a new check for lock picks.
+- Fixed the phone not opening (staged early as 0.78.1). In a game from before 0.78.0, the Map page could crash on the price of raw slabs, which are no longer in the game, and Tab showed nothing from then on. The same leftover could freeze a taxi ride.
+- The phone keeps your popup messages. Under World, News, a Notifications filter lists everything that popped up at the top of the screen, with the day and time, green for good and red for bad. Repeats fold into one line, the count of new ones shows on the folder, and the newest 15 show first. The classic phone has them on its News page.
+- One broken phone page can no longer stop the phone from opening.
 
 ## 0.78.0
 
