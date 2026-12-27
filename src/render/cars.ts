@@ -156,10 +156,11 @@ export class CarView {
     const { M, T, sprites } = this, l = KIND[c.kind], flash = c.alarm > 0 && clock % 0.8 < 0.4, on = (c.mode !== 'parked' && (c.mode === 'traffic' || c.stolen) && night > 0.15) || flash, stop = c.braking && c.mode !== 'parked';
     if (l.bar && (c.kind === 'tow' || c.kind === 'ambulance')) {
       const [x, y, z] = l.bar;
-      if (on) for (const side of [-1, 1]) {
+      if (on) for (const side of [-1, 1]) for (const end of [-1, 1]) {
         const color = c.kind === 'tow' ? 0xffa32b : 0xff3021;
-        M.copy(B).multiply(T.makeTranslation(side * x, y, z));
-        sprites.add(this.Q.copy(M).multiply(T.makeScale(0.34, 0.16, 1)), color, 1, 0);
+        M.copy(B).multiply(T.makeTranslation(side * x, y, z + end * 0.104));
+        if (end < 0) M.multiply(T.makeRotationY(Math.PI));
+        sprites.add(this.Q.copy(M).multiply(T.makeScale(0.28, 0.13, 1)), color, 1, 0);
         sprites.add(M.multiply(T.makeScale(0.86, 0.62, 1)), color, 0.7, 1);
       }
     } else if (l.bar && alert && c.mode !== 'parked') { // red on one side, blue on the other, turn about

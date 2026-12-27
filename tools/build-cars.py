@@ -176,10 +176,12 @@ def work_vehicles(data):
     for side in (-1, 1):
         x = .678 * side
         f += box(x - .112, 2.25, 1.94, x + .112, 2.36, 2.028, red)
+        stripe = box(.952, .994, 1.057, 1.049, 1.13, 2.093, red)
+        f += stripe if side > 0 else [face[::-1] for face in scale(stripe, -1)]
         # Stripe on each moving side door, in its own hinge frame.
         for part in k['parts']:
             if part['side'] != side or 'row' not in part: continue
-            extra = box(.992, 1.064, .04, 1.021, 1.17, 1.046, red)
+            extra = box(1.011, .994, .046, 1.057, 1.13, 1.056, red)
             if side < 0: extra = [face[::-1] for face in scale(extra, -1)]
             part['mesh'] = write(read(part['mesh']) + move(extra, x=-part['at'][0]))
     k.update(body=write(f), tall=2.62, bar=[.58, 2.56, -.285])
@@ -211,6 +213,8 @@ def work_vehicles(data):
         k['parts'].append(dict(kind='roll', side=0, at=[0, round(1 + i * .36, 3), 2.617],
                                travel=round((5 - i) * .36, 3), mesh=write(slat)))
     f += box(-.902, 2.8, 2.61, .902, 2.884, 2.648, dark)
+    # Close the old rear doorway under the raised load floor.
+    f += box(-.514, .712, 2.564, .514, .902, 2.608, silver)
     k.update(body=write(f), wide=2.156, tall=2.97, cargo=[1, .09, 2.51], skins=[21, 22, 24])
 
     # Step van with armoured skirts, narrow observation slots, raised
@@ -220,6 +224,11 @@ def work_vehicles(data):
     f += box(-.88, 2.30, -1.28, .88, 2.425, 2.56, dark)
     f += box(-.77, 2.425, -.88, .77, 2.51, 2.36, paint)
     f += box(-.876, .39, -2.368, .876, .71, -2.265, dark)
+    # Two sloped armour brows leave only the centre of the windshield.
+    for low, high in [(1.435, 1.696), (1.998, 2.303)]:
+        for face in box(-.872, low, -1.62, .872, high, -1.555, paint):
+            for point in face: point[2] += (point[1] - 1.4065) * .292
+            f.append(face)
     for x in [-.44, .44]: f += box(x - .05, .48, -2.386, x + .05, 1.08, -2.12, silver)
     for side in (-1, 1):
         x = side * .987

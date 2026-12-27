@@ -60,7 +60,7 @@ function through(x: number, y: number, z: number, sx: number, sy: number, sz: nu
 }
 
 /** Kinds that are a box from end to end, with windows only up front. */
-const BOXY = new Set(['van', 'truck', 'icecream', 'riot']);
+const BOXY = new Set(['van', 'truck', 'icecream', 'riot', 'boxtruck', 'ambulance', 'armored']);
 /** Where a bonnet or boot stands against the roof, and how high a tire reaches. */
 const WAIST = 0.64, TIRE = 0.6;
 
@@ -82,8 +82,10 @@ export function throughCar(c: Car, x: number, y: number, z: number, sx: number, 
     // A round that starts inside one is somebody leaning on the car, not a hit.
     return face < 0 ? null : { t: t0, face, lx: from[0] + by[0] * t0, ly: from[1] + by[1] * t0, lz: from[2] + by[2] * t0 };
   };
-  const boxy = BOXY.has(c.kind) || s.bike, L = s.len / 2, waist = c.kind === 'wreck' ? s.tall * 0.8 : s.tall * (boxy ? 1 : WAIST);
-  const body = box(0, waist, -L, L), cab = !boxy && c.kind !== 'wreck' ? box(waist, s.tall, -s.len * 0.18, s.len * 0.22) : null;
+  // The tow boom sits above the pickup cab. It is not a taller windshield.
+  const height = c.kind === 'tow' ? SPECS.pickup.tall : s.tall;
+  const boxy = BOXY.has(c.kind) || s.bike, L = s.len / 2, waist = c.kind === 'wreck' ? height * 0.8 : height * (boxy ? 1 : WAIST);
+  const body = box(0, waist, -L, L), cab = !boxy && c.kind !== 'wreck' ? box(waist, height, -s.len * 0.18, s.len * 0.22) : null;
   const q = cab && (!body || cab.t < body.t) ? cab : body; if (!q) return null;
   // The window on the face it came in by: 0 front, 1 back, 2 left, 3 right.
   const glassy = !s.bike && (q === cab || (boxy && q.ly > s.tall * WAIST && q.lz < -s.len / 4)), pane = !glassy || q.face === 1 ? undefined : q.face === 2 ? (q.lz < 0 ? 0 : 1) : q.lx < 0 ? 2 : 3;
