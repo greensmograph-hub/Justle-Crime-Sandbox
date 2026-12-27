@@ -1,9 +1,10 @@
 import { money } from '../core/money';
-import type { Rng } from '../core/rng';
 import { addWay, endRun, endingsOpen, openEndings, recordRun } from './endings';
 import type { Feature } from './features';
 import { handlerPaid } from './airport';
 import { cousin } from './story';
+import type { Route } from './slip';
+export type { Route };
 import type { Result, Sim } from './sim';
 import type { WayChoice } from './war';
 
@@ -11,7 +12,6 @@ import type { WayChoice } from './war';
  * Leaving the country. Pick a way out, pay whoever takes you, get papers made, choose who comes and how much cash, then
  * set out. The last stretch is on foot past the people watching (`Walk`), and getting through it ends the game.
  */
-export type Route = 'ticket' | 'jet' | 'ship';
 export interface RouteSpec { name: string; who: string; where: string; price: number; papers: number; seats: number; carry: number; note: string; gone: string }
 export const ROUTES: Record<Route, RouteSpec> = {
   ticket: { name: 'A commuter flight', who: 'the ticket clerk', where: 'the county airfield', price: 900, papers: 1500, seats: 1, carry: 5000, note: '1 more seat, little cash', gone: 'The commuter flight lifted off at dusk with you in seat 9C, holding a stranger\'s passport.' },
@@ -20,7 +20,6 @@ export const ROUTES: Record<Route, RouteSpec> = {
 };
 export const LEAVE = {
   /** Papers for each person who comes. */ mate: 800, /** Hours to make papers. */ papers: 10, /** Hours the way stays open once you have set out. */ road: 12,
-  /** The last stretch: seconds of walking to get there. */ walk: 9,
 };
 export interface LeaveState {
   route: Route | null; /** Passage is paid. */ paid: boolean; /** The hour the papers are ready. 0 until they are ordered. */ papers: number;
@@ -99,28 +98,6 @@ function steps(sim: Sim): WayChoice[] {
   ];
 }
 
-/**
- * The last stretch: walk while they look away and stand like anybody else while they look. Plain numbers, so it can be
- * tested. `hard` is 1 for a quiet night.
- */
-export class Walk {
-  /** How far along, and how sure they are of you, each from 0 to 1. */ at = 0; seen = 0;
-  look: 'away' | 'turning' | 'watching' = 'away'; private left = 1.6; private idle = 0;
-  constructor(private rng: Rng, readonly hard: number) {}
-  step(dt: number, walking: boolean): 'won' | 'lost' | null {
-    if ((this.left -= dt) <= 0) {
-      this.look = this.look === 'away' ? 'turning' : this.look === 'turning' ? 'watching' : 'away';
-      this.left = this.look === 'turning' ? 0.55 / Math.sqrt(this.hard) : this.look === 'watching' ? this.rng.range(0.8, 1.6) * this.hard : this.rng.range(1.3, 2.8) / this.hard;
-    }
-    this.idle = walking ? 0 : this.idle + dt;
-    if (walking) this.at += dt / LEAVE.walk;
-    if (this.look === 'watching' && walking) this.seen += dt * 1.5 * this.hard;
-    // Hanging about too long draws the eye too.
-    else if (this.idle > 3.5) this.seen += dt * 0.12;
-    else this.seen = Math.max(0, this.seen - dt * 0.04);
-    return this.seen >= 1 ? 'lost' : this.at >= 1 ? 'won' : null;
-  }
-}
 /** A heavier federal file and more company make it harder, and a paid baggage handler makes the airfield easier. */
 export const hardness = (sim: Sim) => 1 + (Math.min(100, sim.state.x.feds.file) / 100) * 0.3 + party(sim).length * 0.07 - (of(sim).route !== 'ship' && handlerPaid(sim) ? 0.25 : 0);
 
