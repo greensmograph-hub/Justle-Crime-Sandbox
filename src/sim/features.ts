@@ -89,6 +89,7 @@ import { cartel } from './cartel';
 import { sparkle } from './sparkle';
 import { drybuyer } from './drybuyer';
 import { storage } from './storage';
+import { nightlife } from './nightlife';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -146,7 +147,7 @@ export const FEATURES = {
   crew, schedule, wellbeing, orders,
   fronts,
   rivals, barter, nemesis, chain, outreach,
-  clubs,
+  clubs, nightlife,
   routes, rough,
   smuggling, hall, rare, tied,
   schemes,

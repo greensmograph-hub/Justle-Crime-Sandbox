@@ -57,7 +57,7 @@ describe('warehouses', () => {
     expect(bad.slice(0, 10)).toEqual([]);
   });
   it('cost more the bigger they are', () => {
-    const sim = new Sim(7920), rooms = sim.city.lots.filter(l => shedOf(l)).map(l => ({ m: sim.space(l.id), cost: sim.unitCost(l.id) })).sort((a, b) => a.m - b.m);
+    const sim = new Sim(7920), rooms = sim.city.lots.filter(l => shedOf(l) && !l.nightspot).map(l => ({ m: sim.space(l.id), cost: sim.unitCost(l.id) })).sort((a, b) => a.m - b.m);
     expect(rooms[rooms.length - 1].cost).toBeGreaterThan(rooms[0].cost); for (let i = 1; i < rooms.length; i++) expect(rooms[i].cost).toBeGreaterThanOrEqual(rooms[i - 1].cost * 0.8);
   });
 });

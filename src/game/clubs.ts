@@ -4,7 +4,7 @@ import { tablesIn } from '../sim/gambling';
 import { money } from '../sim/sim';
 import { CLUB_PLACES } from '../render/club';
 import { lotFrame, lotOf } from '../world/city';
-import { cellarClub, levelAt, placeY, planOf, unitOf } from '../world/interior';
+import { cellarClub, placeY, planOf, unitOf } from '../world/interior';
 import type { Play } from './features';
 import type { Game } from './game';
 import { floorOf, seat, seated, type Seat, type Seated } from './seating';
@@ -45,9 +45,9 @@ export const clubsPlay: Play = {
   },
   targets(g, near, out) {
     // A cellar club that is somebody else's can be bought where you stand, by its door.
-    const p = g.player, here = g.interiors.at(p.x, p.z); if (!here || levelAt(p.y) !== -1) return;
+    const p = g.player, here = g.interiors.at(p.x, p.z); if (!here) return;
     const lot = cellarClub(here.plan.lot.id), u = unitOf(g.city, lot); if (!u || g.sim.bizAt(lot)) return;
-    const level = planOf(g.city, here.plan.lot.id).levels.find(l => l.n === -1)!, r = level.rooms.find(q => q.place === lot)!, door = level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - r.v1) < 0.3 && o.u > r.u0 && o.u < r.u1); if (!door) return;
+    const level = planOf(g.city, here.plan.lot.id).levels.find(l => l.n === u.level)!; if (Math.abs(p.y - level.y) > 1.5) return; const r = level.rooms.find(q => q.place === lot)!, door = level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - r.v1) < 0.3 && o.u > r.u0 && o.u < r.u1); if (!door) return;
     const [x, z] = lotFrame(here.plan.lot).at(door.u - 0.95, r.v1 - 0.1); if (!near(x, z, 2.4)) return;
     const { cost, upkeep } = UNITS.club;
     out.push({ x, y: p.y + 1.35, z, label: `Buy this club · ${money(cost)} in the bank, ${money(upkeep)} a day`, act: () => { if (g.say(g.sim.buyFlat(lot))) g.interiors.update(g.player); } });

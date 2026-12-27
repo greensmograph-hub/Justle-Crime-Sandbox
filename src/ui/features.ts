@@ -67,6 +67,7 @@ import { airportScreen } from './airport';
 import { breakingScreen } from './breaking';
 import { carjackScreen } from './cartrouble';
 import { storageScreen } from './storage';
+import { nightlifeScreen } from './nightlife';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -98,7 +99,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   tiedScreen, frontsScreen,
   rivalsScreen, poachScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
-  clubsScreen,
+  clubsScreen, nightlifeScreen,
   cornersScreen, shineScreen, racesScreen, carstoreScreen, carlotsScreen,
   routesScreen,
   smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen,

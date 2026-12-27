@@ -9,6 +9,7 @@ import { ART, type Place } from '../world/logos';
 import { knownCrew, knownGang, seenHolder } from '../sim/unlocks';
 import type { Gang } from '../sim/data';
 import { riseOf } from '../sim/rise';
+import { knownSpots } from '../sim/nightlife';
 import { crewTone } from './rise';
 import { route } from '../game/route';
 import type { Game } from '../game/game';
@@ -252,6 +253,10 @@ export class CityMap {
       const [px, py] = this.px((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2), c = badge(l.civic ?? l.biz!, 20);
       g.drawImage(c, Math.round(px - c.width / 2), Math.round(py - c.height / 2));
     }
+    for (const l of knownSpots(game.sim)) {
+      const [px, py] = this.px((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2);
+      g.font = '26px Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = TONES.net; g.strokeText('♫', px, py + 8); g.fillText('♫', px, py + 8);
+    }
     g.font = '38px "Jersey 10", Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
     for (const d of this.city.districts) { const [px, y] = this.px(d.x, d.z), half = g.measureText(d.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
     g.font = '28px "Jersey 10", Arial'; g.lineWidth = 4;
@@ -261,9 +266,9 @@ export class CityMap {
   }
   /** What is at this point of the full map? */
   pick(px: number, py: number) {
-    const { x, z } = this.world(px, py), l = this.city.lots.find(q => (q.biz || q.civic) && onLot(q, x, z));
+    const { x, z } = this.world(px, py), l = this.city.lots.find(q => (q.biz || q.civic || q.nightspot) && onLot(q, x, z));
     if (!l) return { x, z, label: 'Marked spot' };
-    if (l.civic) return { ...lotPoint(l, 0), label: l.name };
+    if (l.civic || l.nightspot) return { ...lotPoint(l, 0), label: l.name };
     return { ...lotPoint(l, 0), label: l.biz === 'home' ? 'Home' : `${l.name} (${BIZ[l.biz!].label.toLowerCase()}${shopLevel(l) ? ', 2nd floor' : ''})` };
   }
 }
