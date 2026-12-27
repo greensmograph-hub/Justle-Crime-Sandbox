@@ -10,6 +10,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Tenants, elections, parties, race nights, your gambling houses, new and closed places, the county outfits, the war, new laws, the federal case and payday all come up in talk. People remember what they have told you, so somebody you see every day finds something else to say.
 - People also talk about their own day, being hurt or visited at home, the shops around them, places the police shut, what your crew would change and, late on, one drink too many. The same town talk stops after two people in a day.
 - The pillow stuffer talks in the new conversation window, with a way of talking all their own.
+- What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
+- A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
+- Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
 
 ## 0.79.0
 
