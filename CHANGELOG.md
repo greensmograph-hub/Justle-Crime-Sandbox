@@ -1,12 +1,12 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
-- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
-- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
-- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
 
 ## Unreleased
 
+- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
+- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
+- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
 - The Brick supplier now works out of a back room, open day and night. An order is no longer left on the pavement: it is hidden in a shop's back room, an empty unit, a basement lock-up, the trunk of a car up in a parking garage or a dumpster, and you take it a crate at a time.
 - The salt contact now holds court at the back of a cellar club in a good part of town, with two armed guards. Keep your weapon away and they leave you be. Draw it or lay a hand on anyone there and they shoot, and the contact won't sell to you for four days, then charges more.
 - Salts wait in a shipping container on the docks that you open, or in duffel bags that a concierge hands you in their lobby.
