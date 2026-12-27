@@ -8,28 +8,21 @@ import { mainRoom } from '../world/interior';
 import { furniture } from './furniture';
 import { load, LOAD_W } from './goods';
 import { MeshBuilder } from './mesh';
+import { drawerShelf, FINDS, modelOf } from './storageFinds';
 import { Shape } from './shape';
 
-/** One thing in a unit, about its own spot, with x along the front and z toward the door. */
-function draw(a: Shape, t: Thing, size: number) {
-  const wood = a.flat(0x8a6a48), dark = a.flat(0x26282c);
+/** One thing in a unit, about its own spot, with x along the front and z toward the back wall. */
+function draw(a: Shape, t: Thing, size: number, side: number) {
+  const key = modelOf(t);
   if (t.furn) {
     const s = FURN[t.furn], k = Math.min(1, size / Math.max(s.w, s.d));
     const o = a.at(-(s.w * k) / 2, 0, -(s.d * k) / 2), [x, y, z] = o.world(0, 0, 0), [x1, , z1] = o.world(k, 0, 0), [x2, , z2] = o.world(0, 0, k);
     furniture(new Shape(o.m, x, y, z, x1 - x, z1 - z, x2 - x, z2 - z, a.glow, true), t.furn, { growing: 0, done: 0 });
-  } else if (t.item) load(a.at(-LOAD_W / 2, 0, -LOAD_W / 2), t.item);
-  else if (t.car) {
-    const bike = /bike/.test(t.car.kind), w = bike ? 0.36 : 0.55, d = bike ? 0.95 : 1.05, h = bike ? 0.95 : 1.05, tarp = a.flat(0x3a5a78), fold = a.flat(0x4a6a88);
-    for (const x of [-w, w - 0.12]) for (const z of [-d + 0.15, d - 0.4]) a.tube(x, 0.22, z, x + 0.12, 0.22, z, 0.22, dark, 0.22, 10, true);
-    a.block(-w, 0.24, -d, w, h * 0.7, d, tarp, fold, 0.14); a.block(-w * 0.8, h * 0.7, -d * 0.45, w * 0.8, h, d * 0.35, tarp, fold, 0.16);
-  } else if (t.cash) {
-    // Never seen from the door: a panel on the wall that does not sit flush.
-    a.at(0, 0, -0.42, 0).box(-0.22, 1.0, -0.02, 0.22, 1.45, 0.03, a.flat(0x8a8478), a.flat(0x9a9488)); a.box(-0.04, 1.3, -0.4, 0.14, 1.34, -0.38, a.flat(0x4a8a3a, 1));
-  } else {
-    a.block(-0.18, 0, -0.18, 0.18, 0.42, 0.18, wood, a.flat(0x9a7a58), 0.03);
-    if (t.find === 'watch') a.can(0, 0, 0.07, 0.42, 0.46, a.flat(0xd8b040, 1), a.flat(0xf0f0e8, 1), 10);
-    else { a.block(-0.09, 0.42, -0.07, 0.09, 0.5, 0.07, a.flat(0x5a1a2a), undefined, 0.02); a.box(-0.03, 0.5, -0.02, 0.03, 0.53, 0.02, a.flat(t.find === 'necklace' ? 0x90e0f0 : 0xf8d050, 1)); }
-  }
+  } else if (key === 'panel') {
+    // Hang it on the side wall beside its original pickup instead of in midair.
+    FINDS.panel(a.at(side, 0, 0, -Math.sign(side)*Math.PI/2));
+  } else if (key) FINDS[key](a.back(0,0));
+  else if (t.item) load(a.at(-LOAD_W / 2, 0, -LOAD_W / 2), t.item);
 }
 function build(g: Game, list: Pile[]) {
   const m = new MeshBuilder(), l = lotStore(g.sim)!, f = lotFrame(l);
@@ -38,7 +31,10 @@ function build(g: Game, list: Pile[]) {
     q.things.forEach((t, i) => {
       // A car or bike takes one side to itself.
       const at = spotOf(g, q.place, car < 0 || i === car ? i : (i < car ? i : i - 1) * 2 + 1), [x, z] = f.at(at.u, at.v);
-      draw(new Shape(m, x, at.y, z, f.rx * out, f.rz * out, f.nx * -out, f.nz * -out, 0.85, true), t, size);
+      const side = (at.u < (r.u0+r.u1)/2 ? r.u0+.06-at.u : r.u1-.06-at.u)*out;
+      const frame = new Shape(m, x, at.y, z, f.rx * out, f.rz * out, f.nx * -out, f.nz * -out, 0.85, true);
+      draw(frame, t, size, side);
+      if (t.find === 'ring' && q.things[i+6]) drawerShelf(frame.back(0,0));
     });
   }
   return m.build();
@@ -58,7 +54,7 @@ export class StorageView {
   update(g: Game) {
     const l = lotStore(g.sim), here = !!l && g.interiors.active.has(l.id);
     this.group.visible = here; if (!here) return;
-    const list = piles(g), key = list.map(q => `${q.place}:${q.things.map(t => t.name).join()}`).join('|');
+    const list = piles(g), key = list.map(q => `${q.place}:${q.things.map(t => modelOf(t) ?? t.name).join()}`).join('|');
     if (key !== this.key) {
       this.key = key; if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh = null; }
       if (list.length) { this.mesh = new THREE.Mesh(build(g, list), this.mat); this.group.add(this.mesh); }
