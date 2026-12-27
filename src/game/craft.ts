@@ -80,8 +80,8 @@ export const craftPlay: Play = {
 /** What the planter or machine offers on the usual two keys. */
 function job(g: Game, f: Furn) {
   const recipe = FURN[f.kind].recipe, task = TASK[f.kind]; if (!recipe || !task) return null;
-  const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
-  const room = keys.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < recipe.needs[k]! * 3);
+  const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], takes = recipe.alt ? [...keys, recipe.alt.take] : keys, name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
+  const room = takes.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < (recipe.needs[k] ?? recipe.needs[keys[0]]!) * 3);
   const fed = plant && sprayable(f) && sprayedToday(sim, f);
   const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}${sprayable(f) ? (fed ? ' · Sprayed today' : ' · Not sprayed today') : ''}` : '';
   const left = `${plant ? stageOf(1 - f.left / recipe.hours) : recipe.verb}, ${Math.ceil(f.left)}h left${ails}`;
@@ -92,7 +92,7 @@ function job(g: Game, f: Furn) {
     else if (f.kind === 'mashbarrel') puffAt(g, f, 'splash', 1.28, 'pour', 0.9); else if (f.kind === 'still') puffAt(g, f, 'spark', 0.3, 'shut', 0.6); else if (f.kind === 'oakbarrel') puffAt(g, f, 'splash', 1.0, 'pour', 0.8); else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.1, 'drop', 0.5);
     if (plant && idle && canWork(f)) work(g, f);
   } }, alt = room ? load : undefined;
-  if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
+  if (held && takes.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
   if (f.done && plant) return { label: `Trim and harvest · ${Object.values(yieldOf(f)).reduce((n, a) => n + a, 0)} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
   // Loading from your pockets plants by hand too.
   if (plant && room && !f.done && f.left <= 0) return { ...load, label: `Load ${name} · ${keys.filter(k => (f.load[k] ?? 0) < recipe.needs[k]!).map(k => ITEMS[k].name.toLowerCase()).join(', ')} needed` };
