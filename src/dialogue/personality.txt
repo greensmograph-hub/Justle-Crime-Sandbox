@@ -8,7 +8,7 @@ I haven’t forgotten: {memory}. That meant something.
 Still thinking about it: {memory}. Good on you.
 You did right by me: {memory}. I owe you one.
 Not many people would do that: {memory}.
-I keep track of favors. {memory}.
+I keep track of favors, and this one’s on the list: {memory}.
 Appreciate you for that: {memory}.
 That stood out to me: {memory}.
 People forget quick around here, not me: {memory}.
@@ -21,7 +21,7 @@ I told somebody about that: {memory}. Respect.
 Don’t think I forgot: {memory}.
 Still sore about it: {memory}.
 We’re not square after that: {memory}.
-You think that just blows over? {memory}.
+You think this just blows over: {memory}?
 I’ve got a long memory for stuff like that: {memory}.
 That wasn’t right: {memory}.
 Hard to look past it: {memory}.

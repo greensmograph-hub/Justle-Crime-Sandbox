@@ -178,7 +178,7 @@ Walk through a cloud of peach smoke just to get my mail.
 Whole block smells like a greenhouse.
 Food trucks can’t cook fast enough around here.
 Nobody’s in a hurry on this street anymore.
-Corner store’s sold out of chips by eight every night.
+Corner store’s out of snacks by eight every night.
 Sweetest-smelling block in the whole district.
 Half the stoops are laughing at nothing at all.
 You get a contact buzz just waiting for the bus here.
@@ -196,7 +196,7 @@ Something’s moving on this block. Everybody feels it.
 Different faces on the stoop every week now.
 Whole rhythm of this street changed overnight.
 Place used to be sleepy. Not anymore.
-I’ve lived near here years and I barely recognize the corner.
+I’ve lived near here for years and I barely recognize the corner.
 Whatever’s going on here, it’s bringing in new people.
 
 # Weed is legal, said by an officer.
@@ -272,7 +272,7 @@ I keep seeing your posters for {candidate}.
 Why are you so keen on {candidate}?
 You’re putting real money behind {candidate}, huh?
 Every lamppost on this block’s got your {candidate} signs.
-Didn’t peg you as a {candidate} supporter.
+Didn’t figure you for one of {candidate}’s people.
 So {candidate}’s your pick for the ward? Interesting.
 You’re working hard to get {candidate} elected.
 Hard to miss who you’re backing. {candidate}’s everywhere.
@@ -331,7 +331,7 @@ Half the block’s at my party and you’re standing in the street.
 Don’t leave me hosting without you. Get over there.
 Drinks are pouring right now. Why aren’t you there?
 Saved you a spot at my place. Don’t waste it.
-You said you’d stop by! Party’s on right now.
+Party’s on right now. Don’t make me ask twice.
 
 # You said you would come. {when} is when it is.
 # Blanks: {when}
@@ -339,11 +339,11 @@ You said you’d stop by! Party’s on right now.
 Still coming {when}? Don’t stand me up.
 I’m counting on you {when}.
 See you {when}. Bring an appetite.
-You’re on the list for {when}, so don’t flake on me.
-Don’t forget about {when}. Going to be a good crowd.
-Got plenty of drinks lined up for {when}.
+You’re on the list, {when}, so don’t flake on me.
+Don’t forget, {when}. Going to be a good crowd.
+Got plenty of drinks lined up. Show up {when}.
 Hope you’re still free {when}. Wouldn’t be the same without you.
-Save your energy for {when}.
+Rest up. I want you lively {when}.
 Looking forward to seeing you {when}.
 Remember, {when}. Don’t make me send a cab for you.
 
@@ -356,7 +356,7 @@ Don’t forget the {party} {when}. You’re invited.
 Saved you a spot for my {party}, {when}.
 Putting together a {party} {when}. Tell me you’re coming.
 My {party} is {when}. Come by if you’re free.
-You’re on the guest list for {when}. Nice little {party}.
+Nice little {party} {when}. You’re on the guest list.
 Let me know if you’re coming {when} for the {party}.
 Hosting a {party} {when}. Bring yourself.
 Sent you word about the {party} {when}. You in?
@@ -476,7 +476,7 @@ The {outfit} are sore at somebody from town. Is it you?
 Wouldn’t park near the {outfit} right now if I were you.
 The {outfit} have been grumbling about city folks all week.
 Heard the {outfit} got burned by somebody from town.
-Keep your headlights off the {outfit}’s lane. They’re touchy.
+Keep your headlights low near the {outfit}. They’re touchy.
 The {outfit} don’t forget a slight. Even an accidental one.
 Folks with the {outfit} are looking for somebody to blame.
 If you’ve got business with the {outfit}, bring cash or backup.
@@ -490,7 +490,7 @@ Heard you paid the {outfit}. Smart.
 The {outfit} say you’re square with them. Good move.
 Paying the {outfit} saves a lot of flat tires out here.
 Word is you settled up with the {outfit}. Wise.
-You’re on the {outfit}’s good side now. Roads are smoother that way.
+You’re in good with the {outfit} now. Roads are smoother that way.
 The {outfit} don’t bother folks who pay their toll.
 Smart of you to square things with the {outfit} early.
 Heard the {outfit} got their envelope from you. Clean business.
@@ -593,10 +593,10 @@ Peace on paper, anyway. Let’s see how the weekend goes.
 [council.cop]
 Council {change} the {law}. Nobody asked us.
 Great, they {change} the {law}. More memos for the bulletin board.
-They {change} the {law} downtown and leave us to explain it on the curb.
+They {change} the {law} downtown and left us to explain it on the curb.
 Heard council {change} the {law}. Changes my whole week.
 Politicians {change} the {law}, and my radio won’t stop ringing.
-Every time they {change} the {law}, half the beat acts confused.
+Council {change} the {law}, and half the beat is still confused.
 So they {change} the {law}. Fine. I just work here.
 Morning briefing was twenty minutes on how they {change} the {law}.
 Council {change} the {law}, like we didn’t have enough to juggle.
@@ -614,7 +614,7 @@ Everybody at the counter’s arguing since they {change} the {law}.
 Guess the {law} is {now}. Took them enough meetings.
 They {change} the {law} overnight. Classic council.
 Heard the {law} is {now}. Wonder what they’ll touch next.
-Big vote downtown: they {change} the {law}. Now it’s {now}.
+Big vote downtown, and just like that the {law} is {now}.
 
 # There is a federal warrant for you, said by your people.
 [federal.warrant.crew]

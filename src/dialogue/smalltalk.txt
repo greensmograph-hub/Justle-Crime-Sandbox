@@ -48,7 +48,7 @@ Streets should be empty by now.
 You got a good reason to be out past midnight?
 This is the hour when the weird calls come in.
 Quiet out here. Never stays that way for long.
-Third thermos of coffee and it’s not even four.
+Third thermos of coffee tonight, and it’s not helping.
 Headlights look different at this time of night.
 Most honest folks are asleep right now.
 Keep it moving. I don’t want extra paperwork tonight.
@@ -138,7 +138,7 @@ Coffee’s still brewing.
 Just unlocked the door. Give me a second to wake up.
 Morning rush hasn’t hit yet. Thank goodness.
 Lights are on, brain isn’t. What can I get you?
-You’re up early. Bakery next door isn’t even open yet.
+You’re up early. Half the block isn’t even open yet.
 Still wiping down the counter. Go ahead and look.
 Fresh start, clean floor. Let’s see how long that lasts.
 Delivery’s not here yet, so what you see is what I’ve got.
@@ -181,7 +181,7 @@ Made it through another day. That’s something.
 Best part of the day is clocking out.
 City looks better with the streetlights on.
 Nice evening for a slow walk.
-Just stretching my legs before it gets too dark.
+Just stretching my legs before I turn in.
 
 # Their own clothes are not very clean.
 [look.laundry]
@@ -251,15 +251,9 @@ Steady as she goes, boss.
 # Street small talk that somebody renting from you never says.
 [street.person.renter-skips]
 Rent went up again.
-My landlord paints over everything, including the outlets.
 Radiator bangs all night and still stays cold.
 Asked my landlord to fix a leak and he raised the rent.
-Half my paycheck goes straight to four walls and a ceiling.
 Hallway bulb’s been out for three weeks. Landlord doesn’t care.
-Leases around here read like ransom notes.
-Building’s got character, which means the sink drips.
-Thinking of moving, then I look at what places cost now.
-Pay rent on the first, broke by the fourth.
 
 # Street person small talk.
 [street.person]
