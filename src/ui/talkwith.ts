@@ -1,0 +1,26 @@
+import { opening, type Kind, type Moment } from '../sim/banter';
+import { memberOf } from '../sim/crew';
+import { energyOf } from '../sim/wellbeing';
+import type { Actor } from '../game/actors';
+import type { Game } from '../game/game';
+import type { Talk } from './talk';
+import { sideTone } from './tone';
+import { title } from './crew';
+
+/** Who you are talking to and how things look to them, for the conversation window. */
+export function talkWith(g: Game, a: Actor, open: boolean): Talk {
+  const { sim } = g, p = a.person ?? null;
+  const kind: Kind = a.role === 'agent' ? 'other' : a.kind === 'cop' ? 'cop' : a.kind === 'goon' ? 'goon' : !p ? 'other' : p.crew ? 'crew' : p.job === 'owner' ? 'owner' : 'street';
+  const name = p && !a.title ? sim.name(p) : a.role === 'agent' ? 'Agent' : a.kind === 'cop' ? 'Officer' : a.title ?? 'Stranger';
+  const moment = (): Moment => ({ sim, p, kind, district: g.corner().district, wanted: g.wanted > 0, armed: g.weapon > 0, carrying: !!sim.state.hand });
+  const role = (): string => (kind === 'cop' ? `${g.city.districts[g.corner().district].name} precinct` : kind === 'goon' && a.gang ? sim.factionName(a.gang) : kind === 'crew' && p && memberOf(sim, p) ? title(sim, p) : kind === 'owner' && p ? sim.lotName(p.lot) : kind === 'street' ? 'On the street' : '');
+  const who = { id: 'them', name, tone: kind === 'goon' && a.gang ? sideTone(a.gang) : undefined };
+  return {
+    key: `${sim.state.day}:${p ? p.id : `${kind}:${a.role}:${a.title ?? ''}:${a.lot}`}`, who: [who], role: role(), open,
+    trust: p ? () => ({ n: p.rel, word: sim.trustWord(p.rel) }) : undefined,
+    pills: () => (p && energyOf(sim, p) < 30 ? [{ text: 'Worn out', tone: 'bank' as const }] : p && energyOf(sim, p) < 50 ? [{ text: 'Tired', tone: 'plain' as const }] : []),
+    moment: p || kind === 'cop' ? moment : undefined,
+    // Somebody with no name of their own says whatever their screen has in quotes.
+    greet: p || kind === 'cop' || kind === 'goon' ? () => opening(moment()).map(r => ({ by: who.id, text: r.text, tag: r.tag ? { text: r.tag, tone: r.tag === 'Warning' || r.tag === 'Hurt' || r.tag === 'Trouble' ? 'bad' as const : 'bank' as const } : undefined })) : undefined,
+  };
+}

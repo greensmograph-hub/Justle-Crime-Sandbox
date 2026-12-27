@@ -804,3 +804,45 @@ em.bad, small.bad { color: var(--bad); } em.bank, small.bank { color: var(--bank
 #panel .pgrid.two .pslot { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 4px 34px 4px 6px; text-align: left; } #panel .pgrid.two .pslot img { width: 24px; height: 24px; flex: none; } #panel .pgrid.two .pslot em { position: static; flex: none; } #panel .pgrid.two .pslot.empty { justify-content: center; padding-right: 6px; }
 @media (max-height: 800px) { .pgrid { grid-auto-rows: minmax(56px, max-content); } .pslot img { width: 22px; height: 22px; } #panel .gslot { padding: 8px 4px 3px; } .gslot img { width: 22px; height: 22px; } .mekit, .mebox { gap: 4px; } .mekit > .mebox { padding-top: 5px; padding-bottom: 5px; } }
 .dossier .dnote { display: block; color: var(--ink-2); line-height: 1.05; }
+
+/* Talking to somebody: a column at the right, the street left in view, and what you bring up on tabs beside it. */
+#panel.talk { left: auto; right: 14px; top: 14px; bottom: 14px; transform: none; width: auto; max-width: none; height: auto; max-height: none; flex-direction: row; align-items: stretch; background: none; border: 0; }
+#panel.talk[hidden] { display: none; }
+#panel.talk::before { display: none; }
+#panel.talk .tcol { width: min(520px, 46vw); display: flex; flex-direction: column; min-height: 0; background: var(--glass-deep); border: 1px solid var(--line); }
+#panel.talk .thead { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
+#panel.talk .tface { flex: none; width: 54px; height: 54px; display: grid; place-items: center; font-size: 34px; border: 2px solid var(--tone); color: var(--tone); }
+#panel.talk .tname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#panel.talk h2 { font-size: 32px; line-height: .95; }
+#panel.talk .tname .sub { margin: 2px 0 0; }
+#panel.talk .tpills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#panel.talk .tpills em { font-style: normal; padding: 0 8px; border: 1px solid var(--tone); color: var(--tone); }
+#panel.talk .ttrust { position: relative; min-width: 150px; border: 1px solid var(--line); text-align: center; }
+#panel.talk .ttrust i { position: absolute; inset: 0 auto 0 0; background: var(--tone); opacity: .4; }
+#panel.talk .ttrust b { position: relative; font-weight: normal; padding: 0 8px; }
+#panel.talk .tfeed { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+#panel.talk .tfeed > :first-child { margin-top: auto; }
+#panel.talk .tline { flex: none; font-size: 23px; line-height: 1.1; opacity: .66; }
+#panel.talk .tline:nth-last-child(-n+3), #panel.talk .tline:hover { opacity: 1; }
+#panel.talk .tline p { margin: 0; color: var(--ink); }
+#panel.talk .tline b { font-weight: normal; text-transform: uppercase; color: var(--tone); }
+#panel.talk .tline.me b { color: #3d9bff; }
+#panel.talk .tline.note { font-size: 20px; padding-left: 9px; border-left: 3px solid var(--line); }
+#panel.talk .tline.note p { color: var(--ink-2); }
+#panel.talk .ttag { display: inline-block; padding: 0 7px; font-size: 18px; text-transform: uppercase; background: var(--tone); color: var(--on-ink); }
+#panel.talk .tres { display: inline-block; margin-left: 8px; padding: 0 7px; font-style: normal; font-size: 20px; border: 1px solid var(--tone); color: var(--tone); }
+#panel.talk .ttray { flex: none; max-height: 31%; overflow-y: auto; display: grid; gap: 3px; padding: 6px 10px; border-top: 1px solid var(--line); }
+#panel.talk .tpick { display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 4px 8px 5px; background: var(--fill); border: 1px solid var(--line); border-left: 4px solid var(--tone); }
+#panel.talk .tpick b { flex: 1; min-width: 0; font-weight: normal; }
+#panel.talk .tpick small { max-width: 50%; font-size: 18px; color: var(--ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel.talk .tpick:hover, #panel.talk .tpick:focus-visible { outline: 2px solid #fff; }
+#panel.talk footer { flex: none; }
+#panel.talk .trail { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 0; align-self: flex-start; max-height: 100%; overflow-y: auto; margin-right: -1px; }
+#panel.talk .trail button { flex: none; max-width: 170px; text-align: right; padding: 7px 10px 8px; background: var(--glass-deep); box-shadow: inset 3px 0 var(--tone); }
+#panel.talk .trail button[aria-current=true] { background: var(--tone); color: var(--on-ink); }
+#panel.talk .tsheet { width: min(390px, 30vw); overflow-y: auto; margin-right: 8px; background: var(--glass-deep); border: 1px solid var(--line); scrollbar-width: thin; }
+#panel.talk .tsheet section { border: 0; }
+@media (max-width: 900px) { #panel.talk .tsheet { position: absolute; right: 0; top: 0; bottom: 0; width: min(520px, 46vw); background: #0b0b0bf5; z-index: 1; } }
+#panel.talk, #panel.talk .tsheet { backdrop-filter: none; -webkit-backdrop-filter: none; }
+#panel.talk .ttray { grid-template-columns: minmax(0, 1fr); }
+body:has(#panel.talk:not([hidden])) #cash { visibility: hidden; }
