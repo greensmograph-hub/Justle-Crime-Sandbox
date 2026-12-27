@@ -113,7 +113,8 @@ export class Walker {
       for (let d = 0.3; d <= BANK_REACH; d += 0.15) {
         if (f.water!(p.x + dx * d, p.z + dz * d)) continue;
         const x = p.x + dx * (d + 0.6), z = p.z + dz * (d + 0.6), y = f.ground(x, z), q = { x, z }; f.walls.resolve(q, RADIUS, y, STEP, LOW);
-        if (f.water!(x, z) || Math.hypot(q.x - x, q.z - z) > 0.25) break;
+        // Nor through a fence that stands higher than a bank wall, such as the cage on a bridge.
+        if (f.water!(x, z) || Math.hypot(q.x - x, q.z - z) > 0.25 || !f.walls.clear(p.x, p.z, x, z, 0.8, 'gate')) break;
         this.climb = { t: 0, time: 1, x: p.x, y: p.y, z: p.z, tx: q.x, ty: y, tz: q.z };
         this.wantJump = 0; this.swimming = this.grounded = false; f.effort?.('climb'); return;
       }
