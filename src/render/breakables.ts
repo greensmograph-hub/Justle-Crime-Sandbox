@@ -20,12 +20,12 @@ export function drawBreakable(s: Shape, kind: Fixture, stage: number, seed: numb
   let panel: Panel | undefined;
   switch (kind) {
     case 'cooler':
-      if (!dead) { cooler(s, biz === 'bar'); break; }
+      if (!dead) { cooler(s, biz === 'bar'); panel = { x: 0.06, y: 0.23, z: 0.566, w: 0.74, h: 1.27 }; break; }
       s.box(0, 0, 0, w, top, d, body(0xd8dce0));
       s.face(0.08, 0.2, w - 0.08, top - 0.15, d + 0.01, lit(0));
       break;
     case 'case':
-      if (!dead && biz !== 'clicks' && biz !== 'render') { showcase(s, biz, slot); panel = { x: 0.04, y: 0.15, z: 0.604, w: 1.02, h: 0.48 }; break; }
+      if (!dead && biz !== 'clicks' && biz !== 'render') { showcase(s, biz, slot); panel = { x: 0.04, y: 0.15, z: 0.599, w: 1.02, h: 0.48 }; break; }
       s.box(0, 0, 0, w, Math.min(top, 0.7), d, body(0x6a4a34));
       if (!dead) { s.box(0.04, 0.7, 0.04, w - 0.04, h, d - 0.04, s.flat(0xa8d0e0, 1)); for (let i = 0; i < 4; i++) s.box(0.12 + i * 0.24, h, 0.2, 0.26 + i * 0.24, h + 0.08, 0.36, s.flat(rng.pick([0xf0c850, 0xe8e8f0, 0xc84860, 0x50a0c8]), 1)); }
       break;
