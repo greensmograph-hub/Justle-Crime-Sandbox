@@ -96,6 +96,8 @@ export class Screens {
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
+    // They turn to you, however the talk came about.
+    a.greet = Math.max(a.greet, 2.5);
     const { sim } = this.g, say = (make: () => View, open = true) => this.panel.converse(make, talkWith(this.g, a, open));
     for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return say(() => f.meet!(this.g, a, this.panel)!);
     if (a.role === 'agent') return say(() => agentView(this.g));

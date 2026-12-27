@@ -37,6 +37,19 @@ describe('people', () => {
       }
     }
   });
+  it('are drawn when they turn up nearby after the places for drawing people are all taken', () => {
+    const view = new PeopleView(), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400); camera.position.set(0, 1.6, 0); camera.updateMatrixWorld();
+    const inner = view as unknown as { slots: { body: Body; used: number }[]; frame: number }, drawn = () => new Set(inner.slots.filter(q => q.used === inner.frame).map(q => q.body));
+    const person = (look: number, x: number, z: number): Body => ({ x, y: 0, z, yaw: 0, look, walk: 0, swing: 0, down: 0, kind: 'civ' });
+    const street = Array.from({ length: MAX + 8 }, (_, i) => person(i, (i % 10) - 5, -20 - i));
+    for (let i = 0; i < 20; i++) view.update(street, camera, 0.016);
+    expect(drawn().size).toBe(MAX);
+    // A floor loads: its people come last in the list.
+    const staff = person(500, 0, -3), guest = person(501, 1, -3);
+    view.update([...street, staff, guest], camera, 0.016);
+    expect(drawn().size).toBe(MAX); expect(drawn().has(staff)).toBe(true); expect(drawn().has(guest)).toBe(true);
+    expect(drawn().has(street[MAX + 7])).toBe(false);
+  });
   it('stay inside the drawing budget', () => {
     expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(910); expect(DETAIL[2]).toBeLessThanOrEqual(400);
     expect(NEAR.most * DETAIL[0] + MIDDLE.most * DETAIL[1] + (MAX - NEAR.most - MIDDLE.most) * DETAIL[2]).toBeLessThan(150000);

@@ -35,6 +35,8 @@ export const MAX = 72;
 /** Triangles for each level of detail. Nearest first; the counts keep a crowd inside the budget. */
 export const DETAIL = LODS.map(l => l.length / 3), NEAR = { metres: 11, most: 18 }, MIDDLE = { metres: 34, most: 40 };
 
+/** How much nearer somebody with a place counts than somebody without, on the distance squared. */
+const HOLD = 0.8;
 /** Passers-by take one short look at most, and not all of them do. Then they mind their own business for a while. */
 const GLANCE = 1.1, GLANCE_REST = 14, CURIOUS = 0.4;
 interface Slot {
@@ -56,7 +58,7 @@ export class PeopleView {
   readonly grips: Grip[] = [];
   private shape = new THREE.DataArrayTexture(new Float32Array(WIDE * HIGH * 4 * MAX), WIDE, HIGH, MAX); private pose = new THREE.DataTexture(new Float32Array(ROW * MAX * 4), ROW, MAX, THREE.RGBAFormat, THREE.FloatType);
   private lods: { geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; mesh: THREE.Mesh }[]; private shade: THREE.InstancedMesh; private M = new THREE.Matrix4();
-  private slots: Slot[] = []; private at = new Map<Body, Slot>(); private frame = 0; private view = new THREE.Frustum(); private PV = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3);
+  private slots: Slot[] = []; private at = new Map<Body, Slot>(); private frame = 0; private ranked: Body[] = []; private rank = new Map<Body, number>(); private view = new THREE.Frustum(); private PV = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3);
   constructor() {
     const face = new THREE.DataTexture(FACE.map(), FACE.size, FACE.size); face.magFilter = THREE.LinearFilter; face.minFilter = THREE.LinearMipmapLinearFilter; face.generateMipmaps = true; face.needsUpdate = true;
     this.shape.type = THREE.FloatType; this.shape.needsUpdate = true; this.pose.needsUpdate = true;
@@ -71,7 +73,9 @@ export class PeopleView {
   }
   private claim(b: Body): Slot | null {
     let s = this.at.get(b); if (s) return s;
+    // Failing an empty one, the place of somebody who has just been passed over for someone nearer.
     s = this.slots.find(q => q.used < this.frame - 1);
+    if (!s && this.slots.length >= MAX) s = this.slots.find(q => q.used < this.frame);
     if (!s) { if (this.slots.length >= MAX) return null; this.slots.push(s = { index: this.slots.length, d2: 0, points: new Float32Array(), legs: 1, footLock: new Float32Array(13), pose: { a: { clip: 'idle', t: 0 }, b: { clip: 'idle', t: 0 }, mix: 0 } } as unknown as Slot); }
     if (s.body) this.at.delete(s.body);
     this.at.set(b, s); const h = hash(b.look); s.footLock.fill(0);
@@ -189,9 +193,21 @@ export class PeopleView {
     u.weight = damp(u.weight, shown ? (trade ? 1 : b.pose?.upper ? (b.pose.upperWeight ?? 1) : 0.9) : 0, k * (shown ? 0.7 : 0.8));
     s.blink -= dt; if (s.blink < -0.13) s.blink = 1.5 + hash(s.idle) * 4.5; s.fresh = false;
   }
-  update(list: Body[], camera: THREE.Camera, dt: number) {
+  /** There is room to draw MAX people. With more about, it goes to the nearest, wherever they come in the list. */
+  private nearest(list: Body[], eye: THREE.Vector3) {
+    if (list.length <= MAX) return list;
+    const { ranked, rank } = this; rank.clear(); ranked.length = 0;
+    // Somebody who already has a place counts as a little nearer, so two people about as far off don't swap back and forth.
+    for (const b of list) { rank.set(b, ((b.x - eye.x) ** 2 + (b.y - eye.y) ** 2 + (b.z - eye.z) ** 2) * (this.at.has(b) ? HOLD : 1)); ranked.push(b); }
+    ranked.sort((a, b) => rank.get(a)! - rank.get(b)!); ranked.length = MAX;
+    return ranked;
+  }
+  /** How tall somebody who has been drawn is, against the common build. */
+  tallOf(b: Body) { return this.at.get(b)?.tall ?? 1; }
+  update(everyone: Body[], camera: THREE.Camera, dt: number) {
     this.frame++; const eye = camera.position, d = this.pose.image.data as Float32Array, near: Slot[] = []; let fresh = 0;
     this.view.setFromProjectionMatrix(this.PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const list = this.nearest(everyone, eye);
     for (const b of list) { const s = this.at.get(b); if (s) s.used = this.frame; }
     for (const b of list) {
       const s = this.claim(b); if (!s) continue; s.used = this.frame;

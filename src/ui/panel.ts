@@ -1,7 +1,7 @@
 import type { Result } from '../sim/sim';
 import { icon, type Icon } from './icons';
 import { rich, type Tone } from './tone';
-import { CHOICES, Convo, choices, drawTalk, groups, quoted, type Spoken, type Talk } from './talk';
+import { CHOICES, Convo, drawTalk, groups, quoted, type Spoken, type Talk } from './talk';
 
 /** on: draws a switch, for picking one of several. main: the solid button, for the step a screen is about. tone: a colour stripe. icon: the goods it deals in. */
 export interface Action { label: string; note?: string; off?: boolean; on?: boolean; main?: boolean; tone?: Tone; /** The note is written in the tone's colour too, for something wrong. */ alert?: boolean; icon?: Icon; /** What you say in a conversation, when the label would sound like a form. */ say?: string; /** In a conversation: true makes it one of the numbered replies, threats included, and false keeps it off them. */ choice?: boolean; run: () => Result | string | void }
@@ -53,7 +53,7 @@ export class Panel {
   /** Adds what somebody says, from a button that has its own words for it. */
   hear(...lines: Spoken[]) { this.convo?.add(...lines); }
   /** The numbered reply, from the keyboard. */
-  choose(n: number) { if (!this.make || !this.convo) return false; const a = choices(groups(this.make().rows))[n]; if (!a) return false; this.onClick(); this.act(a.run, a); return true; }
+  choose(n: number) { if (!this.make || !this.convo) return false; const a = this.convo.replies(groups(this.make().rows))[n]; if (!a) return false; this.onClick(); this.act(a.run, a); return true; }
   hurry() { this.hurried?.(); }
   /** Puts away an open tab. */
   shutSheet() { if (!this.convo?.sheet || !this.make) return false; this.convo.sheet = null; this.draw(); return true; }

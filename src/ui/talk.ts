@@ -1,4 +1,5 @@
-import { reply, yours, type Moment } from '../sim/banter';
+import { pick, remarks, yours, type Moment, type Remark } from '../sim/banter';
+import { answer } from '../sim/answers';
 import { rich, type Tone } from './tone';
 import type { Action, Chip, Row } from './panel';
 
@@ -14,7 +15,7 @@ export interface Spoken {
 export interface Talk {
   /** What was said is kept under this, so coming back picks the talk up again. */ key: string;
   /** Who is in it, the one you walked up to first. More than one makes it a table. */ who: Speaker[];
-  role: string; pills?: () => Chip[]; trust?: () => { n: number; word: string };
+  role: string; /** A picture of them, in place of their initials. */ face?: () => string | undefined; pills?: () => Chip[]; trust?: () => { n: number; word: string };
   /** For lines picked from what the game knows, and for watching what a button changed. */ moment?: () => Moment;
   /** Said once, when nothing has been yet. */ greet?: () => Spoken[];
   /** A line by somebody has started to show, for a camera or a light to follow. */ speaking?: (id: string) => void;
@@ -53,9 +54,15 @@ export function choices(list: Group[]): Action[] {
   return [...asked, ...first, ...rest, ...more].slice(0, CHOICES);
 }
 
-/** A line of quoted words is somebody talking. */
-export const quoted = (t: string) => /^["“]/.test(t.trim());
-export const unquote = (t: string) => t.trim().replace(/^["“]|["”]$/g, '');
+/** A line that starts in quotes is somebody talking: what they say, and whatever is told after it. */
+export function speech(t: string): { said: string; then: string } | null {
+  const m = t.trim().match(/^["“]([^"“”]+)["”]\s*([\s\S]*)$/); return m ? { said: m[1], then: m[2] } : null;
+}
+export const quoted = (t: string) => !!speech(t);
+/** A remark as a line in the talk, with its mark. */
+export const spoken = (by: string, r: Remark): Spoken => ({ by, text: r.text, tag: r.tag ? { text: r.tag, tone: r.tag === 'Warning' || r.tag === 'Hurt' || r.tag === 'Trouble' ? 'bad' : 'bank' } : undefined });
+/** Buttons that are only passing the time, which they answer with whatever is on their mind. */
+const CHAT = /^(Stop and talk|Catch up|Pass the time)/i;
 
 const money = (n: number) => `${n > 0 ? '+' : '−'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 /** What a button changed, for the badge on the answer. */
@@ -74,6 +81,18 @@ export class Convo {
   constructor(public talk: Talk, public log: Spoken[]) {
     if (!log.length) this.add(...(talk.greet?.() ?? []));
   }
+  /** The thing on their mind they haven't said yet. */
+  private news(): Spoken | null {
+    const m = this.talk.moment?.(), r = m && pick(remarks(m), new Set(this.log.map(l => l.text)));
+    return r ? spoken(this.talk.who[0].id, r) : null;
+  }
+  /** Asking costs nothing and changes nothing. It is how you hear them out. */
+  ask(): Action | null {
+    if (!this.talk.moment || this.talk.who.length > 1) return null;
+    return { label: 'What’s new with you?', say: 'So what’s new with you?', run: () => { this.add(this.news() ?? { by: this.talk.who[0].id, text: 'That’s all I got.' }); } };
+  }
+  /** What the numbered replies are, with room kept for asking. */
+  replies(list: Group[]): Action[] { const ask = this.ask(), picks = choices(list); return ask ? [...picks.slice(0, CHOICES - 1), ask] : picks; }
   add(...lines: Spoken[]) { this.heard += lines.filter(l => l.by && l.by !== 'you').length; this.log.push(...lines); if (this.log.length > KEPT) this.log.splice(0, this.log.length - KEPT); }
   /** Runs a button and writes down both sides of it. A button that only turns a page says nothing. */
   press(a: Action, run: Action['run']) {
@@ -85,10 +104,12 @@ export class Convo {
     this.log.splice(at, 0, { by: 'you', text: a.say ?? yours(a.label) });
     if (this.heard) { if (result) this.log[this.log.length - 1].result ??= result; return r; }
     const who = this.talk.who[0].id, m = this.talk.moment?.();
-    if (quoted(text)) this.add({ by: who, text: unquote(text), result });
+    const words = speech(text), chat = ok && CHAT.test(a.label) ? this.news() : null;
+    if (words) { this.add({ by: who, text: words.said, result }); if (words.then) this.add({ by: '', text: words.then }); }
+    else if (chat) { this.add({ ...chat, result }); if (text) this.add({ by: '', text }); }
     else {
       const badge = result ?? (ok ? undefined : { text: 'Turned down', tone: 'bad' as const });
-      if (m) this.add({ by: who, text: reply(m, ok), result: badge });
+      if (m) this.add({ by: who, text: answer(m, a.label, text, ok), result: badge });
       if (text) this.add({ by: '', text, result: m ? undefined : badge });
     }
     return r;
@@ -109,8 +130,10 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
   const t = c.talk, main = t.who[0], list = groups(rows);
   // What the screen itself has in quotes is them talking.
   for (const g of list) g.rows = g.rows.filter(r => {
-    if (!('p' in r) || !quoted(r.p)) return true;
-    const text = unquote(r.p); if (!c.log.slice(-6).some(l => l.text === text)) c.add({ by: main.id, text });
+    const words = 'p' in r ? speech(r.p) : null; if (!words) return true;
+    const had = (t: string) => c.log.slice(-8).some(l => l.text === t);
+    if (!had(words.said)) c.add({ by: main.id, text: words.said });
+    if (words.then && !had(words.then)) c.add({ by: '', text: words.then });
     return false;
   });
   const tabs = list.filter(g => g.rows.length);
@@ -120,6 +143,8 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
   const col = h('div', 'tcol'), head = h('header', 'thead'), feed = h('div', 'tfeed'), tray = h('div', 'ttray'), foot = h('footer');
   const last = [...c.log].reverse().find(l => l.by && l.by !== 'you'), now = t.who.find(s => s.id === last?.by) ?? main;
   const face = h('div', `tface ${t.who.length > 1 ? now.tone ?? '' : ''}`, (t.who.length > 1 ? now : main).name.split(/\s+/).map(w => w[0]).join('').slice(0, 2));
+  const picture = t.who.length === 1 ? t.face?.() : undefined;
+  if (picture) { const i = h('img'); i.src = picture; i.alt = ''; face.replaceChildren(i); }
   const name = h('div', 'tname'); name.append(h('h2', '', d.title || main.name), h('p', 'sub', t.role));
   const pills = h('div', 'tpills'), trust = t.trust?.();
   if (trust) {
@@ -134,13 +159,13 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
     const who = t.who.find(s => s.id === l.by), p = h('div', `tline ${l.by === 'you' ? 'me' : l.by ? who?.tone ?? '' : 'note'}`);
     if (l.tag) p.append(h('span', `ttag ${l.tag.tone ?? 'bank'}`, l.tag.text));
     const said = h('p'), words = h('span', 'twords', l.by ? `“${l.text}”` : l.text);
-    if (l.by) said.append(h('b', '', `${l.by === 'you' ? 'You' : who?.name ?? l.by} — `));
+    if (l.by) said.append(h('b', '', `${l.by === 'you' ? 'You' : t.who.length > 1 ? who?.name ?? l.by : d.title || main.name} — `));
     said.append(words); if (l.result) said.append(h('em', `tres ${l.result.tone ?? ''}`, l.result.text)); p.append(said); feed.append(p);
     if (l === fresh) typing = { el: words, text: `“${l.text}”` };
     shown.add(l);
   }
 
-  const picks = choices(tabs);
+  const picks = c.replies(tabs);
   picks.forEach((a, i) => {
     const b = h('button', `tpick ${a.tone ?? ''}`); b.append(h('kbd', '', String(i + 1)), h('b', '', a.label)); if (a.note) b.append(h('small', '', a.note));
     b.onclick = () => d.press(a); tray.append(b);
