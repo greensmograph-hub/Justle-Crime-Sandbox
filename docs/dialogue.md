@@ -71,16 +71,14 @@ It reports bad blanks, repeated lines, mistyped headings, youth words and lines 
 
 ## Where lines are thinnest
 
-Start with what the player hears most.
+`greetings.txt`, `personality.txt`, `smalltalk.txt` and `city.txt` had their first big batch. Next:
 
-1. `greetings.txt`: 14 groups with 2 or 3 lines each. Every talk opens with one.
-2. `personality.txt`: each of the 14 `temper.*` groups has 2 lines, and each `remembered.*` and `ties.*` group has 1.
-3. `smalltalk.txt`: every `hour.*.late`, `.morning` and `.evening` group has 1 or 2 lines. So do the `energy.*` and `routine.*` groups.
-4. `city.txt`: most groups have 1 or 2 lines, among them `heat.*`, `block.*`, `law.*`, `election.*`, `party.*` and `race.*`.
-5. `work.txt`: `shop.*`, `crew.*`, `vermin.*` and `gripes.*` have 1 or 2 lines.
-6. `about-you.txt`: `look.*`, `tenant.*` and `tables.*` have 1 or 2 lines.
-7. `replies.txt`: 79 groups have a single line. Buttons pressed daily come first: `answer.gift`, `.drink`, `.sell`, `.supplies`, `.job-*`, `.shift`.
-8. `overheard.txt`: `event.*`, `race.sign.*` and `fight.clerk` have 1 line.
+1. `replies.txt`: most `answer.*` groups have a single line. Buttons pressed daily come first: `answer.gift`, `.drink`, `.sell`, `.supplies`, `.job-*`, `.shift`.
+2. `work.txt`: `shop.*`, `crew.*`, `vermin.*` and `gripes.*` have 1 or 2 lines.
+3. `about-you.txt`: `look.*`, `tenant.*` and `tables.*` have 1 or 2 lines.
+4. `overheard.txt`: `event.*`, `race.sign.*` and `fight.clerk` have 1 line.
+
+A `{when}` reads like "today at 7 pm" or "in 2 days at 7 pm", so don’t put "for" or "about" in front of it. `{memory}` starts in lower case, so don’t start a sentence with it.
 
 Skip `look.dirty`: the game never says it yet.
 
