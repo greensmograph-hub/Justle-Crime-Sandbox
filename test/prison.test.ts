@@ -78,9 +78,9 @@ describe('federal prison', () => {
 });
 
 describe('the time-lapse', () => {
-  it('counts from nothing to the whole sentence, never going back, and never drags', () => {
+  it('counts from nothing to the whole sentence, never going back, with long enough on each year to take it in', () => {
     for (const years of [1, 4, 10]) {
-      const length = lapseSeconds(years); expect(length).toBeGreaterThanOrEqual(SCENE.least); expect(length).toBeLessThanOrEqual(SCENE.most);
+      const length = lapseSeconds(years); expect(length).toBeGreaterThanOrEqual(SCENE.least); expect(length / Math.max(2, years)).toBeGreaterThanOrEqual(SCENE.year[0]); expect(length).toBeLessThanOrEqual(10 * SCENE.year[1]);
       expect(served(0, years)).toEqual({ years: 0, months: 0, done: false }); expect(served(length, years)).toEqual({ years, months: 0, done: true });
       let last = 0; for (let t = 0; t <= length; t += 0.1) { const s = served(t, years), m = s.years * 12 + s.months; expect(m).toBeGreaterThanOrEqual(last); last = m; }
     }
