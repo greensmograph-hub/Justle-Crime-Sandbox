@@ -63,7 +63,7 @@ function learn(sim: Sim, g: Gang) {
 }
 const nothing = (sim: Sim, g: Gang) => (!standing(sim, g) || !bossOf(outfitOf(sim, g)) ? 'There is nothing to find.' : secretOf(sim, g) ? 'You know it already.' : null);
 export function pullFile(sim: Sim, g: Gang): Result {
-  const why = nothing(sim, g); if (why) return no(why); const c = contact(sim); if (!c) return no('You need a sergeant on your payroll who owes you a favor.');
+  const why = nothing(sim, g); if (why) return no(why); const c = contact(sim); if (!c) return no('You need a detective on your payroll who owes you a favor.');
   c.o.favors--; return learn(sim, g);
 }
 /** Somebody of theirs the player knows can be bought. */

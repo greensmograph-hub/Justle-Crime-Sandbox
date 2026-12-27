@@ -84,7 +84,7 @@ export const ANSWERS: Answer[] = [
   { to: /cool off|^Buy them off|^Broker a peace/i, yes: words('answer.buy-peace.yes'), no: words('answer.buy-peace.no') },
   { to: /^Put it to them|for that\?/i, yes: words('answer.proposal.yes'), no: words('answer.proposal.no') },
   { to: /sell on your corner/i, yes: words('answer.corner-sales.yes'), no: words('answer.corner-sales.no') },
-  { to: /^Ask (them )?to calm|^Ask the sergeant|calm things/i, yes: words('answer.calm-down.yes') },
+  { to: /^Ask (them )?to calm|^Ask the detective|calm things/i, yes: words('answer.calm-down.yes') },
   { to: /^Donate|^Put a sign|^Mark the rally|^Speak up|campaign/i, yes: words('answer.campaign.yes') },
   { to: /^Rent it|^Give up the lease/i, yes: words('answer.rent-place.yes') },
   { to: /^Ask if they want|bike|bicycle/i, yes: words('answer.bicycle.yes'), no: words('answer.bicycle.no') },

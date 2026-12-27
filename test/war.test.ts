@@ -82,7 +82,7 @@ describe('the five ways to finish a gang', () => {
     const s = new Sim(7); s.signOver(shopsOf(s, 1)[0], 'front'); for (const g of [1, 2] as Gang[]) { for (const b of shopsOf(s, g)) { b.faction = -1; b.status = 'free'; } }
     for (let i = 0; i < WAYS.starve + 1; i++) day(s); expect(finished(s, 1)).toBe(true); expect(finished(s, 2)).toBe(false);
   });
-  it('locks their leaders up with a sergeant’s help', () => {
+  it('locks their leaders up with a detective’s help', () => {
     const s = new Sim(7); expect(buildCase(s, 1).ok).toBe(false); const o = officers(s)[0]; o.rel = 50; s.state.dirty = 9e5; expect(strikeDeal(s, 0).ok).toBe(true);
     for (let i = 0; i < 4; i++) { o.favors = 1; expect(buildCase(s, 1).ok).toBe(true); s.state.day++; }
     expect(finished(s, 1)).toBe(true);

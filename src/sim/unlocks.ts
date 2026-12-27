@@ -3,7 +3,7 @@
  * rest of the game. Map, Bag, Empire, Order, Help and You are always there, so nothing needed to open a page is ever
  * behind a closed one.
  *
- * Gangs, corner crews and precinct sergeants are found the same way: the phone and the map only know the ones the player
+ * Gangs, corner crews and precinct detectives are found the same way: the phone and the map only know the ones the player
  * has run into.
  */
 import { lotOf } from '../world/city';
@@ -51,7 +51,7 @@ export function seeCop(sim: Sim, district: number, tell = true) {
 }
 export function seeCrew(sim: Sim, corner: number) { const x = sim.state.x.unlocks; if (!x.all && !x.crews.includes(corner)) x.crews.push(corner); }
 
-/** Gangs, crews and sergeants the player has had dealings with, however they came about. */
+/** Gangs, crews and detectives the player has had dealings with, however they came about. */
 function dealings(sim: Sim, tell: boolean) {
   const s = sim.state, r = s.x.rivals;
   for (const o of r.outfits) if (o.found || o.war || o.treaties.length || o.wants || r.talk?.gang === o.gang || o.members.some(m => s.people[m.who].met)) seeGang(sim, o.gang, tell);

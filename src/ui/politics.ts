@@ -74,17 +74,17 @@ function precinctRows(g: Game): Row[] {
   const { sim } = g, now = sim.now();
   const found = officers(sim).map((o, d) => ({ o, d })).filter(q => knownCop(sim, q.d));
   if (!found.length) return [];
-  return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
+  return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Detectives are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
 }
 
-/** On the card of a captain in jail: the two ways out, side by side. The sergeant is only named once the player has come across them. */
+/** On the card of a captain in jail: the two ways out, side by side. The detective is only named once the player has come across them. */
 export function caseRows(g: Game, p: Person): Row[] {
   const { sim } = g, d = heldIn(sim, p), o = officerOf(sim, d), where = g.city.districts[d].name; if (!memberOf(sim, p).captain) return [];
   const known = knownCop(sim, d), price = bailCost(sim, p), no = known && refusal(sim, o) ? 'Needs more trust' : known && o.favors < 1 ? 'No favor owed yet' : '';
   return [{ h: 'Pick one', tone: 'goal', n: `${where} precinct` }, { tiles: [
     { label: 'Pay the bail', chips: [{ text: money(price), tone: 'cash' }, { text: 'Stays on record', tone: 'bad' }], off: sim.state.dirty < price, run: () => bail(sim, p) },
     known ? { label: `Find ${rankName(o)}`, chips: [{ text: `${money(loseCost(sim, o, p))} + 1 favor`, tone: 'cash' }, { text: 'Record wiped', tone: 'goal' }, ...(no ? [{ text: no }] : [])], detail: 'On their corner from 7 AM to 11 PM', run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) }
-      : { label: 'Ask the sergeant', chips: [{ text: 'Not met yet' }, { text: 'Record wiped', tone: 'goal' }], off: true, run: () => {} },
+      : { label: 'Ask the detective', chips: [{ text: 'Not met yet' }, { text: 'Record wiped', tone: 'goal' }], off: true, run: () => {} },
   ] }];
 }
 function sergeant(g: Game, d: number): View {
@@ -138,5 +138,5 @@ export const politicsScreen: Screen = {
     return w.rally === sim.state.day && sim.state.hour >= ELECTION.rally - 3 ? [{ text: `Rally at 7 PM · ${w.hands} of ${ELECTION.hands} hands shaken`, tone: 'you' }] : [];
   },
 };
-/** What officers say when asked about their sergeant. */
+/** What officers say when asked about their detective. */
 export const askForSergeant = (g: Game, d: number): Action => { const o = officerOf(g.sim, d); return { label: `Where is ${rankName(o)}?`, note: 'Runs this precinct, and makes longer deals', run: () => go(g, streetPosts(g.sim, d)[0].id, rankName(o)) }; };

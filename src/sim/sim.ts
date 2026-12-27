@@ -978,7 +978,7 @@ export class Sim {
     this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (policed(this.city, district) ? POLICING.heat : 1) * (bribed ? 0.4 : 1), 0, 100);
     onCrime(this, district, amount);
   }
-  /** What any officer takes to look away for three days. A sergeant's deal lasts longer: see precinct.ts. */
+  /** What any officer takes to look away for three days. A detective's deal lasts longer: see precinct.ts. */
   bribeCost() { return Math.round(BRIBE * this.bend('bribe')); }
   bribe(district: number): Result {
     const cost = this.bribeCost(); if (this.state.dirty < cost) return no(`It costs ${money(cost)}.`);

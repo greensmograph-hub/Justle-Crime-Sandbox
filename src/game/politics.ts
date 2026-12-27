@@ -12,9 +12,9 @@ import type { Game } from './game';
 import { spotsIn } from './missions';
 import { goHome, unseen } from './schedule';
 
-/** Who somebody in ward politics is: the sergeant of a district, a candidate or seat holder by number, or the clerk at City Hall. */
+/** Who somebody in ward politics is: the detective of a district, a candidate or seat holder by number, or the clerk at City Hall. */
 export interface Post { kind: 'sergeant' | 'candidate' | 'clerk' | 'crowd'; district: number; i: number }
-/** Hours a sergeant is on the corner, candidates are out, and the clerk is at City Hall. */
+/** Hours a detective is on the corner, candidates are out, and the clerk is at City Hall. */
 /** Where the clerk stands in City Hall, behind the counter in the entrance hall, in the lot's u and v. */
 export const CLERK = { u: 6, v: 4.45 };
 /** How close the player is before anybody is put there, how many come to a rally, and how long somebody who was hurt stays away. */
@@ -94,7 +94,7 @@ export function posterAt(l: Lot) { const f = lotFrame(l), u = core(l) + 2.42, [x
 const walls = new WeakMap<City, { lot: Lot; district: number; x: number; z: number }[]>();
 const wallsOf = (c: City) => { let w = walls.get(c); if (!w) walls.set(c, w = c.lots.filter(posterable).map(lot => ({ lot, district: c.corners[lot.corner].district, ...posterAt(lot) }))); return w; };
 
-/** Politics in the street: sergeants, candidates, rallies, posters and the clerk at City Hall. */
+/** Politics in the street: detectives, candidates, rallies, posters and the clerk at City Hall. */
 export const politicsPlay: Play = {
   step(g, dt) {
     const s = liveOf(g), { sim } = g; if ((s.clock -= dt) > 0) return; s.clock = 0.5; fill(g, s);

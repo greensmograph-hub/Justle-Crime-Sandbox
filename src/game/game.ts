@@ -152,7 +152,7 @@ export class Game {
 
   // ---------- trouble ----------
   setWanted(n: number) {
-    // A sergeant on the payroll keeps their officers out of small things.
+    // A detective on the payroll keeps their officers out of small things.
     if (n === 1 && !this.wanted && looksAway(this.sim, this.corner().district)) { if (this.quietAt < this.sim.now() - 0.2) this.hooks.toast('The officers here are paid to look the other way'); this.quietAt = this.sim.now(); return; }
     this.petty = false;
     if (n > this.wanted) { this.wanted = Math.min(3, n); this.sfx('siren'); this.hooks.toast(['', 'Police are looking for you', 'Police are closing in', 'Police are shooting on sight'][this.wanted], 'bad'); } this.seen(); }

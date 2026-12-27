@@ -27,7 +27,7 @@ describe('phone pages', () => {
     expect(loaded.feed.filter(f => f.text.includes('New on your phone'))).toHaveLength(0);
   });
 
-  it('knows no gangs or sergeants in a new game, and learns them from dealings', () => {
+  it('knows no gangs or detectives in a new game, and learns them from dealings', () => {
     const s = new Sim(4); unlock(s);
     for (const g of GANGS) expect(knownGang(s, g)).toBe(false);
     for (let c = 0; c < s.city.corners.length; c++) expect(seenHolder(s, c)).toBeLessThanOrEqual(0);

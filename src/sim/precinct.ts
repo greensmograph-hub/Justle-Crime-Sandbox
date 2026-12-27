@@ -12,7 +12,7 @@ import { WAYS, addCase } from './ways';
 import type { Gang, Person, Result, Sim } from './sim';
 
 /**
- * The precincts. Each district has one named sergeant. Any officer still takes a small bribe for three days, but a
+ * The precincts. Each district has one named detective. Any officer still takes a small bribe for three days, but a
  * sergeant who knows the player can be paid for weeks: their officers overlook small crimes and leave gambling alone.
  */
 export type Temper = 'greedy' | 'upright' | 'careful' | 'loud';
@@ -38,7 +38,7 @@ export interface Officer {
 export interface Precincts { officers: Officer[] }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
-/** Every sergeant, by district. They are worked out from the city the first time anybody asks. */
+/** Every detective, by district. They are worked out from the city the first time anybody asks. */
 export function officers(sim: Sim): Officer[] {
   const p = sim.state.x.precinct; if (p.officers.length) return p.officers;
   const rng = new Rng(sim.state.seed ^ 0x5e29ea7), names = makeNamer(rng), tempers = rng.shuffle<Temper>(['greedy', 'upright', 'careful', 'loud', 'greedy', 'careful']);
@@ -49,9 +49,9 @@ export function officers(sim: Sim): Officer[] {
   return p.officers;
 }
 export const officerOf = (sim: Sim, district: number) => officers(sim)[district];
-export const rankName = (o: Officer) => `${o.sheriff ? 'Sheriff' : 'Sergeant'} ${o.last}`;
+export const rankName = (o: Officer) => `${o.sheriff ? 'Sheriff' : 'Detective'} ${o.last}`;
 
-/** Shops in a district where somebody can stand on the pavement, the same ones all game: the sergeant's beat first, then ward politics. */
+/** Shops in a district where somebody can stand on the pavement, the same ones all game: the detective's beat first, then ward politics. */
 const posts = new WeakMap<object, Lot[][]>();
 export function streetPosts(sim: Sim, district: number): Lot[] {
   const { city } = sim; let all = posts.get(city);
@@ -68,7 +68,7 @@ export function streetPosts(sim: Sim, district: number): Lot[] {
 }
 
 // ---------- what the rest of the game asks ----------
-/** Whether the sergeant of this district is being paid. */
+/** Whether the detective of this district is being paid. */
 export const paidOff = (sim: Sim, district: number) => { const o = sim.state.x.precinct.officers[district]; return !!o && o.until + PRECINCT.grace > sim.now(); };
 /** Whether officers here overlook small crimes. Not while the whole ward is up in arms. */
 export const looksAway = (sim: Sim, district: number) => paidOff(sim, district) && sim.state.heat[district] < PRECINCT.limit;
@@ -111,7 +111,7 @@ export function strikeDeal(sim: Sim, district: number): Result {
   if (o.temper === 'loud') evidence(sim, 'bribe', `${rankName(o)} bragged about your money`, 0.35);
   return ok(`${sim.city.districts[district].name} is taken care of for ${dealDays(sim, o)} days.`);
 }
-/** Favors a sergeant on the payroll will do. */
+/** Favors a detective on the payroll will do. */
 export function callOff(sim: Sim, district: number): Result {
   const o = officerOf(sim, district), s = sim.state; if (!paidOff(sim, district)) return no('Not without a deal.'); if (o.callDay === s.day) return no('Once a day.'); if (o.favors < 1) return no('They owe you nothing right now.');
   o.favors--; o.callDay = s.day; s.heat[district] = Math.max(0, s.heat[district] - PRECINCT.call); return ok('"I never saw a thing. Go home."');
@@ -123,7 +123,7 @@ export function spareWeapon(sim: Sim, o: Officer): Result {
 /** The player's captains in this precinct's cells. */
 export const captainsHeld = (sim: Sim, district: number) => sim.crew().filter(p => inJail(sim, p) && memberOf(sim, p).captain && heldIn(sim, p) === district);
 export const loseCost = (sim: Sim, o: Officer, p: Person) => Math.round(((PRECINCT.lose + PRECINCT.loseLevel * memberOf(sim, p).level) * TEMPERS[o.temper].cost * sim.bend('bribe')) / 10) * 10;
-/** A sergeant who trusts the player enough to take money makes the case against a captain disappear. It needs no deal, only a favor. */
+/** A detective who trusts the player enough to take money makes the case against a captain disappear. It needs no deal, only a favor. */
 export function loseCase(sim: Sim, district: number, p: Person): Result {
   const o = officerOf(sim, district), s = sim.state, why = refusal(sim, o), cost = loseCost(sim, o, p); if (!captainsHeld(sim, district).includes(p)) return no(`${p.first} is not in a cell here.`);
   if (why) return no(why); if (o.favors < 1) return no('They owe you nothing right now.'); if (s.dirty < cost) return no(`It takes ${money(cost)} in cash.`);

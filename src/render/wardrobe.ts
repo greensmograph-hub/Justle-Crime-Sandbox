@@ -197,7 +197,15 @@ export const COPS: readonly Rack[] = [
   { ...DUTY, top: 'bomber', print: 'word', word: 'POLICE', topColor: 0x1e2a48, under: POLICE, bottom: 'slacks', bottomColor: DARK, hat: 'police', hatColor: 0x141b2e },
   { ...DUTY, top: 'windbreaker', print: 'word', word: 'POLICE', topColor: 0x22315a, under: POLICE, bottom: 'cargo', bottomColor: DARK, hat: 'cap', hatColor: 0x141b2e },
 ];
-export const SERGEANT: Rack = { ...DUTY, top: 'uniform', topColor: 0xdcdcd6, under: 0x14161c, neckwear: 'tie', neckColor: 0x14161c, bottom: 'slacks', bottomColor: DARK, hat: 'police', hatColor: 0x141b2e };
+/**
+ * A precinct's own detective, dressed like the lead of a nineties action film: a long coat or a leather jacket, a badge
+ * on a chain and a holster. Plain clothes, and none of the uniform.
+ */
+export const GUMSHOES: readonly Rack[] = [
+  { top: 'leather', topColor: [0x141416, 0x3a2418], under: [0x141416, WHITE], neckwear: ['chain', 'pendant'], neckColor: 0xe8c040, bottom: ['jeans', 'slacks'], bottomColor: [0x1e222a, 0x2c3a55], shoe: 'boot', shoes: 0x121214, shades: [1, 4, 0], bag: 'holster', bagColor: 0x2a1c13 },
+  { top: 'duster', topColor: [0x8a7452, 0x2a2624, 0x3c2b24], under: [WHITE, 0xb0b8c0], neckwear: 'tie', neckColor: [0x4a1c22, 0x22283a], bottom: 'slacks', bottomColor: [0x2a2c32, 0x3c2b24], shoe: 'dress', shoes: 0x2a1c13, bag: 'holster', bagColor: 0x16161a },
+  { top: 'blazer', topColor: [0x1c1e22, 0x4a3f33], under: [0x141416, 0x4a1c22], neckwear: 'chain', neckColor: 0xe8c040, bottom: ['jeans', 'slacks'], bottomColor: [0x1e222a, 0x141416], shoe: 'boot', shoes: 0x121214, shades: [0, 1], bag: 'holster', bagColor: 0x16161a },
+];
 /** The county sheriff's people are in tan and brown, with a wide hat and a star, so nobody takes one for a city officer. */
 const BEAT = { ...DUTY, top: 'deputy', shoes: 0x3a2416, bagColor: 0x4a2c1a, trim: 0x5a3c22, under: 0x4a3220, topColor: 0xc4a46c, bottom: 'slacks', bottomColor: 0x5a3e26, hat: 'cowboy' } as const;
 export const DEPUTIES: readonly Rack[] = [
