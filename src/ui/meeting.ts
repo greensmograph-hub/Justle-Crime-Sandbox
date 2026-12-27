@@ -1,7 +1,7 @@
 import type { Game } from '../game/game';
-import { fear, opinion, vassal } from '../sim/bosses';
+import { fear, vassal } from '../sim/bosses';
 import { holdOf, holding, secretOf, secretText } from '../sim/leverage';
-import { MEET, back_, bribe, bribePrice, callFavor, callOut, canSit, canStrike, carries, lean, massacre, meetingNow, motionText, motions, place, propose, sit, table, tally, threaten, voters, vote, walkOut } from '../sim/meeting';
+import { MEET, back_, bribe, bribePrice, callFavor, callOut, canSit, canStrike, carries, lean, massacre, meetingNow, motionText, motions, place, propose, sit, table, tally, threaten, tooProud, voters, vote, walkOut } from '../sim/meeting';
 import { money, type Sim } from '../sim/sim';
 import { bossOf, outfitOf, person, type Temper } from '../sim/rivals';
 import type { Gang } from '../sim/data';
@@ -25,7 +25,7 @@ function boss(g: Game, G: Gang): Row[] {
   if (m.pledged.includes(G)) return [...rows, { p: 'You have their vote.' }];
   const h = holdOf(sim, G), price = bribePrice(sim, G), scared = fear(sim, G) >= MEET.scare;
   if (h.favors) rows.push({ label: 'Call in a favor for their vote', note: `They owe you ${h.favors}`, run: () => callFavor(sim, G) });
-  rows.push({ label: `Pay for their vote, ${money(price)}`, note: outfitOf(sim, G).temper === 'proud' && opinion(sim, G).total < 0 ? 'Too proud, as things stand' : 'Cash in hand', off: sim.state.dirty < price, run: () => bribe(sim, G) },
+  rows.push({ label: `Pay for their vote, ${money(price)}`, note: tooProud(sim, G) ? 'Too proud, as things stand' : 'Cash in hand', off: tooProud(sim, G) || sim.state.dirty < price, run: () => bribe(sim, G) },
     { label: 'Lean on them', note: scared ? 'They are scared enough to fold' : 'They are not scared of you. This will go badly', run: () => threaten(sim, G) });
   if (m.seated && !m.backed) rows.push({ label: 'Back them in front of the others', note: 'Their vote. Whoever is feuding with them won\'t like it', run: () => back_(sim, G) });
   const secret = secretOf(sim, G);
@@ -38,7 +38,7 @@ export function meetingRows(g: Game): Row[] {
   const days = m.day - sim.state.day, t = tally(sim), for_ = t.yes.length, against = voters(sim).length - for_;
   const rows: Row[] = [{ h: 'The bosses\' meeting', tone: m.motion === 'you' ? 'bad' : 'goal', n: days > 0 ? `in ${days} ${days === 1 ? 'day' : 'days'}` : 'tonight' },
     { p: `${motionText(sim, m.motion, m.on)}. As it stands: ${for_} for, ${against} against, ${carries(sim) ? 'so it carries' : 'so it fails'}.` },
-    { tip: 'Work on them before the day. A favor, cash, a threat or a secret gets a vote. Half carries it, and heading the table takes every boss. If you stay away they vote without you.' }];
+    { tip: 'Work on them before the day. A favor, cash, a threat or a secret gets a vote. Half carries it, and heading the table takes every boss. If you stay away they vote without you, and what they agree doesn\'t bind you.' }];
   const others = m.motion === 'you' ? [] : motions(sim).filter(q => q.motion !== m.motion || q.on !== m.on), open = choosing.has(g);
   if (others.length) rows.push({ label: 'Put something else to them', on: open, note: open ? 'Tap to close' : 'Votes you already have are off', run: () => { if (open) choosing.delete(g); else choosing.add(g); } });
   if (open) rows.push(...others.map(q => ({ label: cap(motionText(sim, q.motion, q.on)), run: () => { choosing.delete(g); return propose(sim, q.motion, q.on); } })));

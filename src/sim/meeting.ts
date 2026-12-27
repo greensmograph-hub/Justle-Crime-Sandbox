@@ -79,9 +79,10 @@ export function carries(sim: Sim) { const t = tally(sim), m = of(sim).now!; retu
 const open = (sim: Sim, g: Gang): string | null => (!of(sim).now ? 'There is no meeting.' : !voters(sim).includes(g) || vassal(sim, g) || holding(sim, g) || of(sim).now!.pledged.includes(g) ? 'There is nothing to ask them for.' : null);
 const pledge = (sim: Sim, g: Gang, text: string) => { of(sim).now!.pledged.push(g); return ok(text); };
 export const bribePrice = (sim: Sim, g: Gang) => Math.round(MEET.bribe * BRIBE[outfitOf(sim, g).temper] / 100) * 100;
+export const tooProud = (sim: Sim, g: Gang) => outfitOf(sim, g).temper === 'proud' && opinion(sim, g).total < 0;
 export function bribe(sim: Sim, g: Gang): Result {
   const why = open(sim, g); if (why) return no(why); const n = bribePrice(sim, g); if (sim.state.dirty < n) return no(`It would take ${money(n)}.`);
-  if (outfitOf(sim, g).temper === 'proud' && opinion(sim, g).total < 0) return no('"Do I look like I can be bought?"');
+  if (tooProud(sim, g)) return no('"Do I look like I can be bought?"');
   sim.state.dirty -= n; sim.state.gangCash[g] += n; return pledge(sim, g, '"Consider my hand raised."');
 }
 export function callFavor(sim: Sim, g: Gang): Result {
@@ -138,9 +139,11 @@ export function vote(sim: Sim): Result {
   if (passed) {
     if (m.motion === 'seat') t.standing = 1;
     if (m.motion === 'head') t.standing = 2;
-    if (m.motion === 'truce' || m.motion === 'head') { for (const g of free) seal(sim, g, 'peace', 0); for (const a of yes) for (const b of yes) delete sim.state.x.rivals.feuds[`${Math.min(a, b)}-${Math.max(a, b)}`]; }
-    if (m.motion === 'corners') for (const g of free) seal(sim, g, 'turf', 0);
-    if (m.motion === 'supply') t.supply = { from: free, until: sim.state.day + MEET.lasts };
+    if (m.motion === 'truce' || m.motion === 'head') for (const a of yes) for (const b of yes) delete sim.state.x.rivals.feuds[`${Math.min(a, b)}-${Math.max(a, b)}`];
+    // What they agree while the player is away is between themselves: it doesn't tie the player to anybody.
+    if (m.seated && (m.motion === 'truce' || m.motion === 'head')) for (const g of free) seal(sim, g, 'peace', 0);
+    if (m.seated && m.motion === 'corners') for (const g of free) seal(sim, g, 'turf', 0);
+    if (m.seated && m.motion === 'supply') t.supply = { from: free, until: sim.state.day + MEET.lasts };
     if (m.motion === 'hit' && m.on) t.leave = { on: m.on, from: free, until: sim.state.day + MEET.lasts };
     if (m.motion === 'you') for (const g of free) startWar(sim, g, `The table has decided. ${the(sim, g)} are coming for you`);
   }
@@ -179,8 +182,9 @@ export function call(sim: Sim, motion: Motion, on: Gang | 0, why: string, rng: R
 function day(sim: Sim) {
   const s = sim.state, t = of(sim), rng = new Rng(s.seed ^ Math.imul(s.day, 0x1b873593)), w = warNow(sim);
   if (t.supply) { if (s.day >= t.supply.until) t.supply = null; else { const n = t.supply.from.filter(g => !outfitOf(sim, g).gone).length * MEET.share; s.dirty += n; if (n) sim.bump('earned', n); } }
+  // Once the war is over there is nothing left to meet about.
+  if (!w) { t.now = null; return; }
   if (t.now) { if (s.day > t.now.day) vote(sim); return; }
-  if (!w) return;
   if (s.day - w.since < MEET.settle || s.day < t.next) return;
   const c = cause(sim); if (c && rng.chance(MEET.odds)) call(sim, c.motion, c.on, c.why, rng);
 }
