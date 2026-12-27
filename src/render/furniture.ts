@@ -81,10 +81,10 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (let i = 0; i < done; i++) a.block(0.2, t + 0.012 + i * 0.05, d - 0.2, w * 0.55, t + 0.055 + i * 0.05, d - 0.03, a.flat(0xe8ecdf), a.flat(kind === 'laminator' ? 0x90b0d8 : 0x86b078), 0.004); break;
     }
     case 'mashbarrel': { // an open barrel on a pallet: foam rising while it works, and a lid on once it is ready
-      const wood = a.tex('grain', 0x9a7450, 0.6), hoop = a.flat(0x6a6e72), x = w / 2, z = d / 2; a.box(x - 0.36, 0, z - 0.36, x + 0.36, 0.08, z + 0.36, a.tex('grain', 0x7a5a38, 0.6));
-      a.lathe(x, z, [[0.29, 0.08], [0.36, 0.3], [0.37, 0.55], [0.34, 0.82], [0.31, 0.98], [0.28, 0.98], [0.28, 0.84]], wood, 14); for (const y of [0.22, 0.56, 0.9]) a.lathe(x, z, [[y === 0.56 ? 0.375 : 0.345, y], [y === 0.56 ? 0.375 : 0.33, y + 0.04]], hoop, 14);
-      if (done) { a.lathe(x, z, [[0.33, 0.98], [0.33, 1.02], [0, 1.03]], wood, 14); a.box(x - 0.05, 1.02, z - 0.05, x + 0.05, 1.06, z + 0.05, hoop); }
-      else { a.lathe(x, z, [[0.285, 0.85], [0, 0.86]], a.flat(on ? 0x9a7a3a : 0x2a2018), 14); if (on) for (let i = 0; i < 9; i++) { const k = i * 2.4, r = 0.035 + Math.sqrt(i) * 0.075; a.lathe(x + Math.cos(k) * r, z + Math.sin(k) * r, [[0.035 + (i % 3) * 0.012, 0.86], [0, 0.89 + (i % 3) * 0.015]], a.flat(0xe0d0a0), 6); } }
+      const wood = a.tex('grain', 0x9a7450, 0.6), hoop = a.flat(0x6a6e72), x = w / 2, z = d / 2; a.box(x - 0.56, 0, z - 0.56, x + 0.56, 0.09, z + 0.56, a.tex('grain', 0x7a5a38, 0.6));
+      a.lathe(x, z, [[0.44, 0.09], [0.54, 0.36], [0.56, 0.66], [0.51, 0.98], [0.47, 1.18], [0.43, 1.18], [0.43, 1.01]], wood, 14); for (const y of [0.26, 0.67, 1.08]) a.lathe(x, z, [[y === 0.67 ? 0.567 : 0.52, y], [y === 0.67 ? 0.567 : 0.5, y + 0.05]], hoop, 14);
+      if (done) { a.lathe(x, z, [[0.5, 1.18], [0.5, 1.23], [0, 1.24]], wood, 14); a.box(x - 0.07, 1.23, z - 0.07, x + 0.07, 1.28, z + 0.07, hoop); }
+      else { a.lathe(x, z, [[0.435, 1.02], [0, 1.03]], a.flat(on ? 0x9a7a3a : 0x2a2018), 14); if (on) for (let i = 0; i < 16; i++) { const k = i * 2.4, r = 0.05 + Math.sqrt(i) * 0.085; a.lathe(x + Math.cos(k) * r, z + Math.sin(k) * r, [[0.045 + (i % 3) * 0.015, 1.03], [0, 1.06 + (i % 3) * 0.02]], a.flat(0xe0d0a0), 6); } }
       break;
     }
     case 'oakbarrel': { // a barrel on its side in a cradle, with a tap, and filled bottles waiting once it is ready
