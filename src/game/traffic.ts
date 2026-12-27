@@ -1,4 +1,5 @@
 import { outOfTown, roadsAt } from '../world/country';
+import { isShut } from '../sim/rundown';
 import { clamp, dist2, wrapAngle } from '../core/rng';
 import { groundHeight } from '../world/city';
 import { garageAt, garagesOf, stallsOf } from '../world/garage';
@@ -75,7 +76,7 @@ export class Traffic {
   private join(i: number, clear = 0, rides?: CarKind) {
     // Taxis make up their own number, with a driver each.
     const { g } = this, cabs = this.cars.filter(c => c.cab).length, off = spareDrivers(g, this.cars), spare = !rides && !this.away && cabs < outNow(g.sim, g.city) ? off[Math.floor(Math.random() * off.length)] : undefined;
-    const all = this.away ? g.city.country!.edges : g.city.edges, [a, b] = all[Math.floor(Math.random() * all.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, rides ?? (spare === undefined ? i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length] : 'taxi')); if (spare !== undefined) c.cab = { driver: spare, taken: Math.random() < TAXI.taken };
+    const all = (this.away ? g.city.country!.edges : g.city.edges).filter(([p, q]) => !isShut(g.city, p, q)), [a, b] = all[Math.floor(Math.random() * all.length)], flip = Math.random() < 0.5, c = this.make(0, 0, 0, i, rides ?? (spare === undefined ? i % 8 === 3 ? bikeFor(i >> 3) : DRIVEN[(i * 5 + g.city.seed) % DRIVEN.length] : 'taxi')); if (spare !== undefined) c.cab = { driver: spare, taken: Math.random() < TAXI.taken };
     Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
     this.choose(c);
     const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to, c), t = 0.2 + Math.random() * 0.6;
