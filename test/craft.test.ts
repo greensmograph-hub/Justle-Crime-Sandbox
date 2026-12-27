@@ -43,6 +43,25 @@ describe('jobs by hand', () => {
   });
 });
 
+describe('bagging and jarring by hand', () => {
+  /** Holds until the line, but only lets go a quarter of a second after seeing it get there. */
+  const slow = (j: Fill) => { let late = 0; for (let t = 0; !j.done && t < 60; t += DT) { if (j.held) { if (j.level[j.at] >= j.line[j.at] - 0.03) late += DT; if (late > 0.25) { j.press(false); late = 0; } } else if (j.level[j.at] < 0.3) j.press(true); j.step(DT); } return j.score; };
+  /** Holds for most of the way, then taps in the last buds one at a time. */
+  const tapper = (j: Fill) => { let tapping = false, was = 0, wait = 0; for (let t = 0; !j.done && t < 60; t += DT) { if (j.at !== was) { was = j.at; tapping = false; } wait -= DT; const short = j.line[j.at] - j.level[j.at];
+    if (j.held) { if (tapping || short < 0.3) { j.press(false); tapping = true; wait = 0.25; } } else if (short > 0.03 && wait <= 0) j.press(true); j.step(DT); } return j.score; };
+  const mean = (f: (j: Fill) => number, chunky: boolean) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, s) => a + f(new Fill(true, 1, rand(s), chunky)), 0) / 8;
+  it.each([['bags', true], ['jars', false]])('%s punish holding until the last moment, and reward tapping in the end', (_, chunky) => {
+    expect(mean(slow, chunky)).toBeLessThan(0.5); expect(mean(tapper, chunky)).toBeGreaterThan(0.85);
+  });
+  it('takes about half as many buds to fill a bag as a jar', () => {
+    const [bag, jar] = [true, false].map(chunky => { const j = new Fill(true, 1, rand(3), chunky); play(j); return j.pieces.flat().length / 5; });
+    expect(bag).toBeLessThan(7); expect(jar).toBeGreaterThan(8);
+  });
+  it('gives the bagging table the big buds', () => {
+    expect((newJob('weigh', 1, 'bagger') as Fill).chunky).toBe(true); expect((newJob('weigh', 1, 'dryer') as Fill).chunky).toBe(false);
+  });
+});
+
 describe('batches', () => {
   const at = { x: 0, y: 0, z: 0 }, SOW = { soil: 1, seeds: 1, water: 1 };
   const machine = (kind: FurnKind, load: object) => { const s = new Sim(21); s.state.furn = [{ id: 900, kind, lot: s.city.home, u: 2, v: 2, rot: 0, load: {}, left: 0, done: 0 }]; Object.assign(s.state.bag, load); const f = s.state.furn[0]; expect(s.load(f).ok).toBe(true); return { s, f }; };

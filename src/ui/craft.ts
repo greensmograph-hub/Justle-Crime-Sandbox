@@ -268,7 +268,14 @@ export class CraftView implements MiniGame {
       const jolt = on ? Math.max(0, 1 - (this.t - this.landed) * 7) : 0, hop = age < 0.3 ? Math.sin((age / 0.3) * Math.PI) : 0, w = wide + lvl * 8 + jolt * 7, top = base - tall - hop * 10, x = cx - w / 2;
       g.save(); g.translate(0, -hop * 6);
       g.fillStyle = 'rgba(200,230,240,.13)'; g.beginPath(); g.moveTo(cx - wide / 2, top); g.quadraticCurveTo(x - 6, base - 30, x + 4, base); g.lineTo(x + w - 4, base); g.quadraticCurveTo(x + w + 6, base - 30, cx + wide / 2, top); g.closePath(); g.fill(); g.strokeStyle = on ? INK : DIM; g.lineWidth = on ? 3 : 2; g.stroke();
-      for (let k = 0; k < Math.floor(lvl * 34); k++) { const a = (k * 0.618 + 0.2) % 1; g.fillStyle = ['#6f9a48', '#8fbc5a', '#587f3a'][k % 3]; g.beginPath(); g.arc(x + 9 + a * (w - 18), base - 6 - (k / 34) * (tall - 4) - jolt * (k % 3), 7, 0, 7); g.fill(); }
+      // Whole buds, each one a knobbly clump, stacked as high as the bag is full.
+      let under = 0; const packed = lvl / Math.max(lvl, j.pieces[i].reduce((a, n) => a + n, 0)); // the last one into a full bag is squashed in with the rest
+      j.pieces[i].forEach((size, k) => {
+        const h = size * packed * (tall - 12), by = base - 4 - under - h / 2 - jolt * (k % 3), bx = cx + (k % 2 ? 1 : -1) * (4 + ((k * 7) % 7)), r = h * 0.55;
+        under += h;
+        for (const [dx, dy, s, c] of [[-1.7, 0.2, 0.85, '#587f3a'], [1.7, 0.15, 0.9, '#6f9a48'], [0, -0.1, 1.1, '#7faa50'], [0.45, -0.35, 0.45, '#a6d86a']] as const) { g.fillStyle = c; g.beginPath(); g.arc(bx + dx * r, by + dy * r, s * r, 0, 7); g.fill(); }
+        this.box('#f0a850', bx - r * 0.8, by, 3, 2); this.box('#f0a850', bx + r * 0.9, by - r * 0.3, 3, 2);
+      });
       this.line([[x + 9, top + 14], [x + 7, base - 12]], 'rgba(255,255,255,.3)', 4);
       // The zip strip, open until the bag is sealed.
       this.box('#50d070', cx - wide / 2 - 2, top - (m === undefined ? 5 : 1), wide + 4, 4); if (m !== undefined) this.box('#2f9a50', cx - wide / 2 - 2, top + 3, wide + 4, 3);
