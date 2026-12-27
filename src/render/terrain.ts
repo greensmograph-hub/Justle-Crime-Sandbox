@@ -139,6 +139,10 @@ function footway(m: CityBuilder, city: City, walls: Colliders) {
   });
 }
 
+const KERB_W = 0.35, STONE: Paint = { tex: 'brick', scale: 2.4, color: 0xbab3a3 }, COPING: Paint = { tex: 'panel', scale: 2, color: 0xede1ca };
+/** The same stone and coping as the walls under the hillside houses, at the same height. */
+function kerb(m: CityBuilder, s: Strip) { m.box(s.x0, 0, s.z0, s.x1, 0.78, s.z1, STONE); m.box(s.x0, 0.78, s.z0, s.x1, 0.91, s.z1, COPING); }
+
 /** Roads and yards where there is land, water and banks where there isn't, and the outer sea wall. */
 export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint, hills: Hills) {
   const grid = tiles(city), { dock } = city;
@@ -159,6 +163,11 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
         if (!(i % 2 && j % 2)) {
           const height = surface(m, city.seed, t, 2.6);
           hills.patches.push({ bounds: t, height, seed: city.seed ^ (i * 117 + j), pad: 0 });
+          // The slope meets the ground at nothing, so where it stops a road a low wall shows where the walking ends.
+          if (row[i - 1]?.kind === 'land') kerb(m, { ...t, x1: t.x0 + KERB_W });
+          if (row[i + 1]?.kind === 'land') kerb(m, { ...t, x0: t.x1 - KERB_W });
+          if (grid[j - 1]?.[i].kind === 'land') kerb(m, { ...t, z1: t.z0 + KERB_W });
+          if (grid[j + 1]?.[i].kind === 'land') kerb(m, { ...t, z0: t.z1 - KERB_W });
         }
       }
     }
