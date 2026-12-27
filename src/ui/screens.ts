@@ -72,7 +72,9 @@ import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
-import { aim, freshHub, hubView, type HubState } from './hub';
+import { talkWith } from './talkwith';
+import { BROKEN, aim, freshHub, hubView, type HubState } from './hub';
+import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 /** Contraband is what police take off you, so it is marked wherever goods are shown. */
@@ -98,17 +100,19 @@ export class Screens {
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
-    const { sim } = this.g;
-    for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return this.panel.open(() => f.meet!(this.g, a, this.panel)!);
-    if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
-    if (a.kind === 'cop') return this.panel.open(() => this.cop());
-    if (a.kind === 'goon') return this.panel.open(() => rivalView(this.g, a));
+    // They turn to you, however the talk came about.
+    a.greet = Math.max(a.greet, 2.5);
+    const { sim } = this.g, say = (make: () => View, open = true) => this.panel.converse(make, talkWith(this.g, a, open));
+    for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return say(() => f.meet!(this.g, a, this.panel)!);
+    if (a.role === 'agent') return say(() => agentView(this.g));
+    if (a.kind === 'cop') return say(() => this.cop());
+    if (a.kind === 'goon') return say(() => rivalView(this.g, a));
     // Your own bar staff, wherever the guests leave no way through to the bar.
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
     meet(sim, p);
-    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
-    this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
+    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return say(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p)), false); }
+    say(() => (p.crew ? this.crewCard(p) : this.street(p, a)), false);
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = SCREENS.flatMap(f => f.about?.(this.g, p) ?? []);
@@ -216,7 +220,7 @@ export class Screens {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.${crowdNote(sim, p.post)}`; } });
     const jobs: Record<Role, string> = { hacker: `Cyber security. Watches the computers where they are posted, which makes hackers ${Math.round((1 - HACK.hacker.cut) * 100)}% less likely to get in. A second one helps again, a third adds nothing.`, idle: 'Day off. Away from your places, so nobody is watching them come and go.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs their machines from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
     return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('hacker', 'Cyber'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...shiftRows(sim, p), ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
-      ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
+      ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); this.g.hooks.toast(`${p.first}: “${p.rel >= 8 ? 'After everything? Okay. Take care of yourself.' : 'Fine. Don’t call me when you’re short-handed.'}”`, 'info'); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
     if (f.kind === 'corkboard') return openBoard(this.g, this.panel);
@@ -271,9 +275,21 @@ export class Screens {
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }
 
+  /** Which side of the News page is up on the classic phone. */
+  private noticed = false;
+  /** The headlines, and behind their own button the messages that popped up. */
+  private messages(): Row[] {
+    const s = this.g.sim.state, list = s.notices ?? []; if (!list.length) return this.news();
+    const fresh = unread(s), seg: Row = { seg: [{ label: 'Headlines', on: !this.noticed, run: () => { this.noticed = false; } }, { label: `Notifications${fresh ? ` (${fresh} new)` : ''}`, on: this.noticed, run: () => { this.noticed = true; this.older = false; } }] };
+    if (!this.noticed) return [seg, ...this.news()];
+    const rows: Row[] = list.slice(0, this.older ? list.length : NOTICES.show).map(q => ({ label: q.text, note: `${q.read ? '' : 'New · '}${when(q)}${q.n > 1 ? ` · ×${q.n}` : ''}`, tone: toneOf(q), run: () => {} }));
+    markRead(s);
+    return [seg, ...rows, ...(list.length > NOTICES.show ? [{ label: this.older ? 'Show recent only' : `Show older (${list.length - NOTICES.show})`, run: () => { this.older = !this.older; } }] : [])];
+  }
+  private older = false;
   /** The pages of the phone the player has earned, and their colours. */
   private pages() {
-    const { sim } = this.g, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), News: () => this.news(), Help: () => this.help() };
+    const { sim } = this.g, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), News: () => this.messages(), Help: () => this.help() };
     const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', News: 'bad', Help: 'plain' };
     for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
     // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
@@ -308,7 +324,9 @@ export class Screens {
     const s = this.g.sim.state, p = this.pages();
     if (!p.names.includes(this.tab)) this.tab = 'Map';
     const locked = p.closed.length ? [{ name: `+${p.closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
-    return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: p.tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: p.names.map(n => ({ name: n, tone: p.tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: p.rows(this.tab) };
+    let rows: Row[], broken = false;
+    try { rows = p.rows(this.tab); } catch (e) { console.error(e); broken = true; rows = [{ p: BROKEN }]; }
+    return { title: 'Phone', skin: this.tab === 'Map' && !broken ? 'chart' as const : undefined, single: this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: p.tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: p.names.map(n => ({ name: n, tone: p.tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows };
   }
   private bigMap: BigMap | null = null;
   /** The Map page fills the screen. */

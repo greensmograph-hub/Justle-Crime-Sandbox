@@ -93,7 +93,7 @@ const gangCar = (g: Gang, engine: number): { kind: CarKind; tune: Tune } => ({ k
 /** The regulars: what they drive, how it is fitted out, and how good they are. */
 const REGULARS: [CarKind, Tune, number][] = [
   ['hatch', { paint: 8, rims: 2, parts: { sound: 1 } }, 0.2], ['sedan', { paint: 5, stripe: 1, parts: { engine: 1 } }, 0.35], ['pickup', { rims: 0, parts: { engine: 1, sound: 2 } }, 0.5], ['cruiser', { paint: 12, finish: 2, rims: 4, neon: 1, parts: { engine: 1, springs: 2, sound: 3 } }, 0.55],
-  ['hatch', { paint: 6, stripe: 1, rims: 3, neon: 2, parts: { engine: 3, tires: 2, springs: 2, sound: 1 }, tuned: 0.9 }, 0.7], ['coupe', { paint: 0, finish: 1, rims: 3, parts: { engine: 2, tires: 2 }, tuned: 0.8 }, 0.85],
+  ['compact', { paint: 6, stripe: 1, rims: 3, neon: 2, parts: { engine: 3, tires: 2, springs: 2, sound: 1 }, tuned: 0.9 }, 0.7], ['gt', { paint: 0, finish: 1, rims: 3, parts: { engine: 2, tires: 2 }, tuned: 0.8 }, 0.85],
   ['roadster', { paint: 4 }, 0.3], ['roadster', { paint: 10, parts: { engine: 2, tires: 1 }, tuned: 0.6 }, 0.6], ['sportbike', { paint: 3, parts: { engine: 1, tires: 1 } }, 0.8],
 ];
 const FIRST = 'Rico,Dana,Slim,Toni,Marlow,Jinx,Cass,Dutch,Remy,Ace,Vic,Lou,Nico,Blaze,Sal,Kit'.split(',');

@@ -1,3 +1,4 @@
+import { localKind } from '../src/game/traffic';
 import { expect, it } from 'vitest';
 import { KINDS, SPECS } from '../src/game/carPhysics';
 import { loadCars } from '../src/render/carModels';
@@ -42,4 +43,10 @@ it('keeps the revised shells on their existing axles and hinges', () => {
     expect(k.track[1], name).toBe(k.track[0]);
     expect(k.parts.map(p => p.at), name).toEqual(pivots);
   }
+});
+
+it('puts the new models in place of plain cars only, a few at a time', () => {
+  expect(localKind('police', 'downtown', 1)).toBe('police'); expect(localKind('sportbike', 'industrial', 1)).toBe('sportbike');
+  const took = Array.from({ length: 4000 }, (_, i) => localKind('sedan', 'industrial', i)).filter(k => k !== 'sedan');
+  expect(took.length).toBeGreaterThan(700); expect(took.length).toBeLessThan(1300); expect(took).toContain('tow'); expect(took).toContain('boxtruck'); expect(took).not.toContain('gt');
 });

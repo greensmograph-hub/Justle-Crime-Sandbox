@@ -11,6 +11,7 @@ import { politics } from './politics';
 import { precinct } from './precinct';
 import { street } from './street';
 import { persona } from './persona';
+import { said } from './said';
 import { missions } from './missions';
 import { crew } from './crew';
 import { schedule } from './schedule';
@@ -141,7 +142,7 @@ export interface Feature<T extends object> {
 }
 
 export const FEATURES = {
-  needs, arms, heist, feds, craft, street, gambling, persona,
+  needs, arms, heist, feds, craft, street, gambling, persona, said,
   missions,
   crew, schedule, wellbeing, orders,
   fronts,

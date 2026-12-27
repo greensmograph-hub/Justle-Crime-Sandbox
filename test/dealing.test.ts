@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { carlotsPlay, paperCar, sellRide, stolenOnLot, takeOutCar, putUpRide } from '../src/game/carlots';
-import { asking, buy, offerAt, stock, type Place } from '../src/sim/carlots';
-import { DEAL, buyIn, dealing, dropOffs, fetches, fit, hire, nightOdds, noSale, noStep, of, offerFor, paper, priced, putUp, sellCar, setPrice, site, step, takeOut, wash, washRoom } from '../src/sim/dealing';
+import { asking, buy, stock, type Place } from '../src/sim/carlots';
+import { DEAL, buyIn, dealing, dropOffs, fetches, fit, hire, nightOdds, noSale, noStep, of, paper, priced, putUp, sellCar, setPrice, site, step, takeOut, wash, washRoom } from '../src/sim/dealing';
 import { me, valet } from '../src/sim/needs';
 import { Sim, type State } from '../src/sim/sim';
 import { carLotsOf, frameOf } from '../src/world/carlots';

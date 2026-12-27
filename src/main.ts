@@ -105,6 +105,8 @@ import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms, useLamps } from './render/light';
 import { outOfTown } from './world/country';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
+import { portraits } from './render/portrait';
+import { setPortraits } from './ui/talkwith';
 import { inSlot } from './sim/arms';
 import { builtSoFar } from './sim/upgrades';
 import { dexterity, me, piece, type Self } from './sim/needs';
@@ -119,6 +121,7 @@ import { escapeScene } from './ui/escapeScene';
 import { SlipView } from './render/slip';
 import { SlipWindow } from './ui/slip';
 import { money } from './core/money';
+import { note } from './sim/notices';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -146,6 +149,7 @@ const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); 
 const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
+setPortraits(portraits(psx.gl));
 const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
 
@@ -163,7 +167,7 @@ class Session {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     nameGangs(sim.city.gangs); racesPanel(this.panel);
     this.game = new Game(sim, {
-      sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
+      sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast: (t, tone) => toast(t, tone, sim), flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
       cycles: (lot, id) => this.show(() => openCycles(this.game, this.panel, lot, id)),
       carlot: key => this.show(() => this.panel.open(() => carView(this.game, key))),
@@ -303,7 +307,8 @@ function outfit({ worn }: Self): Body['wears'] {
   const top = piece(worn.top ?? 'tee'), suit = worn.top === 'suit', cut = { tee: 'tee', knockoff: 'tee', hoodie: 'hoodie', track: 'track', leather: 'leather', puffer: 'puffer', suit: 'suit' } as const;
   return { top: cut[worn.top as keyof typeof cut] ?? 'tee', topColor: top.color, shoes: piece(worn.shoes ?? 'worn').color, shoe: worn.shoes === 'loafers' ? 'loafer' : 'sneaker', hat: 'none', shades: 0, gloves: 0, mouth: 'none', watch: worn.watch ? piece(worn.watch).color : 0, bottom: suit ? 'slacks' : 'jeans', bottomColor: suit ? top.color : 0x2c3a55, neckwear: worn.chain ? 'chain' : 'none', neckColor: worn.chain ? piece(worn.chain).color : 0 };
 }
-function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
+function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info', sim: Sim | undefined = session?.game.sim) {
+  if (playing && sim) note(sim.state, text, tone);
   const box = $('toasts'), d = document.createElement('div'); d.append(rich(text)); d.className = tone; box.append(d);
   while (box.children.length > 5) box.firstElementChild!.remove();
   setTimeout(() => d.remove(), 3500 + text.length * 35);
@@ -318,13 +323,15 @@ function begin(sim: Sim | null) {
   if (sim) {
     session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
     setScenarioStreet(session.game);
+    // In play first, so that what is said next is kept with the messages.
+    enter();
     const kin = cousin(sim)!, bar = kin.lot;
     // A scenario has its own first thing to point the way to, so the bar is only named.
     if (!sim.state.x.scenario.id) session.screens.mark(bar);
     toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's ${sim.state.x.scenario.id ? 'on your map' : 'marked on your map'}.`);
     toast('Need supplies? Order them on your computer at home: walk up to it and press E.');
-  }
-  enter();
+    session.save();
+  } else enter();
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** A game that has ended: nothing more is played, and shutting the screen goes to the title. */
@@ -408,7 +415,11 @@ addEventListener('keydown', e => {
   if (open) {
     const menus = options.newMenus;
     // In the new menus Esc steps back one screen, M goes to the map and the number keys pick a section.
-    if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
+    // In a conversation the numbers are the replies, Space finishes the line, and Esc puts a tab away before it leaves.
+    if (session.panel.talking && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); session.panel.choose(Number(e.code.slice(5)) - 1); }
+    else if (session.panel.talking && e.code === 'Space') { e.preventDefault(); session.panel.hurry(); }
+    else if (session.panel.talking && e.code === 'Escape' && (session.panel.shutSheet() || session.panel.canBack)) { e.preventDefault(); if (session.panel.canBack) session.panel.back(); }
+    else if (menus && e.code === 'Escape' && session.panel.canBack) { e.preventDefault(); session.panel.back(); }
     else if (menus && e.code === 'KeyM' && !session.screens.onMap && !g.mini && !g.bay) { e.preventDefault(); session.panel.close(); session.show(() => session.screens.phone('Map')); }
     else if (['Escape', 'Tab', 'KeyM'].includes(e.code)) { e.preventDefault(); session.panel.close(); }
     else if (menus && /^Digit[1-9]$/.test(e.code)) session.panel.jump(Number(e.code.slice(5)) - 1);
