@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Rolling hills around town and the county now have wooded slopes, wild ground cover and stepped retaining walls beneath hillside homes.
+
 ## 0.80.0
 
 - The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or large club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.
