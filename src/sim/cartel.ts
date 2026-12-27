@@ -4,13 +4,12 @@
  * not rivals, and the player can deal with both. The salt cartel is polished, the Brick cartel is loud.
  */
 import { money } from '../core/money';
-import { dist2, hashSeed, Rng } from '../core/rng';
-import { lotPoint } from '../world/city';
+import { hashSeed, Rng } from '../core/rng';
 import { isHurt, laidUp, wound } from './crew';
-import { hotelsOf } from '../world/hotels';
 import { ITEMS, ITEM_KEYS, type Item } from './data';
 import type { Feature } from './features';
 import { newcomer } from './missions';
+import { building, hideText, ship, utilityLot, type Hide, type Shipment } from './shipments';
 import type { Person, Result, Sim } from './sim';
 
 export interface CartelSpec {
@@ -39,6 +38,8 @@ export interface Account {
   who: number; met: boolean; /** Orders paid for. */ orders: number; /** Added to the price and taken off the limit for saying no. */ sour: number; short: number;
   /** The hour the next order can be placed. */ next: number; debt: { amount: number; by: number; missed: number } | null; favor: Favor | null; /** The day of the next favor. */ ask: number;
   /** Where this one does business, if it was picked when they turned up. */ at?: number;
+  /** Orders not all picked up yet, and how the last one was hidden. */ ship?: Shipment[]; last?: Hide;
+  /** The concierge who keeps bags for the salt contact, and their building. */ desk?: { who: number; lot: number };
 }
 export type Cartels = Record<CartelId, Account>;
 
@@ -46,18 +47,20 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 const blank = (): Account => ({ who: -1, met: false, orders: 0, sour: 0, short: 0, next: 0, debt: null, favor: null, ask: 0 });
 export const accountOf = (sim: Sim, id: CartelId) => sim.state.x.cartel[id];
 
-/** Where a contact does business: salts in a hotel lobby, Brick in a garage somewhere else in town. */
+/** Where a contact does business: salts in a building's utility room, Brick in the back of a garage somewhere else in town. */
 export function meetLot(sim: Sim, id: CartelId): number {
-  if (id === 'sparkle') return hotelsOf(sim.city).at(-1)?.lot ?? sim.city.home;
-  const x = accountOf(sim, id); if (x.at !== undefined) return x.at;
+  const x = accountOf(sim, id); if (id === 'sparkle') return x.at ?? utilityLot(sim);
+  if (x.at !== undefined) return x.at;
   const garages = sim.city.lots.filter(l => l.biz === 'garage' && !l.slant && !l.mark && !l.civic && !l.grown && sim.bizAt(l.id)?.faction !== 0);
-  return garages.length ? new Rng(hashSeed(`garage ${sim.state.seed}`)).pick(garages).id : hotelsOf(sim.city)[0]?.lot ?? sim.city.home;
+  return garages.length ? new Rng(hashSeed(`garage ${sim.state.seed}`)).pick(garages).id : utilityLot(sim);
 }
 /** The contact joins the city the first time they are needed, so a game that never gets that far plays as it did. */
 export function contactOf(sim: Sim, id: CartelId): Person {
   const x = accountOf(sim, id);
-  if (x.who < 0) { x.at = id === 'brick' ? meetLot(sim, id) : undefined; const p = newcomer(sim, new Rng(hashSeed(`cartel ${id} ${sim.state.seed}`)), meetLot(sim, id)); p.job = 'owner'; x.who = p.id; }
-  return sim.state.people[x.who];
+  if (x.who < 0) { x.at = meetLot(sim, id); const p = newcomer(sim, new Rng(hashSeed(`cartel ${id} ${sim.state.seed}`)), meetLot(sim, id)); p.job = 'owner'; x.who = p.id; }
+  // Kept, so it stays put as the city grows. A save from before the back rooms gets it here.
+  const p = sim.state.people[x.who]; x.at ??= meetLot(sim, id); p.lot = x.at;
+  return p;
 }
 
 /** Whether the player already has stock or machines of this line, as in a save from before the cartel. */
@@ -71,11 +74,13 @@ function big(sim: Sim, id: CartelId) {
   if (id === 'brick') return earned >= CARTEL.corner && Object.keys(sim.state.x.corners.pitches).length > 0;
   return earned >= CARTEL.notice && sim.owned().some(b => sim.kind(b) !== 'home' || sim.has(b.lot, 'clubbar'));
 }
+/** Where to look for a contact, to go after "Look for them" and the like. */
+export const whereIs = (sim: Sim, id: CartelId) => `${id === 'brick' ? 'in the back office at' : 'in the utility room at'} ${building(sim, meetLot(sim, id))}`;
 export function approach(sim: Sim, id: CartelId) {
   const x = accountOf(sim, id); if (x.met || !(inLine(sim, id) || big(sim, id))) return;
   x.met = true; x.ask = sim.state.day + CARTEL.favor[0];
   contactOf(sim, id);
-  sim.say(`${CARTELS[id].word}. Look for them ${id === 'brick' ? 'at' : 'in the lobby of'} ${sim.lotName(meetLot(sim, id))}`, 'good');
+  sim.say(`${CARTELS[id].word}. Look for them ${whereIs(sim, id)}`, 'good');
 }
 
 export const priceOf = (sim: Sim, id: CartelId) => { const c = CARTELS[id], x = accountOf(sim, id); return Math.max(c.floor, c.price - x.orders * c.step) + x.sour; };
@@ -86,14 +91,6 @@ export function shut(sim: Sim, id: CartelId): string {
   if (x.debt) return 'Pay what you owe first.';
   return sim.now() < x.next ? `The next shipment is ${Math.ceil((x.next - sim.now()) / 24) === 1 ? 'a day' : `${Math.ceil((x.next - sim.now()) / 24)} days`} out.` : '';
 }
-/** Crates left on the pavement somewhere in town, a different spot each time, with a marker on them. */
-function drop(sim: Sim, id: CartelId, n: number) {
-  const s = sim.state, k = CARTELS[id].item, rng = new Rng(hashSeed(`drop ${id} ${s.seed} ${s.day} ${s.nextId}`));
-  const lots = sim.city.lots.filter(l => !l.grown && !l.mark && !l.slant && !l.barn && !sim.city.corners[l.corner].roads), from = lotPoint(sim.city.lots[sim.city.home], 0);
-  const near = lots.filter(l => { const p = lotPoint(l, 0); return dist2(p.x, p.z, from.x, from.z) < 300 ** 2; }), lot = rng.pick(near.length ? near : lots), q = lotPoint(lot, -1.6);
-  for (let i = 0; n > 0; i++) { const c = Math.min(n, ITEMS[k].crate); s.crates.push({ id: s.nextId++, item: k, furn: null, n: c, x: q.x + i * 0.7, y: 0.2, z: q.z, drop: { x: q.x + i * 0.7, z: q.z } }); n -= c; }
-  return lot.id;
-}
 export function order(sim: Sim, id: CartelId, n: number, credit: boolean): Result {
   const c = CARTELS[id], x = accountOf(sim, id), name = ITEMS[c.item].name.toLowerCase(), why = shut(sim, id);
   if (why) return no(why);
@@ -102,8 +99,8 @@ export function order(sim: Sim, id: CartelId, n: number, credit: boolean): Resul
   if (!credit) { if (sim.state.dirty < cost) return no(`You need ${money(cost)} in cash.`); sim.state.dirty -= cost; sim.bump('paidSupplies', cost); x.orders++; }
   else x.debt = { amount: cost, by: sim.now() + c.credit, missed: 0 };
   x.next = sim.now() + c.every; sim.bump('cartelOrders');
-  const lot = drop(sim, id, n);
-  return ok(`${n} ${name} are waiting outside ${sim.directions(lot)}.${credit ? ` ${money(cost)} is due in ${c.credit / 24} days.` : ''}`);
+  const q = ship(sim, id, n);
+  return ok(`${n} ${name} are waiting in ${hideText(sim, q)}.${credit ? ` ${money(cost)} is due in ${c.credit / 24} days.` : ''}`);
 }
 export function payDebt(sim: Sim, id: CartelId): Result {
   const x = accountOf(sim, id), d = x.debt; if (!d) return no('You owe nothing.');
@@ -196,6 +193,7 @@ export const cartel = {
       const x = accountOf(sim, id);
       approach(sim, id);
       if (!x.met) continue;
+      contactOf(sim, id);
       if (x.debt && sim.now() >= x.debt.by) collect(sim, id);
       favors(sim, id);
     }
