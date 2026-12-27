@@ -35,7 +35,7 @@ describe('selling on corners', () => {
   });
   it('leaves what the machines there need, and says once a day that nothing is left', () => {
     const { s, b, c, p } = set(new Sim(4), 'weed', 0); furnish(s, b.lot, 'dryer'); const need = FURN.dryer.recipe!.needs.weed ?? 0; b.store.weed = need * 2;
-    expect(supply(s, p, 'weed').n).toBe(0); b.store.shake = 5; expect(supply(s, p, 'weed')).toEqual({ item: 'shake', n: 5 }); b.store.shake = 0;
+    expect(supply(s, p, 'weed').n).toBe(0); b.store.shake = 5; expect(supply(s, p, 'weed').n).toBe(0); b.store.drybags = 5; expect(supply(s, p, 'weed')).toEqual({ item: 'drybags', n: 5 }); b.store.shake = 0; b.store.drybags = 0;
     let told = 0; const say = s.say.bind(s); s.say = (t, ...r) => { if (/left to sell/.test(t)) told++; say(t, ...r); }; days(s, c, 2); expect(told).toBeGreaterThan(0); expect(told).toBeLessThanOrEqual(3);
   });
   it('turns each corner its own way, which wears off, roughness last', () => {

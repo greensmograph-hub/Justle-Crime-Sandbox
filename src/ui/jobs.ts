@@ -3,6 +3,7 @@
  * colour, and where it is. No DOM in here, so it is tested on its own. The page itself is in jobpane.ts.
  */
 import type { Game } from '../game/game';
+import { DRY, buyerOf, dryBuyer } from '../sim/drybuyer';
 import { bustText, hoursFor as bustHours, type Bust } from '../sim/bust';
 import { ITEMS } from '../sim/data';
 import { of as exporterOf, yardOf } from '../sim/exporter';
@@ -20,7 +21,7 @@ export type Stage = 'plan' | 'underway' | 'done';
 export interface Spot { x: number; z: number; label: string }
 export type Work =
   | { kind: 'errand'; job: Errand } | { kind: 'bust'; bust: Bust } | { kind: 'pest'; call: Call } | { kind: 'hotel'; desk: HotelDesk }
-  | { kind: 'exporter' } | { kind: 'big'; big: Big } | { kind: 'render'; gig: Gig };
+  | { kind: 'exporter' } | { kind: 'pillows' } | { kind: 'big'; big: Big } | { kind: 'render'; gig: Gig };
 export interface Entry { id: string; emoji: string; title: string; status: string; level: Level; stage: Stage; at?: Spot; work: Work }
 /** Hours left at which a job turns red. */
 export const SOON = 6;
@@ -52,6 +53,8 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
     const d = h.deal; if (!d) continue; const full = d.got >= d.n;
     add(`h${h.lot}`, '🏨', `${sim.lotName(h.lot)} · ${ITEMS[d.item].name}`, full ? 'done' : 'underway', full ? ['cash', 'Order filled'] : left(g, d.due) < SOON * 2 ? ['bad', 'Due soon'] : d.missed ? ['bank', 'Came up short'] : ['you', `${d.got} / ${d.n} delivered`], { kind: 'hotel', desk: h }, lotSpot(g, h.lot));
   }
+  const pillows = dryBuyer(sim).offer;
+  if (pillows) add('pillows', '🛏️', `Dry weed for ${buyerOf(sim)!.first}`, 'underway', [s.day >= pillows.until ? 'bad' : 'bank', s.day >= pillows.until ? 'Gone tomorrow' : pillows.got ? `${pillows.got} handed over` : 'Waiting for you'], { kind: 'pillows' }, lotSpot(g, pillows.lot));
   const x = exporterOf(sim);
   if (x.vouched) {
     const open = x.list.filter(w => w.state === 'open' || w.state === 'taken').length, y = yardOf(sim.city);
@@ -64,4 +67,4 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
   for (const q of s.online.gigs.filter(q => q.taken)) add(`g${q.id}`, '🖥️', `Render for ${q.client}`, 'underway', clock(left(g, q.due), 'you', `${Math.floor(q.frames - q.left)} / ${q.frames} frames`), { kind: 'render', gig: q });
   return out.sort((a, b) => RANK[a.level] - RANK[b.level]);
 }
-export const payText = (g: Game, e: Entry) => { const w = e.work; return w.kind === 'errand' ? money(w.job.pay) : w.kind === 'bust' ? money(w.bust.pay) : w.kind === 'pest' ? money(w.call.pay) : w.kind === 'render' ? money(w.gig.pay) : ''; };
+export const payText = (g: Game, e: Entry) => { const w = e.work; return w.kind === 'errand' ? money(w.job.pay) : w.kind === 'bust' ? money(w.bust.pay) : w.kind === 'pest' ? money(w.call.pay) : w.kind === 'render' ? money(w.gig.pay) : w.kind === 'pillows' ? `${money(DRY.each)} each` : ''; };
