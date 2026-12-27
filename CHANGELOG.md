@@ -11,6 +11,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
 - Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
+- Bridges have caged footways along their outer sides: hoops, chain link, hand rails and tagged concrete, and people walk across them. Games you already have get them too.
 - Motorcycles: the wheels no longer wobble as they turn. The three models were posed leaning on their stands, so their wheels sat tilted; the bikes now stand straight when ridden, and the red 80s bike's side stand is on the side it leans to when parked.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.
 - Federal prison: the sentence now plays out slowly in pictures, from the court to the gate, with a picture for every year and the news from outside. Skipping it takes two presses.
