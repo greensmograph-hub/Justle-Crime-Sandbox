@@ -317,8 +317,8 @@ const workshop = (kind: 'planter' | 'still', item: 'soil' | 'sugar', n: number, 
 function hall(s: Sim) {
   const near = (l: Lot) => { const a = lotPoint(l, 0), b = lotPoint(home(s), 0); return (a.x - b.x) ** 2 + (a.z - b.z) ** 2; };
   const halls = s.city.lots.filter(l => !l.biz && !l.slant).sort((a, b) => near(a) - near(b)).flatMap(l => [...planOf(s.city, l.id).units].filter(([, u]) => u.kind === 'warehouse' && u.level === 0).map(([id]) => id));
-  const lot = halls.find(id => s.space(id) >= 130) ?? halls[0];
-  s.buyFlat(lot, true); return lot;
+  // Somebody else may already have one, so go down the list until one can be had.
+  return [...halls.filter(id => s.space(id) >= 130), ...halls].find(id => s.buyFlat(id, true).ok)!;
 }
 /** Spreads a casino's pieces about a hall: the bar at the back, the tables down both sides with room to walk between them. */
 function casinoFloor(s: Sim, lot: number) {
@@ -1222,7 +1222,7 @@ export const CHECKS: Check[] = [
       }; })() },
   ]),
   ...group('New: Car lots', [
-    { id: 'lot-junk', title: 'The junk lot', todo: 'Walk the rows. Look over a few beaters, haggle on one, then buy it with cash and drive it out. Try one you can\u2019t afford too.', expect: 'A gravel yard behind chain link with a sliding gate, the RUST sign, a trailer, a dog, stripped shells and pressed cars. Prices on the windshields, $300 to $900. The beaters look worn and drive worse until they are fixed. No police come for a car you paid for.', go: lotVisit(0, 13, 1200, 0) },
+    { id: 'lot-junk', title: 'The junk lot', todo: 'Walk the rows. Look over a few beaters, haggle on one, then buy it with cash and drive it out. Try one you can\u2019t afford too.', expect: 'A gravel yard behind chain link with a sliding gate, the RUST sign, a trailer, a dog, stripped shells and pressed cars. Prices on the windshields, mostly $300 to $900, more for a van. The beaters look worn and drive worse until they are fixed. No police come for a car you paid for.', go: lotVisit(0, 13, 1200, 0) },
     { id: 'lot-used', title: 'The used car lot', todo: 'Pick a car, take the test drive and bring it back. Then buy one with your old car in part exchange. Come back after 9 PM.', expect: 'Asphalt, pennants, light poles, the AUTO SALE sign and a salesman who won\u2019t stop talking. $900 to $3,500, cash or bank. The test drive ends when you stop back on the lot. At night it is shut and lit.', go: lotVisit(1, 13, 800, 6000) },
     { id: 'lot-dealer', title: 'The dealership', todo: 'Look over the cars in the showroom and outside, dressed as you are. Then dress up and try again.', expect: 'A glass showroom with two cars inside, one turning on a platform, the ARC sign and a neat row outside. Bank money only. They turn you away until you have some style, and say so.', go: lotVisit(2, 13, 0, 30000) },
     { id: 'lot-shopcars', title: 'Cars at the body shop', todo: 'Go to a few body shops on different weeks. Look for a car or two parked out front, and buy one with cash. Then break into a car on any lot and drive off.', expect: 'Some days a body shop has one or two tired cars for sale, some days none. Taking one without paying is car theft like any other.', go: lotVisit(0, 13, 2500, 0) },

@@ -40,7 +40,7 @@ function you(g: Game): Row[] {
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
     ...(s.ride ? [{ h: 'Your car', tone: 'you' } as Row, { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(valetCost(sim))}, repairs included`, off: sim.state.dirty < valetCost(sim), run: () => callCar(g) } as Row]
-      : sim.state.x.unlocks.all ? [{ h: 'Your car', tone: 'you' } as Row, { chips: [{ text: 'No car' }] } as Row, { tip: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' } as Row] : []),
+      : sim.state.x.unlocks.all ? [{ h: 'Your car', tone: 'you' } as Row, { chips: [{ text: 'No car' }] } as Row, { tip: `${lotsSell(sim) ? 'Car lots sell cars.' : 'Garages sell cars for clean money.'} A stolen one counts for less, and dents show.` } as Row] : []),
     { h: 'If you are arrested', tone: 'bad', n: ARRESTS[s.arrest].name }, { tip: ARRESTS[s.arrest].note },
   ];
 }
