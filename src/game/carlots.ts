@@ -5,6 +5,7 @@
 import { money } from '../core/money';
 import { LOTS, asking, buy, buyForCrew, forSale, lotsSell, noBuy, offerAt, open, placeName, stock, stolenFrom, of, type Offer, type Place } from '../sim/carlots';
 import { me } from '../sim/needs';
+import { of as dealt, owns, paper, putUp, sellCar, site, takeOut, lotName, type Buyer, type Unit } from '../sim/dealing';
 import type { Result } from '../sim/sim';
 import { groundHeight, lotFrame, lotOf, SIDEWALK } from '../world/city';
 import { PLATFORM, bayPoint, baysOf, carLotsOf, frameOf, officeOf, onCarLot, turnOf, type CarLot } from '../world/carlots';
@@ -18,14 +19,15 @@ import { paid } from './juice';
 import { keepRide } from './needs';
 import { unseen } from './schedule';
 import type { Car } from './traffic';
+import { CLEAN } from '../sim/carworth';
 import { fresh } from '../sim/damage';
 
 /** How near a lot comes to life, how long a test drive lasts and how far it may go, and the seconds of grace after being told to turn back. */
 export const LOT = { near: 110, shop: 90, drive: 60, far: 220, grace: 20 };
 interface Test { key: string; car: Car; t: number; late: number; damage: number; told: number }
-interface Live { cars: Map<string, Car>; wrecks: Map<number, Car[]>; think: number; talk: number; test: Test | null }
+interface Live { cars: Map<string, Car>; /** The player's own, on their lot, by number. */ own: Map<number, Car>; wrecks: Map<number, Car[]>; think: number; talk: number; test: Test | null }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, (s = { cars: new Map(), wrecks: new Map(), think: 0, talk: 3, test: null })); return s; };
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, (s = { cars: new Map(), own: new Map(), wrecks: new Map(), think: 0, talk: 3, test: null })); return s; };
 const far = (g: Game, x: number, z: number) => Math.hypot(x - g.player.x, z - g.player.z);
 const middle = (l: CarLot) => ({ x: (l.x0 + l.x1) / 2, z: (l.z0 + l.z1) / 2 });
 export const testing = (g: Game) => live(g).test;
@@ -57,16 +59,76 @@ function show(g: Game, o: Offer): Car {
   g.traffic.look(c, o.harm ? structuredClone(o.harm) : fresh());
   return c;
 }
+/** The player's own cars, standing in the bays of their lot. */
+function own(g: Game, s: Live) {
+  const i = site(g.sim), x = dealt(g.sim), l = carLotsOf(g.city)[i];
+  const near = !!x.level && !!l && far(g, middle(l).x, middle(l).z) < LOT.near, here = new Set(g.traffic.cars);
+  for (const [id, c] of s.own) {
+    const u = x.cars.find(q => q.id === id);
+    // Broken into and driven off: it stops being stock.
+    if (c.stolen) { x.cars = x.cars.filter(q => q !== u); c.unit = undefined; s.own.delete(id); continue; }
+    if (near && u && here.has(c)) { if (c.damage !== u.damage) { c.damage = u.damage; g.traffic.look(c, u.harm ? structuredClone(u.harm) : fresh()); } continue; }
+    g.traffic.cars = g.traffic.cars.filter(q => q !== c); s.own.delete(id);
+  }
+  if (!near) return;
+  const bays = baysOf(l);
+  for (const u of x.cars) {
+    if (s.own.has(u.id)) continue;
+    const used = new Set([...s.own.values()].map(c => `${c.x.toFixed(1)},${c.z.toFixed(1)}`)), q = bays.map(b => bayPoint(l, b)).find(p => !used.has(`${p.x.toFixed(1)},${p.z.toFixed(1)}`));
+    if (q) s.own.set(u.id, stand(g, u, q));
+  }
+}
+function stand(g: Game, u: Unit, q: { x: number; z: number; yaw: number }): Car {
+  const c = g.traffic.dress(q.x, q.z, q.yaw, u.color, u.kind);
+  g.traffic.decor.pop(); g.traffic.cars.push(c);
+  c.damage = u.damage; c.rough = u.rough; c.unit = u.id;
+  g.traffic.look(c, u.harm ? structuredClone(u.harm) : fresh());
+  return c;
+}
+/** The car for the windshield price, if it is one of the player's own. */
+export const unitOfCar = (g: Game, c: Car) => (c.unit === undefined ? undefined : dealt(g.sim).cars.find(u => u.id === c.unit));
+
+/** The player's car goes, so the one in the street goes with it. */
+function gone(g: Game) { const c = g.traffic.bought(); if (!c) return; g.traffic.cars = g.traffic.cars.filter(q => q !== c); if (g.lastCar === c) g.lastCar = null; }
+export function sellRide(g: Game, to: Buyer, bank: boolean): Result {
+  if (g.driving?.bought) return { ok: false, text: 'Get out of it first.' };
+  keepRide(g); const r = sellCar(g.sim, to, bank); if (r.ok) gone(g); return r;
+}
+export function putUpRide(g: Game): Result {
+  if (g.driving?.bought) return { ok: false, text: 'Get out of it first.' };
+  keepRide(g); const r = putUp(g.sim); if (r.ok) { gone(g); live(g).think = 0; } return r;
+}
+export function takeOutCar(g: Game, id: number): Result {
+  if (g.driving) return { ok: false, text: 'One car at a time.' };
+  const s = live(g), spot = s.own.get(id); if (!spot) return { ok: false, text: 'Come to the lot for it.' };
+  keepRide(g); const old = g.traffic.bought(), last = !g.lastCar || g.lastCar === old, r = takeOut(g.sim, id); if (!r.ok) return r;
+  s.own.delete(id); spot.unit = undefined;
+  const mine = g.traffic.bring(me(g.sim).ride!, spot); if (last) g.lastCar = mine;
+  keepRide(g); s.think = 0; return r;
+}
+/** A car the player took that is standing on their lot. */
+export function stolenOnLot(g: Game): Car | null {
+  const c = g.lastCar, l = carLotsOf(g.city)[site(g.sim)];
+  return c && l && c !== g.driving && c.stolen && !c.bought && c.crew === undefined && c.mode === 'parked' && g.traffic.cars.includes(c) && !SPECS[c.kind].pedal && c.kind in CLEAN && onCarLot(l, c.x, c.z, 4) ? c : null;
+}
+export function paperCar(g: Game): Result {
+  const c = stolenOnLot(g); if (!c) return { ok: false, text: 'Drive it onto the lot first.' };
+  const r = paper(g.sim, c); if (r.ok) { g.traffic.cars = g.traffic.cars.filter(q => q !== c); g.lastCar = null; live(g).think = 0; } return r;
+}
+export function drop(g: Game): string {
+  const f = frameOf(carLotsOf(g.city)[site(g.sim)]), [x, z] = f.at(f.w / 2, f.d - 4.6); g.waypoint = { x, z, label: lotName(g.sim) }; return 'Marked on your map.';
+}
+
 /** Stripped shells in the bays the junk lot isn't using. */
 function shells(g: Game, s: Live, i: number) {
-  const l = carLotsOf(g.city)[i]; if (l.tier !== 0 || s.wrecks.has(i)) return;
+  const l = carLotsOf(g.city)[i]; if (l.tier !== 0 || s.wrecks.has(i) || owns(g.sim, i)) return;
   // The last bay, and the back corner beside the trailer. The other corner has the pressed cars, see render/carlots.ts.
   const { d } = frameOf(l), corners = [{ u: 2.8, v: d - 4.6, side: 0 as const }];
   s.wrecks.set(i, [...baysOf(l).slice(5), ...corners].map((b, n) => { const q = bayPoint(l, b), c = g.traffic.dress(q.x, q.z, q.yaw + [0.2, 0.35, -0.5][n % 3], 0, 'wreck'); g.traffic.decor.pop(); g.traffic.cars.push(c); return c; }));
 }
 function cars(g: Game, s: Live) {
   const want = new Map<string, Offer>();
-  for (const p of near(g)) { for (const o of stock(g.sim, p)) want.set(o.key, o); if ('lot' in p) shells(g, s, p.lot); }
+  for (const p of near(g)) { if (!('lot' in p && owns(g.sim, p.lot))) { for (const o of stock(g.sim, p)) want.set(o.key, o); } if ('lot' in p) shells(g, s, p.lot); }
   const here = new Set(g.traffic.cars);
   for (const [key, c] of s.cars) {
     // Sold, stolen or driven away: it is nobody's stock any more.
@@ -74,7 +136,8 @@ function cars(g: Game, s: Live) {
     if (!want.has(key) && (!forSale(g.sim, offerAt(g.sim, c.sale.place, c.sale.slot)) || unseen(g, { x: c.x, y: 0, z: c.z }) || far(g, c.x, c.z) > LOT.near + 30) && s.test?.car !== c) { g.traffic.cars = g.traffic.cars.filter(q => q !== c); s.cars.delete(key); }
   }
   for (const [key, o] of want) if (!s.cars.has(key)) s.cars.set(key, show(g, o));
-  for (const [i, list] of s.wrecks) { const m = middle(carLotsOf(g.city)[i]); if (far(g, m.x, m.z) > LOT.near + 30 || list.some(c => !here.has(c))) { g.traffic.cars = g.traffic.cars.filter(c => !list.includes(c)); s.wrecks.delete(i); } }
+  own(g, s);
+  for (const [i, list] of s.wrecks) { const m = middle(carLotsOf(g.city)[i]); if (owns(g.sim, i) || far(g, m.x, m.z) > LOT.near + 30 || list.some(c => !here.has(c))) { g.traffic.cars = g.traffic.cars.filter(c => !list.includes(c)); s.wrecks.delete(i); } }
 }
 
 /** The car on the showroom's platform goes round with it, up on top, for as long as it stands where it was put. */
@@ -93,7 +156,7 @@ export const staffKey = (lot: number) => `carlot${lot}`;
 export const staffLot = (a: Actor) => (a.kept?.startsWith('carlot') ? Number(a.kept.slice(6)) : -1);
 function staff(g: Game, s: Live) {
   carLotsOf(g.city).forEach((l, i) => {
-    const m = middle(l), had = g.crowd.list.filter(a => a.kept === staffKey(i)), wanted = far(g, m.x, m.z) < 70 && open(g.sim, { lot: i }) && s.test?.car.sale?.place && (s.test.car.sale.place as { lot?: number }).lot === i ? false : far(g, m.x, m.z) < 70 && open(g.sim, { lot: i });
+    const m = middle(l), had = g.crowd.list.filter(a => a.kept === staffKey(i)), wanted = (!owns(g.sim, i) || !!dealt(g.sim).staff.salesman) && (far(g, m.x, m.z) < 70 && open(g.sim, { lot: i }) && s.test?.car.sale?.place && (s.test.car.sale.place as { lot?: number }).lot === i ? false : far(g, m.x, m.z) < 70 && open(g.sim, { lot: i }));
     if (!wanted) { if (had.length) g.crowd.list = g.crowd.list.filter(a => !had.includes(a) || (a.mode === 'fight' || !unseen(g, a))); return; }
     if (had.length) return;
     const f = frameOf(l), [, v0] = officeOf(l), places = l.tier === 2 ? [[f.w / 2 - 6.4, v0 + 1.5], [f.w / 2 + 4.5, v0 + 3]] : [[f.w / 2 + 1.4, v0 - 1.1]];
@@ -189,6 +252,12 @@ export const carlotsPlay: Play = {
   },
   targets(g, close, out) {
     if (g.driving) return;
+    const l = carLotsOf(g.city)[site(g.sim)];
+    if (l && dealt(g.sim).level) {
+      const f = frameOf(l), [x, z] = f.at(f.w / 2, officeOf(l)[1] - 0.6);
+      if (close(x, z, 2.6)) out.push({ x, y: 1.4, z, reach: 3, label: 'Run your lot', act: () => g.hooks.carlot('run') });
+      for (const [id, c] of live(g).own) if (close(c.x, c.z, 4.5) && Math.abs(c.y - g.player.y) <= 1.6) out.push({ x: c.x, y: c.y + 1, z: c.z, reach: 3.6, label: `Your ${SPECS[c.kind].name} for sale`, act: () => g.hooks.carlot(`own:${id}`) });
+    }
     for (const [key, c] of live(g).cars) {
       const sale = c.sale; if (!sale || !close(c.x, c.z, 4.5) || Math.abs(c.y - g.player.y) > 1.6) continue;
       const o = offerAt(g.sim, sale.place, sale.slot);

@@ -128,10 +128,11 @@ interface Moving { lot: number; mesh: THREE.Mesh; open: number }
 /** The gates, the turning platform, the pressed cars and the price on each windshield. */
 export class CarLotView {
   readonly group = new THREE.Group();
+  /** What the player has added to their own lot, and as what it was last put up. */ private mine = new THREE.Group(); private built = '';
   private city: City | null = null; private gates: Moving[] = []; private stills: Moving[] = []; private tags = new Map<Car, Tag>();
   constructor(private material: THREE.Material, private cars: CarModels) {}
   private build(city: City) {
-    this.city = city; this.group.clear(); this.gates = []; this.stills = []; this.drop();
+    this.city = city; this.group.clear(); this.group.add(this.mine); this.built = ''; this.gates = []; this.stills = []; this.drop();
     carLotsOf(city).forEach((l, lot) => {
       const f = frameOf(l), put = (key: CarLotPiece, u: number, v: number, turn = 0) => {
         const mesh = carLotPiece(key, this.material, this.cars), [x, z] = f.at(u, v);
@@ -144,6 +145,22 @@ export class CarLotView {
   }
   private drop(car?: Car) {
     for (const [c, t] of this.tags) { if (car && c !== car) continue; this.group.remove(t.card); (t.card.getObjectByName('price') as THREE.Mesh).geometry.dispose(); this.tags.delete(c); }
+  }
+  /**
+   * The player's own lot shows what it has become: a used lot gets pennants and a sign, a dealership its tower sign, and
+   * floodlights their poles.
+   */
+  dress(city: City, lot: number, level: number, lights: boolean) {
+    const key = `${lot}:${level}:${lights}`, l = carLotsOf(city)[lot]; if (key === this.built || this.city !== city) return;
+    this.built = key; this.mine.clear(); if (!l || !level) return;
+    const f = frameOf(l), put = (k: CarLotPiece, u: number, v: number, y = 0, wide = 1) => {
+      const mesh = carLotPiece(k, this.material, this.cars), [x, z] = f.at(u, v);
+      mesh.position.set(x, CURB + y, z); mesh.rotation.y = Math.atan2(-f.nx, -f.nz); mesh.scale.x = wide; this.mine.add(mesh);
+    };
+    if (level > 1) { put('pennants', f.w / 2, 0.5, 4.4 - HUNG, (f.w - 1.4) / PENNANTS); for (const u of [0.7, f.w - 0.7]) put('lightPole', u, 0.5); }
+    if (level === 2) put('poleSign', f.w - 3, 1.2);
+    if (level === 3) put('dealerSign', f.w - 2.4, 1.2);
+    if (lights) for (const u of [0.6, f.w - 0.6]) put('lightPole', u, f.d / 2);
   }
   /** `open` says whether a lot is trading. `seconds` turns the platform, the same clock that turns the car on it. */
   update(city: City, all: Car[], price: (c: Car) => number, open: (lot: number) => boolean, eye: { x: number; z: number }, seconds: number, dt: number) {
@@ -158,7 +175,7 @@ export class CarLotView {
     }
     const seen = new Set<Car>();
     for (const c of all) {
-      const fit = c.sale && WINDSHIELD[c.kind]; if (!fit || c.demo || c.mode !== 'parked' || !near(c, SEEN)) continue;
+      const fit = (c.sale || c.unit !== undefined) && WINDSHIELD[c.kind]; if (!fit || c.demo || c.mode !== 'parked' || !near(c, SEEN)) continue;
       seen.add(c);
       const cost = price(c);
       let t = this.tags.get(c);

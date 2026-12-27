@@ -1,0 +1,211 @@
+/**
+ * Selling cars and running a car lot of one's own: flipping a bought car to a lot or a private buyer, buying the junk lot
+ * and building it up, stocking it, staff, what happens to the cars at night, washing money and false papers.
+ * The street is in game/carlots.ts and the screens in ui/dealing.ts. Every number is in DEAL.
+ */
+import { money } from '../core/money';
+import { Rng } from '../core/rng';
+import { carLotsOf } from '../world/carlots';
+import { offerAt, stock, leave, asking } from './carlots';
+import { WORTH, cleanValue, repairCost, type Rough } from './carworth';
+import { payFrom } from './cash';
+import { carName } from './carstore';
+import type { Harm } from './damage';
+import type { Feature } from './features';
+import { me } from './needs';
+import { resale } from './racing';
+import type { CarKind } from '../game/carPhysics';
+import type { Result, Sim } from './sim';
+
+const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
+const ten = (n: number) => Math.round(n / 10) * 10;
+
+export const DEAL = {
+  /** Share of a car's worth that a lot and a private buyer give. */ lot: 0.75, private: 0.9,
+  /** Without repairs a sale gives back no more than this share of what was paid, so buying and selling straight back always loses. */ back: 0.92,
+  /** Most that one flip to a lot or a private buyer can make over what was paid. */ flip: 450, lotsADay: 2, privateADay: 1,
+  /** The three steps of a business: what it is, its price from the bank, the name it takes, the cars it holds. */
+  levels: [{ name: 'Junk lot', cost: 6000, needs: 3, room: 3, factor: 0.9, most: 300, sales: 1, wash: 200 }, { name: 'Used car lot', cost: 12000, needs: 12, room: 4, factor: 1, most: 500, sales: 1, wash: 500 }, { name: 'Dealership', cost: 30000, needs: 30, room: 6, factor: 1.1, most: 800, sales: 2, wash: 1000 }],
+  /** Asking prices, and the odds of a sale in each opening hour. */ prices: [{ name: 'Cheap', factor: 0.9, odds: 0.14 }, { name: 'Fair', factor: 1, odds: 0.08 }, { name: 'Dear', factor: 1.15, odds: 0.035 }], hours: [9, 19] as const,
+  wage: { salesman: 40, mechanic: 60, guard: 50 },
+  /** What the mechanic puts right in a day, and what the parts cost against a shop's charge. */ mend: 0.15, parts: 0.6,
+  /** Odds that something happens to a car in a night, and what each protection leaves of them. */ night: 0.2, gear: { fence: { cost: 500, leaves: 0.8 }, dog: { cost: 600, leaves: 0.6 }, lights: { cost: 800, leaves: 0.75 }, cameras: { cost: 1200, leaves: 0.7 } }, guarded: 0.35,
+  /** False papers: their price, cars a day, what one fetches against a clean one and at most, the odds the police come for it at the sale, and the fine. */ papers: 220, papersADay: 1, hot: 0.3, hotMost: 700, police: 0.2, fine: 500, heat: 12,
+};
+export type Staff = keyof typeof DEAL.wage;
+export type Gear = keyof typeof DEAL.gear;
+export interface Unit { id: number; kind: CarKind; color: number; damage: number; harm?: Harm; rough?: Rough; /** What it cost, and the damage it had then. Neither on a car that was won. */ paid?: number; bad?: number; /** It has false papers. */ hot?: boolean; /** Index into DEAL.prices. */ price: number }
+export interface Dealing {
+  /** 0 while the player owns no lot, then 1 to 3. */ level: number; /** What buyers make of the player's dealing: a point for every sale that paid. */ name: number;
+  cars: Unit[]; next: number; staff: Partial<Record<Staff, boolean>>; gear: Partial<Record<Gear, boolean>>;
+  /** Counted per day, and the day they count for. */ day: number; sold: number; toLots: number; toPeople: number; washed: number; papered: number;
+}
+export const of = (sim: Sim): Dealing => sim.state.x.dealing;
+function today(sim: Sim): Dealing {
+  const x = of(sim); if (x.day !== sim.state.day) Object.assign(x, { day: sim.state.day, sold: 0, toLots: 0, toPeople: 0, washed: 0, papered: 0 });
+  return x;
+}
+/** The lot the player can own: the junk lot, by its number, or -1 in a city without one. */
+export const site = (sim: Sim) => carLotsOf(sim.city).findIndex(l => l.tier === 0);
+export const owns = (sim: Sim, lot: number) => of(sim).level > 0 && lot === site(sim);
+export const level = (sim: Sim) => DEAL.levels[of(sim).level - 1];
+export const lotName = (sim: Sim) => carLotsOf(sim.city)[site(sim)]?.name ?? 'your lot';
+
+// ---------- what a car fetches ----------
+type Sold = { kind: string; damage: number; paid?: number; bad?: number; tune?: unknown };
+/**
+ * What a buyer pays. A car bought used fetches its worth, held to what was paid plus what has been put right since, and
+ * never more than `most` over what was paid. A car that was won fetches what it always has.
+ */
+export function fetches(c: Sold, factor: number, most: number): number {
+  if (c.paid === undefined) return resale({ kind: c.kind as CarKind, damage: c.damage });
+  const worth = cleanValue(c.kind) * Math.max(0.1, 1 - WORTH.wear * c.damage) * factor;
+  const mended = Math.max(0, (c.bad ?? c.damage) - c.damage) * cleanValue(c.kind) * WORTH.wear;
+  return ten(Math.max(0, Math.min(worth, c.paid * DEAL.back + mended, c.paid + most)));
+}
+const earned = (sim: Sim, got: number, paid: number | undefined) => { sim.bump('earned', got); sim.bump('carsSold'); if (paid !== undefined && got > paid) of(sim).name++; };
+
+// ---------- flipping ----------
+export type Buyer = 'lot' | 'private';
+export const offerFor = (c: Sold, to: Buyer) => fetches(c, DEAL[to], DEAL.flip);
+/** Why that sort of buyer takes no more cars today, or an empty string. */
+export function noSale(sim: Sim, to: Buyer): string {
+  const x = today(sim);
+  if (to === 'lot') return x.toLots >= DEAL.lotsADay ? 'The lots have had enough of your cars for today.' : '';
+  return x.toPeople >= DEAL.privateADay ? 'Nobody else is answering today. Try tomorrow.' : '';
+}
+/** Sells the player's own car, or one put away when `stored` is its number. Lots pay the way they charge: cash, or into the bank. */
+export function sellCar(sim: Sim, to: Buyer, bank: boolean, stored?: number): Result {
+  const why = noSale(sim, to); if (why) return no(why);
+  const c = stored === undefined ? me(sim).ride : sim.state.x.carstore.cars.find(q => q.id === stored); if (!c) return no('There is no car to sell.');
+  const got = offerFor(c, to), x = today(sim);
+  if (stored === undefined) me(sim).ride = null; else sim.state.x.carstore.cars = sim.state.x.carstore.cars.filter(q => q.id !== stored);
+  if (bank) sim.state.bank += got; else sim.state.dirty += got;
+  if (to === 'lot') x.toLots++; else x.toPeople++;
+  earned(sim, got, c.paid);
+  return ok(`Sold the ${carName(c)} for ${money(got)}${bank ? ', into the bank' : ' in cash'}.`);
+}
+
+// ---------- owning one ----------
+/** Why the next step can't be had, or an empty string. */
+export function noStep(sim: Sim): string {
+  const x = of(sim), next = DEAL.levels[x.level];
+  if (site(sim) < 0) return 'There is no lot to be had in this city.';
+  if (!next) return 'It is as grand as it gets.';
+  if (x.name < next.needs) return `Nobody will deal with you yet. Sell ${next.needs - x.name} more cars at a profit.`;
+  return sim.state.bank < next.cost ? `You have ${money(sim.state.bank)} in the bank, this needs ${money(next.cost)}.` : '';
+}
+export function step(sim: Sim): Result {
+  const why = noStep(sim); if (why) return no(why);
+  const x = of(sim), next = DEAL.levels[x.level]; sim.state.bank -= next.cost; x.level++;
+  return ok(x.level === 1 ? `${lotName(sim)} is yours.` : `${lotName(sim)} is now a ${next.name.toLowerCase()}.`);
+}
+export const room = (sim: Sim) => (of(sim).level ? level(sim).room - of(sim).cars.length : 0);
+const noRoom = (sim: Sim) => (of(sim).level === 0 ? 'You have no lot.' : room(sim) < 1 ? 'There is no bay left on your lot.' : '');
+function park(sim: Sim, c: Omit<Unit, 'id' | 'price'>) { const x = of(sim); x.cars.push({ ...c, id: x.next++, price: 1 }); }
+
+/** Cars people have brought round to sell, at the price they want. */
+export const dropOffs = (sim: Sim) => (of(sim).level ? stock(sim, { lot: site(sim) }) : []);
+export function buyIn(sim: Sim, key: string): Result {
+  const o = dropOffs(sim).find(q => q.key === key); if (!o) return no('They have taken it elsewhere.');
+  const full = noRoom(sim); if (full) return no(full);
+  const price = asking(sim, offerAt(sim, o.place, o.slot)); if (sim.state.dirty < price) return no(`You have ${money(sim.state.dirty)} in cash, this needs ${money(price)}.`);
+  sim.state.dirty -= price; leave(sim, o);
+  park(sim, { kind: o.kind as CarKind, color: o.color, damage: o.damage, harm: o.harm && structuredClone(o.harm), rough: o.rough && { ...o.rough }, paid: price, bad: o.damage });
+  return ok(`${money(price)} paid. It is on your lot.`);
+}
+/** Puts the player's own car, or one put away, up for sale on the lot. */
+export function putUp(sim: Sim, stored?: number): Result {
+  const full = noRoom(sim); if (full) return no(full);
+  const c = stored === undefined ? me(sim).ride : sim.state.x.carstore.cars.find(q => q.id === stored); if (!c) return no('There is no car to put up.');
+  park(sim, { kind: c.kind as CarKind, color: c.color, damage: c.damage, harm: c.harm, rough: c.rough, paid: c.paid, bad: c.bad });
+  if (stored === undefined) me(sim).ride = null; else sim.state.x.carstore.cars = sim.state.x.carstore.cars.filter(q => q.id !== stored);
+  return ok(`The ${carName(c)} is out on your lot with a price on it.`);
+}
+/** Takes one off the lot to drive. The car the player had goes on the lot in its place. */
+export function takeOut(sim: Sim, id: number): Result {
+  const x = of(sim), u = x.cars.find(q => q.id === id), f = me(sim); if (!u) return no('It is not there any more.');
+  if (u.hot) return no('Not with those papers. It only leaves in a buyer\u2019s hands.');
+  const old = f.ride;
+  x.cars = x.cars.filter(q => q !== u);
+  if (old) park(sim, { kind: old.kind as CarKind, color: old.color, damage: old.damage, harm: old.harm, rough: old.rough, paid: old.paid, bad: old.bad });
+  f.ride = { kind: u.kind, color: u.color, damage: u.damage, harm: u.harm, rough: u.rough, paid: u.paid, bad: u.bad, x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0 };
+  return ok(`You have the keys to the ${carName(u)}.`);
+}
+export const priced = (sim: Sim, u: Unit) => (u.hot ? ten(Math.min(DEAL.hotMost, cleanValue(u.kind) * DEAL.hot * (1 - u.damage))) : fetches(u, level(sim).factor * DEAL.prices[u.price].factor, level(sim).most));
+export function setPrice(sim: Sim, id: number, price: number): Result {
+  const u = of(sim).cars.find(q => q.id === id); if (!u || !DEAL.prices[price]) return no('It is not there any more.');
+  u.price = price; return ok(`${money(priced(sim, u))} on the windshield.`);
+}
+
+/** A stolen car the player drove in gets papers of a kind, and a bay. */
+export function paper(sim: Sim, car: { kind: string; color: number; damage: number }): Result {
+  const x = today(sim), full = noRoom(sim); if (full) return no(full);
+  if (x.papered >= DEAL.papersADay) return no('Your man with the stamps only does one a day.');
+  if (sim.state.dirty < DEAL.papers) return no(`Papers cost ${money(DEAL.papers)}.`);
+  sim.state.dirty -= DEAL.papers; x.papered++;
+  park(sim, { kind: car.kind as CarKind, color: car.color, damage: car.damage, hot: true });
+  return ok(`${money(DEAL.papers)} for papers that will pass a quick look.`);
+}
+
+// ---------- staff and protection ----------
+export function hire(sim: Sim, who: Staff, on: boolean): Result {
+  const x = of(sim); if (!x.level) return no('You have no lot.');
+  x.staff[who] = on; return ok(on ? `Hired, at ${money(DEAL.wage[who])} a day.` : 'Let go.');
+}
+export function fit(sim: Sim, what: Gear): Result {
+  const x = of(sim), g = DEAL.gear[what]; if (!x.level || x.gear[what]) return no('You have that already.');
+  if (sim.state.dirty < g.cost) return no(`It costs ${money(g.cost)} in cash.`);
+  sim.state.dirty -= g.cost; x.gear[what] = true; return ok('In place by tonight.');
+}
+export const nightOdds = (sim: Sim) => Object.entries(of(sim).gear).reduce((p, [k, on]) => (on ? p * DEAL.gear[k as Gear].leaves : p), of(sim).staff.guard ? DEAL.night * DEAL.guarded : DEAL.night);
+
+// ---------- washing ----------
+export const washRoom = (sim: Sim) => (of(sim).level ? Math.max(0, level(sim).wash - today(sim).washed) : 0);
+export function wash(sim: Sim, want: number): Result {
+  const h = sim.state.hand, have = sim.state.dirty + (h?.item === 'cash' ? h.n : 0), n = Math.floor(Math.min(want, have, washRoom(sim)));
+  if (n < 1) return no(washRoom(sim) < 1 ? 'The books here are full for today.' : 'Bring the cash with you.');
+  payFrom(sim, null, n); of(sim).washed += n; sim.state.x.cash.washing.push({ who: -1, n }); sim.bump('washed', n);
+  return ok(`${money(n)} goes through as car sales. It is in the bank by morning.`);
+}
+
+// ---------- time ----------
+const roll = (sim: Sim, what: string) => new Rng((sim.state.seed ^ Math.imul(sim.state.day * 24 + Math.floor(sim.state.hour) + 1, 0x2c9277b5) ^ what.length * 7919) >>> 0);
+/** One opening hour: the salesman may sell a car or two. */
+function hour(sim: Sim) {
+  const x = today(sim), h = Math.floor(sim.state.hour); if (!x.level || !x.staff.salesman || h < DEAL.hours[0] || h >= DEAL.hours[1]) return;
+  const rng = roll(sim, 'sale');
+  for (const u of [...x.cars]) {
+    if (x.sold >= level(sim).sales || !rng.chance(DEAL.prices[u.price].odds)) continue;
+    x.cars = x.cars.filter(q => q !== u); x.sold++;
+    if (u.hot && rng.chance(DEAL.police)) {
+      sim.crime(sim.city.blocks[carLotsOf(sim.city)[site(sim)].block].district, DEAL.heat); x.name = Math.max(0, x.name - 3); sim.state.bank = Math.max(0, sim.state.bank - DEAL.fine);
+      sim.say(`The police ran the papers on the ${carName(u)} at ${lotName(sim)}. They took it, and ${money(DEAL.fine)} in fines`, 'bad'); continue;
+    }
+    const got = priced(sim, u); sim.state.bank += got; earned(sim, got, u.hot ? undefined : u.paid);
+    sim.say(`${lotName(sim)} sold the ${carName(u)} for ${money(got)}`, 'good');
+  }
+}
+/** Each morning: wages, a day's work from the mechanic, and whatever the night did. */
+function day(sim: Sim) {
+  const x = today(sim); if (!x.level) return;
+  for (const who of Object.keys(DEAL.wage) as Staff[]) {
+    if (!x.staff[who]) continue;
+    const due = DEAL.wage[who];
+    if (sim.state.dirty >= due) sim.state.dirty -= due; else if (sim.state.bank >= due) sim.state.bank -= due; else { x.staff[who] = false; sim.say(`Your ${who} at ${lotName(sim)} was not paid and has gone`, 'bad'); }
+  }
+  const worst = x.cars.filter(u => u.damage > 0).sort((a, b) => b.damage - a.damage)[0];
+  if (x.staff.mechanic && worst) {
+    const mend = Math.min(DEAL.mend, worst.damage), cost = ten(repairCost(worst.kind, mend) * DEAL.parts);
+    if (sim.state.dirty >= cost) { sim.state.dirty -= cost; worst.damage = Math.round((worst.damage - mend) * 100) / 100; delete worst.harm; if (worst.damage < 0.15) delete worst.rough; sim.say(`Your mechanic worked on the ${carName(worst)}: ${money(cost)} in parts`); }
+  }
+  const rng = roll(sim, 'night'); if (!x.cars.length || !rng.chance(nightOdds(sim))) return;
+  const u = x.cars[rng.int(0, x.cars.length - 1)], r = rng.next(), at = lotName(sim);
+  if (r < 0.3) { x.cars = x.cars.filter(q => q !== u); sim.say(`Somebody drove the ${carName(u)} off ${at} in the night`, 'bad'); return; }
+  u.damage = Math.min(0.9, Math.round((u.damage + (r < 0.65 ? 0.3 : 0.15)) * 100) / 100);
+  sim.say(r < 0.65 ? `The ${carName(u)} on ${at} was stripped in the night` : `Vandals had a go at the ${carName(u)} on ${at}`, 'bad');
+}
+export const dealing = {
+  fresh: (): Dealing => ({ level: 0, name: 0, cars: [], next: 1, staff: {}, gear: {}, day: 0, sold: 0, toLots: 0, toPeople: 0, washed: 0, papered: 0 }),
+  hour, day,
+} satisfies Feature<Dealing>;

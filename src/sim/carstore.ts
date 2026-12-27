@@ -17,9 +17,9 @@ import type { Tune } from './tune';
  * the floor itself. A car is brought round, or driven there, by one of the crew, or by somebody who wants paying.
  */
 export const STORE = { /** The most in one place. */ most: 4, /** The floor a car takes, which longer ones are drawn smaller to fit. */ wide: 2, len: 4, gap: 0.35, /** What a driver costs with no crew to do it. */ drive: 40 };
-export interface Stored { id: number; kind: CarKind; color: number; damage: number; harm?: Harm; tune?: Tune; paid?: number; rough?: Rough; /** The place, and the middle of its patch of floor there, in the lot's own u and v. */ place: number; u: number; v: number }
+export interface Stored { id: number; kind: CarKind; color: number; damage: number; harm?: Harm; tune?: Tune; paid?: number; rough?: Rough; bad?: number; /** The place, and the middle of its patch of floor there, in the lot's own u and v. */ place: number; u: number; v: number }
 export interface Store { cars: Stored[]; next: number }
-type Car = Pick<Ride, 'kind' | 'color' | 'damage' | 'harm' | 'tune' | 'paid' | 'rough'>;
+type Car = Pick<Ride, 'kind' | 'color' | 'damage' | 'harm' | 'tune' | 'paid' | 'rough' | 'bad'>;
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Store => sim.state.x.carstore;
@@ -76,7 +76,7 @@ export function refusesCar(sim: Sim, place: number): string | null {
 export function putAway(sim: Sim, place: number, c: Car): Result {
   const why = refusesCar(sim, place); if (why) return no(why);
   const x = of(sim), at = freeAt(sim, place)[0]; sim.state.dirty -= driveFee(sim);
-  x.cars.push({ id: x.next++, kind: c.kind as CarKind, color: c.color, damage: c.damage, harm: c.harm, tune: c.tune && structuredClone(c.tune), paid: c.paid, rough: c.rough, place, u: at.u, v: at.v });
+  x.cars.push({ id: x.next++, kind: c.kind as CarKind, color: c.color, damage: c.damage, harm: c.harm, tune: c.tune && structuredClone(c.tune), paid: c.paid, rough: c.rough, bad: c.bad, place, u: at.u, v: at.v });
   return ok(`The ${carName(c)} is at ${sim.lotName(place)}.`);
 }
 /** Takes one out to be the player's car. The one they had, if any, is driven back to the same patch of floor. */
@@ -84,8 +84,8 @@ export function swapOut(sim: Sim, id: number): Result {
   const x = of(sim), i = x.cars.findIndex(c => c.id === id), c = x.cars[i], f = me(sim); if (!c) return no('It is not there any more.');
   const fee = driveFee(sim); if (sim.state.dirty < fee) return no(`You need ${money(STORE.drive)} for a driver.`);
   sim.state.dirty -= fee; const old = f.ride;
-  f.ride = { kind: c.kind, color: c.color, damage: c.damage, harm: c.harm, tune: c.tune, paid: c.paid, rough: c.rough, x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0 };
-  if (old) x.cars[i] = { id: c.id, kind: old.kind as CarKind, color: old.color, damage: old.damage, harm: old.harm, tune: old.tune, paid: old.paid, rough: old.rough, place: c.place, u: c.u, v: c.v };
+  f.ride = { kind: c.kind, color: c.color, damage: c.damage, harm: c.harm, tune: c.tune, paid: c.paid, rough: c.rough, bad: c.bad, x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0 };
+  if (old) x.cars[i] = { id: c.id, kind: old.kind as CarKind, color: old.color, damage: old.damage, harm: old.harm, tune: old.tune, paid: old.paid, rough: old.rough, bad: old.bad, place: c.place, u: c.u, v: c.v };
   else x.cars.splice(i, 1);
   return ok(`Your ${carName(c)} is on its way.${old ? ` The ${carName(old)} goes back to ${sim.lotName(c.place)}.` : ''}`);
 }

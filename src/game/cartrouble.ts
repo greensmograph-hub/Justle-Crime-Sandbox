@@ -41,7 +41,7 @@ export function signs(g: Game, c: Car): { text: string; tone: 'info' | 'good' | 
 }
 const LOOK: CarKind[] = ['coupe', 'offroad', 'limo', 'sportbike', 'vintage', 'steambike'];
 /** Whether the front of this car has a job of its own to do, so that standing there offers that and not the door. */
-export const nose = (c: Car) => (c.bought || c.sale || c.mode !== 'parked' ? false : c.hot ? c.mark?.tracker !== 'dead' && c.mark?.tracker !== 'none' : !c.stolen && (LOOK.includes(c.kind) || (!!c.mark && !c.mark.sprung)));
+export const nose = (c: Car) => (c.bought || c.sale || c.unit !== undefined || c.mode !== 'parked' ? false : c.hot ? c.mark?.tracker !== 'dead' && c.mark?.tracker !== 'none' : !c.stolen && (LOOK.includes(c.kind) || (!!c.mark && !c.mark.sprung)));
 
 function spring(g: Game, c: Car) {
   c.mark!.sprung = true; c.hot = undefined; c.stolen = false; if (g.lastCar === c) g.lastCar = null; of(g.sim).bait = null; g.sim.bump('baited');
@@ -184,7 +184,7 @@ export const cartroublePlay: Play = {
   targets(g, near, out) {
     if (g.sim.state.hand) return;
     for (const c of g.traffic.cars) {
-      if (c.hot || c.bought || c.stolen || c.sale || c.mode !== 'parked' || c.mark?.order !== undefined || behindDoor(g, c) || !(LOOK.includes(c.kind) || c.mark) || !near(c.x, c.z, 6)) continue;
+      if (c.hot || c.bought || c.stolen || c.sale || c.unit !== undefined || c.mode !== 'parked' || c.mark?.order !== undefined || behindDoor(g, c) || !(LOOK.includes(c.kind) || c.mark) || !near(c.x, c.z, 6)) continue;
       const k = SPECS[c.kind], sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = g.player.x - c.x, dz = g.player.z - c.z, along = dx * sn + dz * cs; if (along > -k.len / 2 + 0.2 || Math.abs(dx * cs - dz * sn) > k.wide / 2 + 1.2) continue;
       out.push({ x: c.x - sn * (k.len / 2 - 0.3), y: c.y + 0.85, z: c.z - cs * (k.len / 2 - 0.3), reach: 3, label: 'Look it over', act: () => { const r = signs(g, c); if (c.mark?.want !== undefined) g.sim.bump('wantSeen'); g.sfx('tick'); g.hooks.toast(r.text, r.tone); } });
     }

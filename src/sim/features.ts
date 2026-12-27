@@ -74,6 +74,7 @@ import { visits } from './visits';
 import { racing } from './racing';
 import { carstore } from './carstore';
 import { carlots } from './carlots';
+import { dealing } from './dealing';
 import { hotcar } from './hotcar';
 import { exporter } from './exporter';
 import { carwork } from './carwork';
@@ -161,7 +162,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, poach, pricewar, leverage, alliance, ways, war, endings, handover, prison, racing, carstore, carlots,
+  corners, rise, bosses, poach, pricewar, leverage, alliance, ways, war, endings, handover, prison, racing, carstore, carlots, dealing,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,
