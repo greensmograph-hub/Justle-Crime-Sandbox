@@ -1,5 +1,6 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
+import type { CarLot } from './carlots';
 import { shapeOf, type CityType } from './types';
 import { backDoorsOf, backStep, footing, frontStep, meets } from './backdoors';
 import { backyards } from './backyards';
@@ -41,6 +42,10 @@ export interface Lot {
   /** A building that went up on a construction site during the game, see growth.ts. */ grown?: Grown;
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
   /** A barn: a shed under a high roof, out on a farm. */ barn?: true;
+  /** The salt contact holds court in this building's cellar club. */
+  salt?: boolean;
+  /** A club that is not in a cellar, see nightspots.ts. */ nightspot?: 'street' | 'warehouse' | 'supper';
+  /** A club that has its whole floor. */ bigClub?: boolean;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }
@@ -66,7 +71,7 @@ export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' |
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
 export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick' | /** Across an alley as wide as the prop's `s`, standing open or shut for good. */ 'gate' | 'shutgate';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
-export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
+export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind; /** A lamp whose post something else draws, as on the car lots. */ bare?: boolean }
 /** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */
@@ -82,6 +87,7 @@ export type Pt = [number, number];
 /** Quay on one side of the city, spanning t0 to t1 along that side. */
 export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { block: number })[] }
 export interface City {
+  /** Worked out on every load, see carlots.ts. */ carLots?: CarLot[];
   seed: number; districts: District[]; corners: Corner[]; blocks: Block[]; lots: Lot[]; alleys: Strip[];
   parked: Spot[]; props: Prop[]; gangs: string[]; roadX: number[]; roadZ: number[]; home: number;
   /** Open road edges, as pairs of corner ids. Avenue edges join corners that differ in both i and j. */
@@ -296,7 +302,7 @@ export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
   if (openBarn(l)) return [{ u: lotFrame(l).w / 2, w: BARN_DOOR, place: l.id, key: l.id * 10000 + 9990 }];
-  if (!shedOf(l)) return []; const office = shedOffice(l);
+  if (!shedOf(l) || l.nightspot) return []; const office = shedOffice(l);
   return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
 }
 

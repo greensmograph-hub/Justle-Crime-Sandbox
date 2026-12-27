@@ -14,7 +14,7 @@ export function fobFrom(l: Lot): number | null {
 }
 /** Whether this floor is behind the readers. A business upstairs is open to its customers. */
 export function fobFloor(l: Lot, n: number): boolean {
-  const from = fobFrom(l); return from !== null && n >= from && n < l.floors && !(l.biz && n === shopLevel(l));
+  const from = fobFrom(l); return from !== null && n >= from && n < l.floors && !(l.biz && n === shopLevel(l)) && !(l.nightspot === 'supper' && n === l.floors - 3);
 }
 
 /**

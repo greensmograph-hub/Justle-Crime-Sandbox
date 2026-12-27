@@ -1,3 +1,4 @@
+import { cleanValue } from './carworth';
 import { clamp, dist2, Rng } from '../core/rng';
 import { money } from '../core/money';
 import { SPECS, specWith, type CarKind } from '../game/carPhysics';
@@ -111,7 +112,11 @@ export const paceOf = (c: { kind: CarKind; tune?: Tune; damage?: number }) => ti
 export const formOf = (sim: Sim, r: Racer) => (fixedLoser(sim) === r.id ? 0 : clamp(r.skill + (dice(sim).next() - 0.5) * 0.24, 0, 1));
 const listed = (kind: string) => SHOWROOM.find(c => c.kind === kind)?.cost ?? 1800;
 /** What a buyer at the meet gives for a car. */
-export const resale = (c: { kind: CarKind; tune?: Tune; damage?: number }) => Math.min(RACING.most, Math.round((listed(c.kind) * (1 - (c.damage ?? 0)) * RACING.resale + (c.tune ? workWorth({ kind: c.kind, tune: c.tune, damage: 0, color: 0, x: 0, z: 0, yaw: 0 }) * 0.5 : 0)) / 10) * 10);
+export function resale(c: { kind: CarKind; tune?: Tune; damage?: number; paid?: number }) {
+  // One bought used never fetches what was paid for it, however well it has been put right.
+  const body = (c.paid === undefined ? listed(c.kind) : cleanValue(c.kind)) * (1 - (c.damage ?? 0)) * RACING.resale, held = c.paid === undefined ? body : Math.min(body, c.paid * 0.75);
+  return Math.min(RACING.most, Math.round((held + (c.tune ? workWorth({ kind: c.kind, tune: c.tune, damage: 0, color: 0, x: 0, z: 0, yaw: 0 }) * 0.5 : 0)) / 10) * 10);
+}
 
 // ---------- tonight ----------
 export const meetNow = (sim: Sim): Meet | null => { const m = of(sim).meet; return m && sim.now() >= m.from && sim.now() < m.until ? m : null; };
@@ -211,7 +216,7 @@ export function squareUp(sim: Sim, beaten: boolean): Result { const m = of(sim).
 /** A car won: sold on the spot, or kept in place of the player's own, which is sold instead. */
 export function takePrize(sim: Sim, r: Racer, keep: boolean): Result {
   const x = of(sim), m = x.meet, f = me(sim), was = f.ride; if (!m || x.prize !== r.id) return no(''); x.prize = null;
-  const sold = keep ? (was ? { kind: was.kind as CarKind, tune: was.tune, damage: was.damage } : null) : { kind: r.kind, tune: r.tune, damage: 0 }, got = sold ? gain(sim, m, resale(sold)) : 0;
+  const sold = keep ? (was ? { kind: was.kind as CarKind, tune: was.tune, damage: was.damage, paid: was.paid } : null) : { kind: r.kind, tune: r.tune, damage: 0 }, got = sold ? gain(sim, m, resale(sold)) : 0;
   if (keep) f.ride = { kind: r.kind, color: r.color, damage: 0, x: was?.x ?? 0, z: was?.z ?? 0, yaw: was?.yaw ?? 0, tune: { ...r.tune, parts: { ...r.tune.parts } } };
   // They turn up in something plainer next time.
   r.tune = { paint: r.tune.paint, parts: { engine: 1 } }; return ok(keep ? `It's yours${got ? `, and somebody gives you ${money(got)} for the old one` : ''}` : `Sold on the spot for ${money(got)}`);

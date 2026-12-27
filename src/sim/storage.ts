@@ -66,6 +66,10 @@ function fill(story: StoryKey, r: Rng): Thing[] {
 export const rollStory = (r: Rng) => r.weighted((Object.keys(STORIES) as StoryKey[]).map(k => [k, STORIES[k].weight] as const));
 export const contents = (seed: number, place: number, turn: number) => { const r = new Rng(hashSeed(`storage ${seed} ${place} ${turn}`)), story = rollStory(r); return { story, things: fill(story, r) }; };
 
+/** A gun case or footlocker is low and dark and is lost behind anything else, so it goes last, which puts it nearest the door. */
+const low = (t: Thing) => t.item === 'guns' || t.item === 'jars';
+const inFront = (all: Thing[]) => [...all.filter(t => !low(t)), ...all.filter(low)];
+
 /** About what a thing fetches. */
 export function worthOf(t: Thing): number {
   if (t.cash) return t.cash;
@@ -137,7 +141,7 @@ export function payLate(sim: Sim, place: number): Result {
 function announce(sim: Sim, day: number) {
   const x = of(sim), r = new Rng(hashSeed(`sale ${sim.state.seed} ${day}`));
   const free = r.shuffle(unitsOf(sim).map(u => u.place).filter(p => !x.rented[p] && !wonAt(sim, p) && x.broken[p]?.week !== weekOf(sim))).slice(0, SALE.units);
-  x.sale = { day, units: free.map(place => ({ place, ...contents(sim.state.seed, place, day), state: 'open' as const })) };
+  x.sale = { day, units: free.map(place => { const c = contents(sim.state.seed, place, day); return { place, story: c.story, things: inFront(c.things), state: 'open' as const }; }) };
 }
 /** The hammer fell for the player. */
 export function winUnit(sim: Sim, place: number, price: number): Result {
@@ -185,7 +189,7 @@ export function sellSecondHand(sim: Sim): Result {
 export function othersAt(sim: Sim, place: number): Thing[] {
   const x = of(sim), week = weekOf(sim), had = x.broken[place];
   if (had?.week === week) return had.things;
-  const things = kept(contents(sim.state.seed, place, -1 - week).things);
+  const things = inFront(kept(contents(sim.state.seed, place, -1 - week).things));
   x.broken[place] = { week, things }; return things;
 }
 /** What people pay to keep is mostly ordinary: no car or cash, one small valuable at most, and less of everything counted. */

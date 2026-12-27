@@ -2,7 +2,7 @@
   "name": "justle",
   "productName": "Justle World",
   "private": true,
-  "version": "0.79.0",
+  "version": "0.80.0",
   "description": "Justle World as a full-screen desktop app",
   "main": "main.cjs",
   "scripts": {

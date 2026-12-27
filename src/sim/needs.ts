@@ -1,3 +1,4 @@
+import { exchangeValue, repairCost, type Rough } from './carworth';
 import { money } from '../core/money';
 import { clamp } from '../core/rng';
 import { ITEMS, type Item } from './data';
@@ -20,7 +21,7 @@ export interface Self {
   /** Meals bought to go and not yet eaten, under the name the shop sold them by. */ takeout?: Takeout[];
   /** Punches landed on a bag towards the next warm up, and the hour a warm up wears off. */ reps?: number; warm?: number;
 }
-export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune }
+export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune; /** What was paid for it, on a car bought used, and the worn look it came with. See carworth.ts. */ paid?: number; rough?: Rough }
 
 // ---------- energy ----------
 export const ENERGY = {
@@ -272,7 +273,12 @@ export function meet(sim: Sim, p: Person) {
 // ---------- a car of one's own ----------
 const listed = (kind: string) => SHOWROOM.find(c => c.kind === kind)?.cost ?? 0;
 /** What a car costs today, after handing in the last one. */
-export function ridePrice(sim: Sim, kind: string) { const old = me(sim).ride; return Math.max(0, Math.round(listed(kind) * law(sim).vehicles) - (old ? Math.round(listed(old.kind) * TRADE_IN * (1 - old.damage)) + workWorth(old) : 0)); }
+export function ridePrice(sim: Sim, kind: string) { return Math.max(0, Math.round(listed(kind) * law(sim).vehicles) - tradeValue(sim)); }
+/** What the car the player has now is worth in part exchange, work done to it and all. */
+export function tradeValue(sim: Sim) {
+  const old = me(sim).ride; if (!old) return 0;
+  return (old.paid === undefined ? Math.round(listed(old.kind) * TRADE_IN * (1 - old.damage)) : exchangeValue(old.kind, old.damage, old.paid)) + workWorth(old);
+}
 /** Bought with clean money, like property. The street decides where it is parked. */
 export function buyRide(sim: Sim, kind: string): Result {
   const f = me(sim), cost = ridePrice(sim, kind);
@@ -282,9 +288,11 @@ export function buyRide(sim: Sim, kind: string): Result {
   sim.state.bank -= cost; f.ride = { kind, color: sim.rng.int(0, 99), damage: 0, x: 0, z: 0, yaw: 0 };
   return ok('The papers are in your name.');
 }
+/** The call out, and for a car bought used, the repairs it needs as well. */
+export const valetCost = (sim: Sim) => { const r = me(sim).ride; return VALET + (r?.paid === undefined ? 0 : repairCost(r.kind, r.damage)); };
 /** Has the car repaired and driven round to the player. */
 export function valet(sim: Sim): Result {
   const f = me(sim); if (!f.ride) return no("You don't own a car.");
-  if (sim.state.dirty < VALET) return no(`You need ${money(VALET)}.`);
-  sim.state.dirty -= VALET; f.ride.damage = 0; delete f.ride.harm; return ok('Patched up and brought round.');
+  const cost = valetCost(sim); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`);
+  sim.state.dirty -= cost; f.ride.damage = 0; delete f.ride.harm; delete f.ride.rough; return ok('Patched up and brought round.');
 }

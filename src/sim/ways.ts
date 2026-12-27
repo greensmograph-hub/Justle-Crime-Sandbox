@@ -4,6 +4,7 @@ import { fear, mindOf, remember, vassal, loyal } from './bosses';
 import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
 import { holding } from './leverage';
+import { head } from './meeting';
 import { JOBS, crowned, fileOf, fullName, known, scattered } from './nemesis';
 import { officers, paidOff, rankName } from './precinct';
 import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, starving, the, type Member, type Outfit } from './rivals';
@@ -29,7 +30,7 @@ const say = (sim: Sim, text: string, tone: 'good' | 'bad' | 'info' = 'info') => 
 /** Gone for good: nobody picks up the name. */
 export const finished = (sim: Sim, g: Gang) => { const o = outfitOf(sim, g); return !!o.gone && o.looted; };
 /** Whether this boss no longer stands against the player. */
-export const beaten = (sim: Sim, g: Gang) => finished(sim, g) || vassal(sim, g) || loyal(sim, g);
+export const beaten = (sim: Sim, g: Gang) => finished(sim, g) || vassal(sim, g) || loyal(sim, g) || head(sim);
 
 /** A gang breaks up without a last stand: its shops go free and nobody is left to carry the name. */
 export function finishOff(sim: Sim, o: Outfit, how: Way) {
