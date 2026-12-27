@@ -79,3 +79,77 @@ export function showcase(s: Shape, biz: BizKind, slot: number) {
     }
   }
 }
+
+// Restrict the existing crack decal to a solid part of an open model.
+export interface Panel { x: number; y: number; z: number; w: number; h: number }
+
+function controls(s: Shape, y: number, z: number) {
+  s.face(0.09, y, 0.81, y + 0.14, z, s.flat(rubber));
+  s.face(0.14, y + 0.036, 0.32, y + 0.105, z + 0.002, s.flat(0x7baa82, 1));
+  for (const [i, c] of [red, 0xeebb49, 0x5cab77].entries())
+    s.face(0.405 + i * 0.07, y + 0.045, 0.45 + i * 0.07, y + 0.092, z + 0.003, s.flat(c, 1));
+  dial(s, 0.723, y + 0.07, z, 0.052, s.flat(steel));
+}
+
+export function machine(s: Shape, biz: BizKind, slot: number): Panel | undefined {
+  const dark = s.flat(rubber), bright = s.flat(steel), cream = s.flat(enamel);
+  switch (biz) {
+    case 'garden': {
+      const green = s.flat(0x476857);
+      s.block(0, 0, 0, 0.9, 1.15, 0.62, green);
+      controls(s, 0.94, 0.623);
+      for (let i = 0; i < 5; i++) {
+        const y = 0.12 + i * 0.154;
+        s.box(0.05, y, 0.61, 0.85, y + 0.143, 0.67, cream);
+        vents(s, 0.095, y + 0.035, 0.671, 0.18, 3);
+        vents(s, 0.625, y + 0.035, 0.671, 0.18, 3);
+        s.box(0.33, y + 0.06, 0.67, 0.57, y + 0.092, 0.7, dark);
+      }
+      return { x: 0.07, y: 0.14, z: 0.703, w: 0.76, h: 0.72 };
+    }
+    case 'print':
+      s.block(0.04, 0, 0.02, 0.86, 0.65, 0.66, cream);
+      for (const y of [0.08, 0.34]) {
+        s.face(0.08, y, 0.82, y + 0.24, 0.662, bright);
+        s.box(0.29, y + 0.16, 0.66, 0.61, y + 0.2, 0.7, dark);
+      }
+      s.box(0.04, 0.65, 0.02, 0.86, 0.81, 0.32, dark);
+      s.box(0.04, 0.65, 0.31, 0.23, 0.81, 0.66, cream);
+      s.box(0.29, 0.65, 0.34, 0.8, 0.674, 0.68, s.flat(0xffffff));
+      s.block(0, 0.81, 0, 0.9, 1.0, 0.67, cream);
+      controls(s, 0.834, 0.672);
+      s.box(0.03, 1, 0.03, 0.87, 1.025, 0.63, dark);
+      s.block(0.02, 1.025, 0.02, 0.88, 1.105, 0.64, cream);
+      s.block(0.06, 1.105, 0.09, 0.34, 1.15, 0.55, bright);
+      return { x: 0.09, y: 0.1, z: 0.703, w: 0.72, h: 0.49 };
+    case 'diner':
+      s.box(0.04, 0, 0.02, 0.86, 0.54, 0.64, s.flat(0x653929));
+      s.block(0, 0.54, 0, 0.9, 0.6, 0.7, bright);
+      s.box(0.04, 0.6, 0.03, 0.86, 0.91, 0.25, dark);
+      s.block(0.02, 0.91, 0.02, 0.88, 1.15, 0.61, s.flat(red), bright);
+      for (const x of [0.23, 0.64]) {
+        s.can(x, 0.43, 0.08, 0.85, 0.91, bright);
+        s.can(x, 0.43, 0.027, 0.81, 0.85, dark);
+        s.can(x, 0.43, 0.127, 0.6, 0.622, dark);
+        s.can(x, 0.43, 0.084, 0.622, 0.756, cream);
+        s.box(x + 0.075, 0.65, 0.411, x + 0.13, 0.73, 0.45, cream);
+        dial(s, x, 1.03, 0.611, 0.078, bright);
+        dial(s, x, 1.03, 0.636, 0.052, cream);
+      }
+      vents(s, 0.365, 0.99, 0.612, 0.15);
+      return { x: 0.06, y: 0.04, z: 0.644, w: 0.78, h: 0.48 };
+    case 'laundry': {
+      const accent = s.flat(slot ? 0xb46931 : 0x397488);
+      s.block(0, 0, 0, 0.9, 1.15, 0.62, cream, cream, 0.035);
+      s.face(0.031, 0.902, 0.869, 1.119, 0.622, accent);
+      controls(s, 0.94, 0.625);
+      dial(s, 0.45, 0.519, 0.62, 0.36, bright);
+      dial(s, 0.45, 0.519, 0.645, 0.309, dark);
+      dial(s, 0.45, 0.519, 0.67, 0.265, s.flat(slot ? 0x745044 : 0x36576a));
+      s.box(0.733, 0.43, 0.646, 0.794, 0.608, 0.7, accent);
+      if (slot) vents(s, 0.12, 0.05, 0.624, 0.66, 3);
+      else s.face(0.12, 0.06, 0.25, 0.135, 0.624, bright);
+      return { x: 0.27, y: 0.34, z: 0.699, w: 0.36, h: 0.36 };
+    }
+  }
+}
