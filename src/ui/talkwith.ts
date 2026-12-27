@@ -1,5 +1,6 @@
 import { opening, type Kind, type Moment } from '../sim/banter';
 import { residentsOf } from '../sim/visits';
+import { buyerOf, dryBuyer } from '../sim/drybuyer';
 import { energyOf } from '../sim/wellbeing';
 import type { Actor } from '../game/actors';
 import { doing } from '../game/posts';
@@ -18,9 +19,10 @@ export function talkWith(g: Game, a: Actor, open: boolean): Talk {
   const { sim } = g, p = a.person ?? null;
   const kind: Kind = a.role === 'agent' ? 'other' : a.kind === 'cop' ? 'cop' : a.kind === 'goon' ? 'goon' : !p ? 'other' : p.crew ? 'crew' : p.job === 'owner' ? 'owner' : 'street';
   const name = p && !a.title ? sim.name(p) : a.role === 'agent' ? 'Agent' : a.kind === 'cop' ? 'Officer' : a.title ?? 'Stranger';
-  const moment = (): Moment => ({ sim, p, kind, district: g.corner().district, corner: g.corner().id, doing: p?.crew ? doing(g, p) || undefined : undefined,
+  const voice = p && dryBuyer(sim).offer && buyerOf(sim) === p ? 'pillow' as const : undefined;
+  const moment = (): Moment => ({ voice, sim, p, kind, district: g.corner().district, corner: g.corner().id, doing: p?.crew ? doing(g, p) || undefined : undefined,
     venue: a.role === 'dancer' || (a.nest && a.role === 'guest') ? 'club' : a.role === 'gambler' ? 'tables' : undefined, hurt: a.hp < (kind === 'cop' ? 90 : kind === 'goon' ? 75 : 45), home: !!(p && a.role === 'resident' && a.nest && residentsOf(sim, a.place).includes(p)), wanted: g.wanted > 0, armed: g.weapon > 0, carrying: !!sim.state.hand });
-  const role = (): string => (kind === 'cop' ? `${g.city.districts[g.corner().district].name} precinct` : kind === 'goon' && a.gang ? sim.factionName(a.gang) : kind === 'crew' && p ? `${p.crew === 'idle' ? 'Off work' : p.crew === 'hacker' ? 'Cyber' : p.crew![0].toUpperCase() + p.crew!.slice(1)} · ${title(sim, p)}` : kind === 'owner' && p ? sim.lotName(p.lot) : kind === 'street' ? 'On the street' : '');
+  const role = (): string => (voice === 'pillow' ? 'Stuffs sleep pillows' : kind === 'cop' ? `${g.city.districts[g.corner().district].name} precinct` : kind === 'goon' && a.gang ? sim.factionName(a.gang) : kind === 'crew' && p ? `${p.crew === 'idle' ? 'Off work' : p.crew === 'hacker' ? 'Cyber' : p.crew![0].toUpperCase() + p.crew!.slice(1)} · ${title(sim, p)}` : kind === 'owner' && p ? sim.lotName(p.lot) : kind === 'street' ? 'On the street' : '');
   const who = { id: 'them', name, tone: kind === 'goon' && a.gang ? sideTone(a.gang) : undefined };
   return {
     key: `${sim.state.day}:${p ? p.id : `${kind}:${a.role}:${a.title ?? ''}:${a.lot}`}`, who: [who], role: role(), open, face: () => draw?.(a),

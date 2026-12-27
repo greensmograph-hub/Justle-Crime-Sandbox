@@ -77,6 +77,15 @@ describe('what is going on around town', () => {
   });
 });
 
+describe('the pillow stuffer', () => {
+  it('talks about pillows and not the bus, and thanks you for the weed', () => {
+    const m = moment(); m.kind = 'street'; m.voice = 'pillow';
+    const lines = remarks(m).filter(r => !r.hello).map(r => r.text).join(' | ');
+    expect(lines).toMatch(/pillow/); expect(lines).not.toMatch(/bus|Rent went up|game last night/);
+    expect(answer(m, 'Hand over 4 dry weed', '', true, () => 0)).toMatch(/crackle/);
+  });
+});
+
 describe('the conversation window', () => {
   it('puts each heading on a tab, and what is known on one', () => {
     expect(groups(rows()).map(g => g.name)).toEqual(['Talk', 'Business', 'Known']);

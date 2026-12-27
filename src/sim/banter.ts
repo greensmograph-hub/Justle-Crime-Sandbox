@@ -9,6 +9,7 @@ import { rentalOf } from './landlord';
 import { pestsAt } from './pests';
 import { heard, passedOn, recall, remember } from './said';
 import { CITY } from './talkcity';
+import { VOICES, type Voice } from './voices';
 import { quirksOf, type Quirk } from './persona';
 import { energyOf, neatness } from './wellbeing';
 import type { Biz, Person, Sim } from './sim';
@@ -23,7 +24,7 @@ export type Kind = 'street' | 'owner' | 'crew' | 'goon' | 'cop' | 'other';
 export interface Moment {
   sim: Sim; p: Person | null; kind: Kind; district: number; /** The street corner they are on. */ corner?: number;
   /** What one of yours is busy with. */ doing?: string; /** Out on the floor of a club or at a gambling table. */ venue?: 'club' | 'tables';
-  /** What the player looks like to them just now. */ wanted?: boolean; /** Knocked about, or met in their own home. */ hurt?: boolean; home?: boolean; armed?: boolean; dirty?: boolean; carrying?: boolean;
+  /** What the player looks like to them just now. */ wanted?: boolean; /** Knocked about, or met in their own home. */ hurt?: boolean; home?: boolean; /** Somebody with their own way of talking. */ voice?: Voice; armed?: boolean; dirty?: boolean; carrying?: boolean;
 }
 /** 3 happening to them, 2 about you, 1 the city, 0 small talk. A tag marks talk worth catching. */
 export interface Remark { text: string; rank: 0 | 1 | 2 | 3; tag?: string; /** A hello, said only when the talk opens. */ hello?: boolean; /** What it is about, where two wordings are the same news. */ key?: string; /** Talk of the town: once two people have said it in a day, the rest find something else. */ town?: boolean }
@@ -181,7 +182,11 @@ const debts: Signal = m => {
 export const SIGNALS: Signal[] = [hello, remembered, temper, ties, energy, hour, look, heat, headline, shop, vermin, crew, pressure, block, laws, doing, venue, debts, street, ...CITY];
 
 /** Everything they could say right now. */
-export const remarks = (m: Moment): Remark[] => SIGNALS.flatMap(f => f(m) || []);
+export function remarks(m: Moment): Remark[] {
+  const all = SIGNALS.flatMap(f => f(m) || []);
+  // Somebody with a voice of their own keeps to it, unless something is wrong.
+  return m.voice ? [...all.filter(r => r.hello || r.rank === 3), ...of(2, VOICES[m.voice]).map(r => ({ ...r, key: undefined }))] : all;
+}
 
 const one = <T>(list: T[], rnd: () => number) => list[Math.floor(rnd() * list.length)];
 /** What a remark is remembered as. */

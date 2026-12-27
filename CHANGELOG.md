@@ -17,6 +17,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
 - A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
 - Test tour: a new check for lock picks.
+- The pillow stuffer talks in the new conversation window, with a way of talking all their own.
 
 ## 0.78.0
 

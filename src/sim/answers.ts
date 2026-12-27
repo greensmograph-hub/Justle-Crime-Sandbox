@@ -24,6 +24,7 @@ export const REFUSALS: [RegExp, string[]][] = [
 ];
 
 export const ANSWERS: Answer[] = [
+  { to: /^Hand over \d+ dry weed/i, yes: ['Oh, listen to that crackle. That’s eight hours of sleep right there.', 'Beautiful. Brittle, brown and boring. Exactly how I like it.', 'My customers thank you. The ones who are awake.', 'Into the sack it goes. Gently. Gently.'] },
   { to: /^Offer them some money/i, yes: ['Did you get that on tape? I did.'], no: ['Did you get that on tape? I did.'] },
   { to: /^Offer (them )?(some|Sparkle)/i, yes: ['Yeah, I’ll take some. Keep your voice down.', 'That’s the good stuff? Here.', 'You didn’t get this money from me.'], no: ['Not my thing. Try the next block.', 'I’m broke till Friday.', 'Put that away. Not here.'] },
   { to: /^Slip them|^Give .* \$|chest|for the war/i, yes: ['Now that’s how you say hello.', 'I didn’t see where that came from.', 'You’re all right, you know that?'], no: ['Don’t wave money you haven’t got.'] },
