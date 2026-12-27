@@ -131,7 +131,7 @@ export function lotSigns(city: City): THREE.Mesh[] {
 }
 
 /** How far ahead of its middle a kind's windshield is, and how high. */
-const GLASS: Record<string, [number, number]> = { hatch: [0.6, 0.72], sedan: [0.72, 0.74], wagon: [0.75, 0.74], pickup: [0.55, 0.74], van: [1.45, 0.68], truck: [1.7, 0.68], coupe: [0.55, 0.74], cruiser: [0.72, 0.74], roadster: [0.45, 0.8], offroad: [0.55, 0.76], vintage: [0.35, 0.76], limo: [1.75, 0.74] };
+const GLASS: Record<string, [number, number]> = { hatch: [0.6, 0.72], sedan: [0.72, 0.74], wagon: [0.75, 0.74], pickup: [0.55, 0.74], van: [1.45, 0.68], truck: [1.7, 0.68], coupe: [0.55, 0.74], cruiser: [0.72, 0.74], roadster: [0.45, 0.8], offroad: [0.55, 0.76], vintage: [0.35, 0.76], limo: [1.75, 0.74], boxtruck: [1.5, 0.66], tow: [1.9, 0.68] };
 const TAGS = 40;
 
 /** The price on each windshield, painted white and yellow. Bikes carry theirs on the tank. */

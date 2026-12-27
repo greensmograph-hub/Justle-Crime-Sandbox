@@ -8,7 +8,7 @@ import { faults, harmFor, type Fault, type Harm } from './damage';
 /** The worn look of a car that has had a hard life, apart from its dents. `odd` is a paint off another car, or -1. */
 export interface Rough { rust: number; odd: number; caps: boolean }
 /** What one in good order is worth, by kind. Work vehicles match what the crew's have always cost. */
-export const CLEAN: Record<string, number> = { hatch: 1100, sedan: 1500, wagon: 1700, pickup: 2100, van: 2600, truck: 3400, coupe: 4600, cruiser: 2200, roadster: 900, steambike: 2600, offroad: 2900, vintage: 3400, sportbike: 3800, limo: 8800 };
+export const CLEAN: Record<string, number> = { hatch: 1100, sedan: 1500, wagon: 1700, pickup: 2100, van: 2600, truck: 3400, coupe: 4600, cruiser: 2200, roadster: 900, steambike: 2600, offroad: 2900, vintage: 3400, sportbike: 3800, limo: 8800, boxtruck: 3200, tow: 3500 };
 export const cleanValue = (kind: string) => CLEAN[kind] ?? 1200;
 
 export const WORTH = {

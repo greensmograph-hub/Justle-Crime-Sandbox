@@ -331,7 +331,7 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
       const over = Math.floor(v.cash - r.float); if (over > 0) { v.cash -= over; s.dirty += over; did(`Handed over ${money(over)}`); }
       else if (over < 0) { const a = Math.min(-over, Math.max(0, Math.floor(s.dirty))); if (a >= 1) { s.dirty -= a; v.cash += a; did(`Took ${money(a)} for buying`); } }
     } else if (o.do === 'load' && mine) {
-      const need: Partial<Record<Item, number>> = {}; if (!o.item) for (const f of sim.furnIn(b.lot)) { const q = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(q) as Item[]) need[k] = (need[k] ?? 0) + q[k]! * 2; }
+      const need: Partial<Record<Item, number>> = o.item ? {} : sim.keptBack(b.lot);
       let took = 0; for (const k of o.item ? [o.item] : [...PRODUCTS].sort((x, y) => ITEMS[y].price - ITEMS[x].price)) {
         const spare = b.store[k] - (o.rule === 'leave' ? o.n : need[k] ?? 0), a = Math.floor(Math.min(spare, roomIn(v), o.rule === 'upto' ? o.n - (v.cargo[k] ?? 0) : Infinity)); if (a < 1) continue;
         b.store[k] -= a; v.cargo[k] = (v.cargo[k] ?? 0) + a; took += a;

@@ -32,6 +32,7 @@ export interface Lot {
   slant?: Slant;
   /** Set on the few landmarks you can go inside. */
   mark?: Marked;
+  /** The self-storage building, see storage.ts. */ storage?: boolean;
   /** The lobby that was Central Booking before the station house went up. It is still planned as it was then. */
   former?: true;
   /** A police station or a clinic, in the lobby of a tall building. Nothing that can be owned changes. */
@@ -187,7 +188,7 @@ export const shopCentre = (l: Lot) => { const [a, b] = shopSpan(l); return (a + 
 /** Anything that can be owned has a place id: the lot's own id for its main ground-floor room, plus 1000 for each further unit. */
 export const lotOf = (place: number) => place % 1000;
 /** Big residential and office buildings open into a lobby instead of a passage. */
-export const hasLobby = (l: Lot) => !streetShop(l) && !l.slant && !l.mark && l.floors >= 5;
+export const hasLobby = (l: Lot) => !l.storage && !streetShop(l) && !l.slant && !l.mark && l.floors >= 5;
 /** Where the door from the street to the stairs stands. */
 export const entryU = (l: Lot) => (hasLobby(l) || l.mark || openBarn(l) ? lotFrame(l).w / 2 : core(l) + 1.4);
 /** Barns a save holds on to as they were inside, with rooms and a cellar, because the player has something in them. */
@@ -287,7 +288,7 @@ export type Shed = 'hall' | 'row' | 'floor';
 const dockHalls = new WeakSet<Lot>();
 export const keepDockHall = (l: Lot) => { dockHalls.add(l); };
 export const isDockHall = (l: Lot) => dockHalls.has(l);
-export const shedOf = (l: Lot): Shed | null => { if (dockHalls.has(l)) return l.floors > 1 ? 'hall' : 'floor'; if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
+export const shedOf = (l: Lot): Shed | null => { if (l.storage) return null; if (dockHalls.has(l)) return l.floors > 1 ? 'hall' : 'floor'; if (!sheds.has(l) || l.biz || l.slant || l.mark || settled.has(l)) return null; const r = own(l, 5); return l.floors > 1 && r < 0.6 ? 'hall' : lotFrame(l).w - WALL - PASSAGE >= 10.5 && r > 0.55 ? 'row' : 'floor'; };
 /** The units in the row, along the front. Halls and open floors are one. A long hall has an office above its far end, over a lower part. */
 export function shedUnits(l: Lot): [number, number][] {
   const end = lotFrame(l).w - WALL, W = end - PASSAGE, n = shedOf(l) === 'row' ? Math.min(4, Math.floor((W + 0.12) / 5.2)) : 1, w = (W - (n - 1) * 0.12) / n; return Array.from({ length: n }, (_, i) => [PASSAGE + i * (w + 0.12), PASSAGE + i * (w + 0.12) + w]);

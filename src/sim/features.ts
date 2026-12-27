@@ -60,6 +60,10 @@ import { grade } from './grade';
 import { corners } from './corners';
 import { rise } from './rise';
 import { war } from './war';
+import { bosses } from './bosses';
+import { ways } from './ways';
+import { leverage } from './leverage';
+import { alliance } from './alliance';
 import { prison } from './prison';
 import { endings } from './endings';
 import { handover } from './handover';
@@ -81,6 +85,7 @@ import { brick } from './brick';
 import { cartel } from './cartel';
 import { sparkle } from './sparkle';
 import { drybuyer } from './drybuyer';
+import { storage } from './storage';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -152,9 +157,9 @@ export const FEATURES = {
   hangouts, talent, art, bicycles: bicyclesPart,
   dirt, pests, grow, shine, names, porch, dolly, fobs, decor, reno, landlord, trial, scenario, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
   // Takes rooms too, after the others have theirs.
-  wholesale, cartel, brick, sparkle, drybuyer,
+  wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, war, endings, handover, prison, racing, carstore, carlots,
+  corners, rise, bosses, leverage, alliance, ways, war, endings, handover, prison, racing, carstore, carlots,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,

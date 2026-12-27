@@ -1,7 +1,6 @@
 import { dist2 } from '../core/rng';
 import { WEAPONS, giveWeapon, type WeaponId } from '../sim/arms';
 import { NEMESIS, type Gang, type Item } from '../sim/data';
-import { dexterity } from '../sim/needs';
 import { dig, fileOf, working } from '../sim/nemesis';
 import { atHome, crossed, dealWith, emptyLair, emptyStash, lairAt, learnLair, openBox, outfitOf, stashAt, type Outfit } from '../sim/rivals';
 import { called, helper } from '../sim/rise';
@@ -9,13 +8,13 @@ import { laidUp } from '../sim/rough';
 import { hallOf } from '../sim/hangouts';
 import { JOBS, within } from '../sim/schedule';
 import type { Crate } from '../sim/sim';
-import { LockPick } from '../ui/lockpick';
+import { startPick } from './pick';
 import { lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
 import { mainRoom, placeLevel, placeY, roomsOf } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
-import { GRADES, shaky } from './lockpick';
+import { GRADES } from './lockpick';
 import { breathing, makeSure, shout } from './nemesis';
 import { DRESS } from './rise';
 import { unseen } from './schedule';
@@ -108,7 +107,7 @@ export function hideoutOpened(g: Game, place: number): boolean {
 /** Forcing a strongbox takes a steady hand, wherever it was put down. */
 export function crackBox(g: Game, c: Crate) {
   if (g.mini) return;
-  g.startMini(new LockPick(shaky(GRADES.good, dexterity(g.sim)), 'Strongbox', n => g.sfx(n)), o => {
+  startPick(g, GRADES.good, 'Strongbox', o => {
     if (o === 'lost') { g.hooks.toast('The pick snapped', 'bad'); g.commit(3); } if (o !== 'won') return;
     const s = g.sim.state, i = s.crates.indexOf(c); if (i < 0) return; s.crates.splice(i, 1); g.say(openBox(g.sim)); g.sfx('cash'); g.settle(c.x, c.z);
   });

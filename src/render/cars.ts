@@ -154,7 +154,16 @@ export class CarView {
   /** Lit glass on the nose and tail, and the pool of light ahead at night. */
   private lamps(c: Car, B: THREE.Matrix4, night: number, clock: number, near: boolean, alert: boolean) {
     const { M, T, sprites } = this, l = KIND[c.kind], flash = c.alarm > 0 && clock % 0.8 < 0.4, on = (c.mode !== 'parked' && (c.mode === 'traffic' || c.stolen) && night > 0.15) || flash, stop = c.braking && c.mode !== 'parked';
-    if (l.bar && alert && c.mode !== 'parked') { // red on one side, blue on the other, turn about
+    if (l.bar && (c.kind === 'tow' || c.kind === 'ambulance')) {
+      const [x, y, z] = l.bar;
+      if (on) for (const side of [-1, 1]) for (const end of [-1, 1]) {
+        const color = c.kind === 'tow' ? 0xffa32b : 0xff3021;
+        M.copy(B).multiply(T.makeTranslation(side * x, y, z + end * 0.104));
+        if (end < 0) M.multiply(T.makeRotationY(Math.PI));
+        sprites.add(this.Q.copy(M).multiply(T.makeScale(0.28, 0.13, 1)), color, 1, 0);
+        sprites.add(M.multiply(T.makeScale(0.86, 0.62, 1)), color, 0.7, 1);
+      }
+    } else if (l.bar && alert && c.mode !== 'parked') { // red on one side, blue on the other, turn about
       const red = clock % 0.5 < 0.25, [x, y, z] = l.bar, color = red ? 0xff2418 : 0x2850ff; sprites.add(M.copy(B).multiply(T.makeTranslation(red ? -x : x, y, z)).multiply(T.makeScale(0.5, 0.22, 1)), color, 1, 0); sprites.add(M.multiply(T.makeScale(4, 7, 1)), color, 0.5, 1);
     }
     // A taxi's roof sign: lit when it is free.
@@ -192,6 +201,15 @@ const broken = (h: Harm, x: number, z: number, kind: CarKind) => h.burnt || h.de
 /** Turns `m` from the body's place into the place of one of its doors. */
 export function hinge(m: THREE.Matrix4, T: THREE.Matrix4, p: Part, at: number) {
   const [x, y, z] = p.at;
+  if (p.kind === 'roll') {
+    // The upper edge turns the corner first. Keep each panel rigid and
+    // its lower edge touching the next panel as it runs under the roof.
+    const h = 0.36, lift = at * 5 * h, left = p.travel! - lift;
+    const up = Math.max(0, Math.min(h, left));
+    const bend = (-left / h) % 1;
+    const run = left < 0 ? h * (Math.floor(-left / h) + Math.sqrt(bend * (2 - bend))) : 0;
+    return m.multiply(T.makeTranslation(x, y + Math.min(lift, p.travel!), z - run)).multiply(T.makeRotationX(-Math.acos(up / h)));
+  }
   if (p.kind === 'slide') { const out = Math.min(1, at * 5) * 0.07; return m.multiply(T.makeTranslation(x + p.side * out, y, z + Math.max(0, at - 0.1) * 1.11 * p.travel!)); }
   m.multiply(T.makeTranslation(x, y, z));
   if (p.kind === 'door') return m.multiply(T.makeRotationY(p.side * at * 1.15));

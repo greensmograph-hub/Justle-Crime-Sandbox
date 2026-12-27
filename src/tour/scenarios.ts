@@ -1,4 +1,4 @@
-import { aftermath, warNow } from '../sim/war';
+import { aftermath, standing, warNow } from '../sim/war';
 import { afterTheWar } from './afterwar';
 /**
  * Bite-sized games on the test tour: a set start, one goal and the ordinary rules. The tasks along the way are tour checks
@@ -277,9 +277,9 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'war', title: 'The war for the city',
-    brief: 'The crew you raised is a small gang now, armed and loyal. One word from you and they take on every gang in town. There is no calling it off, and however it ends the federal agents come for you.',
+    brief: 'The crew you raised is a small gang now, armed and loyal. Go after whoever you like. Each boss in town decides for themselves what that makes you, and the city is yours once none of them will stand against you.',
     kit: '$6,000 in your pocket, a small gang that follows you, two guards at home, a pistol and a bat. The other gangs are as they always are.',
-    goal: { text: 'Come out of the war on your feet', want: 1, have: s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled'), show: n => (n ? 'Still standing' : 'Not yet'), par: 6 },
+    goal: { text: 'Take one boss out of the running', want: 1, have: s => 4 - standing(s).length, show: n => (n ? 'One fewer against you' : 'Not yet'), par: 6 },
     start: {
       locked: true, options: { rivals: 1, cash: 6000 },
       sim: s => {
@@ -291,13 +291,13 @@ export const SCENARIOS: Scenario[] = [
       place: g => { const c = g.sim.state.x.rivals.crews.find(q => !q.hustle && bossOfCrew(g.sim, q).met)!; byCrew(g, c); g.weapon = 1; },
     },
     tasks: [
-      war('start', 'Start it', 'On the phone (Tab), under Rivals, choose to start it yourself or advise them to. Read the warning, then say yes.', 'Gangs pick sides. A line on screen shows the day and how it is going.', s => stat(s, 'cityWars') > 0),
-      war('flash', 'Fight at a flashpoint', 'Under Rivals, mark today\'s fight on your map, go there and put the three of them down.', 'The score moves your way and the flashpoint is gone until tomorrow.', s => stat(s, 'cityFlash') > 0),
+      war('start', 'Make your move', 'On the phone (Tab), under Rivals, send your crew after a gang, or hit one yourself.', 'A line says every boss is deciding what you are, and The city shows at the top of Rivals.', s => stat(s, 'cityWars') > 0),
+      war('flash', 'Fight at a flashpoint', 'With your crew out, mark today\'s fight on your map from Rivals, go there and put the three of them down.', 'The gang loses a shop and the flashpoint is gone until tomorrow.', s => stat(s, 'cityFlash') > 0),
       war('guns', 'Back your side', 'Buy them guns or send your guards from Rivals.', 'The odds shown for the next fight go up.', s => stat(s, 'cityBacked') > 0),
-      war('end', 'See how it ends', 'Keep fighting, buy gangs off, or agree no attacks at a sit-down. Sleep to move the days along.', 'Within a week it is won, lost or settled, and you have a few days before the warrant.', s => stat(s, 'cityWar:won') + stat(s, 'cityWar:settled') + stat(s, 'cityWar:lost') > 0),
+      war('end', 'Finish a gang', 'Open a gang under Rivals and see the ways to finish them. Use any one. Sleep to move the days along.', 'The gang is finished or works for you, and The city counts one boss fewer against you.', s => stat(s, 'takenOver') + stat(s, 'broughtDown') + stat(s, 'lairs') > 0),
     ],
     numbers: s => { const a = aftermath(s), w = warNow(s); return [
-      ['The war', a ? a.outcome : w ? `day ${s.state.day - w.since + 1}, score ${Math.round(w.score)}` : 'not started'], ['Flashpoints held', `${stat(s, 'cityFlash')}`], ['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+      ['The war', a ? a.outcome : w ? `day ${s.state.day - w.since + 1}, ${standing(s).length} bosses still against you` : 'not started'], ['Flashpoints held', `${stat(s, 'cityFlash')}`], ['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
     ]; },
   },
   {

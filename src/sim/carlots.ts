@@ -48,7 +48,7 @@ const periodOf = (sim: Sim, shop: boolean) => Math.floor(sim.state.day / (shop ?
 /** Each place on a lot asks for one of these. The first few are always filled, so every kind of thing can be had. */
 const STOCK: string[][][] = [
   [['hatch'], ['sedan', 'wagon'], ['pickup', 'van'], ['hatch', 'sedan', 'wagon'], ['hatch', 'sedan', 'wagon', 'vintage', 'cruiser'], ['sedan', 'hatch']],
-  [['hatch', 'sedan'], ['roadster', 'steambike'], ['pickup', 'van', 'truck'], ['wagon', 'coupe'], ['cruiser', 'vintage'], ['offroad', 'sportbike'], ['sedan', 'hatch', 'wagon'], ['roadster', 'cruiser', 'steambike']],
+  [['hatch', 'sedan'], ['roadster', 'steambike'], ['pickup', 'van', 'truck', 'boxtruck', 'tow'], ['wagon', 'coupe'], ['cruiser', 'vintage'], ['offroad', 'sportbike'], ['sedan', 'hatch', 'wagon'], ['roadster', 'cruiser', 'steambike']],
   [['coupe'], ['sportbike'], ['limo'], ['vintage'], ['offroad'], ['coupe', 'cruiser'], ['steambike', 'sportbike'], ['offroad', 'vintage'], ['coupe', 'limo'], ['cruiser', 'offroad']],
 ];
 const SHOP = ['hatch', 'sedan', 'wagon', 'pickup', 'cruiser'];

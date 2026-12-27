@@ -282,7 +282,9 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 
 A mash barrel takes 8 sugar and 4 water and gives a crate of mash in two days. A still turns mash, propane and 16 empty bottles into 16 bottles in six hours. `src/sim/shine.ts` (numbers in `SHINE`) is the rest: the first jar poured off while the still runs (skipped, half the batches come out rough, and rough liquor sells for less and costs trust), a fire that spreads to what stands nearby, the upscale places that spot fake top shelf, and weekend demand in bars. An oak barrel ages 16 bottles for five days into aged liquor. The bottling table needs printed labels. Liquor moves by the crate, never in pockets. A still loaded or running in an older save keeps its batch and its sugar goes back on the racks. `test/shine.test.ts` checks all of it, and the Moonshine run on the test tour plays it through.
 
-Six mash barrels, a still and a bottling table with four operators on day and night shifts, over 30 days with no raids, made about $820 a day after supplies and wages if every bottle sold at list price. With two runners doing the selling to shops it was about $220 a day, so the rest has to go through corners, clubs, the county family or your own hands.
+Each place with a still shares out its runs (`splitOf`, set on the phone under Empire): so much bottled, so much aged, and the rest sold plain, half bottled and a quarter aged until the player says otherwise. A share with no table or barrel to take it is sold plain. Operators load only what is set aside, and sellers leave it on the racks. Liquor's price falls a quarter as fast as other goods' as it sells (`SHINE.glut`).
+
+Six mash barrels, a still and a bottling table with four operators and two runners, over 30 days in 12 cities with no local raids, make about $800 a day after supplies and wages with 16 shops dealing, $750 with 8 and $900 with every shop that will. With local police raids left on it is $600 to $850. An oak barrel adds about $200. All the crew have to fit: more than a place can hide draws federal agents, who carry off the machines.
 
 ## Packaging weed
 
@@ -376,6 +378,17 @@ Places the player owns or rents gather dirt (`src/sim/dirt.ts`, numbers in `DIRT
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
+
+## Self storage
+
+Padlock Self Storage is one building of three or four floors with roll-up doors and numbered units (`src/world/storage.ts`, rules in `src/sim/storage.ts`, the street in `src/game/storage.ts`). A new game has it. A game saved before it existed does not, so that no building in an old city changes.
+
+- Auctions: every three days, announced two days ahead, up to three units from 10 AM to 6 PM. A look from the doorway, then bidding in cash against three regulars: one chases furniture, one bluffs, one stops early. A bid is binding. Some things cannot be seen from the door.
+- Clearing: the winner has 48 hours. Things go to the hands, a pushed hand truck or the floor. A car or motorcycle goes into a garage with room, or to the kerb, or is sold where it stands. Cartons, tools and records sell at pawn shops.
+- Afterwards an owner may ask for something back, or a detective about something illegal. Answer at the desk or on the phone under Empire.
+- Renting: units by the month from the manager, cash first and then from the bank. Three days late and it is emptied.
+- Break-ins: other units open with the usual lock game. A camera sweeps each corridor and a guard walks the floors.
+- Not built yet: the player owning the business.
 
 ## Hand trucks
 
@@ -536,10 +549,11 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
 - `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
 - `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.
+- **Lock picks** are the pocket item `picks` (`src/sim/picks.ts`), and take pocket room like any other. Open every lock game through `startPick` in `src/game/pick.ts`, which asks for a pick, breaks one per slip and says what to do with none. `sellsPicks` says who sells them; the rows are in `src/ui/picks.ts`. They are not contraband, so no shop or runner trades them: `frisk` and `busted` take them on their own.
 
 ## Cars
 
-- The cars are made from [PSX Style Cars by GGBot](https://ggbot.itch.io/psx-style-cars), released under CC0 1.0: free for any use, no credit needed. `python3 tools/build-cars.py <unpacked pack>` lifts the wheels out, cuts the doors and trunks along their painted seams, paints over brand badges, kitbashes the muscle car, pickup, limousine, off-roader, riot van and ice cream truck, and writes `src/render/carData.ts`. That one file holds 16 vehicles and 36 skins in about 200 kB. The pack itself is not in the repository.
+- The cars are made from [PSX Style Cars by GGBot](https://ggbot.itch.io/psx-style-cars), released under CC0 1.0: free for any use, no credit needed. `python3 tools/build-cars.py <unpacked pack>` lifts the wheels out, cuts the doors and trunks along their painted seams, paints over brand badges, kitbashes the muscle car, pickup, limousine, off-roader, riot van and ice cream truck, and writes `src/render/carData.ts`. The final pass builds the tow truck, box truck, ambulance and armored cash truck from the finished bodies. Run `python3 tools/build-cars.py --from-game` to repeat just that pass from the checked-in meshes. The file holds 20 vehicles and 36 skins in about 242 kB. The pack itself is not in the repository.
 - `src/game/carPhysics.ts` lists the kinds of car and how they drive. Sizes come from the models. Saves store a car's place in `KINDS`, so add new ones at the end. Grip is worked out for each axle, in fixed 1/120 second steps, so handling does not depend on the frame rate. `test/driving.test.ts` runs every kind through the handbrake turn, the power slide and the recovery.
 - `src/game/carDoors.ts` swings doors, trunks and tailgates. A car keeps no door state while it is shut up.
 - `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, the trunk, and the chase camera.
@@ -771,15 +785,17 @@ Corners bunched in one district earn little or lose money, chips worst: police h
 
 ## The war for the city
 
-The street endgame. `src/sim/war.ts` has the rules and every number (`WAR`), `src/game/war.ts` the day's flashpoint, `src/ui/war.ts` the rows at the top of the Rivals page. `test/war.test.ts` checks them.
+The street endgame. Nobody starts it from a menu: it begins when the player goes after a gang for real (takes a shop, kills a boss or three of one gang, empties a safehouse, sets the police or a raised crew on them), and it has no clock. `src/sim/war.ts` has the campaign, `src/sim/bosses.ts` what each boss thinks and does, `src/sim/ways.ts` the ways to finish a gang, `src/ui/war.ts` the phone. `test/war.test.ts` checks them.
 
-- **Who can start it.** A street crew the player raised to a small gang, with three corners, muscle of 30 and loyalty of 60 (`barred`). The player starts it, or advises them to (loyalty 65). The phone asks to confirm. One war per game.
-- **Sides.** A gang with a pact is with the player, one with another deal stays out, and at least one of the rest is against.
-- **Each morning** there is one fight (`odds`): a win wrecks one of their shops and the crew may take its corner, a loss costs the crew a corner. Guns, guards, allies and the crew's muscle move the odds. Shops shut from 7 PM, three more officers are about and heat rises.
-- **What the player does.** Clears the day's flashpoint, puts their people down, takes shops, empties safehouses, buys guns, sends guards, buys a gang off, or agrees a peace at the ordinary sit-down table.
-- **Run by the player,** the gangs and the federal agents know from the first hour, and winning pays more. **Run by the crew,** the name comes out on day 3, they pick targets (following advice if they take it), ask for money, and may turn by the loyalty rules in `turning.ts`.
-- **Ending.** Won, lost or settled within 7 days. Fought corners are left boarded up. The federal file goes to 96, and the player has 4 full days (96 hours, `aftermath`, `windowOpen`). No warrant is signed during the war or those days, and the daily review adds nothing in them; new crimes still do. At the end there is a warrant if the file is 90 or more, so one lawyer (-10) or burning the file (-24) stops it.
-- **Balance** (30 cities): left alone the player wins about 1 in 15 and loses about half. With guns, guards and the crew's asks met: run by the player about 14 won, 12 settled, 4 lost; by the crew about 8, 13, 9.
+- **Won** when no boss left will stand against the player (`standing`): finished, working for them, or a loyal ally (fighting beside them and thinking well of them; a truce is not enough). In the full Grow house story the boss the agents want has to be finished or working for the player. **Lost** if the player is sent to prison while it is on. One per game.
+- **Five ways to finish a gang.** Wipe them out and empty the safehouse. Starve them: a gang you have struck that loses every shop can't open another, and breaks up after 3 mornings. Build a police case to 100 with favors from a paid sergeant (a tip or a raid adds to it). Beat them down to 1 shop or 2 people and, if the boss is scared, tell them across the table that they work for you. Turn a lieutenant you know by name and job, who takes over for you in 5 days or starts a war by being caught. They can be helped (a paid sergeant, your raised crew, another of theirs who can be bought, `HELPERS`): each raises the odds, and the daily chance it gets out.
+- **Opinions** (`DEEDS`) are a list of reasons that fade. **Fear** (`fear`) rises with corners, shops, guards, crew muscle and gangs dealt with, and a scared boss keeps quiet. After a blow to one gang each other boss picks a move by temper (`leanings`): stay out, help themselves, side with the player, ask for peace, arm the enemy, play both sides or strike first.
+- **Favors and secrets** (`src/sim/leverage.ts`, numbers in `LEVERAGE`). A boss owes a favor (at most 2, 4 days apart) for going after a gang they are feuding with, keeping a deal, or making the peace they asked for. Spent once, it keeps them out for 6 days, has them back you, ends a war with them or gets you another boss's secret. A secret also comes from a paid sergeant or a member who can be bought. Held over a boss, it stops them striking, raiding or arming your enemy and lets them fold sooner, until it gets out: a small chance each morning, or at once if you hit their gang. It can be put in the street on purpose. A new boss has no secret you know.
+- **Quiet alliances** (`src/sim/alliance.ts`, numbers in `PACT`). While the war is on, unhappy bosses may start talking, two or at most one fewer than the gangs still standing. Nobody talks until the war is 3 days old. After 7 days of talks, once their shops and people add up to enough against yours, they give 4 days' warning and then all go to war. You hear of it by rumor. A truce, a favor, a secret, a better opinion or fear pulls a boss out, and with one left it falls apart.
+- **A raised small gang** can be set on one gang: a fight each morning and a flashpoint the player can clear, with guns and guards to help.
+- **When a gang falls** shops shut early, police are out and heat rises for 3 days, and the federal file gains 12.
+- **After it** the file goes to 96 and the player has 4 full days (`aftermath`, `windowOpen`) to get it under 90 or there is a warrant.
+- **Old saves** with a war under way carry on under these rules (`ready` in `war.ts`).
 
 ### How the block looks
 
@@ -817,7 +833,7 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 `src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (court, bus, intake, cell, a picture for every year, the gate, release; skipping takes two presses; `SCENE` has the timings), `src/ui/prisonArt.ts` its pictures, `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
 
 - **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
-- **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
+- **In a war.** Being sentenced while the war for the city is still being fought loses it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
 - **Time.** A year is 12 days, the three seasons. The calendar jumps and the changes are made in one go; the days are not simulated.
 - **Money and places.** The court takes 33% to 60% of the bank. Work under way is dropped, stock is gone, rented places lapse unless the bank covers them, and fronts may be lost to a gang. Owned places and machines stay.
 - **Who looks after things.** The player picks on the Feds page once a warrant is near, or the best in the crew is taken (`standing` in `src/sim/standin.ts`). The better they are, the more money, fronts and crew are left.

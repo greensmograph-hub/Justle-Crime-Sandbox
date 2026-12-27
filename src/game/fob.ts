@@ -2,13 +2,13 @@ import { fobCabinet, fobFloor } from '../world/fobs';
 import { lotFrame, onLot } from '../world/city';
 import { levelAt, planOf, type Lock } from '../world/interior';
 import { floorOpen, giveFob, hasFob } from '../sim/fobs';
-import { dexterity } from '../sim/needs';
 import { homeOf, wards } from '../sim/politics';
-import { LockPick } from '../ui/lockpick';
+import { startPick } from './pick';
+import { picksLeft } from '../sim/picks';
 import type { Door } from '../render/doors';
 import type { Play } from './features';
 import type { Game } from './game';
-import { GRADES, shaky } from './lockpick';
+import { GRADES } from './lockpick';
 import { expected } from './sitdown';
 import { stashOpen } from './stash';
 
@@ -42,13 +42,13 @@ export const fobPlay: Play = {
     const p = g.player, here = g.interiors.at(p.x, p.z); if (!here) return;
     const l = here.plan.lot, c = fobCabinet(here.plan); if (!c || levelAt(p.y) !== c.level.n || hasFob(g.sim, l.id)) return;
     const [x, z] = lotFrame(l).at(c.u, c.v); if (!near(x, z, 2.2)) return;
-    out.push({ x, y: c.level.y + 1.35, z, label: "Pick the caretaker's key cabinet", act: () => {
+    out.push({ x, y: c.level.y + 1.35, z, label: `Pick the caretaker's key cabinet · ${picksLeft(g.sim)}`, act: () => {
       if (g.mini) return;
-      g.startMini(new LockPick(shaky(GRADES.high, dexterity(g.sim)), "Caretaker's key cabinet", q => g.sfx(q)), o => {
+      startPick(g, GRADES.high, "Caretaker's key cabinet", o => {
         if (o === 'lost') { g.hooks.toast('The pick snapped, and it was loud', 'bad'); g.commit(4); }
         if (o !== 'won') return;
         giveFob(g.sim, l.id); g.sfx('latch'); g.hooks.toast('A spare fob is on the hook. The lift and the stair doors are yours', 'good'); g.commit(6); g.hooks.save();
-      });
+      }, 'The caretaker will sell you a fob for cash');
     } });
   },
 };
