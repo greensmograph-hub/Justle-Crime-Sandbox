@@ -1,12 +1,14 @@
 import { Rng } from '../core/rng';
-import { ROAD_HALF, SEA, shoreRect, type Block, type City, type Strip } from '../world/city';
+import { CURB, ROAD_HALF, SEA, isWater, shoreRect, walkways, type Block, type City, type Footway, type Strip } from '../world/city';
 import { mouth, round } from './country';
 import type { CityBuilder } from './cityKit';
 import type { Colliders } from '../game/physics';
 import type { Paint } from './mesh';
 import { Shape } from './shape';
+import { letters } from './sights';
 
 /** Water, hillside and bridges, for the maps that have them. */
+type V3 = [number, number, number];
 const BANK = 0.5;
 const QUAY: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 }, ROCK: Paint = { tex: 'panel', scale: 4, color: 0x8a7458 };
 const SLOPE: Paint = { tex: 'grass', scale: 5, color: 0xc0b888 }, TOP: Paint = { tex: 'grass', scale: 5 };
@@ -27,10 +29,118 @@ export function sheet(m: CityBuilder, s: Strip, y: number, step: number, tile: n
 const inside = (list: Strip[], x: number, z: number) => list.some(s => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1);
 export const floor = (city: City, x: number, z: number) => (inside(city.water, x, z) ? SEA : 0);
 
+/** What is left of a strip once others are taken out of it. */
+function without(s: Strip, holes: Strip[]): Strip[] {
+  let left = [s];
+  for (const h of holes) left = left.flatMap(a => {
+    if (a.x1 <= h.x0 || a.x0 >= h.x1 || a.z1 <= h.z0 || a.z0 >= h.z1) return [a];
+    const x0 = Math.max(a.x0, h.x0), x1 = Math.min(a.x1, h.x1);
+    return [{ ...a, x1: h.x0 }, { ...a, x0: h.x1 }, { x0, x1, z0: a.z0, z1: h.z0 }, { x0, x1, z0: h.z1, z1: a.z1 }].filter(r => r.x1 - r.x0 > 0.01 && r.z1 - r.z0 > 0.01);
+  });
+  return left;
+}
+
+/** A bank or sea wall, kept below the deck wherever a bridge's footway crosses it. */
+function bank(m: CityBuilder, city: City, walls: Colliders, s: Strip, y: number, paint: Paint) {
+  const open = without(s, walkways(city));
+  for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, paint === ROCK ? 60 : 2); }
+  for (const r of without(s, open)) m.box(r.x0, SEA, r.z0, r.x1, -0.3, r.z1, paint);
+}
+
+/** A square bar from one point to another. */
+function bar(m: CityBuilder, a: V3, b: V3, r: number, paint: Paint) {
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d), up = Math.abs(d[1]) > len * 0.99;
+  // Two directions square to the bar and to each other.
+  let u: V3 = up ? [1, 0, 0] : [-d[2], 0, d[0]]; const k = r / Math.hypot(...u); u = [u[0] * k, u[1] * k, u[2] * k];
+  const v: V3 = [(d[1] * u[2] - d[2] * u[1]) / len, (d[2] * u[0] - d[0] * u[2]) / len, (d[0] * u[1] - d[1] * u[0]) / len];
+  const c = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]): V3 => [u[0] * i + v[0] * j, u[1] * i + v[1] * j, u[2] * i + v[2] * j]);
+  c.forEach((p, i) => { const q = c[(i + 1) % 4]; m.quad([a[0] + p[0], a[1] + p[1], a[2] + p[2]], [q[0] - p[0], q[1] - p[1], q[2] - p[2]], d, 1, 1, paint, 0.9); });
+}
+/** Chain link between two edges, seen from both sides. It is a cut-out picture, so it costs no more than a wall. */
+function net(m: CityBuilder, p: V3, along: V3, up: V3, v0: number) {
+  const u = Math.hypot(...along) / LINK, v = Math.hypot(...up) / LINK;
+  m.quad(p, along, up, u, v, NET, 0.9, v0);
+  m.quad([p[0] + along[0], p[1] + along[1], p[2] + along[2]], [-along[0], -along[1], -along[2]], up, u, v, NET, 0.9, v0);
+}
+const LINK = 0.8, NET: Paint = { tex: 'mesh', tint: 5, color: 0xd8dce0 }, PIPE: Paint = { tex: 'steel', color: 0x8c9296, scale: 3 };
+const CONCRETE: Paint = { tex: 'panel', scale: 3, color: 0xa8a49a }, THICK = 0.22, KERB = CURB + 0.45, SPRING = 1.75, RISE = 1.15, CAGE = 3;
+const TAGS = ['ZEPHYR', 'KOLT 9', 'RUZE', 'MELLO', 'VOLTA', 'BOOM'], INKS = [0xff3f98, 0x30d8ff, 0x7cff50, 0xff7a20, 0x202024, 0xf0f0e8];
+
+/** The cage over a stretch of footway: round hoops with chain link over them, a pipe along the top and a rail on each side. */
+function cage(m: CityBuilder, city: City, walls: Colliders, s: Footway) {
+  const onX = s.span === 'x', from = onX ? s.x0 : s.z0, to = onX ? s.x1 : s.z1, lo = onX ? s.z0 : s.x0, hi = onX ? s.z1 : s.x1;
+  const mid = (lo + hi) / 2, half = (hi - lo) / 2 - THICK / 2, rng = new Rng(city.seed + Math.round(from * 7 + lo * 13));
+  /** q runs along the bridge and c across the footway, whichever way the bridge goes. It is turned about for one that runs north, so faces still point outward. */
+  const at = (q: number, c: number, y: number): V3 => (onX ? [q, y, mid + c] : [mid - c, y, q]);
+  const step = (a: V3, b: V3): V3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  // Up one side, over the top and down the other.
+  const shape: [number, number][] = [[-half, KERB], ...Array.from({ length: 7 }, (_, i): [number, number] => [-half * Math.cos((i / 6) * Math.PI), SPRING + RISE * Math.sin((i / 6) * Math.PI)]), [half, KERB]];
+  const bays = Math.max(1, Math.round((to - from) / 3)), bay = (to - from) / bays;
+  for (let n = 0; n <= bays; n++) {
+    const q = from + n * bay + (n === 0 ? 0.06 : n === bays ? -0.06 : 0);
+    for (let i = 1; i < shape.length; i++) bar(m, at(q, ...shape[i - 1]), at(q, ...shape[i]), 0.055, PIPE);
+    if (n % 6 === 3) { const [x, y, z] = at(q, 0, SPRING + RISE - 0.2); m.box(x - 0.12, y, z - 0.12, x + 0.12, y + 0.12, z + 0.12, { tex: 'white', color: 0xffc070, glow: 1 }); }
+  }
+  for (let n = 0; n < bays; n++) {
+    const q = from + n * bay, r = q + bay;
+    let v = 0;
+    for (let i = 1; i < shape.length; i++) { const a = at(q, ...shape[i - 1]), up = step(a, at(q, ...shape[i])); net(m, a, step(a, at(r, ...shape[i - 1])), up, v); v += Math.hypot(...up) / LINK; }
+    bar(m, at(q, 0, SPRING + RISE), at(r, 0, SPRING + RISE), 0.05, PIPE);
+    for (const e of [-1, 1]) {
+      bar(m, at(q, e * half, SPRING), at(r, e * half, SPRING), 0.04, PIPE);
+      bar(m, at(q, e * (half - 0.22), CURB + 0.95), at(r, e * (half - 0.22), CURB + 0.95), 0.04, PIPE);
+      bar(m, at(q + 0.3, e * half, CURB + 0.95), at(q + 0.3, e * (half - 0.22), CURB + 0.95), 0.025, PIPE);
+    }
+    // Years of feet, and now and then somebody's name.
+    if (rng.chance(0.6)) { const c = rng.range(-0.4, 0.4), p = at(q + 0.3, c - 0.5, CURB + 0.012); m.quad(p, step(p, at(q + 0.3, c + 0.5, CURB + 0.012)), step(p, at(q + 2, c - 0.5, CURB + 0.012)), 1, 1, { tex: 'stain', tint: 5, color: 0x4a4640 }); }
+    if (rng.chance(0.3)) {
+      const e = rng.chance(0.5) ? 1 : -1, [x, , z] = at(q + bay / 2, e * (half - THICK / 2 - 0.02), 0), [nx, nz] = onX ? [0, -e] : [e, 0];
+      letters(new Shape(m, x, CURB + 0.08, z, nz, -nx, nx, nz, 0, false, false), rng.pick(TAGS), 0, 0, 0, 0.3, { tex: 'white', color: rng.pick(INKS) });
+    }
+  }
+  for (const c of [lo, hi - THICK]) for (let q = from; q < to - 0.01; q += 6) {
+    const r = Math.min(to, q + 6), [x0, z0, x1, z1] = onX ? [q, c, r, c + THICK] : [c, q, c + THICK, r];
+    m.box(x0, CURB, z0, x1, KERB, z1, CONCRETE);
+  }
+  for (const c of [lo, hi - THICK]) { const b = onX ? walls.add(from, c, to, c + THICK, 0, CAGE) : walls.add(c, from, c + THICK, to, 0, CAGE); b.clear = true; }
+}
+
+/** The footways along the outer sides of the bridges: a concrete deck on posts, caged along the bridge, and fenced wherever else there is water beyond. */
+function footway(m: CityBuilder, city: City, walls: Colliders) {
+  const all = walkways(city), slab: Paint = { tex: 'sidewalk', scale: 3, color: 0xbab4a8 };
+  all.forEach((s, n) => {
+    for (const r of without(s, all.slice(0, n))) m.box(r.x0, -0.3, r.z0, r.x1, CURB, r.z1, slab);
+    const long = s.x1 - s.x0 > s.z1 - s.z0;
+    for (let q = (long ? s.x0 : s.z0) + 1.5; q < (long ? s.x1 : s.z1) - 0.5; q += 8) {
+      const x = long ? q : (s.x0 + s.x1) / 2, z = long ? (s.z0 + s.z1) / 2 : q;
+      m.box(x - 0.3, SEA, z - 0.3, x + 0.3, -0.3, z + 0.3, CONCRETE);
+    }
+    if (s.span) return cage(m, city, walls, s);
+    // Each edge of a corner piece in half metre steps, joined into runs of fence.
+    for (const [alongX, at, out] of [[true, s.z0, -1], [true, s.z1, 1], [false, s.x0, -1], [false, s.x1, 1]] as const) {
+      const lo = alongX ? s.x0 : s.z0, hi = alongX ? s.x1 : s.z1, steps = Math.ceil((hi - lo) / 0.5), step = (hi - lo) / steps;
+      const wet = (k: number) => { const q = lo + (k + 0.5) * step, p = at + out * 0.2; return k < steps && isWater(city, alongX ? q : p, alongX ? p : q); };
+      for (let k = 0, run = -1; k <= steps; k++) {
+        if (wet(k)) { if (run < 0) run = k; continue; }
+        if (run < 0) continue;
+        const a = lo + run * step, b = lo + k * step, p0 = out < 0 ? at : at - THICK, p1 = p0 + THICK, p = (p0 + p1) / 2, v = (q: number, y: number): V3 => (alongX ? [q, y, p] : [p, y, q]);
+        const [x0, z0, x1, z1] = alongX ? [a, p0, b, p1] : [p0, a, p1, b];
+        m.box(x0, CURB, z0, x1, KERB, z1, CONCRETE);
+        net(m, v(a, KERB), alongX ? [b - a, 0, 0] : [0, 0, b - a], [0, SPRING - KERB, 0], 0);
+        bar(m, v(a, SPRING), v(b, SPRING), 0.05, PIPE);
+        for (let q = a; q < b; q += 2.5) bar(m, v(q + 0.06, KERB), v(q + 0.06, SPRING), 0.05, PIPE);
+        bar(m, v(b - 0.06, KERB), v(b - 0.06, SPRING), 0.05, PIPE);
+        walls.add(x0, z0, x1, z1, 0, CAGE).clear = true;
+        run = -1;
+      }
+    }
+  });
+}
+
 /** Roads and yards where there is land, water and banks where there isn't, and the outer sea wall. */
 export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint) {
   const grid = tiles(city), { dock } = city;
-  const wall = (s: Strip, y: number) => { m.box(s.x0, SEA, s.z0, s.x1, y, s.z1, QUAY); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
+  const wall = (s: Strip, y: number) => bank(m, city, walls, s, y, QUAY);
   grid.forEach((row, j) => row.forEach((t, i) => {
     if (t.kind === 'water') {
       sheet(m, t, SEA, 40, 8, { tex: 'water' });
@@ -63,6 +173,7 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
       }
   }
   if (city.ringed) range(m, city, grid);
+  footway(m, city, walls);
   // Bridges: a deck with some depth to it, and a steel frame over the middle.
   const steel: Paint = { tex: 'steel', color: 0x9a5a3c, scale: 3 };
   for (const [a, b] of city.bridges) {
