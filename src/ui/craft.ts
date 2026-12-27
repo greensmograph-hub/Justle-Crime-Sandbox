@@ -247,7 +247,8 @@ export class CraftView implements MiniGame {
     for (let i = 0; i < j.level.length; i++) {
       const cx = 60 + i * 100, x = cx - wide / 2, lvl = j.level[i], top = base - lvl * tall, on = i === j.at && !j.done, mark = base - j.line[i] * tall;
       this.box('rgba(200,220,235,.13)', x, base - tall, wide, tall);
-      if (j.lumpy) { for (let k = 0; k < Math.floor(lvl * 34); k++) { const a = (k * 0.618 + 0.2) % 1; g.fillStyle = ['#6f9a48', '#8fbc5a', '#587f3a'][k % 3]; g.beginPath(); g.arc(x + 8 + a * (wide - 16), base - 5 - (k / 34) * (tall - 4), 7, 0, 7); g.fill(); } }
+      // The top of the heap sits exactly at the level, so it can be judged against the line.
+      if (j.lumpy) { const n = Math.floor(lvl * 34), high = Math.max(0, lvl * tall - 14); for (let k = 0; k < n; k++) { const a = (k * 0.618 + 0.2) % 1; g.fillStyle = ['#6f9a48', '#8fbc5a', '#587f3a'][k % 3]; g.beginPath(); g.arc(x + 8 + a * (wide - 16), base - 7 - (k / Math.max(1, n - 1)) * high, 7, 0, 7); g.fill(); } }
       else { this.box(tint, x, top, wide, base - top); this.box('rgba(255,255,255,.35)', x, top, wide, 3); }
       this.box('rgba(255,255,255,.28)', x + 5, base - tall + 6, 4, tall - 14); this.line([[x, base - tall], [x, base], [x + wide, base], [x + wide, base - tall]], on ? INK : DIM, on ? 3 : 2);
       const m = j.marks[i], c = m === undefined ? TONES.goal : m > 0.5 ? TONES.cash : TONES.bad; g.setLineDash(m === undefined ? [6, 5] : []); this.line([[x - 9, mark], [x + wide + 9, mark]], c, 3); g.setLineDash([]);
