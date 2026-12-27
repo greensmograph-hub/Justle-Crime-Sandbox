@@ -19,7 +19,7 @@ export type BizKind = 'corner' | 'garden' | 'print' | 'bar' | 'diner' | 'laundry
 export type Facing = 0 | 1 | 2 | 3; // north, south, west, east
 
 export interface District { id: number; name: string; kind: DistrictKind; x: number; z: number }
-export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[]; /** Out in the county: the roads that meet here. Nobody holds a crossroads out there, so `adj` stays empty. */ roads?: number[] }
+export interface Corner { id: number; i: number; j: number; x: number; z: number; name: string; district: number; adj: number[]; /** Out in the county: the roads that meet here. Nobody holds a crossroads out there, so `adj` stays empty. */ roads?: number[]; /** Streets from here that are walled off just now, by the corner at their far end. Set while playing (sim/rundown.ts), never saved. */ shut?: number[] }
 export interface Block { id: number; i: number; j: number; x0: number; z0: number; x1: number; z1: number; district: number; kind: 'built' | 'park' | 'lot' | 'dock' | 'water' | 'hill' | /** Only out in the county. */ 'field' | 'wood' | 'lake'; cut?: Cut; /** Paved over for one of the big public buildings. */ plaza?: true; /** The part that a gas station, a garage, a row of shops or a building site stands on. */ yard?: Strip }
 /** Centre line of an avenue that crosses a block: a point on it and its unit normal. */
 export interface Cut { x: number; z: number; nx: number; nz: number }

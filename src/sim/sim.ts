@@ -49,6 +49,7 @@ import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { loseCash, payFrom, safeCash, safeGoods, safesIn, stashHeld, lockGoods, takeKept, washable, pocketCash } from './cash';
 import { openAt } from './burglary';
+import { shuttered } from './rundown';
 import { SCHEDULE, crewFull, handsAt, onClock, shiftOf, startsOnDays, suits, working } from './schedule';
 import { ROUTES, vanOf } from './routes';
 import { QUIRKS, notice } from './persona';
@@ -376,8 +377,8 @@ export class Sim {
   isClosed(b: Biz) { return this.offline(b) || this.afterHours(b); }
   /** Out of action whatever the time, so it earns nothing and holds no corner. */
   offline(b: Biz) { return b.closedUntil > this.now() || dark(this, b.lot); }
-  /** Outside opening hours, see burglary.ts, or shut early for a war, see war.ts. Your own places open when you like. The bank's cash machine still works. */
-  afterHours(b: Biz) { return b.faction !== 0 && (!openAt(this.kind(b), this.state.hour) || curfew(this)); }
+  /** Outside opening hours, see burglary.ts, shut early for a war, see war.ts, or gated on a run-down block, see rundown.ts. Your own places open when you like. The bank's cash machine still works. */
+  afterHours(b: Biz) { return b.faction !== 0 && (!openAt(this.kind(b), this.state.hour) || curfew(this) || shuttered(this, b)); }
   /** The trust somebody wants before they agree to this. */
   trustFor(ask: Ask, p: Person) { return { deal: TRUST_TO_DEAL, front: TRUST_TO_FRONT, sellup: TRUST_TO_SELL_UP, hire: TRUST_TO_HIRE, protect: -5 }[ask] + wants(this, ask, p); }
   trustWord(r: number) { return r <= -25 ? 'Hates you' : r <= -8 ? 'Wary' : r < TRUST_TO_DEAL ? 'Stranger' : r < TRUST_TO_FRONT ? 'Friendly' : r < 30 ? 'Trusted' : 'Like family'; }

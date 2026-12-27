@@ -208,7 +208,8 @@ describe('people', () => {
   it('has all 16 new clips within the 300 KB peopleData.ts growth budget', () => {
     const added: Clip[] = ['talk2', 'talk3', 'point', 'shrug', 'wave', 'crossArms', 'drink', 'handOver', 'walkBrisk', 'walkCasual', 'turnSpot', 'stepBack', 'crouchTend', 'leanTable', 'leanWall', 'stagger'];
     for (const c of added) expect(HEAD.clips[c], c).toBeDefined();
-    expect(Object.keys(HEAD.clips).length).toBe(33 + 9);
+    // Nine for the apartment trades, and three dances for a block on vapes.
+    expect(Object.keys(HEAD.clips).length).toBe(33 + 9 + 3);
   });
   it('picks varied walks, stances and talk styles by seed, consistently per person', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 5); cam.updateMatrixWorld();
