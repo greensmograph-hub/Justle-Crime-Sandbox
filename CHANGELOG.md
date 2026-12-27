@@ -16,7 +16,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The pillow stuffer talks in the new conversation window, with a way of talking all their own.
 - What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
 - A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
-- Loft penthouses are furnished with the new upscale furniture: leather sofas and lounge sets, a home bar, chandeliers, paintings, sculptures and more. Homes you own are left as they are. The pieces for boss meetings are not placed yet.
+- Loft penthouses are furnished with the new upscale furniture: leather sofas and lounge sets, a home bar, chandeliers, paintings, sculptures and more. Homes you own are left as they are.
+- The salt contact now has a corner of their own at the far end of their cellar club: a leather sofa and armchairs, a marble table, a painting, a drinks cart and a lamp, where the booths and roped platform stood.
 
 ## 0.79.0
 
