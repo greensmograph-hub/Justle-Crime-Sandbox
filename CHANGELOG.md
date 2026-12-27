@@ -8,6 +8,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A block on vapes has more of a party: salsa, Charleston and twist dancing, people on milk crates and folding chairs round a boombox, cards and drinks behind the buildings, food trucks at the kerb, and after dark a DJ with a crowd in the biggest open space.
 - A block on weed has food trucks in its bigger lots.
 - Guitarists hold their guitars now, with a hand on the neck and a hand on the strings.
+- Dry weed can be bagged at the bagging table. Nobody in the street takes it loose any more, and bagged dry weed sells for about half what good bags do. Corner sellers sell the bags, not the loose stuff. Shops that took it loose take it bagged too.
+- Somebody who stuffs sleep pillows now and then asks for your dry weed, but only while you are holding 20 or more. They wait near home for 3 days, pay $4 each and take up to 60.
+- Test tour: new checks for bagging dry weed and for the pillow stuffer.
+- Bridges have caged footways along their outer sides: hoops, chain link, hand rails and tagged concrete, and people walk across them. Games you already have get them too.
 - Motorcycles: the wheels no longer wobble as they turn. The three models were posed leaning on their stands, so their wheels sat tilted; the bikes now stand straight when ridden, and the red 80s bike's side stand is on the side it leans to when parked.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.
 - Federal prison: the sentence now plays out slowly in pictures, from the court to the gate, with a picture for every year and the news from outside. Skipping it takes two presses.

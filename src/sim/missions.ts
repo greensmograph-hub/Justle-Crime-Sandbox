@@ -89,7 +89,7 @@ export function offerFrom(sim: Sim, p: Person): Big | string {
   if ((m.rest[p.id] ?? 0) > s.day) { const d = m.rest[p.id] - s.day; return `Ask again in ${d} ${d === 1 ? 'day' : 'days'}`; }
   if (m.jobs.length >= BIG.most) return 'You have enough on your plate';
   const done = m.done[p.id] ?? 0, rng = new Rng(Math.imul(s.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + done * 977 + Math.floor((s.day + p.id) / BIG.stands) * 7919), kind = sim.kind(b), teach = taughtBy(sim, kind);
-  const V = (BIG.worth + BIG.grows * Math.min(3, done) + BIG.perTrust * (p.rel - BIG.trust)) * rng.range(0.9, 1.1), corner = sim.lot(b).corner, clean = keepsClean(sim, p), buys = (Object.keys(BIZ[kind].buys) as Item[]).filter(k => k !== 'hot' && !(clean && ITEMS[k].illegal));
+  const V = (BIG.worth + BIG.grows * Math.min(3, done) + BIG.perTrust * (p.rel - BIG.trust)) * rng.range(0.9, 1.1), corner = sim.lot(b).corner, clean = keepsClean(sim, p), buys = (Object.keys(BIZ[kind].buys) as Item[]).filter(k => k !== 'hot' && k !== 'drybags' && !(clean && ITEMS[k].illegal));
   const what = rng.weighted<BigKind>([['stock', buys.length ? 5 : 0], ['money', teach ? 3 : 0], ['run', clean ? 0 : 3], ['fetch', clean ? 0 : 3], ['guard', 3], ['turf', clean || sim.control(corner) === 0 ? 0 : 2], ['car', clean ? 0 : 2]]);
   const j: Big = { id: 0, kind: what, giver: p.id, due: 0, rewards: [], ready: false, item: 'parcel', n: 0, got: 0, stops: [], car: '' };
   let pay = V * { stock: 0, money: 0, run: 0.8, fetch: 0.8, guard: 1.1, turf: 1.2, car: 1 }[what];
