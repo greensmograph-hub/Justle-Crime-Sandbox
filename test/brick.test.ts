@@ -61,6 +61,8 @@ describe('a save with homemade Brick', () => {
     Object.assign(store, { clay: 10, slab: 3, brick: 1 }); (raw.bag as unknown as Record<string, number>).clay = 2;
     raw.crates.push({ id: 902, item: null, furn: 'kiln' as never, n: 1, x: 0, y: 0, z: 0 });
     raw.hand = { item: 'slab' as never, furn: null, n: 2 };
+    // Its price stayed behind in every district, high enough to be the best one going.
+    for (const m of raw.market as Record<string, number>[]) m.slab = 5;
     return { raw, lot: b.lot };
   };
   it('gets the money back, keeps its Brick, and hears from the cartel', () => {

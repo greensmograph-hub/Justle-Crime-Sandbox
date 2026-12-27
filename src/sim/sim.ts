@@ -231,7 +231,11 @@ export class Sim {
     this.swapStones();
     pocketOldJewelry(this);
     for (const b of s.biz) for (const k of BIZ[this.kind(b)].sells) b.stock[k] ??= this.stockMax(k);
-    for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
+    for (const m of s.market) {
+      // A price left behind by a good that has been taken out of the game would crash whatever looks for the best one.
+      for (const k of Object.keys(m)) if (!(k in ITEMS)) delete (m as Record<string, number>)[k];
+      for (const k of PRODUCTS) m[k] ??= 1;
+    }
   }
   /** Grow kits are now soil, seeds and water. Whatever kits an older save holds turns into the same number of plantings. */
   private unpackKits() {

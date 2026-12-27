@@ -42,7 +42,7 @@ it('makes a car showier, and a bad paint job does the opposite', () => {
   expect(tuneStyle(undefined)).toBe(0); expect(tuneStyle({ paint: 1, coat: 0.1 })).toBeLessThan(0); expect(tuneStyle({ paint: 1, coat: 1, finish: 2, stripe: 0, rims: 5, tint: 0, neon: 0 })).toBeLessThanOrEqual(TUNE.style);
   expect(carShow('sedan', 0, true, { rims: 4 })).toBeGreaterThan(carShow('sedan', 0, true)); expect(carShow('hatch', 0, true, { paint: 0, coat: 0 })).toBeGreaterThanOrEqual(0); expect(carShow('sedan', 1, true, { rims: 4 })).toBe(0);
 });
-it.each(KINDS.filter(k => ['roadster', 'cruiser', 'steambike', 'offroad', 'vintage', 'sportbike', 'coupe', 'limo'].includes(k)))('%s goes faster with everything on it, and still drives', kind => {
+it.each(KINDS.filter(k => ['roadster', 'cruiser', 'steambike', 'offroad', 'vintage', 'sportbike', 'coupe', 'limo', 'compact', 'gt'].includes(k)))('%s goes faster with everything on it, and still drives', kind => {
   expect(specWith(kind, undefined)).toBe(SPECS[kind]); expect(specWith(kind, { paint: 3 })).toBe(SPECS[kind]);
   const stock = car(kind), quick = car(kind); run(stock, undefined, 4, { gas: 1 }); run(quick, best, 4, { gas: 1 }); expect(quick.speed).toBeGreaterThan(stock.speed * 1.08);
   const a = car(kind, 20), b = car(kind, 20); run(a, undefined, 1, { gas: -1 }); run(b, best, 1, { gas: -1 }); expect(b.speed).toBeLessThan(a.speed - 1.5);
@@ -50,7 +50,7 @@ it.each(KINDS.filter(k => ['roadster', 'cruiser', 'steambike', 'offroad', 'vinta
 });
 it('finds the paint on every car that can be bought, and never on its glass', async () => {
   const m = await loadCars(), size = SKIN * SKIN * 4;
-  for (const kind of ['roadster', 'cruiser', 'steambike', 'offroad', 'vintage', 'sportbike', 'coupe', 'limo']) for (const l of KIND[kind].skins) {
+  for (const kind of ['roadster', 'cruiser', 'steambike', 'offroad', 'vintage', 'sportbike', 'coupe', 'limo', 'compact', 'gt']) for (const l of KIND[kind].skins) {
     const marks = m.skins.subarray(l * size, (l + 1) * size).filter((_, i) => i % 4 === 3), paint = marks.filter(v => v === 255).length / marks.length; expect(paint, kind).toBeGreaterThan(0.04); expect(paint, kind).toBeLessThan(0.8); expect(m.coat[l]).toBeGreaterThan(0.05);
     if (!SPECS[kind as CarKind].bike) expect(marks.some(v => v === 0), kind).toBe(true);
   }
