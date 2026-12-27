@@ -7,7 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Seven more vehicles are built: a lowrider, a sports compact, a grand tourer, a minivan, a hearse and two SUVs. They drive like the others, but they are not on the streets yet.
+- Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - **Gangs notice collections.** A collection job on a gang's corner says so and pays more. Word of it can reach them, sooner and harder the rougher it got: a warning, their end of what you collected, or people at the door. A pass, a cut or a truce keeps them off.
 - **Shops on gang corners have backing.** Most pay the gang. Protection, debts, threats, takings and crews all go by one rule there: harder to push, likelier to ring, and heard by the gang. Ask at the counter who looks after a place, and win it over with real trust or force.
 - **Not everybody pays for the asking.** Somebody who doesn't trust you may stall, refuse, ring the police or the gang, or come at you. You can lean on them, once, or take it out in valuables.
