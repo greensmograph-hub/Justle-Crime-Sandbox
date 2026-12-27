@@ -124,7 +124,7 @@ export function wilds(city: City): Plant[] {
 }
 
 /** Render-only ground, sampled on the same triangles as the visible hillside.
- * A positive pad marks a town block with a terraced toe and houses on top. */
+ * A positive pad marks a town block with a level house pad. */
 export interface Hillside {
   bounds: Strip;
   pad: number;
@@ -138,7 +138,7 @@ export function hillCover({bounds:s, pad, seed, height}: Hillside): Plant[] {
   for (let i=0; i<count; i++) {
     const x = rng.range(s.x0,s.x1), z = rng.range(s.z0,s.z1);
     const edge = Math.min(x-s.x0,s.x1-x,z-s.z0,s.z1-z);
-    if (edge < .8 || (pad && (edge > pad-.8 || (edge > 2.35 && edge < 3.7)))) continue;
+    if (edge < .8 || (pad && edge > pad-.8)) continue;
     const bed = pad && edge < 2.35;
     const kind = bed ? rng.pick(MIX.meadow) : rng.pick(MIX.wood);
     const [lo,hi,wide] = SIZE[kind], h = rng.range(lo,hi);

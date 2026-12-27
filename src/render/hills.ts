@@ -21,9 +21,9 @@ export class Hills {
   readonly tiles: Strip[] = [];
   private pads: Pad[] = [];
 
-  end(x: number, z: number, dx: number, dz: number) {
+  end(x: number, z: number, dx: number, dz: number, width = 8.6, sign = true) {
     const { full, lite } = this.batch({ x0:x-5, x1:x+5, z0:z-5, z1:z+5 });
-    for (const mesh of [full, lite]) roadEnd(mesh, x,z,dx,dz);
+    for (const mesh of [full, lite]) roadEnd(mesh, x, z, dx, dz, width, sign);
   }
 
   private footprints: Strip[] = [];
@@ -51,11 +51,10 @@ export class Hills {
     return this.seed ^ Math.imul(Math.floor(s.x0 * 71), 73856093) ^ Math.imul(Math.floor(s.z0 * 71), 19349663);
   }
 
-  add(s: Strip, h: number, inset: number, rng: Rng, count: number, town?: CityBuilder) {
-
+  add(s: Strip, h: number, inset: number, rng: Rng, count: number, town = false) {
     const seed = this.patchSeed(s);
     if (town) this.pads.push({ bounds: s, h, inset });
-    else this.footprints.push(s);
+    else if (!this.tiles.length) this.footprints.push(s);
     const species = new Rng(seed ^ 0xde71);
     const stand = new Rng(seed ^ 0xe4b6);
     let anchor: { x: number; z: number } | undefined;

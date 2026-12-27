@@ -11,7 +11,7 @@ import { letters } from './sights';
 /** Water, hillside and bridges, for the maps that have them. */
 type V3 = [number, number, number];
 const BANK = 0.5;
-const QUAY: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 }, ROCK: Paint = { tex: 'panel', scale: 4, color: 0x8a7458 };
+const QUAY: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
 const TOP: Paint = { tex: 'grass', scale: 5 };
 
 /** The grid as tiles, road and block alike, with what stands on each. */
@@ -44,7 +44,7 @@ function without(s: Strip, holes: Strip[]): Strip[] {
 /** A bank or sea wall, kept below the deck wherever a bridge's footway crosses it. */
 function bank(m: CityBuilder, city: City, walls: Colliders, s: Strip, y: number, paint: Paint) {
   const open = without(s, walkways(city));
-  for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, paint === ROCK ? 60 : 2); }
+  for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, 2); }
   for (const r of without(s, open)) m.box(r.x0, SEA, r.z0, r.x1, -0.3, r.z1, paint);
 }
 
@@ -176,10 +176,21 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
         if (!city.ringed || side === dock.side) wall(r, 1);
         else {
           walls.add(r.x0, r.z0, r.x1, r.z1, 0, 60);
-          if (t.kind === 'land' && k%2 === 0 && t1-t0 >= 10) {
-            const q = shoreRect(city, side, (a+b)/2, 0, (a+b)/2, 0);
-            hills.end(q.x0,q.z0,side===2?1:side===3?-1:0,side===0?1:side===1?-1:0);
-          }
+          if (t.kind !== 'land') continue;
+          const onX = side < 2;
+          const centre = onX ? (t.x0 + t.x1) / 2 : (t.z0 + t.z1) / 2;
+          const end = (at: number, width = 8.6, sign = true) => {
+            const q = shoreRect(city, side, at, 0, at, 0);
+            hills.end(q.x0, q.z0, side === 2 ? 1 : side === 3 ? -1 : 0,
+              side === 0 ? 1 : side === 1 ? -1 : 0, width, sign);
+          };
+          // The elevated railway needs a gap in the slope. Mark the whole
+          // blocked street edge below it, including the two shoulders.
+          const rail = city.rail;
+          if ((rail.axis === 'z') === onX && t0 < rail.at + 8 && t1 > rail.at - 8) {
+            const lo = Math.max(t0, rail.at - 8), hi = Math.min(t1, rail.at + 8);
+            end((lo + hi) / 2, hi - lo, k % 2 === 0);
+          } else if (k % 2 === 0 && t0 <= centre - 4.3 && t1 >= centre + 4.3) end(centre);
         }
       }
   }
@@ -210,7 +221,7 @@ export function hill(m: CityBuilder, city: City, b: Block, hills: Hills) {
     const w = rng.range(5, 8), d = rng.range(5, 7), x = rng.range(top.x0 + 1, top.x1 - w - 1), z = rng.range(top.z0 + 1, top.z1 - d - 1), tall = rng.range(3.5, 7);
     m.box(x, h, z, x + w, h + tall, z + d, { tex: 'sidingWin', scale: 3, color: rng.pick([0xd8c8b0, 0xa8b8c0, 0xc09080]) }, { tex: 'roof' });
   }
-  hills.add(b, h, inset, rng, 16, m);
+  hills.add(b, h, inset, rng, 16, true);
 }
 /** The wooded range outside town, past every side but the quay's. A river runs out through it, and so does the railway. */
 function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][], hills: Hills) {

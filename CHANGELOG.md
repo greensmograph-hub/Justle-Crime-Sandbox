@@ -6,8 +6,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - Scenarios are now plain files, one each, with a guide (SCENARIOS.md) so new ones can be made without writing code. The Debt, New Blood and War For The City play as before. A scenario can have timed events that change prices, police, shop hours, laws and more for a while.
-- Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
 - Rolling hills around town and the county now have wooded slopes, wild ground cover and level ground beneath hillside homes.
+- Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
 - Storage racks no longer take cash. Lock it in a safe or bank it. Anything your save had stacked on racks is in duffels on the floor of the same place.
 - The storage rack has a new screen: your hands and pockets on the left, what is on the rack on the right. Move 1, 5, 10 or all, split a stack, drag things across, filter the goods, and see which machines and runners are short.
 
