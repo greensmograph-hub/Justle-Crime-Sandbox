@@ -8,6 +8,15 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The newer clubs have their own furniture: a stage, piano and chandeliers in a supper club, a lighting rig, speaker stacks and a pallet bar in a warehouse, and a coat check and ropes at street level.
 - Three new kinds of club, in new games: clubs at street level in the parts of town with shops, warehouse clubs, and supper clubs high up in tall buildings. You can buy and run them like a cellar club.
 - Clubs go on your map once you know of them: hear the music at night, walk in, read a flyer near one, or ask somebody on the street. The phone's Map page lists them. This works in older saves too, for their cellar clubs.
+- Talking to people is now a conversation. A column at the right shows what both of you say and keeps it, with the person's name and how they feel about you on top, up to five numbered replies underneath, and everything else on tabs beside it. The street stays in view. Keys 1 to 5 reply, Space finishes a line, Esc closes a tab and then leaves.
+- People talk about what is going on with them: how they feel about you and what they remember, their nature, friends and family, being tired, the hour, police heat, the news, their shop's money and stock, rats and dirt, injuries, raids, and how you look. Ask anyone what's new to hear more. Some of it shows over their heads in the street too.
+- They answer whatever you press in their own words, and say why when it is a no. Their face is at the top of the conversation.
+- Tenants, elections, parties, race nights, your gambling houses, new and closed places, the county outfits, the war, new laws, the federal case and payday all come up in talk. People remember what they have told you, so somebody you see every day finds something else to say.
+- People also talk about their own day, being hurt or visited at home, the shops around them, places the police shut, what your crew would change and, late on, one drink too many. The same town talk stops after two people in a day.
+- The pillow stuffer talks in the new conversation window, with a way of talking all their own.
+- What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
+- A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
+- Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
 
 ## 0.79.0
 

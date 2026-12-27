@@ -72,6 +72,7 @@ import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
+import { talkWith } from './talkwith';
 import { BROKEN, aim, freshHub, hubView, type HubState } from './hub';
 import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 
@@ -99,17 +100,19 @@ export class Screens {
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
-    const { sim } = this.g;
-    for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return this.panel.open(() => f.meet!(this.g, a, this.panel)!);
-    if (a.role === 'agent') return this.panel.open(() => agentView(this.g));
-    if (a.kind === 'cop') return this.panel.open(() => this.cop());
-    if (a.kind === 'goon') return this.panel.open(() => rivalView(this.g, a));
+    // They turn to you, however the talk came about.
+    a.greet = Math.max(a.greet, 2.5);
+    const { sim } = this.g, say = (make: () => View, open = true) => this.panel.converse(make, talkWith(this.g, a, open));
+    for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return say(() => f.meet!(this.g, a, this.panel)!);
+    if (a.role === 'agent') return say(() => agentView(this.g));
+    if (a.kind === 'cop') return say(() => this.cop());
+    if (a.kind === 'goon') return say(() => rivalView(this.g, a));
     // Your own bar staff, wherever the guests leave no way through to the bar.
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
     meet(sim, p);
-    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return this.panel.open(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p))); }
-    this.panel.open(() => (p.crew ? this.crewCard(p) : this.street(p, a)));
+    if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return say(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p)), false); }
+    say(() => (p.crew ? this.crewCard(p) : this.street(p, a)), false);
   }
   private known(p: Person): Row[] {
     const { sim } = this.g, rows: Row[] = SCREENS.flatMap(f => f.about?.(this.g, p) ?? []);
@@ -217,7 +220,7 @@ export class Screens {
     const { sim } = this.g, places = sim.owned(), role = (r: Role, label: string) => ({ label, on: p.crew === r, run: () => { sim.assign(p, r, p.post < 0 ? this.g.city.home : p.post); return `${p.first} is on it.${crowdNote(sim, p.post)}`; } });
     const jobs: Record<Role, string> = { hacker: `Cyber security. Watches the computers where they are posted, which makes hackers ${Math.round((1 - HACK.hacker.cut) * 100)}% less likely to get in. A second one helps again, a third adds nothing.`, idle: 'Day off. Away from your places, so nobody is watching them come and go.', guard: 'Stands outside and helps beat back raids.', runner: 'Takes stock from the racks and sells it to people who trust you, every hour. Posted at a front, goes round your places picking up envelopes instead.', operator: 'Runs their machines from the racks and buys supplies that run out.', manager: `Runs a club or the gambling tables, looks after the money and sends you the rest. ${KNACKS[knackOf(p)].label}: ${KNACKS[knackOf(p)].note.toLowerCase()}.` };
     return { title: sim.name(p), tone: 'you', sub: `${title(sim, p)} · ${money(sim.wage(p))} a day`, rows: [...troubleRows(this.g, p), { h: 'Work' }, { row: [role('guard', 'Guard'), role('runner', 'Runner'), role('operator', 'Operator'), role('manager', 'Manager'), role('hacker', 'Cyber'), role('idle', 'Off')] }, { p: jobs[p.crew ?? 'idle'] }, ...shiftRows(sim, p), ...(doing(this.g, p) ? [{ p: `Right now: ${doing(this.g, p).toLowerCase()}.` }] : []), ...workRows(this.g, p), { h: 'Posted at' },
-      ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); } }, ...this.known(p)] };
+      ...places.map(b => ({ label: sim.lotName(b.lot), on: p.post === b.lot, note: `${b.status === 'front' ? 'front' : `${sim.furnIn(b.lot).length} pieces of furniture`} · ${crewThere(sim, b)}`, run: () => { sim.assign(p, p.crew ?? 'idle', b.lot); return `Moved.${crowdNote(sim, b.lot)}`; } })), ...SCREENS.flatMap(f => f.crew?.(this.g, p, this.panel) ?? []), { h: '' }, ...accuseRows(this.g, p), { label: 'Let them go', tone: 'bad', run: () => { sim.dismiss(p); this.panel.close(); this.g.hooks.toast(`${p.first}: “${p.rel >= 8 ? 'After everything? Okay. Take care of yourself.' : 'Fine. Don’t call me when you’re short-handed.'}”`, 'info'); } }, ...this.known(p)] };
   }
   rack(f: Furn) {
     if (f.kind === 'corkboard') return openBoard(this.g, this.panel);

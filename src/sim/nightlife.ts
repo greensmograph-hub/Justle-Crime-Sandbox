@@ -42,12 +42,12 @@ export function askAbout(sim: Sim, p: Person, x: number, z: number): Result {
   const x_ = of(sim), day = sim.state.day;
   if (x_.asked[p.id] === day) return { ok: false, text: 'You asked them already today.' };
   x_.asked[p.id] = day;
-  if (p.rel < 0) return { ok: false, text: `${p.first}: "Not with you, I don't."` };
-  const l = nextFor(sim, x, z); if (!l) return { ok: true, text: `${p.first}: "You know all the places I do."` };
-  if (!goesOut(p)) return { ok: true, text: `${p.first}: "Me? I'm in bed by ten."` };
+  if (p.rel < 0) return { ok: false, text: `"Not with you, I don't."` };
+  const l = nextFor(sim, x, z); if (!l) return { ok: true, text: `"You know all the places I do."` };
+  if (!goesOut(p)) return { ok: true, text: `"Me? I'm in bed by ten."` };
   of(sim).known.push(l.id);
   const where = l.nightspot === 'supper' ? 'Take the lift, floor ' + (floorOfClub(sim, l) + 1) : l.nightspot ? 'You can walk right in' : 'Down the stairs inside';
-  return { ok: true, text: `${p.first}: "Try ${spotName(sim, l)}. ${where}." It's on your map.` };
+  return { ok: true, text: `"Try ${spotName(sim, l)}. ${where}." It's on your map.` };
 }
 
 export const nightlife = { fresh: (): Nightlife => ({ known: [], asked: {} }) } satisfies Feature<Nightlife>;
