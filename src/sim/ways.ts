@@ -3,6 +3,7 @@ import { clamp } from '../core/rng';
 import { fear, mindOf, remember, vassal, loyal } from './bosses';
 import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
+import { holding } from './leverage';
 import { JOBS, crowned, fileOf, fullName, known, scattered } from './nemesis';
 import { officers, paidOff, rankName } from './precinct';
 import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, starving, the, type Member, type Outfit } from './rivals';
@@ -17,7 +18,7 @@ export type Way = 'wiped' | 'starved' | 'locked' | 'taken' | 'turned';
 export const WAYS = {
   /** Mornings with no shop before the rest of them drift away. */ starve: 3,
   /** What one favor from a paid sergeant adds to a case, a tip to police, and a raid. It takes 100. */ favor: 25, tip: 35, raid: 20,
-  /** A gang is beaten down with this few shops or people, and folds if its boss is this scared. */ shops: 1, people: 2, fold: 45,
+  /** A gang is beaten down with this few shops or people, and folds if its boss is this scared. */ shops: 1, people: 2, fold: 45, /** A boss the player is holding something over folds this much sooner. */ sooner: 20,
   /** What a lieutenant wants for each of their levels, and days until they move. */ price: 600, plot: 3,
   /** A day's share from a gang that works for the player, for each of its shops. */ tribute: 60,
 };
@@ -63,7 +64,8 @@ export const weakened = (sim: Sim, g: Gang) => shopsOf(sim, g).length <= WAYS.sh
 export function proud(sim: Sim, g: Gang): string | null {
   if (outfitOf(sim, g).gone || vassal(sim, g)) return 'There is nobody to ask.';
   if (!weakened(sim, g)) return `Beat them down first: to ${WAYS.shops} shop or ${WAYS.people} people.`;
-  if (fear(sim, g) < WAYS.fold) return `Their boss is not scared enough of you: ${fear(sim, g)} of ${WAYS.fold}. Hold more, and bring more muscle.`;
+  const fold = WAYS.fold - (holding(sim, g) ? WAYS.sooner : 0);
+  if (fear(sim, g) < fold) return `Their boss is not scared enough of you: ${fear(sim, g)} of ${fold}. Hold more, and bring more muscle.`;
   return null;
 }
 function serve(sim: Sim, o: Outfit) {

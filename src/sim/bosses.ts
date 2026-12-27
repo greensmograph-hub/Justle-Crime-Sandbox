@@ -1,6 +1,7 @@
 import { Rng, clamp } from '../core/rng';
 import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
+import { earnFavor, holding, quiet, struck } from './leverage';
 import { bossOf, breakDeals, dealWith, fighting, low, outfitOf, person, posts, shopsOf, startWar, the, type Temper } from './rivals';
 import { backed } from './rise';
 import type { Sim } from './sim';
@@ -10,7 +11,7 @@ import { onDeed, warNow } from './war';
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
  * player goes after somebody. Every boss decides for themselves, in character. They don't gang up as a matter of course.
  */
-export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent';
+export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked';
 /** `n`: what one is worth, `most`: the furthest they add up to. */
 export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   killed: { n: -12, most: -36, why: 'You killed one of theirs' }, killedBoss: { n: -40, most: -60, why: 'You killed their old boss' },
@@ -20,9 +21,10 @@ export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   enemy: { n: 12, most: 36, why: 'You hurt a gang they hate' }, noise: { n: -4, most: -20, why: 'You are making noise in their city' }, spurned: { n: -12, most: -24, why: 'They asked you to make peace, and you didn\'t' },
   sent: { n: -20, most: -30, why: 'You sent people after them' },
   plotted: { n: -30, most: -45, why: 'You turned one of theirs against them' },
+  exposed: { n: -30, most: -60, why: 'You put their business in the street' }, leaked: { n: -20, most: -40, why: 'Their secret got out while you had it' },
 };
 /** The deeds that are a blow to the gang they are done to. */
-const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted', 'sent'];
+const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted', 'sent', 'exposed'];
 export type Move = 'out' | 'profit' | 'back' | 'broker' | 'arm' | 'both' | 'strike';
 export const BOSS = {
   /** A boss this scared keeps quiet, however much they hate the player. */ scared: 60,
@@ -55,14 +57,16 @@ function note(sim: Sim, g: Gang, is: Deed) {
 export function remember(sim: Sim, g: Gang, is: Deed) {
   const m = mindOf(sim, g); note(sim, g, is);
   if (is === 'broke') for (const q of GANGS) if (q !== g) note(sim, q, 'faithless');
+  if (is === 'kept') earnFavor(sim, g, 'for keeping your word');
   if (!BLOWS.includes(is)) return;
+  struck(sim, g, is);
   m.blows[is] = (m.blows[is] ?? 0) + 1;
   // Somebody who asked for them to be left alone takes this one personally.
   for (const q of GANGS) { const k = mindOf(sim, q); if (k.asked?.for === g && k.asked.until >= sim.state.day) { k.asked = null; note(sim, q, 'spurned'); } }
   for (const q of GANGS) {
     const o = outfitOf(sim, q); if (q === g || o.gone || vassal(sim, q)) continue;
     const k = mindOf(sim, q), seen = k.deeds.find(e => e.is === 'enemy' || e.is === 'noise')?.day === sim.state.day;
-    if (!seen) note(sim, q, fighting(sim, q, g) ? 'enemy' : 'noise');
+    if (!seen) { const foe = fighting(sim, q, g); note(sim, q, foe ? 'enemy' : 'noise'); if (foe) earnFavor(sim, q, `for going after ${low(sim, g)}`); }
     k.stirred = g;
   }
   onDeed(sim, g, is);
@@ -75,6 +79,7 @@ export function opinion(sim: Sim, g: Gang): Opinion {
   add(sim.state.x.rivals.word >= 60 ? 'Your word is good' : 'Your word is doubted', Math.round((sim.state.x.rivals.word - 60) / 4));
   if (dealWith(sim, g, 'pact')) add('You are fighting side by side', 25); else if (dealWith(sim, g, 'peace')) add('You are at peace', 10); else if (dealWith(sim, g, 'turf')) add('You keep your distance', 6);
   add('Still sore at you', -Math.round(Math.max(0, sim.state.hostility[g] - 30) / 3));
+  if (holding(sim, g)) add('You are holding something over them', -15);
   reasons.sort((a, b) => Math.abs(b.n) - Math.abs(a.n));
   return { total: clamp(reasons.reduce((n, r) => n + r.n, 0), -100, 100), reasons };
 }
@@ -106,6 +111,8 @@ export function leanings(sim: Sim, g: Gang, about: Gang): [Move, number][] {
     both: view < BOSS.warm && !x.gone ? (t === 'greedy' ? 18 : t === 'careful' ? 8 : 0) + (scared ? 12 : 0) : 0,
     strike: scared || view >= 0 || o.war ? 0 : grudge * (t === 'hothead' ? 0.9 : t === 'proud' ? 0.4 : 0.15),
   };
+  // A favor or a secret keeps them from moving against the player.
+  if (quiet(sim, g)) odds.strike = odds.arm = odds.both = 0;
   return (Object.keys(odds) as Move[]).map(k => [k, odds[k]] as [Move, number]).filter(q => q[1] > 0);
 }
 const say = (sim: Sim, text: string, tone: 'good' | 'bad' | 'info' = 'info') => { sim.report(text); sim.say(text, tone); };

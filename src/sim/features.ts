@@ -62,6 +62,7 @@ import { rise } from './rise';
 import { war } from './war';
 import { bosses } from './bosses';
 import { ways } from './ways';
+import { leverage } from './leverage';
 import { prison } from './prison';
 import { endings } from './endings';
 import { handover } from './handover';
@@ -154,7 +155,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale, cartel, brick, sparkle,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, ways, war, endings, handover, prison, racing, carstore,
+  corners, rise, bosses, leverage, ways, war, endings, handover, prison, racing, carstore,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,

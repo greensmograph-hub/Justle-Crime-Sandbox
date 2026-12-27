@@ -7,6 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
 - Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
+- Bosses can owe you a favor, spent once: have them stay out, back you, end a war, or tell you another boss's secret. A secret held over a boss keeps them from moving against you until it gets out.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.
 - Federal prison: the sentence now plays out slowly in pictures, from the court to the gate, with a picture for every year and the news from outside. Skipping it takes two presses.

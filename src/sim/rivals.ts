@@ -1,6 +1,7 @@
 import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
 import { BOSS, fear, mindOf, remember, vassal } from './bosses';
+import { quiet } from './leverage';
 import { RIVALS as MOOD } from './options';
 import { JOBS, crewFull, startsOnDays, within } from './schedule';
 import { Rng, clamp, dist2 } from '../core/rng';
@@ -367,7 +368,7 @@ function mood(sim: Sim, o: Outfit) {
   else anger(sim, g, meets ? (dealWith(sim, g, 'turf') ? 1 : 5) * pushOf(sim) : -2);
   if (atPeace(sim, g) || boss.cell > sim.now()) return;
   // A boss who hates the player still keeps quiet if they are scared enough.
-  if (!o.war && s.day >= 5 && s.hostility[g] >= RIVALS.warAt && fear(sim, g) < BOSS.scared && rng.chance(RIVALS.warOdds * TEMPERS[o.temper].war)) startWar(sim, g, `${sim.name(person(sim, boss))} says ${low(sim, g)} and you can't share this city. It's war`);
+  if (!o.war && s.day >= 5 && s.hostility[g] >= RIVALS.warAt && fear(sim, g) < BOSS.scared && !quiet(sim, g) && rng.chance(RIVALS.warOdds * TEMPERS[o.temper].war)) startWar(sim, g, `${sim.name(person(sim, boss))} says ${low(sim, g)} and you can't share this city. It's war`);
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
@@ -375,7 +376,7 @@ function mood(sim: Sim, o: Outfit) {
     if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
-  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
+  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
   const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
 }
 function crewsMorning(sim: Sim) {

@@ -4,6 +4,7 @@ import { FEDS, GANGS, type Gang } from '../sim/data';
 import { money, type Sim } from '../sim/sim';
 import { atPeace, low, outfitOf, shopsOf, the } from '../sim/rivals';
 import { called } from '../sim/rise';
+import { LEVERAGE, askAbout, askBack, askPeace, askStayOut, buySecret, expose, holdOf, holdOver, holding, lastStruck, pullFile, secretOf, secretText, talker } from '../sim/leverage';
 import { WAR, aftermath, buyGuns, buyOff, buyoffPrice, callOff, forces, odds, parley, pushing, sendCrew, sendMen, standing, warNow, windowOpen, daysLeft, warrantComing } from '../sim/war';
 import { WAYS, approachable, beaten, buildCase, contact, finished, jobLabel, proud, summon, turnLieutenant, turnOdds, turnPrice } from '../sim/ways';
 import { fileOf, fullName } from '../sim/nemesis';
@@ -15,7 +16,7 @@ import { sideTone } from './tone';
 import { wayRows } from './endings';
 
 /** The city and its bosses on the phone, on the Rivals page. The rules are in src/sim/war.ts, bosses.ts and ways.ts. */
-const opened = new WeakMap<Game, Gang>();
+const opened = new WeakMap<Game, Gang>(), dealing = new WeakMap<Game, Gang>();
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1), near5 = (n: number) => `${Math.round(n * 20) * 5}%`, signed = (n: number) => (n > 0 ? '+' : '') + n;
 const inDays = (sim: Sim) => `${daysLeft(sim)} ${daysLeft(sim) === 1 ? 'day' : 'days'}`;
 /** Where the window stands: whether the warrant is coming, and what would stop it. */
@@ -50,12 +51,37 @@ function wayList(g: Game, G: Gang): Row[] {
   if (crew && out?.g !== G) rows.push({ label: `Send ${called(sim, crew.c)} after them`, note: 'They go for a shop a day, and it means war', off: !!(aftermath(sim)), run: () => sendCrew(sim, G) });
   return rows;
 }
+/** What the player holds over one boss. Nothing shows until there is a favor, a secret or a way to get one. */
+function leverageRows(g: Game, G: Gang): Row[] {
+  const { sim } = g, h = holdOf(sim, G), secret = secretOf(sim, G), man = talker(sim, G), c = contact(sim), rows: Row[] = [];
+  if (!h.favors && !secret && !man && !c) return rows;
+  const open = dealing.get(g) === G;
+  rows.push({ label: 'Favors and secrets', on: open, note: open ? 'Tap to close' : h.favors ? `They owe you ${h.favors}` : secret ? 'You know something' : 'Find something out', run: () => { if (open) dealing.delete(g); else dealing.set(g, G); } });
+  if (!open) return rows;
+  if (h.favors) {
+    const about = lastStruck(sim);
+    rows.push({ p: `They owe you ${h.favors} ${h.favors === 1 ? 'favor' : 'favors'}. Each one is spent once.` }, { label: 'Ask them to stay out of it', note: `${LEVERAGE.quiet} days they won't move against you`, run: () => askStayOut(sim, G) });
+    if (about && about !== G) rows.push({ label: `Ask them to back you against ${low(sim, about)}`, note: 'They move now', run: () => askBack(sim, G) });
+    if (outfitOf(sim, G).war) rows.push({ label: 'Ask them to end the war', note: 'They make peace', run: () => askPeace(sim, G) });
+    for (const q of GANGS) if (q !== G && knownGang(sim, q) && !outfitOf(sim, q).gone && !vassal(sim, q) && !secretOf(sim, q)) rows.push({ label: `Ask what they know about ${low(sim, q)}`, note: 'Their boss\'s secret', run: () => askAbout(sim, G, q) });
+  }
+  if (secret) {
+    rows.push({ p: `${secretText(sim, G)}.` });
+    if (secret.held) rows.push({ p: 'You are holding it over them. They will not move against you until it gets out. Hit them and it comes out.' });
+    else rows.push({ label: 'Let them know you know', note: 'They won\'t move against you while it stays quiet', run: () => holdOver(sim, G) });
+    rows.push({ label: 'Put it in the street', note: 'Costs them money and somebody. You lose the hold', run: () => expose(sim, G) });
+  } else {
+    if (man) rows.push({ label: `Pay ${fullName(sim, fileOf(sim, man.who)!)} to talk`, note: money(LEVERAGE.dirt), off: sim.state.dirty < LEVERAGE.dirt, run: () => buySecret(sim, G) });
+    if (c) rows.push({ label: 'Have a sergeant pull their boss\'s file', note: 'Costs a favor from your sergeant', run: () => pullFile(sim, G) });
+  }
+  return rows;
+}
 /** What one boss thinks of the player, and what can be done about them. Shown under their gang. */
 export function bossRows(g: Game, G: Gang): Row[] {
   const { sim } = g, o = outfitOf(sim, G), m = mindOf(sim, G); if (o.gone) return [];
   if (vassal(sim, G)) return [{ p: `They work for you, and send ${money(shopsOf(sim, G).length * WAYS.tribute)} a day. Turn on them and that ends.` }];
   const view = opinion(sim, G), scared = fear(sim, G), rows: Row[] = [
-    { chips: [{ text: `${opinionWord(view.total)} ${signed(view.total)}`, tone: view.total >= BOSS.warm ? 'cash' : view.total <= -15 ? 'bad' : 'goal' }, { text: fearWord(scared), tone: scared >= BOSS.scared ? 'cash' : 'goal' }] },
+    { chips: [{ text: `${opinionWord(view.total)} ${signed(view.total)}`, tone: view.total >= BOSS.warm ? 'cash' : view.total <= -15 ? 'bad' : 'goal' }, { text: fearWord(scared), tone: scared >= BOSS.scared ? 'cash' : 'goal' }, ...(holding(sim, G) ? [{ text: 'Keeping quiet', tone: 'cash' as const }] : [])] },
   ];
   if (view.reasons.length) rows.push({ p: `${view.reasons.slice(0, 4).map(r => `${r.why} ${signed(r.n)}`).join(' · ')}.` });
   if (m.last && sim.state.day - m.last.day < 7) rows.push({ p: `${MOVES[m.last.move === 'both' && !m.shows ? 'arm' : m.last.move]} ${low(sim, m.last.about)}.` });
@@ -64,6 +90,7 @@ export function bossRows(g: Game, G: Gang): Row[] {
     rows.push({ label: `Buy them off, ${money(price)}`, note: 'They make peace', off: sim.state.dirty < price, run: () => buyOff(sim, G) },
       t?.gang === G ? { p: 'Their boss is coming to the table.' } : { label: 'Broker a peace', note: 'A sit-down with their boss', off: !!t, run: () => parley(sim, G) });
   }
+  rows.push(...leverageRows(g, G));
   const open = opened.get(g) === G;
   rows.push({ label: 'Ways to finish them', on: open, note: open ? 'Tap to close' : 'Five of them', run: () => { if (open) opened.delete(g); else opened.set(g, G); } });
   if (open) rows.push(...wayList(g, G));

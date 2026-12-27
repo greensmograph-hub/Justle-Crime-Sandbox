@@ -10,6 +10,7 @@ import { Sim } from '../src/sim/sim';
 import { WAR, aftermath, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
 import { WAYS, approachable, beaten, buildCase, finished, proud, takeOver, turnLieutenant } from '../src/sim/ways';
 import { fileOf } from '../src/sim/nemesis';
+import { askAbout, askStayOut, expose, holdOf, holdOver, holding, pullFile, quiet, secretOf } from '../src/sim/leverage';
 import { rivalsScreen, stance } from '../src/ui/rivals';
 import { bossRows, warRows } from '../src/ui/war';
 import { lotPoint } from '../src/world/city';
@@ -182,5 +183,43 @@ describe('old saves', () => {
   });
   it('keeps a war and the bosses across a save', () => {
     const { s } = ready(); sendCrew(s, 1); const two = new Sim(copy(s)); expect(warNow(two)).toEqual(warNow(s)); expect(two.state.x.bosses).toEqual(s.state.x.bosses);
+  });
+});
+
+describe('favors and secrets', () => {
+  const sergeant = (s: Sim) => { officers(s)[0].rel = 50; s.state.dirty = 9e5; strikeDeal(s, 0); officers(s)[0].favors = 3; };
+  it('earns a favor for going after a gang they are feuding with, and spends it once', () => {
+    const { s } = ready(); s.state.x.rivals.feuds['1-2'] = s.state.day; remember(s, 1, 'shop');
+    expect(holdOf(s, 2).favors).toBe(1);
+    expect(askStayOut(s, 2).ok).toBe(true); expect(quiet(s, 2)).toBe(true); expect(holdOf(s, 2).favors).toBe(0);
+    expect(askStayOut(s, 2).ok).toBe(false);
+    expect(leanings(s, 2, 1).map(q => q[0])).not.toContain('strike');
+    remember(s, 2, 'shop'); expect(quiet(s, 2)).toBe(false);
+  });
+  it('holds a secret over a boss until it gets out', () => {
+    const { s } = ready(); sergeant(s); startWar(s, 1, 'war');
+    expect(pullFile(s, 1).ok).toBe(true); expect(holding(s, 1)).toBe(false);
+    expect(holdOver(s, 1).ok).toBe(true); expect(holding(s, 1)).toBe(true); expect(outfitOf(s, 1).war).toBe(0);
+    expect(opinion(s, 1).reasons.map(r => r.why)).toContain('You are holding something over them');
+    s.state.hostility[1] = 100; const size = outfitOf(s, 1).members.length;
+    remember(s, 1, 'shop');
+    expect(holding(s, 1)).toBe(false); expect(secretOf(s, 1)).toBeNull(); expect(outfitOf(s, 1).members.length).toBe(size - 1);
+  });
+  it('can be put in the street on purpose, and dies with the boss', () => {
+    const { s } = ready(); sergeant(s); pullFile(s, 1); s.state.gangCash[1] = 4000;
+    expect(expose(s, 1).ok).toBe(true); expect(s.state.gangCash[1]).toBe(2000); expect(secretOf(s, 1)).toBeNull();
+    expect(opinion(s, 1).reasons.map(r => r.why)).toContain('You put their business in the street');
+    pullFile(s, 2); holdOver(s, 2); fell(s, bossOf(outfitOf(s, 2))!.who); expect(holding(s, 2)).toBe(false);
+  });
+  it('gets one boss’s secret out of another for a favor, and makes a held boss fold sooner', () => {
+    const { s } = ready(); holdOf(s, 2).favors = 1;
+    expect(askAbout(s, 2, 1).ok).toBe(true); expect(secretOf(s, 1)).not.toBeNull();
+    for (const b of shopsOf(s, 1).slice(1)) { b.faction = -1; b.status = 'free'; }
+    const before = proud(s, 1); holdOver(s, 1); expect(proud(s, 1)).not.toBe(before);
+  });
+  it('shows on the phone only once there is something to show', () => {
+    const { s } = ready(), g = { sim: s } as never, labels = () => JSON.stringify(bossRows(g, 1));
+    expect(labels()).not.toContain('Favors and secrets');
+    holdOf(s, 1).favors = 1; expect(labels()).toContain('Favors and secrets');
   });
 });
