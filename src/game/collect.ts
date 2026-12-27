@@ -2,6 +2,7 @@ import { dist2 } from '../core/rng';
 import { ask, leanFor, payer } from '../sim/collect';
 import type { Job, Result } from '../sim/sim';
 import type { Actor } from './actors';
+import { say } from './chatter';
 import type { Play } from './features';
 import type { Game } from './game';
 import { outside } from './rivals';
@@ -17,8 +18,13 @@ export function demand(g: Game, j: Job, how: 'ask' | 'lean'): Result & { loud?: 
     // They keep it up for a while, then think better of it.
     them.mode = 'fight'; them.temper = 15; them.windup = 0; them.hold = 0.6;
   } else if (r.what === 'police') g.setWanted(Math.max(g.wanted, 1));
-  else if (r.what === 'gang' && r.gang && r.step) {
-    for (const side of [-0.7, 0.7]) { const a = outside(g, lot, side, r.gang, 'collect'); a.arms = 'bat'; if (r.step === 'violent') { a.wronged = true; a.mode = 'fight'; } }
+  // A warning is only words. Wanting money, one of theirs comes to the door; done asking, two do, and one has a bat.
+  else if (r.what === 'gang' && r.gang && r.step && r.step !== 'warned') {
+    const violent = r.step === 'violent';
+    (violent ? [-0.7, 0.7] : [0]).forEach((side, i) => {
+      const a = outside(g, lot, side, r.gang!, 'collect'); a.yaw = Math.atan2(a.x - g.player.x, a.z - g.player.z); if (violent) { if (!i) a.arms = 'bat'; a.wronged = true; a.mode = 'fight'; }
+      if (!i) say(g, a, violent ? 'Wrong corner!' : 'You owe us for that.', 'alarm');
+    });
   }
   return { ok: false, text: r.text, loud: true };
 }
