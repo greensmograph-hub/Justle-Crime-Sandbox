@@ -47,7 +47,7 @@ export async function loadCars(): Promise<CarModels> {
   return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length, coat: findPaint(skins, layers.map(l => l[0]), layers.length + BIKE_META.layers.length) };
 }
 /** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
-const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8 };
+const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8, tow: 5, boxtruck: 8, ambulance: 4, armored: 8 };
 const box = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
 const GLASS = {
   1: [[35, 95, 47, 74, 106, 74, 117, 95], box(67, 2, 85, 38), box(89, 0, 105, 28)], 2: [[41, 103, 58, 86, 93, 86, 106, 103], box(33, 48, 54, 78), box(96, 48, 111, 77)],
