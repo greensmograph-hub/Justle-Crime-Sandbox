@@ -1,6 +1,8 @@
 # Changelog
 
-What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+What has changed in Justle World, newest first. New changes go under `## Unreleased` - Your car lot pays its way: repairs count when a sale is capped, the mechanic fixes more at a bigger lot, and a car can be held back from the salesman until it is fixed.
+- Fixed: paint and parts were lost on a car put up on your lot, and a salesman let go before morning went unpaid.
+until the next app update gives them a number.
 
 ## Unreleased
 

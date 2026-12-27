@@ -572,7 +572,7 @@ The junk lot's gate is open in opening hours and opens for anybody within 14 m, 
 
 ### A lot of one's own, and flipping
 
-`src/sim/dealing.ts` (numbers in `DEAL`), `src/ui/dealing.ts`, and the street part in `src/game/carlots.ts`. A lot or a private buyer takes a car for its worth, held to 92% of what was paid plus what has been repaired since (`Ride.bad` is the damage it was bought with), and never more than `DEAL.flip` over the price. The player can buy the junk lot and build it up twice. Sales need a salesman and are limited per day, the night can take or damage a car, the books wash a little cash, and a stolen car can be given false papers. `test/dealing.test.ts` checks it.
+`src/sim/dealing.ts` (numbers in `DEAL`), `src/ui/dealing.ts`, and the street part in `src/game/carlots.ts`. A lot or a private buyer takes a car for its worth, held to 92% of what was paid plus what has been repaired since (`Ride.bad` is the damage it was bought with), and never more than `DEAL.flip` (on your own lot, the level's `most`) over the price and a shop's charge for that repair. The player can buy the junk lot and build it up twice. Sales need a salesman and are limited per day, the night can take or damage a car, the books wash a little cash, and a stolen car can be given false papers. The mechanic repairs `mend` damage points a morning, more at each level. A car can be held back from the salesman until it is fixed, and damaged cars bought in while there is a mechanic start that way. A salesman is paid in the morning for any day they worked, let go or not. `test/dealing.test.ts` checks it, with a 30-day earnings run per level.
 
 ### Cars put away
 

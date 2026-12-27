@@ -6,7 +6,7 @@ import type { Game } from '../game/game';
 import { paid } from '../game/juice';
 import { carName } from '../sim/carstore';
 import { condition } from '../sim/carworth';
-import { DEAL, buyIn, dropOffs, fit, hire, level, lotName, nightOdds, noSale, noStep, offerFor, of, priced, putUp, sellCar, setPrice, step, wash, washRoom, type Buyer, type Gear, type Staff } from '../sim/dealing';
+import { DEAL, buyIn, dropOffs, fit, hire, holdBack, level, lotName, nightOdds, noSale, noStep, offerFor, of, priced, putUp, sellCar, setPrice, step, wash, washRoom, type Buyer, type Gear, type Staff } from '../sim/dealing';
 import { asking } from '../sim/carlots';
 import { me } from '../sim/needs';
 import type { Result } from '../sim/sim';
@@ -15,7 +15,7 @@ import type { Row, View } from './panel';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const GEAR: Record<Gear, string> = { fence: 'A taller fence', dog: 'A second guard dog', lights: 'Floodlights', cameras: 'Cameras' };
-const STAFF: Record<Staff, [string, string]> = { salesman: ['A salesman', 'Sells cars for you in opening hours'], mechanic: ['A mechanic', 'Puts some damage right every morning, and you pay for parts'], guard: ['A night guard', 'Few cars get touched with somebody watching'] };
+const STAFF: Record<Staff, [string, string]> = { salesman: ['A salesman', 'Sells cars in opening hours. Paid in the morning for any day worked'], mechanic: ['A mechanic', 'Repairs cars every morning, more at a bigger lot. You pay for parts'], guard: ['A night guard', 'Few cars get touched with somebody watching'] };
 /** Runs a sale and says it with the money. */
 const money_ = (g: Game, run: () => Result) => () => { const was = g.sim.state.dirty + g.sim.state.bank, r = run(); if (r.ok) paid(g, g.sim.state.dirty + g.sim.state.bank - was); return r; };
 
@@ -43,7 +43,7 @@ export function runView(g: Game): View {
     { chips: [{ text: L.name, tone: 'you' }, { text: `${x.cars.length} of ${L.room} bays` }, { text: `Name ${x.name}` }, { text: `${Math.round(nightOdds(sim) * 100)}% risk a night`, tone: nightOdds(sim) > 0.1 ? 'bad' : 'you' }] },
     ...(x.staff.salesman ? [] : [{ tip: 'Nothing sells off the lot until you hire a salesman.' } as Row]),
     { h: 'On the lot', tone: 'goal', n: x.cars.length || 'Empty' },
-    ...x.cars.map(u => ({ label: `${cap(carName(u))} \u00b7 ${money(priced(sim, u))}`, note: `${condition(u.damage)}, ${DEAL.prices[u.price].name.toLowerCase()} price${u.hot ? ', false papers' : u.paid === undefined ? '' : `, paid ${money(u.paid)}`}`, run: () => { g.hooks.carlot(`own:${u.id}`); } }) as Row),
+    ...x.cars.map(u => ({ label: `${cap(carName(u))} \u00b7 ${money(priced(sim, u))}`, note: `${condition(u.damage)}, ${DEAL.prices[u.price].name.toLowerCase()} price${u.hold ? ', held back until fixed' : ''}${u.hot ? ', false papers' : u.paid === undefined ? '' : `, paid ${money(u.paid)}`}`, run: () => { g.hooks.carlot(`own:${u.id}`); } }) as Row),
   ];
   const ride = me(sim).ride, full = x.cars.length >= L.room;
   if (ride) rows.push({ label: `Put your ${carName(ride)} up for sale`, note: full ? 'No bay left' : 'It stands on the lot with a price on it', off: full, run: () => putUpRide(g) });
@@ -67,6 +67,7 @@ export function unitView(g: Game, id: number): View {
     { total: money(priced(sim, u)), tone: 'bank' },
     { chips: [{ text: condition(u.damage), tone: u.damage < 0.15 ? 'you' : 'bad' }, { text: u.hot ? 'False papers' : u.paid === undefined ? 'Cost you nothing' : `Cost ${money(u.paid)}`, tone: u.hot ? 'bad' : undefined }] },
     ...(u.hot ? [] : [{ h: 'Price', tone: 'you' } as Row, { row: DEAL.prices.map((p, i) => ({ label: p.name, off: u.price === i, run: () => setPrice(sim, id, i) })) } as Row, { tip: 'A cheap car goes quickly. A dear one waits for the right buyer. Without repairs no car sells for what was paid for it.' } as Row]),
+    ...(u.hot || (!u.hold && u.damage < 0.02) ? [] : [{ label: u.hold ? 'Sell it as it is' : 'Hold it back until it\u2019s fixed', note: u.hold ? `The salesman is leaving it alone${of(sim).staff.mechanic ? '' : '. Nobody here is fixing it'}` : 'The salesman leaves it alone until it is fixed', run: () => holdBack(sim, id, !u.hold) } as Row]),
     { label: 'Take it off the lot and drive it', note: u.hot ? 'Not with those papers' : me(sim).ride ? 'Your car takes its bay' : 'The keys are yours', off: !!u.hot || !!g.driving, run: () => takeOutCar(g, id) },
   ] };
 }

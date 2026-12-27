@@ -81,7 +81,7 @@ function own(g: Game, s: Live) {
 function stand(g: Game, u: Unit, q: { x: number; z: number; yaw: number }): Car {
   const c = g.traffic.dress(q.x, q.z, q.yaw, u.color, u.kind);
   g.traffic.decor.pop(); g.traffic.cars.push(c);
-  c.damage = u.damage; c.rough = u.rough; c.unit = u.id;
+  c.damage = u.damage; c.rough = u.rough; c.tune = u.tune; c.unit = u.id;
   g.traffic.look(c, u.harm ? structuredClone(u.harm) : fresh());
   return c;
 }
