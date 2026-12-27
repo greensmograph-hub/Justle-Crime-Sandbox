@@ -11,7 +11,7 @@ import { onDeed, warNow } from './war';
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
  * player goes after somebody. Every boss decides for themselves, in character. They don't gang up as a matter of course.
  */
-export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked' | 'poached';
+export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked' | 'poached' | 'collected' | 'shookdown' | 'undercut' | 'eased';
 /** `n`: what one is worth, `most`: the furthest they add up to. */
 export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   killed: { n: -12, most: -36, why: 'You killed one of theirs' }, killedBoss: { n: -40, most: -60, why: 'You killed their old boss' },
@@ -22,6 +22,8 @@ export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   sent: { n: -20, most: -30, why: 'You sent people after them' },
   plotted: { n: -30, most: -45, why: 'You turned one of theirs against them' },
   exposed: { n: -30, most: -60, why: 'You put their business in the street' }, leaked: { n: -20, most: -40, why: 'Their secret got out while you had it' }, poached: { n: -8, most: -24, why: 'You sold on their corner' },
+  collected: { n: -8, most: -24, why: 'You collected on their corner' }, shookdown: { n: -12, most: -36, why: 'You shook down a shop that pays them' },
+  undercut: { n: -4, most: -24, why: 'Your low price takes their buyers' }, eased: { n: 2, most: 10, why: 'Your high price sends them buyers' },
 };
 /** The deeds that are a blow to the gang they are done to. */
 const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted', 'sent', 'exposed'];
