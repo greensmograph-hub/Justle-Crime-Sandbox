@@ -570,6 +570,10 @@ No trade may pay: part exchange is at most 80% of what was paid, a race prize sa
 
 The junk lot's gate is open in opening hours and opens for anybody within 14 m, so nothing is ever shut in. The first car in the showroom goes round on the platform and comes down to the floor to be driven. A sign's piece is built facing +z and has to be turned, never mirrored, or its lettering reads backwards (`facing`).
 
+### A lot of one's own, and flipping
+
+`src/sim/dealing.ts` (numbers in `DEAL`), `src/ui/dealing.ts`, and the street part in `src/game/carlots.ts`. A lot or a private buyer takes a car for its worth, held to 92% of what was paid plus what has been repaired since (`Ride.bad` is the damage it was bought with), and never more than `DEAL.flip` over the price. The player can buy the junk lot and build it up twice. Sales need a salesman and are limited per day, the night can take or damage a car, the books wash a little cash, and a stolen car can be given false papers. `test/dealing.test.ts` checks it.
+
 ### Cars put away
 
 `src/sim/carstore.ts` (numbers in `STORE`) keeps cars in places of the player's own: a warehouse unit with a big door on the ground floor, or a garage or chop shop they own. Lock-ups are basements and take none. Each car has a patch of floor, found with `floorFree`, so a shop's counter and doorways stay clear, and `sim.fits` refuses furniture on it. They are drawn with the cars in body shops (`storedCars` in `render/indoorCars.ts`) and are solid (`game/carstore.ts`). A race prize can be sent there (`stowPrize`), and the phone's Empire page puts the player's car away, brings one round by swapping the two, or sells it. A place that stops being the player's moves its cars to another, or sells them. `test/carstore.test.ts` checks it.

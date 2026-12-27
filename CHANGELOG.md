@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
+- You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
 - Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
 - Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
 - At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
