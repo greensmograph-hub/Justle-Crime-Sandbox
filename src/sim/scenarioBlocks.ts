@@ -6,6 +6,7 @@ import { money } from '../core/money';
 import { clamp, dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
 import { giveWeapon, hasWeapon } from './arms';
+import { mindOf, opinion } from './bosses';
 import { GANGS, ITEMS, type Gang } from './data';
 import { pressFile } from './feds';
 import { GANG_GOAL, WAR_GOAL } from './lengths';
@@ -219,6 +220,25 @@ export const CONDITION_HANDLERS: { [K in ConditionType]: ConditionFn<K> } = {
   gangGone(sim, c) {
     const g = resolveGangRef(sim, c.gang);
     return g !== undefined && !!outfitOf(sim, g).gone;
+  },
+  gangOpinionAtLeast(sim, c) {
+    const list: Gang[] = c.gang === 'any' ? [...GANGS] : (() => { const g = resolveGangRef(sim, c.gang); return g ? [g] : []; })();
+    return list.some(g => !outfitOf(sim, g).gone && opinion(sim, g).total >= c.value);
+  },
+  gangOpinionAtMost(sim, c) {
+    const list: Gang[] = c.gang === 'any' ? [...GANGS] : (() => { const g = resolveGangRef(sim, c.gang); return g ? [g] : []; })();
+    return list.some(g => !outfitOf(sim, g).gone && opinion(sim, g).total <= c.value);
+  },
+  gangHostilityAtLeast(sim, c) {
+    const list: Gang[] = c.gang === 'any' ? [...GANGS] : (() => { const g = resolveGangRef(sim, c.gang); return g ? [g] : []; })();
+    return list.some(g => !outfitOf(sim, g).gone && (sim.state.hostility[g] ?? 0) >= c.value);
+  },
+  bossDeed(sim, c) {
+    const list: Gang[] = c.gang === 'any' ? [...GANGS] : (() => { const g = resolveGangRef(sim, c.gang); return g ? [g] : []; })();
+    return list.some(g => mindOf(sim, g).deeds.some(d => d.is === c.deed));
+  },
+  cornersHeldAtLeast(sim, c) {
+    return sim.corners(0) >= c.count;
   },
   warActive(sim, c) {
     const w = warNow(sim);

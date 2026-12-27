@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { hashSeed } from '../src/core/rng';
 import { krollOut } from '../src/game/kroll';
-import { endLine, OFFERED, runName, scenarioGoal, setScenarioStreet, setUpScenario, watchScenario } from '../src/game/scenarios';
-import { opinion } from '../src/sim/bosses';
+import { endLine, OFFERED, pointTheWay, runName, scenarioGoal, setScenarioStreet, setUpScenario, watchScenario } from '../src/game/scenarios';
+import { opinion, remember } from '../src/sim/bosses';
+import { cornerPrice } from '../src/sim/corners';
 import { contraband, law } from '../src/sim/laws';
 import type { Length } from '../src/sim/lengths';
 import { DEFAULTS } from '../src/sim/options';
 import { nextScene, plotOf } from '../src/sim/plot';
 import { GROW_HOUSE } from '../src/sim/plots/growHouse';
 import { back, bossOfCrew, riseOf, stageUp } from '../src/sim/rise';
+import { rivals, shopsOf } from '../src/sim/rivals';
 import { runScenarioDay } from '../src/sim/scenario';
 import { applyOneShotEffect, evalCondition } from '../src/sim/scenarioBlocks';
-import { eventBossOpinion, eventDemandMult, eventExtraCops, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventSupplyShortage, tickScenarioEventsHour } from '../src/sim/scenarioEvents';
-import { LISTED_SCENARIOS, SCENARIO_DEFS, scenarioDefOf } from '../src/sim/scenarioRegistry';
+import { eventBossOpinion, eventDemandMult, eventExtraCops, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventSupplyShortage, tickScenarioEventsDay, tickScenarioEventsHour } from '../src/sim/scenarioEvents';
+import { LISTED_SCENARIOS, loadScenariosFromRaw, SCENARIO_DEFS, scenarioDefOf } from '../src/sim/scenarioRegistry';
 import type { ScenarioFile } from '../src/sim/scenarioTypes';
 import { validateScenario } from '../src/sim/scenarioValidate';
 import { Sim } from '../src/sim/sim';
 import { PLAIN } from '../src/sim/story';
 import { extraCops } from '../src/sim/war';
+import { supplierOut } from '../src/sim/wholesale';
 import { lotPoint } from '../src/world/city';
 import { street } from './street';
 
@@ -436,5 +439,355 @@ describe('scenario events, stacking, player choices, and save/load revert', () =
     } finally {
       debt.events = origEvents;
     }
+  });
+
+  // Review item 1: active events must still end after a run is won or lost
+  it('ends active events after the run is won or lost, without starting new ones', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    debt.events = [
+      {
+        id: 'active-before-win',
+        title: 'Temporary boom',
+        start: { type: 'dayHour', day: 1, hour: 10 },
+        duration: { type: 'hours', hours: 12 },
+        effects: [{ type: 'extraPolice', cops: 3 }],
+      },
+      {
+        id: 'never-after-win',
+        title: 'Late event',
+        start: { type: 'dayHour', day: 2, hour: 10 },
+        duration: { type: 'hours', hours: 6 },
+        effects: [{ type: 'extraPolice', cops: 5 }],
+      },
+    ];
+    try {
+      const s = buildGame('the-debt').sim;
+      s.state.day = 1;
+      s.state.hour = 10;
+      tickScenarioEventsHour(s);
+      expect(evalCondition(s, { type: 'eventActive', event: 'active-before-win' })).toBe(true);
+      expect(extraCops(s)).toBe(3);
+
+      // Win the run while event is active
+      s.state.stats.weedCash = 5000;
+      expect(watchScenario(s)).toBe('end');
+      expect(s.state.x.scenario.won).toBeGreaterThan(0);
+
+      // Advance past event end (Day 2, 10:00) -> active event ends, late event does NOT start
+      s.state.day = 2;
+      s.state.hour = 10;
+      tickScenarioEventsHour(s);
+      expect(evalCondition(s, { type: 'eventActive', event: 'active-before-win' })).toBe(false);
+      expect(evalCondition(s, { type: 'eventActive', event: 'never-after-win' })).toBe(false);
+      expect(extraCops(s)).toBe(0);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Review item 2: gangMood raidsPaused and raidChanceMultiplier actually control raids
+  it('applies gangMood raidsPaused and raidChanceMultiplier in rivals.day', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    debt.events = [
+      {
+        id: 'truce-day',
+        title: 'Ceasefire',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 1 },
+        effects: [{ type: 'gangMood', gang: 'all', raidsPaused: true }],
+      },
+      {
+        id: 'raid-wave',
+        title: 'Raid wave',
+        start: { type: 'dayHour', day: 2, hour: 8 },
+        duration: { type: 'days', days: 1 },
+        effects: [{ type: 'gangMood', gang: 'all', raidChanceMultiplier: 5 }],
+      },
+    ];
+    try {
+      const s = buildGame('the-debt').sim;
+      // Give the player a shop and max hostility on gang 1, past raidDay
+      const shop = s.state.biz.find(b => b.lot < 1000 && b.lot !== s.city.home && b.status === 'free')!;
+      shop.faction = 0;
+      shop.status = 'owned';
+      shop.closedUntil = 0;
+      s.state.day = 30;
+      s.state.hour = 12;
+      s.state.hostility[1] = 100;
+      s.state.x.rivals.outfits[0].war = 30;
+
+      // Activate raidsPaused
+      s.state.x.scenario.events = [{ id: 'truce-day', startedAt: 0, endsAt: 9999, scope: { kind: 'city', label: 'the city' }, active: true }];
+      for (let i = 0; i < 20; i++) {
+        s.state.raid = null;
+        s.state.x.rivals.outfits[0].war = s.state.day;
+        rivals.day!(s);
+        expect(s.state.raid).toBeNull();
+      }
+
+      // Switch to raidChanceMultiplier: 5 -> triggers raid reliably
+      s.state.x.scenario.events = [{ id: 'raid-wave', startedAt: 0, endsAt: 9999, scope: { kind: 'city', label: 'the city' }, active: true }];
+      let triggered = false;
+      for (let i = 0; i < 30 && !triggered; i++) {
+        s.state.raid = null;
+        s.state.x.rivals.outfits[0].war = s.state.day;
+        rivals.day!(s);
+        if (s.state.raid) triggered = true;
+      }
+      expect(triggered).toBe(true);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Review item 3: scope respected by extraCops, heatPerDay (gangTurf & shop), and supplierOut
+  it('respects scope for extraCops, heatPerDay (gangTurf & shop), and wholesaler supplierOut', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    const s = buildGame('the-debt').sim;
+    const homeD = s.district(s.city.home);
+    const otherD = s.city.districts.findIndex((_, i) => i !== homeD);
+    const gang1Shop = shopsOf(s, 1)[0];
+    const gang1D = gang1Shop ? s.district(gang1Shop.lot) : otherD;
+    const cousinLot = s.state.biz.find(b => b.lot !== s.city.home && s.kind(b) === 'bar')?.lot ?? s.city.home;
+    const cousinD = s.district(cousinLot);
+
+    debt.events = [
+      {
+        id: 'scoped-cops',
+        title: 'Home patrol',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'district', district: homeD },
+        effects: [{ type: 'extraPolice', cops: 3 }],
+      },
+      {
+        id: 'turf-heat',
+        title: 'Gang turf heat',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'gangTurf', gang: 1 },
+        effects: [{ type: 'extraPolice', heatPerDay: 10 }],
+      },
+      {
+        id: 'shop-heat',
+        title: 'Shop watch',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'shop', shop: 'cousin' },
+        effects: [{ type: 'extraPolice', heatPerDay: 7 }],
+      },
+      {
+        id: 'local-shortage',
+        title: 'District shortage',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'district', district: homeD },
+        effects: [{ type: 'supplyShortage', items: ['sugar'] }],
+      },
+    ];
+    try {
+      // extraCops scoped to homeD only
+      s.state.x.scenario.events = [{ id: 'scoped-cops', startedAt: 0, endsAt: 9999, scope: { kind: 'district', district: homeD, label: 'home' }, active: true }];
+      expect(extraCops(s, homeD)).toBe(3);
+      expect(extraCops(s, otherD)).toBe(0);
+
+      // heatPerDay with gangTurf scope raises heat only in gang 1's district(s)
+      s.state.heat.fill(0);
+      s.state.x.scenario.events = [{ id: 'turf-heat', startedAt: 0, endsAt: 9999, scope: { kind: 'gangTurf', gang: 1, label: 'turf' }, active: true }];
+      tickScenarioEventsDay(s);
+      expect(s.state.heat[gang1D]).toBe(10);
+
+      // heatPerDay with shop scope raises heat only in that shop's district
+      s.state.heat.fill(0);
+      s.state.x.scenario.events = [{ id: 'shop-heat', startedAt: 0, endsAt: 9999, scope: { kind: 'shop', lot: cousinLot, label: 'bar' }, active: true }];
+      tickScenarioEventsDay(s);
+      expect(s.state.heat[cousinD]).toBe(7);
+      const nonCousinD = s.city.districts.findIndex((_, i) => i !== cousinD);
+      expect(s.state.heat[nonCousinD]).toBe(0);
+
+      // supplierOut respects district scope: out in homeD, available in otherD
+      s.state.x.scenario.events = [{ id: 'local-shortage', startedAt: 0, endsAt: 9999, scope: { kind: 'district', district: homeD, label: 'home' }, active: true }];
+      const homeBiz = s.state.biz.find(b => s.district(b.lot) === homeD && b.lot < 1000)!;
+      const otherBiz = s.state.biz.find(b => s.district(b.lot) === otherD && b.lot < 1000)!;
+      expect(supplierOut(s, 'sugar', homeBiz.lot)).toBe(true);
+      expect(supplierOut(s, 'sugar', otherBiz.lot)).toBe(false);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Review item 4: modifyPrice applies to shop sales, corner sales (cornerPrice), and street sales (sellStreet)
+  it('applies modifyPrice to shops, cornerPrice, and sellStreet', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    debt.events = [
+      {
+        id: 'weed-surge',
+        title: 'Weed surge',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'city' },
+        effects: [{ type: 'modifyPrice', items: ['weed', 'baggies', 'edibles'], multiplier: 2.0, side: 'sell' }],
+      },
+    ];
+    try {
+      const s = buildGame('the-debt').sim;
+      const corner = s.city.lots[s.city.home].corner;
+      const baseCorner = cornerPrice(s, corner, 'weed', 'baggies');
+      const p1 = s.state.people.find(q => q.job === 'street' && !q.crew && q.lot < 1000)!;
+      const p2 = s.state.people.find(q => q.job === 'street' && !q.crew && q.lot < 1000 && q.id !== p1.id)!;
+      p1.rel = 10;
+      p2.rel = 10;
+      p1.chatDay = 0;
+      p2.chatDay = 0;
+
+      // Base street sale (1 unit exact by setting edibles = 1; edibles have no loose-bud refusal roll)
+      s.state.bag.edibles = 1;
+      const cashBefore1 = s.state.dirty;
+      expect(s.sellStreet(p1, 'edibles').ok).toBe(true);
+      const baseStreetEarned = s.state.dirty - cashBefore1;
+
+      // Activate 2x modifyPrice
+      s.state.x.scenario.events = [{ id: 'weed-surge', startedAt: 0, endsAt: 9999, scope: { kind: 'city', label: 'the city' }, active: true }];
+      expect(cornerPrice(s, corner, 'weed', 'baggies')).toBeCloseTo(baseCorner * 2);
+
+      s.state.bag.edibles = 1;
+      const cashBefore2 = s.state.dirty;
+      expect(s.sellStreet(p2, 'edibles').ok).toBe(true);
+      const boostedStreetEarned = s.state.dirty - cashBefore2;
+      expect(boostedStreetEarned).toBeGreaterThan(baseStreetEarned * 1.5);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Review item 5: gang/boss feeling conditions (including stoodUp/spurned), cornersHeldAtLeast, and exceptDistrict scope
+  it('supports gang opinion/hostility/bossDeed/cornersHeldAtLeast conditions and exceptDistrict scope', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    const s = buildGame('the-debt').sim;
+    const homeD = s.district(s.city.home);
+    const otherD = s.city.districts.findIndex((_, i) => i !== homeD);
+
+    // Boss opinion, hostility, snubbed/skipped meeting (stoodUp / spurned)
+    expect(evalCondition(s, { type: 'bossDeed', gang: 1, deed: 'stoodUp' })).toBe(false);
+    remember(s, 1, 'stoodUp');
+    expect(evalCondition(s, { type: 'bossDeed', gang: 1, deed: 'stoodUp' })).toBe(true);
+    expect(evalCondition(s, { type: 'bossDeed', gang: 'any', deed: 'stoodUp' })).toBe(true);
+    expect(evalCondition(s, { type: 'gangOpinionAtMost', gang: 1, value: 0 })).toBe(true);
+    s.state.hostility[1] = 65;
+    expect(evalCondition(s, { type: 'gangHostilityAtLeast', gang: 1, value: 60 })).toBe(true);
+
+    // cornersHeldAtLeast
+    const hadCorners = s.corners(0);
+    expect(evalCondition(s, { type: 'cornersHeldAtLeast', count: hadCorners + 1 })).toBe(false);
+    const unownedCorner = s.city.corners.findIndex(c => s.control(c.id) !== 0);
+    s.state.influence[unownedCorner] = s.state.influence[unownedCorner].map((_, f) => (f === 0 ? 10 : 0));
+    expect(evalCondition(s, { type: 'cornersHeldAtLeast', count: hadCorners + 1 })).toBe(true);
+
+    // exceptDistrict scope: applies everywhere EXCEPT homeD
+    debt.events = [
+      {
+        id: 'outer-crackdown',
+        title: 'Outer crackdown',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'exceptDistrict', district: 'home' },
+        effects: [{ type: 'extraPolice', cops: 2 }, { type: 'modifyPrice', items: ['weed'], multiplier: 1.5, side: 'sell' }],
+      },
+    ];
+    try {
+      s.state.x.scenario.events = [{ id: 'outer-crackdown', startedAt: 0, endsAt: 9999, scope: { kind: 'exceptDistrict', district: homeD, label: 'outside home' }, active: true }];
+      expect(extraCops(s, homeD)).toBe(0);
+      expect(extraCops(s, otherD)).toBe(2);
+      const homeBiz = s.state.biz.find(b => s.district(b.lot) === homeD && b.lot < 1000)!;
+      const otherBiz = s.state.biz.find(b => s.district(b.lot) === otherD && b.lot < 1000)!;
+      expect(eventPriceMult(s, homeBiz, 'weed')).toBe(1);
+      expect(eventPriceMult(s, otherBiz, 'weed')).toBeCloseTo(1.5);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Review item 6: non-Grow-house 2-goal scenario does NOT get unsolicited "A corner crew" waypoint after goal 1
+  it('does not add an unsolicited corner-crew waypoint for non-Grow-house multi-goal scenarios', () => {
+    const g = buildGame('the-debt'), s = g.sim;
+    g.waypoint = null;
+    s.state.x.scenario.id = 'custom-two-goal';
+    s.state.x.scenario.done = 1;
+    s.state.x.scenario.goalDoneAt = { g1: 10 };
+    pointTheWay(g);
+    expect(g.waypoint).toBeNull();
+  });
+
+  // Review items 7 & 8: strict checker rejects typos, bad stats, bad vehicle/role, non-array lists, bad gang scope, missing modifyGoal target
+  it('rejects typos, unknown stats, bad vehicle/role, non-array lists, unknown scope gang, and missing modifyGoal id', () => {
+    const base = unwrap(RAW_FILES['../src/scenarios/the-debt.json']) as ScenarioFile;
+
+    // Unknown root field "beets" and unknown beat field "wen"
+    const typos = structuredClone(base) as unknown as Record<string, unknown>;
+    typos.beets = [];
+    (typos.beats as Record<string, unknown>[])[0].wen = { type: 'daysPassed', days: 1 };
+    const typoIssues = validateScenario(typos, 'typos.json');
+    expect(typoIssues.some(i => i.field === 'beets')).toBe(true);
+    expect(typoIssues.some(i => i.field === 'beats[0].wen')).toBe(true);
+
+    // Misspelled stat "weedCsh" in goal
+    const badStat = structuredClone(base);
+    badStat.goals[0].when = { type: 'statAtLeast', stat: 'weedCsh', value: 5000 };
+    expect(validateScenario(badStat, 'bad-stat.json').some(i => i.field === 'goals[0].when.stat')).toBe(true);
+
+    // Unknown vehicle kind & unknown person role
+    const badStart = structuredClone(base) as unknown as Record<string, unknown>;
+    (badStart.start as Record<string, unknown>).vehicles = [{ kind: 'helicopter' }];
+    (badStart.start as Record<string, unknown>).people = [{ count: 1, role: 'mayor' }];
+    const startIssues = validateScenario(badStart, 'bad-start.json');
+    expect(startIssues.some(i => i.field === 'start.vehicles[0].kind')).toBe(true);
+    expect(startIssues.some(i => i.field === 'start.people[0].role')).toBe(true);
+
+    // loseWhen, vehicles, shops written as objects instead of arrays (items 7 & 8)
+    const badArrays = structuredClone(base) as unknown as Record<string, unknown>;
+    badArrays.loseWhen = { when: { type: 'daysPassed', days: 1 }, say: 'x', endLine: 'y' };
+    (badArrays.start as Record<string, unknown>).vehicles = { kind: 'bicycle' };
+    (badArrays.start as Record<string, unknown>).shops = { count: 1, kinds: ['bar'] };
+    const arrayIssues = validateScenario(badArrays, 'bad-arrays.json');
+    expect(arrayIssues.some(i => i.field === 'loseWhen')).toBe(true);
+    expect(arrayIssues.some(i => i.field === 'start.vehicles')).toBe(true);
+    expect(arrayIssues.some(i => i.field === 'start.shops')).toBe(true);
+
+    // Unknown gang in event scope & modifyGoal naming missing goal
+    const badEvent = structuredClone(base);
+    badEvent.events = [
+      {
+        id: 'ev1',
+        title: 'Bad event',
+        start: { type: 'dayHour', day: 2, hour: 8 },
+        duration: { type: 'hours', hours: 6 },
+        scope: { type: 'gangTurf', gang: 'ghosts' },
+        effects: [{ type: 'modifyGoal', goalId: 'no-such-goal', targetMultiplier: 1.5 }],
+      },
+    ];
+    const evIssues = validateScenario(badEvent, 'bad-event.json');
+    expect(evIssues.some(i => i.field === 'events[0].scope.gang')).toBe(true);
+    expect(evIssues.some(i => i.field === 'events[0].effects[0].goalId')).toBe(true);
+  });
+
+  // Review item 9: JSON syntax error in one file only leaves that scenario out and names it
+  it('skips a scenario file with a JSON syntax error without crashing or dropping valid files', () => {
+    const goodRaw = JSON.stringify(unwrap(RAW_FILES['../src/scenarios/the-debt.json']));
+    const result = loadScenariosFromRaw(
+      {
+        '../scenarios/the-debt.json': goodRaw,
+        '../scenarios/broken.json': '{ "formatVersion": 1, "id": "broken", BAD JSON }',
+      },
+      false,
+    );
+    expect(result.defs.map(d => d.id)).toEqual(['the-debt']);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].file).toContain('broken.json');
+    expect(result.errors[0].message).toContain('invalid JSON');
   });
 });

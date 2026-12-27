@@ -8,7 +8,7 @@ import { flatAt } from './landlord';
 import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
 import { curfew } from './war';
-import { eventDemandMult, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventSupplyShortage } from './scenarioEvents';
+import { eventDemandMult, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventStreetPriceMult, eventSupplyShortage } from './scenarioEvents';
 import { remember as bossRemembers } from './bosses';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
@@ -476,7 +476,7 @@ export class Sim {
   // ---------- trade ----------
   price(b: Biz, item: Item, tier: Tier = this.tierOf(b)) {
     // Supplies go at list price, so that carrying them from one shop to the next makes nothing.
-    if (this.uses(b).includes(item)) return Math.round(ITEMS[item].price * (supplierOut(this, item) ? WHOLESALE.scarce : 1) * eventPriceMult(this, b, item));
+    if (this.uses(b).includes(item)) return Math.round(ITEMS[item].price * (supplierOut(this, item, b.lot) ? WHOLESALE.scarce : 1) * eventPriceMult(this, b, item));
     const turf = this.control(this.lot(b).corner) === 0 ? 1.1 : 1, m = this.state.market[this.district(b.lot)];
     return Math.round(ITEMS[item].price * TIERS[tier].mult * turf * (m[item] ?? 1) * this.bend('price', this.keeper(b), b.lot) * eventPriceMult(this, b, item));
   }
@@ -542,7 +542,7 @@ export class Sim {
     // Loose bud is a hard sell to a stranger.
     const pack = packOf(item);
     if (pack && pack.takes < 1 && !this.rng.chance(pack.takes)) return no(`${p.first} doesn't buy it loose. Bag it first.`);
-    const n = Math.min(this.carrying(item), this.rng.int(...(pack?.units ?? [1, 3]))), total = Math.round(n * each * this.state.market[this.district(p.lot)][item]!);
+    const n = Math.min(this.carrying(item), this.rng.int(...(pack?.units ?? [1, 3]))), total = Math.round(n * each * this.state.market[this.district(p.lot)][item]! * eventStreetPriceMult(this, p.lot, item));
     this.spend(item, n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.bump('sales'); this.bump('earned', total);
     if (isWeed(item)) this.bump('weedStreet');
     this.feel(p, 2, 'You sorted them out'); if (contraband(this, item)) this.crime(this.district(p.lot), 2.5 * heatOf(item));
@@ -1228,7 +1228,7 @@ export class Sim {
         if (!uses.includes(i)) { b.stock[i] = clamp(had - sold + (short ? 0 : Math.ceil(max * 0.35)), 0, max); continue; }
         // Here `sold` is what the shop worked through. Its deliveries have their own luck.
         const full = this.shelfMax(b, i);
-        const van = new Rng(hashSeed(`delivery ${s.seed} ${s.day} ${b.lot} ${i}`)), brought = short || supplierOut(this, i) || van.chance(SUPPLY.missed) ? 0 : Math.round((full - Math.max(0, had - sold)) * van.range(...SUPPLY.brings));
+        const van = new Rng(hashSeed(`delivery ${s.seed} ${s.day} ${b.lot} ${i}`)), brought = short || supplierOut(this, i, b.lot) || van.chance(SUPPLY.missed) ? 0 : Math.round((full - Math.max(0, had - sold)) * van.range(...SUPPLY.brings));
         if (sold > had) lacked += (sold - had) / sold / uses.length;
         b.stock[i] = clamp(had - sold + brought, 0, full); b.demand[i] = Math.max(0, Math.floor(full * SUPPLY.wants) - b.stock[i]!);
       }

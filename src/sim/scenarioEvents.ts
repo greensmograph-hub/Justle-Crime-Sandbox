@@ -56,7 +56,7 @@ function activeDef(sim: Sim): ScenarioFile | undefined {
 /** Resolves an EventScope into a concrete persisted scope object. */
 export function resolveScope(sim: Sim, scope?: EventScope): ActiveEventState['scope'] {
   if (!scope || scope.type === 'city') return { kind: 'city', label: 'the city' };
-  if (scope.type === 'district') {
+  if (scope.type === 'district' || scope.type === 'exceptDistrict') {
     let d = sim.district(sim.city.home);
     if (typeof scope.district === 'number') {
       d = clamp(scope.district, 0, sim.city.districts.length - 1);
@@ -64,7 +64,12 @@ export function resolveScope(sim: Sim, scope?: EventScope): ActiveEventState['sc
       const idx = sim.city.districts.findIndex(q => q.kind === scope.district);
       if (idx >= 0) d = idx;
     }
-    return { kind: 'district', district: d, label: sim.city.districts[d]?.name ?? 'the district' };
+    const name = sim.city.districts[d]?.name ?? 'the district';
+    return {
+      kind: scope.type,
+      district: d,
+      label: scope.type === 'exceptDistrict' ? `everywhere outside ${name}` : name,
+    };
   }
   if (scope.type === 'gangTurf') {
     const g = resolveGangRef(sim, scope.gang) ?? pickGangByRule(sim, 'strongest');
@@ -86,10 +91,34 @@ export function resolveScope(sim: Sim, scope?: EventScope): ActiveEventState['sc
   return { kind: 'shop', lot, label: lot !== undefined ? sim.lotName(lot) : 'a local shop' };
 }
 
+/** Districts covered by an active event's scope (used by heatPerDay and extraCops). */
+export function scopeDistricts(sim: Sim, scope: ActiveEventState['scope']): number[] {
+  const all = sim.city.districts.map((_, i) => i);
+  if (scope.kind === 'city') return all;
+  if (scope.kind === 'district') return scope.district !== undefined ? [scope.district] : [];
+  if (scope.kind === 'exceptDistrict') return scope.district !== undefined ? all.filter(d => d !== scope.district) : all;
+  if (scope.kind === 'shop') return scope.lot !== undefined ? [sim.district(scope.lot)] : [];
+  // gangTurf: districts containing a corner controlled by the gang or a shop belonging to the gang
+  if (scope.gang === undefined) return [];
+  const set = new Set<number>();
+  for (const c of sim.city.corners) if (sim.control(c.id) === scope.gang) set.add(c.district);
+  for (const b of sim.state.biz) if (b.faction === scope.gang) set.add(sim.district(b.lot));
+  return [...set];
+}
+
+export function inScopeDistrict(sim: Sim, scope: ActiveEventState['scope'], district: number): boolean {
+  if (scope.kind === 'city') return true;
+  if (scope.kind === 'district') return scope.district === district;
+  if (scope.kind === 'exceptDistrict') return scope.district !== district;
+  if (scope.kind === 'shop') return scope.lot !== undefined && sim.district(scope.lot) === district;
+  return scopeDistricts(sim, scope).includes(district);
+}
+
 /** Tests whether a business or lot falls inside an active event's scope. */
 export function inScopeBiz(sim: Sim, scope: ActiveEventState['scope'], b: Biz): boolean {
   if (scope.kind === 'city') return true;
   if (scope.kind === 'district') return sim.district(b.lot) === scope.district;
+  if (scope.kind === 'exceptDistrict') return sim.district(b.lot) !== scope.district;
   if (scope.kind === 'gangTurf') {
     if (scope.gang === undefined) return false;
     return b.faction === scope.gang || sim.control(sim.lot(b).corner) === scope.gang;
@@ -101,13 +130,25 @@ export function inScopeLot(sim: Sim, scope: ActiveEventState['scope'], lot?: num
   if (scope.kind === 'city') return true;
   if (lot === undefined) return false;
   if (scope.kind === 'district') return sim.district(lot) === scope.district;
+  if (scope.kind === 'exceptDistrict') return sim.district(lot) !== scope.district;
   if (scope.kind === 'shop') return scope.lot !== undefined && lotOf(lot) === lotOf(scope.lot);
   if (scope.kind === 'gangTurf') {
     if (scope.gang === undefined) return false;
     const corner = sim.city.lots[lotOf(lot)]?.corner;
-    return corner !== undefined && sim.control(corner) === scope.gang;
+    const biz = sim.bizAt(lot);
+    return (biz?.faction === scope.gang) || (corner !== undefined && sim.control(corner) === scope.gang);
   }
   return false;
+}
+
+export function inScopeCorner(sim: Sim, scope: ActiveEventState['scope'], corner: number): boolean {
+  if (scope.kind === 'city') return true;
+  const c = sim.city.corners[corner];
+  if (!c) return false;
+  if (scope.kind === 'district') return c.district === scope.district;
+  if (scope.kind === 'exceptDistrict') return c.district !== scope.district;
+  if (scope.kind === 'gangTurf') return scope.gang !== undefined && sim.control(corner) === scope.gang;
+  return scope.lot !== undefined && sim.city.lots[lotOf(scope.lot)]?.corner === corner;
 }
 
 function deliverMessage(sim: Sim, def: ScenarioFile, msg: EventMessage | undefined, scopeLabel: string) {
@@ -241,14 +282,14 @@ function endEvent(sim: Sim, sc: ScenarioFile, st: ActiveEventState, ev: Scenario
 /** Called every sim hour to advance warnings, starts, and ends of scenario events. */
 export function tickScenarioEventsHour(sim: Sim) {
   const r = runOf(sim);
-  if (!r.id || r.won || r.lost) return;
+  if (!r.id) return;
   const sc = activeDef(sim);
   if (!sc?.events?.length) return;
   r.events ??= [];
   r.eventLog ??= {};
   const now = sim.now();
 
-  // 1. Check active events for expiration / end condition
+  // 1. Always check active events for expiration / end condition (even after the run is won or lost).
   for (const st of r.events) {
     if (!st.active) continue;
     const ev = sc.events.find(e => e.id === st.id);
@@ -258,6 +299,9 @@ export function tickScenarioEventsHour(sim: Sim) {
     const condMet = ev.duration.type === 'until' && evalCondition(sim, ev.duration.condition);
     if (expired || condMet) endEvent(sim, sc, st, ev, tracker);
   }
+
+  // Do not start new events or send warnings once the scenario run is over.
+  if (r.won || r.lost) return;
 
   // 2. Check scheduled / triggered events for warnings and starts
   for (const ev of sc.events) {
@@ -298,10 +342,8 @@ export function tickScenarioEventsDay(sim: Sim) {
   for (const { state, def } of activePairs(sim)) {
     for (const ef of def.effects) {
       if (ef.type === 'extraPolice' && ef.heatPerDay) {
-        if (state.scope.kind === 'district' && state.scope.district !== undefined) {
-          sim.state.heat[state.scope.district] = clamp(sim.state.heat[state.scope.district] + ef.heatPerDay, 0, 100);
-        } else {
-          for (let d = 0; d < sim.state.heat.length; d++) sim.state.heat[d] = clamp(sim.state.heat[d] + ef.heatPerDay, 0, 100);
+        for (const d of scopeDistricts(sim, state.scope)) {
+          sim.state.heat[d] = clamp(sim.state.heat[d] + ef.heatPerDay, 0, 100);
         }
       }
       if (ef.type === 'gangMood' && ef.hostilityPerDay) {
@@ -322,6 +364,34 @@ export function eventPriceMult(sim: Sim, b: Biz, item: Item): number {
   let mult = 1;
   for (const { state, def } of activePairs(sim)) {
     if (!inScopeBiz(sim, state.scope, b)) continue;
+    for (const ef of def.effects) {
+      if (ef.type === 'modifyPrice' && (ef.side ?? 'sell') !== 'buy' && (!ef.items || ef.items.includes(item))) {
+        mult *= ef.multiplier;
+      }
+    }
+  }
+  return clampMult(mult);
+}
+
+/** Price multiplier when selling on a corner (`cornerPrice`). */
+export function eventCornerPriceMult(sim: Sim, corner: number, item: Item): number {
+  let mult = 1;
+  for (const { state, def } of activePairs(sim)) {
+    if (!inScopeCorner(sim, state.scope, corner)) continue;
+    for (const ef of def.effects) {
+      if (ef.type === 'modifyPrice' && (ef.side ?? 'sell') !== 'buy' && (!ef.items || ef.items.includes(item))) {
+        mult *= ef.multiplier;
+      }
+    }
+  }
+  return clampMult(mult);
+}
+
+/** Price multiplier when selling hand-to-hand on the street (`sim.sellStreet`). */
+export function eventStreetPriceMult(sim: Sim, lot: number, item: Item): number {
+  let mult = 1;
+  for (const { state, def } of activePairs(sim)) {
+    if (!inScopeLot(sim, state.scope, lot)) continue;
     for (const ef of def.effects) {
       if (ef.type === 'modifyPrice' && (ef.side ?? 'sell') !== 'buy' && (!ef.items || ef.items.includes(item))) {
         mult *= ef.multiplier;
@@ -362,10 +432,11 @@ export function eventDemandMult(sim: Sim, b: Biz, item: Item): number {
   return clampMult(mult);
 }
 
-/** True if any active event causes a supply shortage for `item` (optionally at shop `b`). */
-export function eventSupplyShortage(sim: Sim, item: Item, b?: Biz): boolean {
+/** True if any active event causes a supply shortage for `item` (optionally scoped to shop `b` or `lot`). */
+export function eventSupplyShortage(sim: Sim, item: Item, b?: Biz, lot?: number): boolean {
   for (const { state, def } of activePairs(sim)) {
     if (b && !inScopeBiz(sim, state.scope, b)) continue;
+    if (!b && lot !== undefined && !inScopeLot(sim, state.scope, lot)) continue;
     for (const ef of def.effects) {
       if (ef.type === 'supplyShortage' && ef.items.includes(item)) return true;
     }
@@ -373,10 +444,11 @@ export function eventSupplyShortage(sim: Sim, item: Item, b?: Biz): boolean {
   return false;
 }
 
-/** Extra police officers from active events (additive). */
-export function eventExtraCops(sim: Sim): number {
+/** Extra police officers from active events (additive, scoped by district when provided). */
+export function eventExtraCops(sim: Sim, district?: number): number {
   let cops = 0;
-  for (const { def } of activePairs(sim)) {
+  for (const { state, def } of activePairs(sim)) {
+    if (district !== undefined && !inScopeDistrict(sim, state.scope, district)) continue;
     for (const ef of def.effects) {
       if (ef.type === 'extraPolice' && ef.cops) cops += ef.cops;
     }

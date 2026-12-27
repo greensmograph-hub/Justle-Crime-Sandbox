@@ -68,7 +68,7 @@ const jumpy = (sim: Sim) => { const w = warNow(sim); return !!w && sim.now() < w
 /** Shops shut early while the streets are jumpy. */
 export const curfew = (sim: Sim) => jumpy(sim) && (sim.state.hour >= WAR.shut || sim.state.hour < WAR.open);
 /** Officers more in the street while they are. */
-export const extraCops = (sim: Sim) => (jumpy(sim) ? WAR.cops : 0) + eventExtraCops(sim);
+export const extraCops = (sim: Sim, district?: number) => (jumpy(sim) ? WAR.cops : 0) + eventExtraCops(sim, district);
 /** Too hot to walk away from: somebody is shooting at the player, or a gang has just fallen. */
 export const atWar = (sim: Sim) => !!warNow(sim) && (jumpy(sim) || sim.state.x.rivals.outfits.some(o => !o.gone && o.war > 0));
 

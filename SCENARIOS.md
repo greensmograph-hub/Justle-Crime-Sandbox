@@ -94,6 +94,11 @@ Combine any conditions with:
 | `crewCount` | `{ "type": "crewCount", "count": 2, "role": "guard" }` | Player has `>= count` hired crew (optional `role`). |
 | `hasBackedCrew` | `{ "type": "hasBackedCrew", "minStage": 2, "standing": "with" }` | Player backs a street crew at stage `0` (corner), `1` (known), or `2` (small gang). |
 | `gangGone` | `{ "type": "gangGone", "gang": "target" }` | Gang (saved key or `1`–`4`) is gone. |
+| `gangOpinionAtLeast` | `{ "type": "gangOpinionAtLeast", "gang": "any", "value": 20 }` | Boss opinion (`-100` to `100`) is `>= value` (`gang` can be saved key, `1`–`4`, or `"any"`). |
+| `gangOpinionAtMost` | `{ "type": "gangOpinionAtMost", "gang": 1, "value": -20 }` | Boss opinion is `<= value`. |
+| `gangHostilityAtLeast` | `{ "type": "gangHostilityAtLeast", "gang": "any", "value": 60 }` | Gang hostility (`0` to `100`) is `>= value`. |
+| `bossDeed` | `{ "type": "bossDeed", "gang": "any", "deed": "stoodUp" }` | Boss remembers a specific deed (e.g. `"stoodUp"` for a skipped meeting, `"spurned"` for a snubbed request, `"broke"`, `"kept"`, `"killed"`). |
+| `cornersHeldAtLeast` | `{ "type": "cornersHeldAtLeast", "count": 4 }` | Player controls at least `count` corners. |
 | `warActive` | `{ "type": "warActive", "minDays": 1 }` | City war is active (optionally for at least `minDays`). |
 | `warEnded` | `{ "type": "warEnded" }` | City war has ended (`aftermath` exists). |
 | `warOutcome` | `{ "type": "warOutcome", "outcomes": ["won", "settled"] }` | City war ended with one of `"won"`, `"settled"`, `"lost"`. |
@@ -149,8 +154,8 @@ Events change the city temporarily (or for the rest of the run) and **revert aut
 - `warn` (optional): `{ hoursBefore?, daysBefore?, headline?, notice?: { text, tone? }, call?: { from, text } }`
 - `duration`: `once` | `{ type: "hours", hours }` | `{ type: "days", days }` | `{ type: "until", condition }` | `{ type: "forever" }`
 - `repeat` (optional): `{ everyDays?, everyHours?, maxTimes?, stopWhen? }`
-- `scope` (optional, default `city`): `{ type: "city" }` | `{ type: "district", district: "home" | DistrictKind | number }` | `{ type: "gangTurf", gang }` | `{ type: "shop", shop: "cousin" | "nearestHome" | BizKind }`
-- `effects`: ongoing modifiers (active while the event runs) and/or one-shot effects (run when it starts).
+- `scope` (optional, default `city`): `{ type: "city" }` | `{ type: "district", district: "home" | DistrictKind | number }` | `{ type: "exceptDistrict", district: "home" | DistrictKind | number }` | `{ type: "gangTurf", gang }` | `{ type: "shop", shop: "cousin" | "nearestHome" | BizKind }`
+- `effects`: ongoing modifiers (active while the event runs) and/or one-shot effects (run when it starts). Active events always expire and revert when their duration ends, even after the scenario is won or lost.
 - `endEffects` (optional): one-shot effects run when the event ends.
 - `onStart` / `onEnd` (optional): `{ headline?, notice?: { text, tone? }, call?: { from, text } }`. Headlines appear in **World > News**, notices appear in **World > News > Notifications**, and calls pop up as story scenes.
 
@@ -158,13 +163,13 @@ Events change the city temporarily (or for the rest of the run) and **revert aut
 
 | Type | Example | What it changes while active |
 | --- | --- | --- |
-| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell, buy, or both prices in scope. |
+| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell prices everywhere the player sells (shops, corners, and hand-to-hand street sales) and/or buy prices in scope. |
 | `modifyDemand` | `{ "type": "modifyDemand", "items": ["weed"], "multiplier": 1.4 }` | Scales daily shop demand in scope. |
-| `supplyShortage` | `{ "type": "supplyShortage", "items": ["soil", "seeds"], "costMultiplier": 1.4 }` | Blocks shop restocking for `items` and optionally raises shelf prices. |
-| `extraPolice` | `{ "type": "extraPolice", "cops": 2, "heatMultiplier": 1.25, "heatPerDay": 4 }` | Adds extra officers, scales crime heat gain, and optional daily heat drift. |
+| `supplyShortage` | `{ "type": "supplyShortage", "items": ["soil", "seeds"], "costMultiplier": 1.4 }` | Blocks shop/wholesaler restocking for `items` in scope and optionally raises shelf prices. |
+| `extraPolice` | `{ "type": "extraPolice", "cops": 2, "heatMultiplier": 1.25, "heatPerDay": 4 }` | Adds extra officers in scope, scales crime heat gain, and applies optional daily heat drift across all districts in scope. |
 | `tempLaw` | `{ "type": "tempLaw", "legal": ["weed"], "banned": ["hooch"], "rules": { "heat": 0.8 } }` | Temporarily overlays city laws without mutating permanent laws. |
 | `shopHours` | `{ "type": "shopHours", "shutFrom": 19, "openAt": 8, "kinds": ["bar", "diner"] }` | Applies a temporary curfew or forces shops `closed: true` in scope. |
-| `gangMood` | `{ "type": "gangMood", "gang": "all", "opinionDelta": -10, "hostilityPerDay": 5, "raidsPaused": false }` | Shifts temporary boss opinion, daily hostility, or pauses/scales raids. |
+| `gangMood` | `{ "type": "gangMood", "gang": "all", "opinionDelta": -10, "hostilityPerDay": 5, "raidsPaused": false, "raidChanceMultiplier": 2 }` | Shifts temporary boss opinion, daily hostility, or pauses/scales gang raids. |
 | `crowdPresence` | `{ "type": "crowdPresence", "footfallMultiplier": 1.25, "nightlifeMultiplier": 1.3 }` | Scales shop footfall and club/gambling nightlife in scope. |
 | `jobPay` | `{ "type": "jobPay", "multiplier": 1.5 }` | Scales pay for odd jobs. |
 | `modifyGoal` | `{ "type": "modifyGoal", "goalId": "sell-weed", "targetMultiplier": 1.2, "overrideText": "..." }` | Temporarily adjusts an active goal's target or text/hint. |

@@ -5,6 +5,7 @@
 import type { BizKind, DistrictKind } from '../world/city';
 import type { WeaponId } from './arms';
 import type { Fit, Grade } from './bicycles';
+import type { Deed } from './bosses';
 import type { FurnKind, Gang, Item } from './data';
 import type { Rules } from './laws';
 import type { Length } from './lengths';
@@ -18,10 +19,44 @@ export const WEAPON_IDS: readonly WeaponId[] = [
   'bat', 'crowbar', 'cutters', 'blade', 'baton', 'pistol', 'snub', 'shotgun', 'smg', 'rifle',
 ];
 
+export const DEED_IDS: readonly Deed[] = [
+  'killed', 'killedBoss', 'shop', 'robbed', 'police', 'broke', 'faithless', 'stoodUp',
+  'kept', 'truce', 'gift', 'enemy', 'noise', 'spurned', 'sent', 'plotted',
+  'exposed', 'leaked', 'poached', 'collected', 'shookdown', 'undercut', 'eased',
+];
+
+export const KNOWN_STATS: ReadonlySet<string> = new Set([
+  'alarms', 'armory', 'art', 'artSold', 'backed', 'baited', 'bets', 'bicycles', 'bicyclesSold', 'bicyclesTaken',
+  'bigJobs', 'botched', 'breakages', 'broughtDown', 'buildings', 'built', 'burglaries', 'busts', 'captains',
+  'carJobPay', 'carJobs', 'cars', 'carsBought', 'carsLost', 'carsWon', 'cartelOrders', 'caught', 'checked',
+  'cityBacked', 'cityFlash', 'cityWars', 'cleanedPlaces', 'cleanedSpots', 'clubNights', 'clubRaids', 'clubSize',
+  'clubSold', 'complaints', 'cornerCash', 'cornerSales', 'counts', 'crewAdvice', 'crewCleaned', 'crewGear',
+  'crewHelped', 'crewMended', 'crewPay', 'crewPromises', 'crews', 'crewStages', 'crewSupply', 'crewTrouble',
+  'crewTurned', 'deals', 'debts', 'denRaids', 'dodged', 'dollies', 'donated', 'dressedDown', 'drives', 'dryPillows',
+  'earned', 'ending:abroad', 'ending:handover', 'ending:prison', 'endings', 'envelopes', 'exportClean', 'exported',
+  'exporterMet', 'exportPay', 'fakesSpotted', 'fallen', 'faultsFixed', 'flashCash', 'flooded', 'frisked', 'gambling',
+  'gangs', 'growBusts', 'grown', 'hall', 'hallHeld', 'heists', 'hotels', 'intros', 'jacked', 'jackEscaped',
+  'jarsPoured', 'jobs', 'lairs', 'laws', 'leaveCaught', 'leaveSetOut', 'legacy', 'lettings', 'lifted', 'lost',
+  'lostCases', 'mashed', 'mendedByHand', 'muggings', 'paidFines', 'paidGear', 'paidLights', 'paidProperty',
+  'paidSupplies', 'paidTaxi', 'paidUpkeep', 'paidWages', 'parties', 'persuaded', 'pestjobs', 'picked', 'picksBroken',
+  'placed', 'plantsStolen', 'points', 'prisonYears', 'pushed', 'raceBets', 'raceBook', 'races', 'racesWon', 'racing',
+  'rare', 'rareSold', 'renders', 'renoByCrew', 'renoByHand', 'renoLifted', 'renoPlanned', 'renoSent', 'renoStocked',
+  'renovated', 'rentIn', 'repaired', 'residencyNights', 'reworked', 'rides', 'roughBatches', 'sales', 'salvaged',
+  'schemed', 'schemes', 'secrets', 'seenOff', 'shineAged', 'shineBottled', 'shineCash', 'shineSold', 'ships:rail',
+  'ships:sea', 'skills', 'skimmed', 'smashed', 'smuggling', 'sown', 'sparkleHand', 'sprayed', 'started', 'stashHeld',
+  'stashLost', 'stripped', 'sweeps', 'swept', 'sweptCash', 'sweptGoods', 'takenOver', 'takeovers', 'taxiRides',
+  'taxis', 'taxiStiffed', 'thrown', 'tied', 'tiedHotel', 'tills', 'tookAlong', 'traces', 'trackers', 'trades',
+  'treaties', 'turned', 'unitsWon', 'viewed', 'wantSeen', 'wantTaken', 'wars', 'washed', 'weedBagged', 'weedCash',
+  'weedGrown', 'weedRun', 'weedSeized', 'weedShop', 'weedSold', 'weedSpoiled', 'weedStreet', 'wholeBuilding',
+  'wholesaleCrates', 'wholesaleRobbed', 'wholesaleWord', 'afterLooked',
+]);
+
 export const CONDITION_TYPES = [
   'statAtLeast', 'daysPassed', 'daysSinceBeat', 'goalsReached', 'cashAtLeast',
   'hasItem', 'hasWeapon', 'ownsFurniture', 'ownsPlaces', 'crewCount',
-  'hasBackedCrew', 'gangGone', 'warActive', 'warEnded', 'warOutcome',
+  'hasBackedCrew', 'gangGone', 'gangOpinionAtLeast', 'gangOpinionAtMost',
+  'gangHostilityAtLeast', 'bossDeed', 'cornersHeldAtLeast',
+  'warActive', 'warEnded', 'warOutcome',
   'heatAtLeast', 'fedsFileAtLeast', 'encounterDown', 'flagSet',
   'eventActive', 'eventEnded', 'eventCountAtLeast', 'runLost',
 ] as const;
@@ -56,6 +91,11 @@ export type Condition =
   | { type: 'crewCount'; count: number; role?: Role }
   | { type: 'hasBackedCrew'; minStage?: 0 | 1 | 2; standing?: 'with' | 'any' }
   | { type: 'gangGone'; gang: string | Gang }
+  | { type: 'gangOpinionAtLeast'; gang: string | Gang | 'any'; value: number }
+  | { type: 'gangOpinionAtMost'; gang: string | Gang | 'any'; value: number }
+  | { type: 'gangHostilityAtLeast'; gang: string | Gang | 'any'; value: number }
+  | { type: 'bossDeed'; gang: string | Gang | 'any'; deed: Deed }
+  | { type: 'cornersHeldAtLeast'; count: number }
   | { type: 'warActive'; minDays?: number }
   | { type: 'warEnded' }
   | { type: 'warOutcome'; outcomes: Outcome[] }
@@ -235,6 +275,7 @@ export type ClosingLine = string | { when?: Condition; text: string };
 export type EventScope =
   | { type: 'city' }
   | { type: 'district'; district: 'home' | DistrictKind | number }
+  | { type: 'exceptDistrict'; district: 'home' | DistrictKind | number }
   | { type: 'gangTurf'; gang: string | Gang }
   | { type: 'shop'; shop: 'cousin' | 'nearestHome' | BizKind };
 
@@ -334,7 +375,7 @@ export interface ActiveEventState {
   startedAt: number;
   /** Absolute sim hour when it ends, or null for until/forever. */
   endsAt: number | null;
-  scope: { kind: 'city' | 'district' | 'gangTurf' | 'shop'; district?: number; gang?: Gang; lot?: number; label: string };
+  scope: { kind: 'city' | 'district' | 'exceptDistrict' | 'gangTurf' | 'shop'; district?: number; gang?: Gang; lot?: number; label: string };
   /** True while currently active. */
   active: boolean;
   /** Absolute sim hour when it ended (if ended). */

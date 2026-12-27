@@ -15,6 +15,7 @@ import { onClock, within, type Hours } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
 import { sceneOf, stepScene, type Scene } from './scenes';
 import { noteSold } from './tally';
+import { eventCornerPriceMult } from './scenarioEvents';
 
 /**
  * Corners: selling in the street on a corner the player holds. One of the player's runners stands there and sells one product
@@ -128,7 +129,7 @@ export const mostOf = (sim: Sim, corner: number, good: Good, goods: Good[] = of(
 /** What it still wants today, if it is all the same. */
 export const wants = (sim: Sim, corner: number, good: Good) => Math.max(0, Math.round(mostOf(sim, corner, good) * (1 - (of(sim).had[corner] ?? 0))));
 /** What one goes for there, before the seller's share. */
-export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = good) => ITEMS[item].price * SELL[good].price * TIERS[askOf(sim, corner)].mult * (sim.state.market[sim.city.corners[corner].district][item] ?? 1) * (good === 'vapes' ? trend(sim) : 1) * sim.bend('price');
+export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = good) => ITEMS[item].price * SELL[good].price * TIERS[askOf(sim, corner)].mult * (sim.state.market[sim.city.corners[corner].district][item] ?? 1) * (good === 'vapes' ? trend(sim) : 1) * sim.bend('price') * eventCornerPriceMult(sim, corner, item);
 /**
  * About what a runner would bring in there on a day, with enough to sell, over the week to come. It counts what steady selling does
  * to the price and to police heat, the hours lost when police stop them, and the days lost when they are arrested.

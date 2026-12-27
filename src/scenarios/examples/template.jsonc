@@ -1,8 +1,8 @@
 // Commented template for a new Justle scenario (format version 1).
 // Copy this to src/scenarios/<your-id>.json, remove comments, and run `npm run check:scenarios`.
 {
-  // Points editors to the JSON Schema for autocomplete and inline validation.
-  "$schema": "../scenario.schema.json",
+  // Points editors to the JSON Schema once copied into src/scenarios/<your-id>.json.
+  "$schema": "./scenario.schema.json",
   "formatVersion": 1,
 
   // Unique lowercase id (letters, numbers, hyphens).

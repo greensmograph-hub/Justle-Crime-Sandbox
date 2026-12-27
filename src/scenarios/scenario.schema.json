@@ -4,6 +4,7 @@
   "title": "Justle Scenario File (v1)",
   "description": "Standard JSON format for Justle scenarios, goals, story beats, and world events.",
   "type": "object",
+  "additionalProperties": false,
   "required": ["formatVersion", "id", "title", "note", "blurb", "brief", "kit", "parDays", "start", "goals", "closing"],
   "properties": {
     "$schema": { "type": "string" },
@@ -16,6 +17,7 @@
     "kit": { "type": "string", "minLength": 1, "description": "Plain-English summary of what the player starts with." },
     "group": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["id", "name", "note"],
       "properties": {
         "id": { "type": "string" },
@@ -28,6 +30,7 @@
     "listed": { "type": "boolean", "default": true, "description": "Set false to hide from the New game steps." },
     "legacy": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["id", "length"],
       "properties": {
         "id": { "type": "string" },
@@ -37,6 +40,7 @@
     },
     "start": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["cash"],
       "properties": {
         "cash": { "type": "number", "minimum": 0 },
@@ -46,6 +50,7 @@
         "pestsClearDays": { "type": "number", "minimum": 0 },
         "items": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "bag": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
             "home": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } }
@@ -55,6 +60,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["id"],
             "properties": {
               "id": { "enum": ["bat", "crowbar", "cutters", "blade", "baton", "pistol", "snub", "shotgun", "smg", "rifle"] },
@@ -66,6 +72,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["kind"],
             "properties": {
               "kind": { "type": "string" },
@@ -79,6 +86,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["kind"],
             "properties": {
               "kind": { "enum": ["handtruck", "bicycle", "car"] },
@@ -93,6 +101,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["count", "kinds"],
             "properties": {
               "count": { "type": "integer", "minimum": 1 },
@@ -108,6 +117,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["count", "role"],
             "properties": {
               "count": { "type": "integer", "minimum": 1 },
@@ -120,12 +130,14 @@
         },
         "place": {
           "type": "object",
+          "additionalProperties": false,
           "required": ["at"],
           "properties": {
             "at": { "const": "home" },
             "face": { "type": "string" },
             "waypoint": {
               "type": "object",
+              "additionalProperties": false,
               "required": ["shopKind", "label"],
               "properties": {
                 "shopKind": { "type": "string" },
@@ -142,6 +154,7 @@
       "minItems": 1,
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["id", "text", "when", "progress"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
@@ -150,6 +163,7 @@
           "when": { "$ref": "#/$defs/condition" },
           "progress": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["type"],
             "properties": {
               "type": { "enum": ["stat", "crewRaising", "warProgress", "static"] },
@@ -164,6 +178,7 @@
             "type": "array",
             "items": {
               "type": "object",
+              "additionalProperties": false,
               "required": ["when", "text"],
               "properties": {
                 "when": { "$ref": "#/$defs/condition" },
@@ -179,6 +194,7 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["when", "say", "endLine"],
         "properties": {
           "when": { "$ref": "#/$defs/condition" },
@@ -191,6 +207,7 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["id", "from", "text"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
@@ -206,12 +223,14 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["id", "title", "start", "duration", "effects"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "title": { "type": "string", "minLength": 1 },
           "start": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["type"],
             "properties": {
               "type": { "enum": ["dayHour", "randomDay", "onGoal", "afterEvent", "when"] },
@@ -231,6 +250,7 @@
           "warn": { "$ref": "#/$defs/eventMessage" },
           "duration": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["type"],
             "properties": {
               "type": { "enum": ["once", "hours", "days", "until", "forever"] },
@@ -241,6 +261,7 @@
           },
           "repeat": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "everyDays": { "type": "number", "exclusiveMinimum": 0 },
               "everyHours": { "type": "number", "exclusiveMinimum": 0 },
@@ -250,9 +271,10 @@
           },
           "scope": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["type"],
             "properties": {
-              "type": { "enum": ["city", "district", "gangTurf", "shop"] },
+              "type": { "enum": ["city", "district", "exceptDistrict", "gangTurf", "shop"] },
               "district": { "oneOf": [{ "type": "string" }, { "type": "integer", "minimum": 0 }] },
               "gang": { "oneOf": [{ "type": "string" }, { "enum": [1, 2, 3, 4] }] },
               "shop": { "type": "string" }
@@ -273,6 +295,7 @@
           { "type": "string" },
           {
             "type": "object",
+            "additionalProperties": false,
             "required": ["text"],
             "properties": {
               "when": { "$ref": "#/$defs/condition" },
@@ -287,9 +310,9 @@
     "condition": {
       "type": "object",
       "oneOf": [
-        { "required": ["all"], "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
-        { "required": ["any"], "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
-        { "required": ["not"], "properties": { "not": { "$ref": "#/$defs/condition" } } },
+        { "additionalProperties": false, "required": ["all"], "properties": { "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
+        { "additionalProperties": false, "required": ["any"], "properties": { "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } } } },
+        { "additionalProperties": false, "required": ["not"], "properties": { "not": { "$ref": "#/$defs/condition" } } },
         {
           "required": ["type"],
           "properties": {
@@ -297,7 +320,9 @@
               "enum": [
                 "statAtLeast", "daysPassed", "daysSinceBeat", "goalsReached", "cashAtLeast",
                 "hasItem", "hasWeapon", "ownsFurniture", "ownsPlaces", "crewCount",
-                "hasBackedCrew", "gangGone", "warActive", "warEnded", "warOutcome",
+                "hasBackedCrew", "gangGone", "gangOpinionAtLeast", "gangOpinionAtMost",
+                "gangHostilityAtLeast", "bossDeed", "cornersHeldAtLeast",
+                "warActive", "warEnded", "warOutcome",
                 "heatAtLeast", "fedsFileAtLeast", "encounterDown", "flagSet",
                 "eventActive", "eventEnded", "eventCountAtLeast", "runLost"
               ]
@@ -324,12 +349,14 @@
     },
     "eventMessage": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "hoursBefore": { "type": "number", "exclusiveMinimum": 0 },
         "daysBefore": { "type": "number", "exclusiveMinimum": 0 },
         "headline": { "type": "string" },
         "notice": {
           "type": "object",
+          "additionalProperties": false,
           "required": ["text"],
           "properties": {
             "text": { "type": "string" },
@@ -338,6 +365,7 @@
         },
         "call": {
           "type": "object",
+          "additionalProperties": false,
           "required": ["from", "text"],
           "properties": {
             "from": { "type": "string" },

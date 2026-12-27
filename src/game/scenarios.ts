@@ -355,8 +355,8 @@ export function pointTheWay(g: Game) {
     }
     return;
   }
-  // Legacy fallback for mid-run saves without queued waypoints
-  if ((r.done ?? 0) !== 1 || r.won || Object.keys(s.x.rise.crews).length) return;
+  // Legacy fallback only for pre-JSON Grow house saves (id === 'weed') without goalDoneAt.
+  if (r.id !== 'weed' || r.goalDoneAt || (r.done ?? 0) !== 1 || r.won || Object.keys(s.x.rise.crews).length) return;
   const at = g.player;
   const spots = s.x.rivals.crews
     .filter(c => !c.hustle && c.state === 'here')
