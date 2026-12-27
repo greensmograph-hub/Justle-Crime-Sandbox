@@ -11,6 +11,7 @@ import { rivalName } from '../sim/pricewar';
 import { worked } from '../sim/corners';
 import { marks } from '../sim/sabotage';
 import type { Screen } from './features';
+import { bankRows, banksOpen } from './heist';
 import type { Panel, Row } from './panel';
 import { sideTone } from './tone';
 
@@ -71,10 +72,10 @@ function cut(g: Game, p: Person): Row[] {
 }
 export const scoresScreen: Screen = {
   tab: {
-    name: 'Scores', tone: 'bad', show: g => { const x = g.sim.state.x.scores; return x.list.length > 0 || x.runs.length > 0 || Object.keys(x.owed).length > 0 || marks(g.sim).length > 0; },
+    name: 'Scores', tone: 'bad', show: g => { const x = g.sim.state.x.scores; return x.list.length > 0 || x.runs.length > 0 || Object.keys(x.owed).length > 0 || marks(g.sim).length > 0 || banksOpen(g); },
     rows(g) {
       const x = g.sim.state.x.scores, owed = Object.keys(x.owed).flatMap(id => cut(g, g.sim.state.people[+id]));
-      return [...(owed.length ? [{ h: 'Owed for tips', tone: 'cash' } as Row, ...owed] : []), ...x.runs.flatMap((r): Row[] => [{ h: title(g.sim, r.score), tone: 'bad' }, ...(r.stage === 'call' ? call(g, r) : [{ p: r.stage === 'out' ? `${caller(g.sim, r)?.first ?? 'Your crew'} is on the way, and will ring.` : `${caller(g.sim, r)?.first ?? 'Your crew'} is inside.` }])]), ...x.list.flatMap(q => card(g, q)), ...supply(g)];
+      return [...(owed.length ? [{ h: 'Owed for tips', tone: 'cash' } as Row, ...owed] : []), ...x.runs.flatMap((r): Row[] => [{ h: title(g.sim, r.score), tone: 'bad' }, ...(r.stage === 'call' ? call(g, r) : [{ p: r.stage === 'out' ? `${caller(g.sim, r)?.first ?? 'Your crew'} is on the way, and will ring.` : `${caller(g.sim, r)?.first ?? 'Your crew'} is inside.` }])]), ...x.list.flatMap(q => card(g, q)), ...bankRows(g), ...supply(g)];
     },
   },
   talk: (g, p) => { const owes = cut(g, p), knows = knowsScore(g.sim, p); return owes.length || knows ? [{ h: 'Word on the street', tone: 'you' }, ...owes, ...(knows ? [{ label: 'Heard of anything worth taking?', note: 'Money somebody is sitting on', run: () => tip(g.sim, p) }] : [])] : []; },

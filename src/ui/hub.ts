@@ -15,7 +15,8 @@ import { lotOf } from '../world/city';
 import { powerCap, powerUsed } from '../sim/power';
 import { gigRows } from './computer';
 import { entries } from './jobs';
-import { freshPlanning, heistPane, heistStatus, jobPane, type Planning } from './jobpane';
+import { freshPlanning, jobPane, type Planning } from './jobpane';
+import { bankStatus, banksOpen } from './heist';
 import { openBuilding } from './landlord';
 import { troubleTone } from './crew';
 import { meView } from './mepage';
@@ -36,7 +37,6 @@ export const freshHub = (): HubState => ({ section: 'Empire', sub: {}, place: -1
 export function aim(st: HubState, tab: string) {
   if (tab === 'Map') st.section = tab;
   else if (tab === 'Empire') { st.section = 'Empire'; st.place = OVERVIEW; }
-  else if (tab === 'Heist') { st.section = 'Jobs'; st.job = 'heist'; }
   else if (tab === 'Scores') { st.section = 'Jobs'; st.job = 'scores'; }
   else { st.section = ME.includes(tab) ? 'Me' : 'World'; st.sub[st.section] = tab; }
 }
@@ -45,7 +45,7 @@ export interface HubHooks {
   crewCard(p: Person): View; computer(f: Furn): void; mark(lot: number): void; mapEl(): HTMLElement;
   /** The button in the footer that leads to Help, the settings and the way out. */ swap: { label: string; run: () => void };
 }
-const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Heist', 'Scores', ...ME];
+const OVERVIEW = -2, BUILDING = -3, EVERYONE = -4, ME = ['Bag', 'You', 'Help'], HANDLED = ['Map', 'Empire', 'Scores', ...ME];
 /** Said in place of a page that failed while it was being made, so that one bad page does not take the phone with it. */
 export const BROKEN = "This page couldn't open. The rest of the phone still works.";
 const TONE: Record<string, Tone> = { Alerts: 'bad', Map: 'goal', Empire: 'cash', Home: 'cash', Jobs: 'goal', World: 'bad', Me: 'plain' };
@@ -145,19 +145,17 @@ function everyone(g: Game, panel: Panel, st: HubState, hooks: HubHooks) {
 }
 
 // ---------- jobs ----------
-/** The list down the left and the job picked, or the heist board. */
-function jobsView(g: Game, panel: Panel, st: HubState, rows: (n: string) => Row[], heist: boolean, scores: boolean): { list: HTMLElement; body?: HTMLElement; rows?: Row[] } {
+/** The list down the left and the job picked. */
+function jobsView(g: Game, panel: Panel, st: HubState, rows: (n: string) => Row[], scores: boolean): { list: HTMLElement; body?: HTMLElement; rows?: Row[] } {
   const { sim } = g, o = sim.state.online, plans = st.plans, open = entries(g, plans.going);
   // Work still to be said yes to from here, rather than in person.
   const offers = o.gigs.some(q => !q.taken) && sim.state.furn.some(f => f.kind === 'node');
-  if (!(st.job === 'heist' && heist) && !(st.job === 'scores' && scores) && !(st.job === 'more' && offers) && !open.some(j => j.id === st.job)) st.job = scores ? 'scores' : open[0]?.id ?? (heist ? 'heist' : offers ? 'more' : '');
+  if (!(st.job === 'scores' && scores) && !(st.job === 'more' && offers) && !open.some(j => j.id === st.job)) st.job = scores ? 'scores' : open[0]?.id ?? (offers ? 'more' : '');
   const row = (id: string, emoji: string, title: string, level: string, status: string) => {
-    const b = press(panel, `jobrow ${level}`, () => { st.job = id; plans.heist.notes = false; }, el('i', '', emoji), el('span', '', el('b', '', title), el('small', level, status))); b.setAttribute('aria-pressed', String(st.job === id)); return b;
+    const b = press(panel, `jobrow ${level}`, () => { st.job = id; }, el('i', '', emoji), el('span', '', el('b', '', title), el('small', level, status))); b.setAttribute('aria-pressed', String(st.job === id)); return b;
   };
-  const [hl, hs] = heist ? heistStatus(g) : ['you', ''];
-  const list = el('aside', 'hublist joblist', ...(heist ? [el('div', 'pinned', row('heist', '🏦', 'Heist board', 'bad', '')) ] : []), ...(scores ? [row('scores', '💰', 'Scores', 'bad', g.sim.state.x.scores.runs.some(r => r.stage === 'call') ? 'Your crew is calling' : g.sim.state.x.scores.runs.length ? 'A crew is out' : g.sim.state.x.scores.list.length ? 'Something to take' : 'Rivals to get at')] : []), ...open.map(j => row(j.id, j.emoji, j.title, j.level, j.status)), ...(offers ? [row('more', '🖥️', 'Render contracts', 'you', 'New offers')] : []));
-  if (heist) { const small = list.querySelector('.pinned small')!; small.className = hl; small.textContent = hs; }
-  if (st.job === 'heist') return plans.heist.notes ? { list, rows: [{ label: '← Heist planner', run: () => { plans.heist.notes = false; } }, ...rows('Heist')] } : { list, body: el('div', 'placepane', heistPane(g, panel, plans)) };
+  const x = sim.state.x.scores, status = () => (x.runs.some(r => r.stage === 'call') ? 'Your crew is calling' : x.runs.length ? 'A crew is out' : x.list.length ? 'Something to take' : banksOpen(g) ? bankStatus(g) : 'Rivals to get at');
+  const list = el('aside', 'hublist joblist', ...(scores ? [el('div', 'pinned', row('scores', '💰', 'Scores', 'bad', status()))] : []), ...open.map(j => row(j.id, j.emoji, j.title, j.level, j.status)), ...(offers ? [row('more', '🖥️', 'Render contracts', 'you', 'New offers')] : []));
   if (st.job === 'scores') return { list, rows: rows('Scores') };
   if (st.job === 'more') return { list, rows: gigRows(sim, true) };
   const j = open.find(q => q.id === st.job);
@@ -206,7 +204,7 @@ export function hubView(g: Game, panel: Panel, st: HubState, hooks: HubHooks): V
       return view({ list, body: el('div', 'placepane', top, el('div', 'hsplit', floor(g, panel, st, b.lot, parts, guards ? 'GUARDED' : cams ? 'CAMERA' : 'NO CAMERA', parts.some(x => x.id === 'dirt' && x.tone === 'bad')), st.pane === 'crew' ? crewPane(g, panel, st, b.lot, hooks) : inspector(panel, parts.find(x => x.id === st.station)))) });
     }
 
-    if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Heist'), p.names.includes('Scores')));
+    if (sec === 'Jobs') return view(jobsView(g, panel, st, p.rows, p.names.includes('Scores')));
 
     if (sec === 'Me') return view({ body: meView(g, panel) });
 

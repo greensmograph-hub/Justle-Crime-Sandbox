@@ -30,6 +30,6 @@ describe('new phone', () => {
     aim(st, 'Empire'); expect(st.section).toBe('Empire');
     aim(st, 'Online'); expect([st.section, st.sub.World]).toEqual(['World', 'Online']);
     aim(st, 'Bag'); expect([st.section, st.sub.Me]).toEqual(['Me', 'Bag']);
-    aim(st, 'Heist'); expect(st.section).toBe('Jobs');
+    aim(st, 'Scores'); expect(st.section).toBe('Jobs');
   });
 });
