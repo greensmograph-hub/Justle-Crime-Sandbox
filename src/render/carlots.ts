@@ -117,6 +117,8 @@ export const WINDSHIELD: Record<string, [number, number, number, number]> = {
   van: [1.5, 1.42, 0.86, 1.96], truck: [1.58, 1.43, 1.28, 2.25], coupe: [0.55, 1.07, 0, 1.39], cruiser: [0.92, 1.08, 0.4, 1.46],
   offroad: [1.1, 1.3, 0.7, 1.73], vintage: [0.61, 1.36, 0.55, 2], limo: [1.45, 1.08, 0.92, 1.46], boxtruck: [1.58, 1.43, 1.28, 2.25],
   tow: [0.56, 1.07, 0.02, 1.47], roadster: [0.34, 0.98, 0.32, 1.25], sportbike: [0.58, 1.06, 0.56, 1.33], steambike: [0.5, 0.9, 0.48, 1.17],
+  lowrider: [0.92, 1.02, 0.4, 1.39], compact: [0.87, 1.02, 0.32, 1.44], gt: [0.5, 0.97, -0.2, 1.25], minivan: [1.45, 1.33, 0.6, 1.84],
+  hearse: [1.35, 0.99, 0.79, 1.58], trail: [0.6, 1.26, 0.0, 1.82], luxsuv: [1.28, 1.0, 0.7, 1.65],
 };
 const BIKES = new Set(['roadster', 'sportbike', 'steambike']);
 /** How near a gate opens for somebody, and how far off a lot's moving pieces and prices are still drawn. */

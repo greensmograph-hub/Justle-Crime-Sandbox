@@ -4,6 +4,18 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
+- A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
+- Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
+- Car lots, the first business outdoors. Every new city has a junk lot (cash, mostly $300 to $900, more for a van or pickup), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed. The lots are built from modelled pieces: a sliding gate, chain and corrugated fence, a trailer and a sales office, pennant strings, lit signs, a glass showroom with a turning platform, and a price card on every windshield. The low rider, minivan, hearse and trail SUV turn up on the cheaper lots, and the sports compact, grand tourer and luxury SUV up to the dealership.
+- Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
+- Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
+- Having a car you bought used repaired and brought round now costs more than $40, by how damaged it is.
+- Test tour: new checks for the three lots and the body shop cars.
+
+## 0.79.0
+
+- Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
 - Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
 - At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
@@ -35,11 +47,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
 - Test tour: a new check for lock picks.
 - Fixed the phone not opening (staged early as 0.78.1). In a game from before 0.78.0, the Map page could crash on the price of raw slabs, which are no longer in the game, and Tab showed nothing from then on. The same leftover could freeze a taxi ride.
-- Car lots, the first business outdoors. Every new city has a junk lot (cash, about $300 to $900), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed. The lots are built from modelled pieces: a sliding gate, chain and corrugated fence, a trailer and a sales office, pennant strings, lit signs, a glass showroom with a turning platform, and a price card on every windshield.
-- Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
-- Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
-- Having a car you bought used repaired and brought round now costs more than $40, by how damaged it is.
-- Test tour: new checks for the three lots and the body shop cars.
 - The phone keeps your popup messages. Under World, News, a Notifications filter lists everything that popped up at the top of the screen, with the day and time, green for good and red for bad. Repeats fold into one line, the count of new ones shows on the folder, and the newest 15 show first. The classic phone has them on its News page.
 - One broken phone page can no longer stop the phone from opening.
 

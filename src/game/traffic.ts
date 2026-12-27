@@ -3,7 +3,7 @@ import type { Rough } from '../sim/carworth';
 import { outOfTown, roadsAt } from '../world/country';
 import { isShut } from '../sim/rundown';
 import { clamp, dist2, wrapAngle } from '../core/rng';
-import { groundHeight } from '../world/city';
+import { groundHeight, nearestCornerId, type DistrictKind } from '../world/city';
 import { garageAt, garagesOf, stallsOf } from '../world/garage';
 import { bustle } from '../sim/schedule';
 import { FIRE, shot, batter, burnOut, fireOdds, fresh, harmFor, lostTires, type Harm } from '../sim/damage';
@@ -43,6 +43,21 @@ const MIDDLE = 2, /** Bicycles keep out to the side. */ EDGE = 2.7, PUFFS = 110,
 /** Plain cars fill the streets; the rest turn up now and then. */
 const MIX: CarKind[] = ['sedan', 'hatch', 'cruiser', 'wagon', 'sedan', 'coupe', 'hatch', 'taxi', 'van', 'cruiser', 'pickup', 'sedan', 'truck', 'wagon', 'hatch', 'offroad', 'cruiser', 'sedan', 'police', 'van', 'hatch', 'vintage', 'pickup', 'taxi', 'wagon', 'coupe', 'limo', 'sedan', 'icecream', 'cruiser', 'hatch', 'wreck', 'offroad', 'sedan', 'van', 'riot', 'wagon'];
 const DRIVEN = MIX.filter(k => k !== 'wreck' && k !== 'taxi');
+/** What takes a plain car's place now and then, by the part of town. The rarer a model, the less often it is named. */
+const LOCAL: Record<DistrictKind, CarKind[]> = {
+  downtown: ['gt', 'luxsuv', 'compact', 'gt', 'luxsuv', 'compact', 'minivan', 'gt', 'luxsuv', 'armored', 'ambulance'],
+  suburb: ['minivan', 'luxsuv', 'trail', 'minivan', 'gt', 'compact', 'minivan', 'luxsuv', 'trail', 'ambulance'],
+  rowhouse: ['minivan', 'compact', 'trail', 'minivan', 'lowrider', 'compact', 'hearse', 'minivan', 'trail', 'ambulance'],
+  oldtown: ['lowrider', 'compact', 'minivan', 'lowrider', 'trail', 'compact', 'hearse', 'minivan', 'armored'],
+  projects: ['lowrider', 'minivan', 'lowrider', 'compact', 'trail', 'lowrider', 'minivan', 'hearse', 'ambulance'],
+  industrial: ['boxtruck', 'tow', 'boxtruck', 'trail', 'tow', 'boxtruck', 'tow', 'trail', 'armored'],
+};
+const PLAIN: ReadonlySet<CarKind> = new Set<CarKind>(['sedan', 'hatch', 'wagon', 'cruiser', 'van', 'coupe', 'pickup', 'truck']);
+/** The car that stands or drives here in place of `kind`: about one plain car in four makes way, so there are no more cars than before. */
+export function localKind(kind: CarKind, district: DistrictKind, n: number): CarKind {
+  const h = Math.imul(n ^ 0x5bd1e995, 2654435761) >>> 0;
+  return PLAIN.has(kind) && (h >>> 9) % 4 === 0 ? LOCAL[district][(h >>> 17) % LOCAL[district].length] : kind;
+}
 /** Motorcycles take the place of a car here and there, street bikes most often. */
 const BIKES: CarKind[] = ['roadster', 'sportbike', 'roadster', 'steambike'];
 const bikeFor = (n: number) => BIKES[Math.abs(n) % BIKES.length];
@@ -58,10 +73,10 @@ export class Traffic {
   private nextMark = 0; private lastMark: { x: number; z: number }[] = []; private puffAt = 0;
   constructor(private g: Game) {
     g.city.parked.forEach((s, i) => {
-      let kind = MIX[(i * 5 + g.city.seed) % MIX.length]; if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
+      let kind = this.local(MIX[(i * 5 + g.city.seed) % MIX.length], s.x, s.z, i + g.city.seed); if (SPECS[kind].len > LONG && g.city.parked.some(o => o !== s && dist2(o.x, o.z, s.x, s.z) < 64)) kind = 'sedan';
       if ((i * 7 + g.city.seed) % 13 === 4) kind = bikeFor(i + g.city.seed);
       if (s.kind) kind = s.kind;
-      this.cars.push(this.make(s.x, s.z, s.yaw, i * 7 + g.city.seed, kind));
+      this.cars.push(this.make(s.x, s.z, s.yaw, kind === 'ambulance' ? 0 : i * 7 + g.city.seed, kind)); // its first coat is the white one
     });
     for (const l of garagesOf(g.city)) for (const s of stallsOf(g.city, l)) this.cars.push(Object.assign(this.make(s.x, s.z, s.yaw, s.color, s.kind), { y: s.y }));
     for (let i = this.drivers(); i > 0; i--) this.join(i);
@@ -69,6 +84,7 @@ export class Traffic {
     const own = g.sim.state.x.needs.ride; if (own) { const y = own.y ?? groundHeight(g.city, own.x, own.z); this.cars = this.cars.filter(c => c.mode !== 'parked' || dist2(c.x, c.z, own.x, own.z) > 20 || Math.abs(c.y - y) > 1.5); this.mine(own, own); } // whoever used to park there finds somewhere else
     const s = g.sim.state.car; if (s) { const c = Object.assign(this.make(s.x, s.z, s.yaw, s.color, KINDS[s.kind ?? 0] ?? 'sedan'), { stolen: true, open: true, damage: s.damage ?? 0, seen: !!s.seen, ...(s.y !== undefined && { y: s.y }), hot: s.hot === undefined ? { since: g.sim.now(), old: true } : s.hot ?? undefined, ...(s.mark && { mark: s.mark, ...(s.mark.paint !== undefined && { tune: { paint: s.mark.paint } }) }) }); this.cars.push(c); this.look(c, s.harm); }
   }
+  private local(kind: CarKind, x: number, z: number, n: number): CarKind { const { city } = this.g; return outOfTown(city, x) ? kind : localKind(kind, city.districts[city.corners[nearestCornerId(city, x, z)].district].kind, n); }
   /** Whether the player is out in the county, where the roads are quiet and no taxi goes. */
   private get away() { return outOfTown(this.g.city, this.g.player.x); }
   /** Everybody on the road where the player was goes home, and others are out where they are now. Cars with something to do, and the player's own, stay. */
@@ -83,7 +99,7 @@ export class Traffic {
     Object.assign(c, { speed: 7, mode: 'traffic', from: flip ? a : b, to: flip ? b : a, leg: 1 });
     this.choose(c);
     const A = g.city.corners[c.from], B = g.city.corners[c.to], [ox, oz] = this.lane(c.from, c.to, c), t = 0.2 + Math.random() * 0.6;
-    c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
+    c.x = A.x + (B.x - A.x) * t + ox; c.z = A.z + (B.z - A.z) * t + oz; if (!rides && !c.cab) { c.kind = this.local(c.kind, c.x, c.z, Math.floor(Math.random() * 1e6)); if (c.kind === 'ambulance') c.color = 0; } c.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z)); c.y = 0;
     if (!clear || dist2(c.x, c.z, g.player.x, g.player.z) > clear * clear) this.cars.push(c);
   }
   /** The roads fill up in the morning and empty at night, one car at a time and well out of sight. */
