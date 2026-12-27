@@ -1,7 +1,8 @@
 import { it, expect } from 'vitest';
 import * as THREE from 'three';
 import { CityBuilder } from '../src/render/cityKit';
-import { surface, turf } from '../src/render/hillSurface';
+import { townGrade } from '../src/render/townGrade';
+import { turf } from '../src/render/hillSurface';
 import { rangeSurface } from '../src/render/rangeSurface';
 import { layer } from '../src/render/textures';
 import { crossing } from '../src/render/country';
@@ -14,8 +15,9 @@ import { ground } from '../src/render/terrain';
 
 const box = { x0: -31, z0: 3, x1: 29, z1: 55 };
 
-it('samples the actual triangles, including both terraces and the flat house pad', () => {
-  const m = new CityBuilder(), height = surface(m, 87, box, 13, 14, true);
+it('samples the actual triangles, including grassy banks and the flat house pad', () => {
+  const m = new CityBuilder(), lite = new CityBuilder();
+  const height = townGrade(87, [box], [{ bounds: box, h: 13, inset: 14 }], () => ({ full: m, lite }));
   const mesh = new THREE.Mesh(m.build(), new THREE.MeshBasicMaterial());
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   const rng = new Rng(123);
@@ -23,12 +25,42 @@ it('samples the actual triangles, including both terraces and the flat house pad
     const x = rng.range(-31, 29), z = rng.range(3, 55);
     ray.ray.origin.set(x, 45, z);
     const hits = ray.intersectObject(mesh);
-    expect(hits[0].point.y).toBeCloseTo(height(x, z), 4);
+    expect(hits.find(hit => mesh.geometry.attributes.aData.getX(hit.face!.a) === layer('grass'))?.point.y).toBeCloseTo(height(x, z), 4);
     if (x > -17 && x < 15 && z > 17 && z < 41) expect(height(x, z)).toBeCloseTo(13);
   }
-  expect(height(0, 3.2)).toBeCloseTo(.91);
-  expect(height(0, 4)).toBeCloseTo(.8);
-  expect(height(0, 6)).toBeCloseTo(1.65);
+  expect(height(0, 3)).toBe(0);
+  expect(height(0, 4)).toBeGreaterThanOrEqual(1);
+  expect(height(0, 6)).toBeGreaterThan(height(0, 4));
+});
+
+it('joins fractional block, road and ring boundaries but leaves the exit open', () => {
+  const full = new CityBuilder(), lite = new CityBuilder();
+  const parts = [
+    {x0: -31.7, x1: 29.3, z0: 3, z1: 55},
+    {x0: 29.3, x1: 39.3, z0: 3, z1: 55},
+    {x0: 39.3, x1: 93, z0: 3, z1: 24},
+    {x0: 39.3, x1: 93, z0: 34, z1: 55},
+  ];
+  const height = townGrade(42, parts, [], () => ({full, lite}));
+  for (const x of [29.3, 39.3]) {
+    expect(height(x, 15)).toBeGreaterThan(5);
+    expect(height(x - .001, 15)).toBeCloseTo(height(x + .001, 15), 2);
+  }
+  expect(height(40, 29)).toBe(0);
+  expect(height(39.3, 29)).toBe(0);
+  expect(height(-31.6, 19)).toBeGreaterThan(0);
+  // Foliage has fewer cards at distance. The underlying triangles must match.
+  function grassTriangles(builder: CityBuilder) {
+    const mesh = builder.build(), { position, aData } = mesh.attributes;
+    const result: number[] = [];
+    for (const i of mesh.index!.array) {
+      if (aData.getX(i) === layer('grass')) result.push(position.getX(i), position.getY(i), position.getZ(i));
+    }
+    return result;
+  }
+  const triangles = grassTriangles(full);
+  expect(triangles.length).toBeGreaterThan(0);
+  expect(triangles).toEqual(grassTriangles(lite));
 });
 
 it('keeps a continuous grade across old mound boundaries, with open gaps and matching LODs', () => {

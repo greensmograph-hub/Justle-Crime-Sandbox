@@ -40,16 +40,17 @@ describe('what grows wild in the county', () => {
 });
 
 describe('hillside ground cover', () => {
-  it('grows independently of county generation and stays off caps and house pads', () => {
+  it('grows independently of county generation and covers former walls but stays off house pads', () => {
     const patch = { bounds: { x0: 0, x1: 60, z0: 0, z1: 50 }, height: (x: number, z: number) => .2*x + .1*z, pad: 14, seed: 71 };
     const plants = hillCover(patch);
     expect(plants).toEqual(hillCover(patch));
     expect(plants.length).toBeGreaterThan(500);
     expect(plants.some(p => p.kind === 'fern')).toBe(true);
     expect(plants.some(p => p.x < 2.35)).toBe(true);
+    expect(plants.some(p => p.x > 2.35 && p.x < 3.7 && p.z > 5 && p.z < 45)).toBe(true);
     for (const p of plants) {
       const edge = Math.min(p.x, 60-p.x, p.z, 50-p.z);
-      expect(edge >= .8 && (edge <= 2.35 || edge >= 3.7) && edge < 14).toBe(true);
+      expect(edge >= .8 && edge < 14).toBe(true);
       expect(p.y).toBe(patch.height(p.x, p.z));
     }
   });

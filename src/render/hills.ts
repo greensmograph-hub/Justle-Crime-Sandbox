@@ -4,7 +4,7 @@ import { Rng } from '../core/rng';
 import type { Strip } from '../world/city';
 import type { Hillside } from '../world/wilds';
 import { CityBuilder } from './cityKit';
-import { surface } from './hillSurface';
+import { townGrade, roadEnd, type Pad } from './townGrade';
 import { Shape } from './shape';
 import { tree } from './street';
 
@@ -17,6 +17,14 @@ export class Hills {
   readonly patches: Hillside[] = [];
   readonly chunks = new Map<string, { at: Strip; full: CityBuilder; lite: CityBuilder }>();
   constructor(private seed: number) {}
+
+  readonly tiles: Strip[] = [];
+  private pads: Pad[] = [];
+
+  end(x: number, z: number, dx: number, dz: number, width = 8.6, sign = true) {
+    const { full, lite } = this.batch({ x0:x-5, x1:x+5, z0:z-5, z1:z+5 });
+    for (const mesh of [full, lite]) roadEnd(mesh, x, z, dx, dz, width, sign);
+  }
 
   private footprints: Strip[] = [];
   private trees: { x: number; z: number; scale: number; pine: typeof pines[number] }[] = [];
@@ -43,11 +51,10 @@ export class Hills {
     return this.seed ^ Math.imul(Math.floor(s.x0 * 71), 73856093) ^ Math.imul(Math.floor(s.z0 * 71), 19349663);
   }
 
-  add(s: Strip, h: number, inset: number, rng: Rng, count: number, town?: CityBuilder) {
-    const height = town && surface(town, this.seed, s, h, inset, true);
+  add(s: Strip, h: number, inset: number, rng: Rng, count: number, town = false) {
     const seed = this.patchSeed(s);
-    if (height) this.patches.push({ bounds: s, height, seed, pad: inset });
-    else this.footprints.push(s);
+    if (town) this.pads.push({ bounds: s, h, inset });
+    else if (!this.tiles.length) this.footprints.push(s);
     const species = new Rng(seed ^ 0xde71);
     const stand = new Rng(seed ^ 0xe4b6);
     let anchor: { x: number; z: number } | undefined;
@@ -59,7 +66,7 @@ export class Hills {
       let z = side > 1 ? s.z0 + (s.z1 - s.z0) * along : side === 0 ? s.z0 + g : s.z1 - g;
       if (g < (town ? 4 : 1.4)) continue;
       const pine = species.pick(pines);
-      if (height) this.plant(x, z, scale, pine, height(x, z));
+      if (town) this.trees.push({ x, z, scale, pine });
       else {
         // Move pairs of younger pines around an occasional taller seed tree.
         // Keep the original budget and never stray outside the assigned strip.
@@ -81,9 +88,15 @@ export class Hills {
   }
 
   finish(grass = 0xffffff) {
-    if (!this.footprints.length) return;
-    const height = rangeSurface(this.seed, this.footprints, s => this.batch(s), grass);
-    for (const bounds of this.footprints) this.patches.push({ bounds, height, seed: this.patchSeed(bounds), pad: 0 });
+    if (!this.footprints.length && !this.tiles.length) return;
+    const height = this.tiles.length
+      ? townGrade(this.seed, this.tiles, this.pads, s => this.batch(s))
+      : rangeSurface(this.seed, this.footprints, s => this.batch(s), grass);
+    for (const bounds of this.tiles.length ? this.tiles : this.footprints) {
+      const pad = this.pads.find(p => p.bounds.x0 === bounds.x0 && p.bounds.z0 === bounds.z0);
+      this.patches.push({ bounds, height, seed: this.patchSeed(bounds), pad: pad?.inset ?? 0 });
+    }
+    this.tiles.length = this.pads.length = 0;
     for (const { x, z, scale, pine } of this.trees) this.plant(x, z, scale, pine, height(x, z));
     this.footprints.length = this.trees.length = 0;
   }

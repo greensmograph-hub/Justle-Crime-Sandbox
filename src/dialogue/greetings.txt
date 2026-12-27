@@ -6,74 +6,179 @@
 Something I can help you with?
 Make it quick.
 You lost, pal?
+Keep your hands where I can see them.
+You got business with me, citizen?
+Go ahead. I’m listening.
+Everything all right over here?
+State your business.
+I’m on the clock. What is it?
+Talk. I’ve got a beat to walk.
 
 # Hello from a gang member who likes you (trust 8 or more).
 [hello.goon.friendly]
 Look who it is. What do you need?
 You’re all right. Talk.
+Hey, friend. What’s the word?
+Good to see a friendly face out here.
+You’re always good on this corner.
+What’s moving? Talk to me.
+Pull up. What can we do for you?
+We’re square. What do you need?
+Ah, it’s you. What’s going on?
+Step over here. What’s the play?
 
 # Hello from a gang member who does not know or like you much.
 [hello.goon]
 Do I know you?
 You’re on the wrong block to be chatting.
 Say your piece.
+You got a reason for stopping here?
+Who sent you?
+Make it short and keep moving.
+I don’t remember inviting you over.
+You’re standing pretty close, friend.
+Spit it out.
+Talk fast. I’m not in a talking mood.
 
 # Hello from one of your own people who is close to you (trust 15 or more).
 [hello.crew.close]
 Hey, boss. Good timing.
 Boss. What are we doing?
+Just the person I wanted to see, boss.
+Name it, boss. I’m ready.
+Good to see you, boss. What’s the move?
+Always got time for you, boss.
+You look like you’ve got a plan, boss.
+Right here, boss. Point the way.
+Been waiting on your word, boss.
+Say the word, boss. I’ve got your back.
 
 # Hello from one of your own people.
 [hello.crew]
 Yeah, boss?
 You need me?
 What’s up?
+Boss. Something come up?
+On the clock, boss. What do you need?
+Listening, boss.
+Got a job for me, boss?
+All ears, boss.
+What’s the word, boss?
+Checking in, boss?
 
 # Hello from a shop owner or street person who hates you (trust -25 or lower).
 [hello.hates]
 You’ve got some nerve.
 Not you. Anybody but you.
 Say it from over there.
+Keep walking. I mean it.
+I don’t have two words for you.
+Seeing your face ruins my whole afternoon.
+Stay out of my shadow.
+Don’t even start. Just go.
+You’ve got a lot of gall showing up here.
+Take a step back before you open your mouth.
 
 # Hello from a shop owner or street person who dislikes you (trust -8 to -24).
 [hello.dislikes]
 What do you want now?
 I’m watching my pockets.
 Make it fast.
+Oh, great. You.
+I don’t have all day for this.
+Keep it brief, all right?
+Yeah, what is it this time?
+You’re not my favorite sight today.
+Say what you came to say and move on.
+I’m listening, barely.
 
 # Hello from a shop owner who adores you (trust 30 or more).
 [hello.owner.favorite]
 There’s my favorite! Come on in.
 For you, the door’s never shut.
+Look who walked in! Best part of my day.
+Come on in, the good stuff’s in the back.
+Always a pleasure seeing you walk through that door.
+Pull up a stool. What can I do for you?
+You brighten up the whole counter.
+My best customer. What do you need today?
+I was hoping you’d stop by.
+Whatever you’re after, I’ll find it for you.
 
 # Hello from a shop owner who likes you (trust 8 to 29).
 [hello.owner.friendly]
 Good to see you again.
 Back already? What’ll it be?
+Hey there. The usual?
+Welcome back. How’s the street treating you?
+Nice to see a familiar face.
+Step on up. What can I get you today?
+Glad you stopped in.
+How’s business? Need anything?
+Always good having you in here.
+Come on in. What are we looking for?
 
 # Hello from a shop owner you have no standing with.
 [hello.owner]
 What can I get you?
 Help you find something?
 Looking or buying?
+Yeah? What do you need?
+Prices are as marked. What are you after?
+Go ahead, look around.
+Counter’s open. What’ll it be?
+Cash or questions?
+Tell me what you’re looking for.
+Welcome in. Need a hand with anything?
 
 # Hello from a street person who is very close to you (trust 30 or more).
 [hello.street.family]
 Family! Get over here.
 You know I’d do anything for you, right?
+There’s my favorite person in this whole city.
+Come here, let me look at you. You doing okay?
+You don’t even have to ask. You know that.
+Seeing you makes this whole block feel safer.
+Whatever you need, day or night.
+Hey! I was just telling somebody about you.
+You’re one of mine. Always.
+Good to see you breathing and upright. What’s new?
 
 # Hello from a street person who likes you (trust 8 to 29).
 [hello.street.friendly]
 Hey, you. What’s good?
 There you are. I was just thinking about you.
+Well, look who’s out and about.
+How’s it going? Staying out of trouble?
+Hey, friend. Good to run into you.
+Nice to see you out here.
+What’s the latest with you?
+Fancy running into you on this block.
+How’s the week treating you?
+Hey! Got a minute to talk?
 
 # Hello from a street person you have met.
 [hello.street.known]
 Oh. It’s you again.
 Hey. What’s up?
+Small city, huh?
+Thought I recognized that walk.
+We keep bumping into each other.
+Hey there. How’s it going?
+Seen you around. What’s new?
+Oh, hey. Everything steady?
+Fancy seeing you again.
+You’re everywhere lately. What’s going on?
 
 # Hello from a street person you have never met.
 [hello.street.stranger]
 Do I know you?
 Yeah?
 If you’re selling religion, I’m full up.
+Can I help you with something?
+You talking to me?
+Yeah, what is it?
+If you need directions, I’m terrible at them.
+Got the wrong person, maybe?
+I’m in a bit of a hurry. What’s up?
+Go ahead. You’ve got thirty seconds.

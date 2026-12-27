@@ -2,7 +2,7 @@ import { Rng } from '../core/rng';
 import type { Strip } from '../world/city';
 import type { CityBuilder } from './cityKit';
 import { relief, turf } from './hillSurface';
-import { Shape } from './shape';
+import { boulder } from './boulder';
 
 // Rasterise the union, not each old mound. A cell crossing a seam must be
 // completely covered, including narrow gaps between roads, river and rail.
@@ -102,16 +102,7 @@ export function rangeSurface(seed: number, parts: Strip[], batch: (s: Strip) => 
       const a = vertex(mesh, i, j), b = vertex(mesh, i, j + 1), c = vertex(mesh, i + 1, j + 1), d = vertex(mesh, i + 1, j);
       if (flip(k)) { mesh.tri(a, b, c); mesh.tri(a, c, d); }
       else { mesh.tri(a, b, d); mesh.tri(d, b, c); }
-      if (r) {
-        // Run each outcrop along the contour, breaking its downhill face
-        // into a main slab and a shorter, offset shelf.
-        const dx = y(k + STRIDE) - y(k - STRIDE), dz = y(k + 1) - y(k - 1);
-        const angle = Math.atan2(dx, dz);
-        const rock = new Shape(mesh, x, 0, z, 1, 0, 0, 1, 0, false, false).at(0, 0, 0, angle);
-        const face = rock.tex('panel', 0x968977, 3);
-        rock.lathe(0, 0, [[r, 0], [r * .82, y(k) + .12], [r * .45, y(k) + r * .36], [0, y(k) + r * .42]], face, 6, 1.45, .85);
-        rock.lathe(r * .85, -r * .53, [[r * .63, 0], [r * .54, y(k) - .7], [0, y(k) - .46]], face, 5, 1.35, .86);
-      }
+      if (r) boulder(mesh, x, y(k), z, r, seed ^ k);
     }
   }
   return (x: number, z: number) => {

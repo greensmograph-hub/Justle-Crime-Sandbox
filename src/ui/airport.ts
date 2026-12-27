@@ -21,7 +21,7 @@ function freight(g: Game): Row[] {
 function handler(g: Game): Row[] {
   const { sim } = g, paid = handlerPaid(sim), goods = sendable(sim);
   return [{ label: 'Pay for today', note: paid ? 'Paid. Security will not look in your bag' : `${money(AIRPORT.handler)} · your bag goes through unsearched, and he sends goods out`, off: paid || sim.state.dirty < AIRPORT.handler, main: !paid, run: () => payHandler(sim) },
-    { h: 'Send by air', tone: 'cash', n: `${sendRoom(sim)} more today` }, ...(goods.length ? goods.map((k): Row => { const n = Math.min(sim.carrying(k), sendRoom(sim)); return { label: `${ITEMS[k].name} × ${n}`, note: money(airPrice(k, n)), icon: k, off: !paid || !n, run: () => sendByAir(sim, k) }; }) : [{ p: 'Bring something that would not get past customs.' }])];
+    { h: 'Send by air', tone: 'cash', n: `${sendRoom(sim)} more today` }, ...(goods.length ? goods.map((k): Row => { const n = Math.min(sim.carrying(k), sendRoom(sim)); return { label: `${ITEMS[k].name} × ${n}`, note: money(airPrice(k, n, sim)), icon: k, off: !paid || !n, run: () => sendByAir(sim, k) }; }) : [{ p: 'Bring something that would not get past customs.' }])];
 }
 const ROWS: Record<Staff, { title: string; say: string; rows?: (g: Game) => Row[] }> = {
   security: { title: 'Airport security', say: 'No guns past this gate, and bags get searched. The fence has cameras, and the people behind them are federal.' },
