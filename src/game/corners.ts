@@ -1,4 +1,5 @@
-import { SELL, customers, goodsOf, lookOf, moodOf, onCorner, pitchAt, supply, wants, waresOf, worked, type Good } from '../sim/corners';
+import { SELL, customers, goodsOf, lookOf, moodOf, onCorner, pitchAt, supply, wants, waresOf, worked, type Good, askOf } from '../sim/corners';
+import { rivalCrowd } from '../sim/pricewar';
 import { memberOf } from '../sim/crew';
 import type { Gang } from '../sim/data';
 import { backed, turfOf, wareOfCrew } from '../sim/rise';
@@ -28,6 +29,8 @@ const CROWD: Record<Good, { dress: readonly RackName[]; title: string; says: str
   hooch: { dress: ['bluecollar', 'drifter', 'casual'], title: 'the thirsty one', says: ['"Smoother than last week\'s."', '"Don\'t tell the liquor store."', '"One for now, one for the porch."'] },
   chip: { dress: ['drifter', 'punk', 'drifter', 'street'], title: 'the jumpy customer', says: ['"What? What are you looking at?"', '"I only need the one."', '"Keep walking."'] },
 };
+/** What a customer says of the price, where the seller was told to charge other than the usual. */
+const PRICE_TALK = { high: ['"That much? It was less on Monday."', '"I know a guy who charges less."', '"Steep. Don\'t make me walk."'], discount: ['"At this price I\'m telling my cousin."', '"Cheapest round here."', '"Give me two while it lasts."'] };
 /** Where customers stand in front of a seller: how far round, and how far out. */
 const RING: readonly (readonly [number, number])[] = [[0.5, 1.35], [-0.6, 1.65], [1.15, 1.35], [-1.25, 1.65], [0, 1.6], [0.85, 2.3], [-0.35, 2.5], [-0.95, 2.45], [0.25, 2.7]];
 interface Buyer { a: Actor; good: Good; /** Seconds until they leave. */ t: number }
@@ -86,7 +89,7 @@ function rival(g: Game, s: Live, k: string, at: Stand, gang: Gang | 0, down: () 
   if (!s.now && !comeIn(g, made)) { drop(g, [made]); return null; } return made;
 }
 /** Customers round a seller. `goods` is what they come for, `busy` how many come in an hour, and `known` how far the corner has turned, which draws a bigger crowd. */
-function buyers(g: Game, s: Live, k: string, at: Stand, man: Actor | null, goods: Good[], busy: number, known: number, dt: number) {
+function buyers(g: Game, s: Live, k: string, at: Stand, man: Actor | null, goods: Good[], busy: number, known: number, dt: number, says?: string[]) {
   const list = (s.buyers.get(k) ?? []).filter(b => g.crowd.list.includes(b.a)), stay: Buyer[] = [];
   for (const b of list) {
     if (b.a.mode !== 'stand') { loosen(b.a); continue; }
@@ -105,7 +108,7 @@ function buyers(g: Game, s: Live, k: string, at: Stand, man: Actor | null, goods
     const turn = at.yaw + round, x = at.x - Math.sin(turn) * r, z = at.z - Math.cos(turn) * r, spot = { x, z };
     if (stay.some(b => b.a.tx === x && b.a.tz === z) || !blockAt(g.city, x, z) || g.city.lots.some(l => onLot(l, x, z)) || (g.walls.resolve(spot, 0.28, CURB) && Math.hypot(spot.x - x, spot.z - z) > 0.05)) continue;
     const a = g.crowd.make('civ', x, z, null, at.lot), yaw = Math.atan2(-(at.x - x), -(at.z - z)); a.y = groundHeight(g.city, x, z);
-    Object.assign(a, { kept: `${k}b`, tx: x, tz: z, yaw, rest: yaw, title: C.title, at: { ...a.at, dress: C.dress }, pose: { clip: (['talk', 'wait', 'idle'] as const)[a.look % 3] }, use: () => g.hooks.toast(C.says[a.look % C.says.length]) });
+    Object.assign(a, { kept: `${k}b`, tx: x, tz: z, yaw, rest: yaw, title: C.title, at: { ...a.at, dress: C.dress }, pose: { clip: (['talk', 'wait', 'idle'] as const)[a.look % 3] }, use: () => { const lines = says && a.look % 2 ? says : C.says; g.hooks.toast(lines[(a.look >> 1) % lines.length]); } });
     if (!s.now && !comeIn(g, a)) { drop(g, [a]); return; }
     stay.push({ a, good, t: 12 + Math.random() * 22 }); s.next.set(k, (8 / Math.max(0.4, busy)) * (0.6 + Math.random())); return;
   }
@@ -148,19 +151,19 @@ export const cornersPlay: Play = {
     sweep(g, s, gap);
     for (const c of worked(sim)) {
       const all = standsOf(g, c), at = all[0]; if (!at || away(g, at) > FAR) continue; const q = pitchAt(sim, c)!, p = sim.state.people[q.who], goods = goodsOf(q), k = key('pitch', c), look = lookOf(sim, c);
-      if (onCorner(sim, p)) { keep.add(k); const has = goods.filter(o => wants(sim, c, o) && supply(sim, p, o).n > 0); buyers(g, s, k, at, post(g, s, k, at, q.who, true, 'civ'), has, Math.max(0.4, ...has.map(o => customers(sim, c, o))), look ? moodOf(sim, c, look) : 0, gap); }
+      if (onCorner(sim, p)) { keep.add(k); const has = goods.filter(o => wants(sim, c, o) && supply(sim, p, o).n > 0); buyers(g, s, k, at, post(g, s, k, at, q.who, true, 'civ'), has, Math.max(0.4, ...has.map(o => customers(sim, c, o))), look ? moodOf(sim, c, look) : 0, gap, askOf(sim, c) === 'standard' ? undefined : PRICE_TALK[askOf(sim, c) as 'high' | 'discount']); }
       const press = pressAt(sim, c), spot = all[2] ?? all[1], n = key('press', c); if (!press || !spot) continue;
-      keep.add(n); const ware = wareOf(sim, press.gang), man = rival(g, s, n, spot, press.gang, () => pushOut(sim, c, 'You made that very clear')); buyers(g, s, n, spot, man, [ware], 0.7, 0, gap);
+      keep.add(n); const ware = wareOf(sim, press.gang), man = rival(g, s, n, spot, press.gang, () => pushOut(sim, c, 'You made that very clear')); buyers(g, s, n, spot, man, [ware], 0.7 * rivalCrowd(sim, { gang: press.gang }), 0, gap);
     }
     for (const c of Object.keys(sim.state.x.corners.looks).map(Number)) { const w = lookoutAt(sim, c), at = standsOf(g, c)[1] ?? standOf(g, c); if (!w || !at || !working(sim, w) || away(g, at) > FAR) continue; const k = key('watch', c); keep.add(k); post(g, s, k, at, w.id, true, 'guard'); }
     for (const { id: c, x, z, adj } of sim.city.corners) {
       if (!adj.length || Math.hypot(x - g.player.x, z - g.player.z) > FAR + 15) continue; const gang = gangOn(sim, c); if (!gang) continue;
       const at = standOf(g, c), ware = wareOf(sim, gang); if (!at || away(g, at) > FAR || !within(hour, SELL[ware].peak)) continue;
-      const k = key('gang', c); keep.add(k); const look = lookOf(sim, c); buyers(g, s, k, at, rival(g, s, k, at, gang, () => {}), [ware], 1.2 * suits(sim, c, gang), look ? moodOf(sim, c, look) : 0, gap);
+      const k = key('gang', c); keep.add(k); const look = lookOf(sim, c); buyers(g, s, k, at, rival(g, s, k, at, gang, () => {}), [ware], 1.2 * suits(sim, c, gang) * rivalCrowd(sim, { gang }), look ? moodOf(sim, c, look) : 0, gap);
     }
     for (const { c: crew, r } of backed(sim)) for (const c of laidUp(sim, crew) ? [] : turfOf(sim, crew)) {
       const at = standOf(g, c), ware = wareOfCrew(sim, crew); if (pitchAt(sim, c) || !at || away(g, at) > FAR || !within(hour, SELL[ware].peak)) continue;
-      const k = key('own', c); keep.add(k); buyers(g, s, k, at, rival(g, s, k, at, 0, () => sellerDown(g, crew, r), () => member(g, crew, r, at.x, at.z, at.lot)), [ware], 0.8 + r.stage * 0.3, 0, gap);
+      const k = key('own', c); keep.add(k); buyers(g, s, k, at, rival(g, s, k, at, 0, () => sellerDown(g, crew, r), () => member(g, crew, r, at.x, at.z, at.lot)), [ware], (0.8 + r.stage * 0.3) * (r.standing === 'war' ? rivalCrowd(sim, { crew }) : 1), 0, gap);
     }
     pack(g, s, keep);
   },

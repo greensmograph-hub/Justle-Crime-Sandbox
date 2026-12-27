@@ -11,6 +11,8 @@ import { theBank } from './heist';
 import { quirksOf, type Quirk } from './persona';
 import { ELECTION, nameOf, phase, standOf, until, wardOf, wards, worth } from './politics';
 import { officerOf, officers, rankName, streetPosts } from './precinct';
+import { remember } from './bosses';
+import { WAYS, addCase } from './ways';
 import { breakDeals, crewAt, isHideout, low, outfitOf, pinch, shopsOf, wouldBreak } from './rivals';
 import { onRoad } from './routes';
 import type { Biz, Result, Sim } from './sim';
@@ -355,7 +357,7 @@ function payOut(sim: Sim, r: Run, c: Choice): string {
     case 'inside': { const k = goodsOf(r.target); return deliver(sim, k, loadOf(k, r.size)); }
     case 'tip': {
       const g = r.target as Gang, shut = shopsOf(sim, g).filter(b => b.status === 'gang').sort((a, b) => far(sim, a.lot, sim.city.home) - far(sim, b.lot, sim.city.home)).slice(0, r.size > 1 ? 3 : 2), held = [pinch(sim, g), pinch(sim, g)].filter(Boolean), lost = Math.round(s.gangCash[g] * A.tipCash);
-      for (const b of shut) b.closedUntil = Math.max(b.closedUntil, sim.now() + A.tipShut); s.gangCash[g] -= lost; sim.report(`Police raided ${shut.length} places that belong to the ${sim.factionName(g)}`);
+      for (const b of shut) b.closedUntil = Math.max(b.closedUntil, sim.now() + A.tipShut); s.gangCash[g] -= lost; sim.report(`Police raided ${shut.length} places that belong to the ${sim.factionName(g)}`); remember(sim, g, 'police'); addCase(sim, g, WAYS.tip);
       return `${shut.length} of their shops are shut for three days${held.length ? ` and ${held.join(' and ')} ${held.length > 1 ? 'are' : 'is'} in a cell` : ''}. ${c.pay === 'goods' ? deliver(sim, 'whisky', Math.round(A.tipGoods / ITEMS.whisky.price)) : `Your share is ${earn(sim, A.tip)}`}`;
     }
   }

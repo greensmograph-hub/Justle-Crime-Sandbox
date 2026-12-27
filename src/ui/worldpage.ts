@@ -22,7 +22,8 @@ import { computers, hackRisk, installed } from '../sim/hacking';
 import { VIAS } from '../world/landings';
 import { lotOf, lotPoint } from '../world/city';
 import { endingsOpen } from '../sim/endings';
-import { WAYS_OUT, daysLeft, warrantComing, windowOpen } from '../sim/war';
+import { WAYS_OUT, daysLeft, standing, warNow, warrantComing, windowOpen } from '../sim/war';
+import { bossRows, warRows } from './war';
 import { wayRows, wayShut } from './endings';
 import { stance } from './rivals';
 import { find } from './smuggling';
@@ -130,9 +131,12 @@ function rivals(g: Game, panel: Panel): Folder {
       ...(calling(sim, f) ? [{ k: 'Boss', v: 'Waiting on you', level: 'bank' as const }] : []), ...(r.talk?.gang === f ? [{ k: 'Sit-down', v: 'Arranged', level: 'you' as const }] : []), ...(owedTo(sim, f) ? [{ k: 'Goods', v: 'You owe them', level: 'bad' as const }] : []), ...(r.drops.some(q => q.gang === f) ? [{ k: 'Goods', v: 'Ready to collect', level: 'cash' as const }] : []),
       { k: 'Safehouse', v: o.found ? 'Known' : 'Unknown', level: o.found ? 'cash' : undefined }];
     return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: sideTone(f), facts, clock: { n: ticks(anger, 100), level, label: `Anger ${anger}` },
-      bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
+      bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [{ label: 'What they think →', run: () => { panel.open(() => ({ title: sim.factionName(f), tone: sideTone(f), rows: bossRows(g, f) })); } }, ...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
   });
-  return { cards: [...waysOut(g, panel), ...cards], empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
+  // The war, once it is on or over, ahead of the gangs.
+  const city: Card[] = warNow(sim) ? [{ id: 'city', name: 'The city', side: `${GANGS.length - standing(sim).length} of ${GANGS.length} bosses dealt with`, tone: 'bad', facts: [{ k: 'Day', v: `${sim.state.day - warNow(sim)!.since + 1}` }],
+    bar: { sub: 'No boss left against you wins it', acts: [{ label: 'Open →', main: true, run: () => { panel.open(() => ({ title: 'The city', tone: 'bad', rows: warRows(g) })); } }] } }] : [];
+  return { cards: [...waysOut(g, panel), ...city, ...cards], empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
 }
 
 function feds(g: Game, hooks: WorldHooks): Folder {

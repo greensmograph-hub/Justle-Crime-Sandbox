@@ -19,12 +19,14 @@ export type Item =
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
   | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray' | 'fert'
+  | 'picks' // lock picks, see picks.ts
   | 'shake' // weed from a plant that was let go dry
   | 'drybags' // the same, bagged, which is the only way anybody in the street takes it
   | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
   | 'bikeparts' | 'bikeframes' | 'bicycles' // see bicycles.ts
   | 'baggies' // weed in bags, see packaging.ts ('bags' are the knockoff handbags)
-  | 'mash' | 'propane' | 'empties' | 'labels' | 'rotgut' | 'aged'; // moonshine, see shine.ts
+  | 'mash' | 'propane' | 'empties' | 'labels' | 'rotgut' | 'aged' // moonshine, see shine.ts
+  | 'oldgoods' | 'oldtools' | 'oldrecords'; // out of a storage unit, where the count is dollars: see storage.ts
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -62,6 +64,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
+  picks: it('Lock picks', 15, false, 20, true, 0xaab4c0),
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50), drybags: it('Bagged dry weed', 11, true, 20, true, 0xc0a860),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
@@ -69,12 +72,15 @@ export const ITEMS: Record<Item, ItemSpec> = {
   baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
   mash: it('Barrel of mash', 0, true, 1, false, 0x9a7440), propane: it('Propane canister', 9, false, 6, false, 0xd8d8d0), empties: it('Empty bottles', 1, false, 48, false, 0x90c8b0), labels: it('Printed labels', 14, false, 8, true, 0xf0e4c0),
   rotgut: it('Rough moonshine', 15, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 90, true, 16, false, 0xa05a20),
+  oldgoods: it('Odds and ends', 1, false, 5000, false, 0xb89a70), oldtools: it('Used tools', 1, false, 5000, false, 0x7c8a94), oldrecords: it('Old records', 1, false, 5000, false, 0x6a4a8a),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
 export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, drybags: 12, baggies: 24, jars: 27, edibles: 30 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
+/** Second-hand things out of a storage unit: a crate of them is counted in the dollars it will fetch. */
+export const isSalvage = (k: Item | null | undefined) => k === 'oldgoods' || k === 'oldtools' || k === 'oldrecords';
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
@@ -362,6 +368,7 @@ export const CLUB = {
 export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: number }> = {
   lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Backroom', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },
   loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 }, club: { label: 'Cellar club', cost: 3500, upkeep: 45 },
+  storage: { label: 'Storage unit', cost: 600, upkeep: 0 },
 };
 
 /** Units with a name and a price of their own: a whole house or half of one, and the penthouses with loft ceilings. */

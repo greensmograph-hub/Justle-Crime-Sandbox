@@ -80,6 +80,12 @@ describe('the sound of the city', () => {
     const r = city.rail, v = Array.from({ length: 4000 }, (_, i) => (trainAt(city, i / 10 + 0.1) - trainAt(city, i / 10)) * 10).filter(n => Math.abs(n) < 100); expect(Math.max(...v)).toBeCloseTo(15, 0); expect(Math.min(...v)).toBeCloseTo(-15, 0); expect(TRAIN.cars * TRAIN.long).toBeGreaterThan(50);
     expect(Array.from({ length: 4000 }, (_, i) => Math.abs(trainAt(city, i / 10) - r.station)).filter(d => d < 0.01).length).toBeGreaterThan(60);
   });
+  it('plays one parked car at a time, the one that carries best', () => {
+    const c = city.corners[24], cars = g.traffic.cars, was = cars.length; put(g, c.x + 6.5, CURB, c.z + 6.5);
+    for (const [i, d] of [9, 6, 14].entries()) cars.push({ kind: 'sedan', x: c.x + 6.5 + d, y: CURB, z: c.z + 6.5, loud: 1 + i, tune: { parts: { sound: 2 } }, harm: { burnt: false }, mode: 'parked' } as unknown as typeof cars[number]);
+    const { s } = listen(g, at(c.x + 6.5, c.z + 6.5, 1.75)); cars.length = was;
+    expect(s.sources.filter(q => q.id === 'speakers').map(q => q.loop)).toEqual(['radio1']);
+  });
   it('costs little', () => {
     const c = city.corners[24]; put(g, c.x + 6.5, CURB, c.z + 6.5); g.sim.state.hour = 22; const m = new Ambience(g, () => {}), ear = at(c.x + 6.5, c.z + 6.5, 1.75); for (let i = 0; i < 200; i++) m.update(1 / 60, ear, 0, -1, 1);
     const t = performance.now(); for (let i = 0; i < 600; i++) m.update(1 / 60, ear, 0, -1, 1); const ms = (performance.now() - t) / 600; console.log(`ambience ${ms.toFixed(3)} ms a frame, ${m.stats.points} points`); expect(ms).toBeLessThan(1.5);

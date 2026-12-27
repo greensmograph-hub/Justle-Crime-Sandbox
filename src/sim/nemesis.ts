@@ -170,6 +170,10 @@ export function buried(sim: Sim, o: Outfit, m: Member, byPlayer: boolean) {
   // The board has room for the last few of each gang.
   const gone = x.files.filter(q => q.gang === o.gang && q.dead && onBoard(sim, q)).slice(0, -NEMESIS.crossed); x.files = x.files.filter(q => !gone.includes(q) && !(q.dead && !q.seen));
 }
+/** A gang that breaks up, or one person of it who drops out, without anybody dying in front of the player: their files are closed. */
+export function scattered(sim: Sim, g: Gang, how: string, who = -1) {
+  const x = of(sim); for (const f of x.files) if (f.gang === g && !f.dead && (who < 0 || f.who === who)) { f.dead = sim.state.day; f.hurt = false; note(sim, f, how); if (x.due === f.who) x.due = -1; if (x.mark === f.who) x.mark = -1; }
+}
 /** The one who takes over from a dead boss. */
 export const heir = (sim: Sim, o: Outfit) => o.members.find(m => fileOf(sim, m.who)?.job === 'right') ?? o.members[0];
 export function crowned(sim: Sim, m: Member) { const f = fileOf(sim, m.who); if (!f) return; f.job = null; f.level = Math.max(3, f.level); f.know = f.know.filter(k => k !== 'job' && k !== 'post'); }
