@@ -1,0 +1,93 @@
+{
+  "$schema": "./scenario.schema.json",
+  "formatVersion": 1,
+  "id": "the-debt",
+  "title": "The Debt",
+  "note": "One planter, a little cash and a goal",
+  "blurb": "Your cousin owes a loan shark $5,000, and the bar is what they will take. You have one planter and you know how to use it.",
+  "brief": "One planter at home, a little cash and a few people who will deal with you. Grow it into an operation, any way you like. The city is still yours to play once your goals are met.",
+  "kit": "$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin's bar is one) and two people ready to work for you.",
+  "group": {
+    "id": "weed",
+    "name": "Grow house",
+    "note": "One planter, a little cash and a goal"
+  },
+  "length": "quick",
+  "parDays": 20,
+  "legacy": {
+    "id": "weed",
+    "length": "quick",
+    "firstGoalWas": 3000
+  },
+  "start": {
+    "cash": 800,
+    "bank": 0,
+    "rivals": 0,
+    "pestsClearDays": 4,
+    "furniture": [
+      { "kind": "bagger", "at": "home" }
+    ],
+    "vehicles": [
+      { "kind": "handtruck", "at": "homeDoor" },
+      { "kind": "bicycle", "grade": 0, "at": "homeKerb", "fit": { "frame": 5, "basket": true } }
+    ],
+    "shops": [
+      {
+        "count": 2,
+        "kinds": ["corner", "laundry", "barber", "diner"],
+        "near": "home",
+        "trust": "deal",
+        "excludeStraight": true
+      }
+    ],
+    "people": [
+      { "count": 2, "role": "street", "near": "home", "trust": "hire" }
+    ],
+    "place": {
+      "at": "home",
+      "face": "planter",
+      "waypoint": { "shopKind": "garden", "label": "Garden supply: soil, seeds, water" }
+    }
+  },
+  "cityChanges": [],
+  "goals": [
+    {
+      "id": "sell-weed",
+      "text": "Sell $5,000 of weed",
+      "summary": "Sell $5,000 of weed",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 5000, "useLegacyWant": true },
+      "progress": { "type": "stat", "stat": "weedCash", "format": "money", "suffix": " so far" },
+      "endLine": "you sold {goal.want} of weed"
+    }
+  ],
+  "loseWhen": [],
+  "beats": [
+    {
+      "id": "open",
+      "from": "{cousin}, from the bar",
+      "text": "\"I'm in it deep. I borrowed five grand off Sal Dorsey to keep the doors open, and Sal wants it back. If I don't have it, Sal takes the bar. You grow. I'll buy what I can. Please.\""
+    },
+    {
+      "id": "visit",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 1200 },
+      "from": "{cousin}, from the bar",
+      "text": "\"One of Sal's people came in and sat at the end of the bar all night. Didn't order a thing. Kept looking at the register. How are we doing?\""
+    },
+    {
+      "id": "shark",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 2600 },
+      "from": "Sal Dorsey",
+      "text": "\"You're the one with the plants. Don't look surprised, people talk. Halfway, I hear. I like halfway. I'd like the bar better.\""
+    },
+    {
+      "id": "close",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 4000 },
+      "from": "{cousin}, from the bar",
+      "text": "\"We're nearly there. I can smell it. Well, I can smell you. Don't get caught now.\""
+    }
+  ],
+  "closing": [
+    "What the weed brought in covers Sal. {cousin} counts it twice on the bar, and Sal leaves without a drink.",
+    "The bar stays in the family. \"Your money's no good here,\" {cousin} says, and means it for about a week."
+  ]
+}
