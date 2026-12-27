@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- The newer clubs come in medium and large, and a large one has its whole floor, with a bigger crowd and a lounge of its own. The phone list says which are large.
+- The newer clubs have their own furniture: a stage, piano and chandeliers in a supper club, a lighting rig, speaker stacks and a pallet bar in a warehouse, and a coat check and ropes at street level.
+- Three new kinds of club, in new games: clubs at street level in the parts of town with shops, warehouse clubs, and supper clubs high up in tall buildings. You can buy and run them like a cellar club.
+- Clubs go on your map once you know of them: hear the music at night, walk in, read a flyer near one, or ask somebody on the street. The phone's Map page lists them. This works in older saves too, for their cellar clubs.
+
 ## 0.79.0
 
 - Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
