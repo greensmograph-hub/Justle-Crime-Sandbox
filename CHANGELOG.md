@@ -30,6 +30,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
 - Test tour: a new check for lock picks.
 - Fixed the phone not opening (staged early as 0.78.1). In a game from before 0.78.0, the Map page could crash on the price of raw slabs, which are no longer in the game, and Tab showed nothing from then on. The same leftover could freeze a taxi ride.
+- The phone keeps your popup messages. Under World, News, a Notifications filter lists everything that popped up at the top of the screen, with the day and time, green for good and red for bad. Repeats fold into one line, the count of new ones shows on the folder, and the newest 15 show first. The classic phone has them on its News page.
+- One broken phone page can no longer stop the phone from opening.
 
 ## 0.78.0
 
