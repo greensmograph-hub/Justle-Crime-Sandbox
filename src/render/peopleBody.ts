@@ -181,7 +181,7 @@ function seam(edges: Uint16Array, level: number, of: (v: number) => number, flat
 const RIM = new Float32Array(CUFF.cols * CUFF.rows * CUFF.n * 3), LEG_RIM = new Float32Array(LEGEND.cols * LEGEND.rows * LEGEND.n * 3);
 /** Lets trousers, shirts and sleeves hang from where the body is widest, in place of following every muscle. */
 function loosen(k: Look, cut: Cut, scale: number, boots: number) {
-  const at = (n: number, j: number) => P[(BODY + n) * 3 + j], width = WIDTH[k.bottom], soft = k.female ? 0.55 : 1, end = LEG[k.bottom][3];
+  const at = (n: number, j: number) => P[(BODY + n) * 3 + j], width = WIDTH[k.bottom], soft = k.female ? 0.72 : 1, end = LEG[k.bottom][3];
   if (width) for (const [i, s] of SIDES.entries()) {
     const list = LEGS_OF[i], joints = [bone(`thigh${s}`), bone(`shin${s}`), bone(`foot${s}`)], thigh = new Float32Array(WAYS), round = new Float32Array(WAYS), side = Math.sign(at(joints[0], 0));
     const middle = (y: number, j: number) => { const n = y > at(joints[1], 1) ? 0 : 1, a = joints[n], b = joints[n + 1], t = clamp((at(a, 1) - y) / (at(a, 1) - at(b, 1))); return at(a, j) + (at(b, j) - at(a, j)) * t; };
@@ -192,6 +192,12 @@ function loosen(k: Look, cut: Cut, scale: number, boots: number) {
       const u = clamp((0.72 - ry) / 0.24), w = clamp((0.48 - ry) / 0.3), knee = Math.min(width[0], top * 1.02 + 0.012), hem = width[1]; let want = ry > 0.48 ? top + (knee - top) * u : knee + (hem - knee) * w;
       if (k.bottom === 'joggers') want = knee + (hem - knee) * smooth(0.24, 0.12, ry); // gathered over the ankle
       let grow = Math.max(0, want - r) * smooth(0.84, 0.72, ry) * (r + soft * Math.max(0, want - r) > hem || ry > 0.3 ? soft : Math.max(soft, 0.75)); if (boots) grow *= smooth(boots + 0.02, boots + 0.14, ry);
+      // A little spare length pools above the knee and trouser opening.
+      if (end < 0.2) {
+        const kneeFold = 1 - smooth(0, 0.078, Math.abs(ry - 0.51 - 0.025 * z / r));
+        const ankleFold = 1 - smooth(0, 0.052, Math.abs(ry - 0.175));
+        grow += soft * (0.006 * kneeFold + 0.005 * ankleFold);
+      }
       const sx = x / r; if (sx * side < 0) grow = Math.min(grow, Math.max(0, (Math.abs(P[v * 3]) - 0.006) / -(sx * side)));
       // The last points of the leg make the opening: the ones inside the shoe come up under it, so that it stays wide to the end.
       if (!boots && end < 0.2 && ry < 0.16) { const inside = smooth(0.112, 0.09, ry); P[v * 3 + 1] = (0.046 + 0.022 * Math.max(0, -z / r) + 0.012 * inside + (k.bottom === 'joggers' ? 0.03 : 0)) * scale; grow -= 0.02 * inside; }
@@ -291,6 +297,13 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
         c = arm ? 1 : smooth(neck + 0.02, neck - 0.03, y); const t = arm ? smooth(0, 0.3, a) : smooth(1.3, 1.02, y);
         e = arm ? cut.ease * (0.75 + 0.35 * t) + (cut.sleeve < 0.7 ? 0.01 * smooth(cut.sleeve - 0.25, cut.sleeve, a) : -cut.ease * 0.4 * smooth(0.8, 0.95, a)) : cut.ease + (cut.belly - cut.ease) * t;
         if (snug) e *= 0.6;
+        if (arm && cut.sleeve > 0.7) {
+          e += 0.005 * (1 - smooth(0, 0.13, Math.abs(a - 0.46)));
+        } else if (!arm && !snug) {
+          const waistFit = smooth(1.02, 1.10, y) * (1 - smooth(1.10, 1.25, y));
+          e *= 1 + (k.female ? -0.24 : 0.12) * waistFit;
+          e += 0.004 * smooth(1.25, 1.36, y) * smooth(0.055, 0.14, Math.abs(x));
+        }
         if (cut.open === 'lapels' && !arm && y > 1.33) e += 0.006;
         if (hangs && !arm && y < 1.06) e = 0.002 + e * smooth(1.03, 1.06, y);
         e *= c;
@@ -323,6 +336,10 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
     if (!hang) { set3(v, 0, 0.9, cz); continue; }
     if (r) reach[at] = Math.max(reach[at], reach[at - HEM.cols] * (tube ? 0.985 : 0.97)); // cloth hangs from the widest point above
     let d = reach[at] + (r ? 0.004 + (tube ? (k.bottom === 'mini' ? 0.012 : 0.03) : cut.flare * (hem > 0.7 ? 0.45 : 1)) * t : 0.0015); if (k.top === 'apron' && !tube && Math.cos(an) < -0.15) d = r ? 0.05 : d;
+    if (r && !tube && k.top !== 'apron') {
+      d += 0.003 * Math.sin(5 * an) * t;
+      if (r === HEM.rows - 1) d += 0.002;
+    }
     set3(v, d * Math.sin(an), !r && belt ? belt[q * 3 + 1] : (topY + (hem - topY) * t) * scale, cz - d * Math.cos(an));
   }
 
@@ -337,14 +354,14 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
     const v = DRAPE0 + r * DRAPE.cols + q, t = r / (DRAPE.rows - 1), u = q / (DRAPE.cols - 1);
     if (!lank) { nothing(v); continue; }
     if (gathered) { // gathered behind the head
-      const an = u * Math.PI * 2, bun = k.hairKind === 'bun', low2 = hat, w = bun ? 0.038 * Math.sin(Math.PI * clamp(t, 0.02, 0.98)) : 0.014 + 0.022 * Math.sin(Math.PI * clamp(t * 0.95 + 0.05)), cy = eyeY + (bun ? 0.055 : hat ? 0.0 : 0.035) - H.drop * (bun ? t : t * t * 0.55 + t * 0.45), back = hz + (bun ? 0.103 : 0.074 + 0.05 * Math.sin(Math.min(1, t * 1.7) * Math.PI) + 0.024 * t + (low2 ? 0.01 : 0));
+      const an = (q === DRAPE.cols - 1 ? 0 : u) * Math.PI * 2, bun = k.hairKind === 'bun', low2 = hat, w = bun ? 0.038 * Math.sin(Math.PI * clamp(t, 0.02, 0.98)) : 0.007 + 0.027 * Math.sin(Math.PI * (0.24 + 0.76 * t)), cy = eyeY + (bun ? 0.055 : hat ? 0.0 : 0.035) - H.drop * (bun ? t : t * t * 0.55 + t * 0.45), back = hz + (bun ? 0.103 : 0.067 + 0.051 * smooth(0, 0.32, t) - 0.013 * smooth(0.35, 0.85, t) + (low2 ? 0.01 : 0));
       set3(v, hx + Math.sin(an) * w, cy, back + Math.cos(an) * w); continue;
     }
     // A mullet and cornrows fall only at the back.
     const from = k.hairKind === 'mullet' ? 1.7 : k.hairKind === 'cornrows' ? 1.9 : 0.86, an = from + u * (Math.PI - from) * 2, side = Math.abs(Math.sin(an)), back = -Math.cos(an), y = eyeY + (from > 1 ? 0.02 : 0.062) - (H.drop + 0.06) * t, low = smooth(0, -0.1, y - chinY), rx = (back < 0 ? 0.071 : 0.076) + thick, rz = 0.1 + thick, body = low * (0.025 + 0.02 * back), wob = k.hairKind === 'braids' || k.hairKind === 'dreads' || k.hairKind === 'cornrows' ? 0.004 * (q % 2 ? 1 : -1) : k.hairKind === 'waves' ? 0.007 * Math.sin(t * 11 + q) * t : 0;
     const fx = Math.sin(an) * (rx + low * 0.012 + wob), fz = back * (back > 0 ? rz - low * 0.02 + body : rz * 0.8) + wob + (side > 0.8 ? 0.01 * low : 0);
     // Down to the chin it lies against the head and cheek, then it falls free.
-    const lie = low < 1 ? Math.max(headAt(an, y) + (r ? 0.005 : -0.003), r ? strand[q] * (back < 0 ? 0.94 : 0.985) : 0) : strand[q]; strand[q] = lie;
+    const lie = low < 1 ? Math.max(headAt(an, y) + (r ? 0.006 : -0.009), r ? strand[q] * (back < 0 ? 0.94 : 0.985) : 0) : strand[q]; strand[q] = lie;
     set3(v, hx + Math.sin(an) * lie * (1 - low) + fx * low, y, hz + 0.004 + back * lie * (1 - low) + fz * low);
   }
   const turned = k.turn * Math.PI, dip = k.turn > 0.6 ? 0.026 : 0;
@@ -383,6 +400,12 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
   // ---------- smooth normals over the finished figure, packed two to a float
   for (let v = 0; v < VERTS; v++) { Q[v * 3] = X[v * 4]; Q[v * 3 + 1] = X[v * 4 + 1]; Q[v * 3 + 2] = X[v * 4 + 2]; }
   normals(Q, VERTS, SKIN_FACES);
+  // The falling sheet is open for long hair, but its two edges coincide
+  // when rolled into a ponytail or bun. Weld their lighting as well.
+  if (gathered && lank) for (let r = 0; r < DRAPE.rows; r++) {
+    const first = (DRAPE0 + r * DRAPE.cols) * 3, last = first + (DRAPE.cols - 1) * 3;
+    for (let j = 0; j < 3; j++) N[first + j] = N[last + j] = (N[first + j] + N[last + j]) * 0.5;
+  }
   for (const [v, lo, hi, t] of SEAMS) { const x = [0, 1, 2].map(j => { const on = ([a, b, f]: Cross) => N[a * 3 + j] * (1 - f) + N[b * 3 + j] * f; return on(lo) * (1 - t) + on(hi) * t; }), l = Math.hypot(...x) || 1; for (let j = 0; j < 3; j++) N[v * 3 + j] = x[j] / l; }
   for (let v = 0; v < VERTS; v++) {
     const x = N[v * 3], y = N[v * 3 + 1], z = N[v * 3 + 2], l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let p = x / l, q = y / l;
@@ -421,6 +444,20 @@ function crown(k: Look, hx: number, eyeY: number, hz: number, put: Put, reach: R
       case 'cowboy': brimmed(0.078 - 0.012 * side, 0.052, 0.012, 0.128, 0.84, 0.026, 0.34); break;
       case 'sunhat': brimmed(0.092, 0.004, 0.022, 0.108, 0.86, 0.004, 0); break;
       case 'bucket': brimmed(0.03, 0, 0.034, 0.098, 0.9, 0.001, 0); break;
+      case 'helmet': {
+        // The same seven rings as the other hats. Pull the chin bar forward
+        // of the nose and raise the bottom edge behind the neck.
+        const front = Math.max(0, c), base = eyeY - 0.105 - 0.018 * front;
+        const shell = Math.max(0.117 + 0.021 * c * c, reach(an, eyeY, 0.075) + 0.018);
+        at(0, shell * 0.46, base + 0.015);
+        at(1, shell * 0.94 + 0.012 * front, base);
+        at(2, shell + 0.012 * front, eyeY - 0.044);
+        at(3, shell + 0.006 * front, eyeY + 0.046);
+        at(4, shell * 0.91, eyeY + 0.095);
+        at(5, shell * 0.61, eyeY + 0.137);
+        at(6, 0, eyeY + 0.155);
+        break;
+      }
       case 'hardhat': { const b = reach(an, ly, 0.026) + 0.014, u = 0.112; at(0, b + 0.012, ly - 0.004); at(1, b + 0.010, ly + 0.002); at(2, b, ly + 0.003); at(3, b * 0.985, ly + 0.03); at(4, b * 0.86, ly + u * 0.66); at(5, b * 0.52, ly + u * 0.93); at(6, 0, ly + u * 0.99); break; }
       case 'beret': { const b = reach(an, ly, 0.026) + 0.005, f = 0.022; at(0, b - 0.002, ly - 0.002); at(1, b, ly + 0.004); at(2, b, ly + 0.014); at(3, b + f + 0.012 * s, ly + 0.036, f * 0.5); at(4, b * 0.98 + f * 0.6, ly + 0.062 - 0.012 * s, f * 0.7); at(5, b * 0.6, ly + 0.082 - 0.01 * s, f * 0.6); at(6, 0, ly + 0.088, f * 0.4); break; }
       case 'flatcap': { const b = reach(an, ly, 0.026) + 0.006, f = Math.max(0, c), g = Math.max(0, -c); at(0, b, ly - 0.004); at(1, b, ly); at(2, b + 0.003, ly + 0.007); at(3, b + 0.006 + f * 0.030, ly + 0.018 - f * 0.010); at(4, b * 0.94 + f * 0.026, ly + 0.050 - f * 0.024 + g * 0.012); at(5, b * 0.62 + f * 0.02, ly + 0.076 - f * 0.012 + g * 0.006); at(6, 0, ly + 0.079); break; }
