@@ -7,7 +7,8 @@ import { crown } from './street';
 import { PLANTS } from '../assets/trees';
 import { Shape } from './shape';
 
-const shrubs = PLANTS.filter(p => p.grows === 'bush');
+// The three green ones: the autumn pair read as litter against the grass.
+const shrubs = PLANTS.filter(p => p.grows === 'bush').slice(0, 3);
 type Batch = { full: CityBuilder; lite: CityBuilder };
 export type Pad = { bounds: Strip; inset: number; h: number };
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -115,7 +116,7 @@ export function townGrade(seed: number, parts: Strip[], houses: Pad[], batch: (s
     const i = Math.floor(k/stride), j = k%stride, x = xs[i], z = zs[j];
     const {full, lite} = batch({x0: x, x1: xs[i+1], z0: z, z1: zs[j+1]});
 
-    const r = depths[k]>4 && depths[k]<20 && rng.chance(.026) && pads.every(p => dist(x, z, p)>9) ? rng.range(1, 2.6) : 0;
+    const r = depths[k]>4 && depths[k]<20 && rng.chance(.026) && pads.every(p => dist(x, z, p)>9) ? rng.range(.7, 1.6) : 0;
     for (const m of [full, lite]) {
       const a = vertex(m, k), b = vertex(m, k+1), c = vertex(m, k+stride+1), d = vertex(m, k+stride);
       if (flip(k)) { m.tri(a, b, c); m.tri(a, c, d); }
@@ -151,7 +152,7 @@ export function townGrade(seed: number, parts: Strip[], houses: Pad[], batch: (s
       if (!h) continue;
       const plant = rng.pick(shrubs);
       for (const m of [full, lite]) {
-        crown(new Shape(m, px, h*.56, pz, 1, 0, 0, 1, 0), plant, r, -.23, r*.88/plant.half, m===full?3: 2);
+        crown(new Shape(m, px, h - .2, pz, 1, 0, 0, 1, 0), plant, r, -.1, r*.88/plant.half, m===full?3: 2);
       }
     }
   }
