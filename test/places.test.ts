@@ -13,7 +13,7 @@ describe('charts of your places', () => {
     expect(s.power.used).toBe(s.power.draws.reduce((n, d) => n + d.kw, 0));
     expect(s.power.used).toBeLessThanOrEqual(s.power.cap);
     expect(s.racks).toEqual({ held: 20, room: g.sim.storeRoom(b) + 20 });
-    expect([s.cash.safe, s.cash.rack, s.cash.floor]).toEqual([2500, 1200, 800]);
+    expect([s.cash.safe, s.cash.floor]).toEqual([2500, 2000]);
     expect(s.crew.on).toBe(2);
   });
   it('shows each risk as covered or not, matching the warnings', () => {

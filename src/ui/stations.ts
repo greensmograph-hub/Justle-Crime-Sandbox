@@ -13,7 +13,7 @@ import { HACK, addAntivirus, avBill, avLevel, hackRisk, installed, riskText } fr
 import { slotsUsed } from '../sim/hardware';
 import { cooling } from '../sim/online';
 import { hazardOf, threats } from '../sim/risks';
-import { onFloor, onRacks, safeCash, safesIn } from '../sim/cash';
+import { onFloor, safeCash, safesIn } from '../sim/cash';
 import { rackRoom, bookPace } from '../sim/upgrades';
 import { drawOf } from '../sim/power';
 import { denAt, managerOf, running, tablesIn, whyShut } from '../sim/gambling';
@@ -118,11 +118,10 @@ export function stations(g: Game, panel: Panel, b: Biz, doors: Doors): Station[]
       pick(held >= room && ['bank', 'Full'], !held && ['you', 'Empty'], ['cash', 'Stocked'])!, isHere(g, lot) ? [] : [{ label: 'Mark on map', run: () => markPlace(g, lot) }]);
   }
 
-  const safe = safeCash(sim, lot), rack = onRacks(sim, lot), floor = onFloor(sim, lot), loose = rack + floor;
+  const safe = safeCash(sim, lot), floor = onFloor(sim, lot), loose = floor;
   if (safe + loose >= 1 || safesIn(sim, lot)) {
     const facts: Fact[] = [];
-    if (floor) facts.push({ label: 'On the floor', value: money(floor), tone: 'bank' });
-    if (rack) facts.push({ label: 'On racks', value: money(rack), tone: 'bank' });
+    if (floor) facts.push({ label: 'In duffels', value: money(floor), tone: 'bank' });
     facts.push({ label: 'In safes', value: money(safe), tone: 'you' }, { label: 'Safes', value: String(safesIn(sim, lot)), tone: 'you' });
     add('cash', '💰', 'Cash', facts, pick(loose >= 1 && ['bank', 'Cash left out'], safe >= 1 ? ['cash', 'Locked up'] : ['you', 'Empty safe'])!,
       [...(!safesIn(sim, lot) ? [orderAct(g, 'safe', lot)] : []), ...(isHere(g, lot) ? [] : [{ label: 'Mark on map', run: () => markPlace(g, lot) }])]);

@@ -82,7 +82,6 @@ import { droneMesh } from './render/drones';
 import { CampaignView } from './render/campaign';
 import { BlockSceneView } from './render/blockScene';
 import { CornerView } from './render/corners';
-import { onRacks } from './sim/cash';
 import { CrateView, RoomView } from './render/furniture';
 import { dark } from './sim/lease';
 import { HandsView } from './render/hands';
@@ -277,7 +276,7 @@ class Session {
     riders(g.traffic.cars, g.driving, { wears: outfit(me(g.sim)) }, eye, bodies, c => crankOf(g, c));
     this.cab.update(g, bodies); if (g.flung) bodies.push(flungBody(g.flung, { wears: outfit(me(g.sim)) }, this.tossed));
     this.people.update(bodies, camera, dt); g.traffic.hinges(dt); this.cars.viewer = g.player; this.cars.indoors = [...this.interiors.cars(), ...liftCars(g.city, s.furn), ...storedCars(g.city, s.x.carstore.cars)]; this.cars.update(g.traffic, camera, far, uniforms.uNight.value, g.lastCar, s.trunk.length, g.wanted > 0);
-    this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot), undefined, lot => onRacks(g.sim, lot));
+    this.rooms.update(g.city, s.furn, lot => { const b = g.sim.bizAt(lot); return b ? Object.values(b.store).reduce((a, c) => a + c, 0) : 0; }, lot => builtSoFar(g.sim, lot));
     this.rooms.spin(dt, lot => dark(g.sim, lot));
     this.dollies.update(g, eye); this.trades.update(g, this.people.grips, eye); this.bicycles.update(g, camera, far); this.crates.update(s.crates, this.people.carried, [...this.dollies.crates, ...this.bicycles.crates]); this.envelopes.update(g); this.storage.update(g); this.art.update(g); this.stash.update(g); this.markers.update(menu === null ? markers(g) : [], eye); this.sitdown.update(g); this.meeting.update(g); this.board.update(g.sim); this.campaign.update(g.sim, eye); this.corners.update(g.sim, eye); this.exporter.update(g, eye); this.carLots.update(g.city, g.traffic.cars, c => offerAt(g.sim, c.sale!.place, c.sale!.slot).price, lot => open(g.sim, { lot }), eye, g.traffic.clock, dt); this.boat.update(g.sim, dt); this.creatures.update(g, eye, dt); this.security.update(g); this.banks.update(g, camera, dt); this.juice.update(g, dt); this.damage.update(g, dt); this.reno.update(g); this.dirt.update(g, dt); this.wipes.update(g, psx.target.height);
     this.ghostRoom.mesh.visible = !!g.ghost; if (g.ghost) { this.ghostRoom.update(g.city, [g.ghost], () => 0, undefined, onStill([...s.furn, g.ghost], g.ghost) ? g.ghost : undefined); this.ghostMat.color.setHex(g.ghostOk ? 0x70ff90 : 0xff5040); this.ghostRoom.spin(dt); }
