@@ -1,0 +1,204 @@
+# Short lines over heads on the street. Keep each line to 48 characters or fewer.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Small talk over the head of a street person.
+[bubble.person]
+Rent went up again.
+My feet are killing me.
+You see the game last night?
+I need a coffee.
+Where did I park?
+That bus is never on time.
+Call you back.
+Smells like rain.
+Payday can’t come soon enough.
+I’m not walking that way.
+Mm-hm. Mm-hm.
+♪ la da dee ♪
+Did I lock the door?
+This block has changed.
+
+# Small talk over a shop clerk.
+[bubble.clerk]
+Slow one today.
+We’re running low again.
+Who keeps leaving fingerprints?
+Take your time.
+Exact change helps.
+I should count the till.
+
+# Small talk over a gang member.
+[bubble.goon]
+Keep it moving.
+What are you looking at?
+This is our corner.
+Boss wants it quiet.
+I don’t know you.
+Long night.
+
+# Small talk over a police officer.
+[bubble.cop]
+Dispatch, all quiet.
+Move along.
+Ten more hours of this.
+Somebody’s double parked.
+Copy that.
+
+# Small talk over a guard.
+[bubble.guard]
+All clear.
+Nobody gets past.
+My knees. Standing all day.
+I’ve got eyes on it.
+
+# A street person, 10pm to 5am.
+[bubble.night]
+Should’ve been home hours ago.
+Streetlight’s out again.
+Don’t walk alone this late.
+One more drink, I said.
+
+# A street person, 5am to 10am.
+[bubble.morning]
+Too early for this.
+Coffee first.
+Running late.
+Morning.
+
+# Somebody running away.
+[flee]
+Run!
+Somebody help!
+Not me!
+Call the cops!
+Get down!
+
+# A gang member starting to fight.
+[fight.goon]
+Wrong corner!
+Get over here!
+You’re done!
+
+# A police officer starting to fight.
+[fight.cop]
+Stop right there!
+Police! Hands!
+Don’t make me chase you!
+
+# A guard starting to fight.
+[fight.guard]
+Back off!
+Not on my watch!
+
+# A street person starting to fight.
+[fight.person]
+You want some?
+Hey! Back off!
+
+# A shop clerk starting to fight.
+[fight.clerk]
+Get out of my shop!
+
+# Somebody held at gunpoint.
+[held]
+Don’t shoot!
+Take it. Take it all.
+I’ve got kids!
+Easy, easy...
+
+# They fought and the other side ran.
+[event.won-fight]
+Yeah, keep running.
+
+# One of your people has just been hurt.
+[event.hurt]
+I’m hurt, boss.
+
+# A gang member heading home.
+[event.going-home.goon]
+Shift’s over.
+
+# Anybody else heading home.
+[event.going-home]
+Heading out. 👋
+
+# Somebody worn out.
+[state.tired]
+💤 I’m beat.
+💤 *yawn*
+I need my bed.
+
+# A gang member whose gang is hostile to you.
+[state.goon.hostile]
+I know that face.
+You’ve got nerve, coming here.
+Watch yourself.
+
+# An officer when the district is hot.
+[state.cop.hot]
+I’ve got my eye on this block.
+Somebody round here is busy.
+
+# A street person who likes you a lot.
+[state.person.friend]
+Hey, good to see you. 👋
+There they are!
+Stop by sometime.
+
+# Two people close together: an opening line, then the answer, with | between them.
+[pairs]
+You hear about the raid? | I heard nothing. So did you.
+How’s your mother? | Still asking about you.
+Lend me twenty? | You still owe me forty.
+Lunch? | Only if you’re buying.
+Cops are thick today. | So keep your voice down.
+New place any good? | The pie is.
+You look tired. | You look worse.
+Seen my cousin? | Owes you too, huh?
+
+# You ride a bicycle into their way.
+[bike.grumble]
+Hey! Sidewalk!
+Watch it!
+Ride in the road!
+Are you blind?
+I’m walking here!
+Get a bell!
+Slow down, will you?
+Nearly had my foot off!
+There’s a street right there!
+
+# You ring the bicycle bell at them.
+[bike.bell]
+All right, all right.
+Coming through, I guess.
+I heard you.
+
+# Spectators at a street race. The game adds the quote marks.
+[race.fans]
+That one sounds like a truck full of pans.
+He never lifts. Never.
+Fifty says the purple one.
+Did you hear that shift?
+Turn it up!
+Who let the wagon in?
+Quarter mile, no excuses.
+My cousin built that engine. In a kitchen.
+Watch the lights, not the other car.
+She was a second faster last week.
+
+# A spectator letting slip that trouble is coming (raid).
+[race.sign.raid]
+Second time that police car went by.
+
+# A spectator letting slip that trouble is coming (sore).
+[race.sign.sore]
+Some people here only pay when they win.
+
+# A spectator letting slip that trouble is coming (sabotage).
+[race.sign.sabotage]
+Who was that by the cars just now?
+
+# A spectator letting slip that trouble is coming (fixed).
+[race.sign.fixed]
+Funny odds on the next one.

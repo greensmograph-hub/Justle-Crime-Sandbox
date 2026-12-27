@@ -1,0 +1,79 @@
+# How people say hello when a talk opens.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Hello from a police officer.
+[hello.cop]
+Something I can help you with?
+Make it quick.
+You lost, pal?
+
+# Hello from a gang member who likes you (trust 8 or more).
+[hello.goon.friendly]
+Look who it is. What do you need?
+You’re all right. Talk.
+
+# Hello from a gang member who does not know or like you much.
+[hello.goon]
+Do I know you?
+You’re on the wrong block to be chatting.
+Say your piece.
+
+# Hello from one of your own people who is close to you (trust 15 or more).
+[hello.crew.close]
+Hey, boss. Good timing.
+Boss. What are we doing?
+
+# Hello from one of your own people.
+[hello.crew]
+Yeah, boss?
+You need me?
+What’s up?
+
+# Hello from a shop owner or street person who hates you (trust -25 or lower).
+[hello.hates]
+You’ve got some nerve.
+Not you. Anybody but you.
+Say it from over there.
+
+# Hello from a shop owner or street person who dislikes you (trust -8 to -24).
+[hello.dislikes]
+What do you want now?
+I’m watching my pockets.
+Make it fast.
+
+# Hello from a shop owner who adores you (trust 30 or more).
+[hello.owner.favorite]
+There’s my favorite! Come on in.
+For you, the door’s never shut.
+
+# Hello from a shop owner who likes you (trust 8 to 29).
+[hello.owner.friendly]
+Good to see you again.
+Back already? What’ll it be?
+
+# Hello from a shop owner you have no standing with.
+[hello.owner]
+What can I get you?
+Help you find something?
+Looking or buying?
+
+# Hello from a street person who is very close to you (trust 30 or more).
+[hello.street.family]
+Family! Get over here.
+You know I’d do anything for you, right?
+
+# Hello from a street person who likes you (trust 8 to 29).
+[hello.street.friendly]
+Hey, you. What’s good?
+There you are. I was just thinking about you.
+
+# Hello from a street person you have met.
+[hello.street.known]
+Oh. It’s you again.
+Hey. What’s up?
+
+# Hello from a street person you have never met.
+[hello.street.stranger]
+Do I know you?
+Yeah?
+If you’re selling religion, I’m full up.

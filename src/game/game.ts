@@ -4,7 +4,7 @@ import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
 import { swingAt, type Hittable } from './breaking';
 import { bringAlong, letGo } from './dolly';
-import { inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
+import { bagged, inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
 import { rentUnit } from '../sim/lease';
 import { collected, type Puff } from './juice';
 import type { Ware } from '../sim/burglary';
@@ -38,6 +38,7 @@ import { customName } from '../sim/names';
 import { onStill, Sim, type Crate, type Furn, type Result , type Person } from '../sim/sim';
 import type { Door, Doors } from '../render/doors';
 import { CRATE_HALF } from '../render/furniture';
+import { DUFFEL_H } from '../render/goods';
 import type { Sfx, Surface } from '../audio';
 import type { At } from './acoustics';
 import { Colliders } from './physics';
@@ -278,7 +279,7 @@ export class Game {
   }
   private support(c: Crate) {
     let h = this.walls.top(c.x, c.z, c.y + 0.3, this.ground(c.x, c.z));
-    for (const o of this.sim.state.crates) if (o !== c && o.on === undefined && Math.abs(o.y - c.y) < 2 && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + CRATE_HALF * (o.furn ? 2.3 : 1.7); if (t <= c.y + 0.3 && t > h) h = t; }
+    for (const o of this.sim.state.crates) if (o !== c && o.on === undefined && Math.abs(o.y - c.y) < 2 && Math.abs(o.x - c.x) < CRATE_HALF * 1.6 && Math.abs(o.z - c.z) < CRATE_HALF * 1.6) { const t = o.y + (bagged(o) ? DUFFEL_H : CRATE_HALF * (o.furn ? 2.3 : 1.7)); if (t <= c.y + 0.3 && t > h) h = t; }
     return h;
   }
   /** Wake crates resting on something that just moved. */
@@ -315,7 +316,7 @@ export class Game {
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
         else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) collected(this, f); } });
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
-      } else if (f.kind === 'shelf') out.push({ ...t, label: arms?.item ? 'Put on the rack' : 'Open the rack', act: () => (arms?.item ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
+      } else if (f.kind === 'shelf') out.push({ ...t, label: arms?.item && arms.item !== 'cash' ? 'Put on the rack' : 'Open the rack', act: () => (arms?.item && arms.item !== 'cash' ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'safe') out.push({ ...t, label: arms ? 'Put in the safe' : 'Open the safe', act: () => (arms ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
       else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });

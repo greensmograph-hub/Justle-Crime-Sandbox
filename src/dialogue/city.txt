@@ -1,0 +1,265 @@
+# What is going on around town.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# The district is very hot with police.
+[heat.high]
+Cops on every corner today. Watch what you’re holding.
+They’re pulling people over for nothing out there.
+
+# The district has some police heat.
+[heat.warm]
+Same patrol car’s been around three times.
+Police are sniffing around.
+
+# This morning's news. {headline} is the headline without its full stop.
+# Blanks: {headline}
+[headline]
+You catch the news? {headline}.
+Channel 9 says: {headline}.
+
+# A raid on you is coming. Said by your people and your shops.
+[pressure.raid]
+Somebody’s coming for us. I can feel it.
+Heard there’s a car full of guys headed our way.
+
+# Federal agents are watching. Said by your people.
+[pressure.feds]
+Two suits in a gray sedan. Third day running.
+
+# A gang is very hostile to you.
+[pressure.gangs]
+Stay off the gang corners. People are talking about you.
+There’s guys asking where you sleep.
+
+# Standing on a gang's corner. {gang} is the gang.
+# Blanks: {gang}
+[block.held]
+This corner belongs to the {gang}. Mind yourself.
+The {gang} have eyes all over this corner.
+
+# On a gang's corner while that gang is very hostile to you. {gang} is the gang.
+# Blanks: {gang}
+[block.held.asking]
+The {gang} are asking about you. You shouldn’t stand here.
+Some of the {gang} were just here, describing you.
+
+# On your corner, said by your people.
+[block.yours.crew]
+Our corner’s holding, boss.
+
+# On your corner, said by a gang member.
+[block.yours.goon]
+Heard you’re calling this corner yours.
+
+# On your corner, said by anybody else.
+[block.yours]
+Word is this corner’s yours now.
+So you run this corner. Keep it quiet and we’re fine.
+
+# The corner has turned over to chips.
+[block.chips]
+Half the shutters on this street stay down now. That Brick.
+I don’t walk past the barriers after dark.
+
+# The corner has turned over to vapes.
+[block.vapes]
+Hear that? It’s a party on every stoop tonight.
+Somebody brought a guitar. Somebody always does.
+
+# The corner has turned over to weed.
+[block.weed]
+Whole block smells like a greenhouse.
+Food trucks can’t cook fast enough around here.
+
+# The corner has turned over to something else.
+[block.other]
+This block’s been different lately.
+
+# Weed is legal, said by an officer.
+[law.weed.cop]
+It’s legal now. I still don’t like the smell.
+
+# Weed is legal, said by anybody else.
+[law.weed]
+Weed’s legal and the sky didn’t fall. Go figure.
+
+# Voting day.
+[election.day]
+You voting today?
+Polls are open. The line’s around the block.
+
+# An election is on, before voting day.
+[election.running]
+Election’s coming. Signs on every pole.
+Candidates keep knocking on my door at supper.
+
+# Who is ahead in the polls. {candidate} is the leader.
+# Blanks: {candidate}
+[election.polls]
+I’m hearing {candidate} is out in front.
+I might go with {candidate}. Might.
+
+# You have posters up for somebody. {candidate} is who you back.
+# Blanks: {candidate}
+[election.backing]
+I keep seeing your posters for {candidate}.
+Why are you so keen on {candidate}?
+
+# Your candidate holds the ward. {candidate} is who won.
+# Blanks: {candidate}
+[election.won]
+{candidate} got the seat. Friend of yours, right?
+People say {candidate} owes you one.
+
+# At their own party, talking to you.
+[party.inside.host]
+Glad you made it. Get yourself a plate.
+Don’t just stand there, meet some people.
+
+# At somebody else's party. {host} is whose it is, {party} is what kind.
+# Blanks: {host} {party}
+[party.inside.guest]
+So how do you know {host}?
+{host} always puts on a good {party}.
+
+# Their party is on and you are not there.
+[party.missing]
+You’re missing my party. Get over there.
+
+# You said you would come. {when} is when it is.
+# Blanks: {when}
+[party.coming]
+Still coming {when}? Don’t stand me up.
+I’m counting on you {when}.
+
+# You have their invitation. {party} is what kind, {when} is when.
+# Blanks: {party} {when}
+[party.invite]
+You got my invite? {party}, {when}.
+
+# They are a guest and you are going. {host} is whose party.
+# Blanks: {host}
+[party.guest.going]
+I hear you’re going to {host}’s. See you there.
+
+# They are a guest and ask if you are going. {host} is whose party, {party} is what kind.
+# Blanks: {host} {party}
+[party.guest]
+You going to {host}’s {party}?
+
+# A street race is on and you have heard of it. {race} is where and when.
+# Blanks: {race}
+[race.heard]
+{race}. You going?
+
+# A street race is on and you have not heard.
+[race.rumor]
+There’s racing tonight, if you know who to ask.
+You’ll hear engines tonight. That’s all I’m saying.
+
+# You have a name as a racer.
+[race.known]
+I’ve seen you drive. Where’d you learn that?
+You’re the one with the fast car.
+
+# A new building went up in this district.
+[built]
+New building down the way. There goes the rent.
+You seen what they put up? Took them long enough.
+
+# A business in this district went under. {place} is its name.
+# Blanks: {place}
+[shut]
+{place} went under. Shame.
+{place} has been boarded up. Who’s next?
+
+# Out in the county.
+[county.out]
+Long way from the city out here.
+City folks don’t usually stop.
+
+# A county outfit has a grudge. {outfit} is which.
+# Blanks: {outfit}
+[county.sore]
+The {outfit} are sore at somebody from town. Is it you?
+
+# You paid a county outfit. {outfit} is which.
+# Blanks: {outfit}
+[county.paid]
+Heard you paid the {outfit}. Smart.
+
+# A gang war is on, said by an officer.
+[war.cop]
+Double shifts all week, thanks to this war.
+
+# A gang war is on, said by a gang member.
+[war.goon]
+Bad week to walk up on us.
+You looking to get shot at?
+
+# A gang war is on, said by your people.
+[war.crew]
+We’re in it now, boss. Say where.
+I’m sleeping with one eye open till this is over.
+
+# A gang war is on, said by a shop owner.
+[war.owner]
+I lock up at seven now, with all this shooting.
+Customers won’t come out. Not with a war on.
+
+# A gang war is on, said by a street person.
+[war.street]
+It’s a war out here. I’m home before dark.
+I heard shots again last night.
+
+# You won the war in the last few days.
+[war.won]
+Heard you came out on top.
+So it’s your city now?
+
+# The war ended some other way in the last few days.
+[war.over]
+They say it’s over. I’ll believe it in a week.
+Quiet again. For now.
+
+# A law changed, said by an officer. {change} is passed or scrapped, {law} is its name.
+# Blanks: {change} {law}
+[council.cop]
+Council {change} the {law}. Nobody asked us.
+
+# A law changed. {change} is passed or scrapped, {law} is its name, {now} is law now or gone.
+# Blanks: {change} {law} {now}
+[council]
+They {change} the {law}. You follow that?
+So the {law} is {now}. Huh.
+
+# There is a federal warrant for you, said by your people.
+[federal.warrant.crew]
+There’s a warrant out, boss. You shouldn’t be walking around.
+
+# There is a federal warrant for you, said by anybody else.
+[federal.warrant]
+You’re on the news. They say there’s a warrant.
+I never saw you. You understand?
+
+# Agents are asking about your books.
+[federal.books]
+Somebody with a badge was asking about the books.
+There’s a man with a camera across the street, boss.
+
+# A shop nearby was trashed. {place} is its name.
+# Blanks: {place}
+[neighbors.hit]
+You see {place}? Glass all over the sidewalk.
+Somebody did a number on {place}.
+
+# A shop nearby is struggling. {place} is its name.
+# Blanks: {place}
+[neighbors.slow]
+{place} looks slow lately. I hope they make it.
+Not a soul in {place} when I walked by.
+
+# A place is shut by police, said by a street person. {place} is its name.
+# Blanks: {place}
+[raided]
+Heard {place} got shut down. That yours?

@@ -27,11 +27,11 @@ function meter(name: string, n: number, of: number, value: string, over = n > of
   const state = over ? 'over' : of > 0 && n >= of * 0.9 ? 'full' : '';
   return meterRow(name, bar([{ n, cls: 'fill', label: `${name}: ${value}` }], of), value, state);
 }
-const cashTotal = (c: PlaceStats['cash']) => c.safe + c.rack + c.floor;
-const cashParts = (c: PlaceStats['cash']) => [{ n: c.safe, cls: 'safe', label: `In safes: ${money(c.safe)}` }, { n: c.rack, cls: 'rack', label: `On racks: ${money(c.rack)}` }, { n: c.floor, cls: 'floor', label: `On the floor: ${money(c.floor)}` }];
-const cashWords = (c: PlaceStats['cash']) => [c.safe ? `${money(c.safe)} safe` : '', c.rack ? `${money(c.rack)} rack` : '', c.floor ? `${money(c.floor)} floor` : ''].filter(Boolean).join(' · ');
+const cashTotal = (c: PlaceStats['cash']) => c.safe + c.floor;
+const cashParts = (c: PlaceStats['cash']) => [{ n: c.safe, cls: 'safe', label: `In safes: ${money(c.safe)}` }, { n: c.floor, cls: 'floor', label: `On the floor: ${money(c.floor)}` }];
+const cashWords = (c: PlaceStats['cash']) => [c.safe ? `${money(c.safe)} safe` : '', c.floor ? `${money(c.floor)} floor` : ''].filter(Boolean).join(' · ');
 function legend() {
-  return el('div', 'keys', el('span', '', el('i', 'safe'), 'In a safe'), el('span', '', el('i', 'rack'), 'On a rack'), el('span', '', el('i', 'floor'), 'On the floor'));
+  return el('div', 'keys', el('span', '', el('i', 'safe'), 'In a safe'), el('span', '', el('i', 'floor'), 'On the floor'));
 }
 
 function tile(name: string, value: string, note: string, cls = '') { return el('div', `tile ${cls}`, el('span', '', name), el('b', '', value), el('small', '', note)); }
@@ -97,7 +97,7 @@ export function placesChart(g: Game, footer: (b: Biz) => string[], mark: (lot: n
   const { sim } = g, places = sim.owned(), stats = places.map(b => ({ b, s: placeStats(sim, b) })), own = stats.filter(x => x.b.status !== 'front');
   const sum = (f: (s: PlaceStats) => number, list = stats) => list.reduce((n, x) => n + f(x.s), 0);
   const used = sum(s => s.power.used, own), cap = sum(s => s.power.cap, own), held = sum(s => s.racks.held, own), room = sum(s => s.racks.room, own);
-  const locked = sum(s => s.cash.safe), loose = sum(s => s.cash.rack + s.cash.floor), bare = sum(s => s.threats.filter(t => !t.covered).length), many = crowded(sim).length;
+  const locked = sum(s => s.cash.safe), loose = sum(s => s.cash.floor), bare = sum(s => s.threats.filter(t => !t.covered).length), many = crowded(sim).length;
   const root = el('div', 'places',
     el('div', 'tiles',
       tile('Power used', `${used} kW`, `of ${cap} kW`),

@@ -1,3 +1,4 @@
+import { words } from '../dialogue';
 import { dist2 } from '../core/rng';
 import { withRoom } from '../sim/carstore';
 import { dexterity, me } from '../sim/needs';
@@ -109,9 +110,10 @@ export function watchRace(g: Game, bet: Bet | null) {
 }
 
 // ---------- what goes on ----------
-const TALK = ['"That one sounds like a truck full of pans."', '"He never lifts. Never."', '"Fifty says the purple one."', '"Did you hear that shift?"', '"Turn it up!"', '"Who let the wagon in?"', '"Quarter mile, no excuses."', '"My cousin built that engine. In a kitchen."', '"Watch the lights, not the other car."', '"She was a second faster last week."'];
+const TALK = words('race.fans').map(t => `"${t}"`);
 /** What people let slip about trouble, before it comes. */
-const SIGNS: Record<Trouble, string> = { raid: '"Second time that police car went by."', sore: '"Some people here only pay when they win."', sabotage: '"Who was that by the cars just now?"', fixed: '"Funny odds on the next one."' };
+const SIGNS = (is: Trouble) => `"${one(words(`race.sign.${is}`))}"`;
+const one = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 function raid(g: Game, s: Live) {
   raided(g.sim); s.run = RUN; g.sfx('siren'); g.sfx('whistle'); g.hooks.toast('Police! Get away from here', 'bad'); if (g.mini) g.endMini('quit');
   for (const a of g.crowd.list) if (ours(a) && a.mode !== 'down') { a.pose = undefined; a.mode = 'flee'; a.hold = 14; } for (const c of s.cars.values()) c.loud = undefined;
@@ -123,7 +125,7 @@ function around(g: Game, s: Live, m: Meet, dt: number) {
   if (now >= m.next.at) { const book = m.book, was = sim.state.dirty, r = runNext(sim), a = actorOf(g, 'racehost'); if (sim.state.dirty > was) paid(g, sim.state.dirty - was); if (a) say(g, a, `"${r.text.split('. ')[0]}!"`); if (book) g.hooks.toast(r.text, r.good ? 'good' : 'bad'); g.sfx('cheer', 0.5, { x: spotOf(sim, m).x, y: 1.5, z: spotOf(sim, m).z }); }
   if (m.sore) { const a = g.crowd.list.find(q => q.kept === racerKey(m.sore!.id)); if (a?.mode === 'down') { const was = sim.state.dirty; tell(g, squareUp(sim, true)); paid(g, sim.state.dirty - was); } else if (!a || a.mode !== 'fight') tell(g, squareUp(sim, false)); }
   if ((s.talk -= dt) <= 0) {
-    s.talk = 5 + Math.random() * 5; const fans = g.crowd.list.filter(a => a.kept === 'racefan' && a.mode === 'stand' && far(g, a) < 14), a = fans[Math.floor(Math.random() * fans.length)]; if (a) say(g, a, t && !t.done && Math.random() < 0.3 ? SIGNS[t.is] : TALK[Math.floor(Math.random() * TALK.length)]);
+    s.talk = 5 + Math.random() * 5; const fans = g.crowd.list.filter(a => a.kept === 'racefan' && a.mode === 'stand' && far(g, a) < 14), a = fans[Math.floor(Math.random() * fans.length)]; if (a) say(g, a, t && !t.done && Math.random() < 0.3 ? SIGNS(t.is) : one(TALK));
   }
   // Whoever takes a car from here has its driver to deal with.
   for (const [id, c] of s.cars) if (c.stolen || c.open || c === g.driving) { s.cars.delete(id); const a = actorOf(g, racerKey(id)); if (a) { a.pose = undefined; a.mode = 'fight'; a.temper = 25; } }
