@@ -1,0 +1,126 @@
+# Shop owners and your own people talking about work.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# An officer you have paid off in this district.
+[heat.cop.paid]
+We’re square. I don’t see a thing.
+
+# An officer when this district is hot.
+[heat.cop.hot]
+This block’s hot and the captain wants a collar.
+
+# An officer otherwise.
+[heat.cop.quiet]
+Quiet shift. Keep it that way.
+
+# Your own front business, talking to its boss.
+[shop.yours.front]
+Envelope’s behind the register whenever you want it.
+We’re doing fine, boss. Looks real from the street.
+
+# Your own business, talking to its boss.
+[shop.yours]
+Your place is running fine, boss.
+
+# An owner whose business a gang has taken over. {gang} is the gang.
+# Blanks: {gang}
+[shop.taken]
+I answer to the {gang} now. Watch what you say in here.
+
+# An owner whose shop is closed after trouble.
+[shop.smashed]
+Look at this place. I’m still sweeping up glass.
+Don’t ask. We’re barely open.
+
+# An owner with an almost empty register.
+[shop.broke]
+Register’s empty and rent’s due.
+One more slow week and I’m done.
+
+# An owner who pays you protection.
+[shop.protected]
+I’ve got your envelope. Same as always.
+Paid up, aren’t we?
+
+# An owner running short of supplies.
+[shop.short]
+I’m running low back there. Know anybody who delivers?
+
+# Rats where they work.
+[vermin.rats]
+Something with a tail just ran over my shoe.
+We’ve got rats. Big ones.
+
+# Roaches and bugs where they work.
+[vermin.bugs]
+The roaches pay more rent than I do.
+Bugs everywhere. I’m itching just talking about it.
+
+# The floor where they work is filthy.
+[vermin.dirt]
+This floor’s sticking to my shoes.
+Somebody has got to clean this place.
+
+# One of your people who is in jail.
+[crew.jail]
+Get me out of here, boss. The food’s a crime.
+I didn’t say a word. Not one.
+
+# One of your people who is hurt and has a doctor.
+[crew.hurt.seen]
+Doc says rest. I say I’m bored.
+Still sore, but the doc’s got me.
+
+# One of your people who is hurt and has no doctor.
+[crew.hurt]
+I’m hurt, boss. It’s not nothing.
+I need a doctor, not a pep talk.
+
+# One of your people with a skill point to spend.
+[crew.learned]
+I’ve been learning some things. Got a minute to talk about it?
+
+# One of your people who is busy. {task} is what they are doing.
+# Blanks: {task}
+[doing]
+Right now? {task}. Same as you told me.
+{task}. It’s going.
+
+# You do not have enough cash for payroll.
+[wages]
+Payday’s coming, boss. Are we good for it?
+Tell me I’m getting paid this week.
+
+# One of your places is shut by police, said by your people. {place} is its name.
+# Blanks: {place}
+[raided.crew]
+{place} is still dark, boss. That hurts.
+
+# Your person working around the clock.
+[gripes.shift]
+Around the clock, boss. When do I sleep?
+
+# The same, with no cot to sleep on.
+[gripes.cot]
+A cot in the back would go a long way.
+
+# Your person who does not like how they are treated.
+[gripes.treatment]
+You and me need to talk about how I get treated.
+
+# Your building still has faults.
+[gripes.building]
+That building of yours is still falling apart, boss.
+
+# The union buyer before anybody has vouched for you.
+[docks.stranger]
+The union don’t deal with strangers.
+
+# The union buyer with room for barrels.
+[docks.buying]
+Bring me the good stuff, by the barrel.
+I’ve got room for more barrels today.
+
+# The union buyer who is full today.
+[docks.full]
+We’re full up on barrels today. Come tomorrow.

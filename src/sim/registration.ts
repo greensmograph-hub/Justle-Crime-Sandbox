@@ -26,7 +26,7 @@ export const REG = {
   /** Of the body and chop shop owners, the share who can do any car, and the share who can do ordinary ones. */ expert: 0.15, able: 0.35,
   /** A car worth this much in good order needs an expert. */ fine: 3400,
   /** Odds a weaker job is spotted, rolled once in each game hour an officer has a clear look, and the trust it costs. */ spot: 0.04, sore: 6,
-  /** The most a car on new papers sells for above what the papers cost: under what fixing up a beater makes. */ margin: 250,
+  /** The most a car on new papers sells for above what the papers cost: under what fixing up a beater makes. */ margin: 140,
 };
 
 /** What the law knows about a car. A car with none of this is registered. */

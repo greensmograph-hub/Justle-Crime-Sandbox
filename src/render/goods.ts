@@ -21,6 +21,55 @@ function flaps(a: Shape, p: Paint) {
 }
 const cells = (nx: number, nz: number, f: (x: number, z: number, i: number) => void) => { const w = W - IN * 2; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) f(IN + (w * (i + 0.5)) / nx, IN + (w * (j + 0.5)) / nz, j * nx + i); };
 
+/** How high a duffel bag lies, to the top of the canvas. What is set on one rests about here. */
+export const DUFFEL_H = 0.27;
+/**
+ * A duffel bag of money: a dark canvas barrel lying along the x axis, unzipped halfway with the bills showing, two webbing
+ * handles standing over the opening and a shoulder strap trailing off one end (about 130). `banded` is bank money, still in
+ * its paper bands; otherwise the bills are loose.
+ */
+function duffel(a: Shape, banded: boolean) {
+  const cloth = a.tex('fabric', 0x6c74a4, 0.22), side = a.tex('fabric', 0x565d86, 0.22), strap = a.tex('fabric', 0x34323c, 0.1), steel = a.flat(0x9aa0a8), inside = a.flat(0x0c0c10);
+  // The cross section: a soft flat-bottomed tube, taken round from the bottom at the front over to the bottom at the back.
+  const RING: [number, number][] = [[0.37, 0], [0.42, 0.07], [0.41, 0.19], [0.335, DUFFEL_H], [0.185, DUFFEL_H], [0.11, 0.19], [0.1, 0.07], [0.15, 0]];
+  // Along the bag: the ends draw in a little and the middle slumps.
+  const AT: [number, number][] = [[-0.045, 0.7], [0.02, 0.97], [0.14, 1.03], [0.33, 0.98], [0.5, 0.96], [0.565, 0.68]];
+  const at = (s: number, i: number): [number, number, number] => { const [x, k] = AT[s], [z, y] = RING[i]; return [x, y * k, 0.26 + (z - 0.26) * k]; };
+  /** The stretch left open in the top, by station. */
+  const open = (s: number) => s === 1 || s === 2;
+  for (let s = 0; s < AT.length - 1; s++) {
+    for (let i = 0; i < RING.length - 1; i++) { if (i === 3 && open(s)) continue; a.quad(at(s, i), at(s + 1, i), at(s + 1, i + 1), at(s, i + 1), i === 1 || i === 5 ? side : cloth, i < 2 || i > 4 ? 0.85 : 1); }
+    a.quad(at(s, 7), at(s + 1, 7), at(s + 1, 0), at(s, 0), side, 0.6);
+  }
+  for (const [s, flip] of [[0, false], [AT.length - 1, true]] as const) for (const [p, q, r, t] of [[0, 1, 6, 7], [1, 2, 5, 6], [2, 3, 4, 5]]) {
+    if (flip) a.quad(at(s, q), at(s, p), at(s, t), at(s, r), side, 0.8); else a.quad(at(s, p), at(s, q), at(s, r), at(s, t), side, 0.8);
+  }
+  // The dark inside of the opening, the lips of it, and the zipper shut over the rest.
+  a.quad([0.02, 0.215, 0.33], [0.33, 0.215, 0.33], [0.33, 0.215, 0.19], [0.02, 0.215, 0.19], inside);
+  for (const z of [0.183, 0.327]) a.box(0.02, 0.255, z, 0.33, 0.277, z + 0.012, strap);
+  a.box(0.33, 0.262, 0.248, 0.5, 0.272, 0.272, strap); for (let x = 0.34; x < 0.49; x += 0.022) a.box(x, 0.272, 0.254, x + 0.01, 0.275, 0.266, steel); a.box(0.318, 0.262, 0.246, 0.342, 0.284, 0.274, steel);
+  // Money heaped up out of the opening: stacks in their bands underneath, with a few loose bills on top unless it is bank money.
+  const green = [a.flat(0xd2e6c0, 0.45), a.flat(0xb2d09e, 0.45), a.flat(0xecf2d8, 0.45)], edge = a.flat(0x6f9a60, 0.35), band = a.flat(0xf2ead0, 0.45);
+  for (let i = 0; i < 9; i++) { const x = 0.035 + (i % 3) * 0.095 + (i > 5 ? 0.04 : 0), z = 0.195 + (Math.floor(i / 3) % 2) * 0.064, y = 0.222 + Math.floor(i / 6) * 0.036 + (i % 2) * 0.012; a.block(x, y, z, x + 0.084, y + 0.038, z + 0.06, edge, green[i % 3], 0.004); if (banded) a.box(x + 0.031, y, z - 0.002, x + 0.053, y + 0.041, z + 0.062, band); else a.quad([x + 0.028, y + 0.039, z + 0.044], [x + 0.056, y + 0.039, z + 0.044], [x + 0.056, y + 0.039, z + 0.016], [x + 0.028, y + 0.039, z + 0.016], edge); }
+  if (!banded) for (let i = 0; i < 5; i++) {
+    const x = 0.04 + i * 0.048, z = 0.205 + ((i * 3) % 4) * 0.02, y = 0.3 + (i % 3) * 0.007, tip = ((i % 3) - 1) * 0.01, turn = ((i % 2) - 0.5) * 0.028;
+    a.quad([x, y - tip, z + 0.05 + turn], [x + 0.08, y + tip, z + 0.05 - turn], [x + 0.076, y + tip + 0.006, z - turn], [x - 0.004, y - tip + 0.006, z + turn], green[(i + 2) % 3]);
+    a.quad([x + 0.026, y + 0.006, z + 0.034], [x + 0.052, y + 0.006, z + 0.034], [x + 0.05, y + 0.009, z + 0.016], [x + 0.024, y + 0.009, z + 0.016], edge);
+  }
+  // Webbing that runs round the bag, and the two handles that stand up from it.
+  for (const x of [0.085, 0.385]) {
+    for (const [z0, z1] of [[0.411, 0.42], [0.1, 0.109]]) a.box(x, 0.012, z0 - 0.002, x + 0.036, 0.2, z1 + 0.002, strap);
+  }
+  for (const [z, out] of [[0.34, 0.028], [0.18, -0.028]]) {
+    const path: [number, number, number][] = [[0.103, 0.235, z], [0.13, 0.33, z + out], [0.2, 0.385, z + out * 1.4], [0.3, 0.385, z + out * 1.4], [0.375, 0.33, z + out], [0.403, 0.235, z]];
+    for (let i = 1; i < path.length; i++) a.tube(...path[i - 1], ...path[i], 0.011, strap, 0.011, 4);
+  }
+  // Buckle and the shoulder strap, lying where it fell.
+  a.box(0.55, 0.13, 0.235, 0.585, 0.17, 0.285, steel);
+  const fall: [number, number, number][] = [[0.575, 0.14, 0.27], [0.62, 0.014, 0.33], [0.59, 0.01, 0.43], [0.47, 0.01, 0.465]];
+  for (let i = 1; i < fall.length; i++) a.tube(...fall[i - 1], ...fall[i], 0.012, strap, 0.012, 4);
+}
+
 /** A load of goods in the box or sack it comes in, 0.52 square from a corner at 0, 0, so that you can tell what it is without a label (40 to 330). */
 export function load(a: Shape, item: Item) {
   const card = a.tex('carton'), dark = a.flat(0x4a3824), steel = a.flat(0xb8bcc0), wood = a.tex('grain', 0xd0b080, 0.6), box = (bed = dark) => { tray(a, card, a.flat(0xa88454), bed); flaps(a, a.flat(0xb48c58)); }, slats = () => tray(a, { ...wood, scale: 0.4 }, a.flat(0x9a7a50), dark);
@@ -90,7 +139,7 @@ export function load(a: Shape, item: Item) {
     case 'watches': bin(0x2a2430, a.flat(0x4a1c28)); cells(4, 3, (x, z, i) => { a.box(x - 0.012, BED, z - 0.055, x + 0.012, 0.29, z + 0.055, a.flat(i % 2 ? 0x3a2418 : 0xb8bcc0)); a.lathe(x, z, [[0.034, 0.285], [0.034, 0.31], [0, 0.311]], [a.flat(i % 3 ? 0xe8c860 : 0xc8ccd0, 1), a.flat(0xf4f0e4, 1)], 9); }); break;
     case 'guns': tray(a, a.tex('grain', 0x5a6a48, 0.5), a.flat(0x3a4430), a.flat(0x8a7a58)); for (let i = 0; i < 4; i++) { const p = a.at(0.06 + (i % 2) * 0.22, BED, 0.08 + (i >> 1) * 0.22); p.block(0, 0.02, 0, 0.17, 0.065, 0.045, a.flat(0x3a3e46), undefined, 0.006); p.block(0.11, 0.02, 0.03, 0.165, 0.06, 0.14, a.flat(0x2a2422), undefined, 0.006); } a.face(0.12, 0.1, 0.4, 0.2, W + 0.004, a.flat(0xe0dcc8)); break;
     case 'parcel': a.block(0.03, 0, 0.08, 0.49, 0.28, 0.44, a.tex('carton', 0xf0d8b0), undefined, 0.012); a.box(0.225, -0.002, 0.076, 0.295, 0.284, 0.444, a.flat(0xd8c49a)); a.quad([0.33, 0.286, 0.36], [0.46, 0.286, 0.36], [0.46, 0.286, 0.26], [0.33, 0.286, 0.26], a.flat(0xf4f1e8)); break;
-    case 'cash': bin(0x2c3a2c); cells(3, 3, (x, z, i) => { const h = 0.3 + (i % 4) * 0.028; a.block(x - 0.062, BED, z - 0.05, x + 0.062, h, z + 0.05, a.flat(0x6f9a60), a.flat(0x9cc48c), 0.004); a.box(x - 0.015, BED, z - 0.052, x + 0.015, h + 0.003, z + 0.052, a.flat(0xf0d878)); }); break;
+    case 'cash': duffel(a, false); break;
     case 'cognac': slats(); a.quad([0.03, 0.3, 0.49], [0.49, 0.3, 0.49], [0.49, 0.3, 0.03], [0.03, 0.3, 0.03], a.flat(0xd8c070)); cells(3, 2, (x, z) => M.bottle(a, x, BED - 0.06, z, 0x8a3a10, 0x1c1c2a, 0.3)); a.face(0.1, 0.08, 0.42, 0.2, W + 0.004, a.flat(0x1c1c2a)); break;
     case 'saffron': box(a.flat(0x3a1c14)); cells(4, 3, (x, z, i) => { const tin = a.flat(0xe8c060, 0.6); a.can(x, z, 0.052, BED, 0.34 + (i % 3) * 0.012, a.flat(0xc8382a), tin, 9); a.lathe(x, z, [[0.054, 0.28], [0.054, 0.31]], tin, 9); }); break;
     case 'emeralds': bin(0x1c2420, a.flat(0x101412)); cells(4, 3, (x, z, i) => a.blob(x, 0.3, z, 0.045, 0.06 + (i % 3) * 0.01, 0.045, a.flat([0x2fbf78, 0x1f9a60, 0x6fe0a8][i % 3], 0.8), i, 0.35, 5, 3)); break;
@@ -101,7 +150,7 @@ export function load(a: Shape, item: Item) {
     case 'scent': box(a.flat(0x2a1c30)); cells(4, 3, (x, z, i) => { a.block(x - 0.038, BED, z - 0.03, x + 0.038, 0.35 + (i % 2) * 0.02, z + 0.03, a.flat([0xe8b0d8, 0xf0d890, 0xa8d8e8][i % 3], 0.8), undefined, 0.014); a.can(x, z, 0.016, 0.35 + (i % 2) * 0.02, 0.4 + (i % 2) * 0.02, a.flat(0xd8b840, 0.8), a.flat(0xf0d870, 0.8), 7); }); break;
     case 'vinyl': box(); for (let i = 0; i < 14; i++) { const z = 0.045 + i * 0.031; a.box(0.07, BED, z, 0.45, 0.38 + (i % 3) * 0.012, z + 0.022, a.flat([0x5868c8, 0xc84a48, 0xe0b840, 0x2a2a30, 0x4a9a80][(i * 2) % 5]), a.flat(0x18181c)); } break;
     case 'bars': bin(0x23272c); cells(3, 2, (x, z) => { a.box(x - 0.07, BED, z - 0.12, x + 0.07, BED + 0.09, z + 0.12, a.flat(0xd8a820), a.flat(0xffd850)); }); break;
-    case 'loot': bin(0x23272c); cells(4, 2, (x, z, i) => { const h = 0.34 + (i % 3) * 0.03; a.block(x - 0.052, BED, z - 0.1, x + 0.052, h, z + 0.1, a.flat(0x7fa070), a.flat(0xa8c498), 0.004); a.box(x - 0.054, BED, z - 0.02, x + 0.054, h + 0.003, z + 0.02, a.flat(0xf0ece0)); }); break;
+    case 'loot': duffel(a, true); break;
     case 'drill': bin(0x3a3d42); a.block(0.05, BED, 0.16, 0.3, 0.42, 0.36, a.flat(0xe0902a), a.flat(0xf0a84a), 0.02); a.tube(0.3, 0.33, 0.26, 0.38, 0.33, 0.26, 0.06, a.flat(0x24262a), 0.045, 9, true); a.tube(0.38, 0.33, 0.26, 0.56, 0.33, 0.26, 0.022, steel, 0.016, 7, true); a.box(0.12, 0.42, 0.22, 0.24, 0.47, 0.3, a.flat(0x24262a)); break;
     case 'strongbox': a.block(0.04, 0, 0.09, 0.48, 0.32, 0.43, a.flat(0x4c545e), a.flat(0x5e6772), 0.014); a.block(0.03, 0.2, 0.08, 0.49, 0.225, 0.44, a.flat(0x30363d), undefined, 0.004); for (const x of [0.12, 0.36]) a.box(x, 0, 0.428, x + 0.04, 0.32, 0.445, a.flat(0x30363d)); a.block(0.22, 0.13, 0.42, 0.3, 0.22, 0.46, a.flat(0xc8a040), undefined, 0.008); a.tube(0.18, 0.335, 0.26, 0.34, 0.335, 0.26, 0.012, a.flat(0xb8bcc0), 0.012, 6, true); break;
     case 'file': a.block(0.05, 0, 0.1, 0.47, 0.09, 0.42, a.flat(0xd8b878), a.flat(0xe4c88c), 0.006); a.block(0.07, 0.09, 0.12, 0.45, 0.12, 0.4, a.flat(0xf0ece0), a.flat(0xf6f2e6), 0.004); a.face(0.12, 0.02, 0.4, 0.07, 0.422, a.flat(0xa83a2a)); break;

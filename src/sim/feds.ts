@@ -10,7 +10,7 @@ import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
 import type { Feature } from './features';
 import { sentence, serve } from './prison';
 import { loseBank, tablesIn } from './gambling';
-import { keptAt, loseCash, onFloor, onRacks } from './cash';
+import { keptAt, loseCash, onFloor } from './cash';
 import { contraband } from './laws';
 import type { Biz, Person, Result, Sim } from './sim';
 
@@ -106,7 +106,7 @@ export function conductSearch(sim: Sim) {
 /** Once a day the file gains what an operation this size cannot hide, and loses what time wears away. */
 function review(sim: Sim) {
   const s = sim.state, f = s.x.feds, rng = new Rng((s.seed ^ Math.imul(s.day + 11, 0x9e3779b1)) >>> 0), places = mine(sim), heat = s.heat.reduce((a, b) => a + b, 0) / s.heat.length;
-  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine * quiet(sim, b.lot) + sim.state.furn.filter(m => m.lot === b.lot && m.left > 0 && drawsAgents(m.kind)).length * FEDS.hot * quiet(sim, b.lot) + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty + places.reduce((n, b) => n + onFloor(sim, b.lot) + onRacks(sim, b.lot), 0) - 5000) * FEDS.cash);
+  const size = places.reduce((n, b) => n + running(sim, b.lot) * FEDS.machine * quiet(sim, b.lot) + sim.state.furn.filter(m => m.lot === b.lot && m.left > 0 && drawsAgents(m.kind)).length * FEDS.hot * quiet(sim, b.lot) + (sim.kind(b) === 'home' ? 0 : FEDS.shop), 0) + heat * FEDS.heat + Math.min(2, Math.max(0, s.dirty + places.reduce((n, b) => n + onFloor(sim, b.lot), 0) - 5000) * FEDS.cash);
   const full = crowded(sim), extra = full.reduce((n, c) => n + c.over, 0);
   if (extra) { f.known = true; const seen = `Too many people coming and going at ${sim.lotName(full[0].b.lot)}`; if (!f.proof.includes(seen)) { f.proof.unshift(seen); f.proof.length = Math.min(f.proof.length, 6); } }
   let sum = size + extra * FEDS.crowd - FEDS.cool - (sim.now() - f.last > 24 ? FEDS.quiet : 0);

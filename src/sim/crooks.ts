@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng';
-import { floorCrates, onRacks, safeOf, safeCash, safesIn, takeKept, stow } from './cash';
+import { floorCrates, safeOf, safeCash, safesIn, takeKept, stow } from './cash';
 import { BAR, HOUSE, ITEMS, ITEM_KEYS } from './data';
 import type { Den, Gambler } from './gambling';
 import { money } from '../core/money';
@@ -22,9 +22,9 @@ export function rollCrook(rng: Rng): Crook | null { const r = rng.next(); return
 /** What a thief got away with this hour, or nothing. Cash in the open goes first; a safe is very rarely opened. */
 function steal(sim: Sim, rng: Rng, lot: number, g: Gambler): void {
   if (!rng.chance(HOUSE.steals * (g.exposed ? 0.5 : 1) * Math.max(0.25, 1 - guardsAt(sim, lot) * 0.3))) return;
-  const b = sim.bizAt(lot)!, floor = floorCrates(sim, lot).reduce((n, c) => n + c.n, 0), rack = onRacks(sim, lot), goods = ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0);
+  const b = sim.bizAt(lot)!, floor = floorCrates(sim, lot).reduce((n, c) => n + c.n, 0), goods = ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0);
   const take = rng.int(...HOUSE.take);
-  if (floor + rack > 0 && (!goods.length || rng.chance(0.75))) { const n = takeKept(sim, lot, take, false); g.stolen = (g.stolen ?? 0) + n; g.missing = (g.missing ?? 0) + n; return; }
+  if (floor > 0 && (!goods.length || rng.chance(0.75))) { const n = takeKept(sim, lot, take, false); g.stolen = (g.stolen ?? 0) + n; g.missing = (g.missing ?? 0) + n; return; }
   if (goods.length) { const k = goods.sort((a, c) => ITEMS[c].price - ITEMS[a].price)[0], n = Math.min(b.store[k], rng.int(1, 4)); b.store[k] -= n; g.stolen = (g.stolen ?? 0) + n * ITEMS[k].price; g.missing = (g.missing ?? 0) + n * ITEMS[k].price; return; }
   if (safesIn(sim, lot) && safeCash(sim, lot) > 0 && rng.chance(HOUSE.crack)) { const n = Math.min(safeCash(sim, lot), take); safeOf(sim, lot).cash -= n; g.stolen = (g.stolen ?? 0) + n; g.missing = (g.missing ?? 0) + n; }
 }

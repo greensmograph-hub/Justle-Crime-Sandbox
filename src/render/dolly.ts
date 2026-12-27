@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rigOf } from '../game/dolly';
 import type { Game } from '../game/game';
-import { STACK, loadOf, pushed, spaces } from '../sim/dolly';
+import { STACK, loadOf, pushed, rise } from '../sim/dolly';
 import { CRATE_HALF } from './furniture';
 import { MeshBuilder } from './mesh';
 import type { Load } from './people';
@@ -56,7 +56,7 @@ export class DollyView {
       let y = STACK.base;
       for (const c of loadOf(g.sim, t)) {
         const size = c.furn ? 1.1 : STACK.size, at = new THREE.Matrix4().makeScale(size, size, size).setPosition(0, y, -0.03 - CRATE_HALF * size).premultiply(this.P);
-        this.crates.push({ kind: c.furn ? 'furn' : c.item!, at }); y += STACK.tall * spaces(c);
+        this.crates.push({ kind: c.furn ? 'furn' : c.item!, at }); y += rise(c);
       }
       if (t === mine) { const v = this.V.set(0, BAR_Y, BAR_Z).applyMatrix4(this.P), p = g.player; this.bar = { y: v.y - eye.y, z: (v.x - eye.x) * Math.sin(p.yaw) + (v.z - eye.z) * Math.cos(p.yaw) }; }
     }

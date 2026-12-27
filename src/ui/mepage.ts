@@ -117,10 +117,10 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   });
   const empty = (n: number) => Array.from({ length: n }, () => el('div', 'pslot empty'));
 
-  // Loose cash can be bundled up to carry, and a crate of it can be pocketed.
+  // Loose cash can be packed in a duffel to carry, and a duffel of it can be pocketed.
   const crate = h?.item === 'cash' ? h : null;
   const cash = s.dirty >= 1 || crate ? el('div', 'mebox cash memoney', el('h3', '', 'Cash', el('em', '', money(s.dirty))),
-    el('div', 'merow', ...[500, 2000, CASH.crate].map(n => small(`Bundle ${money(n)}`, () => bundle(sim, n), s.dirty < 1 || (!!h && !crate))),
+    el('div', 'merow', ...[CASH.bagMin, 2000, CASH.bag].map(n => small(`Pack ${money(n)}`, () => bundle(sim, n), s.dirty < 1 || (!!h && !crate))),
       ...(crate ? [small(`Pocket ${money(crate.n)}`, () => pocketCash(sim), pocketRoom(sim) < 1)] : []))) : null;
   const meals = takeout(sim).map((t, i) => { const d = dish(t.dish), b = press(panel, 'pslot eat food', () => { chew(g, eatTakeout(sim, i)); }, el('b', '', t.name), el('small', '', `${d.boost} · eat`)); b.title = `${d.does}, ${d.hours}h`; return b; });
   const found = lootRows(g).flatMap(row => ('slots' in row ? row.slots as Square[] : [])).map(q => {

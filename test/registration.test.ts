@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buy, stock } from '../src/sim/carlots';
-import { DEAL, buyIn, dropOffs, of as lotOf_, priced, putUp, sellCar, step as buildLot, site, takeOut } from '../src/sim/dealing';
+import { DEAL, buyIn, costOf, dropOffs, of as lotOf_, priced, putUp, sellCar, step as buildLot, site, takeOut } from '../src/sim/dealing';
 import { STORE } from '../src/sim/carstore';
-import { me, valet } from '../src/sim/needs';
+import { me } from '../src/sim/needs';
 import { REG, STOLEN, ask, collectPapers, contactAt, impoundRide, jobAt, knows, noPapers, of, papersFee, register, registration, release, releaseCost, skillOf, startPapers, unregistered } from '../src/sim/registration';
 import { Sim, type Biz, type State } from '../src/sim/sim';
 import { getBack, offStreet, registrationPlay, station } from '../src/game/registration';
@@ -138,22 +138,41 @@ describe('new papers', () => {
     rows()[0].run!(); expect(g.traffic.cars).not.toContain(c); expect(rows()[0].off).toBe(true);
     s.state.day++; rows()[0].run!(); expect(g.traffic.bought()?.kind).toBe('sedan'); expect(me(s).ride!.reg?.fake).toBeDefined();
   });
-  it('is not a money machine', () => {
-    // What fixing up a beater makes, on average over the junk lots, sold the best way.
+  /** A stolen car given new papers, ready to sell. */
+  const repapered = (s: Sim, kind = 'coupe', damage = 0) => { const b = contact(s, 2); expect(startPapers(s, b, { ...car(kind), damage }).ok).toBe(true); s.state.day++; expect(collectPapers(s, b.lot, AT).ok).toBe(true); };
+  /** What one beater clears on average with every job done, best buyer first, over the junk lots. */
+  const beaterFlip = () => {
     const gains: number[] = [];
     for (const seed of [1, 7, 21, 33]) for (const o of stock(rich(seed), { lot: site(rich(seed)) })) {
-      const s = rich(seed), before = s.state.dirty + s.state.bank; if (!buy(s, o, false, AT).ok) continue; valet(s); sellCar(s, 'private', false); gains.push(s.state.dirty + s.state.bank - before);
+      const s = rich(seed); if (!buy(s, o, false, AT).ok) continue;
+      const ride = me(s).ride!; ride.damage = 0; if (ride.rough) ride.rough.todo = 0;
+      const cost = costOf(ride), before = s.state.dirty; sellCar(s, 'private', false); gains.push(s.state.dirty - before - cost);
     }
-    const beater = gains.reduce((a, b) => a + b, 0) / gains.length;
-    console.log('beater flip average', beater, gains);
+    return gains.reduce((a, b) => a + b, 0) / gains.length;
+  };
+  it('never pays more on new papers than a beater does, whatever the car', () => {
+    const beater = beaterFlip(); console.log('beater flip average', Math.round(beater));
     expect(REG.margin).toBeLessThanOrEqual(beater);
-    // Whatever the car, repaired or not, new papers pay no more than that over their price, by any way of selling.
     for (const kind of ['hatch', 'coupe', 'gt', 'limo']) for (const damage of [0, 0.5]) for (const to of ['lot', 'private'] as const) {
-      const s = rich(), b = contact(s, 2), before = s.state.dirty; startPapers(s, b, { ...car(kind), damage }); s.state.day++; collectPapers(s, b.lot, AT);
+      const s = rich(), before = s.state.dirty; repapered(s, kind, damage);
       me(s).ride!.damage = 0; sellCar(s, to, false); expect(s.state.dirty - before, `${kind} ${to}`).toBeLessThanOrEqual(REG.margin);
     }
     const s = rich(); lotOf_(s).name = 100; for (let i = 0; i < 3; i++) buildLot(s);
-    const b = contact(s, 2); startPapers(s, b, car('limo')); s.state.day++; collectPapers(s, b.lot, AT); const paid = me(s).ride!.paid!; putUp(s);
+    repapered(s, 'limo'); const paid = me(s).ride!.paid!; putUp(s);
     const u = lotOf_(s).cars[0]; for (u.price = 0; u.price < DEAL.prices.length; u.price++) expect(priced(s, u)).toBeLessThanOrEqual(paid + REG.margin);
+  });
+  it('shares the day\u2019s two sales and its limit with beaters', () => {
+    const flip = (s: Sim, what: 'beater' | 'papers', to: 'lot' | 'private') => {
+      if (what === 'papers') { const day = s.state.day; repapered(s); s.state.day = day; }
+      else me(s).ride = { kind: 'sedan', color: 0, damage: 0, paid: 600, bad: 0.5, rough: { rust: 0, odd: -1, caps: false, todo: 0, was: 0.5 }, x: 0, z: 0, yaw: 0 };
+      const cost = costOf(me(s).ride!), before = s.state.dirty, r = sellCar(s, to, false); return r.ok ? s.state.dirty - before - cost : null;
+    };
+    const day = (a: 'beater' | 'papers', b: 'beater' | 'papers') => {
+      const s = rich(), first = flip(s, a, 'private')!, second = flip(s, b, 'lot')!;
+      expect(flip(s, 'papers', 'private')).toBeNull(); me(s).ride = null; expect(flip(s, 'beater', 'lot')).toBeNull();
+      expect(first + second).toBeLessThanOrEqual(DEAL.day); return first + second;
+    };
+    const beaters = day('beater', 'beater'), both = day('beater', 'papers'), other = day('papers', 'beater'), stolen = day('papers', 'papers');
+    expect(Math.max(both, other)).toBeLessThanOrEqual(beaters); expect(stolen).toBeLessThanOrEqual(Math.min(both, other));
   });
 });

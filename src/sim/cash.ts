@@ -8,18 +8,18 @@ import type { Biz, Crate, Person, Result, Sim } from './sim';
 
 /**
  * Physical money. What is in your pockets (`state.dirty`) stays loose spending money. Business takings and anything too
- * big for pockets are bundles of bills in a crate: a crate with the item `cash`, where `n` is the number of dollars.
- * Crates can lie on a floor, ride in a car, sit on a storage rack or be locked in a safe.
+ * big for pockets are bills in a duffel bag: a crate with the item `cash`, where `n` is the number of dollars. A duffel
+ * can lie on a floor, ride in a car or on a hand truck, or be emptied into a safe. Storage racks take no cash.
  */
 export interface Safe { cash: number; goods: Partial<Record<Item, number>> }
 export interface Cash {
-  /** Dollars stacked on the storage racks of a place, by lot. */ rack: Record<number, number>;
+  /** Only in saves from before duffel bags, when cash could be stacked on racks. See emptyRackCash. */ rack?: Record<number, number>;
   /** What is locked in the safes of a place, by lot. */ safe: Record<number, Safe>;
   /** Money on its way through somebody else's books, paid into the bank the next morning. */ washing: { who: number; n: number }[];
   /** What each person has washed for you today. */ washed: Record<number, { day: number; n: number }>;
 }
 export const cash = {
-  fresh: (): Cash => ({ rack: {}, safe: {}, washing: [], washed: {} }),
+  fresh: (): Cash => ({ safe: {}, washing: [], washed: {} }),
   day: sim => payWashed(sim),
 } satisfies Feature<Cash>;
 
@@ -27,7 +27,7 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 const C = (sim: Sim) => sim.state.x.cash;
 
 // ---------- where it is ----------
-/** Cash crates lying in the rooms of a place. */
+/** Duffels of cash lying in the rooms of a place. */
 export function floorCrates(sim: Sim, lot: number): Crate[] {
   const l = sim.city.lots[lotOf(lot)], n = placeLevel(sim.city, lot), f = lotFrame(l), [ox, oz] = f.at(0, 0), rooms = roomsOf(sim.city, lot);
   return sim.state.crates.filter(c => {
@@ -37,7 +37,6 @@ export function floorCrates(sim: Sim, lot: number): Crate[] {
   });
 }
 export const onFloor = (sim: Sim, lot: number) => floorCrates(sim, lot).reduce((n, c) => n + c.n, 0);
-export const onRacks = (sim: Sim, lot: number) => C(sim).rack[lot] ?? 0;
 export const safesIn = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && f.kind === 'safe').length;
 export const safeOf = (sim: Sim, lot: number): Safe => C(sim).safe[lot] ?? { cash: 0, goods: {} };
 export const safeCash = (sim: Sim, lot: number) => safeOf(sim, lot).cash;
@@ -45,16 +44,16 @@ export const safeGoods = (sim: Sim, lot: number) => Object.values(safeOf(sim, lo
 export const safeRoom = (sim: Sim, lot: number) => Math.max(0, safesIn(sim, lot) * CASH.safe - safeCash(sim, lot));
 export const safeGoodsRoom = (sim: Sim, lot: number) => Math.max(0, safesIn(sim, lot) * CASH.safeGoods - safeGoods(sim, lot));
 /** All the cash kept at a place. */
-export const keptAt = (sim: Sim, lot: number) => onFloor(sim, lot) + onRacks(sim, lot) + safeCash(sim, lot);
-/** All the cash that is not in your pockets or the bank: crates anywhere, racks and safes. */
+export const keptAt = (sim: Sim, lot: number) => onFloor(sim, lot) + safeCash(sim, lot);
+/** All the cash that is not in your pockets or the bank: duffels anywhere, and safes. */
 export function cashAway(sim: Sim) {
   const s = sim.state, held = [s.hand, ...s.trunk].reduce((n, h) => n + (h?.item === 'cash' ? h.n : 0), 0);
-  return held + s.crates.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) + Object.values(C(sim).rack).reduce((a, b) => a + b, 0) + Object.values(C(sim).safe).reduce((a, b) => a + b.cash, 0);
+  return held + s.crates.reduce((n, c) => n + (c.item === 'cash' ? c.n : 0), 0) + Object.values(C(sim).safe).reduce((a, b) => a + b.cash, 0);
 }
 export const pocketRoom = (sim: Sim) => Math.max(0, Math.floor(CASH.pocket - sim.state.dirty));
 
 // ---------- putting it somewhere ----------
-/** A clear bit of floor in a place, so a crate is not left inside a table. */
+/** A clear bit of floor in a place, so a duffel is not left inside a table. */
 function spot(sim: Sim, lot: number) {
   const room = mainRoom(sim.city, lot), f = lotFrame(sim.city.lots[lotOf(lot)]);
   let u = (room.u0 + room.u1) / 2, v = (room.v0 + room.v1) / 2;
@@ -66,27 +65,35 @@ function spot(sim: Sim, lot: number) {
   }
   const [x, z] = f.at(u, v); return { x, y: placeY(sim.city, lot) + 0.02, z };
 }
-/** Cash left out in the open in a place. */
+/** Cash left out in the open in a place: duffels that have room are topped up, then more are set down. */
 export function toFloor(sim: Sim, lot: number, n: number) {
   n = Math.floor(n);
-  for (const c of floorCrates(sim, lot)) { const a = Math.min(n, CASH.crate - c.n); if (a > 0) { c.n += a; n -= a; } }
-  while (n > 0) { const a = Math.min(n, CASH.crate); sim.state.crates.push({ id: sim.state.nextId++, item: 'cash', furn: null, n: a, ...spot(sim, lot) }); n -= a; }
+  for (const c of floorCrates(sim, lot)) { const a = Math.max(0, Math.min(n, CASH.bag - c.n)); c.n += a; n -= a; }
+  while (n > 0) {
+    // A full bag never leaves less than a bag's least for the next one.
+    const a = n <= CASH.bag ? n : Math.min(CASH.bag, n - CASH.bagMin);
+    sim.state.crates.push({ id: sim.state.nextId++, item: 'cash', furn: null, n: a, ...spot(sim, lot) }); n -= a;
+  }
 }
-/** Puts takings away in the safest place there is: a safe, then a rack, then the floor. Returns where most of it went. */
-export function stow(sim: Sim, lot: number, n: number): 'in the safe' | 'on the racks' | 'on the floor' {
+/** Saves from before duffel bags can hold cash stacked on racks. It is bagged and set down in the same place. */
+export function emptyRackCash(sim: Sim) {
+  const s = C(sim); if (!s.rack) return;
+  for (const [lot, n] of Object.entries(s.rack)) toFloor(sim, Number(lot), n);
+  delete s.rack;
+}
+/** Puts takings away: a safe first, and what it won't take goes in duffels on the floor. Returns where most of it went. */
+export function stow(sim: Sim, lot: number, n: number): 'in the safe' | 'bagged on the floor' {
   n = Math.floor(n); const locked = Math.min(n, safeRoom(sim, lot));
   if (locked > 0) { safeAt(sim, lot).cash += locked; n -= locked; }
   if (n < 1) return 'in the safe';
-  if (sim.has(lot, 'shelf')) { C(sim).rack[lot] = onRacks(sim, lot) + n; return 'on the racks'; }
-  toFloor(sim, lot, n); return 'on the floor';
+  toFloor(sim, lot, n); return 'bagged on the floor';
 }
 function safeAt(sim: Sim, lot: number) { return (C(sim).safe[lot] ??= { cash: 0, goods: {} }); }
-/** Takes up to `n` from what is lying about a place: floor first, then racks, then the safe if asked. Returns what was taken. */
+/** Takes up to `n` from what is lying about a place: the floor first, then the safe if asked. Returns what was taken. */
 export function takeKept(sim: Sim, lot: number, n: number, safe = true): number {
   let left = Math.floor(n);
   for (const c of floorCrates(sim, lot)) { const a = Math.min(left, c.n); c.n -= a; left -= a; }
   sim.state.crates = sim.state.crates.filter(c => c.item !== 'cash' || c.n > 0);
-  const r = Math.min(left, onRacks(sim, lot)); if (r > 0) { C(sim).rack[lot] -= r; left -= r; if (!C(sim).rack[lot]) delete C(sim).rack[lot]; }
   if (safe) { const q = Math.min(left, safeCash(sim, lot)); if (q > 0) { safeAt(sim, lot).cash -= q; left -= q; } }
   return Math.floor(n) - left;
 }
@@ -94,45 +101,52 @@ export function takeKept(sim: Sim, lot: number, n: number, safe = true): number 
 export function loseCash(sim: Sim, lot: number, safes = false) { return takeKept(sim, lot, 1e12, safes); }
 
 // ---------- what the player does with it ----------
-/** Loose cash into a crate in your arms, so it can be hidden, moved or locked away. */
+/** Loose cash packed into a duffel in your hands, so it can be hidden, moved or locked away. */
 export function bundle(sim: Sim, n: number): Result {
   const s = sim.state; if (s.hand && s.hand.item !== 'cash') return no('Your hands are full.');
-  n = Math.floor(Math.min(n, s.dirty, CASH.crate - (s.hand?.n ?? 0)));
-  if (n < 1) return no(s.dirty < 1 ? 'No cash in your pockets.' : 'That crate is full.');
-  s.dirty -= n; s.hand = { item: 'cash', furn: null, n: (s.hand?.n ?? 0) + n };
-  return ok(`${money(s.hand.n)} bundled up in your arms.`);
+  const held = s.hand?.n ?? 0;
+  n = Math.floor(Math.min(n, s.dirty, CASH.bag - held));
+  if (n < 1) return no(s.dirty < 1 ? 'No cash in your pockets.' : 'That duffel is full.');
+  if (held + n < CASH.bagMin) return no(`It takes at least ${money(CASH.bagMin)} to pack a duffel.`);
+  s.dirty -= n; s.hand = { item: 'cash', furn: null, n: held + n };
+  return ok(`${money(s.hand.n)} packed in a duffel.`);
 }
-/** From the crate in your arms into your pockets, as far as they stretch. */
+/** From the duffel in your hands into your pockets, as far as they stretch. A bag is not left with less than its least. */
 export function pocketCash(sim: Sim): Result {
   const s = sim.state, h = s.hand; if (h?.item !== 'cash') return no('You are not holding cash.');
-  const n = Math.min(h.n, pocketRoom(sim)); if (n < 1) return no(`Your pockets take ${money(CASH.pocket)}. The rest has to be carried.`);
+  let n = Math.min(h.n, pocketRoom(sim)); if (n < 1) return no(`Your pockets take ${money(CASH.pocket)}. The rest stays in the duffel.`);
+  if (n < h.n && h.n - n < CASH.bagMin) n = h.n - CASH.bagMin;
+  if (n < 1) return no(`Make room for all ${money(h.n)} first. A duffel is not left with less than ${money(CASH.bagMin)}.`);
   s.dirty += n; h.n -= n; if (!h.n) s.hand = null;
-  return ok(`Pocketed ${money(n)}${s.hand ? `. ${money(s.hand.n)} still in the crate` : ''}.`);
+  return ok(`Pocketed ${money(n)}${s.hand ? `. ${money(s.hand.n)} still in the duffel` : ''}.`);
 }
-/** A rack or safe takes the cash you are carrying. */
-export function stashHeld(sim: Sim, lot: number, where: 'rack' | 'safe'): Result {
+/** The safe takes the cash you are carrying. */
+export function stashHeld(sim: Sim, lot: number): Result {
   const h = sim.state.hand; if (h?.item !== 'cash') return no('You are not holding cash.');
-  const n = where === 'safe' ? Math.min(h.n, safeRoom(sim, lot)) : h.n; if (n < 1) return no('The safe is full.');
-  if (where === 'safe') safeAt(sim, lot).cash += n; else C(sim).rack[lot] = onRacks(sim, lot) + n;
+  const n = Math.min(h.n, safeRoom(sim, lot)); if (n < 1) return no('The safe is full.');
+  safeAt(sim, lot).cash += n;
   h.n -= n; if (!h.n) sim.state.hand = null;
-  return ok(`${money(n)} ${where === 'safe' ? 'locked in the safe' : 'stacked on the racks'}.`);
+  return ok(`${money(n)} locked in the safe.`);
 }
 export function lockPocket(sim: Sim, lot: number, want: number): Result {
   const n = Math.floor(Math.min(want, sim.state.dirty, safeRoom(sim, lot))); if (n < 1) return no(sim.state.dirty < 1 ? 'No cash in your pockets.' : 'The safe is full.');
   sim.state.dirty -= n; safeAt(sim, lot).cash += n; return ok(`${money(n)} locked in the safe.`);
 }
-/** Lifts a crate of cash off the racks or out of the safe. */
-export function takeCash(sim: Sim, lot: number, where: 'rack' | 'safe'): Result {
+/** Packs cash from the safe into a duffel. Too little for one goes into your pockets. */
+export function takeCash(sim: Sim, lot: number): Result {
   const s = sim.state; if (s.hand && s.hand.item !== 'cash') return no('Your hands are full.');
-  const have = where === 'safe' ? safeCash(sim, lot) : onRacks(sim, lot), n = Math.min(have, CASH.crate - (s.hand?.n ?? 0)); if (n < 1) return no('Nothing to take.');
-  if (where === 'safe') safeAt(sim, lot).cash -= n; else { C(sim).rack[lot] -= n; if (!C(sim).rack[lot]) delete C(sim).rack[lot]; }
-  s.hand = { item: 'cash', furn: null, n: (s.hand?.n ?? 0) + n };
+  const held = s.hand?.n ?? 0, n = Math.min(safeCash(sim, lot), CASH.bag - held); if (n < 1) return no('Nothing to take.');
+  if (held + n < CASH.bagMin) {
+    const p = Math.min(n, pocketRoom(sim)); if (p < 1) return no('Your pockets are full.');
+    safeAt(sim, lot).cash -= p; s.dirty += p; return ok(`${money(p)} into your pockets, too little for a duffel.`);
+  }
+  safeAt(sim, lot).cash -= n; s.hand = { item: 'cash', furn: null, n: held + n };
   return ok(`Took ${money(n)}.`);
 }
 /** Goods into the safe: what is in your arms, or the trade goods in your pockets. */
 export function lockGoods(sim: Sim, lot: number): Result {
   const s = sim.state, h = s.hand; let n = 0;
-  if (h?.item === 'cash') return stashHeld(sim, lot, 'safe');
+  if (h?.item === 'cash') return stashHeld(sim, lot);
   const put = (k: Item, want: number) => { const a = Math.max(0, Math.min(want, safeGoodsRoom(sim, lot))); if (a) { const g = safeAt(sim, lot).goods; g[k] = (g[k] ?? 0) + a; n += a; } return a; };
   if (h?.item && h.item !== 'parcel') { h.n -= put(h.item, h.n); if (!h.n) s.hand = null; }
   else if (!h) for (const k of ITEM_KEYS) if ((ITEMS[k].illegal || isJewelry(k)) && ITEMS[k].price > 0) s.bag[k] -= put(k, s.bag[k]);
