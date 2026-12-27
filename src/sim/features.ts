@@ -26,6 +26,7 @@ import { outreach } from './outreach';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { rough } from './rough';
+import { scores } from './scores';
 import { smuggling } from './smuggling';
 import { hall } from './hall';
 import { rare } from './rare';
@@ -149,7 +150,7 @@ export const FEATURES = {
   fronts,
   rivals, barter, nemesis, chain, outreach,
   clubs, nightlife,
-  routes, rough,
+  routes, rough, scores,
   smuggling, hall, rare, tied,
   schemes,
   upgrades,

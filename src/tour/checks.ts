@@ -72,6 +72,7 @@ import type { Trade } from '../sim/talent';
 import { handover, shortOf } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { seeCrew, seeGang } from '../sim/unlocks';
+import { knowsScore, tip } from '../sim/scores';
 import { knowsOf } from '../sim/rough';
 import { attacked, back, bossOfCrew, nextCorner, riseOf, stageUp, type Rise } from '../sim/rise';
 import type { Tune } from '../sim/tune';
@@ -834,6 +835,8 @@ export const CHECKS: Check[] = [
       go: { options: { map: 'islands' }, place: g => { const b = bridge(g); for (const off of [1.6, 3]) { const q = b.at(-14, off); person(g, 'cop', q.x, q.z, null); } g.setWanted(2); } } },
   ]),
   ...group('Big jobs and police', [
+    { id: 'scores', title: 'Scores: a tip, a crew and a phone call', todo: 'Open the phone (Tab), then Jobs, then Scores. Press "Send a corner crew", lend what you like and send them. Close the phone and wait about 20 seconds for the call, then answer it.', expect: 'The tip names a place, an amount and who told you. The crew rings from the spot with choices, and a little later a message says how it went and what your end was.',
+      go: { sim: s => { s.state.hour = 14; cash(s, 2000); s.state.weapons = { bat: true, pistol: true, ammo: 36 }; const c = s.state.x.rivals.crews.find(q => !q.hustle)!; seeCrew(s, c.corner); for (const p of s.state.people) if (p.job === 'owner' || p.job === 'street') { p.rel = 60; p.met = true; } const p = s.state.people.find(q => knowsScore(s, q)); if (p) tip(s, p); }, place: () => {} } },
     { id: 'heist-quiet', title: 'Bank heist, the quiet way', todo: 'It is night and you are under the bank. Cut the alarm (E). Pick the strongroom door. Pick up the drill, drill a box, put the drill down (G), carry the bundles out and get 70 m away.', expect: 'The line goes dead without ringing, each box pays out a crate, and once you are 70 m away and not wanted a "Clean away" message names the amount.',
       go: { sim: s => { s.state.hour = 22; cash(s, 500); }, place: g => {
         const l = theBank(g.city)!, level = planOf(g.city, l.id).levels.find(v => v.n === -1)!, cab = level.rooms.find(r => r.kind === 'electrical')!, f = lotFrame(l), [x, z] = f.at(cab.u0 + ALARM.u + ALARM.w / 2, cab.v0 + 0.15);

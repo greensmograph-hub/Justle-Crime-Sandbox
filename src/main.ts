@@ -1,3 +1,4 @@
+import { openCall } from './ui/scores';
 import { CarLotView } from './render/carlots';
 import { offerAt, open } from './sim/carlots';
 import { carView } from './ui/carlots';
@@ -171,7 +172,7 @@ class Session {
       taxi: () => this.show(() => openTaxi(this.game, this.panel)), workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
       search: s => searchBar(s), found: took => popFound(took),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
-      safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
+      safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)), call: id => this.show(() => openCall(this.game, this.panel, id)),
       fade: t => {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');

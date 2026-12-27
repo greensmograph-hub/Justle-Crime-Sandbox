@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Scores: people who trust you now tip you about money somebody is sitting on, a gang's cash or what a shopkeeper has put by. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then walk in and take it yourself, or send a corner crew you know. They ring you from the spot and you say what they do. Scores are under Jobs on the phone.
 - Rolling hills around town and the county now have wooded slopes, wild ground cover and stepped retaining walls beneath hillside homes.
 - Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
 - Storage racks no longer take cash. Lock it in a safe or bank it. Anything your save had stacked on racks is in duffels on the floor of the same place.
