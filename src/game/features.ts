@@ -1,4 +1,5 @@
 import { discoverPlay } from './discover';
+import { collectPlay } from './collect';
 import { animalPlay } from './animals';
 import { artPlay } from './art';
 import { lifePlay } from './life';
@@ -111,7 +112,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

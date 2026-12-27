@@ -49,6 +49,10 @@ import { drawOf, powerFree, powerShort } from './power';
 import { isStraight, keepsClean } from './straight';
 import { PICKS } from './picks';
 import { needsCollector, noteCollection } from './bust';
+import { is } from './persona';
+import { askOnTheirGround } from './fronts';
+import { backing, groundOf, ringThem, squeeze } from './squeeze';
+import { collected, cornerNote, riskPay, type Manner, type Push } from './collect';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
 import { loseCash, payFrom, safeCash, safeGoods, safesIn, stashHeld, lockGoods, takeKept, washable, pocketCash } from './cash';
@@ -106,7 +110,7 @@ export interface Biz {
 }
 /** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
 export const JOB = { hours: 26, missed: 6 };
-export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt, see seize.ts. */ got?: number }
+export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt, see seize.ts. */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
@@ -446,9 +450,15 @@ export class Sim {
   threaten(p: Person): Result {
     if (p.leanDay > this.state.day - 3) return no(`${p.first} has nothing left to give you.`);
     p.leanDay = this.state.day; this.feel(p, -18, 'You threatened them');
+    const theirs = p.job === 'owner' ? this.bizByLot.get(p.lot) : undefined, was = groundOf(this, theirs);
+    // Somebody with a gang behind them may well say no, and ring it.
+    if (was && !is(p, 'timid') && this.rng.chance(backing(this, theirs) * 2)) {
+      this.crime(this.district(p.lot), 8); const rung = ringThem(this, theirs, p, 'lean', 80, this.rng.next());
+      return no(rung ? rung.text : `${p.first} keeps the register shut. "I have people."`);
+    }
     const shop = p.job === 'owner' ? this.bizByLot.get(p.lot) : undefined, nerve = this.bend('scare', p), take = Math.round(shop ? clamp(this.rng.int(60, 180) * nerve, 0, Math.max(0, shop.till)) : this.rng.int(15, 70) * nerve);
     if (shop) shop.till -= take;
-    this.state.dirty += take; this.crime(this.district(p.lot), 8);
+    this.state.dirty += take; this.crime(this.district(p.lot), 8); if (was) squeeze(this, shop, p, 'lean', take);
     return ok(`${p.first} hands over ${money(take)}. People will hear about this.`);
   }
 
@@ -569,7 +579,8 @@ export class Sim {
     return ok(`${this.lotName(b.lot)} answers to you now. The ${this.factionName(g)} won't forget it.`);
   }
   askProtection(b: Biz): Result {
-    const p = this.state.people[b.owner];
+    const p = this.state.people[b.owner], was = groundOf(this, b);
+    if (was && !b.protect) return askOnTheirGround(this, b, p, was);
     if (this.control(this.lot(b).corner) !== 0) return no("This isn't your corner yet.");
     const never = refusal(this, 'protect', p); if (never) { refused(this, b); return no(never); }
     if (p.rel < this.trustFor('protect', p)) { refused(this, b); return no(`${p.first} tells you to get lost.`); }
@@ -878,6 +889,7 @@ export class Sim {
     const item = rng.pick((['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]).filter(k => !clean || !ITEMS[k].illegal)), n = item === 'soil' || item === 'paper' ? 2 : 8;
     const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
     j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p));
+    if (kind === 'collect') riskPay(this, j);
     return j;
   }
   /** Say yes to it. */
@@ -889,7 +901,7 @@ export class Sim {
   }
   jobText(j: Job) {
     const g = this.state.people[j.giver], at = this.directions(j.target), name = this.lotName(j.target), where = addressOf(this.city, lotOf(j.target)).text;
-    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect the ${money(owedOf(j))} ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}${this.bizAt(j.target)?.status === 'shut' ? '. It has closed down, so take it out in valuables' : ''}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
+    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect the ${money(owedOf(j))} ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}${this.bizAt(j.target)?.status === 'shut' ? '. It has closed down, so take it out in valuables' : ''}${cornerNote(this, j)}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
   }
   /** Load what you're holding into the car you last drove. */
   toTrunk(): Result {
@@ -916,7 +928,7 @@ export class Sim {
       if (!inGoods) this.crime(this.district(j.target), 3);
     }
     if (j.kind === 'collect') noteCollection(this, g);
-    j.done = true; this.state.dirty += j.pay; this.bump('jobs');
+    j.done = true; this.state.dirty += j.pay; this.bump('jobs'); if (j.kind === 'collect') collected(this, j);
     this.feel(g, 8, 'You did a job for them');
     this.state.jobs = this.state.jobs.filter(x => x !== j);
     return ok(`Job done. ${money(j.pay)} from ${g.first}.`);
