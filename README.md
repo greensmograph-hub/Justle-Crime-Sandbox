@@ -282,7 +282,9 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 
 A mash barrel takes 8 sugar and 4 water and gives a crate of mash in two days. A still turns mash, propane and 16 empty bottles into 16 bottles in six hours. `src/sim/shine.ts` (numbers in `SHINE`) is the rest: the first jar poured off while the still runs (skipped, half the batches come out rough, and rough liquor sells for less and costs trust), a fire that spreads to what stands nearby, the upscale places that spot fake top shelf, and weekend demand in bars. An oak barrel ages 16 bottles for five days into aged liquor. The bottling table needs printed labels. Liquor moves by the crate, never in pockets. A still loaded or running in an older save keeps its batch and its sugar goes back on the racks. `test/shine.test.ts` checks all of it, and the Moonshine run on the test tour plays it through.
 
-Six mash barrels, a still and a bottling table with four operators on day and night shifts, over 30 days with no raids, made about $820 a day after supplies and wages if every bottle sold at list price. With two runners doing the selling to shops it was about $220 a day, so the rest has to go through corners, clubs, the county family or your own hands.
+Each place with a still shares out its runs (`splitOf`, set on the phone under Empire): so much bottled, so much aged, and the rest sold plain, half bottled and a quarter aged until the player says otherwise. A share with no table or barrel to take it is sold plain. Operators load only what is set aside, and sellers leave it on the racks. Liquor's price falls a quarter as fast as other goods' as it sells (`SHINE.glut`).
+
+Six mash barrels, a still and a bottling table with four operators and two runners, over 30 days in 12 cities with no local raids, make about $800 a day after supplies and wages with 16 shops dealing, $750 with 8 and $900 with every shop that will. With local police raids left on it is $600 to $850. An oak barrel adds about $200. All the crew have to fit: more than a place can hide draws federal agents, who carry off the machines.
 
 ## Packaging weed
 

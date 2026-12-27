@@ -5,7 +5,7 @@
  * The machines and goods themselves are in data.ts. All of it is made-up game steps, not a recipe for anything.
  */
 import { hashSeed, Rng } from '../core/rng';
-import { FURN, ITEMS, ITEM_KEYS, spoken, type Item } from './data';
+import { FURN, ITEMS, ITEM_KEYS, spoken, type FurnKind, type Item } from './data';
 import { memberOf } from './crew';
 import type { Feature } from './features';
 import type { Biz, Furn, Person, Sim } from './sim';
@@ -20,10 +20,48 @@ export const SHINE = {
   fire: { odds: 0.07, reach: 1.9, spread: 0.6, rack: 16 },
   /** An upscale place knows a printed label for what it is, this often on any one day, and thinks this much less of you. */
   fake: { spot: 0.35, trust: -8, heat: 6 },
+  /** How a run is shared out until the player says otherwise, in hundredths, and the most set aside for one use. */ split: { bottle: 50, age: 25 }, aside: 16,
+  /** How much selling liquor brings its price down, against other goods: a town drinks more than it smokes. */ glut: 0.25,
   /** What a buyer thinks of being sold rough liquor. */ rough: -5,
   /** How much more bars want at the weekend, the last two days of every week. */ weekend: 1.5,
 };
-export interface Shine { /** Whether an old save has been brought over. */ since: boolean }
+/** What a place does with the moonshine off its still: a share of every run in hundredths for each, and the rest is sold plain. */
+export interface Split { bottle: number; age: number }
+export interface Shine { /** Whether an old save has been brought over. */ since: boolean; split?: Record<number, Split>; /** Bottles on each place's racks set aside and not yet loaded. */ due?: Record<number, Split> }
+
+// ---------- what goes where ----------
+const has = (sim: Sim, lot: number, k: FurnKind) => sim.state.furn.some(f => f.lot === lot && f.kind === k);
+/** The player's choice for a place. */
+export const splitOf = (sim: Sim, lot: number): Split => sim.state.x.shine.split?.[lot] ?? SHINE.split;
+/** The choice as it works out with what stands there: a share with nothing to take it is sold plain. */
+export const shares = (sim: Sim, lot: number): Split => { const q = splitOf(sim, lot); return { bottle: has(sim, lot, 'bottler') ? q.bottle : 0, age: has(sim, lot, 'oakbarrel') ? q.age : 0 }; };
+/** Whether a place shares out its moonshine. One with no still takes whatever is brought to it, as before. */
+export const splits = (sim: Sim, lot: number) => has(sim, lot, 'still');
+/** The bottles set aside at a place. The first look shares out what is already on the racks. */
+export function dueAt(sim: Sim, lot: number): Split {
+  const all = (sim.state.x.shine.due ??= {});
+  if (!all[lot]) { const n = sim.bizAt(lot)?.store.hooch ?? 0, q = shares(sim, lot); all[lot] = { bottle: Math.min(SHINE.aside, (n * q.bottle) / 100), age: Math.min(SHINE.aside, (n * q.age) / 100) }; }
+  return all[lot];
+}
+/** A run has come off a still: set each share of it aside. */
+export function shareOut(sim: Sim, lot: number, bottles: number) {
+  if (bottles <= 0) return;
+  const d = dueAt(sim, lot), q = shares(sim, lot);
+  for (const k of ['bottle', 'age'] as const) d[k] = q[k] ? Math.min(SHINE.aside, d[k] + (bottles * q[k]) / 100) : 0;
+}
+/** How much of the moonshine on the racks is spoken for, so sellers leave it. */
+export function setAside(sim: Sim, lot: number) { const d = dueAt(sim, lot), q = shares(sim, lot); return Math.floor((q.bottle ? d.bottle : 0) + (q.age ? d.age : 0)); }
+export type Use = keyof Split;
+export const useOf = (k: FurnKind): Use | null => (k === 'bottler' ? 'bottle' : k === 'oakbarrel' ? 'age' : null);
+/** Sets one share. The other gives way if the two would pass the whole run. */
+export function setSplit(sim: Sim, lot: number, use: Use, share: number) {
+  const q = { ...splitOf(sim, lot), [use]: share }, other: Use = use === 'age' ? 'bottle' : 'age';
+  q[other] = Math.min(q[other], 100 - share);
+  (sim.state.x.shine.split ??= {})[lot] = q;
+  // What is on the racks now is shared out again the new way.
+  if (sim.state.x.shine.due) delete sim.state.x.shine.due[lot];
+  dueAt(sim, lot);
+}
 
 /** Drink that bars want more of at the weekend. */
 export const LIQUOR: Item[] = ['hooch', 'topshelf', 'aged', 'rotgut'];

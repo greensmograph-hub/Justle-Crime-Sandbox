@@ -36,7 +36,8 @@ import { openBoard } from './board';
 import type { Action, Panel } from './panel';
 
 export type Level = 'bad' | 'bank' | 'you' | 'cash';
-const RANK: Record<Level, number> = { bad: 0, bank: 1, you: 2, cash: 3 };
+const RANK: Record<Level, number> = { bad: 0, bank: 1, you: 2, cash: 3 };import { openSplit, splitPlaces } from './shine';
+
 /** One fact in the inspector. `of` draws it as a bar. */
 export interface Fact { label: string; value: string; tone: Level; n?: number; of?: number }
 export interface Station { id: string; emoji: string; name: string; status: string; tone: Level; facts: Fact[]; acts: Action[] }
@@ -93,6 +94,7 @@ export function stations(g: Game, panel: Panel, b: Biz, doors: Doors): Station[]
     if (short.length) { const shop = supplier(g, short[0].i); if (shop) acts.push({ label: `Mark ${ITEMS[short[0].i].name.toLowerCase()} shop`, note: sim.lotName(shop.lot), run: () => markPlace(g, shop.lot) }); }
     if (bare && hz) acts.push(orderAct(g, hz.guard[0], lot));
     if (!isHere(g, lot)) acts.push({ label: 'Mark on map', run: () => markPlace(g, lot) });
+    if (k === 'still' && splitPlaces(sim).includes(b)) acts.unshift({ label: 'Share out the run', run: () => { openSplit(g, panel, lot); } });
     add(`m-${k}`, k === 'planter' ? '🌱' : def.runs ? '💽' : '⚙️', n > 1 ? `${def.name} ×${n}` : def.name, facts,
       pick(heat && heat.pace < 1 && ['bad', 'Overheating'], mold > 0 && ['bad', 'Mold'], pests && ['bad', 'Pests'], short.length > 0 && ['bank', `Low ${ITEMS[short[0].i].name.toLowerCase()}`], full > 0 && ['bank', 'Full up'], !!bare && ['bank', 'At risk'], ready > 0 && ['cash', 'Ready'], busy > 0 || def.runs ? ['you', 'Working'] : ['you', 'Idle'])!, acts);
   }
