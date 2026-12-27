@@ -2,6 +2,7 @@ import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, openBarn, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { TERMINAL } from './airport';
 import { fitReaders } from './fobs';
+import { supperFloor } from './nightspots';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
 import { shopBlocked } from './fixtures';
@@ -190,7 +191,7 @@ function plan(city: City, l: Lot): Plan {
 
   if (basement) {
     open(-1, 2.7);
-    const club = l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && style !== 'suburb' && rng.chance(0.08);
+    const club = !l.nightspot && (l.biz === 'bar' ? rng.chance(0.7) : !l.biz && style !== 'rowhouse' && style !== 'suburb' && rng.chance(0.08));
     if (club) {
       const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
       // Some of the roomier ones go down two storeys, with a balcony round the back.
@@ -276,7 +277,12 @@ function plan(city: City, l: Lot): Plan {
     backWay(level); for (const o of level.openings) if (o.type === 'back') o.place = id;
   } else {
     const r = room('passage', WALL, WALL, PASSAGE - 0.15, k.c0); merge(r, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
-    if (up) lease(PASSAGE, R);
+    if (l.nightspot === 'street' || l.nightspot === 'warehouse') {
+      // A club has the ground floor, off the way in. A warehouse hall keeps its height.
+      const hall = room('club', PASSAGE, WALL, R, front, unit('club', cellarClub(l.id)));
+      if (shed === 'hall') hall.high = levelY(1) + 2.9 - level.y;
+      intoHall(hall, 'inner', -1, hall.u0 + (hall.u1 - hall.u0) * 0.62);
+    } else if (up) lease(PASSAGE, R);
     else if (shed) {
       const units = shedUnits(l), office = shedOffice(l);
       units.forEach(([a, b], i) => {
@@ -339,6 +345,12 @@ function plan(city: City, l: Lot): Plan {
       skip(() => { if (use === 'offices') suites(false); else split(WALL, R, 5.4, (a, b) => home(b - a < 6.6 ? 'studio' : 'flat', a, b)); split(bx, R, 4, () => { unit('studio'); }); });
       continue;
     }
+    if (l.nightspot === 'supper' && n === supperFloor(l)) {
+      // A supper club takes the whole floor, with its staff room behind the stairs.
+      const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
+      intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
+      continue;
+    }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;
     // An office suite for a business takes this floor over, or a warehouse below reaches up through it.
     const taken = n === 1 && (up > 0 || shed === 'hall' || highBay(l)), normal = () => {
@@ -360,7 +372,7 @@ function plan(city: City, l: Lot): Plan {
       if (v0 > WALL + 0.1) { room('stock', a, WALL, b, v0 - 0.12, l.id); door('staff', b - 0.9, v0 - 0.06, 'u'); }
       if (rest) lease(...rest, 'offices');
     }
-    if (taken && shed && shedOffice(l)) { const id = besideId(l, 9); intoHall(room('office', shedOffice(l)!, WALL, R, front, unit('office', id)), 'unit', id); }
+    if (taken && shed && !l.nightspot && shedOffice(l)) { const id = besideId(l, 9); intoHall(room('office', shedOffice(l)!, WALL, R, front, unit('office', id)), 'unit', id); }
     // Behind the stairs: small studios in homes, a kitchen for office workers, a plant room anywhere too narrow.
     const studios = () => split(bx, R, 4, (a, b) => { const id = unit('studio'); intoHall(room('studio', a, k.s0, b, k.back, id), 'unit', id); }), narrow = R - bx < 4;
     if (use !== 'offices' && !narrow && ((taken && up) || let_)) skip(studios); // a floor with a business on it is an office floor right through

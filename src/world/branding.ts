@@ -113,18 +113,23 @@ export function firmLook(name: string): Look { const [logo, lines] = FIRM[name.s
 const cities = new WeakMap<City, Map<number, Branding>>();
 export const kindOf = (city: City, l: Lot): DistrictKind => { const b = city.blocks[l.block]; return b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind; };
 /** How the business in this building presents itself. */
+const NIGHT: Record<NonNullable<Lot['nightspot']>, Look> = {
+  street: { board: 0x1a1220, ink: 0xff4a90, accent: 0x40c0ff, lettering: 'script', caps: false, logo: 'star', frame: 'bare', slogan: 'Dancing till 4' },
+  warehouse: { board: 0x141418, ink: 0x70ff40, accent: 0xd040ff, lettering: 'narrow', caps: true, logo: 'star', frame: 'bare', slogan: 'All night' },
+  supper: { board: 0x101830, ink: 0xf0d060, accent: 0xc89c48, lettering: 'serif', caps: true, logo: 'star', frame: 'ring', slogan: 'Top floor' },
+};
 export function brandingOf(city: City, l: Lot): Branding {
   let known = cities.get(city); if (!known) cities.set(city, (known = new Map())); let b = known.get(l.id);
   if (!b || b.name !== l.name) known.set(l.id, (b = work(city, l))); return b;
 }
 function work(city: City, l: Lot): Branding {
   const r = new Rng((city.seed ^ Math.imul(l.id + 11, 0x9e3779b1)) >>> 0), kind = kindOf(city, l), wealth: Wealth = wealthOf(kind), chain = brandOf(l) ? chainLook(l.brand!) : null, lines = l.biz ? LINES[l.biz] : undefined, [w0, w1] = WORN[kind];
-  const pairs = wealth === 2 ? [...SMART, ...SMART, ...LOUD] : wealth === 0 ? [...LOUD, ...PLAIN] : [...PLAIN, ...SMART, ...LOUD], logo: Logo = l.civic ?? (l.biz as Place | null) ?? 'star', firm = !l.biz && !l.civic ? corporationOf(city, l) : null;
-  const own: Look = firm ? firmLook(firm.name) : l.civic || isStation(l) ? { board: l.civic === 'police' || isStation(l) ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
+  const pairs = wealth === 2 ? [...SMART, ...SMART, ...LOUD] : wealth === 0 ? [...LOUD, ...PLAIN] : [...PLAIN, ...SMART, ...LOUD], logo: Logo = l.civic ?? (l.biz as Place | null) ?? 'star', firm = !l.biz && !l.civic && !l.nightspot ? corporationOf(city, l) : null;
+  const own: Look = l.nightspot ? NIGHT[l.nightspot] : firm ? firmLook(firm.name) : l.civic || isStation(l) ? { board: l.civic === 'police' || isStation(l) ? 0x16285c : 0x9a1f1f, ink: 0xf2e6c9, accent: 0xffffff, lettering: 'narrow', caps: true, logo, frame: 'bare', slogan: '' }
     : l.biz === 'bank' ? { board: 0x1f3d30, ink: 0xe8d090, accent: 0xb89850, lettering: 'serif', caps: true, logo: 'bank', frame: 'ring', slogan: LINES.bank!.slogans[city.seed % 3] }
     : (() => { const [board, ink, accent] = r.pick(pairs); return { board, ink, accent, lettering: r.weighted(TYPES), caps: r.chance(0.62), logo, frame: r.weighted<Frame>([['bare', 3], ['disc', 2], ['tile', 1], ['ring', 1]]), slogan: r.pick(lines?.slogans ?? ['']) }; })();
-  const lean = (l.biz && LEAN[l.biz]) || {}, picked = r.weighted(FORMS[kind].map(([f, n]): [Form, number] => [f, n * (lean[f] ?? 1)])), form: Form = chain?.form ?? (l.civic || firm || !l.biz ? 'letters' : l.biz === 'bank' ? 'letters' : picked);
-  const look = chain ?? own, name = firm?.name ?? l.name, [main, sub] = parts(name), up = shopLevel(l) > 0, wear = chain ? r.range(w0, w1) * 0.6 : l.civic || firm ? 0.1 : r.range(w0, w1);
+  const lean = (l.biz && LEAN[l.biz]) || {}, picked = r.weighted(FORMS[kind].map(([f, n]): [Form, number] => [f, n * (lean[f] ?? 1)])), form: Form = chain?.form ?? (l.nightspot ? 'neon' : l.civic || firm || !l.biz ? 'letters' : l.biz === 'bank' ? 'letters' : picked);
+  const look = chain ?? own, name = firm?.name ?? l.name, [main, sub] = parts(name), up = shopLevel(l) > 0, wear = chain ? r.range(w0, w1) * 0.6 : l.civic || firm || l.nightspot ? 0.1 : r.range(w0, w1);
   const hang = !!l.biz && l.floors > 1 && !l.slant && !l.yard && !l.mark && lotFrame(l).w > 5 && r.chance({ downtown: 0.4, oldtown: 0.75, rowhouse: 0.45, projects: 0.4, industrial: 0.15, suburb: 0.3 }[kind]);
   return {
     ...look, ink: legible(look.board, look.ink), name, main, sub: up ? (sub ? `${sub} · 2nd floor` : '2nd floor') : sub, form, lettering: form === 'hand' ? 'marker' : l.biz === 'arcade' && !chain ? 'digital' : look.lettering,
@@ -133,4 +138,4 @@ function work(city: City, l: Lot): Branding {
   };
 }
 /** Buildings that carry a name of their own on the front although they are no business of their own: public ones, hotels, and the seats of corporations. */
-export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.civic || isStation(l) || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }
+export function namedOnly(city: City): Lot[] { const inns = new Set(hotelsOf(city).map(h => h.lot)); return city.lots.filter(l => !l.biz && (l.nightspot || l.civic || isStation(l) || inns.has(l.id) || (!l.mark && !l.slant && corporationOf(city, l) && (!l.grown || officeTenants(city, l).some(t => t.name === corporationOf(city, l)!.name))))); }

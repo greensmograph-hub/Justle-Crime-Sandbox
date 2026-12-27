@@ -141,7 +141,7 @@ export class Ambience {
   }
   private cellar(l: Lot): Point | null {
     let p = this.cellars.get(l.id); if (p !== undefined) return p;
-    const level = planOf(this.g.city, l.id).levels.find(v => v.n < 0), r = level?.rooms.find(q => q.kind === 'club'); p = null;
+    const level = planOf(this.g.city, l.id).levels.find(v => v.rooms.some(q => q.kind === 'club')), r = level?.rooms.find(q => q.kind === 'club'); p = null;
     if (r) { const [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); p = { x, y: level!.y + 1.7, z }; }
     this.cellars.set(l.id, p); return p;
   }

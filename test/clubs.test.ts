@@ -82,7 +82,7 @@ describe('where clubs fit in', () => {
   it('sends some of its crowd to the tables', () => { const { s, lot, h } = place(40, ['slots']); denAt(s, lot).bank = 2000; const base = pull(s, lot); h.crowd = 12; expect(pull(s, lot)).toBeCloseTo(base + 12 * CLUB.gamblers); });
   it('can be a cellar club the player buys', () => {
     let found = 0; for (const seed of [1, 2, 3, 7920]) {
-      const s = new Sim(seed), l = s.city.lots.find(x => unitOf(s.city, cellarClub(x.id))); if (!l) continue; found++; const lot = cellarClub(l.id); expect(lotOf(lot)).toBe(l.id); expect(placeY(s.city, lot)).toBeLessThan(0);
+      const s = new Sim(seed), l = s.city.lots.find(x => !x.nightspot && unitOf(s.city, cellarClub(x.id))); if (!l) continue; found++; const lot = cellarClub(l.id); expect(lotOf(lot)).toBe(l.id); expect(placeY(s.city, lot)).toBeLessThan(0);
       s.state.bank = 10000; expect(s.buyFlat(lot)).toMatchObject({ ok: true }); expect(s.bizAt(lot)!.faction).toBe(0); let put = false; for (let v = 0.5; v < 40 && !put; v += 0.5) for (let u = 0.5; u < 40 && !put; u += 0.5) put = s.fits(lot, 'clubbar', u, v, 0); expect(put, `bar fits in ${seed}`).toBe(true);
       s.advance(24);
     } expect(found).toBeGreaterThan(0);

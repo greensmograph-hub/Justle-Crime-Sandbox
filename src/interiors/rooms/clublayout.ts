@@ -155,7 +155,7 @@ export function CLUB(k: Kit) {
   const door = k.level.openings.find(o => o.type && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.3 && o.u > k.room.u0 && o.u < k.room.u1);
   const way = door ? door.u - k.room.u0 : k.w * 0.62; k.claim(way - 0.6, k.d - 2, way + 0.6, k.d);
   // What this one puts on.
-  const show = k.rng.pick<Show>(['dj', 'live', 'cabaret', 'cards']);
+  const spot = k.plan.lot.nightspot, show = k.rng.pick<Show>(spot === 'supper' ? ['live', 'cabaret'] : spot === 'warehouse' ? ['dj', 'dj', 'live'] : ['dj', 'live', 'cabaret', 'cards']);
   // The band, the dealers and the rest of the staff count toward who fits, so fewer guests come to see them.
   let room = show === 'dj' ? 10 : 7; const guests: Guests = n => { const m = Math.min(room, Math.max(0, n - (k.rng.chance(0.3) ? 1 : 0))); room -= m; return m; };
   clubRooms(k, way, guests);
