@@ -536,6 +536,7 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
 - `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
 - `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.
+- **Lock picks** are the pocket item `picks` (`src/sim/picks.ts`), and take pocket room like any other. Open every lock game through `startPick` in `src/game/pick.ts`, which asks for a pick, breaks one per slip and says what to do with none. `sellsPicks` says who sells them; the rows are in `src/ui/picks.ts`. They are not contraband, so no shop or runner trades them: `frisk` and `busted` take them on their own.
 
 ## Cars
 

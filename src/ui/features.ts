@@ -15,6 +15,7 @@ import { heistScreen } from './heist';
 import { needsScreen } from './needs';
 import { politicsScreen } from './politics';
 import { streetScreen } from './street';
+import { picksScreen } from './picks';
 import { personaScreen } from './persona';
 import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
@@ -87,7 +88,7 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
+export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, picksScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,

@@ -8,6 +8,7 @@ import { money } from '../core/money';
 import type { DistrictKind } from '../world/city';
 import { away } from './crew';
 import { ITEM_KEYS } from './data';
+import { friskPicks } from './picks';
 import type { Feature } from './features';
 import { gradeOf } from './grade';
 import { contraband } from './laws';
@@ -95,7 +96,8 @@ export function dressUp(sim: Sim): Result {
 /** An officer goes through the player's pockets. Returns what to tell them. */
 export function frisk(sim: Sim, district: number): string {
   sim.bump('frisked'); const s = sim.state, held = ITEM_KEYS.filter(k => s.bag[k] > 0 && contraband(sim, k));
-  if (held.length) { for (const k of held) s.bag[k] = 0; sim.crime(district, FLASH.found); return 'They turn out your pockets and keep what they find.'; }
+  if (held.length) { for (const k of held) s.bag[k] = 0; s.bag.picks = 0; sim.crime(district, FLASH.found); return 'They turn out your pockets and keep what they find.'; }
+  if (friskPicks(sim)) return 'They find your lock picks and keep them.';
   if (s.dirty > FLASH.cash) { const n = Math.round(s.dirty * FLASH.cut); s.dirty -= n; return `"That's a lot of paper for a walk." ${money(n)} of it goes in their pocket.`; }
   return '"Move along." You had nothing on you.';
 }
