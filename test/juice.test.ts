@@ -21,7 +21,7 @@ describe('juice', () => {
     const { g, sfx } = game();
     collected(g, { kind: 'oven' } as Furn);
     expect(g.puffs.map(p => p.kind)).toEqual(['steam']);
-    collected(g, { kind: 'still' } as Furn);
+    collected(g, { kind: 'laminator' } as Furn);
     expect(sfx.mock.calls.at(-1)).toEqual(['cash']);
   });
 });

@@ -102,17 +102,45 @@ export class Heat extends Job {
   }
 }
 
-/** Fills five containers to the line, one after another. `lumpy` drops pieces of different sizes instead of a stream. */
+/**
+ * The first jar off the still. It runs cloudy and then clears: swing the good jar under the spout once it does. Early lets
+ * the bad stuff in; late only wastes a little, so when in doubt, wait.
+ */
+export class FirstJar extends Job {
+  time = 0; /** When it runs clear, in seconds. */ readonly clear: number; /** When the jars were swapped, or 0. */ swapped = 0; readonly room: number; private drip = 0;
+  static readonly LONG = 11;
+  constructor(hand = 1, random: () => number = Math.random) { super(hand, random); this.clear = 3.5 + random() * 3; this.room = 0.9 * (0.5 + hand / 2); }
+  /** How cloudy what comes out is, 1 to 0, with a waver so that counting alone is no good. */
+  get cloudy() { const left = (this.clear - this.time) / this.clear; return clamp(left <= 0 ? 0 : 0.12 + 0.88 * left + 0.07 * Math.sin(this.time * 7)); }
+  protected tap(down: boolean) {
+    if (!down || this.swapped) return;
+    this.swapped = this.time; this.sounds.push('pin');
+    const off = this.time - this.clear;
+    this.finish(off < 0 ? 1 + off / (this.room * 2.5) : 1 - Math.max(0, off - this.room) * 0.12);
+  }
+  protected run(dt: number) {
+    this.time += dt;
+    if ((this.drip -= dt) <= 0) { this.drip = 0.45; this.sounds.push('drip'); }
+    // Left alone, it all runs into one jar.
+    if (this.time >= FirstJar.LONG) this.finish(0);
+  }
+}
+
+/** Fills five containers to the line, one after another. `lumpy` drops pieces of different sizes instead of a stream, `chunky` ones few and big. */
 export class Fill extends Job {
-  readonly level = [0, 0, 0, 0, 0]; at = 0; readonly line: number[]; readonly slack: number; /** Still falling after you let go. */ tail = 0; private flow = 0; private wait = 0; private rest = 0; /** Size of the last lump. */ lump = 0; marks: number[] = [];
-  constructor(readonly lumpy: boolean, hand = 1, random: () => number = Math.random) { super(hand, random); this.line = this.level.map(() => 0.62 + random() * 0.24); this.slack = (lumpy ? 0.1 : 0.07) * (0.5 + hand / 2); }
-  private pouring = 0; static readonly FASTEST = 0.07;
+  readonly level = [0, 0, 0, 0, 0]; at = 0; readonly line: number[]; readonly slack: number; /** Still falling after you let go. */ tail = 0; private flow = 0; private wait = 0; private rest = 0; /** Size of the last lump. */ lump = 0; marks: number[] = []; /** The lumps in each container, bottom first. */ readonly pieces: number[][] = [[], [], [], [], []];
+  constructor(readonly lumpy: boolean, hand = 1, random: () => number = Math.random, readonly chunky = false) { super(hand, random); this.line = this.level.map(() => 0.62 + random() * 0.24); this.slack = (lumpy ? 0.1 : 0.07) * (0.5 + hand / 2); }
+  private pouring = 0;
+  /** Seconds between lumps: the wait after the first, how much of it goes for each second the hand stays down, and the least. */
+  static readonly SLOWEST = 0.3; static readonly QUICKEN = 0.3; static readonly FASTEST = 0.07;
+  /** A lump's least size, and how much more it can be, as shares of a container. Buds going into a bag are whole ones. */
+  static readonly BUD: [number, number] = [0.03, 0.09]; static readonly BIG_BUD: [number, number] = [0.1, 0.05];
   protected tap(down: boolean) { if (down) { this.rest = 0; this.wait = 0; this.pouring = 0; } else if (!this.lumpy) this.tail = this.flow * 0.1; }
   protected run(dt: number) {
     const i = this.at; let add = 0;
     if (this.held && this.lumpy) { // The longer the hand stays on the scoop the faster they come, so the last ones need watching.
       this.pouring += dt;
-      if ((this.wait -= dt) <= 0) { this.wait = Math.max(Fill.FASTEST, 0.3 - this.pouring * 0.09); add = this.lump = 0.03 + this.random() * 0.09; this.sounds.push('tick'); } }
+      if ((this.wait -= dt) <= 0 && this.level[i] < 1) { this.wait = Math.max(Fill.FASTEST, Fill.SLOWEST - this.pouring * Fill.QUICKEN); const [least, more] = this.chunky ? Fill.BIG_BUD : Fill.BUD; add = this.lump = least + this.random() * more; this.pieces[i].push(add); this.sounds.push('tick'); } }
     else if (this.held) { this.flow = Math.min(0.62, this.flow + dt * 0.5); add = this.flow * dt; this.sounds.push('pour'); }
     else { add = Math.min(this.tail, dt * 0.25); this.tail -= add; this.flow = 0; }
     this.level[i] = Math.min(1, this.level[i] + add);
@@ -297,12 +325,12 @@ export class Mist extends Job {
 
 const JOBS: Record<Task, (hand: number) => Job> = {
   mist: h => new Mist(h),
-  sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
+  sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), jar: h => new FirstJar(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
   cut: h => new Cut(h), harvest: h => new Harvest(h), load: h => new Load(h),
   roll: h => new Roll(h), lay: h => new Lay(h),
 };
-export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', cut: 'Cutting', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
+export const newJob = (task: Task, hand: number, kind?: FurnKind): Job => (kind === 'bagger' ? new Fill(true, hand, Math.random, true) : JOBS[task](hand));
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', jar: 'The first jar', fill: 'Filling', weigh: 'Jarring', cut: 'Cutting', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
 /** What the player is asked to do, by machine. */
-export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', bagger: 'Bag it by hand', dryer: 'Jar it by hand', cutting: 'Cut it yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
+export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Pour off the first jar', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', bagger: 'Bag it by hand', dryer: 'Jar it by hand', cutting: 'Cut it yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${(kind === 'bagger' ? 'Bagging' : TITLE[task]).toLowerCase()}`);

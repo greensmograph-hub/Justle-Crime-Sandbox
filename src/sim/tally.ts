@@ -3,6 +3,7 @@
  * three days before it. A sale is put against the place the goods left from. What you sell from your own pockets, and
  * what a van sells on its round, can't be traced to a place and is kept under `OWN`.
  */
+import { LIQUOR } from './shine';
 import { isWeed } from './packaging';
 import type { Item } from './data';
 import { level } from './flash';
@@ -23,10 +24,14 @@ export function noteMade(sim: Sim, lot: number, out: Partial<Record<Item, number
   l.cash += cash; l.clicks += clicks;
   const green = (out.weed ?? 0) + (out.shake ?? 0); if (green > 0) sim.bump('weedGrown', green);
   if (out.baggies) sim.bump('weedBagged', out.baggies);
+  if (out.mash) sim.bump('mashed', out.mash);
+  if (out.topshelf) sim.bump('shineBottled', out.topshelf);
+  if (out.aged) sim.bump('shineAged', out.aged);
 }
 export function noteSold(sim: Sim, lot: number, k: Item | null, n: number, money: number) {
   const l = today(sim, lot); if (k) plus(l.sold, k, n); l.money += money;
   // Running totals for the test tour's scenarios.
+  if (k && LIQUOR.includes(k)) { sim.bump('shineSold', n); sim.bump('shineCash', money); }
   if (k && isWeed(k)) { sim.bump('weedSold', n); sim.bump('weedCash', money); if (level(sim).respect) sim.bump('flashCash', money); }
 }
 

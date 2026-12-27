@@ -32,7 +32,8 @@ import { makeNamer } from '../world/names';
 import { onCar } from './carstore';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { noteMade, noteSold, OWN } from './tally';
-import { cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
+import { canWork, cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
+import { LIQUOR, SHINE, caught, firstJar, soured, weekend, workerPour } from './shine';
 import { DEFAULTS, POLICE, RIVALS, type Options } from './options';
 import { looksAfter } from './posts';
 import { dark, lockedOut } from './lease';
@@ -123,7 +124,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert', 'baggies'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert', 'baggies', 'propane', 'empties', 'labels', 'rotgut', 'aged'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -487,6 +488,7 @@ export class Sim {
   sell(b: Biz, item: Item): Result {
     const owner = this.state.people[b.owner], supply = this.uses(b).includes(item);
     if (!this.canDeal(b) && !(supply && this.canSupply(b))) return no(b.faction > 0 ? `This place answers to the ${this.factionName(b.faction)}.` : crewBars(this, b) ? 'A corner crew decides who sells here. Talk to them first.' : isStraight(this, b) ? `${owner.first} doesn't deal in that sort of thing.` : `${owner.first} doesn't trust you enough.`);
+    if (caught(this, b, item)) return no(`${owner?.first ?? 'They'} looks hard at the label. "That is not what it says it is."`);
     const have = this.carrying(item), n = Math.min(have, b.demand[item] ?? 0);
     if (n < 1) return no((b.demand[item] ?? 0) < 1 ? 'Fully stocked. Come back in a day or two.' : "You don't have any.");
     const total = n * this.price(b, item), t = TIERS[this.tierOf(b)];
@@ -494,7 +496,7 @@ export class Sim {
     this.bump('sales'); this.bump('earned', total);
     // Trust comes from doing business today, not from slicing one sale into ten.
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
-    b.dealDay = this.state.day; if (isWeed(item)) this.bump('weedShop');
+    b.dealDay = this.state.day; if (isWeed(item)) this.bump('weedShop'); soured(this, b, item);
     if (supply) soldTo(this, b, total);
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5 * heatOf(item), this.keeper(b));
     return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
@@ -780,11 +782,11 @@ export class Sim {
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
       else if (f.left <= 1e-6) {
         const had = yieldOf(f), cash = cashOf(f);
-        f.left = 0; f.done++; const spoiled = finishBatch(f); if (spoiled) this.bump('weedSpoiled', spoiled); batchDone(this, f);
+        f.left = 0; f.done++; const rough = firstJar(this, f), spoiled = finishBatch(f); if (spoiled) this.bump('weedSpoiled', spoiled); batchDone(this, f);
         const got = yieldOf(f); for (const k of Object.keys(got) as Item[]) got[k]! -= had[k] ?? 0;
         noteMade(this, f.lot, got, cashOf(f) - cash);
         const wrong = finishRisk(this, f); delete f.flaw;
-        if (wrong) this.say(wrong, 'bad'); else this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good');
+        if (wrong || rough) this.say(wrong || rough, 'bad'); else this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good');
       }
     }
     // Machines stop when three batches are waiting to be emptied.
@@ -1074,6 +1076,7 @@ export class Sim {
       const spare = from.store[item] - (keep[item] ?? 0); if (spare < 1) continue;
       const b = s.biz.filter(x => this.canDeal(x) && !this.isClosed(x) && (x.demand[item] ?? 0) >= 2).sort((a, c) => (c.demand[item] ?? 0) - (a.demand[item] ?? 0))[0];
       if (!b) continue;
+      if (caught(this, b, item)) { this.say(`${this.lotName(b.lot)} saw through the label on ${p.first}'s bottles`, 'bad'); continue; }
       const car = vanOf(this, p), n = Math.min(Math.floor(5 * this.bend('work', p, p.post) * (car && car.wear < 1 ? ROUTES.runner : 1) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
       from.store[item] -= n; if (car) car.wear = Math.min(1, car.wear + 0.003); if (ambushed(this, p, this.lot(b).corner)) return;
       if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p) * heatOf(item))) { b.demand[item]! -= n; if (isWeed(item)) this.bump('weedSeized', n); this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
@@ -1084,7 +1087,7 @@ export class Sim {
   /** Somebody on the payroll sells to a shop. Returns what they bring back, which is `share` of the price. */
   handOver(p: Person, b: Biz, item: Item, n: number, share: number) {
     const d = this.district(b.lot), total = Math.round(n * this.price(b, item) * share);
-    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); if (contraband(this, item)) this.crime(d, heatOf(item), p); dealt(this, item, n);
+    b.demand[item]! -= n; this.glut(d, item, n); this.bump('earned', total); if (contraband(this, item)) this.crime(d, heatOf(item), p); dealt(this, item, n); soured(this, b, item);
     return total;
   }
   /** Operators run the machines that are theirs from the racks, so chains feed themselves, and they buy supplies that run out. */
@@ -1093,11 +1096,12 @@ export class Sim {
     for (const f of this.furnIn(b.lot)) {
       const r = FURN[f.kind].recipe; if (!r || !looksAfter(this, p, f)) continue;
       if (f.done) {
-        const out = yieldOf(f), main = (Object.keys(out) as Item[])[0], more = main ? extraFrom(this, p, out[main]!) : 0; if (main) out[main]! += more; const n = Object.values(out).reduce((a, c) => a + c, 0);
+        const out = yieldOf(f), main = (Object.keys(out) as Item[])[0], more = main && main !== 'mash' ? extraFrom(this, p, out[main]!) : 0 /* a barrel of mash is one thing, and can't be half spilled */; if (main) out[main]! += more; const n = Object.values(out).reduce((a, c) => a + c, 0);
         if (n <= this.storeRoom(b)) { for (const k of Object.keys(out) as Item[]) b.store[k] += out[k]!; if (main) noteMade(this, b.lot, { [main]: more }); s.dirty += cashOf(f); for (let i = 0; i < f.done; i++) learn(this, p, CREW.learn.batch, 'batches'); f.done = 0; f.extra = 0; delete f.shake; }
       }
       // Keep water on the racks for the plants already growing.
       if (f.kind === 'planter' && b.store.water < 1) { const n = 2 - b.store.water, cost = Math.ceil(n * ITEMS.water.price * 1.15); if (s.dirty > cost + 100) { s.dirty -= cost; this.bump('paidSupplies', cost); b.store.water += n; } }
+      this.pourOff(p, f);
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[], want = (k: Item) => (k === 'dtgink' ? INK_TANK : r.needs[k]!);
       for (const k of keys) {
@@ -1105,9 +1109,11 @@ export class Sim {
         if (lack > 0 && !ITEMS[k].illegal && s.dirty > cost + 100) { s.dirty -= cost; b.store[k] += lack; }
       }
       if (keys.every(k => (f.load[k] ?? 0) + b.store[k] >= r.needs[k]!)) for (const k of keys) { const a = Math.max(0, Math.min(b.store[k], want(k) - (f.load[k] ?? 0))); b.store[k] -= a; f.load[k] = (f.load[k] ?? 0) + a; }
-      this.work(f, 0);
+      this.work(f, 0); this.pourOff(p, f);
     }
   }
+  /** An operator at a still pours off the first jar, better with experience. */
+  private pourOff(p: Person, f: Furn) { if (f.kind === 'still' && canWork(f)) f.care = workerPour(this, p); }
   private daily() {
     const s = this.state;
     s.deposited = 0;
@@ -1161,7 +1167,7 @@ export class Sim {
       // Customers use up what the shop bought from you, and suppliers refill its own shelves.
       const rival = this.control(this.lot(b).corner), supplied = rival > 0 && !isTied(this, b.lot);
       for (const i of Object.keys(spec.buys) as Item[]) {
-        const max = Math.round(spec.buys[i]! * appetite(this, b.lot)), used = Math.ceil(max * 0.45 * foot * (supplied ? 0.6 : 1));
+        const usual = Math.round(spec.buys[i]! * appetite(this, b.lot)), max = k === 'bar' && weekend(s.day) && LIQUOR.includes(i) ? Math.round(usual * SHINE.weekend) : usual, used = Math.ceil(usual * 0.45 * foot * (supplied ? 0.6 : 1)) + max - usual;
         b.demand[i] = Math.min(max, (b.demand[i] ?? 0) + used);
       }
       const uses = this.uses(b); let lacked = 0;

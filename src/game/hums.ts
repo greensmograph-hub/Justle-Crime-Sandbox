@@ -11,7 +11,7 @@ export interface Emitter extends Point { id: string; loop: Loop; /** How loud it
 /** What each machine sounds like, and when: always, only while it works, or only with guests in. */
 const VOICES: Partial<Record<FurnKind, { loop: Loop; level: number; rate?: number; reach?: number; when?: 'working' | 'guests' | 'power' }>> = {
   computer: { loop: 'hdd', level: 0.07 }, filter: { loop: 'filter', level: 0.08 }, burner: { loop: 'tower', level: 0.09, when: 'working' },
-  still: { loop: 'still', level: 0.16, when: 'working' }, press: { loop: 'printer', level: 0.11, when: 'working' }, printer: { loop: 'printer', level: 0.1, rate: 0.82, when: 'working' },
+  mashbarrel: { loop: 'still', level: 0.07, rate: 0.55, when: 'working' }, still: { loop: 'still', level: 0.16, when: 'working' }, press: { loop: 'printer', level: 0.11, when: 'working' }, printer: { loop: 'printer', level: 0.1, rate: 0.82, when: 'working' },
   jeanssew: { loop: 'stitch', level: 0.1, when: 'working' }, bagsew: { loop: 'stitch', level: 0.1, rate: 0.88, when: 'working' },
   bikejig: { loop: 'filter', level: 0.08, rate: 1.5, when: 'working' },
   rig: { loop: 'fans', level: 0.09, rate: 1.12 }, node: { loop: 'fans', level: 0.07 }, netrack: { loop: 'fans', level: 0.06, rate: 0.92 }, server: { loop: 'fans', level: 0.05, rate: 0.85 }, drives: { loop: 'hdd', level: 0.06, rate: 1.1 },

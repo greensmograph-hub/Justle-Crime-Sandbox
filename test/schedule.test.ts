@@ -43,7 +43,7 @@ describe('shifts', () => {
     const s = new Sim(5), p = hire(s, hands(s, 1)[0]), half = s.wage(p); setShift(s, p, 'all'); const whole = s.wage(p); expect(half).toBeLessThan(whole); expect(half * 2).toBeGreaterThan(whole);
   });
   it('are worked, and nothing gets done outside them', () => {
-    const s = new Sim(4), b = own(s, shop(s, 'laundry', 'diner')), p = hire(s, hands(s, 1)[0]), still = furnish(s, b.lot, 'still')!; s.assign(p, 'operator', b.lot); s.state.dirty = 5000; b.store.sugar = 40;
+    const s = new Sim(4), b = own(s, shop(s, 'laundry', 'diner')), p = hire(s, hands(s, 1)[0]), still = furnish(s, b.lot, 'still')!; s.assign(p, 'operator', b.lot); s.state.dirty = 5000; Object.assign(b.store, { mash: 1, propane: 1, empties: 16 });
     setShift(s, p, 'night'); s.state.hour = 10; s.advance(3); expect(still.left).toBe(0); expect(dueIn(s, p)).toBe(7); s.advance(8); expect(still.left).toBeGreaterThan(0);
   });
   it('survive any jump in time', () => {

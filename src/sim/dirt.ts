@@ -44,7 +44,7 @@ export const CLEAN_TOOLS: Record<CleanTool, { name: string; price: number; note:
 };
 
 /** Machines that spill soil, soot, oil, or scraps as they run. */
-const MESSY_MACHINES = new Set<Furn['kind']>(['planter', 'oven', 'still', 'lift', 'bikejig', 'crucible', 'cutting', 'strip']);
+const MESSY_MACHINES = new Set<Furn['kind']>(['planter', 'oven', 'mashbarrel', 'still', 'lift', 'bikejig', 'crucible', 'cutting', 'strip']);
 
 export const DIRT = {
   /** Tiny dust settling in an empty, idle place, per hour (~0.24/day). */
