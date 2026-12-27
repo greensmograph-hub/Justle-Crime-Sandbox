@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- People's clothes: cloth folds are drawn a new way, to get rid of the thin lines over them. Vests, sleeves, tank tops, collars and cuffs fit better, long hair hangs as one piece, and motorcycle riders wear full-face helmets.
 - Brick is now bought from its own cartel. Once you hold some, or somebody sells on your corner and you have earned $2,500, a supplier waits for you in a garage. Brick starts at $80, falls to $65 as you pay for orders, comes in bigger loads each time, and can be taken on two days' credit. This cartel is loud: it asks to borrow a guard or to leave a package, and collects its debts.
 - Homemade Brick is gone, with ember clay, raw slabs, the clay kneader and the block kiln. A save that had any gets the price back in cash, and Brick still in a kiln lands on your racks.
 - Stick-up crews go after a big stash of Brick, ten or more in one place with five chips counting as one. A guard holds most of them off, and a hidden room keeps it out of sight.

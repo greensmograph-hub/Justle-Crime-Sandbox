@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
 import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
-import { lookFor, settle, wear } from '../src/render/peopleLooks';
+import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
 import { UPPER_W, length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
@@ -12,6 +12,31 @@ const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t },
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {
+  it('fit a helmet only on motorcycles and leave the saved outfit alone', () => {
+    const original = wear(lookFor({ seed: 27, kind: 'civ' }), { hat: 'cap', top: 'jacket' });
+    const saved = structuredClone(original);
+    expect(riderLook(original)).toBe(original);
+    expect(riderLook(original, 0, 0)).toBe(original);
+    expect(riderLook(original, -0.2, 1)).toBe(original);
+    for (const lean of [0, -0.25, 0.3]) {
+      const rider = riderLook(original, lean);
+      expect(rider.hat).toBe('helmet');
+      expect(rider.topColor).toBe(original.topColor);
+      expect(rider.print).toBe(original.print);
+    }
+    expect(original).toEqual(saved);
+  });
+  it('join both edges of gathered hair in position and lighting', () => {
+    const v = new Float32Array(VERTS * 4), [start, end] = PARTS.drape;
+    for (const hairKind of ['tail', 'bun'] as const) {
+      dress({ ...lookFor({ seed: 11, kind: 'civ' }), hat: 'none', hairKind }, v);
+      const cols = (end - start) / 6;
+      for (let i = start; i < end; i += cols) {
+        const j = i + cols - 1;
+        expect(v.slice(i * 4, i * 4 + 4)).toEqual(v.slice(j * 4, j * 4 + 4));
+      }
+    }
+  });
   it('stay inside the drawing budget', () => {
     expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(910); expect(DETAIL[2]).toBeLessThanOrEqual(400);
     expect(NEAR.most * DETAIL[0] + MIDDLE.most * DETAIL[1] + (MAX - NEAR.most - MIDDLE.most) * DETAIL[2]).toBeLessThan(150000);

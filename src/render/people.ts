@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BODY, BONES, FACE, FIXED, HIGH, LODS, VERTS, WIDE, bone, dress, type Look } from './peopleBody';
 import { grip } from './peopleGrip';
-import { lookFor, wear, type Who } from './peopleLooks';
+import { lookFor, riderLook, wear, type Who } from './peopleLooks';
 import { paint } from './peoplePaint';
 import type { Room, Scene } from './wardrobe';
 import { length, solve, travel, type Clip, type Pose, type Reach } from './peopleMotion';
@@ -81,7 +81,7 @@ export class PeopleView {
   }
   /** Works out a person's body and clothes, once, when they first come into view. */
   private outfit(s: Slot, b: Body, renderer: THREE.WebGLRenderer | null) {
-    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first, at: { ...b.at, room: b.here?.room } }, k = s.who = wear(lookFor(who), b.wears), slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
+    const who: Who = { seed: b.look, kind: b.kind ?? 'civ', role: b.role, gang: b.gang, first: b.person?.first ?? b.first, at: { ...b.at, room: b.here?.room } }, k = s.who = riderLook(wear(lookFor(who), b.wears), b.astride, b.pedal), slot = s.index, n = WIDE * HIGH * 4, h = s.seed;
     if (b.holds) k.prop = b.holds; if (b.seat && (k.bag === 'backpack' || k.bag === 'sling' || k.bag === 'tote')) k.bag = 'none'; // put down beside them
     s.open = undefined; s.held = '';
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.legs = r.points[HIPS_BONE * 3 + 1] / 0.884; s.ready = true;
