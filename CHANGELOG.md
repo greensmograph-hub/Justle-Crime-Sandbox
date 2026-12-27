@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Set what each of your corners charges: high price, standard or discount, on the corner's card. A high price earns more on each sale but fewer people buy, and a discount brings a bigger crowd and moves stock faster. Where money is tight a discount pays best, and where people are well off a high price holds up.
 - Self storage, in new games: a building of numbered roll-up units with a manager at the desk.
 - Storage auctions: look in from the doorway, outbid three regulars, keep what is inside and clear it within two days. Some units are a loss, and some bring the owner or the police after you.
 - Rent a unit by the month, or break into somebody else's past the cameras and the guard.
