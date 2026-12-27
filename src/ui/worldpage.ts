@@ -5,6 +5,7 @@
  */
 import type { Game } from '../game/game';
 import { money, type Person } from '../sim/sim';
+import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 import { DEPOSIT_CAP, FEDS, GANGS, SMUGGLING, type Gang } from '../sim/data';
 import { onBoard } from '../sim/nemesis';
 import { knownCop, knownGang } from '../sim/unlocks';
@@ -22,7 +23,8 @@ import { computers, hackRisk, installed } from '../sim/hacking';
 import { VIAS } from '../world/landings';
 import { lotOf, lotPoint } from '../world/city';
 import { endingsOpen } from '../sim/endings';
-import { WAYS_OUT, daysLeft, warrantComing, windowOpen } from '../sim/war';
+import { WAYS_OUT, daysLeft, standing, warNow, warrantComing, windowOpen } from '../sim/war';
+import { bossRows, warRows } from './war';
 import { wayRows, wayShut } from './endings';
 import { stance } from './rivals';
 import { find } from './smuggling';
@@ -31,7 +33,7 @@ import { el, press } from './hubdom';
 import { sideTone, type Tone } from './tone';
 import type { Action, Panel, Row, View } from './panel';
 
-export interface WorldPick { pick: string; filter: string }
+export interface WorldPick { pick: string; filter: string; /** The older notifications have been asked for. */ older?: boolean }
 export const freshWorld = (): WorldPick => ({ pick: '', filter: 'all' });
 export interface WorldHooks { rows(n: string): Row[]; crewCard(p: Person): View; goPlace(lot: number): void }
 
@@ -83,10 +85,11 @@ export function folderSub(g: Game, page: string): { text: string; level: Level }
   }
   if (page === 'Online') { const risky = installed(sim, 'virus') && computers(sim).some(c => hackRisk(sim, c) >= 0.08); return risky ? { text: 'Hack risk high', level: 'bank' } : { text: `${s.online.coins > 0 || s.online.clicks > 0 ? 'Earning' : 'Steady'}`, level: 'you' }; }
   if (page === 'Tables') { const n = denLots(sim).length; return { text: `${n} ${n === 1 ? 'house' : 'houses'}`, level: 'you' }; }
+  const fresh = unread(s); if (fresh) return { text: `${fresh} new`, level: 'bank' };
   const n = s.news.length; return { text: `${n} ${n === 1 ? 'headline' : 'headlines'}`, level: 'you' };
 }
 
-interface Card { id: string; name: string; side?: string; tone: Tone; facts: Fact[]; note?: string; clock?: { n: number; level: Level; label: string }; /** What the bar along the bottom says and does when this card is picked. */ bar?: { sub: string; acts: Action[] } }
+interface Card { id: string; name: string; side?: string; tone: Tone; facts: Fact[]; note?: string; clock?: { n: number; level: Level; label: string }; /** What the bar along the bottom says and does when this card is picked. */ bar?: { sub: string; acts: Action[] }; /** A line of text across the page, not a card with a name. */ line?: boolean }
 interface Folder { cards: Card[]; /** Filter buttons, when there is something to sort through. */ filters?: { id: string; label: string; level?: Level }[]; /** The bar for a folder with nothing to pick. */ bar?: { name: string; sub: string; acts: Action[] }; empty?: string; /** What the button to the classic page says. */ more?: string }
 
 const marked = (g: Game, x: number, z: number, label: string) => { g.waypoint = { x, z, label }; return 'Marked on your map.'; };
@@ -130,9 +133,12 @@ function rivals(g: Game, panel: Panel): Folder {
       ...(calling(sim, f) ? [{ k: 'Boss', v: 'Waiting on you', level: 'bank' as const }] : []), ...(r.talk?.gang === f ? [{ k: 'Sit-down', v: 'Arranged', level: 'you' as const }] : []), ...(owedTo(sim, f) ? [{ k: 'Goods', v: 'You owe them', level: 'bad' as const }] : []), ...(r.drops.some(q => q.gang === f) ? [{ k: 'Goods', v: 'Ready to collect', level: 'cash' as const }] : []),
       { k: 'Safehouse', v: o.found ? 'Known' : 'Unknown', level: o.found ? 'cash' : undefined }];
     return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: sideTone(f), facts, clock: { n: ticks(anger, 100), level, label: `Anger ${anger}` },
-      bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
+      bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [{ label: 'What they think →', run: () => { panel.open(() => ({ title: sim.factionName(f), tone: sideTone(f), rows: bossRows(g, f) })); } }, ...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
   });
-  return { cards: [...waysOut(g, panel), ...cards], empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
+  // The war, once it is on or over, ahead of the gangs.
+  const city: Card[] = warNow(sim) ? [{ id: 'city', name: 'The city', side: `${GANGS.length - standing(sim).length} of ${GANGS.length} bosses dealt with`, tone: 'bad', facts: [{ k: 'Day', v: `${sim.state.day - warNow(sim)!.since + 1}` }],
+    bar: { sub: 'No boss left against you wins it', acts: [{ label: 'Open →', main: true, run: () => { panel.open(() => ({ title: 'The city', tone: 'bad', rows: warRows(g) })); } }] } }] : [];
+  return { cards: [...waysOut(g, panel), ...city, ...cards], empty: 'No gangs run into yet', more: 'Deals, rankings & crews' };
 }
 
 function feds(g: Game, hooks: WorldHooks): Folder {
@@ -179,11 +185,18 @@ function smuggling(g: Game): Folder {
 }
 
 const CATS = [['raid', '🚨 Raids'], ['gang', '🔥 Gangs'], ['market', '💰 Market'], ['city', '⚖️ City']] as const;
-function news(g: Game, filter: string): Folder {
-  const all = g.sim.state.news.map((t, i) => ({ id: `n${i}`, day: /^Day (\d+)/.exec(t)?.[1], text: t.replace(/^Day \d+: /, ''), ...storyOf(t) }));
-  const cats = CATS.filter(([id]) => all.some(n => n.cat === id));
-  return { cards: all.filter(n => filter === 'all' || n.cat === filter).map(n => ({ id: n.id, name: n.text, side: n.day ? `Day ${n.day}` : undefined, tone: n.fact.level ?? 'you', facts: [n.fact] })),
-    filters: all.length > 1 && cats.length ? [{ id: 'all', label: `All (${all.length})` }, ...cats.map(([id, label]) => ({ id, label }))] : undefined, empty: 'A quiet day' };
+function news(g: Game, at: WorldPick): Folder {
+  const s = g.sim.state, all = s.news.map((t, i) => ({ id: `n${i}`, day: /^Day (\d+)/.exec(t)?.[1], text: t.replace(/^Day \d+: /, ''), ...storyOf(t) }));
+  const cats = CATS.filter(([id]) => all.some(n => n.cat === id)), notices = s.notices ?? [], fresh = unread(s);
+  // The headlines and your own notifications each keep their own room. Notifications sit behind their filter.
+  const filters = notices.length || (all.length > 1 && cats.length) ? [{ id: 'all', label: `Headlines (${all.length})` }, ...cats.map(([id, label]) => ({ id, label })), ...(notices.length ? [{ id: 'notices', label: `🔔 Notifications${fresh ? ` (${fresh} new)` : ''}` }] : [])] : undefined;
+  if (at.filter === 'notices' && notices.length) {
+    const shown = at.older ? notices : notices.slice(0, NOTICES.show);
+    const cards = shown.map((q, i): Card => ({ id: `m${i}`, name: q.text, side: `${q.read ? '' : 'New · '}${when(q)}${q.n > 1 ? ` · ×${q.n}` : ''}`, tone: toneOf(q), facts: [], line: true }));
+    markRead(s);
+    return { cards, filters, bar: notices.length > NOTICES.show ? { name: 'Notifications', sub: `Showing ${shown.length} of ${notices.length}`, acts: [{ label: at.older ? 'Show recent only' : 'Show older', run: () => { at.older = !at.older; } }] } : undefined };
+  }
+  return { cards: all.filter(n => at.filter === 'all' || n.cat === at.filter).map(n => ({ id: n.id, name: n.text, side: n.day ? `Day ${n.day}` : undefined, tone: n.fact.level ?? 'you', facts: [n.fact] })), filters, empty: 'A quiet day' };
 }
 
 // ---------- drawing ----------
@@ -191,7 +204,7 @@ const clockEl = (c: NonNullable<Card['clock']>) => el('div', `segclock ${c.level
 const factEl = (f: Fact) => el('span', `schip ${f.level ?? 'plain'}`, el('i', '', f.k), el('b', '', f.v));
 function cardEl(panel: Panel, c: Card, picked: boolean, pick: () => void) {
   const head = el('span', 'dhead', el('b', '', c.name), ...(c.side ? [el('small', '', c.side)] : [])), kids = [head, ...(c.note ? [el('span', 'dnote', c.note)] : []), ...(c.clock ? [clockEl(c.clock)] : []), ...(c.facts.length ? [el('span', 'schips', ...c.facts.map(factEl))] : [])];
-  if (!c.bar) return el('div', `dossier ${c.tone}`, ...kids);
+  if (!c.bar) return el('div', `dossier ${c.tone}${c.line ? ' line' : ''}`, ...kids);
   const b = press(panel, `dossier ${c.tone}`, pick, ...kids); b.setAttribute('aria-pressed', String(picked)); return b;
 }
 const act = (panel: Panel, a: Action) => { const b = press(panel, a.main && !a.off ? 'act main' : 'act', a.run, el('span', '', el('b', '', a.label), ...(a.note ? [el('small', '', a.note)] : []))); b.disabled = !!a.off; return b; };
@@ -199,14 +212,15 @@ const act = (panel: Panel, a: Action) => { const b = press(panel, a.main && !a.o
 /** The folders, and either the cards of the one picked or, for a page with none, its classic rows. */
 export function worldView(g: Game, panel: Panel, pages: string[], page: string, at: WorldPick, open: (n: string) => void, hooks: WorldHooks): { list: HTMLElement; title: string; body?: HTMLElement; rows?: Row[] } {
   const order = [...ORDER.filter(n => pages.includes(n)), ...pages.filter(n => !ORDER.includes(n))];
-  const list = el('aside', 'hublist joblist worldlist', ...order.map(n => {
-    const s = folderSub(g, n), b = press(panel, `jobrow ${s.level}`, () => { open(n); at.pick = ''; at.filter = 'all'; }, el('i', '', ICONS[n] ?? '📄'), el('span', '', el('b', '', folderName(n)), el('small', s.level, s.text)));
+  const listing = () => el('aside', 'hublist joblist worldlist', ...order.map(n => {
+    const s = folderSub(g, n), b = press(panel, `jobrow ${s.level}`, () => { open(n); at.pick = ''; at.filter = 'all'; at.older = false; }, el('i', '', ICONS[n] ?? '📄'), el('span', '', el('b', '', folderName(n)), el('small', s.level, s.text)));
     b.setAttribute('aria-pressed', String(n === page)); return b;
   }));
   const title = folderName(page);
-  if (PLAIN.includes(page)) return { list, title, rows: hooks.rows(page) };
-  const f: Folder = page === 'People' ? people(g, panel, at.filter, hooks) : page === 'Rivals' ? rivals(g, panel) : page === 'Feds' ? feds(g, hooks) : page === 'City' ? city(g) : page === 'Smuggling' ? smuggling(g) : page === 'News' ? news(g, at.filter) : { cards: [], more: 'Full page' };
+  if (PLAIN.includes(page)) return { list: listing(), title, rows: hooks.rows(page) };
+  const f: Folder = page === 'People' ? people(g, panel, at.filter, hooks) : page === 'Rivals' ? rivals(g, panel) : page === 'Feds' ? feds(g, hooks) : page === 'City' ? city(g) : page === 'Smuggling' ? smuggling(g) : page === 'News' ? news(g, at) : { cards: [], more: 'Full page' };
   if (f.filters && !f.filters.some(q => q.id === at.filter)) at.filter = 'all';
+  const list = listing();
   const can = f.cards.filter(c => c.bar), picked = can.find(c => c.id === at.pick) ?? can[0];
   const more = f.more ? [act(panel, { label: `${f.more} →`, run: () => { panel.open(() => ({ title, tone: 'you', rows: hooks.rows(page) })); } })] : [];
   const bar = picked?.bar ? { name: picked.name, ...picked.bar } : f.bar;

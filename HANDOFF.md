@@ -37,7 +37,7 @@ Only the Claude project installs builds on the owner's PC.
 
 ## After the war for the city: the endings
 
-The war for the city is built (README "The war for the city"). **The endings now belong to the gang agent**, by the owner's job sheet for 0.75.0: leaving the country, handing the game to a crew member, and federal prison, each on its own branch and pull request into `justle-next`, merged only when the owner says so. They share `src/sim/endings.ts`:
+The war for the city is built (README "The war for the city"; rebuilt for 0.79.0 around `bosses.ts` and `ways.ts`). **The endings now belong to the gang agent**, by the owner's job sheet for 0.75.0: leaving the country, handing the game to a crew member, and federal prison, each on its own branch and pull request into `justle-next`, merged only when the owner says so. They share `src/sim/endings.ts`:
 
 - **Ways out.** Register one with `addWay` (in a feature's `ready`). The phone lists them while `endingsOpen(sim)`: the four days after the war (`windowOpen` in `src/sim/war.ts`), or whenever another endgame calls `openEndings(sim, why, hours)`. A way may give `choices(sim)` to pick from. Nothing in the endings depends on the war or on weed.
 - **Handing over** is built (README "Handing over"). `src/sim/standin.ts` picks who in the crew can stand in for the player and how well they would do; use it again wherever somebody has to look after things.

@@ -566,7 +566,8 @@ export class Crowd {
     if (cop && sees) { g.seen(); a.hunt = null; }
     const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, gun = a.arms && WEAPONS[a.arms].slot === 'gun' ? WEAPONS[a.arms] : null, armed = cop ? g.wanted >= 3 : a.raider || !!gun;
     a.armed = armed && (sees || (sure && d < 30));
-    if (armed && sees && level && d > 4 && d < 22 && a.hold <= 0 && !raiding) {
+    // The salt contact's men shoot at any range, see game/cartel.ts.
+    if (armed && sees && level && d > (a.role === 'saltguard' ? 0 : 4) && d < 22 && a.hold <= 0 && !raiding) {
       a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
       if (!cop) attacked(g, a, true);
       const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008 + (a.aim ?? 0);

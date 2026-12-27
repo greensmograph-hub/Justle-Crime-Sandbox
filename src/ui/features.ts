@@ -15,11 +15,13 @@ import { heistScreen } from './heist';
 import { needsScreen } from './needs';
 import { politicsScreen } from './politics';
 import { streetScreen } from './street';
+import { picksScreen } from './picks';
 import { personaScreen } from './persona';
 import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
 import { gradeScreen } from './grade';
 import { frontsScreen } from './fronts';
+import { poachScreen } from './poach';
 import { rivalsScreen } from './rivals';
 import { riseScreen } from './rise';
 import { racesScreen } from './races';
@@ -63,6 +65,7 @@ import { countyScreen } from './county';
 import { airportScreen } from './airport';
 import { breakingScreen } from './breaking';
 import { carjackScreen } from './cartrouble';
+import { storageScreen } from './storage';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -88,11 +91,11 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
+export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, picksScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
-  rivalsScreen,
+  rivalsScreen, poachScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen,
   cornersScreen, shineScreen, racesScreen, carstoreScreen,
@@ -103,4 +106,4 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen];

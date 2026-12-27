@@ -1,5 +1,7 @@
 import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
+import { BOSS, fear, mindOf, remember, vassal } from './bosses';
+import { quiet } from './leverage';
 import { RIVALS as MOOD } from './options';
 import { JOBS, crewFull, startsOnDays, within } from './schedule';
 import { Rng, clamp, dist2 } from '../core/rng';
@@ -21,6 +23,7 @@ import type { Biz, Faction, Person, Result, Sim } from './sim';
 import { yardBy } from './handoff';
 import { attacked, called, riseOf } from './rise';
 import { bossDown } from './turning';
+import { fallen } from './war';
 import { pickVenue, seatWord, venueName, wayIn, type Meet } from './sitdown';
 
 /**
@@ -82,8 +85,10 @@ export const stashAt = (sim: Sim, place: number) => of(sim).crews.find(c => c.st
 /** A gang's or a crew's hideout, one of the smugglers' rooms, or a council office: nobody else gets to use those, and they are not for sale. */
 export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || hangoutAt(sim, place) !== null || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null || wholesaleAt(sim, place) >= 0;
 export const dealWith = (sim: Sim, g: Gang, kind: Deal) => outfitOf(sim, g).treaties.find(t => t.kind === kind && t.until > sim.now());
-/** A treaty that says no violence. */
-export const atPeace = (sim: Sim, g: Gang) => !!(dealWith(sim, g, 'peace') ?? dealWith(sim, g, 'pact'));
+/** A gang the player has struck that has no shop left. */
+export const starving = (sim: Sim, g: Gang) => !shopsOf(sim, g).length && Object.keys(mindOf(sim, g).blows).length > 0;
+/** A treaty that says no violence, or a gang that works for the player. */
+export const atPeace = (sim: Sim, g: Gang) => vassal(sim, g) || !!(dealWith(sim, g, 'peace') ?? dealWith(sim, g, 'pact'));
 /** Where somebody in a gang is right now: a shop, the safehouse, a sit-down or a cell. */
 export function whereIs(sim: Sim, o: Outfit, m: Member): number | 'lair' | 'talk' | 'cell' {
   const now = sim.now(), t = of(sim).talk, h = sim.state.hour; if (m.cell > now) return 'cell';
@@ -173,18 +178,20 @@ function endWar(sim: Sim, o: Outfit, cool: number) { o.war = 0; o.score = 0; sim
 /** The player went back on a deal. Everybody hears about it, and the gang takes it as war. */
 export function breakDeals(sim: Sim, g: Gang, why: string, kinds: Deal[] = ['turf', 'peace', 'pact']) {
   const o = outfitOf(sim, g), r = of(sim), cut = o.treaties.filter(t => t.until > sim.now() && kinds.includes(t.kind)); if (!cut.length) return false;
-  o.treaties = []; r.word = Math.max(0, r.word - RIVALS.broke); startWar(sim, g, `${the(sim, g)} say you broke your word: ${why}`); return true;
+  o.treaties = []; r.word = Math.max(0, r.word - RIVALS.broke); remember(sim, g, 'broke'); startWar(sim, g, `${the(sim, g)} say you broke your word: ${why}`); return true;
 }
+/** A gang that works for the player stops doing so the moment the player turns on it. */
+function revolt(sim: Sim, g: Gang) { if (!vassal(sim, g)) return; mindOf(sim, g).works = 0; startWar(sim, g, `You turned on your own. ${the(sim, g)} don't work for you any more`); }
 /** The player laid hands on one of them. */
 export function crossed(sim: Sim, g: Gang, n: number) {
-  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n); chill(sim, g);
+  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n); chill(sim, g); revolt(sim, g);
   if (r.talk?.gang === g && sim.now() >= r.talk.at) { r.talk = null; o.treaties = []; r.word = Math.max(0, r.word - RIVALS.broke); startWar(sim, g, `You drew blood at a sit-down. ${the(sim, g)} want you dead, and nobody trusts your word`); }
   else breakDeals(sim, g, 'you attacked their people', ['peace', 'pact']);
 }
 /** Somebody in a gang is dead. The next in line takes over, and the name lives on as long as anybody does. */
 export function die(sim: Sim, o: Outfit, m: Member, byPlayer: boolean) {
   const p = person(sim, m), r = of(sim), led = !!working(sim, o.gang, 'right'); buried(sim, o, m, byPlayer); o.members = o.members.filter(q => q !== m);
-  if (byPlayer) { sim.bump('fallen'); o.score += m.boss ? 40 : 18; anger(sim, o.gang, m.boss ? 40 : 15); }
+  if (byPlayer) { sim.bump('fallen'); o.score += m.boss ? 40 : 18; anger(sim, o.gang, m.boss ? 40 : 15); revolt(sim, o.gang); remember(sim, o.gang, m.boss ? 'killedBoss' : 'killed'); }
   if (!o.members.length) {
     o.gone = sim.state.day; sim.bump('gangs'); o.looted = false; o.war = 0; o.treaties = []; o.wants = null; if (r.talk?.gang === o.gang) r.talk = null;
     sim.report(`${the(sim, o.gang)} have nobody left`); sim.say(`${sim.name(p)} was the last of ${low(sim, o.gang)}. Empty their safehouse before somebody else picks up the name`, byPlayer ? 'good' : 'info'); return;
@@ -205,7 +212,7 @@ export function fell(sim: Sim, who: number, street = false): boolean {
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A shop became the player's: taken from a gang, or opened close to one. */
 function claimed(sim: Sim, b: Biz, from: Faction | -1) {
-  if (from > 0) { const g = from as Gang, o = outfitOf(sim, g); o.score += 14; breakDeals(sim, g, `you took ${sim.lotName(b.lot)}`); posts(sim, o); }
+  if (from > 0) { const g = from as Gang, o = outfitOf(sim, g); o.score += 14; revolt(sim, g); breakDeals(sim, g, `you took ${sim.lotName(b.lot)}`); posts(sim, o); remember(sim, g, 'shop'); }
   if (b.lot > 999) return;
   for (const o of of(sim).outfits) if (o.gang !== from && dealWith(sim, o.gang, 'turf') && borders(sim, sim.lot(b).corner, o.gang)) breakDeals(sim, o.gang, `you opened ${sim.lotName(b.lot)} beside them`);
 }
@@ -272,13 +279,13 @@ export function learnLair(sim: Sim, g: Gang): Result {
 export function askLair(sim: Sim, p: Person, g: Gang): Result { if (p.favors < 1) return no(`${p.first} doesn't owe you a favor.`); p.favors--; return learnLair(sim, g); }
 /** Everybody inside is down, so what they kept there is the player's. Returns what turns up in the room. If any of them are left they move, and they are furious. */
 export function emptyLair(sim: Sim, o: Outfit): { boxes: number; goods: { item: Item; n: number }[]; gun: WeaponId | null } {
-  const s = sim.state, r = of(sim), { rng } = sim, take = Math.min(Math.round(s.gangCash[o.gang] * RIVALS.share), RIVALS.box * 3), boxes = Math.max(1, Math.ceil(take / RIVALS.box));
+  const s = sim.state, r = of(sim), { rng } = sim, shops = shopsOf(sim, o.gang).map(b => b.lot), take = Math.min(Math.round(s.gangCash[o.gang] * RIVALS.share), RIVALS.box * 3), boxes = Math.max(1, Math.ceil(take / RIVALS.box));
   s.gangCash[o.gang] -= take; for (let i = 0; i < boxes; i++) r.boxes.push(Math.round(take / boxes)); sim.bump('lairs');
   const goods = Array.from({ length: rng.int(1, 2) }, () => { const item = rng.pick(['hot', 'weed', 'burners', 'hooch', 'vapes'] as Item[]); return { item, n: Math.max(1, Math.round(ITEMS[item].crate * rng.range(0.3, 0.7))) }; });
-  if (o.gone) { o.looted = true; o.found = false; scatter(sim, o); }
+  if (o.gone) { o.looted = true; o.found = false; scatter(sim, o); remember(sim, o.gang, 'robbed'); fallen(sim, o.gang, shops); }
   else {
     const rng2 = new Rng(s.seed ^ (s.day * 7919 + o.gang)); o.score += 25; o.found = false; const left = o.lair; o.lair = -1; const next = hideout(sim, rng2, shopsOf(sim, o.gang)[0]?.lot ?? left, true); o.lair = next >= 0 ? next : left; for (const m of o.members) person(sim, m).lot = o.lair;
-    if (!breakDeals(sim, o.gang, 'you robbed their safehouse')) startWar(sim, o.gang, `${the(sim, o.gang)} want blood for their safehouse`); anger(sim, o.gang, 40);
+    if (!breakDeals(sim, o.gang, 'you robbed their safehouse')) startWar(sim, o.gang, `${the(sim, o.gang)} want blood for their safehouse`); anger(sim, o.gang, 40); revolt(sim, o.gang); remember(sim, o.gang, 'robbed');
   }
   return { boxes, goods, gun: rng.chance(0.6) ? rng.pick(['shotgun', 'smg', 'rifle', 'snub'] as const) : null };
 }
@@ -332,6 +339,8 @@ export function emptyStash(sim: Sim, c: CornerCrew): { cash: number; goods: { it
 /** How hard the gangs push, as chosen for this game. */
 const pushOf = (sim: Sim) => MOOD[sim.options.rivals].push;
 function grow(sim: Sim, o: Outfit) {
+  // A gang the player has struck and left with no shop can't simply open another, or take one: that is how it is starved.
+  if (vassal(sim, o.gang) || starving(sim, o.gang)) return;
   const s = sim.state, g = o.gang, r = of(sim), { rng } = sim, turf = new Set(sim.city.corners.filter(c => sim.control(c.id) === g).map(c => c.id));
   for (const b of shopsOf(sim, g)) turf.add(sim.lot(b).corner);
   if (s.gangCash[g] > RIVALS.growCost && rng.chance(RIVALS.grow * pushOf(sim))) {
@@ -353,12 +362,13 @@ function grow(sim: Sim, o: Outfit) {
 /** How they feel about the player this morning, and what they do about it. */
 function mood(sim: Sim, o: Outfit) {
   const s = sim.state, g = o.gang, r = of(sim), { rng } = sim, boss = bossOf(o)!, meets = sim.city.corners.some(c => sim.control(c.id) === g && (s.influence[c.id][0] > 1 || c.adj.some(n => sim.control(n) === 0)));
-  for (const t of o.treaties.filter(q => q.until <= sim.now())) { r.word = Math.min(100, r.word + RIVALS.kept); sim.say(`Your deal with the ${sim.factionName(g)} (${DEALS[t.kind].label.toLowerCase()}) ran its course. Your word is worth more for it`); }
+  for (const t of o.treaties.filter(q => q.until <= sim.now())) { r.word = Math.min(100, r.word + RIVALS.kept); remember(sim, g, 'kept'); sim.say(`Your deal with the ${sim.factionName(g)} (${DEALS[t.kind].label.toLowerCase()}) ran its course. Your word is worth more for it`); }
   o.treaties = o.treaties.filter(q => q.until > sim.now()); if (o.wants && o.wants.until <= sim.now()) o.wants = null;
   if (atPeace(sim, g)) anger(sim, g, -8); else if (o.war) { s.hostility[g] = Math.max(s.hostility[g], 75); if (s.day - o.war >= RIVALS.warDays) { endWar(sim, o, 55); sim.say(`The war with the ${sim.factionName(g)} has burned out, for now`); } }
   else anger(sim, g, meets ? (dealWith(sim, g, 'turf') ? 1 : 5) * pushOf(sim) : -2);
   if (atPeace(sim, g) || boss.cell > sim.now()) return;
-  if (!o.war && s.day >= 5 && s.hostility[g] >= RIVALS.warAt && rng.chance(RIVALS.warOdds * TEMPERS[o.temper].war)) startWar(sim, g, `${sim.name(person(sim, boss))} says ${low(sim, g)} and you can't share this city. It's war`);
+  // A boss who hates the player still keeps quiet if they are scared enough.
+  if (!o.war && s.day >= 5 && s.hostility[g] >= RIVALS.warAt && fear(sim, g) < BOSS.scared && !quiet(sim, g) && rng.chance(RIVALS.warOdds * TEMPERS[o.temper].war)) startWar(sim, g, `${sim.name(person(sim, boss))} says ${low(sim, g)} and you can't share this city. It's war`);
   // They come to the table themselves when a war goes badly, or when they need a friend against somebody else.
   if (o.wants || r.talk || sim.corners(0) < 3 || r.word < RIVALS.worthless) return;
   const foe = r.outfits.find(q => q !== o && !q.gone && fighting(sim, g, q.gang)), want: Deal | null = o.war ? (o.score >= 45 ? 'peace' : null) : foe && s.hostility[g] < 45 && s.gangCash[g] > RIVALS.pact && r.word >= RIVALS.trusted && rng.chance(0.07) ? 'pact' : meets && o.temper !== 'hothead' && s.hostility[g] < 60 && !dealWith(sim, g, 'turf') && rng.chance(0.06) ? 'turf' : null;
@@ -366,7 +376,7 @@ function mood(sim: Sim, o: Outfit) {
     if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
-  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
+  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
   const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
 }
 function crewsMorning(sim: Sim) {
@@ -391,7 +401,7 @@ function hour(sim: Sim) {
   const r = of(sim), t = r.talk, now = sim.now(), s = sim.state;
   if (t) {
     if (!t.told && now >= t.at) { t.told = true; sim.say(`${sim.name(person(sim, bossOf(outfitOf(sim, t.gang))!))} is waiting at a ${seatWord(t)} ${venueName(sim, t)}`, 'good'); }
-    if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
+    if (now >= t.until) { r.talk = null; if (!t.met) { r.word = Math.max(0, r.word - RIVALS.stoodUp); anger(sim, t.gang, 12); remember(sim, t.gang, 'stoodUp'); sim.say(`You stood up the ${sim.factionName(t.gang)}. They won't forget it`, 'bad'); } }
   }
   for (const d of r.drops.filter(q => q.at <= now)) { // A gang leaves it behind the building, with one of theirs. A corner crew leaves it at the kerb.
     const q = d.gang ? yardBy(sim.city, d.lot).crate : lotPoint(sim.city.lots[lotOf(d.lot)], -1.6); s.crates.push({ id: s.nextId++, item: d.item, furn: null, n: d.n, x: q.x, y: 0.2, z: q.z, drop: { x: q.x, z: q.z } }); sim.say(`Your crate of ${ITEMS[d.item].name.toLowerCase()} is ${d.gang ? 'behind' : 'outside'} ${sim.directions(d.lot)}`, 'good'); }

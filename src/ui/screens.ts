@@ -7,6 +7,7 @@ import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { dollyRows } from './dolly';
 import { SPECS } from '../game/carPhysics';
 import { handOver, paid } from '../game/juice';
+import { poachRisk, poached } from '../game/poach';
 import { saleRisk, sold } from '../game/street';
 import { chew, takeoutRows } from './needs';
 import { supplyOf } from '../sim/power';
@@ -20,7 +21,9 @@ import { checkOver } from './damage';
 import { hoursText, securityOf, securityText } from '../sim/burglary';
 import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
-import { lockName, pickLock } from '../game/locks';
+import { lockName, otherWay, pickLock } from '../game/locks';
+import { noPicks } from '../game/pick';
+import { picksLeft, picksOf } from '../sim/picks';
 import { unitOf } from '../world/interior';
 import { openBoard } from './board';
 import { specOf, BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, FURN, spoken, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
@@ -54,6 +57,8 @@ import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
+import { isStorage } from '../sim/storage';
+import { storageDoor } from './storage';
 import { lootRows } from './street';
 import { owedOf } from '../sim/seize';
 import { favorRows, jobRows } from './missions';
@@ -67,7 +72,8 @@ import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { sideTone, type Tone } from './tone';
-import { aim, freshHub, hubView, type HubState } from './hub';
+import { BROKEN, aim, freshHub, hubView, type HubState } from './hub';
+import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 /** Contraband is what police take off you, so it is marked wherever goods are shown. */
@@ -193,8 +199,8 @@ export class Screens {
     const offer = (k: keyof typeof WARE): Action => {
       // Listed so that the player learns why, not offered.
       if (k === 'shake') return { icon: k, label: 'Loose dry weed', note: `Nobody takes it loose. Bag it at a bagging table · You have ${sim.carrying(k)}`, off: true, run: () => {} };
-      const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], bad = risk.level === 'high' || risk.level === 'seen';
-      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' ? ', rarely bought' : k === 'drybags' ? ', cheap' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
+      const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], turf = poachRisk(this.g, a, p), bad = risk.level === 'high' || risk.level === 'seen' || !!turf?.bad;
+      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' ? ', rarely bought' : k === 'drybags' ? ', cheap' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}${turf ? ` · ${turf.why}` : ''}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), theirs = poachRisk(this.g, a, p), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { const made = sim.state.dirty - had; handOver(this.g, p, made); sold(this.g, now); poached(this.g, p, k, made, theirs); } return r; } };
     };
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
@@ -232,7 +238,8 @@ export class Screens {
     });
   }
   door(d: Door) {
-    const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: lockGrade(this.g, d).name, run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: picksOf(sim) ? `${lockGrade(this.g, d).name} · ${picksLeft(sim)}` : noPicks(otherWay(this.g, d)), off: !picksOf(sim), run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    if (k.kind === 'unit' && isStorage(sim, k.place)) { this.panel.open(() => storageDoor(this.g, d, () => this.panel.close())); return; }
     if (k.kind !== 'unit' || k.place === fieldOffice(sim)) {
       const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : vacant(this.g.city.lots[k.place % 1000], k.place) ? 'Nobody has moved in yet' : 'Out of business';
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
@@ -265,9 +272,21 @@ export class Screens {
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }
 
+  /** Which side of the News page is up on the classic phone. */
+  private noticed = false;
+  /** The headlines, and behind their own button the messages that popped up. */
+  private messages(): Row[] {
+    const s = this.g.sim.state, list = s.notices ?? []; if (!list.length) return this.news();
+    const fresh = unread(s), seg: Row = { seg: [{ label: 'Headlines', on: !this.noticed, run: () => { this.noticed = false; } }, { label: `Notifications${fresh ? ` (${fresh} new)` : ''}`, on: this.noticed, run: () => { this.noticed = true; this.older = false; } }] };
+    if (!this.noticed) return [seg, ...this.news()];
+    const rows: Row[] = list.slice(0, this.older ? list.length : NOTICES.show).map(q => ({ label: q.text, note: `${q.read ? '' : 'New · '}${when(q)}${q.n > 1 ? ` · ×${q.n}` : ''}`, tone: toneOf(q), run: () => {} }));
+    markRead(s);
+    return [seg, ...rows, ...(list.length > NOTICES.show ? [{ label: this.older ? 'Show recent only' : `Show older (${list.length - NOTICES.show})`, run: () => { this.older = !this.older; } }] : [])];
+  }
+  private older = false;
   /** The pages of the phone the player has earned, and their colours. */
   private pages() {
-    const { sim } = this.g, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), News: () => this.news(), Help: () => this.help() };
+    const { sim } = this.g, pages: Record<string, () => Row[]> = { Map: () => this.mapPage(), Bag: () => this.bag(), Empire: () => this.empire(), Online: () => this.online(), People: () => this.people(), News: () => this.messages(), Help: () => this.help() };
     const tones: Record<string, Tone> = { Map: 'goal', Bag: 'bank', Empire: 'cash', Online: 'net', People: 'you', News: 'bad', Help: 'plain' };
     for (const { tab: t } of SCREENS) if (t && (t.show?.(this.g) ?? true)) { pages[t.name] = () => t.rows(this.g, this.panel); tones[t.name] = t.tone; }
     // Things can be earned while the game is paused in a panel, so look again before drawing the tabs.
@@ -302,7 +321,9 @@ export class Screens {
     const s = this.g.sim.state, p = this.pages();
     if (!p.names.includes(this.tab)) this.tab = 'Map';
     const locked = p.closed.length ? [{ name: `+${p.closed.length} locked`, tone: 'plain' as const, on: false, go: () => { this.tab = 'Help'; this.topic = 'Unlocks'; } }] : [];
-    return { title: 'Phone', skin: this.tab === 'Map' ? 'chart' as const : undefined, single: this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: p.tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: p.names.map(n => ({ name: n, tone: p.tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows: p.rows(this.tab) };
+    let rows: Row[], broken = false;
+    try { rows = p.rows(this.tab); } catch (e) { console.error(e); broken = true; rows = [{ p: BROKEN }]; }
+    return { title: 'Phone', skin: this.tab === 'Map' && !broken ? 'chart' as const : undefined, single: this.tab === 'Help', leave: { label: 'Save and go to title', run: () => this.actions.restart() }, tone: p.tones[this.tab], sub: `Day ${s.day} · ${money(s.dirty)} cash · ${money(s.bank)} banked`, tabs: p.names.map(n => ({ name: n, tone: p.tones[n], on: n === this.tab, go: () => { this.tab = n; } })).concat(locked), rows };
   }
   private bigMap: BigMap | null = null;
   /** The Map page fills the screen. */

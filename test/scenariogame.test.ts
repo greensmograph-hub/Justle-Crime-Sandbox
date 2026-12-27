@@ -72,13 +72,13 @@ describe('grow house from the new game steps', () => {
   });
   it.each([['won', 'end'], ['settled', 'end']] as const)('finishes a full game when the war is %s', (outcome, result) => {
     const s = build('brick-100', {}, 'full').sim;
-    s.state.stats.weedCash = 5000; s.state.x.war.over = { outcome, by: 'you', day: 1, due: 99, closed: false, text: '' };
+    s.state.stats.weedCash = 5000; s.state.x.war.over = { outcome, day: 1, due: 99, closed: false, text: '' };
     expect(watchScenario(s)).toBe(result); expect(s.state.x.scenario.won).toBe(1);
     expect(runRecord(s).map(([k]) => k)).toContain('War for the city');
   });
   it('ends a full game when the war is lost', () => {
     const s = build('brick-100', {}, 'full').sim;
-    s.state.stats.weedCash = 5000; smallGang(s); s.state.x.war.over = { outcome: 'lost', by: 'you', day: 1, due: 99, closed: false, text: '' };
+    s.state.stats.weedCash = 5000; smallGang(s); s.state.x.war.over = { outcome: 'lost', day: 1, due: 99, closed: false, text: '' };
     expect(watchScenario(s)).toBe('end'); expect(s.state.x.scenario).toMatchObject({ won: 0, lost: 1, show: true });
     expect(scenarioGoal(s)).toBeNull(); expect(watchScenario(s)).toBeNull();
   });

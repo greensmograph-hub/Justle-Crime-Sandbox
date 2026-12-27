@@ -107,6 +107,10 @@ export function load(a: Shape, item: Item) {
     case 'file': a.block(0.05, 0, 0.1, 0.47, 0.09, 0.42, a.flat(0xd8b878), a.flat(0xe4c88c), 0.006); a.block(0.07, 0.09, 0.12, 0.45, 0.12, 0.4, a.flat(0xf0ece0), a.flat(0xf6f2e6), 0.004); a.face(0.12, 0.02, 0.4, 0.07, 0.422, a.flat(0xa83a2a)); break;
     case 'fert': box(); cells(3, 2, (x, z) => { a.can(x, z, 0.05, BED, 0.34, a.flat(0xd8dcd0), a.flat(0x3fb8a0), 8); a.can(x, z, 0.022, 0.34, 0.42, a.flat(0x2a2d33), undefined, 5); }); break;
     case 'bugspray': box(); cells(3, 2, (x, z) => { a.can(x, z, 0.05, BED, 0.38, a.flat(0x3a8a3a), a.flat(0xd8dcd0), 8); a.can(x, z, 0.018, 0.38, 0.42, a.flat(0xd02828), undefined, 5); }); break;
+    // What comes out of storage units: a carton of somebody's things, a tool chest and a crate of records.
+    case 'oldgoods': box(); a.at(0.16, 0, 0.18, 0.3).block(-0.09, BED, -0.07, 0.09, 0.42, 0.07, a.flat(0x7a5a8a), undefined, 0.02); a.at(0.36, 0, 0.34, -0.4).block(-0.08, BED, -0.1, 0.08, 0.37, 0.1, a.flat(0x5a7a6a), undefined, 0.015); a.tube(0.38, 0.2, 0.14, 0.42, 0.52, 0.12, 0.018, a.flat(0xd8c890), 0.018, 6, true); break;
+    case 'oldtools': bin(0xb03a2a, a.flat(0x2a2c30)); for (let i = 0; i < 4; i++) { const x = 0.1 + i * 0.105; a.tube(x, 0.3, 0.08, x + 0.02, 0.36, 0.42, 0.016, steel, 0.016, 6, true); a.block(x - 0.03, 0.3, 0.06, x + 0.03, 0.38, 0.13, a.flat(i % 2 ? 0x30343a : 0xe0a828), undefined, 0.01); } break;
+    case 'oldrecords': slats(); for (let i = 0; i < 9; i++) { const z = 0.06 + i * 0.046; a.box(0.06, BED - 0.06, z, 0.46, 0.44 + (i % 3) * 0.014, z + 0.018, a.flat([0x18181a, 0xd8d0c0, 0xc0452e, 0x2a5a8a, 0x18181a][i % 5])); } break;
     default: M.carton(a, 0, 0, 0, W, 0.44, W);
   }
 }
