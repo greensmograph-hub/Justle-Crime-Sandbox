@@ -1,8 +1,8 @@
 import { showOf } from '../sim/packaging';
 import type { Game } from '../game/game';
 import { paid } from '../game/juice';
-import { BIZ, ITEMS } from '../sim/data';
-import { CORNERS, GOODS, MOODS, SELL, closeCorner, cornerOf, goodsOf, held, hiding, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, forecast, mostOf, supply, swing, trendWord, wants, waresOf, worked, type Good, type Mood } from '../sim/corners';
+import { BIZ, ITEMS, TIERS, type Tier } from '../sim/data';
+import { CORNERS, GOODS, MOODS, SELL, askOf, crowdAt, means, setAsk, closeCorner, cornerOf, goodsOf, held, hiding, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, forecast, mostOf, supply, swing, trendWord, wants, waresOf, worked, type Good, type Mood } from '../sim/corners';
 import { RISK, callOff, checkCount, lookoutAt, postLookout, pressAt, sweepOdds, warnSeller, sharp, watchFor, watching } from '../sim/pressure';
 import { gradeOf, gradeWord } from '../sim/grade';
 import { calling } from '../sim/chain';
@@ -43,6 +43,16 @@ function riskRows(g: Game, corner: number): Row[] {
   else rows.push({ label: 'Check the count', note: q.counted === sim.state.day ? 'You did that today' : 'Somebody honest won\'t like being asked', off: q.counted === sim.state.day, run: () => { const r = checkCount(sim, corner); if (r.ok) paid(g, Math.max(200, q.today.took)); return r; } }, { tip: 'Sellers who trust you don\'t skim. Pay them fairly, and look after them.' });
   return rows;
 }
+/** The three prices, set for the corner whoever stands on it. */
+const ASKS: Tier[] = ['high', 'standard', 'discount'];
+const pct = (n: number) => Math.round(Math.abs(n - 1) * 100);
+/** What the price picked does on this corner, with the people who live round it. */
+function askNote(sim: Sim, corner: number, t: Tier) {
+  const m = means(sim, corner), who = m < 0.35 ? 'Money is tight round here.' : m > 0.65 ? 'People round here have money.' : 'People round here get by.';
+  if (t === 'standard') return `${who} The going rate, and the usual crowd.`;
+  const n = pct(crowdAt(sim, corner, t));
+  return t === 'high' ? `${who} Each sale brings ${pct(TIERS.high.mult)}% more, and about ${n}% fewer buy. Stock lasts longer.` : `${who} Each sale brings ${pct(TIERS.discount.mult)}% less, and about ${n}% more buy. Stock goes faster, and the corner gets known sooner.`;
+}
 /** What there is to pick from. Moonshine stays off the list until you have a still going or liquor to sell. */
 const offered = (sim: Sim, picked?: Good) => GOODS.filter(k => k !== 'hooch' || picked === 'hooch' || sim.state.furn.some(f => (f.kind === 'still' || f.kind === 'mashbarrel') && sim.bizAt(f.lot)?.faction === 0) || sim.state.biz.some(b => b.faction === 0 && b.store.hooch + b.store.rotgut > 0) || sim.carrying('hooch') + sim.carrying('rotgut') > 0);
 function card(g: Game, panel: Panel, corner: number, back: () => void): View {
@@ -58,6 +68,8 @@ function card(g: Game, panel: Panel, corner: number, back: () => void): View {
     { h: 'And beside it', tone: 'goal' }, { seg: [{ label: 'Nothing', on: !also, run: () => { pick.second = undefined; } }, ...offered(sim, also).filter(k => k !== pick.good).map(k => ({ label: SELL[k].name, on: also === k, run: () => { pick.second = k; } }))] }, ...(also ? [{ tip: `Each draws part of its own crowd, and the corner turns a little both ways. It buys no more in all, but the price of each falls more slowly.${[pick.good, also].includes('chip') ? ' Next to the Brick crowd it buys less, since others stay away.' : ''}` }] : []),
     ...(pick.good === 'weed' || also === 'weed' ? [{ tip: `Bags go out first (${showOf('baggies')}), then jars (${showOf('jars')}) and edibles (${showOf('edibles')}: more buyers, more police). Few take it loose (${showOf('weed')}).` }] : []),
     ...(pick.good === 'chip' || also === 'chip' ? [{ tip: 'Brick is sold here as chips. A cutting table turns Brick into them.' }] : []));
+  const ask = askOf(sim, corner);
+  rows.push({ h: 'What to charge', tone: 'goal' }, { seg: ASKS.map(t => ({ label: TIERS[t].label, on: ask === t, run: () => { setAsk(sim, corner, t); } })) }, { p: askNote(sim, corner, ask) });
   rows.push({ h: 'Who stands there', tone: 'you' });
   if (!all.length) rows.push({ p: 'You need a runner. Make somebody on your crew one, and post them at a place of yours with a rack.' });
   for (const p of all) { const at = cornerOf(sim, p), no = refuses(sim, p), n = supply(sim, p, pick.good).n; rows.push({ label: sim.name(p), on: pick.who === p.id, note: no ?? `${cap(shiftText(sim, p))} · ${at >= 0 && at !== corner ? `sells on ${name(sim, at)} now` : `${n} ${S.name.toLowerCase()} on the racks at ${sim.lotName(p.post)}`}`, off: !!no, run: () => { pick.who = p.id; } }); }
@@ -81,7 +93,7 @@ export function troubles(sim: Sim, corner: number): string[] {
   const p = sim.state.people[q.who], raid = sim.state.x.corners.raid;
   return [...(pressAt(sim, corner) ? ['rivals pushed in'] : []), ...(raid && raid.corner === corner && !raid.warned && sim.now() - raid.at < 24 ? ['police swept it'] : []), ...(q.skim?.told ? ['money looks light'] : []), ...(goodsOf(q).some(k => supply(sim, p, k).n) ? [] : ['nothing left to sell'])];
 }
-const line = (g: Game, panel: Panel, corner: number): Row => { const { sim } = g, q = pitchAt(sim, corner), look = lookOf(sim, corner), wrong = troubles(sim, corner); return { label: name(sim, corner), tone: wrong.length ? 'bad' : look ? TONE[look] : undefined, alert: wrong.length > 0, note: `${wrong.length ? `${wrong.join(' · ').replace(/^./, c => c.toUpperCase())} · ` : ''}${q ? `${sim.state.people[q.who].first} sells ${waresOf(q)} · ${money(q.today.took)} today` : place(sim, corner)}${look ? ` · ${look}` : ''}`, run: () => openCard(g, panel, corner) }; };
+const line = (g: Game, panel: Panel, corner: number): Row => { const { sim } = g, q = pitchAt(sim, corner), look = lookOf(sim, corner), wrong = troubles(sim, corner); return { label: name(sim, corner), tone: wrong.length ? 'bad' : look ? TONE[look] : undefined, alert: wrong.length > 0, note: `${wrong.length ? `${wrong.join(' · ').replace(/^./, c => c.toUpperCase())} · ` : ''}${q ? `${sim.state.people[q.who].first} sells ${waresOf(q)} · ${money(q.today.took)} today${askOf(sim, corner) === 'standard' ? '' : ` · ${TIERS[askOf(sim, corner)].label.toLowerCase()}`}` : place(sim, corner)}${look ? ` · ${look}` : ''}`, run: () => openCard(g, panel, corner) }; };
 /** Every corner the player holds: the ones being worked, then the ones that suit something best. */
 function list(g: Game, panel: Panel, back: () => void): View {
   const { sim } = g, on = new Set(worked(sim)), best = (c: number) => Math.max(...GOODS.map(k => SELL[k].fits[kindOf(sim, c)])), all = held(sim).filter(c => !on.has(c)).sort((a, b) => best(b) - best(a) || a - b);

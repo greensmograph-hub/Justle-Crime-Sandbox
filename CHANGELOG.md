@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Set what each of your corners charges: high price, standard or discount, on the corner's card. A high price earns more on each sale but fewer people buy, and a discount brings a bigger crowd and moves stock faster. Where money is tight a discount pays best, and where people are well off a high price holds up.
+
 ## 0.78.0
 
 - Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
