@@ -1,6 +1,7 @@
 """
 Turns the PSX Style Cars pack (GGBot, CC0, https://ggbot.itch.io/psx-style-cars) into src/render/carData.ts.
 
+    python3 tools/build-cars.py --from-game    rebuild work vehicles from the existing carData.ts
     python3 tools/build-cars.py <folder of the unpacked zip>     needs numpy and Pillow
 
 Wheels are lifted out, doors and trunks are cut along the seams painted on the skins, brand badges are painted over, and new
@@ -76,6 +77,203 @@ def box(x0, y0, z0, x1, y1, z1, uv):
     return [flat(c, uv) for c in ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], [(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], [(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)],
                                   [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)])]
 def px(x, y): return ((x + 0.5) / 128, (y + 0.5) / 128)
+
+blob = bytearray()
+def pack(faces, at=(0, 0, 0)):
+    """Position in 1/8 mm... kept in 1/2000 m, texture place in 1/65535, and light baked from the way a face points. The game faces -z."""
+    seen, vert, idx = {}, [], []
+    for f in faces:
+        n = normal(f); light = 1 if n[1] > .5 else .9 + .1 * n[1] if n[1] > -.4 else .55; light -= .06 * abs(n[2]) if abs(n[1]) < .5 else 0; ids = []
+        for p in f:
+            q = (round(-(p[0] - at[0]) * K * 2000), round((p[1] - at[1]) * K * 2000), round(-(p[2] - at[2]) * K * 2000), min(65535, max(0, round(p[3] * 65535))), min(65535, max(0, round(p[4] * 65535))), round(light * 255)); ids.append(seen.setdefault(q, len(seen)))
+        for i in range(1, len(ids) - 1):
+            if len({ids[0], ids[i], ids[i + 1]}) == 3: idx += [ids[0], ids[i], ids[i + 1]]
+    V = np.array(list(seen), np.int64).reshape(-1, 6); start = len(blob)
+    # Column by column, each as the step from the one before: it squeezes far better.
+    for c in range(5): blob.extend(np.diff(V[:, c], prepend=0).astype('<i4').astype('<i2').tobytes())
+    blob.extend(V[:, 5].astype(np.uint8).tobytes());
+    if len(blob) % 2: blob.append(0)
+    blob.extend(np.diff(np.array(idx), prepend=0).astype('<i2').tobytes())
+    return [start, len(V), len(idx)]
+
+# ---------- work bodies ----------
+# Use the *finished* pickup, van and step van, including their moving parts.
+# This last pass also runs on the checked-in game data without the CC0 zip.
+# Here dimensions are game metres, with the nose at negative z.
+WORK = ('tow', 'boxtruck', 'ambulance', 'armored')
+
+def work_vehicles(data):
+    from copy import deepcopy
+    kinds = data['kinds']
+
+    def read(mesh):
+        start, count, size = mesh
+        cols = np.frombuffer(blob, '<i2', 5 * count, start).reshape(5, count).cumsum(1).T
+        points = np.column_stack((cols[:, :3] / 2000, (cols[:, 3:] % 65536) / 65535))
+        indices = np.frombuffer(blob, '<i2', size, start + 11 * count + count % 2).cumsum()
+        return [list(points[t]) for t in indices.reshape(-1, 3)]
+
+    def write(faces):
+        return pack(scale(faces, -1 / K, 1 / K, -1 / K))
+
+    def donor(name, base):
+        k = kinds[name] = deepcopy(kinds[base])
+        return k, read(k['body'])
+
+    def beam(x0, y0, z0, x1, y1, z1, width, uv):
+        # A square section following the boom, ram or cable.
+        a, b = np.array([x0, y0, z0]), np.array([x1, y1, z1])
+        axis = b - a
+        u = np.cross(axis, [1, 0, 0])
+        u /= np.linalg.norm(u)
+        v = np.cross(axis / np.linalg.norm(axis), u)
+        return [[np.array([*(a + x * u + y * v + z * axis), *uv]) for x, y, z, _, _ in f]
+                for f in box(-width, -width, 0, width, width, 1, uv)]
+
+    def beacon(y, z, width, lens, trim):
+        result = box(-width, y, z - .1, width, y + .065, z + .1, trim)
+        for side in (-1, 1):
+            x = side * (width - .14)
+            result += box(x - .14, y + .065, z - .094, x + .14, y + .19, z + .094, lens)
+        return result
+
+    # Pickup bed carries an A-frame, a hydraulic lift and a suspended J hook.
+    k, f = donor('tow', 'pickup')
+    dark, amber, alloy = px(17, 1), px(78, 6), px(37, 3)
+    f += beacon(1.466, .32, .54, amber, dark)
+    k['bar'] = [.4, 1.60, .32]
+    f += box(-.65, .626, .73, .65, 1.02, 1.08, dark)
+    for side in (-1, 1):
+        f += beam(side * .54, .96, .87, side * .1, 1.52, .92, .074, amber)
+    f += beam(0, 1.43, .82, 0, 2.13, 2.25, .094, dark)
+    f += beam(0, 1.85, 1.68, 0, 2.15, 2.31, .068, amber)
+    f += beam(0, .635, 1.37, 0, 1.78, 1.61, .044, alloy)
+    f += beam(0, .635, 1.37, 0, 1.31, 1.51, .069, dark)
+    f += box(-.112, 2.02, 2.18, .112, 2.218, 2.35, amber)
+    f += beam(0, 2.06, 2.295, 0, 1.55, 2.295, .016, dark)
+    f += box(-.066, 1.47, 2.23, .066, 1.61, 2.35, amber)
+    for y, z, Y, Z in [(1.48, 2.295, 1.33, 2.295), (1.33, 2.295, 1.29, 2.16), (1.29, 2.16, 1.39, 2.13)]:
+        f += beam(0, y, z, 0, Y, Z, .028, dark)
+    k.update(body=write(f), tall=2.218, cargo=[.628, 1.57, 2.184])
+
+    # Keep the van's side sliders and rear leaves clear of the raised cap.
+    k, f = donor('ambulance', 'van')
+    k['skins'] = [13, 11, 14, 12]
+    red, white, paint = px(95, 33), px(85, 31), px(78, 103)
+    for y, Y, w, W, front, nose, rear, end, uv in [
+        (1.91, 2.08, .855, .884, -.86, -.84, 1.98, 2.01, paint),
+        (2.08, 2.205, .884, .884, -.84, -.76, 2.01, 2.01, red),
+        (2.205, 2.43, .884, .805, -.76, -.48, 2.01, 1.94, paint)]:
+        for face in box(-w, y, front, w, Y, rear, uv)[:4]:
+            for p in face:
+                if p[1] == Y:
+                    p[0] *= W / w
+                    p[2] = nose if p[2] == front else end
+            f.append(face)
+    f.append(box(-.805, 2.4, -.48, .805, 2.43, 1.94, paint)[4])
+    f += beacon(2.43, -.285, .72, red, px(18, 0))
+    f += box(-.43, 2.495, -.375, .43, 2.59, -.195, white)
+    for side in (-1, 1):
+        x = .678 * side
+        f += box(x - .112, 2.25, 1.94, x + .112, 2.36, 2.028, red)
+        stripe = box(.952, .994, 1.057, 1.049, 1.13, 2.093, red)
+        f += stripe if side > 0 else [face[::-1] for face in scale(stripe, -1)]
+        # Stripe on each moving side door, in its own hinge frame.
+        for part in k['parts']:
+            if part['side'] != side or 'row' not in part: continue
+            extra = box(1.011, .994, .046, 1.057, 1.13, 1.056, red)
+            if side < 0: extra = [face[::-1] for face in scale(extra, -1)]
+            part['mesh'] = write(read(part['mesh']) + move(extra, x=-part['at'][0]))
+    k.update(body=write(f), tall=2.62, bar=[.58, 2.56, -.285])
+
+    dark, silver, paint, amber = px(18, 0), px(19, 10), px(45, 85), px(97, 4)
+    # Cut the step van behind the doors and above the wheel arches. Keep
+    # the original sill, wheel wells, tail lamps and both bumper ends.
+    k, f = donor('boxtruck', 'truck')
+    upper, lower = split(f, 1, .91)
+    _, cab = split(upper, 2, -.185)
+    f = lower + cab + box(-.955, .89, -.19, .955, 2.319, -.135, paint)
+    k['parts'] = k['parts'][:2]
+    for p in k['parts']: p['kind'] = 'door'
+    f += box(-1.063, .902, -.04, 1.063, 1.00, 2.621, dark)
+    f += box(-1.065, 1, -.04, 1.065, 2.884, .025, paint)
+    f += box(-1.072, 2.884, -.05, 1.072, 2.97, 2.63, silver)
+    for side in (-1, 1):
+        x = side * 1.026
+        f += box(x - .04, 1, .025, x + .04, 2.884, 2.61, paint)
+        for a in [.06, .69, 1.32, 1.95, 2.566]:
+            f += box(x - .052, 1, a, x + .052, 2.884, a + .044, silver)[:4]
+        f += box(x - .125, 1, 2.61, x + .04, 2.884, 2.646, silver)
+        f += box(x - .12, 2.76, 2.646, x + .01, 2.84, 2.655, amber)
+    # Five rigid shutter sections ride up and then along the inside ceiling.
+    for i in range(5):
+        slat = box(-.9, 0, -.028, .9, .36, 0, paint)
+        slat += box(-.899, 0, 0, .899, .018, .009, silver)
+        if not i: slat += box(-.19, .095, 0, .19, .145, .045, dark)
+        k['parts'].append(dict(kind='roll', side=0, at=[0, round(1 + i * .36, 3), 2.617],
+                               travel=round((5 - i) * .36, 3), mesh=write(slat)))
+    f += box(-.902, 2.8, 2.61, .902, 2.884, 2.648, dark)
+    # Close the old rear doorway under the raised load floor.
+    f += box(-.514, .712, 2.564, .514, .902, 2.608, silver)
+    k.update(body=write(f), wide=2.156, tall=2.97, cargo=[1, .09, 2.51], skins=[21, 22, 24])
+
+    # Step van with armoured skirts, narrow observation slots, raised
+    # reinforced roof, heavy hinged doors and external locking bars.
+    k, f = donor('armored', 'truck')
+    k['skins'] = [24, 22, 21]
+    f += box(-.88, 2.30, -1.28, .88, 2.425, 2.56, dark)
+    f += box(-.77, 2.425, -.88, .77, 2.51, 2.36, paint)
+    f += box(-.876, .39, -2.368, .876, .71, -2.265, dark)
+    # Two sloped armour brows leave only the centre of the windshield.
+    for low, high in [(1.435, 1.696), (1.998, 2.303)]:
+        for face in box(-.872, low, -1.62, .872, high, -1.555, paint):
+            for point in face: point[2] += (point[1] - 1.4065) * .292
+            f.append(face)
+    for x in [-.44, .44]: f += box(x - .05, .48, -2.386, x + .05, 1.08, -2.12, silver)
+    for side in (-1, 1):
+        x = side * .987
+        f += box(x - .046, .896, -.242, x + .046, 2.22, 2.55, paint)
+        f += box(x - .06, 1.30, -.242, x + .06, 1.412, 2.55, silver)
+        for z in [-.22, .52, 1.28, 2.03, 2.47]:
+            f += box(x - .055, .9, z, x + .055, 2.235, z + .055, dark)
+    for p in k['parts']:
+        if 'row' in p:
+            p['kind'] = 'door'
+            armor = box(-.02, .55, .025, .08, 1.67, .724, paint)
+            armor += box(-.02, 1.92, .025, .08, 2.11, .724, dark)
+            armor += box(.08, 1.30, .025, .095, 1.412, .724, silver)
+        else:
+            armor = box(.005, .733, -.01, .508, 2.11, .058, paint)
+            armor += box(.385, .822, .058, .43, 2.012, .105, silver)
+            for y in [1.02, 1.77]: armor += box(.01, y, .058, .128, y + .11, .091, dark)
+        if (p['side'] < 0) == ('row' in p): armor = [face[::-1] for face in scale(armor, -1)]
+        p['mesh'] = write(read(p['mesh']) + armor)
+    k.update(body=write(f), tall=2.51, wide=2.094, len=5.136)
+    for name in WORK:
+        k = kinds[name]
+        count = (k['body'][2] + sum(p['mesh'][2] for p in k['parts']) + 4 * data['wheels'][str(k['wheel'])][2]) // 3
+        print(name, count, 'triangles with wheels')
+
+def write_cars(meta_all, TYPES):
+    work_vehicles(meta_all)
+    z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(bytes(blob)) + z.flush()
+    with open(os.path.join(HERE, '../src/render/carData.ts'), 'w') as out:
+        out.write('// Made by tools/build-cars.py from PSX Style Cars by GGBot (CC0, https://ggbot.itch.io/psx-style-cars). Do not edit by hand.\n')
+        out.write(TYPES + f'export const META: Meta = {json.dumps(meta_all, separators=(",", ":"))};\n/** Every shape and skin, deflated. */\nexport const DATA = \'{base64.b64encode(shapes).decode()}\';\n')
+    print('deflated', len(shapes), 'bytes')
+
+if PACK == '--from-game':
+    # The crate ends the original pack. Discard only the previous work
+    # bodies so a second run produces identical data.
+    with open(os.path.join(HERE, '../src/render/carData.ts')) as source:
+        header, rest = source.read().split('export const META: Meta = ')
+    data = json.loads(rest.split(';', 1)[0])
+    start, n, size = data['crate']
+    raw = zlib.decompress(base64.b64decode(rest.split("DATA = '")[1].split("'")[0]), -15)
+    blob.extend(raw[:start + n * 11 + n % 2 + size * 2])
+    types = header[header.index('/** Where a mesh'):].replace(" | 'leaf';", " | 'leaf' | 'roll';")
+    write_cars(data, types)
+    sys.exit()
 
 # ---------- skins ----------
 def skin(path): return np.array(Image.open(os.path.join(PACK, path)).convert('RGB'))
@@ -271,23 +469,7 @@ shell = [f for part in load('Car 06/Car6.obj') for f in part]; add('wreck', skin
 OUT['wreck'] = dict(faces=shell, parts=[], axles=[1.9, -1.8], r=.46, half=.14, track=[1, 1], wheel=0, skins=[LAYER['wreck']], lo=lo, hi=hi, wide=hi[0], head=[0] * 5, tail=[0] * 5, bar=None, inside=[], carry=None)
 
 # ---------- packing ----------
-blob, meta = bytearray(), {}
-def pack(faces, at=(0, 0, 0)):
-    """Position in 1/8 mm... kept in 1/2000 m, texture place in 1/65535, and light baked from the way a face points. The game faces -z."""
-    seen, vert, idx = {}, [], []
-    for f in faces:
-        n = normal(f); light = 1 if n[1] > .5 else .9 + .1 * n[1] if n[1] > -.4 else .55; light -= .06 * abs(n[2]) if abs(n[1]) < .5 else 0; ids = []
-        for p in f:
-            q = (round(-(p[0] - at[0]) * K * 2000), round((p[1] - at[1]) * K * 2000), round(-(p[2] - at[2]) * K * 2000), min(65535, max(0, round(p[3] * 65535))), min(65535, max(0, round(p[4] * 65535))), round(light * 255)); ids.append(seen.setdefault(q, len(seen)))
-        for i in range(1, len(ids) - 1):
-            if len({ids[0], ids[i], ids[i + 1]}) == 3: idx += [ids[0], ids[i], ids[i + 1]]
-    V = np.array(list(seen), np.int64).reshape(-1, 6); start = len(blob)
-    # Column by column, each as the step from the one before: it squeezes far better.
-    for c in range(5): blob.extend(np.diff(V[:, c], prepend=0).astype('<i4').astype('<i2').tobytes())
-    blob.extend(V[:, 5].astype(np.uint8).tobytes()); 
-    if len(blob) % 2: blob.append(0)
-    blob.extend(np.diff(np.array(idx), prepend=0).astype('<i2').tobytes())
-    return [start, len(V), len(idx)]
+meta = {}
 m = lambda v: round(float(v) * K, 3)
 for name, o in OUT.items():
     lo, hi = o['lo'], o['hi']; zc = (lo[2] + hi[2]) / 2 if name in ('limo', 'coupe', 'pickup') else 0; at = (0, 0, zc)
@@ -305,7 +487,7 @@ TYPES = '''/** Where a mesh starts in the data, how many corners it has and how 
 type Mesh = [number, number, number];
 type Spot = [number, number, number];
 /** A door, tailgate or lid. It turns about `at`, or slides back by `travel` metres. */
-export interface Part { mesh: Mesh; at: Spot; kind: 'door' | 'slide' | 'up' | 'drop' | 'leaf'; /** -1 on the left. */ side: number; travel?: number; /** 0 for the front doors. */ row?: number; /** Its middle along the car. */ z?: number }
+export interface Part { mesh: Mesh; at: Spot; kind: 'door' | 'slide' | 'up' | 'drop' | 'leaf' | 'roll'; /** -1 on the left. */ side: number; travel?: number; /** 0 for the front doors. */ row?: number; /** Its middle along the car. */ z?: number }
 export interface Kind {
   body: Mesh; inside: Mesh | null; skins: number[]; wheel: number; len: number; wide: number; tall: number; front: number; back: number; r: number; /** How far out the wheels sit, front and back. */ track: [number, number]; thick: number;
   /** Side, height, end, width and height of the lamps. */ head: number[]; tail: number[]; /** Police lights. */ bar: Spot | null; rear: number; /** The cargo space is an open bed. */ bed: boolean; /** Floor, front and back of the cargo space. */ cargo: Spot | null; parts: Part[];
@@ -335,9 +517,6 @@ for g, layers in enumerate(groups):
     for l, q in zip(layers, own): pal_at[l] = [g, len(pals)]; pals += q
 skins_at = len(blob); blob.extend(pics + pals)
 meta_all = dict(kinds=meta, wheels=wheels, crate=pack(crate), layers=pal_at, pictures=skins_at, palettes=skins_at + len(pics))
-z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(bytes(blob)) + z.flush()
-with open(os.path.join(HERE, '../src/render/carData.ts'), 'w') as out:
-    out.write('// Made by tools/build-cars.py from PSX Style Cars by GGBot (CC0, https://ggbot.itch.io/psx-style-cars). Do not edit by hand.\n')
-    out.write(TYPES + f'export const META: Meta = {json.dumps(meta_all, separators=(",", ":"))};\n/** Every shape and skin, deflated. */\nexport const DATA = \'{base64.b64encode(shapes).decode()}\';\n')
-print(len(SKINS), 'skins;', len(blob), '->', len(shapes), 'bytes; file', os.path.getsize(os.path.join(HERE, '../src/render/carData.ts')))
+write_cars(meta_all, TYPES)
+
 Image.fromarray(np.concatenate([np.concatenate(SKINS[i:i + 8] + [np.zeros((128, 128, 3), np.uint8)] * (8 - len(SKINS[i:i + 8])), 1) for i in range(0, len(SKINS), 8)])).save('/tmp/w/skins.png') if os.path.isdir('/tmp/w') else None

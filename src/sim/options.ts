@@ -19,6 +19,8 @@ export interface Options {
   country?: boolean;
   /** Set on games whose county has an airfield. Older saves leave it out and keep their farm there. */
   airport?: boolean;
+  /** Set on games with a self-storage building. Older saves leave it out, so nothing in their city changes. */
+  storage?: boolean;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */

@@ -18,15 +18,16 @@ export type RoomKind =
   | 'nave' | 'turbine' | 'clockroom' | 'lighthouse' | 'foyer' | 'auditorium' | 'capitolhall' | 'gallery' | 'millhall' | 'markethall' | 'dome'
   | 'rotunda' | 'chamber' | 'ward'
   | 'concourse' | 'checkpoint' | 'baggage'
+  | 'storage' | 'storehall' | 'storedesk'
   | 'frontdesk' | 'squadroom' | 'captain' | 'interrogation' | 'armory';
-export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club';
+export type UnitKind = 'flat' | 'studio' | 'loft' | 'penthouse' | 'office' | 'warehouse' | 'lockup' | 'club' | 'storage';
 /** Place ids of offices that came with dividing the floors. */
 export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10000 + i * 1000 + l.id;
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
 export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number; /** The one open floor of a barn: no ceiling, only the roof. */ barn?: true }
-export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof' | /** From the stairs onto a floor that needs a fob. */ 'stair';
+export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof' | /** The door of a storage unit, which rolls up. */ 'rollup' | /** From the stairs onto a floor that needs a fob. */ 'stair';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
 export interface Level { n: number; y: number; ceil: number; rooms: Room[]; openings: Opening[] }
@@ -53,7 +54,7 @@ export const levelAt = (y: number) => (y < -0.6 ? -1 : y < 2.9 ? 0 : Math.floor(
 const cache = new WeakMap<City, Map<number, Plan>>();
 export function planOf(city: City, lotId: number): Plan {
   let m = cache.get(city); if (!m) cache.set(city, (m = new Map()));
-  let p = m.get(lotId); if (!p) { m.set(lotId, (p = city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId]))); fitReaders(p); }
+  let p = m.get(lotId); if (!p) { m.set(lotId, (p = city.lots[lotId].storage ? storagePlan(city.lots[lotId]) : city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId]))); fitReaders(p); }
   return p;
 }
 /** Works a building out again, after `settle`. */
@@ -379,6 +380,49 @@ function name(p: Plan) {
   for (const u of p.units.values()) { const i = letter.get(u.level) ?? 0; letter.set(u.level, i + 1); u.name = `${u.level < 0 ? 'B' : u.level + 1}${String.fromCharCode(65 + i)}`; }
 }
 
+/** How wide a storage unit is made, how deep a row of them, the aisle between two rows, and the way through from it. */
+export const STORE_PLAN = { unit: 2.5, deep: 2.9, aisle: 1.5, way: 1.5, desk: 3.8 };
+/**
+ * Self storage: on every floor a corridor of numbered roll-up doors. Two rows face each other across an aisle, with a way
+ * through to the hall by the stairs, and a few more stand behind them. The office is inside the street door.
+ */
+function storagePlan(l: Lot): Plan {
+  const { w } = lotFrame(l), k = skeleton(l), R = w - WALL, front = k.c0 - 0.12, P = STORE_PLAN;
+  const p: Plan = { lot: l, use: 'lofts', levels: [], units: new Map(), basement: false, lift: true, low: 0, gone: new Map() }; let level!: Level, units = 0, count = 0;
+  const room = (kind: RoomKind, u0: number, v0: number, u1: number, v1: number, place = -1): Room => { const r = { kind, u0, v0, u1, v1, place }; level.rooms.push(r); return r; };
+  const door = (type: DoorType | null, u: number, v: number, along: 'u' | 'v', wide: number, place = -1, h = type ? DOOR_H : OPEN) => { level.openings.push({ u, v, along, w: wide, h, type, place, key: l.id * 10000 + (level.n + 1) * 100 + level.openings.length }); };
+  /** A row of units from u0 to u1, with their doors in the wall at `at`. */
+  const row = (u0: number, u1: number, v0: number, v1: number, at: number) => {
+    const n = Math.floor((u1 - u0 + 0.12) / (P.unit + 0.12)); if (n < 1) return;
+    const W = (u1 - u0 - (n - 1) * 0.12) / n;
+    for (let i = 0; i < n; i++) {
+      const a = u0 + i * (W + 0.12), id = l.id + 1000 * ++units;
+      p.units.set(id, { place: id, kind: 'storage', level: level.n, name: `${level.n + 1}${String(++count).padStart(2, '0')}` });
+      room('storage', a, v0, a + W, v1, id); door('rollup', a + W / 2, at, 'u', Math.min(1.9, W - 0.3), id);
+    }
+  };
+  for (let n = 0; n < l.floors; n++) {
+    level = { n, y: levelY(n), ceil: n ? 2.9 : 3.1, rooms: [], openings: [] }; p.levels.push(level); count = 0;
+    room('stairs', WALL, k.s0, 2.75, k.back); room('corridor', WALL, k.c0, R, k.c1); door(null, 1.55, k.s0 - 0.06, 'u', 2.4);
+    const two = front - WALL >= 2 * 2 + P.aisle + 0.24, deep = two ? Math.min(P.deep, (front - WALL - P.aisle - 0.24) / 2) : 0;
+    const from = n ? WALL : WALL + P.desk + 0.12;
+    if (!n) { room('storedesk', WALL, WALL, WALL + P.desk, front); door('street', entryU(l), WALL / 2, 'u', 1.2); door(null, WALL + P.desk / 2, front + 0.06, 'u', 2); }
+    if (two) {
+      const a0 = WALL + deep + 0.12, a1 = a0 + P.aisle, v0 = a1 + 0.12;
+      row(from, R, WALL, WALL + deep, a0 - 0.06);
+      room('storehall', from, a0, R, a1);
+      // The way through to the hall takes one unit's place, by the stairs.
+      room('storehall', from, a1, from + P.way, front); door(null, from + P.way / 2, a1, 'u', P.way); door(null, from + P.way / 2, front + 0.06, 'u', P.way - 0.2);
+      row(from + P.way + 0.12, R, v0, front, v0 - 0.06);
+      if (!n) door(null, from - 0.06, (a0 + a1) / 2, 'v', P.aisle);
+    } else row(from, R, WALL, front, front + 0.06);
+    row(2.87, R, k.s0, k.back, k.s0 - 0.06);
+  }
+  level = { n: l.floors, y: lotHeight(l), ceil: 2.4, rooms: [], openings: [] }; p.levels.push(level);
+  room('hut', WALL, k.s0, 2.75, k.back); door('roof', 1.55, k.s0 - 0.06, 'u', 1.05);
+  return p;
+}
+
 /** The landmarks you can go inside. Each is one big room, except for the clock tower, which has a stair up past its keepers' rooms to the back of the clock. */
 function marked(l: Lot): Plan {
   if (l.mark === 'precinct') return stationHouse(l);
@@ -521,7 +565,7 @@ export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   // Opened by the building's fob and nothing else, see src/game/fob.ts.
   if (o.type === 'stair') return { id: 600000 + Math.floor(o.key / 100) % 100 * 1000 + lot, kind: 'fob', place: -1 };
   // The doors of a house go straight into a home, and lock like the door of any other.
-  if (o.type === 'unit' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
+  if (o.type === 'unit' || o.type === 'rollup' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
   const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));

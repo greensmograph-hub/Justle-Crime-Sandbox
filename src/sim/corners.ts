@@ -2,7 +2,7 @@ import type { BizKind, DistrictKind } from '../world/city';
 import { lotOf } from '../world/city';
 import { clamp } from '../core/rng';
 import { CREW, ambushed, arrest, away, cutOf, learn } from './crew';
-import { BIZ, GLUT, ITEMS, type Item } from './data';
+import { BIZ, GLUT, ITEMS, TIERS, type Item, type Tier } from './data';
 import { dealt } from './feds';
 import { CORNER_WEED, heatOf, packOf } from './packaging';
 import type { Feature } from './features';
@@ -55,6 +55,13 @@ export const CORNERS = {
 };
 /** How many of one crowd still come when the other is there too. Nobody trendy wants to wait next to the Brick crowd. */
 const CLASH: Partial<Record<Good, Partial<Record<Good, number>>>> = { vapes: { chip: 0.55 }, weed: { chip: 0.8 } };
+/**
+ * What a seller can be told to charge, by the same three prices as at a shop counter. Who lives round the corner decides how many
+ * buy at each: the share of the usual crowd where money is tight, and where there is plenty of it.
+ */
+export const ASK: Record<Exclude<Tier, 'standard'>, { poor: number; rich: number }> = { discount: { poor: 1.5, rich: 1.15 }, high: { poor: 0.5, rich: 0.85 } };
+/** The district's wealth at which money counts as tight, and as plentiful. */
+const MEANS = [0.75, 1.3] as const;
 export const MOODS: Mood[] = ['relaxed', 'trendy', 'rough'];
 export interface Sales { n: number; took: number; /** Money police have taken off the seller. */ gone?: number }
 export interface Pitch {
@@ -63,7 +70,7 @@ export interface Pitch {
   /** The seller stays away until this hour, see pressure.ts. */ hide?: number; skim?: Skim; /** The day the takings were last checked. */ counted?: number;
 }
 export interface Corners { /** By corner. */ pitches: Record<number, Pitch>; /** How far each corner has turned each way, out of 100. Nothing is kept for an ordinary one. */ moods: Record<number, Record<Mood, number>>; /** How much of what it buys in a day each corner has had today, up to 1, whoever sold it and whatever it was. */ had: Record<number, number>;
-  /** Guards on the lookout, by corner, and the place they belong to. */ looks: Record<number, { who: number; post: number }>; /** What the block round a corner looks like, see scenes.ts. */ scenes?: Record<number, Scene>; /** Gangs selling on the player's corners. */ press: Record<number, Press>; /** The last time police swept a corner. */ raid: Sweep | null }
+  /** Guards on the lookout, by corner, and the place they belong to. */ looks: Record<number, { who: number; post: number }>; /** What the block round a corner looks like, see scenes.ts. */ scenes?: Record<number, Scene>; /** What to charge on a corner, where it is not the usual. */ asks?: Record<number, Tier>; /** Gangs selling on the player's corners. */ press: Record<number, Press>; /** The last time police swept a corner. */ raid: Sweep | null }
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Corners => sim.state.x.corners, none = (): Sales => ({ n: 0, took: 0 });
@@ -97,17 +104,31 @@ export function trend(sim: Sim, day = sim.state.day) { const a = (sim.state.seed
 export const trendWord = (sim: Sim) => { const n = trend(sim), up = trend(sim, sim.state.day + 1) > n; return `${n > 1.12 ? 'All the rage' : n < 0.88 ? 'Out of fashion' : 'Doing fine'}, and ${up ? 'rising' : 'cooling'}`; };
 /** How much of its crowd a product draws next to whatever else is sold there. */
 export const shareOf = (goods: Good[], good: Good) => (goods.length < 2 ? 1 : CORNERS.both * goods.reduce((n, k) => n * (CLASH[good]?.[k] ?? 1), 1));
+/** What is charged on a corner. */
+export const askOf = (sim: Sim, corner: number): Tier => of(sim).asks?.[corner] ?? 'standard';
+export function setAsk(sim: Sim, corner: number, t: Tier): Result {
+  if (sim.control(corner) !== 0) return no('You don\'t hold that corner.');
+  const asks = (of(sim).asks ??= {}); if (t === 'standard') delete asks[corner]; else asks[corner] = t;
+  return ok(`${TIERS[t].label} on ${sim.city.corners[corner].name}.`);
+}
+/** How well off the people round a corner are, from 0 to 1. */
+export const means = (sim: Sim, corner: number) => clamp((sim.state.wealth[sim.city.corners[corner].district] - MEANS[0]) / (MEANS[1] - MEANS[0]), 0, 1);
+/** The share of the usual crowd that buys there at what is charged. */
+export function crowdAt(sim: Sim, corner: number, t: Tier = askOf(sim, corner)) {
+  if (t === 'standard') return 1;
+  const a = ASK[t]; return a.poor + (a.rich - a.poor) * means(sim, corner);
+}
 /** Customers an hour at a time of day for something sold on its own, before luck. */
 export function customers(sim: Sim, corner: number, good: Good, hour = sim.state.hour, heat = sim.state.heat[sim.city.corners[corner].district]) {
   const S = SELL[good];
-  return S.rate * S.fits[kindOf(sim, corner)] * (within(hour, S.peak) ? CORNERS.busy : CORNERS.slow) * (1 + (CORNERS.known * moodOf(sim, corner, S.mood)) / 100) * (1 - heat / 160) * squeeze(sim, corner);
+  return S.rate * S.fits[kindOf(sim, corner)] * (within(hour, S.peak) ? CORNERS.busy : CORNERS.slow) * (1 + (CORNERS.known * moodOf(sim, corner, S.mood)) / 100) * (1 - heat / 160) * squeeze(sim, corner) * crowdAt(sim, corner);
 }
 /** The most a corner buys of something in a day. */
-export const mostOf = (sim: Sim, corner: number, good: Good, goods: Good[] = of(sim).pitches[corner] ? goodsOf(of(sim).pitches[corner]) : [good]) => (goods.length > 1 && goods.includes('chip') ? CORNERS.wary : 1) * SELL[good].most * SELL[good].fits[kindOf(sim, corner)] * (1 + (CORNERS.known * moodOf(sim, corner, SELL[good].mood)) / 100) * squeeze(sim, corner);
+export const mostOf = (sim: Sim, corner: number, good: Good, goods: Good[] = of(sim).pitches[corner] ? goodsOf(of(sim).pitches[corner]) : [good]) => (goods.length > 1 && goods.includes('chip') ? CORNERS.wary : 1) * SELL[good].most * SELL[good].fits[kindOf(sim, corner)] * (1 + (CORNERS.known * moodOf(sim, corner, SELL[good].mood)) / 100) * squeeze(sim, corner) * crowdAt(sim, corner);
 /** What it still wants today, if it is all the same. */
 export const wants = (sim: Sim, corner: number, good: Good) => Math.max(0, Math.round(mostOf(sim, corner, good) * (1 - (of(sim).had[corner] ?? 0))));
 /** What one goes for there, before the seller's share. */
-export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = good) => ITEMS[item].price * SELL[good].price * (sim.state.market[sim.city.corners[corner].district][item] ?? 1) * (good === 'vapes' ? trend(sim) : 1) * sim.bend('price');
+export const cornerPrice = (sim: Sim, corner: number, good: Good, item: Item = good) => ITEMS[item].price * SELL[good].price * TIERS[askOf(sim, corner)].mult * (sim.state.market[sim.city.corners[corner].district][item] ?? 1) * (good === 'vapes' ? trend(sim) : 1) * sim.bend('price');
 /**
  * About what a runner would bring in there on a day, with enough to sell, over the week to come. It counts what steady selling does
  * to the price and to police heat, the hours lost when police stop them, and the days lost when they are arrested.
