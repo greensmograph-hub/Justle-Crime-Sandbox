@@ -16,11 +16,18 @@ export const SKIN = 128, UNIT = 1 / 2000;
 const unpack = (data: string) => new Response(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 export async function loadCars(): Promise<CarModels> {
   const [raw, bikes] = await Promise.all([unpack(DATA), unpack(BIKE_DATA)]);
-  const read = ([at, n, count]: Mesh, raw: ArrayBuffer): THREE.BufferGeometry => {
+  const read = ([at, n, count, offset = -1, ...extra]: Mesh, raw: ArrayBuffer): THREE.BufferGeometry => {
     const src = new Int16Array(raw, at, n * 5), light = new Uint8Array(raw, at + n * 10, n), pos = new Int16Array(n * 4), uv = new Uint16Array(n * 2), steps = new Int16Array(raw, at + n * 11 + (n % 2), count), idx = new Uint16Array(count);
     for (let c = 0; c < 5; c++) { let v = 0; for (let i = 0; i < n; i++) { v += src[c * n + i]; if (c < 3) pos[i * 4 + c] = v; else uv[i * 2 + c - 3] = v; } }
     for (let i = 0, v = 0; i < count; i++) idx[i] = v += steps[i];
-    return geometry(pos, uv, idx, light.slice());
+    // Variants borrow the donor topology and UVs. Apply the packed
+    // position changes once at load, then join any additional panels.
+    if (offset >= 0) {
+      const delta = new Int16Array(raw, offset, n * 3);
+      for (let axis = 0; axis < 3; axis++) for (let i = 0; i < n; i++) pos[4 * i + axis] += delta[axis * n + i];
+    }
+    const g = geometry(pos, uv, idx, light.slice());
+    return extra.length ? join([{ g }, { g: read(extra, raw) }]) : g;
   };
   const wheels = new Map(Object.entries(META.wheels).map(([k, m]) => [+k, read(m, raw)])), kinds = {} as Record<CarKind, Shape>;
   for (const [name, k] of Object.entries(META.kinds)) {
@@ -47,7 +54,7 @@ export async function loadCars(): Promise<CarModels> {
   return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length, coat: findPaint(skins, layers.map(l => l[0]), layers.length + BIKE_META.layers.length) };
 }
 /** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
-const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8, tow: 5, boxtruck: 8, ambulance: 4, armored: 8 };
+const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8, tow: 5, boxtruck: 8, ambulance: 4, armored: 8, lowrider: 5, compact: 3, gt: 5, minivan: 4, hearse: 1, trail: 5, luxsuv: 1 };
 const box = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
 const GLASS = {
   1: [[35, 95, 47, 74, 106, 74, 117, 95], box(67, 2, 85, 38), box(89, 0, 105, 28)], 2: [[41, 103, 58, 86, 93, 86, 106, 103], box(33, 48, 54, 78), box(96, 48, 111, 77)],
