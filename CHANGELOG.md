@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The drag race window and the car view in a garage no longer freeze the game.
 - Dry weed can be bagged at the bagging table. Nobody in the street takes it loose any more, and bagged dry weed sells for about half what good bags do. Corner sellers sell the bags, not the loose stuff. Shops that took it loose take it bagged too.
 - Somebody who stuffs sleep pillows now and then asks for your dry weed, but only while you are holding 20 or more. They wait near home for 3 days, pay $4 each and take up to 60.
 - Test tour: new checks for bagging dry weed and for the pillow stuffer.
