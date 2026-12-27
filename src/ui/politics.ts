@@ -1,3 +1,4 @@
+import { regRows } from './registration';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { postOf } from '../game/politics';
@@ -112,7 +113,7 @@ function candidate(g: Game, d: number, i: number): View {
 function clerk(g: Game): View {
   const { sim } = g, x = sim.state.x, rows: Row[] = [{ p: season(g) }];
   if (x.laws.claims) rows.push({ h: 'Vacant property', tone: 'cash', n: `Claim ${x.laws.claims}` }, ...vacant(sim).map(v => ({ label: sim.lotName(v.place), note: v.note, run: () => claimVacant(sim, v.place) })));
-  rows.push(...lawRows(g, true)); return { title: 'City Hall', tone: 'you', sub: `${x.politics.influence} influence · ${seats(sim)} of ${g.city.districts.length} seats owe you`, rows };
+  rows.push(...regRows(g), ...lawRows(g, true)); return { title: 'City Hall', tone: 'you', sub: `${x.politics.influence} influence · ${seats(sim)} of ${g.city.districts.length} seats owe you`, rows };
 }
 
 /** City Hall, the precincts and elections: a page on the phone, and everybody in politics you can talk to. */

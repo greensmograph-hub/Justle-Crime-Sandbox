@@ -5,6 +5,8 @@ import type { Biz } from '../sim/sim';
 import { PAINTS, TUNE, newPaint, restyle, tuneUp, type Look } from '../sim/tune';
 import { BenchView } from '../ui/tune';
 import { lotOf, lotPoint } from '../world/city';
+import { fitted } from '../sim/fixup';
+import { keepRide } from './needs';
 import { SPECS } from './carPhysics';
 import { Job } from './craftRules';
 import type { Game } from './game';
@@ -96,6 +98,12 @@ function byHand(g: Game, b: Biz, car: Car, job: Spray | Timing, color: string, a
   });
 }
 export function sprayIt(g: Game, b: Biz, car: Car, look: Look) {
-  const bike = SPECS[car.kind].bike; byHand(g, b, car, new Spray(bike, dexterity(g.sim)), `#${PAINTS[look.paint!].hex.toString(16).padStart(6, '0')}`, score => restyle(g.sim, b, bike, look, score));
+  const bike = SPECS[car.kind].bike; byHand(g, b, car, new Spray(bike, dexterity(g.sim)), `#${PAINTS[look.paint!].hex.toString(16).padStart(6, '0')}`, score => { keepRide(g); const r = restyle(g.sim, b, bike, look, score); freshen(g); return r; });
+}
+/** The car in the street takes on what was paid for on the papers. */
+export function freshen(g: Game) { const c = g.traffic.bought(), r = me(g.sim).ride; if (!c || !r) return; c.damage = r.damage; c.rough = r.rough; g.traffic.look(c, c.harm); }
+/** An engine rebuild: the parts go in, and the player tunes it. */
+export function rebuild(g: Game, b: Biz, car: Car) {
+  byHand(g, b, car, new Timing(dexterity(g.sim)), '', score => { fitted(car, 'engine'); keepRide(g); return tuneUp(g.sim, b, SPECS[car.kind].bike, score); });
 }
 export function timeIt(g: Game, b: Biz, car: Car) { byHand(g, b, car, new Timing(dexterity(g.sim)), '', score => tuneUp(g.sim, b, SPECS[car.kind].bike, score)); }
