@@ -21,6 +21,10 @@ import { Sim } from '../src/sim/sim';
 import { PLAIN } from '../src/sim/story';
 import { extraCops } from '../src/sim/war';
 import { payFor } from '../src/sim/pests';
+import { airPrice } from '../src/sim/airport';
+import { hotelPrice } from '../src/sim/hotels';
+import { exports as railExports, seasonOf } from '../src/sim/smuggling';
+import { handPrice, residencyPrice } from '../src/sim/sparkle';
 import { supplierOut } from '../src/sim/wholesale';
 import { lotPoint } from '../src/world/city';
 import { street } from './street';
@@ -876,6 +880,65 @@ describe('scenario events, stacking, player choices, and save/load revert', () =
       s.crime(otherD, 10);
       expect(s.state.heat[homeD]).toBeCloseTo(s.state.heat[otherD] * 3, 0);
       expect(s.bend('heat')).toBe(1);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Second review item 3: modifyPrice reaches Sparkle hand sales & residencies, hotel orders, rail exports, and air shipments
+  it('applies modifyPrice to Sparkle hand/residency sales, hotel orders, rail exports, and air shipments', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    const s = buildGame('the-debt').sim;
+    const exportDay = Array.from({ length: 60 }, (_, i) => i + 1).find(d => seasonOf(d).season === 'exports')!;
+    s.state.day = exportDay;
+
+    const hotel = s.state.x.missions.hotels[0];
+    const hotelD = s.district(hotel.lot);
+    const otherD = s.city.districts.findIndex((_, i) => i !== hotelD);
+    const otherLot = s.state.biz.find(b => s.district(b.lot) === otherD && b.lot < 1000)!.lot;
+
+    const baseHandHotelD = handPrice(s, hotel.lot);
+    const baseResHotelD = residencyPrice(s, hotel.lot);
+    const baseHandOtherD = handPrice(s, otherLot);
+    const baseHotel = hotelPrice(s, hotel, 'jars');
+    const baseRail = railExports(s);
+    expect(baseRail.length).toBeGreaterThan(0);
+    const baseAir = airPrice('weed', 5, s);
+
+    debt.events = [
+      {
+        id: 'city-boom',
+        title: 'Citywide seller boom',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        effects: [{ type: 'modifyPrice', multiplier: 2.0, side: 'sell' }],
+      },
+      {
+        id: 'district-boom',
+        title: 'Hotel district boom',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'district', district: hotelD },
+        effects: [{ type: 'modifyPrice', multiplier: 2.0, side: 'sell' }],
+      },
+    ];
+    try {
+      // City-wide modifyPrice doubles all four channels
+      s.state.x.scenario.events = [{ id: 'city-boom', startedAt: 0, endsAt: 9999, scope: { kind: 'city', label: 'the city' }, active: true }];
+      expect(handPrice(s, hotel.lot)).toBeCloseTo(baseHandHotelD * 2, -1);
+      expect(residencyPrice(s, hotel.lot)).toBeCloseTo(baseResHotelD * 2, -1);
+      expect(hotelPrice(s, hotel, 'jars')).toBeCloseTo(baseHotel * 2, -1);
+      const boostedRail = railExports(s);
+      expect(boostedRail[0].price).toBeCloseTo(baseRail[0].price * 2, -1);
+      expect(Math.abs(airPrice('weed', 5, s) - baseAir * 2)).toBeLessThanOrEqual(1);
+
+      // District-scoped modifyPrice applies in hotelD, but does not leak into otherD or city-external air shipments
+      s.state.x.scenario.events = [{ id: 'district-boom', startedAt: 0, endsAt: 9999, scope: { kind: 'district', district: hotelD, label: 'hotel district' }, active: true }];
+      expect(handPrice(s, hotel.lot)).toBeCloseTo(baseHandHotelD * 2, -1);
+      expect(hotelPrice(s, hotel, 'jars')).toBeCloseTo(baseHotel * 2, -1);
+      expect(handPrice(s, otherLot)).toBe(baseHandOtherD);
+      expect(airPrice('weed', 5, s)).toBe(baseAir);
     } finally {
       debt.events = origEvents;
     }

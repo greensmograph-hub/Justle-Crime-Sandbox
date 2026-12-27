@@ -7,6 +7,7 @@ import { CREW, learn } from './crew';
 import { ITEMS, type Item } from './data';
 import { apart, newcomer } from './missions';
 import type { Person, Result, Sim } from './sim';
+import { eventSellPriceMult } from './scenarioEvents';
 import { hotelAppetite } from './tied';
 
 /** Standing orders from the city's two hotels, after City of Gangsters' exclusive hotel deals: a lot of one good product, every three days, for more than any shop pays. */
@@ -31,7 +32,7 @@ export const deskOf = (sim: Sim, p: Person) => sim.state.x.missions.hotels.find(
 export const tastesOf = (sim: Sim, h: HotelDesk) => new Rng(sim.state.seed ^ Math.imul(h.lot + 9, 0x2545f491)).shuffle([...TASTES]).slice(0, 3);
 const size = (item: Item, filled: number, times = 1) => Math.round((Math.min(HOTEL.most, HOTEL.worth + HOTEL.grows * filled) * times) / ITEMS[item].price);
 /** What the hotel pays for one. */
-export const hotelPrice = (sim: Sim, h: HotelDesk, item: Item) => Math.round(ITEMS[item].price * HOTEL.pays * sim.bend('price', sim.state.people[h.who], h.lot));
+export const hotelPrice = (sim: Sim, h: HotelDesk, item: Item) => Math.round(ITEMS[item].price * HOTEL.pays * sim.bend('price', sim.state.people[h.who], h.lot) * eventSellPriceMult(sim, item, h.lot));
 export const orderSize = (h: HotelDesk, item: Item) => size(item, h.deal?.filled ?? 0);
 export function signHotel(sim: Sim, h: HotelDesk, item: Item): Result {
   const p = sim.state.people[h.who]; if (h.deal) return no('You already have a deal.'); if (p.rel < HOTEL.trust) return no(`${p.first} needs to trust you more.`); if (!tastesOf(sim, h).includes(item)) return no("The guests don't want that.");

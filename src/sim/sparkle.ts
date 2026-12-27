@@ -10,6 +10,7 @@ import { dealt, evidence } from './feds';
 import type { Feature } from './features';
 import { heatOf } from './packaging';
 import type { Furn, Result, Sim } from './sim';
+import { eventSellPriceMult } from './scenarioEvents';
 import { noteSold, OWN } from './tally';
 
 export const SPARKLE = {
@@ -89,7 +90,7 @@ function tonight(sim: Sim) { const x = of(sim), n = nightOf(sim); if (x.night !=
 export type Venue = 'club' | 'bar';
 /** How many more inhalers the people at this place will take tonight. */
 export const appetite = (sim: Sim, lot: number, kind: Venue) => Math.max(0, Math.round(SPARKLE[kind] * SPARKLE.nights[weekday(nightOf(sim))]) - (tonight(sim)[lot] ?? 0));
-export const handPrice = (sim: Sim, building: number) => Math.round(ITEMS.sparkle.price * SPARKLE.hand * (sim.state.market[sim.district(building)].sparkle ?? 1) * sim.bend('price', undefined, building));
+export const handPrice = (sim: Sim, building: number) => Math.round(ITEMS.sparkle.price * SPARKLE.hand * (sim.state.market[sim.district(building)].sparkle ?? 1) * sim.bend('price', undefined, building) * eventSellPriceMult(sim, 'sparkle', building));
 /**
  * One person in a bar or club takes a few. `lot` is the place, `building` where it stands, and `crowd` how many people are
  * about. Returns `thrown` when somebody who works there saw it.
@@ -112,7 +113,7 @@ export function handSale(sim: Sim, lot: number, building: number, kind: Venue, c
 }
 
 // ---------- residencies ----------
-export const residencyPrice = (sim: Sim, building: number) => Math.round(ITEMS.sparkle.price * (sim.state.market[sim.district(building)].sparkle ?? 1) * sim.bend('price', undefined, building));
+export const residencyPrice = (sim: Sim, building: number) => Math.round(ITEMS.sparkle.price * (sim.state.market[sim.district(building)].sparkle ?? 1) * sim.bend('price', undefined, building) * eventSellPriceMult(sim, 'sparkle', building));
 export const promoted = (sim: Sim, lot: number) => !of(sim).residency[lot] && (of(sim).total[lot] ?? 0) >= SPARKLE.promoter && !((of(sim).banned[lot] ?? 0) > sim.state.day);
 export function sign(sim: Sim, lot: number): Result {
   if (!promoted(sim, lot)) return no("The promoter doesn't know you well enough.");

@@ -412,9 +412,23 @@ export function eventCornerPriceMult(sim: Sim, corner: number, item: Item): numb
 
 /** Price multiplier when selling hand-to-hand on the street (`sim.sellStreet`). */
 export function eventStreetPriceMult(sim: Sim, lot: number, item: Item): number {
+  return eventSellPriceMult(sim, item, lot);
+}
+
+/**
+ * General sell-price multiplier for any sales channel (street, Sparkle hand/residency, hotels, rail, air).
+ * Scoped events match `lot` (if given), else `district` (if given), else only city-wide events apply.
+ */
+export function eventSellPriceMult(sim: Sim, item: Item, lot?: number, district?: number): number {
   let mult = 1;
   for (const { state, def } of activePairs(sim)) {
-    if (!inScopeLot(sim, state.scope, lot)) continue;
+    if (lot !== undefined) {
+      if (!inScopeLot(sim, state.scope, lot)) continue;
+    } else if (district !== undefined) {
+      if (!inScopeDistrict(sim, state.scope, district)) continue;
+    } else if (state.scope.kind !== 'city') {
+      continue;
+    }
     for (const ef of def.effects) {
       if (ef.type === 'modifyPrice' && (ef.side ?? 'sell') !== 'buy' && (!ef.items || ef.items.includes(item))) {
         mult *= ef.multiplier;

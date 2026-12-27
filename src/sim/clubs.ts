@@ -147,7 +147,7 @@ function restock(sim: Sim, rng: Rng, lot: number) {
       if (from === b || from.status !== 'owned' || from.store[k] < 1 || (pieces(sim, from.lot, 'clubbar') && menu(sim, from.lot).includes(k))) continue;
       const kept = sim.furnIn(from.lot).reduce((n, f) => n + 2 * (FURN[f.kind].recipe?.needs[k] ?? 0), 0), n = Math.floor(Math.min(want, from.store[k] - kept)); if (n < 1) continue;
       from.store[k] -= n; left -= n; want -= n;
-      if (rng.chance((sim.state.heat[sim.district(lot)] / 500) * sim.bend('heat', m))) { sim.say(`${m.first} was stopped on the way to ${sim.lotName(lot)} and lost ${n} ${ITEMS[k].name.toLowerCase()}`, 'bad'); return; }
+      if (rng.chance((sim.state.heat[sim.district(lot)] / 500) * sim.bend('heat', m, lot))) { sim.say(`${m.first} was stopped on the way to ${sim.lotName(lot)} and lost ${n} ${ITEMS[k].name.toLowerCase()}`, 'bad'); return; }
       b.store[k] += n; if (want < 1) break;
     }
   }

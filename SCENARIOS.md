@@ -163,7 +163,7 @@ Events change the city temporarily (or for the rest of the run) and **revert aut
 
 | Type | Example | What it changes while active |
 | --- | --- | --- |
-| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell prices at shops (including runners), corners (`cornerPrice`), and hand-to-hand street sales (`sellStreet`), and/or shop supply purchase prices (`side: "buy"` or `"both"`), within scope. Does not apply to Sparkle hand sales/residencies, hotel bulk orders, or air/rail shipments. |
+| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell prices across shops (including runners), corners (`cornerPrice`), hand-to-hand street sales (`sellStreet`), Sparkle hand sales & residencies, hotel bulk orders, rail exports, and air shipments (city-wide), and/or shop supply purchase prices (`side: "buy"` or `"both"`), within scope. |
 | `modifyDemand` | `{ "type": "modifyDemand", "items": ["weed"], "multiplier": 1.4 }` | Scales daily shop demand in scope. |
 | `supplyShortage` | `{ "type": "supplyShortage", "items": ["soil", "seeds"], "costMultiplier": 1.4 }` | Blocks shop/wholesaler restocking for `items` in scope and optionally raises shelf prices. |
 | `extraPolice` | `{ "type": "extraPolice", "cops": 2, "heatMultiplier": 1.25, "heatPerDay": 4 }` | Adds extra officers in scope, scales crime heat gain, and applies optional daily heat drift across all districts in scope. |
