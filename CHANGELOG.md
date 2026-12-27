@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The equipment you can smash in shops has its own look for each kind: drinks coolers, display cases with the shop's goods, a copier, coffee machine, washers, barber and tattoo chairs, a treadmill and the garage machines. Cracks show on each of them.
 - Bagging and jarring weed by hand take quicker reflexes: the buds speed up much faster while you hold the button, so let go early and tap the last ones in. Bags now take a few big buds each. You get the same goods for the same work, and crew results are unchanged.
 - Test tour: the bagging check is updated, and there is a new one for jarring.
 - People's clothes: cloth folds are drawn a new way, to get rid of the thin lines over them. Vests, sleeves, tank tops, collars and cuffs fit better, long hair hangs as one piece, and motorcycle riders wear full-face helmets.

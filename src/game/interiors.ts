@@ -157,7 +157,7 @@ export class Interiors {
     const stage = this.host.wreck?.(q) ?? 0, mesh = new THREE.Mesh(this.shape(q, stage), this.mat); mesh.matrixAutoUpdate = false; this.group.add(mesh);
     return { q, stage, mesh, box: this.solidPiece(q, stage) };
   }
-  private shape(q: Breakable, stage: number) { const m = new MeshBuilder(); drawBreakable(new Shape(m, q.ox, q.oy, q.oz, q.ax, q.az, q.bx, q.bz, q.glow), q.kind, stage, q.id * 7 + q.i + 1); return m.build(); }
+  private shape(q: Breakable, stage: number) { const m = new MeshBuilder(); drawBreakable(new Shape(m, q.ox, q.oy, q.oz, q.ax, q.az, q.bx, q.bz, q.glow), q.kind, stage, q.id * 7 + q.i + 1, q.biz, q.i); return m.build(); }
   private solidPiece(q: Breakable, stage: number) { return this.walls.add(q.x0, q.z0, q.x1, q.z1, q.y0, stage === 2 ? q.y0 + (q.y1 - q.y0) * STUMP : q.y1); }
   private redraw(k: Piece) {
     k.stage = this.host.wreck?.(k.q) ?? 0; k.mesh.geometry.dispose(); k.mesh.geometry = this.shape(k.q, k.stage);
