@@ -1,4 +1,5 @@
-import { pick, remarks, reply, yours, type Moment, type Remark } from '../sim/banter';
+import { pick, remarks, yours, type Moment, type Remark } from '../sim/banter';
+import { answer } from '../sim/answers';
 import { rich, type Tone } from './tone';
 import type { Action, Chip, Row } from './panel';
 
@@ -108,7 +109,7 @@ export class Convo {
     else if (chat) { this.add({ ...chat, result }); if (text) this.add({ by: '', text }); }
     else {
       const badge = result ?? (ok ? undefined : { text: 'Turned down', tone: 'bad' as const });
-      if (m) this.add({ by: who, text: reply(m, ok), result: badge });
+      if (m) this.add({ by: who, text: answer(m, a.label, text, ok), result: badge });
       if (text) this.add({ by: '', text, result: m ? undefined : badge });
     }
     return r;

@@ -162,13 +162,6 @@ export function opening(m: Moment, rnd: () => number = Math.random): Remark[] {
   return [first, next].filter((r): r is Remark => !!r);
 }
 
-/** What they say when there is nothing in particular to answer with. */
-export function reply(m: Moment, ok: boolean, rnd: () => number = Math.random): string {
-  const warm = (m.p?.rel ?? 0) >= 8, cold = (m.p?.rel ?? 0) <= -8;
-  if (m.kind === 'crew') return one(ok ? ['You got it, boss.', 'On it.', 'Sure thing.', 'Consider it done.'] : ['Can’t do that one, boss.', 'No can do.', 'Not right now.'], rnd);
-  return one(ok ? (cold ? ['Fine.', 'Whatever you say.'] : warm ? ['For you? Sure.', 'Anytime.', 'Now you’re talking.'] : ['All right.', 'Done.', 'Okay, then.']) : (cold ? ['No. And don’t ask again.', 'Not a chance.'] : warm ? ['I wish I could. Not today.', 'Can’t, and I hate saying it.'] : ['No can do.', 'Not happening.', 'I don’t think so.']), rnd);
-}
-
 /** What you say when you press something, in your own words where the button's own would sound like a form. */
 const YOURS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Stop and talk|^Catch up|^Pass the time/i, () => 'Got a minute? How’s it going?'], [/^Slip them (\$[\d,]+)/i, m => `Here. ${m[1]}, for nothing in particular.`],

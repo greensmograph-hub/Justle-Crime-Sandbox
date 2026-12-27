@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
+import { answer } from '../src/sim/answers';
 import { opening, pick, remarks, yours, type Moment } from '../src/sim/banter';
 import { Convo, choices, groups, type Talk } from '../src/ui/talk';
 import type { Row } from '../src/ui/panel';
@@ -46,5 +47,15 @@ describe('the conversation window', () => {
     const call = () => { c.add({ by: 'a', text: 'Aye.' }, { by: 'b', text: 'No.' }); };
     c.press({ label: 'Call the vote', say: 'Vote.', run: call }, call);
     expect(c.log.map(l => l.by)).toEqual(['you', 'a', 'b']);
+  });
+});
+
+describe('answers', () => {
+  it('answer the button, and give the reason out loud when it is a no', () => {
+    const m = moment(), at = () => 0;
+    expect(answer(m, 'Crate of 4 potting soil', '4 potting soil for $60.', true, at)).toMatch(/knees/);
+    expect(answer(m, 'Stop and talk', 'You already caught up today.', false, at)).toMatch(/already today/);
+    expect(answer(m, 'Come work for me', 'They want more trust.', false, at)).toMatch(/like that yet/);
+    for (const l of ['Guard', 'Deposit $100', 'Send a doctor · $40', 'Something nobody wrote']) expect(answer(m, l, '', true, at)).not.toMatch(/Okay, then/);
   });
 });
