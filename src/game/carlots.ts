@@ -6,8 +6,8 @@ import { money } from '../core/money';
 import { LOTS, asking, buy, buyForCrew, forSale, lotsSell, noBuy, offerAt, open, placeName, stock, stolenFrom, of, type Offer, type Place } from '../sim/carlots';
 import { me } from '../sim/needs';
 import type { Result } from '../sim/sim';
-import { lotFrame, lotOf, SIDEWALK } from '../world/city';
-import { bayPoint, baysOf, carLotsOf, frameOf, officeOf, onCarLot, type CarLot } from '../world/carlots';
+import { groundHeight, lotFrame, lotOf, SIDEWALK } from '../world/city';
+import { PLATFORM, bayPoint, baysOf, carLotsOf, frameOf, officeOf, onCarLot, turnOf, type CarLot } from '../world/carlots';
 import type { Actor } from './actors';
 import { SPECS, type CarKind } from './carPhysics';
 import { say } from './chatter';
@@ -60,8 +60,8 @@ function show(g: Game, o: Offer): Car {
 /** Stripped shells in the bays the junk lot isn't using. */
 function shells(g: Game, s: Live, i: number) {
   const l = carLotsOf(g.city)[i]; if (l.tier !== 0 || s.wrecks.has(i)) return;
-  // The last bay, and the two back corners either side of the trailer.
-  const { w, d } = frameOf(l), corners = [{ u: 2.8, v: d - 4.6, side: 0 as const }, { u: w - 2.8, v: d - 4.9, side: 0 as const }];
+  // The last bay, and the back corner beside the trailer. The other corner has the pressed cars, see render/carlots.ts.
+  const { d } = frameOf(l), corners = [{ u: 2.8, v: d - 4.6, side: 0 as const }];
   s.wrecks.set(i, [...baysOf(l).slice(5), ...corners].map((b, n) => { const q = bayPoint(l, b), c = g.traffic.dress(q.x, q.z, q.yaw + [0.2, 0.35, -0.5][n % 3], 0, 'wreck'); g.traffic.decor.pop(); g.traffic.cars.push(c); return c; }));
 }
 function cars(g: Game, s: Live) {
@@ -77,6 +77,15 @@ function cars(g: Game, s: Live) {
   for (const [i, list] of s.wrecks) { const m = middle(carLotsOf(g.city)[i]); if (far(g, m.x, m.z) > LOT.near + 30 || list.some(c => !here.has(c))) { g.traffic.cars = g.traffic.cars.filter(c => !list.includes(c)); s.wrecks.delete(i); } }
 }
 
+/** The car on the showroom's platform goes round with it, up on top, for as long as it stands where it was put. */
+function turntable(g: Game, s: Live) {
+  for (const c of s.cars.values()) {
+    const sale = c.sale; if (!sale || !('lot' in sale.place) || c.demo || c.mode !== 'parked' || !baysOf(carLotsOf(g.city)[sale.place.lot])[sale.slot]?.turn) continue;
+    const q = bayPoint(carLotsOf(g.city)[sale.place.lot], baysOf(carLotsOf(g.city)[sale.place.lot])[sale.slot]); if (Math.hypot(c.x - q.x, c.z - q.z) > 0.5) continue;
+    c.yaw = q.yaw + turnOf(g.traffic.clock); c.y = groundHeight(g.city, c.x, c.z) + PLATFORM.high;
+  }
+}
+
 // ---------- who minds them ----------
 const TITLE = ['the man from the trailer', 'a salesman', 'somebody from the showroom'];
 const PITCH = [['Runs when it runs.', 'Cash. No questions, no receipts.', 'Mind the dog.'], ['That one? One careful owner.', 'I can\u2019t hold it past today, friend.', 'What will it take to get you in this car?', 'Feel that paint. Go on.'], ['Take your time.', 'Would you like to hear the engine?', 'Every one of these is brand new.']];
@@ -87,7 +96,7 @@ function staff(g: Game, s: Live) {
     const m = middle(l), had = g.crowd.list.filter(a => a.kept === staffKey(i)), wanted = far(g, m.x, m.z) < 70 && open(g.sim, { lot: i }) && s.test?.car.sale?.place && (s.test.car.sale.place as { lot?: number }).lot === i ? false : far(g, m.x, m.z) < 70 && open(g.sim, { lot: i });
     if (!wanted) { if (had.length) g.crowd.list = g.crowd.list.filter(a => !had.includes(a) || (a.mode === 'fight' || !unseen(g, a))); return; }
     if (had.length) return;
-    const f = frameOf(l), [, v0] = officeOf(l), places = l.tier === 2 ? [[f.w / 2 - 4.5, v0 + 3], [f.w / 2 + 4.5, v0 + 3]] : [[f.w / 2 + 1.4, v0 - 1.1]];
+    const f = frameOf(l), [, v0] = officeOf(l), places = l.tier === 2 ? [[f.w / 2 - 6.4, v0 + 1.5], [f.w / 2 + 4.5, v0 + 3]] : [[f.w / 2 + 1.4, v0 - 1.1]];
     for (const [u, v] of places) { const [x, z] = f.at(u, v), a = g.crowd.make('civ', x, z, null), yaw = Math.atan2(f.nx, f.nz); Object.assign(a, { kept: staffKey(i), title: TITLE[l.tier], yaw, rest: yaw, pose: { clip: l.tier === 1 ? 'talk2' : 'wait' } }); }
   });
 }
@@ -119,7 +128,7 @@ export function testDrive(g: Game, key: string): Result {
   if (!open(g.sim, o.place)) return { ok: false, text: 'They are closed.' };
   if (g.wanted > 0) return { ok: false, text: 'Not with the police after you.' };
   if (of(g.sim).sore[o.key] === g.sim.state.day) return { ok: false, text: '"You? Not today."' };
-  s.test = { key, car: c, t: 0, late: 0, damage: c.damage, told: 0 }; c.stolen = c.open = c.demo = true;
+  s.test = { key, car: c, t: 0, late: 0, damage: c.damage, told: 0 }; c.y = groundHeight(g.city, c.x, c.z); c.stolen = c.open = c.demo = true;
   enterCar(g, c);
   g.hooks.toast(`${carLotsOf(g.city)[o.place.lot].name}: the salesman climbs in beside you. A minute round the block, then bring it back`, 'info');
   return { ok: true, text: '' };
@@ -158,7 +167,7 @@ export function purchase(g: Game, key: string, trade: boolean): Result {
   const c = live(g).cars.get(key), o = c && offerOf(g, c); if (!c || !o) return { ok: false, text: 'That one has gone.' };
   keepRide(g); const why = noBuy(g.sim, o, trade); if (why) return { ok: false, text: why };
   const old = g.traffic.bought(), was = g.sim.state.dirty + g.sim.state.bank, last = !g.lastCar || g.lastCar === old, r = buy(g.sim, o, trade, c); if (!r.ok) return r;
-  c.sale = undefined; live(g).cars.delete(key);
+  c.sale = undefined; live(g).cars.delete(key); c.y = groundHeight(g.city, c.x, c.z);
   const mine = g.traffic.bring(me(g.sim).ride!, c); if (last) g.lastCar = mine;
   keepRide(g); paid(g, g.sim.state.dirty + g.sim.state.bank - was); g.sfx('done');
   return { ok: true, text: `${r.text} Drive it away.` };
@@ -175,6 +184,7 @@ export const carlotsPlay: Play = {
     const s = live(g);
     driveTick(g, s, dt); thefts(g, s);
     if ((s.think -= dt) <= 0) { s.think = 0.5; cars(g, s); staff(g, s); }
+    turntable(g, s);
     pitch(g, s, dt);
   },
   targets(g, close, out) {

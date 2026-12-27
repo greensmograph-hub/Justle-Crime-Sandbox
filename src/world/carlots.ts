@@ -19,7 +19,11 @@ export const AISLE = 3.5, /** From the middle of the drive aisle to the middle o
 
 export interface CarLot extends Strip { tier: Tier; block: number; face: Facing; name: string }
 /** A place for a car, in the lot's own u and v. `side` -1 and 1 point the nose at the aisle from either side, 0 at the road. */
-export interface Bay { u: number; v: number; side: -1 | 0 | 1; inside?: boolean }
+export interface Bay { u: number; v: number; side: -1 | 0 | 1; inside?: boolean; /** On the turning platform. */ turn?: boolean }
+/** The turning platform in the showroom: how far left of the middle and in from the back, and how high its top is. */
+export const PLATFORM = { u: 2.7, v: 5.2, high: 0.3 };
+/** How far round the platform has come after this many seconds, the same as turnDisplay in render/carLotPieces.ts. */
+export const turnOf = (seconds: number) => (seconds * Math.PI) / 18;
 
 export const carLotsOf = (city: City): CarLot[] => city.carLots ?? [];
 export const frameOf = (l: CarLot) => lotFrame(l as unknown as Lot);
@@ -38,7 +42,7 @@ export function officeOf(l: CarLot): [number, number, number, number] {
 export function baysOf(l: CarLot): Bay[] {
   const { w, d } = frameOf(l), office = officeOf(l)[1], out: Bay[] = [], cap = l.tier === 0 ? 6 : 8;
   for (let v = 3; v + 1.1 <= office - (l.tier === 2 ? 0.8 : 0) && out.length < cap; v += ROW) for (const side of [-1, 1] as const) out.push({ u: w / 2 + side * OUT, v, side: side < 0 ? 1 : -1 });
-  if (l.tier === 2) for (const s of [-1, 1]) out.unshift({ u: w / 2 + s * 1.75, v: d - 5.2, side: 0, inside: true });
+  if (l.tier === 2) out.unshift({ u: w / 2 - PLATFORM.u, v: d - PLATFORM.v, side: 0, inside: true, turn: true }, { u: w / 2 + 2, v: d - PLATFORM.v, side: 0, inside: true });
   return out;
 }
 /** Where a car in a bay stands in the street, and which way it faces. */
@@ -79,9 +83,9 @@ function rects(city: City, b: Block, w: number, d: number): { r: Strip; face: Fa
   return out;
 }
 const NAMES: string[][] = [
-  ['Rusty Acre', 'Last Chance', 'Dead Battery', 'Gravel Pit', 'Second Gear', 'Junkyard Dog'],
+  ['Rust Acre', 'Rust Creek', 'Rust Belt', 'Rust Hollow', 'Rusty Gear', 'Rusty Dog'],
   ['Easy Ride', 'Honest Ray\u2019s', 'Deal Town', 'Green Flag', 'Top Dollar', 'Lucky Miles'],
-  ['Meridian', 'Crestline', 'Halcyon', 'Sterling Row', 'Vantage', 'Aurelle'],
+  ['ARC Meridian', 'ARC Crestline', 'ARC Halcyon', 'ARC Sterling', 'ARC Vantage', 'ARC Aurelle'],
 ];
 const KIND = ['Auto Salvage', 'Used Cars', 'Motors'];
 
@@ -128,7 +132,7 @@ function clear(city: City, l: CarLot) {
   };
   if (l.tier < 2) { run(0, d, 0.1, false); run(0, d, w - 0.1, false); run(0, w, d - 0.1, true); }
   if (l.tier === 0) { run(0, w / 2 - 4, 0.1, true); run(w / 2 + 4, w, 0.1, true); prop('barrel', 1.2, d - 1.4); prop('barrel', 2, d - 1.2); prop('crate', w - 1.5, d - 1.5); }
-  for (const u of [0.7, w - 0.7]) for (const v of [0.8, l.tier === 2 ? d - 11 : d - 1]) prop('lamp', u, v);
+  for (const u of [0.7, w - 0.7]) for (const v of [0.8, l.tier === 2 ? d - 11 : d - 1]) prop('lamp', u, v, { bare: true });
   if (l.tier === 0 && city.life) { const [x, z] = at(w / 2 + 5, d - 4.6); city.life.animals.push({ kind: 'dog', x, z, n: 1 }); }
 }
 

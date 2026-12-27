@@ -67,7 +67,7 @@ export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' |
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
 export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick' | /** Across an alley as wide as the prop's `s`, standing open or shut for good. */ 'gate' | 'shutgate';
 /** `face` is the side a prop's front looks toward; `tint` picks its colour. */
-export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind }
+export interface Prop { kind: PropKind; x: number; z: number; s: number; face?: Facing; tint?: number; fence?: FenceKind; /** A lamp whose post something else draws, as on the car lots. */ bare?: boolean }
 /** A diagonal street between two corners, crossing one block. Also listed in `edges` and `adj`. */
 export interface Avenue { a: number; b: number; block: number }
 /** Elevated line along one street: axis 'z' runs north to south at x = at. The station is centred at `station` along the axis. */

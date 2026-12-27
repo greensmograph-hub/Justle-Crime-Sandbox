@@ -20,7 +20,7 @@ import { Colliders, type Box } from '../game/physics';
 import { CityBuilder, flatPaint, upward } from './cityKit';
 import { billboard, landmark, paved, quay } from './landmarks';
 import { yardFloor } from './exporter';
-import { lotGround, lotSigns, lotWorks } from './carlots';
+import { lotGround, lotWorks } from './carlots';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { Decals, heap } from './decals';
 import { lampMap } from './light';
@@ -281,7 +281,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 
   /** Signs, numbers, boards by the doors and the light from shop windows, which all go by the whole list of buildings. */
-  function paint(): (THREE.Mesh | THREE.InstancedMesh)[] { return [...signs(city, id => productsOf(city).find(p => p.id === id || p.item === id)), plates(city), ...storageSign(city), directories(city), ...lotSigns(city), glows(city, glass)]; }
+  function paint(): (THREE.Mesh | THREE.InstancedMesh)[] { return [...signs(city, id => productsOf(city).find(p => p.id === id || p.item === id)), plates(city), ...storageSign(city), directories(city), glows(city, glass)]; }
   /** A building that has gone up, with meshes and walls of its own. */
   function raise(l: Lot) {
     const b = city.blocks[l.block], kind = city.districts[b.district].kind, kept = recording(walls), m = new CityBuilder();

@@ -8,8 +8,9 @@ import { me, tradeValue, valet, VALET } from '../src/sim/needs';
 import { resale } from '../src/sim/racing';
 import { FLEET, ROUTES, haul, sellPrice, sellVan } from '../src/sim/routes';
 import { Sim, type State } from '../src/sim/sim';
-import { bayPoint, baysOf, carLotsOf, frameOf, onCarLot, placeCarLots } from '../src/world/carlots';
-import { SIDEWALK, generateCity } from '../src/world/city';
+import { WINDSHIELD } from '../src/render/carlots';
+import { PLATFORM, bayPoint, baysOf, carLotsOf, frameOf, onCarLot, placeCarLots } from '../src/world/carlots';
+import { SIDEWALK, generateCity, groundHeight } from '../src/world/city';
 import type { CarKind } from '../src/game/carPhysics';
 
 const AT = { x: 0, z: 0, yaw: 0 };
@@ -46,6 +47,9 @@ describe('car lots', () => {
         expect(onCarLot(l, from.x, from.z)).toBe(true);
       }
     }
+  });
+  it('have a place for the price on the windshield of every kind they sell', () => {
+    for (let seed = 1; seed <= 30; seed++) { const s = rich(seed); for (let day = 1; day < 30; day += 3) { s.state.day = day; for (const p of lots(s)) for (const o of stock(s, p)) expect(WINDSHIELD[o.kind], o.kind).toBeTruthy(); } }
   });
   it('refuse and say why', () => {
     const s = rich(); s.state.dirty = s.state.bank = 200;
@@ -120,5 +124,15 @@ describe('at a lot, in the street', () => {
     const { g, car, key } = onLot(), kind = car.kind;
     expect(purchase(g, key, false).ok).toBe(true);
     const mine = g.traffic.bought()!; expect(mine.kind).toBe(kind); expect(mine.bought).toBe(true); expect(mine.hot).toBeUndefined(); expect(mine.sale).toBeUndefined(); expect(g.wanted).toBe(0);
+  });
+  it('turns the showroom\u2019s first car on the platform, and lifts it down when it is bought', () => {
+    const s = rich(7), g = street(7, s), lot = carLotsOf(g.city).findIndex(l => l.tier === 2), l = carLotsOf(g.city)[lot], f = frameOf(l), [x, z] = f.at(f.w / 2, 3);
+    Object.assign(g.player, { x, y: 0, z }); g.traffic.clock = 0; carlotsPlay.step!(g, 1 / 30);
+    const car = g.traffic.cars.find(c => c.sale && 'lot' in c.sale.place && c.sale.place.lot === lot && baysOf(l)[c.sale.slot].turn)!;
+    const yaw = car.yaw, floor = groundHeight(g.city, car.x, car.z);
+    expect(car.y).toBeCloseTo(floor + PLATFORM.high);
+    g.traffic.clock = 9; carlotsPlay.step!(g, 1 / 30); expect(car.yaw - yaw).toBeCloseTo(Math.PI / 2);
+    const kind = car.kind; expect(purchase(g, car.sale!.key, false).ok).toBe(true);
+    const mine = g.traffic.bought()!; expect(mine.kind).toBe(kind); expect(mine.y).toBeCloseTo(floor);
   });
 });
