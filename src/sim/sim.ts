@@ -33,7 +33,7 @@ import { onCar } from './carstore';
 import { CREW, ambushed, arrest, captainFor, cutOf, extraFrom, fought, learn } from './crew';
 import { noteMade, noteSold, OWN } from './tally';
 import { canWork, cashOf, finishBatch, progress, trimmed, yieldOf } from './craft';
-import { LIQUOR, SHINE, caught, firstJar, soured, weekend, workerPour } from './shine';
+import { LIQUOR, SHINE, caught, firstJar, soured, weekend, workerPour, dueAt, setAside, shareOut, splits, useOf } from './shine';
 import { DEFAULTS, POLICE, RIVALS, type Options } from './options';
 import { looksAfter } from './posts';
 import { dark, lockedOut } from './lease';
@@ -797,6 +797,7 @@ export class Sim {
         if (f.dry) { delete f.dry; f.shake = (f.shake ?? 0) + Math.max(0, Object.values(r.out).reduce((a, n) => a + n, 0) + (f.extra ?? 0) - extra); }
         const got = yieldOf(f); for (const k of Object.keys(got) as Item[]) got[k]! -= had[k] ?? 0;
         noteMade(this, f.lot, got, cashOf(f) - cash);
+        if (f.kind === 'still') shareOut(this, f.lot, got.hooch ?? 0);
         const wrong = finishRisk(this, f); delete f.flaw;
         if (wrong || rough) this.say(wrong || rough, 'bad'); else this.say(`${FURN[f.kind].name} is done at ${this.lotName(f.lot)}`, 'good');
       }
@@ -1080,6 +1081,8 @@ export class Sim {
   keptBack(lot: number) {
     const keep: Partial<Record<Item, number>> = {};
     for (const f of this.furnIn(lot)) { const needs = FURN[f.kind].recipe?.needs ?? {}; for (const k of Object.keys(needs) as Item[]) keep[k] = (keep[k] ?? 0) + needs[k]! * 2; }
+    // Where there is a still, the player's choice says how much moonshine stays for the table and the oak.
+    if (splits(this, lot)) keep.hooch = setAside(this, lot);
     return keep;
   }
   /** Runners work a real route: stock comes from their post, buyers must trust you and still want goods. */
@@ -1117,11 +1120,13 @@ export class Sim {
       this.pourOff(p, f);
       if (f.left > 0 || this.clicksFull(f)) continue;
       const keys = Object.keys(r.needs) as Item[], want = (k: Item) => (k === 'dtgink' ? INK_TANK : r.needs[k]!);
+      // A table or an oak barrel only takes the moonshine set aside for it.
+      const use = splits(this, b.lot) ? useOf(f.kind) : null, have = (k: Item) => (use && k === 'hooch' ? Math.min(b.store[k], Math.floor(dueAt(this, b.lot)[use])) : b.store[k]);
       for (const k of keys) {
         const lack = want(k) - (f.load[k] ?? 0) - b.store[k], cost = Math.ceil(lack * ITEMS[k].price * 1.15 * this.bend('cost', undefined, b.lot));
         if (lack > 0 && !ITEMS[k].illegal && s.dirty > cost + 100) { s.dirty -= cost; b.store[k] += lack; }
       }
-      if (keys.every(k => (f.load[k] ?? 0) + b.store[k] >= r.needs[k]!)) for (const k of keys) { const a = Math.max(0, Math.min(b.store[k], want(k) - (f.load[k] ?? 0))); b.store[k] -= a; f.load[k] = (f.load[k] ?? 0) + a; }
+      if (keys.every(k => (f.load[k] ?? 0) + have(k) >= r.needs[k]!)) for (const k of keys) { const a = Math.max(0, Math.min(have(k), want(k) - (f.load[k] ?? 0))); b.store[k] -= a; f.load[k] = (f.load[k] ?? 0) + a; if (use && k === 'hooch') dueAt(this, b.lot)[use] -= a; }
       this.work(f, 0); this.pourOff(p, f);
     }
   }
@@ -1153,7 +1158,7 @@ export class Sim {
   footfall(b: Biz) { const d = this.district(b.lot); return this.state.wealth[d] * (1 - this.state.heat[d] / 160) * ((this.state.online.hype[b.lot] ?? 0) > this.now() ? ONLINE.hypeBoost : 1) * tradeLeft(this, b.lot) * dirtFootfall(this, b.lot); }
   /** Selling a lot in a district brings the price down there. It comes back over the days after, see `economy`. */
   glut(d: number, k: Item, n: number) {
-    const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * GLUT);
+    const m = this.state.market[d]; if (m[k]) m[k] = Math.max(0.5, m[k]! - n * ITEMS[k].price * GLUT * (LIQUOR.includes(k) ? SHINE.glut : 1));
   }
   report(text: string, about: Person[] = []) {
     this.state.news.unshift(`Day ${this.state.day}: ${text}`); this.state.news.length = Math.min(this.state.news.length, 14);

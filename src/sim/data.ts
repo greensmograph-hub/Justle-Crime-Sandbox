@@ -34,7 +34,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   paper: it('Bond paper', 25, false, 4, false, 0xf0ece0), ink: it('Green ink', 45, false, 4, false, 0x70b088), cards: it('Blank cards', 8, false, 16, false, 0xc8d0dc),
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),
   weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xe0408c), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
-  hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
+  hooch: it('Moonshine', 30, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 54, true, 16, false, 0xc88a3a),
   sheets: it('Uncut bills', 65, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
   dtgink: it('Garment ink', 22, false, 8, true, 0x50c0d0), tees: it('Blank garments', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
@@ -68,7 +68,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
   baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
   mash: it('Barrel of mash', 0, true, 1, false, 0x9a7440), propane: it('Propane canister', 9, false, 6, false, 0xd8d8d0), empties: it('Empty bottles', 1, false, 48, false, 0x90c8b0), labels: it('Printed labels', 14, false, 8, true, 0xf0e4c0),
-  rotgut: it('Rough moonshine', 8, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 48, true, 16, false, 0xa05a20),
+  rotgut: it('Rough moonshine', 15, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 90, true, 16, false, 0xa05a20),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };

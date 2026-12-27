@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
+- Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
 - People indoors are no longer invisible when the streets around are busy. Only so many people can be drawn at once, and the nearest now get those places.
 - The drag race window and the car view in a garage no longer freeze the game.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.
