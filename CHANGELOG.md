@@ -4,6 +4,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Lock picks run out. Picking any lock takes a pick in your pockets: doors, safes, display cases, strongboxes and the caretaker's key cabinet. Each slip breaks one, so a clean job costs none.
+- Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
+- A new game and an older save start with 5. They take no pocket room, and you can carry 20. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
+- Test tour: a new check for lock picks.
 - The equipment you can smash in shops has its own look for each kind: drinks coolers, display cases with the shop's goods, a copier, coffee machine, washers, barber and tattoo chairs, a treadmill and the garage machines. Cracks show on each of them.
 - Bagging and jarring weed by hand take quicker reflexes: the buds speed up much faster while you hold the button, so let go early and tap the last ones in. Bags now take a few big buds each. You get the same goods for the same work, and crew results are unchanged.
 - Test tour: the bagging check is updated, and there is a new one for jarring.

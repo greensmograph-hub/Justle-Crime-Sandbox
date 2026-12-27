@@ -14,12 +14,13 @@ export type LockSound = 'tick' | 'pin' | 'slip' | 'snap' | 'unlock';
 export const TRIES = 3;
 /**
  * The rules of the lock game, without any drawing. One pin at a time binds. It climbs slowly while pushed, and sets if let
- * go at the line. The others spring straight up and mean nothing yet. Letting go too early or too late slips; three slips snap the pick.
+ * go at the line. The others spring straight up and mean nothing yet. Letting go too early or too late slips; a slip breaks the pick in use, and three slips end it.
  */
 export class LockRules {
   readonly pins: Pin[]; at = 0; push = false; slips = 0; state: 'open' | 'won' | 'lost' = 'open'; sounds: LockSound[] = [];
   private order: number[]; private spent = false;
-  constructor(readonly grade: Grade, random: () => number = Math.random) {
+  /** `spare` is how many picks there are to break. Each slip takes one, and the game is over with the last. */
+  constructor(readonly grade: Grade, random: () => number = Math.random, private spare = Infinity) {
     this.pins = Array.from({ length: grade.pins }, () => ({ line: 0.42 + random() * 0.42, rise: 0, set: false }));
     this.order = this.pins.map((_, i) => i); for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
   }
@@ -44,5 +45,5 @@ export class LockRules {
       } else p.rise = Math.max(0, p.rise - dt * 7);
     });
   }
-  private slip() { this.spent = true; this.slips++; if (this.slips >= TRIES) { this.state = 'lost'; this.sounds.push('snap'); } else this.sounds.push('slip'); }
+  private slip() { this.spent = true; this.slips++; if (this.slips >= Math.min(TRIES, this.spare)) { this.state = 'lost'; this.sounds.push('snap'); } else this.sounds.push('slip'); }
 }

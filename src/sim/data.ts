@@ -19,6 +19,7 @@ export type Item =
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
   | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray' | 'fert'
+  | 'picks' // lock picks, see picks.ts
   | 'shake' // weed from a plant that was let go dry
   | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
   | 'bikeparts' | 'bikeframes' | 'bicycles' // see bicycles.ts
@@ -61,6 +62,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
+  picks: it('Lock picks', 15, false, 20, true, 0xaab4c0),
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),

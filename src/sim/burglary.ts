@@ -2,7 +2,7 @@ import { emptyFlat, onView } from './landlord';
 import { Rng } from '../core/rng';
 import { lotOf, type BizKind, type City } from '../world/city';
 import { unitOf } from '../world/interior';
-import { ITEMS, POCKET, type Item } from './data';
+import { ITEMS, type Item } from './data';
 import type { Feature } from './features';
 import { HOURS, clock, within } from './schedule';
 import type { Biz, Person, Sim } from './sim';
@@ -118,7 +118,7 @@ export function pocketWare(sim: Sim, place: number, unit: Unit): { ok: boolean; 
   const owed = seize(sim, place, worthOf(ware), wareName(ware));
   if (owed) { markTaken(sim, place, unit.id); return { ok: true, text: owed }; }
   if (ware in ITEMS) {
-    if (sim.pocketUsed() >= POCKET) return { ok: false, text: 'Your pockets are full.' };
+    if (sim.pocketRoom(ware as Item) < 1) return { ok: false, text: 'Your pockets are full.' };
     sim.state.bag[ware as Item]++;
   } else {
     if (sim.state.x.street.loot.length >= LOOT_ROOM) return { ok: false, text: "You can't carry any more small things." };
@@ -196,6 +196,7 @@ export function stashStock(sim: Sim, at: Stash): Unit[] {
     const b = sim.bizAt(at.key);
     // A shop that has shut down has nothing left but what is put by for somebody it owes.
     if (b && b.status !== 'shut') shopLoot(sim, b, at.kind, rng).forEach((ware, i) => put(i, ware));
+    spare(sim, at, put);
     out.push(...owedAt(sim, at));
   } else if (at.kind === 'rack') {
     // A business keeps its own goods out the back. Anywhere else it could be anything.
@@ -205,8 +206,15 @@ export function stashStock(sim: Sim, at: Stash): Unit[] {
   } else if (rng.chance(IN[at.kind].often)) {
     const n = rng.chance(0.25) ? 2 : 1; for (let i = 0; i < n; i++) put(i, rng.pick(IN[at.kind].things));
   }
+  if (at.kind === 'drawers' || at.kind === 'locker') spare(sim, at, put);
   return out;
 }
+/** Now and then somebody has lock picks put by. They have a luck of their own, so everything else in there is as it was. */
+function spare(sim: Sim, at: Stash, put: (i: number, ware: Ware) => void) {
+  const rng = new Rng((sim.state.seed ^ Math.imul(at.key * 977 + at.id + 41, 0x27d4eb2f)) >>> 0);
+  if (at.kind !== 'case' && at.kind !== 'coinbox' && rng.chance(PICKS_FOUND)) for (let i = 0, n = rng.int(1, 2); i < n; i++) put(PER_STASH - 2 - i, 'picks');
+}
+const PICKS_FOUND = 0.06;
 /** Money found with something: loose bills and change are money, and a wallet or purse has some in it. */
 function cashIn(sim: Sim, ware: Ware, id: number) {
   const rng = new Rng((sim.state.seed ^ Math.imul(id + 29, 0x9e3779b1)) >>> 0);

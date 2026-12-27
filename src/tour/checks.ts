@@ -1047,7 +1047,9 @@ export const CHECKS: Check[] = [
           for (const c of g.interiors.active.get(l.id)?.floors.get(level.n)?.caches ?? []) if (c.kind === 'rack' && c.room === 'lockup' && standBy(g, { x: c.x, y: c.y, z: c.z }, t => t.label.startsWith('Take from the rack'), level.y)) return;
         }
       } } },
-    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Losing snaps the pick loudly. Somebody at home may call the police.',
+    { id: 'lock-picks', title: 'Lock picks run out', todo: 'You are at a pawn shop counter with one lock pick and some cash. Talk to the owner and buy a few under the table. Then go and pick a lock, let go badly on purpose, and watch the count.', expect: 'The counter has "Under the table". Each slip breaks a pick and the lock game shows how many are left. With none, a locked door says so and names another way in where there is one.',
+      go: atShop(30, 0, 500, ['pawn'], s => { s.state.bag.picks = 1; s.state.hour = 13; }) },
+    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Each slip breaks a lock pick, and losing is loud. Somebody at home may call the police.',
       go: { place: g => {
         for (const l of buildings(g.sim, l => !l.biz && !l.mark && !l.slant)) {
           const [x, z] = lotFrame(l).at(entryU(l), 1);
