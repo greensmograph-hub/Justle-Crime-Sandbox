@@ -6,6 +6,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
 - Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
+- Bridges have caged footways along their outer sides: hoops, chain link, hand rails and tagged concrete, and people walk across them. Games you already have get them too.
+- Motorcycles: the wheels no longer wobble as they turn. The three models were posed leaning on their stands, so their wheels sat tilted; the bikes now stand straight when ridden, and the red 80s bike's side stand is on the side it leans to when parked.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.
 - Federal prison: the sentence now plays out slowly in pictures, from the court to the gate, with a picture for every year and the news from outside. Skipping it takes two presses.
 - The equipment you can smash in shops has its own look for each kind: drinks coolers, display cases with the shop's goods, a copier, coffee machine, washers, barber and tattoo chairs, a treadmill and the garage machines. Cracks show on each of them.
