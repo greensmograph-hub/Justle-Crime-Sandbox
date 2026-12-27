@@ -11,7 +11,7 @@ Dimensions in metres, rounded up to the next centimetre. The origin is on the fl
 
 Model | W × D × H | Triangles | Placement
 ---|---|---:|---
-LUX marquee (`marquee`) | 3.67 × 1.59 × 1.06 | 870 | Rear edge 0.76 m behind origin. Mount above entrance with at least 2.5 m below bulbs.
+Blank marquee (`marquee`) | 3.67 × 1.59 × 1.06 | 870 | Rear edge 0.76 m behind origin. Mount above entrance with at least 2.5 m below bulbs.
 Velvet rope (`velvetRope`) | 2.02 × 0.33 × 1.06 | 426 | Align posts along X. Space adjoining segments by 2.05 m or leave an entry gap.
 Coat check (`coatCheck`) | 2.68 × 1.34 × 2.00 | 750 | Counter faces visitors. Leave access at the ends to reach the rail.
 Neon cocktail (`neon`) | 2.16 × 0.30 × 1.32 | 198 | Put origin 0.10 m out from wall at eye level.
@@ -32,7 +32,7 @@ Model | W × D × H | Triangles | Placement
 Host stand (`hostStand`) | 0.98 × 0.71 × 1.19 | 210 | Book on staff side. Set near entry facing the queue.
 Curved banquette (`banquette`) | 2.88 × 1.28 × 1.19 | 360 | Open arc faces forward. Seat top Y +0.48. Allow 0.60 m behind origin.
 Lamp table (`lampTable`) | 1.20 × 1.20 × 1.11 | 452 | Centre on floor. Cloth edge radius 0.62 m. Keep lamp and plates clear.
-Curtained stage (`stage`) | 4.03 × 2.04 × 3.00 | 964 | Curtain at rear. Stage surface Y +0.32. Leave step access in front.
+Curtained stage (`stage`) | 4.03 × 2.04 × 2.80 | 964 | Curtain at rear. Stage surface Y +0.32. Leave step access in front.
 Grand piano (`piano`) | 1.53 × 2.18 × 1.70 | 624 | Keyboard faces forward. Allow 0.9 m beyond keys for a bench.
-Chandelier (`chandelier`) | 1.44 × 1.44 × 1.23 | 725 | Centre below ceiling. Mount at ceiling height minus 1.23 m.
+Chandelier (`chandelier`) | 1.44 × 1.44 × 0.70 | 725 | Centre below ceiling. Mount at ceiling height minus 0.7 m.
 Tall back bar (`backBar`) | 3.16 × 0.62 × 2.72 | 1214 | Rear face 0.28 m behind origin. Face shelves toward staff.

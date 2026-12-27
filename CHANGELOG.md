@@ -7,6 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The newer clubs have their own furniture: a stage, piano and chandeliers in a supper club, a lighting rig, speaker stacks and a pallet bar in a warehouse, and a coat check and ropes at street level.
 - Three new kinds of club, in new games: clubs at street level in the parts of town with shops, warehouse clubs, and supper clubs high up in tall buildings. You can buy and run them like a cellar club.
 - Clubs go on your map once you know of them: hear the music at night, walk in, read a flyer near one, or ask somebody on the street. The phone's Map page lists them. This works in older saves too, for their cellar clubs.
 - Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.

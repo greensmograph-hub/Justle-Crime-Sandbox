@@ -18,10 +18,7 @@ export const CLUB_PIECES = {
       for (let i = 0; i < 6; i++) a.can(x, -.61 + i * .24, .046, -.04, 0, a.flat(0xffedbc, 1), undefined, 6);
     }
     for (let i = 0; i < 21; i++) M.disc(a, -1.6 + i * .16, .12, .8, .047, 0, .83, a.flat(0xffdf75, 1), 6);
-    // Bent tubes spelling LUX, with matching speed lines.
-    for (const [x,y,u,v] of [[-.68,.87,-.68,.42],[-.68,.42,-.35,.42],[-.19,.87,-.19,.49],
-      [-.19,.49,-.11,.42],[-.11,.42,.11,.42],[.11,.42,.19,.49],[.19,.49,.19,.87],
-      [.35,.87,.7,.42],[.35,.42,.7,.87]]) a.tube(x,y,.79,u,v,.79,.04,pink,.04,6);
+    // Speed lines at each end. The middle stays blank, so that it goes with a club of any name.
     for (const s of [-1,1]) for (let i=0;i<3;i++) a.tube(.87*s,.51+i*.12,.8,(1.33+i*.1)*s,.51+i*.12,.8,.025,a.flat(lamps[2],1));
   },
   velvetRope(a: Shape) {
@@ -173,17 +170,17 @@ export const CLUB_PIECES = {
     const velvet = a.tex('fabric',wine,.55), gold = a.flat(brass);
     a.block(-2,0,-1,2,.32,1,a.tex('grain',0x532829,1),a.tex('grain',0xae774c,1),.03);
     a.box(-1.98,.22,1,1.98,.269,1.04,gold);
-    a.box(-1.97,.32,-1,1.97,2.97,-.92,a.flat(0x2a1123));
+    a.box(-1.97,.32,-1,1.97,2.77,-.92,a.flat(0x2a1123));
     for (let i=0;i<24;i++) {
       const x = -1.86+i*.162;
-      a.lathe(x,-.793,[[.115,.34],[.095,1.31],[.113,2.86]],a.tex('fabric',i%2?0x741834:wine,.55),5,1,1.3);
+      a.lathe(x,-.793,[[.115,.34],[.095,1.31],[.113,2.66]],a.tex('fabric',i%2?0x741834:wine,.55),5,1,1.3);
     }
     for (const x of [-1.72,1.72]) {
-      a.lathe(x,-.47,[[.28,.32],[.138,1.38],[.138,1.48],[.3,2.85]],[velvet,gold,velvet],9);
+      a.lathe(x,-.47,[[.28,.32],[.138,1.38],[.138,1.48],[.3,2.65]],[velvet,gold,velvet],9);
       a.tube(x,1.41,-.31,x,1.05,-.24,.023,gold,.05);
     }
-    a.block(-2,2.735,-1,2,3,-.166,velvet,gold,.05);
-    a.box(-2,2.684,-.246,2,2.735,-.166,gold);
+    a.block(-2,2.535,-1,2,2.8,-.166,velvet,gold,.05);
+    a.box(-2,2.484,-.246,2,2.535,-.166,gold);
     for (let i=-3;i<=3;i++) a.can(i*.52,.83,.073,.32,.386,a.flat(ebony),a.flat(0xffd976,1),8);
   },
   piano(a: Shape) {
@@ -216,13 +213,14 @@ export const CLUB_PIECES = {
   },
   chandelier(a: Shape) {
     const gold = a.flat(brass);
-    a.lathe(0,0,[[0,0],[.112,.18],[.07,.38],[.16,.55],[.037,.69],[.023,1.12],[.13,1.19],[.13,1.23]],gold,9);
+    // 0.7 m from the lowest drop to the ceiling plate, so that it clears heads under a 2.9 m ceiling.
+    a.lathe(0,0,[[0,0],[.112,.1],[.07,.216],[.16,.313],[.037,.393],[.023,.637],[.13,.677],[.13,.7]],gold,9);
     for (let i=0;i<8;i++) {
       const b = a.at(0,0,0,i*Math.PI/4);
-      b.tube(0,.424,0,0,.288,.44,.029,gold);
-      b.tube(0,.288,.44,0,.47,.615,.029,gold);
-      b.lathe(0,.615,[[.04,.45],[.105,.51],[.048,.538],[.048,.704],[0,.794]],[gold,gold,b.flat(0xffe7a1,1),b.flat(0xffb13b,1)],6);
-      b.lathe(0,.44,[[0,.081],[.056,.21],[0,.309]],b.flat(0xffe2b4,.85),5);
+      b.tube(0,.241,0,0,.164,.44,.029,gold);
+      b.tube(0,.164,.44,0,.268,.615,.029,gold);
+      b.lathe(0,.615,[[.04,.256],[.105,.29],[.048,.306],[.048,.401],[0,.452]],[gold,gold,b.flat(0xffe7a1,1),b.flat(0xffb13b,1)],6);
+      b.lathe(0,.44,[[0,.046],[.056,.12],[0,.176]],b.flat(0xffe2b4,.85),5);
     }
   },
   backBar(a: Shape) {
@@ -245,6 +243,15 @@ export const CLUB_PIECES = {
   },
 };
 
+/** The truss's four lamps, round the pivot 0.29 up the truss. */
+export function lampHeads(a: Shape) {
+  for (let i=0;i<4;i++) {
+    const x = i-1.5;
+    a.tube(x,0,-.19,x,0,.16,.134,a.flat(ebony),.148,8,true);
+    M.disc(a,x,0,.193,.129,0,.209,a.flat(lamps[i],1),9);
+  }
+}
+
 export type ClubPiece = keyof typeof CLUB_PIECES;
 const cache = new Map<ClubPiece | 'heads', THREE.BufferGeometry>();
 function geometry(key: ClubPiece | 'heads') {
@@ -252,13 +259,8 @@ function geometry(key: ClubPiece | 'heads') {
   if (old) return old;
   const m = new MeshBuilder(), a = new Shape(m,0,0,0);
   a.glow = .62;
-  if (key === 'heads') {
-    for (let i=0;i<4;i++) {
-      const x = i-1.5;
-      a.tube(x,0,-.19,x,0,.16,.134,a.flat(ebony),.148,8,true);
-      M.disc(a,x,0,.193,.129,0,.209,a.flat(lamps[i],1),9);
-    }
-  } else CLUB_PIECES[key](a);
+  if (key === 'heads') lampHeads(a);
+  else CLUB_PIECES[key](a);
   const g = m.build();
   cache.set(key,g);
   return g;
