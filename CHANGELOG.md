@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.78.1
 
 - Fixed the phone not opening. In a game from before 0.78.0, the Map page could crash on the price of raw slabs, which are no longer in the game, and Tab showed nothing from then on. The same leftover could freeze a taxi ride.
 
