@@ -1,4 +1,7 @@
 import { memberOf } from './crew';
+import { debtorOf } from './gambling';
+import { law } from './laws';
+import { sceneOf } from './scenes';
 import { stageOf } from './feds';
 import { standsOut } from './flash';
 import { dirtAt } from './dirt';
@@ -14,7 +17,8 @@ import type { Biz, Person, Sim } from './sim';
  */
 export type Kind = 'street' | 'owner' | 'crew' | 'goon' | 'cop' | 'other';
 export interface Moment {
-  sim: Sim; p: Person | null; kind: Kind; district: number;
+  sim: Sim; p: Person | null; kind: Kind; district: number; /** The street corner they are on. */ corner?: number;
+  /** What one of yours is busy with. */ doing?: string; /** Out on the floor of a club or at a gambling table. */ venue?: 'club' | 'tables';
   /** What the player looks like to them just now. */ wanted?: boolean; armed?: boolean; dirty?: boolean; carrying?: boolean;
 }
 /** 3 happening to them, 2 about you, 1 the city, 0 small talk. A tag marks talk worth catching. */
@@ -143,7 +147,30 @@ const street: Signal = m => (m.kind === 'goon' ? of(0, ['This is our corner.', '
     : m.kind === 'owner' ? of(0, ['Slow one today.', 'Exact change helps.', 'Delivery guy was late again.', 'Who keeps leaving fingerprints on the glass?'])
       : m.kind === 'crew' ? null : of(0, ['Rent went up again.', 'You see the game last night?', 'That bus is never on time.', 'This block has changed.', 'Payday can’t come soon enough.', 'Lotto’s up to nine million. I’m feeling it.']));
 
-export const SIGNALS: Signal[] = [hello, remembered, temper, ties, energy, hour, look, heat, headline, shop, vermin, crew, pressure, street];
+/** Whose corner this is, what has taken it over, and what has been closed off. */
+const block: Signal = m => {
+  const c = m.corner; if (c === undefined || m.kind === 'cop') return;
+  const { sim } = m, out: Remark[] = [], held = sim.control(c), good = sceneOf(sim, c)?.good;
+  if (held > 0 && m.kind !== 'goon') { const who = sim.factionName(held as 1); out.push(...of(1, [`This corner belongs to the ${who}. Mind yourself.`, `The ${who} have eyes all over this corner.`])); if (sim.state.hostility[held] > 60) out.push(...of(3, [`The ${who} are asking about you. You shouldn’t stand here.`], 'Warning')); }
+  if (held === 0) out.push(...of(2, ['Word is this corner’s yours now.']));
+  if (good) out.push(...of(1, /chip/.test(good) ? ['Half the shutters on this street stay down now. That Brick.', 'I don’t walk past the barriers after dark.'] : /vapes/.test(good) ? ['Hear that? It’s a party on every stoop tonight.', 'Somebody brought a guitar. Somebody always does.'] : /weed/.test(good) ? ['Whole block smells like a greenhouse.', 'Food trucks can’t cook fast enough around here.'] : ['This block’s been different lately.']));
+  return out;
+};
+
+const laws: Signal = m => {
+  const { sim } = m, legal = law(sim).legal;
+  return legal.includes('weed') ? of(1, m.kind === 'cop' ? ['It’s legal now. I still don’t like the smell.'] : ['Weed’s legal and the sky didn’t fall. Go figure.'], 'News') : null;
+};
+
+const doing: Signal = m => (m.doing ? of(2, [`Right now? ${m.doing}. Same as you told me.`, `${m.doing}. It’s going.`]) : null);
+
+const venue: Signal = m => (m.venue === 'club' ? of(3, ['WHAT? I can’t hear you over this!', 'This song. This song right here.', 'Meet me by the bar, it’s too loud.']) : m.venue === 'tables' ? of(3, ['Not now, I’m on a streak.', 'One more hand and I’m even.', 'Don’t stand behind me. It’s bad luck.']) : null);
+
+const debts: Signal = m => {
+  const d = m.p && debtorOf(m.sim, m.p); return d && d.debt > 0 && of(3, ['About what I owe you. Friday. I swear.', 'I’m good for it. I just need one lucky night.'], 'Owes you');
+};
+
+export const SIGNALS: Signal[] = [hello, remembered, temper, ties, energy, hour, look, heat, headline, shop, vermin, crew, pressure, block, laws, doing, venue, debts, street];
 
 /** Everything they could say right now. */
 export const remarks = (m: Moment): Remark[] => SIGNALS.flatMap(f => f(m) || []);
