@@ -136,7 +136,7 @@ export class Interiors {
     for (const a of this.active.values()) { const l = a.plan.lot, f = lotFrame(l), d = Math.min(...[f.at(entryU(l), 0), ...backDoorsOf(this.city, l.id).map(q => f.at(q.u, f.d))].map(([x, z]) => dist2(x, z, p.x, p.z))); if (d < far) { far = d; best = a; } }
     return best;
   }
-  private mine(level: Level, lot?: number) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join('') + level.rooms.map(r => (r.place < 0 ? '' : this.host.coatKey?.(r.place) ?? this.host.worn?.(r.place)?.id ?? '')).join() + (lot === undefined ? '' : this.host.hurtKey?.(lot) ?? ''); }
+  private mine(level: Level, lot?: number) { const l = this.city.lots; return level.rooms.map(r => (r.place < 0 ? 0 : this.host.owned(r.place) ? 1 : vacant(l[r.place % 1000], r.place) ? 2 : 0)).join('') + level.rooms.map(r => (r.place < 0 ? '' : this.host.coatKey?.(r.place) ?? this.host.worn?.(r.place)?.id ?? '')).join() + (lot === undefined ? '' : (l[lot].salt ? 'salt' : '') + (this.host.hurtKey?.(lot) ?? '')); }
   private load(a: Active, n: number) {
     const level = a.plan.levels.find(k => k.n === n); if (!level) return;
     const t = performance.now(), l = a.plan.lot, hurt = this.host.hurt?.(l.id) ?? null,

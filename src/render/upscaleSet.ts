@@ -23,6 +23,8 @@ function clubSeat(a: Shape, seats: number) {
 }
 export function sofa(a: Shape) { clubSeat(a,3); }
 export function armchair(a: Shape) { clubSeat(a,1); }
+/** The same seat in two places, for a room with no wall long enough for the sofa. */
+export function loveseat(a: Shape) { clubSeat(a,2); }
 
 /** Low crescent on a recessed brass plinth. The radial sections share edges. */
 export function lounge(a: Shape) {

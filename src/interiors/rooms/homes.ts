@@ -1,5 +1,6 @@
 import { Rng } from '../../core/rng';
 import * as M from '../../render/models';
+import { UPSCALE, loveseat, type UpscaleKey } from '../../render/upscaleSet';
 import type { Rect, RoomKind, UnitKind } from '../../world/interior';
 import type { Decorator, Kit, Side, Skin, Spot } from '../kit';
 
@@ -32,6 +33,10 @@ const CREAM = 0xf0f0ec, DARK = 0x26262a, BLACK = 0x18181c;
 const COST = 2.2;
 /** Share of the floor's triangles each kind of room may use, and the most any one room may have. */
 const WEIGHT: Partial<Record<RoomKind, number>> = { living: 5, studio: 5, bedroom: 3.5, study: 3, kitchen: 3.5, bath: 2.5, loft: 9, penthouse: 9 }, FLOOR_TRIANGLES = 8800, SHELL = 100, ROOM_TRIANGLES = 3200;
+/** What a floor with a loft penthouse on it may come to with its upscale furniture in, under the game's ceiling of 12,000. */
+const UPSCALE_FLOOR = 11900;
+/** Triangles in each upscale piece used here. */
+const GRAND: Partial<Record<UpscaleKey, number>> = { sofa: 750, lounge: 730, armchair: 525, coffeeTable: 170, rug: 450, homeBar: 755, drinksCart: 750, wineRack: 1295, sideboard: 225, floorLamp: 275, ceilingLight: 1020, art: 60, sculpture: 325, tallPlant: 465 };
 
 /** Half the width of a person, and the spacing of the points checked when making sure they can get about. */
 const BODY = 0.36, CELL = 0.2, SCRATCH = new Uint8Array(20000), QUEUE = new Uint16Array(20000);
@@ -56,16 +61,34 @@ class Home {
     this.limit = Math.min(ROOM_TRIANGLES, ((FLOOR_TRIANGLES - level.rooms.length * SHELL) * (WEIGHT[room.kind] ?? 1)) / homes);
     this.from = k['m'].triangles;
   }
+  /**
+   * Draws a piece of upscale furniture if it still fits. They are far heavier than the rest, so they go by what the floor
+   * can hold once every room has had its share, and are not counted against this room's.
+   */
+  grand(key: UpscaleKey, draw: () => void) {
+    if (!this.fine(GRAND[key]!)) return false;
+    const before = this.k['m'].triangles; draw(); this.spent += this.k['m'].triangles - before; return true;
+  }
+  fine(triangles: number) {
+    const { level } = this.k, homes = level.rooms.reduce((n, q) => n + (WEIGHT[q.kind] ?? 0), 0), each = (FLOOR_TRIANGLES - level.rooms.length * SHELL) / homes;
+    const floor = level.rooms.reduce((n, q) => n + SHELL + Math.min(ROOM_TRIANGLES, each * (WEIGHT[q.kind] ?? 1)), 0);
+    return this.spent + triangles <= UPSCALE_FLOOR - floor;
+  }
   get wood() { return this.k.paint('wood', this.look.wood); }
   get cloth() { return this.k.paint('cloth', this.look.cloth); }
   /** Whether something of this many triangles still fits the room's share. */
-  can(cost: number) { return this.k['m'].triangles - this.from + cost * COST <= this.limit; }
+  can(cost: number) { return this.k['m'].triangles - this.from - this.spent + cost * COST <= this.limit; }
+  /** Triangles of upscale furniture in the room, which are not counted against its share. */
+  private spent = 0;
+  /** Set in a loft penthouse, where any sofa is an upscale one. */
+  grandSeats = false;
   /**
    * Space against a wall, in a corner where possible. Null when there is no room, no budget, or it would shut off part
    * of the floor. `bulk` lists the parts that stand in the way, as x0, z0, x1, z1, when that isn't the whole piece.
    */
   put(cost: number, w: number, d: number, h = 1, gap = 0, sides: Side[] = this.k.rng.shuffle<Side>(['left', 'right', 'back', 'front']), at: 'corner' | 'centre' | 'any' = 'any', bulk?: number[][]): Spot | null {
-    const { k } = this; if (!this.can(cost)) return null;
+    // A cost below zero has been checked already, against the whole floor (see `fine`).
+    const { k } = this; if (cost >= 0 && !this.can(cost)) return null;
     for (const s of sides) {
       const spare = (s === 'front' || s === 'back' ? k.w : k.d) - w; if (spare < 0) continue;
       const from = k.rng.next(), tries = at === 'corner' ? (from < 0.5 ? [0, 1] : [1, 0]) : at === 'centre' ? [0.5, 0.35, 0.65, 0.2, 0.8, 0, 1] : Array.from({ length: 12 }, (_, i) => (from + i / 12) % 1);
@@ -153,6 +176,11 @@ class Home {
 /** A sofa. `turned` puts its back to the room, so that it faces the wall. */
 const sofa = (h: Home, s: Spot, x: number, z: number, w: number, turned = false) => {
   h.sofa ??= () => s.sitter(x + w * 0.56, turned ? z + 0.34 : z + 0.51, 'resident', 0, turned ? -1 : 1, 0.46);
+  if (h.grandSeats && w >= 1.89) {
+    // A deeper leather seat, its front toward the table, in two or three places as the space allows.
+    const long = w >= 2.64, wide = long ? 2.64 : 1.89, c = x + w / 2, mid = turned ? z + 0.36 : z + 0.54;
+    if (h.grand(long ? 'sofa' : 'armchair', () => (long ? UPSCALE.sofa : loveseat)(s.art.at(c, 0, mid, turned ? Math.PI : 0)))) { s.solid(c - wide / 2, 0, mid - 0.53, c + wide / 2, 0.7, mid + 0.53); return; }
+  }
   const throws = h.can(26) ? [h.look.print, h.look.second].slice(0, w > 1.7 ? 2 : 1) : []; M.sofa(turned ? s.art.at(x + w, 0, z + 0.85, Math.PI) : s.art.at(x, 0, z), w, 0.85, h.look.cloth, { throws }); s.solid(x, 0, z, x + w, 0.7, z + 0.85);
 };
 const screen = (k: Kit) => (k.rng.chance(0.55) ? k.paint('art', k.rng.pick([0x7ab0d0, 0xb0d8a0, 0xe0a878]), undefined, 1) : k.flat(0x20262c, 1));
@@ -282,6 +310,66 @@ const island = (h: Home) => {
   for (let x = 0.2; x < w - 0.4; x += 0.65) { M.stool(s.art, x + 0.16, 1.2, 0.7, look.cloth); s.solid(x, 0, 1.04, x + 0.32, 0.72, 1.36); }
 };
 
+// Upscale pieces for the loft penthouses (render/upscaleSet.ts). Each stands where a plainer piece did, and the plainer
+// one is still used where the better one will not fit, in space or in triangles.
+
+/** Puts a piece against a wall, facing into the room. `foot` is what of it stands in the way: width and depth about its middle. */
+const stand = (h: Home, key: UpscaleKey, w: number, d: number, height: number, foot: [number, number], x = 0, gap = 0) => {
+  if (!h.fine(GRAND[key]!)) return null;
+  const u = w / 2 + x, v = d / 2, s = h.put(-1, w, d, height, gap, undefined, 'any', [[u - foot[0] / 2, v - foot[1] / 2, u + foot[0] / 2, v + foot[1] / 2]]); if (!s) return null;
+  h.grand(key, () => UPSCALE[key](s.art.at(w / 2, 0, v))); s.solid(u - foot[0] / 2, 0, v - foot[1] / 2, u + foot[0] / 2, height, v + foot[1] / 2); return s;
+};
+const fineArmchair = (h: Home) => { if (!stand(h, 'armchair', 1.2, 1.12, 0.87, [1.14, 1.07], 0, 0.35)) armchair(h); };
+const finePlant = (h: Home) => { if (!stand(h, 'tallPlant', 1.2, 1, 1.4, [0.64, 0.64])) plant(h); };
+const fineSculpture = (h: Home) => { if (!stand(h, 'sculpture', 0.75, 0.7, 2.1, [0.6, 0.6])) sculpture(h); };
+const fineLamp = (h: Home) => { if (!stand(h, 'floorLamp', 1.25, 0.55, 1.95, [0.5, 0.5], -0.37)) standingLamp(h); };
+const sideboardPiece = (h: Home) => { const s = stand(h, 'sideboard', 2.45, 0.65, 0.8, [2.41, 0.62], 0, 0.35); if (s) M.holds(s.art, 'cupboard', s.w / 2, 0.5, 0.5); else shelf(h); };
+/** A drinks cart, with solid shelves where the loose model has panes of glass. */
+const cart = (h: Home) => {
+  const s = stand(h, 'drinksCart', 1, 0.68, 1.1, [0.93, 0.63]); if (!s) { sculpture(h); return; }
+  const a = s.art.at(s.w / 2, 0, 0.34), glass = h.k.flat(0x92c7c1); a.grounded = false; for (const y of [0.184, 0.778]) a.box(-0.41, y - 0.012, -0.235, 0.41, y - 0.002, 0.235, glass);
+};
+/** The same group as `seating`, with a deep leather or curved velvet sofa, a marble table and a woven rug. */
+const fineSeating = (h: Home) => {
+  const { k, look } = h, { rng } = k; h.grandSeats = true;
+  for (const key of rng.shuffle<UpscaleKey>(['sofa', 'lounge'])) {
+    const wide = key === 'lounge' ? 3.6 : 2.8, deep = key === 'lounge' ? 1.5 : 1.07;
+    if (!h.fine(GRAND[key]! + GRAND.coffeeTable!)) continue;
+    for (const side of rng.shuffle<Side>(['left', 'right', 'front', 'back'])) for (const d of [3.9, 3.5, 3.2, 3]) {
+      const w = wide + 0.1, z = d - deep, t = Math.max(0.95, Math.min(z - 0.9, z - 1.25));
+      const s = h.put(-1, w, d, side === 'front' || side === 'back' ? 1 : 0.7, 0, [side], rng.chance(0.5) ? 'corner' : 'centre', [[w / 2 - 0.9, 0, w / 2 + 0.9, 0.42], [w / 2 - 0.82, t, w / 2 + 0.82, t + 0.86], [(w - wide) / 2, z, (w + wide) / 2, d]]); if (!s) continue;
+      h.grand(key, () => UPSCALE[key](s.art.at(w / 2, 0, d - deep / 2, Math.PI))); tv(h, s, w / 2); s.solid((w - wide) / 2, 0, z, (w + wide) / 2, 0.75, d);
+      h.grand('coffeeTable', () => UPSCALE.coffeeTable(s.art.at(w / 2, 0, t + 0.43))); s.solid(w / 2 - 0.8, 0, t, w / 2 + 0.8, 0.46, t + 0.86);
+      if (!(w > 3.75 && h.grand('rug', () => UPSCALE.rug(s.art.at(w / 2, 0, d / 2 + 0.15))))) s.box(w * 0.08, 0.021, t - 0.45, w * 0.92, 0.034, z + 0.3, k.paint('rug', look.second), undefined, false);
+      h.sofa ??= () => s.sitter(w / 2 + (key === 'lounge' ? 0 : 0.15), key === 'lounge' ? d - 0.72 : z + 0.45, 'resident', 0, -1, 0.45);
+      return true;
+    }
+  }
+  // Where that will not fit, the usual group goes in, and its sofa is a leather one too.
+  return seating(h, true);
+};
+/** The home bar with a panelled, marble-topped counter and a wine rack to hand. */
+const fineBar = (h: Home) => {
+  const { k, look } = h;
+  if (!h.fine(GRAND.homeBar!)) { bar(h); return; }
+  const w = 2.6, s = h.put(-1, w, 2.15, 1.9, 0, undefined, 'any', [[0, 0, w, 0.3], [0.08, 0.78, w - 0.08, 1.66], [0.4, 1.76, w - 0.4, 2.12]]); if (!s) { bar(h); return; }
+  s.box(0, 0, 0, w, 0.9, 0.3, k.flat(DARK)); s.face(0, 1.05, w, 1.9, 0.05, k.paint('shelf', 0xffe8c8, undefined, 1)); h.grand('homeBar', () => UPSCALE.homeBar(s.art.at(w / 2, 0, 1.22))); s.solid(0.08, 0, 0.78, w - 0.08, 1.11, 1.66);
+  for (const x of [0.6, 1.3, 2]) { M.stool(s.art, x, 1.95, 0.74, look.cloth); s.solid(x - 0.16, 0, 1.79, x + 0.16, 0.72, 2.11); }
+  if (look.party) s.person(w / 2, 0.55, 'staff');
+  stand(h, 'wineRack', 1.5, 0.6, 1.5, [1.43, 0.55]);
+};
+/** A cluster of globes over the middle of the room, hung as low as the old lamps were. */
+const chandelier = (h: Home, u: number, v: number) => {
+  if (!h.fine(GRAND.ceilingLight!)) return false;
+  const { k } = h, a = k.shape().at(u, 3.1, v); a.grounded = false; h.grand('ceilingLight', () => UPSCALE.ceilingLight(a));
+  k.box(u - 0.012, 4.25, v - 0.012, u + 0.012, k.ceil, v + 0.012, k.flat(0xd5a756)); k.light(u, v, 3.2, 1.2); return true;
+};
+/** A large framed canvas on a side wall. Corner buildings have no straight one to spare. */
+const canvas = (h: Home, side: 'left' | 'right') => {
+  const { k } = h; if (k.plan.lot.slant || k.d < 2.6 || !h.fine(GRAND.art!)) return false;
+  const a = k.frame(side, k.rng.range(0.2, k.d - 2.24), 0, 2.04, 0.15).art.at(1.02, 2.6, 0.02); a.grounded = false; return h.grand('art', () => UPSCALE.art(a));
+};
+
 const wrap = (k: Kit, f: (h: Home) => void) => { const h = new Home(k); h.lanes(); f(h); };
 /** Rooms the player can own and refurnish: built-in things always, belongings only while somebody else lives there. */
 const lived = (f: (h: Home) => void): Decorator => k => wrap(k, h => {
@@ -334,18 +422,24 @@ export const HOMES: Partial<Record<RoomKind | 'skyloft' | 'openplan' | 'househal
   // Loft ceilings: timber trusses, hanging lamps and tall things that use the height.
   skyloft: lived(h => {
     const { k, look } = h, { rng } = k;
-    for (let u = 2; u < k.w - 0.5; u += 3.4) { k.box(u, k.ceil - 0.3, 0, u + 0.22, k.ceil, k.d, k.paint('wood', 0x5a4434)); pendant(h, u + 0.11, k.d * 0.5, 3.1); }
-    seating(h, true); for (const f of rng.shuffle([piano, bar, fireplace, (q: Home) => dining(q, true)]).slice(0, 3)) f(h);
-    gallery(h, 3); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
-    shelf(h); shelf(h); sculpture(h); plant(h); standingLamp(h); armchair(h); plant(h);
+    const hung: number[] = [];
+    for (let u = 2; u < k.w - 0.5; u += 3.4) { k.box(u, k.ceil - 0.3, 0, u + 0.22, k.ceil, k.d, k.paint('wood', 0x5a4434)); hung.push(u + 0.11); }
+    // The better pieces come last, when it is known how much of the floor's detail the rest has taken.
+    const extras = rng.shuffle([piano, fineBar, fireplace, (q: Home) => dining(q, true)]).slice(0, 3);
+    fineSeating(h); for (const f of extras) f(h);
+    if (canvas(h, 'right')) gallery(h, 1); else gallery(h, 3); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
+    shelf(h); fineArmchair(h); finePlant(h); fineSculpture(h); fineLamp(h); sideboardPiece(h); finePlant(h);
+    hung.forEach((u, i) => { if (i !== (hung.length - 1) >> 1 || !chandelier(h, u, k.d * 0.5)) pendant(h, u, k.d * 0.5, 3.1); });
   }),
   // Open plan: an island by the kitchen, a long table, and one big room around them.
   openplan: lived(h => {
     const { k, look } = h, { rng } = k;
-    island(h); seating(h, true); dining(h, true); for (const f of rng.shuffle([piano, aquarium, fireplace]).slice(0, 2)) f(h);
-    for (const u of [k.w * 0.3, k.w * 0.7]) { k.box(u - 0.9, 3.4, k.d * 0.5 - 0.05, u + 0.9, 3.45, k.d * 0.5 + 0.05, k.flat(BLACK)); k.box(u - 0.85, 3.37, k.d * 0.5 - 0.04, u + 0.85, 3.4, k.d * 0.5 + 0.04, k.flat(0xfff0c8, 1)); for (const x of [u - 0.8, u + 0.8]) k.box(x - 0.008, 3.45, k.d * 0.5 - 0.008, x + 0.008, k.ceil, k.d * 0.5 + 0.008, k.flat(BLACK)); }
-    gallery(h, 2); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
-    sculpture(h); plant(h); sculpture(h); plant(h); standingLamp(h); armchair(h);
+    island(h); fineSeating(h); dining(h, true); for (const f of rng.shuffle([piano, aquarium, fireplace]).slice(0, 2)) f(h);
+    // The cluster of globes, when there is detail to spare, takes the place of the second strip light.
+    const lit = h.fine(GRAND.ceilingLight! + GRAND.armchair! + GRAND.tallPlant!) && chandelier(h, k.w * 0.7, k.d * 0.5);
+    for (const u of lit ? [k.w * 0.3] : [k.w * 0.3, k.w * 0.7]) { k.box(u - 0.9, 3.4, k.d * 0.5 - 0.05, u + 0.9, 3.45, k.d * 0.5 + 0.05, k.flat(BLACK)); k.box(u - 0.85, 3.37, k.d * 0.5 - 0.04, u + 0.85, 3.4, k.d * 0.5 + 0.04, k.flat(0xfff0c8, 1)); for (const x of [u - 0.8, u + 0.8]) k.box(x - 0.008, 3.45, k.d * 0.5 - 0.008, x + 0.008, k.ceil, k.d * 0.5 + 0.008, k.flat(BLACK)); }
+    if (canvas(h, 'right')) gallery(h, 1); else gallery(h, 2); if (look.party) for (let i = 0; i < 3; i++) k.middle(0.5, 0.5, 0.1)?.person(0.25, 0.25, 'guest'); h.resident('main');
+    fineArmchair(h); finePlant(h); fineSculpture(h); cart(h); fineLamp(h); finePlant(h);
   }),
   /** The hall of a house: a light, and coats by the door. */
   househall: k => wrap(k, h => { k.lamp(k.w / 2, k.d / 2, 0.35, 0.35); if (!k.bare && k.w > 4) hallway(h); }),
