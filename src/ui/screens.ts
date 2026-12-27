@@ -71,6 +71,8 @@ import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
 import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
+import { tableRows, tableTalk } from './meeting';
+import { openFire } from '../game/meeting';
 import { sideTone, type Tone } from './tone';
 import { talkWith } from './talkwith';
 import { BROKEN, aim, freshHub, hubView, type HubState } from './hub';
@@ -106,6 +108,7 @@ export class Screens {
     for (const f of SCREENS) if (f.meet?.(this.g, a, this.panel)) return say(() => f.meet!(this.g, a, this.panel)!);
     if (a.role === 'agent') return say(() => agentView(this.g));
     if (a.kind === 'cop') return say(() => this.cop());
+    if (a.kept === 'meet') return this.panel.converse(() => ({ title: 'The bosses\' meeting', tone: 'bad', sub: `You have ${money(this.g.sim.state.dirty)} cash`, rows: tableRows(this.g, () => openFire(this.g), () => this.panel.close(), (...l) => this.panel.hear(...l)) }), tableTalk(this.g, a));
     if (a.kind === 'goon') return say(() => rivalView(this.g, a));
     // Your own bar staff, wherever the guests leave no way through to the bar.
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);

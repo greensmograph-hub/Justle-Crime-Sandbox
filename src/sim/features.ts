@@ -67,6 +67,7 @@ import { pricewar } from './pricewar';
 import { ways } from './ways';
 import { leverage } from './leverage';
 import { alliance } from './alliance';
+import { meeting } from './meeting';
 import { prison } from './prison';
 import { endings } from './endings';
 import { handover } from './handover';
@@ -163,7 +164,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, poach, pricewar, leverage, alliance, ways, war, endings, handover, prison, racing, carstore, carlots,
+  corners, rise, bosses, poach, pricewar, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore, carlots,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,
