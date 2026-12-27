@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { endingsOpen, runOver } from '../src/sim/endings';
-import { LEAVE, ROUTES, Walk, callOff, carried, caught, depart, invite, nextShare, orderPapers, papersPrice, payPassage, pick, planOf, routesOpen, setOut } from '../src/sim/leaving';
+import { LEAVE, ROUTES, callOff, carried, caught, depart, invite, nextShare, orderPapers, papersPrice, payPassage, pick, planOf, routesOpen, setOut } from '../src/sim/leaving';
+import { SLIP, Slip, onRound, sees, type Route } from '../src/sim/slip';
 import { Sim } from '../src/sim/sim';
 import { WAYS_OUT } from '../src/sim/war';
 import { afterTheWar } from '../src/tour/afterwar';
@@ -41,7 +42,38 @@ describe('leaving the country', () => {
 });
 
 describe('the last stretch', () => {
-  const play = (walkWhile: (w: Walk) => boolean, hard = 1) => { const w = new Walk(new Rng(3), hard); for (let i = 0; i < 6000; i++) { const r = w.step(1 / 60, walkWhile(w)); if (r) return r; } return null; };
-  it('is got through by stopping when they look', () => { expect(play(w => w.look === 'away')).toBe('won'); expect(play(w => w.look === 'away', 1.5)).toBe('won'); });
-  it('is lost by walking on regardless, or by never moving', () => { expect(play(() => true)).toBe('lost'); expect(play(() => false)).toBe('lost'); });
+  const run = (s: Slip, steer: () => { x: number; z: number }, seconds = 90) => { for (let i = 0; i < seconds * 30; i++) { const r = s.step(1 / 30, { ...steer(), hurry: false }); if (r) return r; } return null; };
+  it('cannot be walked straight through', () => {
+    for (const route of ['ship', 'jet', 'ticket'] as const) {
+      const lost = [1, 2, 3, 4, 5, 6, 7, 8].filter(seed => { const s = new Slip(new Rng(seed), route, 1); return run(s, () => ({ x: Math.sign(Math.round((s.yard.goal.x - s.x) * 4)), z: -1 }), 20) !== 'won'; });
+      expect(lost.length).toBeGreaterThanOrEqual(5);
+    }
+  });
+  it('can be got across unseen, however hard the night', () => {
+    for (const route of ['ship', 'jet', 'ticket'] as const) for (const hard of [1, 1.6]) for (const seed of [1, 4, 9]) expect(unseenWay(route, hard, seed), `${route} ${hard} ${seed}`).toBe(true);
+  });
+  it('hides you behind cover, and turns heads with a bottle', () => {
+    const boxes = [{ x0: -1, x1: 1, z0: -3, z1: -2, h: 2, is: 'crates' as const }], agent = { x: 0, z: -6, yaw: Math.PI };
+    expect(sees(boxes, agent, 0, -1, 8)).toBe(false); expect(sees([], agent, 0, -1, 8)).toBe(true); expect(sees([], { ...agent, yaw: 0 }, 0, -1, 8)).toBe(false);
+    const s = new Slip(new Rng(2), 'ship', 1); expect(s.toss()).toBe(true); expect(s.toss()).toBe(false); run(s, () => ({ x: 0, z: 0 }), 1); expect(s.cues).toContain('smash'); expect(s.agents.some(a => a.hold > 0)).toBe(true);
+  });
+  it('gives a bigger file and more company one more agent to get past', () => { expect(new Slip(new Rng(1), 'ship', 1).agents.length).toBe(3); expect(new Slip(new Rng(1), 'ship', 1.3).agents.length).toBe(4); });
 });
+
+/** Looks for a way over on a half-metre grid that no agent's round ever sees. */
+function unseenWay(route: Route, hard: number, seed: number): boolean {
+  const s = new Slip(new Rng(seed), route, hard), G = 0.5, dt = G / SLIP.walk;
+  const free = (x: number, z: number) => Math.abs(x) <= SLIP.wide - 0.35 && z <= -0.35 && z >= -SLIP.long + 0.35 && !s.yard.boxes.some(b => x > b.x0 - 0.35 && x < b.x1 + 0.35 && z > b.z0 - 0.35 && z < b.z1 + 0.35);
+  let front: [number, number][] = [[0, -2]];
+  for (let k = 1; k < 900 && front.length; k++) {
+    const at = s.agents.map(a => onRound(a.round, a.t + k * dt)), next = new Map<string, [number, number]>();
+    for (const [i, j] of front) for (const [di, dj] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj, key = `${a},${b}`; if (next.has(key)) continue; const x = a * G, z = b * G;
+      if (!free(x, z) || at.some(q => sees(s.yard.boxes, q, x, z, s.range + 0.3))) continue;
+      if (Math.hypot(x - s.yard.goal.x, z - s.yard.goal.z) < SLIP.there) return true;
+      next.set(key, [a, b]);
+    }
+    front = [...next.values()];
+  }
+  return false;
+}

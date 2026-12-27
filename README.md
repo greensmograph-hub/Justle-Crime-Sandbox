@@ -819,7 +819,7 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 
 ## Federal prison
 
-`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (court, bus, intake, cell, a picture for every year, the gate, release; skipping takes two presses; `SCENE` has the timings), `src/ui/prisonArt.ts` its pictures, `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
 
 - **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
 - **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
@@ -834,7 +834,7 @@ A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every w
 
 ### Leaving the country
 
-`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/sim/slip.ts` (the last stretch: the yards, the agents' rounds and sight, numbers in `SLIP`), `src/ui/slip.ts` and `src/render/slip.ts` (its window and picture) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
 
 | Way out | From | Passage and papers | Seats besides yours | Most cash |
 | --- | --- | --- | --- | --- |
@@ -842,7 +842,7 @@ A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every w
 | Private jet | the pilot in the hangar | $7,000 and $1,500 | 2 | $50,000 |
 | Freighter | the end of the pier | $3,000 and $1,000 | 4 | $200,000 |
 
-A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. Aboard the last stretch, a heavier federal file and more company make the agents look longer and more often, and a baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
+A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. On the last stretch, a heavier federal file and more company make the agents see further and be sure of you sooner, and from `hardness` 1.2 a fourth agent walks. A baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.
