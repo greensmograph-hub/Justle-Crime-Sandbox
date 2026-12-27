@@ -163,7 +163,7 @@ export class SlipView {
 
     const { width: W, height: H } = into.canvas, canvas = psx.gl.domElement, cam = this.camera;
     cam.aspect = canvas.width / canvas.height; const crop = Math.min(1, (canvas.width / W) * H / canvas.height); cam.fov = (2 * Math.atan(Math.tan(23 * Math.PI / 180) / crop) * 180) / Math.PI; cam.updateProjectionMatrix();
-    const z = Math.max(-SLIP.long + 6, Math.min(-3, slip.z)); cam.position.set(slip.x * 0.55, 12.4, z + 8.6); cam.lookAt(slip.x * 0.55, 0, z - 3); cam.updateMatrixWorld();
+    const z = Math.max(-SLIP.long + 1.5, Math.min(-3, slip.z)); cam.position.set(slip.x * 0.55, 12.4, z + 8.6); cam.lookAt(slip.x * 0.55, 0, z - 3); cam.updateMatrixWorld();
     this.people.update(bodies, cam, dt);
     psx.render(this.scene, cam);
     const h = (canvas.width * H) / W, sh = Math.min(canvas.height, h), sw = (sh * W) / H, sx = (canvas.width - sw) / 2, sy = (canvas.height - sh) / 2;
