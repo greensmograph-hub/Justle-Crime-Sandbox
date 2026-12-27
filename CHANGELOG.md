@@ -7,6 +7,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Rivals who sell the same thing a corner or two away react to your price. A discount takes their buyers: first they tell you to stop, then they move in on your corner or go for your seller, then they come for you. A high price sends buyers their way and calms them. A corner's card says who is near and how they are taking it.
 - Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
 - Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.

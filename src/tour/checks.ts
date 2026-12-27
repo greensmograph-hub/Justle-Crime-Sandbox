@@ -924,6 +924,14 @@ export const CHECKS: Check[] = [
       go: (() => { let at = -1; return { sim: (s: Sim) => { at = cornerSet(s, 'weed').at; }, place: (g: Game) => byCorner(g, at) }; })() },
     { id: 'corner-price', title: 'What a corner charges', todo: 'Your runner sells weed on this corner. Open Empire (Tab), find Corners and pick this one. Under What to charge, try Discount and watch the street for a minute, then High price. Sleep a day on each and compare what sold.', expect: 'Discount brings more customers round the seller and sells more at less each. High price brings fewer, and each sale pays more. Standard is as before. The card says how well off the area is, and a poor area cares more about the price than a rich one. Some customers remark on it. The price stays with the corner when you change the seller or what is sold.',
       go: (() => { let at = -1; return { sim: (s: Sim) => { at = cornerSet(s, 'weed').at; }, place: (g: Game) => byCorner(g, at) }; })() },
+    { id: 'corner-undercut', title: 'Undercutting a neighbor', todo: 'Your runner sells on a corner next to a gang that sells the same thing, at a discount. Open the corner on the phone and read The neighbors. Sleep a few nights, then switch to High price and sleep a few more. Look at the gang under Rivals.', expect: 'The card names the gang and says your discount takes their buyers. Over the nights they warn you, then push in on your corner, then turn on you, and Rivals gives your low price as a reason. At a high price they calm down.',
+      go: (() => { let at = -1; return {
+        sim: (s: Sim) => {
+          const gang = GANGS.find(g => theirCorners(s, g).some(c => s.city.corners[c].adj.length))!, theirs = theirCorners(s, gang)[0], good = wareOf(s, gang); at = cornerSet(s, good).at;
+          const near = s.city.corners[theirs].adj.find(c => c !== theirs)!, q = s.state.x.corners.pitches[at]; delete s.state.x.corners.pitches[at]; s.state.influence[near] = s.state.influence[near].map((_, f) => (f === 0 ? 80 : 0)); s.state.x.corners.pitches[near] = q; s.state.x.corners.asks = { [near]: 'discount' }; s.state.day = Math.max(s.state.day, 6); at = near;
+        },
+        place: (g: Game) => byCorner(g, at),
+      }; })() },
     { id: 'corner-looks', title: 'Corners that have changed', todo: 'Brick has made this corner rough. Look at the walls and windows round it, then follow the mark to the next corner, which vapes have made trendy.', expect: 'Here some windows are boarded up, torn paper hangs on the walls, and a bigger, rougher crowd stands round the seller. The trendy corner has runs of bright new bills. Nothing covers a door or floats off a wall.',
       go: (() => { let at = -1, next = -1; return {
         sim: (s: Sim) => { at = cornerSet(s, 'chip').at; s.state.hour = 21; next = s.city.corners[at].adj[0]; s.state.x.corners.moods = { [at]: { relaxed: 0, trendy: 0, rough: 95 }, [next]: { relaxed: 0, trendy: 90, rough: 0 } }; },

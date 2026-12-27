@@ -10,6 +10,7 @@ import { habit, working } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
 import { seeGang } from './unlocks';
 import { bodyOf } from './wellbeing';
+import { priceMood } from './pricewar';
 import { HABITS, SELL, type Habit, held, kindOf, pitchAt, worked, type Pitch } from './corners';
 
 /**
@@ -80,7 +81,7 @@ const barred = (sim: Sim, g: Gang) => !!outfitOf(sim, g).gone || atPeace(sim, g)
 /** Odds each day that a gang pushes in on a corner that is being worked. */
 export function pushOdds(sim: Sim, corner: number, g: Gang) {
   if (barred(sim, g) || !borders(sim, corner, g)) return 0;
-  return RISK.push * (0.5 + sim.state.hostility[g] / 50) * MOOD[sim.options.rivals].push * (1 - RISK.watched * Math.max(0, ...muscle(sim, corner).map(p => gradeOf(sim, p))));
+  return RISK.push * (0.5 + sim.state.hostility[g] / 50) * MOOD[sim.options.rivals].push * priceMood(sim, g) * (1 - RISK.watched * Math.max(0, ...muscle(sim, corner).map(p => gradeOf(sim, p))));
 }
 /** A gang puts a seller of its own on the player's corner. Most of them would also talk about it. */
 export function pushIn(sim: Sim, corner: number, g: Gang) {
