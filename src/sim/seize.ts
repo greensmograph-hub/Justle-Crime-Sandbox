@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import type { Gambler } from './gambling';
 import { flatAt } from './landlord';
+import { squeeze } from './squeeze';
 import type { Job, Person, Sim } from './sim';
 import type { Find } from './street';
 import { livesAt } from './visits';
@@ -12,7 +13,7 @@ import { livesAt } from './visits';
  */
 export const SEIZE = { /** What a job is owed, against what collecting it pays. */ owed: 1.8, /** Extra value planted, over that. */ spare: 30 };
 
-export const owedOf = (j: Job) => Math.round((j.pay * SEIZE.owed) / 10) * 10;
+export const owedOf = (j: Job) => Math.round(((j.pay - (j.risk ?? 0)) * SEIZE.owed) / 10) * 10;
 export const covered = (j: Job) => j.kind === 'collect' && (j.got ?? 0) >= owedOf(j);
 /** The open collection job that still wants money out of a place. */
 export const collecting = (sim: Sim, place: number): Job | undefined => sim.state.jobs.find(j => j.kind === 'collect' && !j.done && j.target === place && !covered(j));
@@ -43,6 +44,7 @@ export function seize(sim: Sim, place: number, worth: number, name: string): str
   }
   const r = debtor(sim, place); if (!r) return null;
   const who = sim.state.people[r.who].first;
+  squeeze(sim, sim.bizAt(place), sim.state.people[r.who], 'goods', worth);
   sim.state.dirty += worth; r.debt = Math.max(0, r.debt - worth);
   if (r.debt >= 1) return `${name}, ${money(worth)} off what ${who} owes you: ${money(r.debt)} left`;
   r.debt = 0; r.stuck = -1; r.leaned = false; sim.bump('debts');

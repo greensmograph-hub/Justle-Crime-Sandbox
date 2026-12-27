@@ -2,9 +2,10 @@ import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { lotOf, lotPoint } from '../world/city';
 import { CREW, away, learn, plight } from './crew';
-import { FRONTS, GANGS } from './data';
+import { FRONTS, GANGS, TRUST_TO_FRONT } from './data';
 import type { Feature } from './features';
 import { is } from './persona';
+import { SQUEEZE, groundOf, reveal, ringThem, stillWon, switched, wonOver, type Ground } from './squeeze';
 import { borders, crewAt, crewName, dealWith, low } from './rivals';
 import { dueIn, onClock } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
@@ -131,7 +132,9 @@ export function payDay(sim: Sim): number {
     if (isFront(b)) { const n = sim.protection(b); add(b.lot, n); sum += n; }
     if (!b.protect || b.faction !== -1) continue;
     const p = sim.state.people[b.owner], due = sim.protection(b);
-    if (sim.control(sim.lot(b).corner) !== 0) { b.protect = false; sim.say(`${sim.lotName(b.lot)} stopped paying. You don't hold that corner any more`, 'bad'); continue; }
+    const held = sim.control(sim.lot(b).corner);
+    if (held !== 0 && wonOver(sim, b.lot) && !stillWon(sim, b)) { b.protect = false; sim.say(`${sim.lotName(b.lot)} is paying ${sim.factionName(held)} again`, 'bad'); continue; }
+    if (held !== 0 && !wonOver(sim, b.lot)) { b.protect = false; sim.say(`${sim.lotName(b.lot)} stopped paying. You don't hold that corner any more`, 'bad'); continue; }
     // Fear wears off. Somebody who can't stand the player tries their luck sooner or later.
     if (p.rel < FRONTS.bitter && sim.rng.chance(FRONTS.defy)) { b.protect = false; s.refused[b.lot] = { pushed: 0, day: -9 }; sim.say(`${sim.name(p)} at ${sim.lotName(b.lot)} says they are done paying you`, 'bad'); continue; }
     // A shop that is doing badly gives what it has.
@@ -155,6 +158,14 @@ const chance = (p: Person, salt: number) => { let h = Math.imul((p.id + 1) ^ Mat
 export const grit = (p: Person) => (is(p, 'upright') ? Infinity : Math.max(1, 1 + Math.floor(chance(p, 71) * 2.6) + (is(p, 'brave') ? 1 : 0) - (is(p, 'timid') ? 1 : 0)));
 export const refusalOf = (sim: Sim, lot: number): Refusal | undefined => of(sim).refused[lot];
 export function refused(sim: Sim, b: Biz) { if (!crewAt(sim, sim.lot(b).corner)) of(sim).refused[b.lot] ??= { pushed: 0, day: -9 }; }
+/** Asking on a gang's ground. A shop that pays them needs to trust the player as far as it would to be a front. */
+export function askOnTheirGround(sim: Sim, b: Biz, p: Person, was: Ground): Result {
+  const need = was.client ? Math.max(TRUST_TO_FRONT, sim.trustFor('protect', p)) : sim.trustFor('protect', p) + SQUEEZE.extra;
+  if (p.rel >= need && !is(p, 'upright')) { const r = agreed(sim, b); switched(sim, b, 'quiet', was); return r; }
+  refused(sim, b); if (was.client) reveal(sim, b.lot);
+  const rung = ringThem(sim, b, p, 'lean', sim.protection(b), sim.rng.next());
+  return no(rung ? rung.text : was.client ? `"I already pay for that, and not to you."` : `${p.first} won't risk it on this street.`);
+}
 /** Agreed, gladly or not. */
 export function agreed(sim: Sim, b: Biz) {
   const p = sim.state.people[b.owner]; b.protect = true; delete of(sim).refused[b.lot]; if (p.rel < FRONTS.willing) sim.feel(p, -3, 'You started taking protection');
@@ -162,16 +173,20 @@ export function agreed(sim: Sim, b: Biz) {
 }
 export function letOff(sim: Sim, b: Biz): Result { b.protect = false; sim.feel(sim.state.people[b.owner], 2, 'You let them off paying'); return ok('They can hardly believe it.'); }
 /** Whether smashing the shop up again would tell the owner anything new. */
-export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.offline(b) && sim.control(sim.lot(b).corner) === 0 && !crewAt(sim, sim.lot(b).corner); };
+export const canPush = (sim: Sim, b: Biz) => { const r = refusalOf(sim, b.lot); return !!r && !b.protect && b.faction === -1 && b.status !== 'shut' && r.day < sim.state.day && !sim.offline(b) && (sim.control(sim.lot(b).corner) === 0 || !!groundOf(sim, b)) && !crewAt(sim, sim.lot(b).corner); };
 /** The shop has been smashed up. `force` is how frightening it was, 1 being ordinary. Heat is up to whoever calls this. */
 export function push(sim: Sim, b: Biz, force = 1): Result {
   if (!canPush(sim, b)) return no('They have had enough for one day.');
-  const r = refusalOf(sim, b.lot)!, p = sim.state.people[b.owner], name = sim.lotName(b.lot); r.pushed += force; r.day = sim.state.day; sim.bump('smashed');
+  const r = refusalOf(sim, b.lot)!, p = sim.state.people[b.owner], name = sim.lotName(b.lot), was = groundOf(sim, b); r.pushed += force; r.day = sim.state.day; sim.bump('smashed');
   b.till -= FRONTS.damage; sim.feel(p, -14, 'You smashed up their shop');
   // The upright would rather lose the place than pay.
   if (is(p, 'upright') && r.pushed >= 3) { b.status = 'shut'; b.closedUntil = sim.now(); delete of(sim).refused[b.lot]; sim.report(`${name} closed for good after a string of attacks`, [p]); return no(`${p.first} would rather close than pay. ${name} is out of business.`); }
-  if (r.pushed < grit(p) - 0.01) return no(is(p, 'upright') ? `"Break what you like. You will never get a cent from me."` : `${p.first} is shaking, but still says no. Give it a day.`);
-  b.protect = true; delete of(sim).refused[b.lot]; sim.bump('persuaded');
+  // Somebody with a gang behind them holds out longer, and rings it.
+  if (r.pushed < grit(p) + (was?.client ? 1 : 0) - 0.01) {
+    const rung = was ? ringThem(sim, b, p, 'fight', sim.protection(b), sim.rng.next()) : null;
+    return no(rung ? rung.text : is(p, 'upright') ? `"Break what you like. You will never get a cent from me."` : `${p.first} is shaking, but still says no. Give it a day.`);
+  }
+  b.protect = true; delete of(sim).refused[b.lot]; sim.bump('persuaded'); if (was) switched(sim, b, 'fight', was);
   return ok(`"Fine! You'll get your money!" ${p.first} pays from tomorrow.`);
 }
 /** Sends somebody from the crew to do it. It takes them a few hours. */

@@ -10,6 +10,8 @@ import { PARTIES, PARTY, accept, hostGift, isGuest, join, mingle, partyAt, party
 import { SKILL_KEYS, knows, skill } from '../sim/skills';
 import { JOB, money, type Job, type Person } from '../sim/sim';
 import { owedOf } from '../sim/seize';
+import { payer, troubleOdds } from '../sim/collect';
+import { demand } from '../game/collect';
 import { doorstep, workplace } from '../sim/smuggling';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
@@ -46,7 +48,7 @@ export function favorRows(g: Game, panel: Panel, p: Person, district: number): R
 // ---------- jobs ----------
 export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
   const { sim } = g, rows: Row[] = [], mine = sim.jobFrom(p), drop = dropFor(sim, lot);
-  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot && !(j.kind === 'collect' && sim.bizAt(lot)?.status === 'shut')) rows.push({ label: j.kind === 'deliver' ? 'Hand over the parcel' : `Collect for ${sim.state.people[j.giver].first}`, note: money(j.pay), run: () => sim.finishJob(j) });
+  for (const j of sim.state.jobs) if (j.kind !== 'fetch' && j.target === lot && !(j.kind === 'collect' && sim.bizAt(lot)?.status === 'shut')) rows.push(...(j.kind === 'collect' ? collectRows(g, panel, j) : [{ label: 'Hand over the parcel', note: money(j.pay), run: () => sim.finishJob(j) }]));
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) rows.push({ label: sim.jobText(mine), note: mine.kind === 'fetch' ? `Hand over · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h${mine.got ? ` · ${money(mine.got)} of ${money(owedOf(mine))} taken` : ''}`, off: mine.kind !== 'fetch', run: () => sim.finishJob(mine) });
   else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
@@ -58,6 +60,16 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
       { label: "I'll do it", main: true, run: () => { const r = takeBig(sim, p), j = bigFrom(sim, p); if (r.ok) { back(); if (j) markJob(g, j); } return r; } },
       { label: 'No thanks', run: () => { back(); return 'No harm done.'; } }],
   })) }); return rows;
+}
+/** Asking for a debt at the counter, and what there is to do when they won't have it, see src/sim/collect.ts. */
+function collectRows(g: Game, panel: Panel, j: Job): Row[] {
+  const { sim } = g, p = payer(sim, j), who = p?.first ?? 'Whoever runs it', giver = sim.state.people[j.giver].first, m = j.push;
+  const go = (how: 'ask' | 'lean') => () => { const r = demand(g, j, how); if (r.loud) panel.close(); return r; };
+  const ask: Row = { label: `Collect for ${giver}`, note: troubleOdds(sim, j) ? `${money(j.pay)} · may not go easily` : money(j.pay), run: go('ask') };
+  if (!m || (m.mood === 'stall' && sim.now() >= m.until)) return [ask];
+  if (m.mood === 'done') return [{ p: `${who} is not paying. Take it out in valuables from inside.` }];
+  const lean: Row = { label: `Lean on ${who}`, note: `${money(j.pay)} · loud, and they will remember`, tone: 'bad', run: go('lean') };
+  return [{ p: m.mood === 'stall' ? `${who} asked for ${Math.ceil(m.until - sim.now())} more hours.` : `${who} won't pay. You can also take it out in valuables.` }, lean];
 }
 /** Paying to have a business smashed up, see src/sim/bust.ts. */
 function bustRows(g: Game, panel: Panel, p: Person): Row[] {
