@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
 - Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
