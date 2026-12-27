@@ -78,10 +78,12 @@ export function carries(sim: Sim) { const t = tally(sim), m = of(sim).now!; retu
 // ---------- working on them ----------
 const open = (sim: Sim, g: Gang): string | null => (!of(sim).now ? 'There is no meeting.' : !voters(sim).includes(g) || vassal(sim, g) || holding(sim, g) || of(sim).now!.pledged.includes(g) ? 'There is nothing to ask them for.' : null);
 const pledge = (sim: Sim, g: Gang, text: string) => { of(sim).now!.pledged.push(g); return ok(text); };
+/** Cash buys the smaller motions. Putting somebody over everybody takes trust, fear, a favor or a secret. */
+export const forSale = (sim: Sim) => of(sim).now?.motion !== 'head';
 export const bribePrice = (sim: Sim, g: Gang) => Math.round(MEET.bribe * BRIBE[outfitOf(sim, g).temper] / 100) * 100;
 export const tooProud = (sim: Sim, g: Gang) => outfitOf(sim, g).temper === 'proud' && opinion(sim, g).total < 0;
 export function bribe(sim: Sim, g: Gang): Result {
-  const why = open(sim, g); if (why) return no(why); const n = bribePrice(sim, g); if (sim.state.dirty < n) return no(`It would take ${money(n)}.`);
+  const why = open(sim, g); if (why) return no(why); if (!forSale(sim)) return no('"Money doesn\'t buy that chair."'); const n = bribePrice(sim, g); if (sim.state.dirty < n) return no(`It would take ${money(n)}.`);
   if (tooProud(sim, g)) return no('"Do I look like I can be bought?"');
   sim.state.dirty -= n; sim.state.gangCash[g] += n; return pledge(sim, g, '"Consider my hand raised."');
 }
@@ -109,7 +111,7 @@ export function sit(sim: Sim): Result {
 /** Side with one boss in front of the others. Their vote is yours, and anyone feuding with them takes note. */
 export function back_(sim: Sim, g: Gang): Result {
   const m = of(sim).now; if (!m?.seated || m.backed) return no(m?.backed ? 'You have already picked a side.' : 'You are not at the table.');
-  const why = open(sim, g); if (why) return no(why); m.backed = g;
+  const why = open(sim, g); if (why) return no(why); if (!forSale(sim)) return no('A show of support doesn\'t buy that chair.'); m.backed = g;
   for (const q of table(sim)) if (q !== g && !vassal(sim, q) && fighting(sim, g, q)) remember(sim, q, 'sided');
   return pledge(sim, g, `${bossName(sim, g)} nods. "That's noted."`);
 }

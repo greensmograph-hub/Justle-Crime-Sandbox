@@ -288,7 +288,7 @@ describe('the bosses’ meeting', () => {
   it('can be worked on beforehand', () => {
     const s = table('head'); expect(carries(s)).toBe(false);
     holdOf(s, 1).favors = 1; expect(callFavor(s, 1).ok).toBe(true); expect(lean(s, 1)).toBeGreaterThan(0); expect(callFavor(s, 1).ok).toBe(false);
-    outfitOf(s, 2).temper = 'greedy'; const cash = s.state.dirty; expect(bribe(s, 2).ok).toBe(true); expect(s.state.dirty).toBe(cash - bribePrice(s, 2));
+    outfitOf(s, 2).temper = 'greedy'; expect(bribe(s, 2).ok).toBe(false); s.state.x.meeting.now!.motion = 'truce'; const cash = s.state.dirty; expect(bribe(s, 2).ok).toBe(true); expect(s.state.dirty).toBe(cash - bribePrice(s, 2));
     expect(threaten(s, 3).ok).toBe(false); expect(opinion(s, 3).reasons.map(r => r.why)).toContain('You threatened them');
   });
   it('wins the city without a death when every boss puts you at the head', () => {
