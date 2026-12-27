@@ -1,12 +1,15 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
-- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
-- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
-- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
 
 ## Unreleased
 
+- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
+- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
+- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
+- The Brick supplier now works out of a back room, open day and night. An order is no longer left on the pavement: it is hidden in a shop's back room, an empty unit, a basement lock-up, the trunk of a car up in a parking garage or a dumpster, and you take it a crate at a time.
+- The salt contact now holds court at the back of a cellar club in a good part of town, with two armed guards. Keep your weapon away and they leave you be. Draw it or lay a hand on anyone there and they shoot, and the contact won't sell to you for four days, then charges more.
+- Salts wait in a shipping container on the docks that you open, or in duffel bags that a concierge hands you in their lobby.
 - Seven more vehicles are built: a lowrider, a sports compact, a grand tourer, a minivan, a hearse and two SUVs. They drive like the others, but they are not on the streets yet.
 - **Gangs notice collections.** A collection job on a gang's corner says so and pays more. Word of it can reach them, sooner and harder the rougher it got: a warning, their end of what you collected, or people at the door. A pass, a cut or a truce keeps them off.
 - **Shops on gang corners have backing.** Most pay the gang. Protection, debts, threats, takings and crews all go by one rule there: harder to push, likelier to ring, and heard by the gang. Ask at the counter who looks after a place, and win it over with real trust or force.
