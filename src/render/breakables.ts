@@ -1,5 +1,5 @@
 import type { BizKind } from '../world/city';
-import { cooler, showcase, machine, type Panel } from './equipment';
+import { cooler, showcase, machine, salonChair, type Panel } from './equipment';
 import { Rng } from '../core/rng';
 import type { Fixture } from '../sim/breaking';
 import type { Shape } from './shape';
@@ -46,9 +46,9 @@ export function drawBreakable(s: Shape, kind: Fixture, stage: number, seed: numb
       if (!dead) for (let i = 0; i < 3; i++) s.face(w * 0.68, 0.45 + i * 0.2, w - 0.08, 0.57 + i * 0.2, d + 0.01, lit([0x50e070, 0xf0c040, 0xe05040][i]));
       break;
     case 'chair':
+      if (!dead) { panel = salonChair(s, biz === 'tattoo'); break; }
       s.box(w * 0.35, 0, d * 0.3, w * 0.65, 0.42, d * 0.6, s.flat(0x8a8e94));
-      if (dead) s.box(0.05, 0.12, 0.3, w - 0.02, 0.3, d, body(0xa83830));
-      else { s.box(0.08, 0.42, 0.1, w - 0.08, 0.6, d - 0.1, body(0xa83830)); s.box(0.1, 0.6, 0.06, w - 0.1, h, 0.22, body(0xa83830)); s.box(0.02, 0.62, 0.2, 0.1, 0.74, d - 0.2, s.flat(0xc8ccd0)); s.box(w - 0.1, 0.62, 0.2, w - 0.02, 0.74, d - 0.2, s.flat(0xc8ccd0)); }
+      s.box(0.05, 0.12, 0.3, w - 0.02, 0.3, d, body(0xa83830));
       break;
     case 'mirror':
       s.box(0.05, 0, 0.05, w - 0.05, 0.08, d - 0.05, s.flat(0x5a3c28));

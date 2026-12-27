@@ -152,4 +152,76 @@ export function machine(s: Shape, biz: BizKind, slot: number): Panel | undefined
       return { x: 0.27, y: 0.34, z: 0.699, w: 0.36, h: 0.36 };
     }
   }
+  if (biz === 'gym') {
+    s.block(0, 0, 0, 0.9, 0.144, 0.7, bright);
+    s.box(0.08, 0.14, 0.01, 0.82, 0.16, 0.69, dark);
+    for (const x of [0.05, 0.85]) {
+      s.tube(x, 0.14, 0.27, x, 1.04, 0.14, 0.049, bright);
+      s.tube(x, 0.89, 0.16, x, 0.85, 0.59, 0.036, dark, 0.036, 6, true);
+      s.box(x - 0.035, 0.144, 0.08, x + 0.035, 0.16, 0.65, s.flat(red));
+    }
+    s.block(0.012, 0.91, 0.045, 0.888, 1.15, 0.24, dark);
+    controls(s, 0.96, 0.243);
+    return { x: 0.1, y: 0.935, z: 0.271, w: 0.7, h: 0.18 };
+  }
+  if (biz === 'garage' || biz === 'chop') {
+    const paint = s.flat(red);
+    if (biz === 'garage' && slot === 1) {
+      s.box(0.045, 0, 0.04, 0.855, 0.08, 0.605, dark);
+      s.block(0, 0.08, 0, 0.9, 1.1, 0.635, paint);
+      s.box(0, 1.1, 0, 0.9, 1.15, 0.68, dark);
+      for (let i = 0; i < 6; i++) {
+        const y = 0.125 + i * 0.157;
+        s.box(0.04, y, 0.635, 0.86, y + 0.144, 0.66, paint);
+        s.box(0.074, y + 0.09, 0.66, 0.826, y + 0.12, 0.7, bright);
+      }
+      return { x: 0.06, y: 0.13, z: 0.703, w: 0.78, h: 0.9 };
+    }
+    for (const x of [0.16, 0.74]) for (const z of [0.14, 0.54]) {
+      dial(s, x, 0.092, z, 0.096, dark);
+      dial(s, x, 0.092, z + 0.025, 0.044, bright);
+    }
+    s.box(0.04, 0.15, 0.09, 0.86, 0.2, 0.62, dark);
+    if (biz === 'chop' && slot === 0) {
+      s.block(0.06, 0.2, 0.07, 0.84, 0.96, 0.58, s.flat(0x376282));
+      s.face(0.11, 0.26, 0.79, 0.88, 0.582, dark);
+      vents(s, 0.17, 0.33, 0.584, 0.25, 8);
+      for (const x of [0.235, 0.48, 0.68]) dial(s, x, 0.746, 0.583, 0.072, x < 0.3 ? paint : bright);
+      for (const x of [0.24, 0.66]) s.box(x, 0.96, 0.29, x + 0.05, 1.11, 0.35, bright);
+      s.box(0.21, 1.09, 0.28, 0.74, 1.15, 0.36, dark);
+      for (const x of [0.51, 0.71]) s.tube(x, 0.49, 0.58, x, 0.29, 0.676, 0.021, paint);
+      s.tube(0.51, 0.29, 0.676, 0.71, 0.29, 0.676, 0.021, paint);
+      return { x: 0.13, y: 0.29, z: 0.612, w: 0.35, h: 0.55 };
+    }
+    // Horizontal pressure vessel, with stepped ends and a motor above.
+    s.tube(0.11, 0.484, 0.35, 0.79, 0.484, 0.35, 0.3, paint, 0.3, 12);
+    for (const x of [0.11, 0.79]) s.tube(x, 0.484, 0.35, x < 0.45 ? 0.01 : 0.89, 0.484, 0.35, 0.3, paint, 0.17, 12, true);
+    s.box(0.19, 0.4, 0.61, 0.71, 0.57, 0.65, cream);
+    s.box(0.14, 0.75, 0.18, 0.76, 0.8, 0.52, bright);
+    s.block(0.16, 0.8, 0.18, 0.52, 1.12, 0.52, dark);
+    for (let j = 0; j < 5; j++) s.box(0.19, 0.84 + j * 0.05, 0.52, 0.49, 0.86 + j * 0.05, 0.55, bright);
+    s.can(0.66, 0.35, 0.06, 0.8, 1.02, bright);
+    dial(s, 0.66, 1.03, 0.39, 0.119, dark);
+    dial(s, 0.66, 1.03, 0.415, 0.09, cream);
+    s.tube(0.66, 1.03, 0.444, 0.7, 1.08, 0.444, 0.009, paint);
+    return { x: 0.2, y: 0.41, z: 0.653, w: 0.5, h: 0.15 };
+  }
+}
+
+export function salonChair(s: Shape, tattoo: boolean): Panel {
+  const vinyl = s.flat(tattoo ? 0x363648 : 0x9e3029), chrome = s.flat(steel), dark = s.flat(rubber);
+  s.lathe(0.35, 0.354, [[0.304, 0], [0.304, 0.035], [0.12, 0.09], [0.07, 0.1], [0.07, 0.4]], [dark, chrome, dark, chrome], 10);
+  s.block(0.028, 0.38, 0.09, 0.672, 0.44, 0.629, chrome);
+  s.cushion(0.066, 0.44, 0.08, 0.634, 0.567, 0.651, vinyl);
+  s.cushion(0.09, 0.55, 0.04, 0.61, 0.964, 0.205, vinyl, 0.048, 0.012);
+  s.box(0.31, 0.94, 0.092, 0.39, 1.053, 0.141, chrome);
+  s.cushion(0.211, 1.005, 0.039, 0.489, 1.135, 0.21, vinyl, 0.04, 0.01);
+  for (const x of [0.048, 0.652]) {
+    s.tube(x, 0.7, 0.18, x, 0.431, 0.46, 0.024, chrome);
+    s.box(x - 0.023, 0.43, 0.17, x + 0.023, 0.692, 0.223, chrome);
+    s.block(x - 0.046, 0.675, 0.135, x + 0.046, 0.746, 0.554, vinyl);
+  }
+  for (const x of [0.195, 0.505]) s.tube(x, 0.414, 0.55, x, 0.168, 0.746, 0.022, chrome);
+  s.box(0.119, 0.15, 0.649, 0.581, 0.192, 0.8, chrome, dark);
+  return { x: 0.13, y: 0.6, z: 0.208, w: 0.44, h: 0.28 };
 }
