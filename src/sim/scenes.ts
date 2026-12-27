@@ -6,7 +6,8 @@ import { wareOf, gangOn } from './pressure';
 import type { Sim } from './sim';
 
 /**
- * What the block round a corner looks like. It is for looks only: nothing here touches prices, sales or police. The product
+ * What the block round a corner looks like. Nothing here touches prices, sales or police, though a block run down by Brick
+ * does gate shops and close streets (rundown.ts). The product
  * that has sold most there lately sets the look, and `level`, out of 100, says how far it has built up. It grows a step a
  * day, wears off as the corner does, and a new product's look only starts once the old one is gone.
  */
