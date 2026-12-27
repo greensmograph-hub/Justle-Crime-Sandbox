@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { hasWeapon } from '../src/sim/arms';
 import { refuses } from '../src/sim/rough';
-import { SCORES, answerCall, choices, crewsFor, knowsScore, payWatch, sendOn, takeScore, there, tip, scores, caller, handsFor, payTipster, ready, sendOwn, when, type Score } from '../src/sim/scores';
+import { SCORES, answerCall, choices, crewsFor, knowsScore, payWatch, sendOn, takeScore, there, tip, scores, planSpoil, targetsFor, caller, handsFor, payTipster, ready, sendOwn, when, type Score } from '../src/sim/scores';
 import { Sim, type State } from '../src/sim/sim';
-import { seeCrew } from '../src/sim/unlocks';
+import { seeCrew, seeGang } from '../src/sim/unlocks';
+import { GOODS } from '../src/sim/corners';
+import { SABOTAGE, isBad, lure, sabotage, testCorner, trustIn } from '../src/sim/sabotage';
 import { hasBack } from '../src/sim/shipments';
 import { scoreSpot } from '../src/game/scores';
 import { CURB } from '../src/world/city';
@@ -118,5 +120,41 @@ describe('word from friends', () => {
     const { s } = setup(); let got = false;
     for (let d = 0; d < 40 && !got; d++) { s.state.day++; scores.day!(s); got = s.state.x.scores.list.length > 0; }
     expect(got).toBe(true); expect(SCORES.friend).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('sabotaging rival supply', () => {
+  /** A player with a runner selling next to a gang that sells the same. */
+  function selling() {
+    for (let seed = 1; seed < 40; seed++) {
+      const { s, c } = setup(seed); const p = s.state.people.find(o => o.job === 'street' && o.lot >= 0)!; p.crew = 'runner'; p.post = s.city.home;
+      for (const o of s.state.x.rivals.crews) seeCrew(s, o.corner); for (const o of s.state.x.rivals.outfits) seeGang(s, o.gang, false);
+      for (const q of s.city.corners.filter(o => o.adj.length)) for (const good of GOODS) {
+        s.state.influence[q.id][0] = 9; if (s.control(q.id) !== 0) continue; s.state.x.corners.pitches = { [q.id]: { good, who: p.id, today: { n: 1, took: 0 }, last: { n: 1, took: 0 }, told: -1 } };
+        if (targetsFor(s).length) return { s, c, corner: q.id, good, seller: p }; s.state.influence[q.id][0] = 0;
+      }
+    }
+    throw new Error('no rival nearby in any city');
+  }
+  it('cuts a batch, which costs them their buyers, faster when the player charges more', () => {
+    const trust = (ask: 'standard' | 'high') => {
+      const { s, corner } = selling(), m = targetsFor(s)[0]; if (ask === 'high') s.state.x.corners.asks = { [corner]: 'high' };
+      expect(planSpoil(s, m).ok).toBe(true); const q = s.state.x.scores.list[0]; expect(takeScore(s, q).ok).toBe(true); expect(isBad(s, m.key)).toBe(true);
+      sabotage.day!(s); sabotage.day!(s); return { s, m, corner, n: trustIn(s, m.key) };
+    };
+    const plain = trust('standard'), dear = trust('high'); expect(plain.n).toBeLessThan(100); expect(dear.n).toBeLessThan(plain.n);
+    expect(lure(plain.s, plain.corner, plain.m.good)).toBeGreaterThan(1);
+    plain.s.state.day += SABOTAGE.bad + 1; const low = trustIn(plain.s, plain.m.key); sabotage.day!(plain.s); expect(trustIn(plain.s, plain.m.key)).toBe(low + SABOTAGE.mends);
+  });
+  it('is a job a crew can be sent on', () => {
+    const { s, c } = selling(), m = targetsFor(s).find(o => o.rival.crew?.corner !== c.corner)!; planSpoil(s, m); const q = s.state.x.scores.list[0]; expect(sendOn(s, c, q).ok).toBe(true);
+    later(s, SCORES.travel + 0.5); const r = s.state.x.scores.runs[0]; answerCall(s, r, choices(r)[0].key); dice(s, true); later(s, SCORES.work + SCORES.wait + 0.5); expect(isBad(s, m.key)).toBe(true);
+  });
+  it('can be done to the player, unless the product is tested', () => {
+    for (const tested of [false, true]) {
+      const { s, corner } = selling(), m = targetsFor(s)[0]; s.state.x.pricewar.sore[m.key] = { n: 9, step: 3 }; if (tested) expect(testCorner(s, corner).ok).toBe(true);
+      for (let d = 0; d < 60 && s.state.x.sabotage.mine[corner] === undefined; d++) { s.state.day++; if (tested) s.state.x.sabotage.tested[corner] = s.now() + 24; sabotage.day!(s); }
+      expect(s.state.x.sabotage.mine[corner] !== undefined).toBe(!tested);
+    }
   });
 });

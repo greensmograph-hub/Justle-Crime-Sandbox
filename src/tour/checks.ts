@@ -73,6 +73,8 @@ import { handover, shortOf } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { seeCrew, seeGang } from '../sim/unlocks';
 import { knowsScore, tip } from '../sim/scores';
+import { marks } from '../sim/sabotage';
+import { GOODS } from '../sim/corners';
 import { knowsOf } from '../sim/rough';
 import { attacked, back, bossOfCrew, nextCorner, riseOf, stageUp, type Rise } from '../sim/rise';
 import type { Tune } from '../sim/tune';
@@ -623,6 +625,15 @@ function atHall(g: Game) {
   const s = dirtSpots(g.sim, HALLS)[0]; if (!s) return;
   stand(g, { x: s.x, y: s.y, z: s.z }); face(g, { x: s.x, y: s.y, z: s.z - 1 });
 }
+/** A runner selling on a corner of the player's, next to somebody who sells the same. */
+function rivalNearby(s: Sim) {
+  const p = s.state.people.find(o => o.job === 'street' && o.lot >= 0)!; p.crew = 'runner'; p.post = s.city.home;
+  for (const o of s.state.x.rivals.crews) seeCrew(s, o.corner); for (const o of s.state.x.rivals.outfits) seeGang(s, o.gang, false);
+  for (const q of s.city.corners.filter(o => o.adj.length)) for (const good of GOODS) {
+    const was = s.state.influence[q.id][0]; s.state.influence[q.id][0] = 9; s.state.x.corners.pitches = { [q.id]: { good, who: p.id, today: { n: 1, took: 0 }, last: { n: 1, took: 0 }, told: -1 } };
+    if (s.control(q.id) === 0 && marks(s).length) return; s.state.influence[q.id][0] = was;
+  }
+}
 export const CHECKS: Check[] = [
   ...group('New 1: your crew', [
     { id: 'gh-crew-levels', title: 'Crew who level up', todo: 'Open the phone (Tab), then Empire, and open a worker\u2019s card. Choose a skill for them. Then watch them work for a day and look at their level again.', expect: 'The card shows a level and skills to choose. A chosen skill is listed and counts, and they learn more as they work.',
@@ -837,6 +848,8 @@ export const CHECKS: Check[] = [
   ...group('Big jobs and police', [
     { id: 'scores', title: 'Scores: a tip, a crew and a phone call', todo: 'Open the phone (Tab), then Jobs, then Scores. Press "Send somebody", pick Quiet or Loud, lend what you like and send your own people or a corner crew. Close the phone and wait about 20 seconds for the call, then answer it.', expect: 'The tip names a place, an amount and who told you. The crew rings from the spot with choices, and a little later a message says how it went and what your end was.',
       go: { sim: s => { s.state.hour = 14; cash(s, 2000); s.state.weapons = { bat: true, pistol: true, ammo: 36 }; const c = s.state.x.rivals.crews.find(q => !q.hustle)!; seeCrew(s, c.corner); for (const p of s.state.people) if (p.job === 'owner' || p.job === 'street') { p.rel = 45; p.met = true; } const p = s.state.people.find(q => knowsScore(s, q)); if (p) tip(s, p); }, place: () => {} } },
+    { id: 'sabotage', title: 'Scores: cutting a rival\'s batch', todo: 'Open the phone (Tab), then Jobs, then Scores. Under Rival supply press Sabotage, send somebody and answer the call. Then set your corner to charge high and sleep a few days.', expect: 'The rival is listed with how far buyers trust them. After the job that number falls each day, faster while you charge high, and your corner sells more.',
+      go: { sim: s => { s.state.hour = 14; cash(s, 3000); s.state.weapons = { bat: true, pistol: true, ammo: 36 }; rivalNearby(s); }, place: () => {} } },
     { id: 'heist-quiet', title: 'Bank heist, the quiet way', todo: 'It is night and you are under the bank. Cut the alarm (E). Pick the strongroom door. Pick up the drill, drill a box, put the drill down (G), carry the bundles out and get 70 m away.', expect: 'The line goes dead without ringing, each box pays out a crate, and once you are 70 m away and not wanted a "Clean away" message names the amount.',
       go: { sim: s => { s.state.hour = 22; cash(s, 500); }, place: g => {
         const l = theBank(g.city)!, level = planOf(g.city, l.id).levels.find(v => v.n === -1)!, cab = level.rooms.find(r => r.kind === 'electrical')!, f = lotFrame(l), [x, z] = f.at(cab.u0 + ALARM.u + ALARM.w / 2, cab.v0 + 0.15);
