@@ -28,6 +28,9 @@ import { sites } from '../world/growth';
 import { giveFob } from '../sim/fobs';
 import { fobFrom } from '../world/fobs';
 import { pests, pestsAt } from '../sim/pests';
+import { listingAt, lotStore, unitsOf } from '../sim/storage';
+import { frontOf } from '../game/storage';
+import { levelY } from '../world/interior';
 import { setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
 import { placeLevel, unitOf } from '../world/interior';
@@ -567,6 +570,16 @@ function cells(): Jump {
 
 // ---------- the list ----------
 type Item = Omit<Check, 'group'>;
+/** A sale that is on now, whatever day the game says it is. */
+function saleToday(s: Sim) { s.state.hour = 11; const x = s.state.x.storage; if (x.sale) x.sale.day = s.state.day; }
+/** Out in the aisle in front of a unit, looking at its door. */
+function atRollup(g: Game, place: number) {
+  const o = frontOf(g, place), f = lotFrame(lotStore(g.sim)!), [x, z] = f.at(o.u, o.v), [tx, tz] = f.at(o.u, o.v - o.out);
+  stand(g, { x, y: levelY(placeLevel(g.city, place)), z }); face(g, { x: tx, z: tz }); g['aim']();
+}
+const atSale = (g: Game) => atRollup(g, g.sim.state.x.storage.sale!.units[0].place);
+const atUnit = (g: Game) => atRollup(g, unitsOf(g.sim).find(u => u.level === 1 && !listingAt(g.sim, u.place))!.place);
+
 const group = (name: string, list: Item[]): Check[] => list.map(c => ({ ...c, group: name }));
 const map = (id: MapKind, expect: string): Item => ({ id: `map-${id}`, title: `${MAPS[id].name} map`, go: roof(id), expect, todo: 'Press M for the map, then F to fly the drone up (Space rises, C sinks) and look over the city. Walk or drive a few streets.' });
 
@@ -1053,7 +1066,9 @@ export const CHECKS: Check[] = [
           for (const c of g.interiors.active.get(l.id)?.floors.get(level.n)?.caches ?? []) if (c.kind === 'rack' && c.room === 'lockup' && standBy(g, { x: c.x, y: c.y, z: c.z }, t => t.label.startsWith('Take from the rack'), level.y)) return;
         }
       } } },
-    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Losing snaps the pick loudly. Somebody at home may call the police.',
+    { id: 'lock-picks', title: 'Lock picks run out', todo: 'You are at a pawn shop counter with one lock pick and some cash. Talk to the owner and buy a few under the table. Then go and pick a lock, let go badly on purpose, and watch the count.', expect: 'The counter has "Under the table". Each slip breaks a pick and the lock game shows how many are left. With none, a locked door says so and names another way in where there is one.',
+      go: atShop(30, 0, 500, ['pawn'], s => { s.state.bag.picks = 1; s.state.hour = 13; }) },
+    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Each slip breaks a lock pick, and losing is loud. Somebody at home may call the police.',
       go: { place: g => {
         for (const l of buildings(g.sim, l => !l.biz && !l.mark && !l.slant)) {
           const [x, z] = lotFrame(l).at(entryU(l), 1);
@@ -1171,6 +1186,12 @@ export const CHECKS: Check[] = [
         sim: (s: Sim) => { lot = own(s, shop(s, 'video', 'pawn', 'corner')).lot; const who = hands(s, 1)[0]; who.rel = s.trustFor('hire', who) + 20; s.assign(who, 'guard', lot); Object.assign(me(s).worn, { top: 'leather', shoes: 'trainers', chain: 'gold', watch: 'steel' }); cash(s, 900); s.state.bag.weed = 8; s.state.hour = 14; },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, -2.9), y: CURB }); const q = lotPoint(l, -1.1), y = outwardYaw(l); face(g, { x: q.x + Math.cos(y) * 2.4, z: q.z - Math.sin(y) * 2.4 }); },
       }; })() },
+  ]),
+  ...group('New 25: self storage', [
+    { id: 'storage-auction', title: 'A storage auction', todo: 'It is sale day and you are at the first unit on the block with cash in your pocket. Press E, look from the doorway, then bid with Space, jump with F or sit out with X. Win it, carry things out, then pull the door down. Downstairs at the desk, ask about the next sale and rent a unit.', expect: 'The door rattles up, you can turn your head during the look, three regulars bid with their own habits and the hammer falls. What you won stands inside and can be taken. There are two days to clear it. The manager lists auctions and monthly units.',
+      go: { sim: (s: Sim) => { cash(s, 2000, 2000); saleToday(s); }, place: (g: Game) => atSale(g) } },
+    { id: 'storage-breakin', title: 'Into somebody else\'s unit', todo: 'Upstairs, pick the padlock on a unit that is not yours. Watch the cameras sweep and listen for the guard. Take something and leave.', expect: 'The camera warns you before it has you, the guard comes round on a timer, and being caught brings police. What you take is only what was in there, and it stays gone for the week.',
+      go: { sim: (s: Sim) => { s.state.hour = 13; }, place: (g: Game) => atUnit(g) } },
   ]),
   ...group('App and menu', [
     { id: 'title-screen', title: 'Title screen', todo: 'Start Justle World and look and listen on the title screen for a minute. Then turn Sound off under Options, and on again.', expect: 'A tilted, deep-sided logo with graffiti on brick for "Justle", shimmering gold for "World" and a chain swinging under it, pulsing gently in time with a 90s rap beat that loops without a gap. Sound off silences it.', menu: 'options' },

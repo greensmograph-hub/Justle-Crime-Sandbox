@@ -104,7 +104,7 @@ describe('the vent hood', () => {
 describe('supplies on the racks', () => {
   it('go from the pockets all at once or a few at a time, and food stays', () => {
     const s = new Sim(9), b = s.home(), [rack] = put(s, 'shelf');
-    Object.assign(s.state.bag, { dtgink: 6, seeds: 3, snacks: 2 });
+    Object.assign(s.state.bag, { dtgink: 6, seeds: 3, snacks: 2, picks: 0 });
     expect(s.storeFromPocket(b, 'dtgink', 1).ok).toBe(true); expect([b.store.dtgink, s.state.bag.dtgink]).toEqual([1, 5]);
     s.load(rack); expect([b.store.dtgink, b.store.seeds, b.store.snacks, s.state.bag.snacks]).toEqual([6, 3, 0, 2]);
     expect(s.pocketFromStore(b, 'dtgink', 1).ok).toBe(true); expect(s.state.bag.dtgink).toBe(1);

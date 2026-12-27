@@ -17,8 +17,9 @@ import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
 import { KeypadRules } from './keypad';
-import { LockPick } from '../ui/lockpick';
-import { GRADES, shaky, type Grade } from './lockpick';
+import { startPick } from './pick';
+import { picksLeft } from '../sim/picks';
+import { GRADES, type Grade } from './lockpick';
 import { paid, puff } from './juice';
 import { comeIn, commuting, goHome } from './schedule';
 
@@ -284,7 +285,7 @@ export function startSearch(g: Game, q: Searchable) {
   if (!b || g.sim.kind(b) === 'home') { rummage(g, q); return; }
   if (isLocked(q.kind) && !isPicked(g, q)) {
     const grade = { ...lockOn(g, q), name: q.kind === 'safe' ? 'Safe lock' : 'Case lock' };
-    g.startMini(new LockPick(shaky(grade, dexterity(g.sim)), q.kind === 'safe' ? 'The safe' : 'The display case', n => g.sfx(n)), o => {
+    startPick(g, grade, q.kind === 'safe' ? 'The safe' : 'The display case', o => {
       if (o === 'quit') return;
       if (o === 'lost') { g.hooks.toast('The pick snapped', 'bad'); report(g, witness(g, q.place)); return; }
       live(g).picked.set(lockKey(q), g.sim.now() + 12); spark(g, q); begin(g, q);
@@ -377,7 +378,7 @@ export const securityPlay: Play = {
       if (q.behind && (p.x - q.behind.px) * q.behind.nx + (p.z - q.behind.pz) * q.behind.nz < 0) continue;
       if (s.rummaging?.q.id === q.id && s.rummaging.q.stash.key === q.stash.key) continue;
       const name = FURNISHING[q.kind], belongs = q.place >= 0 ? whose(g.sim, q.place) : "the building's";
-      out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : isLocked(q.kind) && !isPicked(g, q) ? `Pick the lock on ${name} (${belongs})` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : startSearch(g, q)) });
+      out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : isLocked(q.kind) && !isPicked(g, q) ? `Pick the lock on ${name} (${belongs}) · ${picksLeft(g.sim)}` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : startSearch(g, q)) });
     }
     const b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
     if (sys?.keypad && near(sys.keypad.x, sys.keypad.z, 2)) out.push({ ...sys.keypad, label: 'Disarm the alarm', act: () => disarm(g, sys) });

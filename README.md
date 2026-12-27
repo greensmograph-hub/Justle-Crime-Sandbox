@@ -282,7 +282,9 @@ Every machine runs by itself at its usual rate. Working a batch by hand is optio
 
 A mash barrel takes 8 sugar and 4 water and gives a crate of mash in two days. A still turns mash, propane and 16 empty bottles into 16 bottles in six hours. `src/sim/shine.ts` (numbers in `SHINE`) is the rest: the first jar poured off while the still runs (skipped, half the batches come out rough, and rough liquor sells for less and costs trust), a fire that spreads to what stands nearby, the upscale places that spot fake top shelf, and weekend demand in bars. An oak barrel ages 16 bottles for five days into aged liquor. The bottling table needs printed labels. Liquor moves by the crate, never in pockets. A still loaded or running in an older save keeps its batch and its sugar goes back on the racks. `test/shine.test.ts` checks all of it, and the Moonshine run on the test tour plays it through.
 
-Six mash barrels, a still and a bottling table with four operators on day and night shifts, over 30 days with no raids, made about $820 a day after supplies and wages if every bottle sold at list price. With two runners doing the selling to shops it was about $220 a day, so the rest has to go through corners, clubs, the county family or your own hands.
+Each place with a still shares out its runs (`splitOf`, set on the phone under Empire): so much bottled, so much aged, and the rest sold plain, half bottled and a quarter aged until the player says otherwise. A share with no table or barrel to take it is sold plain. Operators load only what is set aside, and sellers leave it on the racks. Liquor's price falls a quarter as fast as other goods' as it sells (`SHINE.glut`).
+
+Six mash barrels, a still and a bottling table with four operators and two runners, over 30 days in 12 cities with no local raids, make about $800 a day after supplies and wages with 16 shops dealing, $750 with 8 and $900 with every shop that will. With local police raids left on it is $600 to $850. An oak barrel adds about $200. All the crew have to fit: more than a place can hide draws federal agents, who carry off the machines.
 
 ## Packaging weed
 
@@ -376,6 +378,17 @@ Places the player owns or rents gather dirt (`src/sim/dirt.ts`, numbers in `DIRT
 ## Place names and porch theft
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
+
+## Self storage
+
+Padlock Self Storage is one building of three or four floors with roll-up doors and numbered units (`src/world/storage.ts`, rules in `src/sim/storage.ts`, the street in `src/game/storage.ts`). A new game has it. A game saved before it existed does not, so that no building in an old city changes.
+
+- Auctions: every three days, announced two days ahead, up to three units from 10 AM to 6 PM. A look from the doorway, then bidding in cash against three regulars: one chases furniture, one bluffs, one stops early. A bid is binding. Some things cannot be seen from the door.
+- Clearing: the winner has 48 hours. Things go to the hands, a pushed hand truck or the floor. A car or motorcycle goes into a garage with room, or to the kerb, or is sold where it stands. Cartons, tools and records sell at pawn shops.
+- Afterwards an owner may ask for something back, or a detective about something illegal. Answer at the desk or on the phone under Empire.
+- Renting: units by the month from the manager, cash first and then from the bank. Three days late and it is emptied.
+- Break-ins: other units open with the usual lock game. A camera sweeps each corridor and a guard walks the floors.
+- Not built yet: the player owning the business.
 
 ## Hand trucks
 
@@ -536,10 +549,11 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - A `Box` marked `clear` is glass: it stops people, not looks or bullets. One marked `gate` is a door that would open for somebody walking up.
 - `wayThrough` in `src/world/interior.ts` finds the next doorway between two points on a floor, or to and from the street. Police and raiders use it.
 - `lockOn` says which doors have a lock (units, a shop's back room, the front of a shut business) and `src/game/locks.ts` who it applies to. The rules of the lock game are in `src/game/lockpick.ts`, and its picture in `src/ui/lockpick.ts`.
+- **Lock picks** are the pocket item `picks` (`src/sim/picks.ts`), and take pocket room like any other. Open every lock game through `startPick` in `src/game/pick.ts`, which asks for a pick, breaks one per slip and says what to do with none. `sellsPicks` says who sells them; the rows are in `src/ui/picks.ts`. They are not contraband, so no shop or runner trades them: `frisk` and `busted` take them on their own.
 
 ## Cars
 
-- The cars are made from [PSX Style Cars by GGBot](https://ggbot.itch.io/psx-style-cars), released under CC0 1.0: free for any use, no credit needed. `python3 tools/build-cars.py <unpacked pack>` lifts the wheels out, cuts the doors and trunks along their painted seams, paints over brand badges, kitbashes the muscle car, pickup, limousine, off-roader, riot van and ice cream truck, and writes `src/render/carData.ts`. That one file holds 16 vehicles and 36 skins in about 200 kB. The pack itself is not in the repository.
+- The cars are made from [PSX Style Cars by GGBot](https://ggbot.itch.io/psx-style-cars), released under CC0 1.0: free for any use, no credit needed. `python3 tools/build-cars.py <unpacked pack>` lifts the wheels out, cuts the doors and trunks along their painted seams, paints over brand badges, kitbashes the muscle car, pickup, limousine, off-roader, riot van and ice cream truck, and writes `src/render/carData.ts`. The final pass builds the tow truck, box truck, ambulance and armored cash truck from the finished bodies. Run `python3 tools/build-cars.py --from-game` to repeat just that pass from the checked-in meshes. The file holds 20 vehicles and 36 skins in about 242 kB. The pack itself is not in the repository.
 - `src/game/carPhysics.ts` lists the kinds of car and how they drive. Sizes come from the models. Saves store a car's place in `KINDS`, so add new ones at the end. Grip is worked out for each axle, in fixed 1/120 second steps, so handling does not depend on the frame rate. `test/driving.test.ts` runs every kind through the handbrake turn, the power slide and the recovery.
 - `src/game/carDoors.ts` swings doors, trunks and tailgates. A car keeps no door state while it is shut up.
 - `src/game/traffic.ts` owns every car: traffic, crashes, cars knocked loose, smoke and tyre marks. `src/game/drive.ts` is getting in and out, stealing, the trunk, and the chase camera.

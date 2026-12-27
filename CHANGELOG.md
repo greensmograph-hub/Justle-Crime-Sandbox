@@ -9,6 +9,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - They answer whatever you press in their own words, and say why when it is a no. Their face is at the top of the conversation.
 - Tenants, elections, parties, race nights, your gambling houses, new and closed places, the county outfits, the war, new laws, the federal case and payday all come up in talk. People remember what they have told you, so somebody you see every day finds something else to say.
 - People also talk about their own day, being hurt or visited at home, the shops around them, places the police shut, what your crew would change and, late on, one drink too many. The same town talk stops after two people in a day.
+- Self storage, in new games: a building of numbered roll-up units with a manager at the desk.
+- Storage auctions: look in from the doorway, outbid three regulars, keep what is inside and clear it within two days. Some units are a loss, and some bring the owner or the police after you.
+- Rent a unit by the month, or break into somebody else's past the cameras and the guard.
+- Test tour: a storage auction and a storage break-in.
+- Lock picks run out. Picking any lock takes a pick in your pockets: doors, safes, display cases, strongboxes and the caretaker's key cabinet. Each slip breaks one, so a clean job costs none.
+- Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
+- A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
+- Test tour: a new check for lock picks.
+
+## 0.78.0
+
+- Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
+- Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
 - People indoors are no longer invisible when the streets around are busy. Only so many people can be drawn at once, and the nearest now get those places.
 - The drag race window and the car view in a garage no longer freeze the game.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.

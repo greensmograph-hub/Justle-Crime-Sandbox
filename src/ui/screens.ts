@@ -20,7 +20,9 @@ import { checkOver } from './damage';
 import { hoursText, securityOf, securityText } from '../sim/burglary';
 import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
-import { lockName, pickLock } from '../game/locks';
+import { lockName, otherWay, pickLock } from '../game/locks';
+import { noPicks } from '../game/pick';
+import { picksLeft, picksOf } from '../sim/picks';
 import { unitOf } from '../world/interior';
 import { openBoard } from './board';
 import { specOf, BIZ, CHOP_PAY, CHOP_SHOP_BONUS, CAR_TRUST, LAUNDER_CUT, carWorth, FURN, spoken, KNACKS, FURN_KEYS, ITEMS, ITEM_KEYS, POCKET, PROTECTION, TIERS, type FurnKind, type Gang, type Item, type Tier } from '../sim/data';
@@ -54,6 +56,8 @@ import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
+import { isStorage } from '../sim/storage';
+import { storageDoor } from './storage';
 import { lootRows } from './street';
 import { owedOf } from '../sim/seize';
 import { favorRows, jobRows } from './missions';
@@ -235,7 +239,8 @@ export class Screens {
     });
   }
   door(d: Door) {
-    const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: lockGrade(this.g, d).name, run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: picksOf(sim) ? `${lockGrade(this.g, d).name} · ${picksLeft(sim)}` : noPicks(otherWay(this.g, d)), off: !picksOf(sim), run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    if (k.kind === 'unit' && isStorage(sim, k.place)) { this.panel.open(() => storageDoor(this.g, d, () => this.panel.close())); return; }
     if (k.kind !== 'unit' || k.place === fieldOffice(sim)) {
       const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : vacant(this.g.city.lots[k.place % 1000], k.place) ? 'Nobody has moved in yet' : 'Out of business';
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
