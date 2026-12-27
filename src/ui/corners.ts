@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { paid } from '../game/juice';
 import { BIZ, ITEMS, TIERS, type Tier } from '../sim/data';
 import { CORNERS, GOODS, MOODS, SELL, askOf, crowdAt, means, setAsk, closeCorner, cornerOf, goodsOf, held, hiding, kindOf, lookOf, moodOf, onCorner, openCorner, pitchAt, refuses, forecast, mostOf, supply, swing, trendWord, wants, waresOf, worked, type Good, type Mood } from '../sim/corners';
+import { PRICEWAR, neighbors, rivalName, soreOf } from '../sim/pricewar';
 import { RISK, callOff, checkCount, lookoutAt, postLookout, pressAt, sweepOdds, warnSeller, sharp, watchFor, watching } from '../sim/pressure';
 import { gradeOf, gradeWord } from '../sim/grade';
 import { calling } from '../sim/chain';
@@ -27,6 +28,17 @@ const backTo = (panel: Panel) => { const was = panel.view; return () => { if (wa
 
 /** Who and what the player is about to put there, before they say so. */
 const picked = new WeakMap<Game, { corner: number; who: number; good: Good; second?: Good }>();
+/** Who else sells the same thing a corner or two off, what the price there does to them, and how they are taking it. */
+function neighborRows(sim: Sim, corner: number, goods: Good[]): Row[] {
+  const moved = crowdAt(sim, corner) - 1, rows: Row[] = [];
+  for (const good of goods) for (const { rival, far } of neighbors(sim, corner, good)) {
+    const t = soreOf(sim, rival), who = cap(rivalName(sim, rival)), where = far ? 'two corners off' : 'close by';
+    const does = moved > 0 ? 'Your discount takes their buyers, and they will not put up with it for long.' : moved < 0 ? 'Your high price sends buyers their way, which keeps them calm.' : 'At the going rate neither of you takes from the other.';
+    const mood = t.step >= 3 ? ' They have had enough.' : t.step === 2 ? ' They are moving against you.' : t.step === 1 ? ' They have told you to stop.' : t.n >= PRICEWAR.steps[0] / 2 ? ' They have noticed.' : '';
+    rows.push({ p: `${who} sell ${SELL[good].name.toLowerCase()} ${where}. ${does}${mood}` });
+  }
+  return rows.length ? [{ h: 'The neighbors', tone: moved > 0 ? 'bad' : 'plain' }, ...rows] : [];
+}
 /** What threatens a corner that is being worked, and what the player can do about it. */
 function riskRows(g: Game, corner: number): Row[] {
   const { sim } = g, q = pitchAt(sim, corner)!, p = sim.state.people[q.who], rows: Row[] = [], press = pressAt(sim, corner), w = lookoutAt(sim, corner), near = watchFor(sim, corner), guards = sim.crew().filter(o => o.crew === 'guard' && o !== w), k = q.skim, day = Math.round((1 - (1 - sweepOdds(sim.state.heat[sim.city.corners[corner].district])) ** 12) * 100);
@@ -69,7 +81,7 @@ function card(g: Game, panel: Panel, corner: number, back: () => void): View {
     ...(pick.good === 'weed' || also === 'weed' ? [{ tip: `Bags go out first (${showOf('baggies')}), then jars (${showOf('jars')}) and edibles (${showOf('edibles')}: more buyers, more police). Few take it loose (${showOf('weed')}).` }] : []),
     ...(pick.good === 'chip' || also === 'chip' ? [{ tip: 'Brick is sold here as chips. A cutting table turns Brick into them.' }] : []));
   const ask = askOf(sim, corner);
-  rows.push({ h: 'What to charge', tone: 'goal' }, { seg: ASKS.map(t => ({ label: TIERS[t].label, on: ask === t, run: () => { setAsk(sim, corner, t); } })) }, { p: askNote(sim, corner, ask) });
+  rows.push({ h: 'What to charge', tone: 'goal' }, { seg: ASKS.map(t => ({ label: TIERS[t].label, on: ask === t, run: () => { setAsk(sim, corner, t); } })) }, { p: askNote(sim, corner, ask) }, ...neighborRows(sim, corner, [pick.good, ...(also ? [also] : [])]));
   rows.push({ h: 'Who stands there', tone: 'you' });
   if (!all.length) rows.push({ p: 'You need a runner. Make somebody on your crew one, and post them at a place of yours with a rack.' });
   for (const p of all) { const at = cornerOf(sim, p), no = refuses(sim, p), n = supply(sim, p, pick.good).n; rows.push({ label: sim.name(p), on: pick.who === p.id, note: no ?? `${cap(shiftText(sim, p))} · ${at >= 0 && at !== corner ? `sells on ${name(sim, at)} now` : `${n} ${S.name.toLowerCase()} on the racks at ${sim.lotName(p.post)}`}`, off: !!no, run: () => { pick.who = p.id; } }); }

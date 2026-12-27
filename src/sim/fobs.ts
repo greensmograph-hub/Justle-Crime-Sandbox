@@ -26,7 +26,7 @@ export interface Fobs { /** Buildings the player has a fob for. Living or owning
 export const fobs = { fresh: (): Fobs => ({ have: [] }) } satisfies Feature<Fobs>;
 
 /** The cars that lock by fob. No jimmy opens them and there is nothing to hot-wire: it takes the scanner. */
-const FOB_CARS: ReadonlySet<CarKind> = new Set<CarKind>(['coupe', 'offroad', 'limo', 'sportbike']);
+const FOB_CARS: ReadonlySet<CarKind> = new Set<CarKind>(['coupe', 'offroad', 'limo', 'sportbike', 'gt', 'luxsuv']);
 export const fobCar = (kind: CarKind) => FOB_CARS.has(kind);
 export const SCANNER = { price: 900, /** Shops that sell one. */ at: ['phones', 'chop'] as readonly string[] };
 export const hasScanner = (sim: Sim) => !!sim.state.x.fobs.scanner;

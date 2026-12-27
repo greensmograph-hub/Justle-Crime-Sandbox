@@ -1,5 +1,6 @@
 import { placeStorage } from '../world/storage';
 import { retireHomemade } from './brick';
+import type { Notice } from './notices';
 import { lent } from './cartel';
 import { mountOnWalls } from './wallfit';
 import { giveHomePc } from './homepc';
@@ -117,6 +118,8 @@ export interface State {
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
   crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
+  /** Popup messages, newest first. See notices.ts. */
+  notices?: Notice[];
   car: { x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
   station?: { after: number; small?: number; terminal?: number };
@@ -231,7 +234,11 @@ export class Sim {
     this.swapStones();
     pocketOldJewelry(this);
     for (const b of s.biz) for (const k of BIZ[this.kind(b)].sells) b.stock[k] ??= this.stockMax(k);
-    for (const m of s.market) for (const k of PRODUCTS) m[k] ??= 1;
+    for (const m of s.market) {
+      // A price left behind by a good that has been taken out of the game would crash whatever looks for the best one.
+      for (const k of Object.keys(m)) if (!(k in ITEMS)) delete (m as Record<string, number>)[k];
+      for (const k of PRODUCTS) m[k] ??= 1;
+    }
   }
   /** Grow kits are now soil, seeds and water. Whatever kits an older save holds turns into the same number of plantings. */
   private unpackKits() {
