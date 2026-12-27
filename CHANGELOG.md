@@ -4,7 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Rolling hills around town and the county now have wooded slopes, wild ground cover and stepped retaining walls beneath hillside homes.
+- Hillside lots join the surrounding wooded slopes, with cut banks and road barriers in place of perimeter walls.
+- Rolling hills around town and the county now have wooded slopes, wild ground cover and level ground beneath hillside homes.
 - Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
 - Storage racks no longer take cash. Lock it in a safe or bank it. Anything your save had stacked on racks is in duffels on the floor of the same place.
 - The storage rack has a new screen: your hands and pockets on the left, what is on the rack on the right. Move 1, 5, 10 or all, split a stack, drag things across, filter the goods, and see which machines and runners are short.

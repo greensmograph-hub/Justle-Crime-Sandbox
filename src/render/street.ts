@@ -19,7 +19,7 @@ function species(x: number, z: number, s: number, rnd: () => number): Plant {
   return r < 0.42 ? GREEN[a % GREEN.length] : r < 0.6 ? GREEN[(a + 2) % GREEN.length] : s > 1.1 && r < 0.78 ? PINE[b % PINE.length] : AUTUMN[(r < 0.9 ? b : b + 1) % AUTUMN.length];
 }
 /** Crossed cards with a crown painted on them, on y0 to y1 and `half` to each side. */
-function crown(a: Shape, p: Plant, half: number, y0: number, y1: number, cards: number) {
+export function crown(a: Shape, p: Plant, half: number, y0: number, y1: number, cards: number) {
   const [tile, q] = p.at, u = (q % 2) / 2, v = q < 2 ? 0.5 : 0, e = 1 / 128, r = [u + e, v + e, u + 0.5 - e, v + 0.5 - e], pic = a.tex(`trees${tile}` as Paint['tex'], 0xffffff);
   for (let i = 0; i < cards; i++) { const t = (i * Math.PI) / cards, c = Math.cos(t) * half, d = Math.sin(t) * half, k = 1 + (i % 2) * 0.1; a.card(-c, -d, c, d, y0, y1, pic, r, 0.88 * k, 1.3 * k); }
 }

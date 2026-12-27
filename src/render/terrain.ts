@@ -1,5 +1,4 @@
 import type { Hills } from './hills';
-import { surface } from './hillSurface';
 import { Rng } from '../core/rng';
 import { CURB, ROAD_HALF, SEA, isWater, shoreRect, walkways, type Block, type City, type Footway, type Strip } from '../world/city';
 import { mouth, round } from './country';
@@ -139,10 +138,6 @@ function footway(m: CityBuilder, city: City, walls: Colliders) {
   });
 }
 
-const KERB_W = 0.35, STONE: Paint = { tex: 'brick', scale: 2.4, color: 0xbab3a3 }, COPING: Paint = { tex: 'panel', scale: 2, color: 0xede1ca };
-/** The same stone and coping as the walls under the hillside houses, at the same height. */
-function kerb(m: CityBuilder, s: Strip) { m.box(s.x0, 0, s.z0, s.x1, 0.78, s.z1, STONE); m.box(s.x0, 0.78, s.z0, s.x1, 0.91, s.z1, COPING); }
-
 /** Roads and yards where there is land, water and banks where there isn't, and the outer sea wall. */
 export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint, hills: Hills) {
   const grid = tiles(city), { dock } = city;
@@ -155,22 +150,19 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
       if (row[i + 1] && row[i + 1].kind !== 'water') wall({ ...t, x0: t.x1 - BANK }, 0.9);
       if (grid[j - 1] && grid[j - 1][i].kind !== 'water') wall({ ...t, z1: t.z0 + BANK }, 0.9);
       if (grid[j + 1] && grid[j + 1][i].kind !== 'water') wall({ ...t, z0: t.z1 - BANK }, 0.9);
-    } else {
-      sheet(m, t, 0, 24, 5, road);
-      if (t.kind === 'hill') {
-        walls.add(t.x0, t.z0, t.x1, t.z1, 0, 60);
-        // Blocks are drawn with their own mesh; the strips where a road used to be are drawn here.
-        if (!(i % 2 && j % 2)) {
-          const height = surface(m, city.seed, t, 2.6);
-          hills.patches.push({ bounds: t, height, seed: city.seed ^ (i * 117 + j), pad: 0 });
-          // The slope meets the ground at nothing, so where it stops a road a low wall shows where the walking ends.
-          if (row[i - 1]?.kind === 'land') kerb(m, { ...t, x1: t.x0 + KERB_W });
-          if (row[i + 1]?.kind === 'land') kerb(m, { ...t, x0: t.x1 - KERB_W });
-          if (grid[j - 1]?.[i].kind === 'land') kerb(m, { ...t, z1: t.z0 + KERB_W });
-          if (grid[j + 1]?.[i].kind === 'land') kerb(m, { ...t, z0: t.z1 - KERB_W });
-        }
+    } else if (t.kind === 'hill') {
+      walls.add(t.x0, t.z0, t.x1, t.z1, 0, 60);
+      hills.tiles.push(t);
+      const x = (t.x0+t.x1)/2, z = (t.z0+t.z1)/2;
+      if (j%2 === 0) {
+        if (row[i-1]?.kind === 'land') hills.end(t.x0,z,-1,0);
+        if (row[i+1]?.kind === 'land') hills.end(t.x1,z,1,0);
       }
-    }
+      if (i%2 === 0) {
+        if (grid[j-1]?.[i].kind === 'land') hills.end(x,t.z0,0,-1);
+        if (grid[j+1]?.[i].kind === 'land') hills.end(x,t.z1,0,1);
+      }
+    } else sheet(m, t, 0, 24, 5, road);
   }));
   // The sea wall round the outside, wherever the edge is land.
   const last = grid.length - 1;
@@ -182,8 +174,13 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
     for (const [t0, t1] of side === dock.side ? [[a, Math.min(b, dock.t0)], [Math.max(a, dock.t1), b]] : round(a, b, mouth(city, side))) if (t1 - t0 > 0.1) {
         const r = shoreRect(city, side, t0, 0, t1, 1);
         if (!city.ringed || side === dock.side) wall(r, 1);
-        // Against the hills the wall holds them back, and nobody climbs over it.
-        else { m.box(r.x0, 0, r.z0, r.x1, 2.6, r.z1, ROCK); walls.add(r.x0, r.z0, r.x1, r.z1, 0, 60); }
+        else {
+          walls.add(r.x0, r.z0, r.x1, r.z1, 0, 60);
+          if (t.kind === 'land' && k%2 === 0 && t1-t0 >= 10) {
+            const q = shoreRect(city, side, (a+b)/2, 0, (a+b)/2, 0);
+            hills.end(q.x0,q.z0,side===2?1:side===3?-1:0,side===0?1:side===1?-1:0);
+          }
+        }
       }
   }
   if (city.ringed) range(m, city, grid, hills);
@@ -227,12 +224,17 @@ function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][],
     const gaps: [number, number][] = [];
     for (let k = 0; k <= last; k++) {
       const t = side < 2 ? grid[side ? last : 0][k] : grid[k][side === 2 ? 0 : last], [a, b] = onX ? [t.x0, t.x1] : [t.z0, t.z1];
-      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 1, q, DEEP), 0, 40, 6, TOP);
+      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 0, q, DEEP), 0, 40, 6, TOP);
     }
     // The corner beyond the end of this side, shared with its neighbour unless that is the sea.
     if (onX) for (const [a, b, next] of [[X0 - DEEP, X0, 2], [X1, X1 + DEEP, 3]] as const) if (dock.side !== next) sheet(m, at(a, 0, b, DEEP), 0, 40, 6, TOP);
     if ((rail.axis === 'z') === onX) gaps.push([rail.at - 8, rail.at + 8]);
     const way = mouth(city, side); if (way) gaps.push(way);
+    // Join the terrain all the way to the road edge. The older overlapping
+    // footprints below now only distribute trees.
+    let runs: [number, number][] = [[lo - (onX && dock.side !== 2 ? 92 : 0), hi + (onX && dock.side !== 3 ? 92 : 0)]];
+    for (const gap of gaps) runs = runs.flatMap(([a,b]) => round(a,b,gap));
+    for (const [a,b] of runs) hills.tiles.push(at(a,0,b,92));
     for (const [near, far, tall] of [[2, 40, 14], [36, 92, 26]] as const) {
       for (let t = lo - (onX && dock.side !== 2 ? far : 0), end = hi + (onX && dock.side !== 3 ? far : 0); t < end - 12;) {
         let w = rng.range(34, 58);
