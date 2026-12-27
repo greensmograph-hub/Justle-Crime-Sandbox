@@ -13,10 +13,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
 - A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
 - Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
-
-## 0.79.0
-
-- Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - Car lots, the first business outdoors. Every new city has a junk lot (cash, about $300 to $900), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed. The lots are built from modelled pieces: a sliding gate, chain and corrugated fence, a trailer and a sales office, pennant strings, lit signs, a glass showroom with a turning platform, and a price card on every windshield.
 - Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
 - Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
@@ -24,6 +20,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Test tour: new checks for the three lots and the body shop cars.
 - Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
 - You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
+
+## 0.79.0
+
+- Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
 - Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
 - At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
