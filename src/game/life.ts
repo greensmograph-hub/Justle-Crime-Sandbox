@@ -5,6 +5,8 @@ import { hashSeed, Rng, dist2, wrapAngle } from '../core/rng';
 import { ENERGY, me } from '../sim/needs';
 import { SIDEWALK, blockAt, groundHeight, onLot } from '../world/city';
 import type { Doing, Doings } from '../world/variety';
+import { SEATING } from '../world/blockScene';
+import type { Reach } from '../render/peopleMotion';
 import type { Point } from './acoustics';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -19,7 +21,16 @@ import { unseen } from './schedule';
  */
 export type Item = 'guitar' | 'case' | 'broom' | 'shovel' | 'rod' | 'camera' | 'placard' | 'paper' | 'spray' | 'horn' | 'bucket' | 'cards' | 'mat' | 'can' | 'tablet';
 /** Somebody's place in it. u runs along the front of the thing they are at and v out of it, in metres. They face `to`, or straight out. */
-interface Role { u: number; v: number; to?: [number, number]; seat?: number; clip?: Clip; work?: boolean; aim?: boolean; phone?: boolean; raise?: number; items?: Item[]; title: string; /** What they put on for it. Everybody picks their own from these. */ dress?: readonly RackName[]; wears?: Body['wears'] }
+interface Role { u: number; v: number; /** Hands on something: a guitar, or two turntables. */ hands?: keyof typeof HANDS_ON; /** Raises a drink now and then. */ sips?: boolean; to?: [number, number]; seat?: number; clip?: Clip; work?: boolean; aim?: boolean; phone?: boolean; raise?: number; items?: Item[]; title: string; /** What they put on for it. Everybody picks their own from these. */ dress?: readonly RackName[]; wears?: Body['wears'] }
+/**
+ * Where the right and left hand go, from between the feet, so that they stay on what they are playing whatever the person's
+ * height. The guitar is drawn to match in render/creatures.ts.
+ */
+const HANDS_ON = {
+  guitar: { look: 0.3, beat: 2.6, at: (s: number): [Reach, Reach] => [{ x: 0.1, y: 0.99 + Math.sin(s * Math.PI * 2) * 0.045, z: -0.27, w: 1 }, { x: -0.37, y: 1.125, z: -0.215, w: 1, d: [-0.95, 0.31, 0], close: 0.75, r: 0.024 }] },
+  decks: { look: 0.45, beat: 1.53, at: (s: number): [Reach, Reach] => [{ x: 0.3 + Math.sin(s * Math.PI * 2) * 0.05, y: 1.0, z: -0.42, w: 1 }, { x: -0.3, y: 1.0 + Math.max(0, Math.sin(s * Math.PI)) * 0.04, z: -0.42, w: 1 }] },
+};
+function play(a: Actor, hands: keyof typeof HANDS_ON, t: number) { const h = HANDS_ON[hands]; a.trade = { clip: 'idle', t, low: false, reach: h.at(t * h.beat), look: h.look }; }
 interface Hand { a: Actor; role: Role; /** Where they are going next, and how long until they think again. */ to: { x: number; z: number } | null; t: number; carry: boolean; corner: number }
 interface Scene { spot: Doings; id: number; hands: Hand[]; t: number; /** The ball in a game of hoops, who has it, and the throw it is on. */ ball: { x: number; y: number; z: number; by: number; fly: number; from: Point | null } | null }
 interface Live { scenes: Scene[]; look: number; first: boolean; /** Places where something went wrong. They stay empty until the player has gone. */ spoiled: Set<number>; ate: number }
@@ -30,14 +41,18 @@ let extras: Extras = () => ({ at: new Map(), off: new Set() });
 export const moreSpots = (f: Extras) => { extras = f; };
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { scenes: [], look: 0, first: true, spoiled: new Set(), ate: -99 }); return s; };
 /** Most people out at these places at once, and how near the player has to be for them to turn up and to stay. */
-export const LIFE = { most: 16, /** More where blocks have a look, at most. */ extra: 18, near: 60, far: 78 };
+export const LIFE = { most: 16, /** More where blocks have a look, at most. */ extra: 24, near: 60, far: 78 };
 
 /** Hours each thing goes on, from and until. Past midnight counts on from 24. */
-const HOURS: Record<Doing, [number, number]> = { cart: [9, 22], news: [6, 19], busker: [10, 23], bench: [7, 22], chess: [9, 20], hoop: [9, 22], cookout: [11, 21], cafe: [7, 23], bus: [5, 25], smoke: [9, 27], camp: [17, 32], stretch: [6, 11], sweep: [7, 18], carwash: [9, 19], photo: [9, 21], payphone: [8, 26], hustle: [10, 21], preach: [9, 19], fish: [5, 20], haul: [6, 21], dig: [7, 18], garden: [7, 19], mural: [11, 28], pump: [6, 26], dogs: [6, 23], jog: [5, 22], browse: [9, 21], protest: [9, 18], jam: [12, 27], hang: [11, 27], meet: [18, 28], vendor: [9, 21], oils: [10, 22], loiter: [0, 24] };
+const HOURS: Record<Doing, [number, number]> = { cart: [9, 22], news: [6, 19], busker: [10, 23], bench: [7, 22], chess: [9, 20], hoop: [9, 22], cookout: [11, 21], cafe: [7, 23], bus: [5, 25], smoke: [9, 27], camp: [17, 32], stretch: [6, 11], sweep: [7, 18], carwash: [9, 19], photo: [9, 21], payphone: [8, 26], hustle: [10, 21], preach: [9, 19], fish: [5, 20], haul: [6, 21], dig: [7, 18], garden: [7, 19], mural: [11, 28], pump: [6, 26], dogs: [6, 23], jog: [5, 22], browse: [9, 21], protest: [9, 18], jam: [12, 27], hang: [11, 27], meet: [18, 28], vendor: [9, 21], oils: [10, 22], loiter: [0, 24], rave: [20, 28], stoop: [11, 27], cards: [12, 28], backyard: [12, 28], foodline: [11, 27] };
 export const going = (k: Doing, hour: number) => { const [a, b] = HOURS[k]; return (hour >= a && hour < b) || hour + 24 < b; };
 
 /** A ring of people round a point, all facing it. */
 const round = (n: number, r: number, from: number, sweep: number, of: Omit<Role, 'u' | 'v' | 'to'>, u = 0, v = 0): Role[] => Array.from({ length: n }, (_, i) => { const t = from + (n > 1 ? (i / (n - 1)) * sweep : sweep / 2); return { ...of, u: u + Math.cos(t) * r, v: v + Math.sin(t) * r, to: [u, v] as [number, number] }; });
+/** What people dance to a party with. */
+const DANCES = ['dance', 'salsa', 'charleston', 'twist'] as const;
+/** The seats of the layout, taken. */
+const sat = (kind: 'stoop' | 'cards', n: number, of: (i: number) => Omit<Role, 'u' | 'v' | 'seat'>): Role[] => SEATING[kind].slice(0, n).map(([u, v, , high], i) => ({ u, v, seat: high, ...of(i) }));
 const pair = (r: Rng, of: Role): Role => ({ ...of, clip: r.pick(['talk', 'argue', 'idle', 'wait'] as const) });
 
 /** Who takes part, and where they stand. The first is whoever it is all about. */
@@ -46,7 +61,7 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
   switch (kind) {
     case 'cart': return [{ u: -0.2, v: -0.72, work: true, title: 'the vendor', dress: ['vendor'] }, ...Array.from({ length: Math.max(1, n - 1 - r.int(0, 1)) }, (_, i): Role => ({ u: -0.3 + i * 0.75, v: 1.05 + i * 0.42, to: [-0.3 + (i - 1) * 0.75, 0.5 + i * 0.3], clip: i ? 'wait' : 'talk', title: 'the customer' }))];
     case 'news': return [{ u: 0.1, v: -0.14, title: 'the newspaper seller', dress: ['oldworld', 'bluecollar'] }, { u: -0.55, v: 1.0, to: [-0.55, 0], items: ['paper'], work: true, title: 'the reader' }];
-    case 'busker': return [{ u: 0, v: 0, work: true, items: ['guitar', 'case'], title: 'the guitarist', dress: ['artist', 'punk', 'drifter'] }, ...round(n - 1, 2.9, P * 0.22, P * 0.56, { title: 'the listener', clip: 'idle' }).map((q, i) => (i === 1 ? { ...q, clip: 'dance' as const } : q))];
+    case 'busker': return [{ u: 0, v: 0, hands: 'guitar', items: ['guitar', 'case'], title: 'the guitarist', dress: ['artist', 'punk', 'drifter'] }, ...round(n - 1, 2.9, P * 0.22, P * 0.56, { title: 'the listener', clip: 'idle' }).map((q, i) => (i === 1 ? { ...q, clip: 'dance' as const } : q))];
     case 'bench': return r.chance(0.45) ? [{ u: 0.4, v: -0.06, seat: 0.45, items: ['paper'], work: false, title: 'the reader' }] : [{ u: -0.42, v: -0.06, seat: 0.45, clip: 'talk', title: 'the friend' }, { u: 0.42, v: -0.06, seat: 0.45, clip: 'talk', title: 'the friend' }].slice(0, n) as Role[];
     case 'chess': return [{ u: 0, v: -0.8, to: [0, 0], seat: 0.44, title: 'the chess player', dress: ['oldworld', 'casual', 'drifter'] }, { u: 0, v: 0.8, to: [0, 0], seat: 0.44, title: 'the chess player', dress: ['oldworld', 'casual', 'drifter'] }, ...(r.chance(0.5) ? [{ u: 1.15, v: 0.2, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the onlooker' }] : [])];
     case 'hoop': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 2 ? 1 : -1) * 0.8, v: -0.2 + i * 0.6, to: [0, -1.4], title: 'the player', dress: ['hooper'], wears: { topColor: i % 2 ? 0xc83a30 : 0x2f5aa8, bottomColor: i % 2 ? 0x8a2420 : 0x1f3a70 } }));
@@ -71,9 +86,15 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
     case 'dogs': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the dog walker' }));
     case 'jog': return Array.from({ length: Math.min(2, n) }, (): Role => ({ u: 0, v: 0, title: 'the jogger', dress: ['jogger'] }));
     case 'browse': return Array.from({ length: n }, (_, i) => pair(r, { u: i * 0.75, v: 0, title: 'the shopper' }));
-    case 'jam': return [{ u: 0.6, v: -1.5, title: 'the DJ', clip: 'talk', dress: ['raver', 'street'] }, ...Array.from({ length: n - 1 }, (_, i): Role => { const t = i < 2 ? (i ? 2.5 : 0.6) : 0.2 + ((i - 2) / Math.max(1, n - 3)) * P * 0.6 + P * 0.2, d = i < 2 ? 0.7 : 2.1; return { u: Math.cos(t) * d, v: Math.sin(t) * d * (i < 2 ? 0.5 : 1), to: [0, -0.2], clip: i < 4 ? 'dance' : 'talk', title: i < 2 ? 'the dancer' : 'the regular', dress: ['raver', 'street', 'hooper', 'artist'] }; })];
-    case 'hang': return Array.from({ length: n }, (_, i): Role => ({ u: (i - 1) * 0.72, v: (i % 2) * 0.22, to: [0, i % 2 ? 0 : 0.9], clip: i === 1 ? 'dance' : talk(), title: 'the regular', dress: ['street', 'artist', 'raver', 'nightout'] }));
-    case 'meet': return round(n, 1.05, r.next() * 6, P * 2 * (n - 1) / n, { title: 'the driver' }).map((q, i) => ({ ...q, clip: i === 2 ? 'dance' as const : talk(), dress: ['street', 'mechanic', 'raver', 'punk'] }));
+    case 'rave': { const crowd = ['raver', 'street', 'nightout', 'artist', 'punk'] as const; return [{ u: 0, v: -0.62, title: 'the DJ', hands: 'decks', dress: ['raver', 'street'] }, ...Array.from({ length: n - 1 }, (_, i): Role => { const row = Math.floor(i / 4), across = (i % 4) - 1.5 + (row % 2) * 0.45; return { u: across * 1.05 + (r.next() - 0.5) * 0.3, v: 1.7 + row * 1.15 + (r.next() - 0.5) * 0.35, to: r.chance(0.7) ? [0, -0.6] : [across * 1.05 + (r.next() - 0.5) * 3, 1.7 + row * 1.15], clip: r.pick(DANCES), title: 'the dancer', dress: crowd }; })]; }
+    case 'stoop': return sat('stoop', n, i => ({ clip: i === 1 ? 'talk2' : talk(), sips: true, title: 'the regular', dress: ['street', 'casual', 'home', 'artist'] }));
+    case 'cards': return sat('cards', n, i => ({ to: [0, 0], clip: talk(), sips: i % 2 === 0, title: 'the card player', dress: ['street', 'casual', 'oldworld', 'bluecollar'] }));
+    case 'backyard': return round(n, 0.85, r.next() * 6, P * 2 * (n - 1) / n, { title: 'the regular', sips: true, dress: ['street', 'casual', 'drifter', 'nightout'] }).map((q, i) => ({ ...q, clip: i === 3 ? r.pick(DANCES) : i === 1 ? 'crossArms' as const : talk() }));
+    // Two waiting for their food, one eating, and the cook out for a word.
+    case 'foodline': return ([{ u: 0, v: 0, clip: 'wait', title: 'the hungry one', dress: ['casual', 'street', 'bluecollar', 'nightout'] }, { u: 0.95, v: -0.25, clip: 'talk', to: [-1, 0], title: 'the hungry one', dress: ['casual', 'street', 'artist'] }, { u: -1.5, v: 0.15, clip: 'talk', to: [0, -0.4], title: 'the food truck cook', dress: ['vendor', 'griller'] }, { u: 2, v: -0.5, clip: 'idle', sips: true, to: [1, 0], title: 'somebody eating', dress: ['casual', 'street'] }] as Role[]).slice(0, n);
+    case 'jam': return [{ u: 0.6, v: -1.5, title: 'the DJ', clip: 'talk', dress: ['raver', 'street'] }, ...Array.from({ length: n - 1 }, (_, i): Role => { const t = i < 2 ? (i ? 2.5 : 0.6) : 0.2 + ((i - 2) / Math.max(1, n - 3)) * P * 0.6 + P * 0.2, d = i < 2 ? 0.7 : 2.1; return { u: Math.cos(t) * d, v: Math.sin(t) * d * (i < 2 ? 0.5 : 1), to: [0, -0.2], clip: i < 4 ? DANCES[i] : 'talk', title: i < 2 ? 'the dancer' : 'the regular', dress: ['raver', 'street', 'hooper', 'artist'] }; })];
+    case 'hang': return Array.from({ length: n }, (_, i): Role => ({ u: (i - 1) * 0.72, v: (i % 2) * 0.22, to: [0, i % 2 ? 0 : 0.9], clip: i === 1 ? r.pick(DANCES) : talk(), title: 'the regular', dress: ['street', 'artist', 'raver', 'nightout'] }));
+    case 'meet': return round(n, 1.05, r.next() * 6, P * 2 * (n - 1) / n, { title: 'the driver' }).map((q, i) => ({ ...q, clip: i === 2 ? r.pick(DANCES) : talk(), dress: ['street', 'mechanic', 'raver', 'punk'] }));
     case 'vendor': return [{ u: 0, v: 0, clip: 'talk', title: 'the street vendor', dress: ['vendor', 'oldworld', 'artist'] }, { u: -1.2, v: 0.75, to: [-1.1, 0], clip: 'wait', title: 'the shopper' }];
     case 'oils': return [{ u: 0, v: 0, clip: 'argue', title: 'the perfume oil man', dress: ['sharp', 'preacher'] }, { u: 1, v: 0.75, to: [0, 0], clip: 'wait', title: 'the shopper' }];
     case 'loiter': return Array.from({ length: n }, (_, i): Role => ({ u: i * 0.75, v: 0, to: i ? [0, 0] : [-0.8, 0], clip: i ? 'wait' : 'idle', title: 'somebody with nowhere to be', dress: ['drifter'] }));
@@ -87,6 +108,7 @@ const SAYS: Partial<Record<Doing, string[]>> = {
   sweep: ['"Somebody has to do it."', '"I sweep it, the wind brings it back."'], carwash: ['"Third time this week. She\'s worth it."'], photo: ['"Could you move? You\'re in the shot."', '"It looked bigger in the brochure."'], payphone: ['"Do you mind? This is private."'], hustle: ['"Find the red card, double your money. Easy."'], preach: ['"The end is near! Buses are running normally!"'],
   fish: ['"You don\'t eat what comes out of there."', '"Caught a boot, a bike and a very angry eel."'], haul: ['"Heavy? No, no. Take the other end."'], dig: ['"Mind the hole."', '"It was meant to be finished two years ago."'], garden: ['"Tomatoes. In this air. Can you believe it?"'], mural: ['"I have a permit. Somewhere."', '"It\'s about capitalism. Or a cat. I haven\'t decided."'], pump: ['"Have you seen these prices?"'],
   dogs: ['"Don\'t worry, he\'s friendly."', '"She walks me, really."'], jog: ['"Can\'t stop. Heart rate."'], browse: ['"At that price? For that?"'], protest: ['"What do we want? Rent we can pay!"', '"Sign the petition? It\'s only four pages."'],
+  rave: ['"This one goes all night."', '"Who needs a club?"'], stoop: ['"Pull up a crate."', '"Nowhere else I have to be."'], cards: ['"Deal. And no looking."', '"You owe me from last week."'], backyard: ['"Back here nobody bothers us."'], foodline: ['"Best thing on wheels. Get the hot sauce."', '"Been waiting ten minutes. Worth it."'],
   jam: ['"Turn it up!"', '"This block never used to sound like this."'], hang: ['"You smell that? Mango. Everywhere."', '"Stick around, somebody\'s bringing speakers."'], meet: ['"Don\'t lean on the paint."', '"Whole thing on a stock turbo. Nearly."'],
   vendor: ['"Three discs for ten. All killers."', '"Try it on. The mirror is free."'], oils: ['"Black musk, white musk, something called Tuesday. Smell it."', '"One drop, boss. Lasts till Sunday."'], loiter: ['"Spare anything?"', '"It was a nice street once."'],
 };
@@ -106,7 +128,7 @@ function open(g: Game, id: number, spot: Doings, room: number): Scene | null {
     // Never inside a wall or a building. Those at a table or behind a counter are where they should be.
     const c = { ...q }; if (g.city.lots.some(l => onLot(l, q.x, q.z)) || (!role.seat && i > 0 && g.walls.resolve(c, 0.28, groundHeight(g.city, q.x, q.z)) && Math.hypot(c.x - q.x, c.z - q.z) > 0.3)) { if (i) continue; return null; }
     const a = g.crowd.make('civ', q.x, q.z, null); a.look = r.int(1, 999999); a.kept = 'life'; a.title = role.title; a.wears = role.wears; if (role.dress) a.at = { ...a.at, dress: role.dress }; a.seat = role.seat ?? 0; a.working = role.work; a.pose = { clip: role.clip, aim: role.aim, phone: role.phone, raise: role.raise };
-    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]);
+    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; if (role.hands) play(a, role.hands, 0); const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]);
     hands.push({ a, role, to: null, t: r.next() * 3, carry: false, corner });
   }
   return hands.length ? { spot, id, hands, t: 0, ball: spot.kind === 'hoop' ? { ...hands[0].a, by: 0, fly: 0, from: null } : null } : null;
@@ -160,7 +182,8 @@ function hoops(g: Game, s: Scene, dt: number) {
 function act(g: Game, s: Scene, dt: number) {
   const k = s.spot.kind; if (k === 'hoop') { hoops(g, s, dt); return; } s.t += dt;
   for (const [i, h] of s.hands.entries()) {
-    const { a } = h; if (a.greet > 0) continue; h.t -= dt;
+    const { a } = h; if (h.role.hands) play(a, h.role.hands, s.t + i); if (a.greet > 0) continue; h.t -= dt;
+    if (h.role.sips) a.pose!.upper = (s.t + i * 3.7 + s.id) % 11 < 3 ? 'drink' : undefined;
     if (roams(k)) { const way = ring(g, s.spot.x, s.spot.z), q = way[h.corner]; if (walk(g, a, q, k === 'jog' ? 2.9 : 1.15 + (i % 2) * 0.15, dt)) h.corner = (h.corner + 1) % 4; }
     else if (k === 'haul') {
       // Between two stacks: loaded one way, empty the other.
@@ -186,6 +209,8 @@ export function lifeSounds(g: Game, ear: Point, into: Emitter[]) {
     if (kind === 'busker') into.push({ id: `l${s.id}`, loop: 'busker', x, y: 1.2, z, level: 0.2, ref: 2.6, reach: 40 });
     else if (kind === 'protest') into.push({ id: `l${s.id}`, loop: 'murmur', x, y: 1.6, z, level: 0.34, ref: 3, reach: 45, rate: 1.12 });
     else if (kind === 'cookout' || kind === 'cafe' || kind === 'smoke') into.push({ id: `l${s.id}`, loop: 'murmur', x, y: 1.4, z, level: 0.07, ref: 2, reach: 16, rate: 0.95 + (s.id % 5) * 0.03 });
+    if (kind === 'rave') into.push({ id: `l${s.id}`, loop: 'jam', x, y: 1.4, z, level: 0.55, ref: 4.5, reach: 60 });
+    else if (kind === 'cards' || kind === 'backyard' || kind === 'foodline' || kind === 'stoop') into.push({ id: `l${s.id}`, loop: 'murmur', x, y: 1.2, z, level: 0.07, ref: 2, reach: 16, rate: 0.95 + (s.id % 5) * 0.03 });
     if (kind === 'camp' || kind === 'cookout') into.push({ id: `l${s.id}f`, loop: 'boiler', x, y: 0.9, z, level: 0.03, ref: 1.5, reach: 12, rate: 1.5 });
   }
 }
@@ -196,7 +221,7 @@ export const lifePlay: Play = {
     const l = live(g); if ((l.look -= dt) <= 0) { l.look = 0.5; populate(g, l); }
     for (const s of l.scenes) {
       // Anybody hit, robbed or frightened is a passer-by like any other from then on, and the rest of it breaks up.
-      const lost = s.hands.filter(h => h.a.mode !== 'stand' || !g.crowd.list.includes(h.a)); if (lost.length) { l.spoiled.add(s.id); for (const h of s.hands) { const { a } = h; a.kept = a.pose = a.carries = undefined; a.working = false; a.seat = 0; if (a.mode === 'stand') { a.mode = 'flee'; a.hold = 6; } } s.hands = []; continue; }
+      const lost = s.hands.filter(h => h.a.mode !== 'stand' || !g.crowd.list.includes(h.a)); if (lost.length) { l.spoiled.add(s.id); for (const h of s.hands) { const { a } = h; a.kept = a.pose = a.carries = a.trade = undefined; a.working = false; a.seat = 0; if (a.mode === 'stand') { a.mode = 'flee'; a.hold = 6; } } s.hands = []; continue; }
       act(g, s, dt);
     }
     l.scenes = l.scenes.filter(s => s.hands.length);
