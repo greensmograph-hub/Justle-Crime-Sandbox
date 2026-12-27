@@ -16,7 +16,7 @@ describe('the Brick cartel', () => {
     const { s } = place(); s.state.bag.chip = 5; approach(s, 'brick'); const c = CARTELS.brick;
     expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.price, c.cap]);
     const cash = s.state.dirty; expect(order(s, 'brick', c.min, false).ok).toBe(true); expect(cash - s.state.dirty).toBe(c.min * c.price);
-    expect(s.state.crates.filter(q => q.item === 'brick').reduce((n, q) => n + q.n, 0)).toBe(c.min);
+    expect(accountOf(s, 'brick').ship!.map(q => [q.item, q.n])).toEqual([['brick', c.min]]); expect(s.state.crates.some(q => q.item === 'brick')).toBe(false);
     expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.price - c.step, c.cap + c.grows]); expect(order(s, 'brick', c.min, false).ok).toBe(false);
     for (let i = 0; i < 20; i++) accountOf(s, 'brick').orders++; expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.floor, c.most]);
   });

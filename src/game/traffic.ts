@@ -117,6 +117,8 @@ export class Traffic {
       mode: 'parked', from: 0, to: 0, next: 0, leg: 0, stuck: 0, stolen: false, open: false, alarm: 0, knocked: false, dent: 0, hinges: null };
   }
   dress(x: number, z: number, yaw: number, color: number, kind: CarKind): Car { const c = this.make(x, z, yaw, color, kind); this.decor.push(c); return c; }
+  /** A car in a parking garage space, up on its deck. */
+  stall(x: number, y: number, z: number, yaw: number, kind: CarKind): Car { const c = Object.assign(this.make(x, z, yaw, 0x3a3c40, kind), { y }); this.cars.push(c); return c; }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
   private mine(r: Ride, at: { x: number; y?: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); if (at.y !== undefined) c.y = at.y; this.cars.push(c); return this.look(c, r.harm); }
