@@ -15,6 +15,7 @@ import { heistScreen } from './heist';
 import { needsScreen } from './needs';
 import { politicsScreen } from './politics';
 import { streetScreen } from './street';
+import { picksScreen } from './picks';
 import { personaScreen } from './persona';
 import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
@@ -27,6 +28,7 @@ import { racesScreen } from './races';
 import { carstoreScreen } from './carstore';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
+import { shineScreen } from './shine';
 import { hangoutsScreen } from './hangouts';
 import { leaseScreen } from './lease';
 import { namesScreen } from './names';
@@ -38,6 +40,7 @@ import { hallScreen } from './hall';
 import { wholesaleScreen } from './wholesale';
 import { cartelScreen } from './cartel';
 import { sparkleScreen } from './sparkle';
+import { dryBuyerScreen } from './drybuyer';
 import { tiedScreen } from './tied';
 import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
@@ -62,6 +65,7 @@ import { countyScreen } from './county';
 import { airportScreen } from './airport';
 import { breakingScreen } from './breaking';
 import { carjackScreen } from './cartrouble';
+import { storageScreen } from './storage';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -87,19 +91,19 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, gamblingScreen, personaScreen,
+export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, picksScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
   rivalsScreen, poachScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen,
-  cornersScreen, racesScreen, carstoreScreen,
+  cornersScreen, shineScreen, racesScreen, carstoreScreen,
   routesScreen,
-  smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen,
+  smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen,
   schemesScreen,
   upgradesScreen,
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen];

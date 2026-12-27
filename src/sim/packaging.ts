@@ -15,7 +15,8 @@ export interface Pack {
 }
 export const PACKS = {
   weed: { show: 0, takes: 0.2, units: [1, 3], crowd: 0.3, heat: 1 },
-  shake: { show: 0, takes: 0.15, units: [1, 3], crowd: 0.25, heat: 1 },
+  shake: { show: 0, takes: 0, units: [1, 3], crowd: 0, heat: 1 },
+  drybags: { show: 1, takes: 1, units: [1, 3], crowd: 0.6, heat: 1 },
   baggies: { show: 1, takes: 1, units: [1, 3], crowd: 1, heat: 1 },
   jars: { show: 1, takes: 1, units: [1, 3], crowd: 1, heat: 1 },
   edibles: { show: 2, takes: 1, units: [2, 4], crowd: 1.35, heat: 1.6 },
@@ -30,4 +31,4 @@ export const showOf = (item: Item): string => { const p = packOf(item); return p
 export const tagged = (item: Item, name: string) => (isWeed(item) ? `${name} · ${showOf(item)}` : name);
 export const heatOf = (item: Item) => packOf(item)?.heat ?? 1;
 /** What a corner's weed seller reaches for, first to last. */
-export const CORNER_WEED: Weed[] = ['baggies', 'jars', 'edibles', 'weed', 'shake'];
+export const CORNER_WEED: Weed[] = ['baggies', 'jars', 'edibles', 'weed', 'drybags'];

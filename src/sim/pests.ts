@@ -44,7 +44,7 @@ const luck = (sim: Sim, place: number, what: string) => new Rng(hashSeed(`${sim.
 export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number } | null {
   const l = sim.city.lots[lotOf(place)];
   // The only places below zero with pests are the shared parts of the player's building, which go by their dirt.
-  if (place < 0 ? !isDirtPlace(sim, place) : !l || l.civic || l.former || l.mark || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
+  if (place < 0 ? !isDirtPlace(sim, place) : !l || l.civic || l.former || l.mark || l.storage || (place < 1000 && (l.biz === 'bank' || l.biz === 'checks'))) return null;
   if (sim.state.day < (pestsOf(sim).clear[place] ?? 0)) return null;
   if (isDirtPlace(sim, place)) {
     if (!hasDirtPests(sim, place)) return null;

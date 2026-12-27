@@ -19,11 +19,14 @@ export type Item =
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
   | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray' | 'fert'
+  | 'picks' // lock picks, see picks.ts
   | 'shake' // weed from a plant that was let go dry
+  | 'drybags' // the same, bagged, which is the only way anybody in the street takes it
   | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
   | 'bikeparts' | 'bikeframes' | 'bicycles' // see bicycles.ts
   | 'baggies' // weed in bags, see packaging.ts ('bags' are the knockoff handbags)
-  | 'mash' | 'propane' | 'empties' | 'labels' | 'rotgut' | 'aged'; // moonshine, see shine.ts
+  | 'mash' | 'propane' | 'empties' | 'labels' | 'rotgut' | 'aged' // moonshine, see shine.ts
+  | 'oldgoods' | 'oldtools' | 'oldrecords'; // out of a storage unit, where the count is dollars: see storage.ts
 /** crate: how many fit in one box. pocket: small enough to carry loose. */
 export interface ItemSpec { name: string; price: number; illegal: boolean; crate: number; pocket: boolean; color: number }
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
@@ -33,7 +36,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   paper: it('Bond paper', 25, false, 4, false, 0xf0ece0), ink: it('Green ink', 45, false, 4, false, 0x70b088), cards: it('Blank cards', 8, false, 16, false, 0xc8d0dc),
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),
   weed: it('Weed', 15, true, 20, true, 0x7ac05a), jars: it('Cured jars', 26, true, 12, true, 0x4f9a68), edibles: it('Edibles', 23, true, 20, true, 0xe0408c), vapes: it('Vapes', 36, true, 16, true, 0x80c8c0),
-  hooch: it('Moonshine', 16, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 30, true, 16, false, 0xc88a3a),
+  hooch: it('Moonshine', 30, true, 16, false, 0xe8e0b0), topshelf: it('Fake top shelf', 54, true, 16, false, 0xc88a3a),
   sheets: it('Uncut bills', 65, true, 12, false, 0x90b890), ids: it('Fake IDs', 58, true, 12, true, 0x90b0d8), bootlegs: it('Bootleg discs', 11, true, 30, true, 0xb090e0),
   hot: it('Hot goods', 36, true, 6, false, 0x8ab0e0), parts: it('Phone parts', 22, true, 18, false, 0x98a898), burners: it('Burner phones', 72, true, 12, true, 0x606a78),
   dtgink: it('Garment ink', 22, false, 8, true, 0x50c0d0), tees: it('Blank garments', 5, false, 30, false, 0xf0f0ec), stones: it('Glass stones', 6, false, 16, true, 0xa8e0f0), sims: it('SIM cards', 8, false, 30, true, 0xe8d070),
@@ -61,19 +64,23 @@ export const ITEMS: Record<Item, ItemSpec> = {
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
+  picks: it('Lock picks', 15, false, 20, true, 0xaab4c0),
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
-  shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
+  shake: it('Dry weed', 9, true, 20, true, 0xa89a50), drybags: it('Bagged dry weed', 11, true, 20, true, 0xc0a860),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
   bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
   baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
   mash: it('Barrel of mash', 0, true, 1, false, 0x9a7440), propane: it('Propane canister', 9, false, 6, false, 0xd8d8d0), empties: it('Empty bottles', 1, false, 48, false, 0x90c8b0), labels: it('Printed labels', 14, false, 8, true, 0xf0e4c0),
-  rotgut: it('Rough moonshine', 8, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 48, true, 16, false, 0xa05a20),
+  rotgut: it('Rough moonshine', 15, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 90, true, 16, false, 0xa05a20),
+  oldgoods: it('Odds and ends', 1, false, 5000, false, 0xb89a70), oldtools: it('Used tools', 1, false, 5000, false, 0x7c8a94), oldrecords: it('Old records', 1, false, 5000, false, 0x6a4a8a),
 };
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
-export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, shake: 10, baggies: 24, jars: 27, edibles: 30 };
+export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, drybags: 12, baggies: 24, jars: 27, edibles: 30 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
+/** Second-hand things out of a storage unit: a crate of them is counted in the dollars it will fetch. */
+export const isSalvage = (k: Item | null | undefined) => k === 'oldgoods' || k === 'oldtools' || k === 'oldrecords';
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
@@ -123,7 +130,7 @@ export const BIZ: Record<BizKind, BizSpec> = {
 // Whoever drinks moonshine will take a rough batch, and whoever pours the fake stuff wants the aged.
 for (const spec of Object.values(BIZ)) { if (spec.buys.hooch) spec.buys.rotgut = Math.ceil(spec.buys.hooch / 2); if (spec.buys.topshelf) spec.buys.aged = Math.ceil(spec.buys.topshelf / 2); }
 // Whoever takes weed takes it bagged, and takes it dry too, though not as much of it.
-for (const spec of Object.values(BIZ)) if (spec.buys.weed) { spec.buys.shake = Math.ceil(spec.buys.weed / 2); spec.buys.baggies = spec.buys.weed; }
+for (const spec of Object.values(BIZ)) if (spec.buys.weed) { spec.buys.shake = spec.buys.drybags = Math.ceil(spec.buys.weed / 2); spec.buys.baggies = spec.buys.weed; }
 
 /**
  * Shops that make things work through their supplies overnight and get deliveries, out of sight. A shelf of their own supplies
@@ -164,12 +171,12 @@ export type GuardKind = 'fan' | 'filter' | 'stitchlamp' | 'vent' | 'extinguisher
 export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 /** Hours a weed plant takes. */
 export const GROW_HOURS = 72;
-export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
+export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number; /** Another thing the machine takes in place of its one supply, and what comes out then. */ alt?: { take: Item; give: Item } }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number }; /** Goes on a wall, see wallfit.ts. */ wall?: boolean; }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 26 weed out in 3 days. Water it every day. Its grow light costs $8 a day', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: GROW_HOURS, out: { weed: 26 }, cash: 0, verb: 'Growing' } },
-  bagger: { name: 'Bagging table', cost: 120, w: 1.2, d: 0.7, h: 1.0, note: '8 weed in, 8 bags out. Quick', recipe: { needs: { weed: 8 }, hours: 1, out: { baggies: 8 }, cash: 0, verb: 'Bagging' } },
+  bagger: { name: 'Bagging table', cost: 120, w: 1.2, d: 0.7, h: 1.0, note: '8 weed in, 8 bags out. Quick. Dry weed bags too, and sells for much less', recipe: { needs: { weed: 8 }, hours: 1, out: { baggies: 8 }, cash: 0, verb: 'Bagging', alt: { take: 'shake', give: 'drybags' } } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
   oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 6 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 6 }, cash: 0, verb: 'Baking' } },
   vaper: { name: 'Vape bench', cost: 650, w: 1.2, d: 0.7, h: 1, note: '5 weed and 8 shells in, 8 vapes out', recipe: { needs: { weed: 5, shells: 8 }, hours: 3, out: { vapes: 8 }, cash: 0, verb: 'Filling' } },
@@ -361,6 +368,7 @@ export const CLUB = {
 export const UNITS: Record<UnitKind, { label: string; cost: number; upkeep: number }> = {
   lockup: { label: 'Lock-up', cost: 500, upkeep: 10 }, studio: { label: 'Studio', cost: 900, upkeep: 18 }, flat: { label: 'Backroom', cost: 1200, upkeep: 25 }, office: { label: 'Office', cost: 2200, upkeep: 40 },
   loft: { label: 'Loft', cost: 2600, upkeep: 45 }, warehouse: { label: 'Warehouse', cost: 3200, upkeep: 50 }, penthouse: { label: 'Penthouse', cost: 9000, upkeep: 140 }, club: { label: 'Cellar club', cost: 3500, upkeep: 45 },
+  storage: { label: 'Storage unit', cost: 600, upkeep: 0 },
 };
 
 /** Units with a name and a price of their own: a whole house or half of one, and the penthouses with loft ceilings. */

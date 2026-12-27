@@ -15,6 +15,29 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
 - Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
+- Set what each of your corners charges: high price, standard or discount, on the corner's card. A high price earns more on each sale but fewer people buy, and a discount brings a bigger crowd and moves stock faster. Where money is tight a discount pays best, and where people are well off a high price holds up.
+- Self storage, in new games: a building of numbered roll-up units with a manager at the desk.
+- Storage auctions: look in from the doorway, outbid three regulars, keep what is inside and clear it within two days. Some units are a loss, and some bring the owner or the police after you.
+- Rent a unit by the month, or break into somebody else's past the cameras and the guard.
+- Test tour: a storage auction and a storage break-in.
+- Lock picks run out. Picking any lock takes a pick in your pockets: doors, safes, display cases, strongboxes and the caretaker's key cabinet. Each slip breaks one, so a clean job costs none.
+- Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
+- A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
+- Test tour: a new check for lock picks.
+
+## 0.78.0
+
+- Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
+- Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
+- People indoors are no longer invisible when the streets around are busy. Only so many people can be drawn at once, and the nearest now get those places.
+- The drag race window and the car view in a garage no longer freeze the game.
+- A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.
+- A block on vapes has more of a party: salsa, Charleston and twist dancing, people on milk crates and folding chairs round a boombox, cards and drinks behind the buildings, food trucks at the kerb, and after dark a DJ with a crowd in the biggest open space.
+- A block on weed has food trucks in its bigger lots.
+- Guitarists hold their guitars now, with a hand on the neck and a hand on the strings.
+- Dry weed can be bagged at the bagging table. Nobody in the street takes it loose any more, and bagged dry weed sells for about half what good bags do. Corner sellers sell the bags, not the loose stuff. Shops that took it loose take it bagged too.
+- Somebody who stuffs sleep pillows now and then asks for your dry weed, but only while you are holding 20 or more. They wait near home for 3 days, pay $4 each and take up to 60.
+- Test tour: new checks for bagging dry weed and for the pillow stuffer.
 - Bridges have caged footways along their outer sides: hoops, chain link, hand rails and tagged concrete, and people walk across them. Games you already have get them too.
 - Motorcycles: the wheels no longer wobble as they turn. The three models were posed leaning on their stands, so their wheels sat tilted; the bikes now stand straight when ridden, and the red 80s bike's side stand is on the side it leans to when parked.
 - Leaving the country: the last stretch is now played from above. Slip across the pier, the hangar apron or the terminal hall past federal agents who walk rounds. You can see what each one can see, cover hides you, and you have one bottle to throw.

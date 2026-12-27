@@ -6,8 +6,8 @@ import { LockRules, TRIES, type Grade, type LockSound } from '../game/lockpick';
 const W = 336, H = 150, LINE = 62, TOP = 14, KEYWAY = 118, REACH = 46;
 /** Picking a lock, seen from the side: springs above, the line they have to clear, and the pick working underneath. */
 export class LockPick implements MiniGame {
-  readonly rules: LockRules; private g!: CanvasRenderingContext2D; private tries!: HTMLElement; private x = 0; private drift = 0; private shake = 0; private end = 0; private flash = 0;
-  constructor(private grade: Grade, private place: string, private sound: (n: LockSound) => void) { this.rules = new LockRules(grade); this.x = this.pinX(0); }
+  readonly rules: LockRules; private g!: CanvasRenderingContext2D; private tries!: HTMLElement; private x = 0; private drift = 0; private shake = 0; private end = 0; private flash = 0; /** The end of a broken pick as it drops: 1 when it snaps, down to 0. */ private shard = 0; private shardX = 0;
+  constructor(private grade: Grade, private place: string, private sound: (n: LockSound) => void, private picks: () => number, private broke: () => void) { this.rules = new LockRules(grade, Math.random, picks()); this.x = this.pinX(0); }
   private pinX(i: number) { const n = this.grade.pins, gap = Math.min(52, 270 / n); return Math.round(W / 2 + 14 + (i - (n - 1) / 2) * gap); }
   mount(el: HTMLElement) {
     const make = (t: string, c: string, html: string) => { const e = document.createElement(t); e.className = c; e.innerHTML = html; el.append(e); return e; };
@@ -26,8 +26,8 @@ export class LockPick implements MiniGame {
   move(dx: number) { this.drift += dx; while (Math.abs(this.drift) > 48) { const s = Math.sign(this.drift); this.drift -= s * 48; this.rules.select(this.rules.at + s); } }
   step(dt: number): Outcome | null {
     const r = this.rules; r.step(dt);
-    for (const s of r.sounds.splice(0)) { this.sound(s); if (s === 'slip' || s === 'snap') this.shake = 1; if (s === 'pin') this.flash = 1; }
-    this.x += (this.pinX(r.at) - this.x) * Math.min(1, dt * 18); this.shake = Math.max(0, this.shake - dt * 3); this.flash = Math.max(0, this.flash - dt * 4);
+    for (const s of r.sounds.splice(0)) { this.sound(s === 'slip' ? 'snap' : s); if (s === 'slip' || s === 'snap') { this.shake = 1; this.shard = 1; this.shardX = this.x; this.broke(); } if (s === 'pin') this.flash = 1; }
+    this.x += (this.pinX(r.at) - this.x) * Math.min(1, dt * 18); this.shake = Math.max(0, this.shake - dt * 3); this.flash = Math.max(0, this.flash - dt * 4); this.shard = Math.max(0, this.shard - dt * 2);
     this.draw();
     // Hold the last picture for a moment, so the result can be read.
     if (r.state === 'open') return null;
@@ -54,7 +54,8 @@ export class LockPick implements MiniGame {
     // The pick, which bends in once it has snapped.
     const lift = r.pins[r.at].set ? 0 : r.pins[r.at].rise * REACH * (r.push ? 1 : 0), y = KEYWAY - 9, px = this.x, lost = r.state === 'lost';
     g.strokeStyle = lost ? TONES.bad : '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, y + 14); g.lineTo(L - 12, y + 2); if (lost) { g.lineTo(px - 40, y + 1); g.moveTo(px - 26, y + 7); g.lineTo(px - 8, y + 3); } else { g.lineTo(px - 12, y + 1); g.lineTo(px, y - 3 - lift); } g.stroke();
+    if (this.shard) { const f = 1 - this.shard; box(TONES.bad, this.shardX - 2 + f * 14, y - 6 + f * f * 40, 9, 2); box('#ffffff', this.shardX + 8 + f * 22, y - 2 + f * f * 30, 3, 2); }
     g.restore();
-    const left = TRIES - r.slips, text = won ? 'Open' : lost ? 'The pick snapped' : `${left} ${left === 1 ? 'try' : 'tries'} left · ${this.grade.name}`; if (this.tries.textContent !== text) { this.tries.textContent = text; this.tries.classList.toggle('done', won || lost); this.tries.classList.toggle('cash', won); this.tries.classList.toggle('bad', lost || left === 1); }
+    const have = this.picks(), left = Math.min(TRIES - r.slips, have), text = won ? 'Open' : lost ? (have ? 'The pick snapped' : 'That was your last pick') : `${left} ${left === 1 ? 'try' : 'tries'} left · ${have} ${have === 1 ? 'pick' : 'picks'} · ${this.grade.name}`; if (this.tries.textContent !== text) { this.tries.textContent = text; this.tries.classList.toggle('done', won || lost); this.tries.classList.toggle('cash', won); this.tries.classList.toggle('bad', lost || left === 1); }
   }
 }
