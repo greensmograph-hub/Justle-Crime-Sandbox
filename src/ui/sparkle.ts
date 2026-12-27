@@ -1,6 +1,5 @@
 import type { Game } from '../game/game';
 import { venueOf } from '../game/sparkle';
-import { CARTEL, CARTELS, accept, accountOf, favorText, inLine, limitOf, meetLot, order, payDebt, priceOf, refuse, shut, type CartelId } from '../sim/cartel';
 import { money } from '../sim/sim';
 import { SPARKLE, appetite, buying, deliver, dropSign, due, handPrice, handSale, promoted, residencyPrice, sign } from '../sim/sparkle';
 import { lotOf, lotPoint } from '../world/city';
@@ -9,26 +8,6 @@ import type { Screen } from './features';
 import type { Row } from './panel';
 
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.lotName(lot) }; return 'Marked on your map.'; };
-
-/** What can be done about an offer of a favor, or a debt. */
-function business(g: Game, id: CartelId): Row[] {
-  const { sim } = g, x = accountOf(sim, id), f = x.favor, rows: Row[] = [];
-  if (x.debt) rows.push({ h: 'You owe', tone: 'bad', n: money(x.debt.amount) }, { p: `Due in ${Math.max(1, Math.ceil(x.debt.by - sim.now()))} hours. Pay your contact at ${sim.lotName(meetLot(sim))}.` });
-  if (f && !f.taken) rows.push({ h: 'A favor', tone: 'goal' }, { p: `${favorText(f, sim)}. Answer within ${Math.max(1, Math.ceil(f.until - sim.now()))} hours.` }, { label: 'Do it', run: () => accept(sim, id) }, { label: 'Say no', tone: 'bad', note: `Salts cost ${money(CARTEL.sour)} more each, and they sell fewer`, run: () => refuse(sim, id) });
-  return rows;
-}
-
-/** Talking to the contact. */
-function counter(g: Game, id: CartelId): Row[] {
-  const { sim } = g, x = accountOf(sim, id), c = CARTELS[id], why = shut(sim, id), each = priceOf(sim, id), most = limitOf(sim, id), rows: Row[] = business(g, id);
-  if (x.debt) rows.push({ label: `Pay ${money(x.debt.amount)}`, main: true, off: sim.state.dirty < x.debt.amount, run: () => { const r = payDebt(sim, id); if (r.ok) g.sfx('cash'); return r; } });
-  rows.push({ h: 'Glint salts', tone: 'goal', n: `${money(each)} each` });
-  if (why) return [...rows, { p: why }];
-  for (let n = c.min; n <= most; n += c.min) rows.push({ row: [
-    { label: `${n} · ${money(n * each)}`, off: sim.state.dirty < n * each, run: () => { const r = order(sim, id, n, false); if (r.ok) g.sfx('cash'); return r; } },
-    { label: `${n} on credit`, note: `due in ${CARTEL.credit / 24} days`, run: () => order(sim, id, n, true) }] });
-  return [...rows, { p: `One order every ${c.every / 24} days. Paying for more of them gets a better price and bigger loads.` }];
-}
 
 /** Selling in a bar or a club: by hand to whoever this is, and the promoter's nights. */
 function floor(g: Game, a: Actor): Row[] {
@@ -49,10 +28,6 @@ const bought = new WeakMap<Actor, number>();
 export const sparkleScreen: Screen = {
   meet(g, a) {
     const { sim } = g;
-    for (const id of Object.keys(CARTELS) as CartelId[]) {
-      if (!a.person || accountOf(sim, id).who !== a.person.id || a.role !== 'contact') continue;
-      return { title: sim.name(a.person), sub: `Sells glint salts · You have ${money(sim.state.dirty)} cash`, tone: 'goal', rows: counter(g, id) };
-    }
     // A stranger on a night out has nothing else to say, so this is the whole screen.
     if (a.person || a.kind === 'cop' || a.kind === 'clerk' || a.kind === 'goon' || a.role === 'agent') return null;
     const rows = floor(g, a); return rows.length ? { title: 'On a night out', sub: `You are holding ${sim.carrying('sparkle')}`, tone: 'you', rows } : null;
@@ -65,10 +40,9 @@ export const sparkleScreen: Screen = {
   },
   page: {
     Empire(g) {
-      const { sim } = g, x = sim.state.x.sparkle, id: CartelId = 'sparkle'; if (!accountOf(sim, id).met && !inLine(sim, id)) return [];
-      const rows: Row[] = [{ h: 'Sparkle', tone: 'you' }, { label: 'Your salt contact', note: `At ${sim.lotName(meetLot(sim))} · ${shut(sim, id) || 'ready to take an order'}`, run: () => mark(g, meetLot(sim)) }, ...business(g, id)];
+      const { sim } = g, x = sim.state.x.sparkle, rows: Row[] = [];
       for (const key of Object.keys(x.residency)) { const lot = Number(key), r = x.residency[lot]; rows.push({ label: `Residency, ${sim.lotName(lot)}`, note: `${r.n} inhalers Thu, Fri and Sat, between ${SPARKLE.from - 12} pm and ${SPARKLE.by - 12} pm${r.got ? ` · ${r.got} in` : ''}`, run: () => mark(g, lot) }, { label: 'Call it off', tone: 'bad', run: () => dropSign(sim, lot) }); }
-      return rows;
+      return rows.length ? [{ h: 'Residencies', tone: 'you' }, ...rows] : [];
     },
   },
 };

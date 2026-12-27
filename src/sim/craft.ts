@@ -11,14 +11,13 @@ import type { Furn, Sim } from './sim';
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
 
 /** The jobs there are to do by hand. */
-export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist' | /** Renovating, see reno.ts. */ 'roll' | 'lay';
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'cut' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist' | /** Renovating, see reno.ts. */ 'roll' | 'lay';
 /** The job a running batch offers on each machine. */
-export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', bagger: 'weigh', dryer: 'weigh', kneader: 'knead', cutting: 'cut', kiln: 'pack', trap: 'harvest', dome: 'load' };
+export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', bagger: 'weigh', dryer: 'weigh', cutting: 'cut', trap: 'harvest', dome: 'load' };
 export const CRAFT = {
   /** Most that good work adds to a batch, as a share of it: sowing and trimming for plants, one job for everything else. */ sow: 0.1, trim: 0.2, work: 0.25,
   /** Soil goes from soaked to dry in this many hours of growing, for a plant begun under the old rules. */ soak: 10, /** How fast plants grow in dry soil. */ dry: 0.6,
   /** Below this, soil looks dry and can be watered. */ thirsty: 0.4,
-  /** Each other kiln lit in the room makes a kiln this much faster, up to a limit. */ warm: 0.1, warmest: 0.3,
   /** How fast crystal tanks grow after dark, and by day: they only grow in the dark, so they give one harvest a night. */ night: 1, day: 0,
 };
 /** How wet a planter's soil is, 0 to 1. Every planting starts soaked. */
@@ -35,9 +34,8 @@ export function drawWater(s: Sim, lot: number, byHand = false) {
 }
 /** Whether crystal tanks are growing at their best. */
 export const dark = (hour: number) => hour >= 20 || hour < 6;
-/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, kilns warm each other, and crystal tanks only grow at night. */
+/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, and crystal tanks only grow at night. */
 export function progress(s: Sim, f: Furn, h: number) {
-  if (f.kind === 'kiln') return h * (1 + Math.min(CRAFT.warmest, CRAFT.warm * s.state.furn.filter(o => o !== f && o.lot === f.lot && o.kind === 'kiln' && o.left > 0).length));
   if (f.kind === 'trap') return h * (dark(s.state.hour) ? CRAFT.night : CRAFT.day);
   if (f.kind !== 'planter' || h <= 0) return h;
   const soak = f.crop ? GROW.soak : CRAFT.soak, rate = lampRate(s, f);
