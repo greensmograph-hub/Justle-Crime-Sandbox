@@ -1,6 +1,7 @@
+import { Hills } from './hills';
 import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
-import { barnTop, county, countyArea, crossing, mouth, roadblock, round, wild } from './country';
+import { barnTop, county, countyArea, countyGrass, crossing, mouth, roadblock, round, wild } from './country';
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
@@ -86,6 +87,18 @@ export const visitCounty = (city: THREE.Group): THREE.Object3D[] => (city.userDa
 
 export function buildCity(city: City, material: THREE.Material, walls: Colliders, glass: Glass): THREE.Group {
   const group = new THREE.Group();
+  const hills = new Hills(city.seed), lods: LodPair[] = [];
+  group.userData.hills = hills.patches;
+  function flushHills(grass?: number) {
+    hills.finish(grass);
+    for (const chunk of hills.chunks.values()) {
+      const full = mesh(chunk.full), lite = mesh(chunk.lite);
+      full.visible = false;
+      lite.userData.shade = true;
+      lods.push({ at: chunk.at, full, lite, near: false });
+    }
+    hills.chunks.clear();
+  }
   const mesh = (b: MeshBuilder) => { if (b.dry) return new THREE.Mesh(); const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
   // The county is out of sight from town, so its meshes wait for the first visit. Its walls and windows can't wait, so each
   // part is run dry at once, which registers them, and again for the picture when somebody gets there.
@@ -101,7 +114,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const w = Math.min(step, X1 - x), d = Math.min(step, Z1 - z);
     ground.quad([x, 0, z + d], [w, 0, 0], [0, 0, -d], w / 5, d / 5, road);
   }
-  else terrain.ground(ground, city, walls, road);
+  else terrain.ground(ground, city, walls, road, hills);
   // The sea stops at the city's edge, or it would show inside basements.
   // Where hills ring the town there is sea on the quay side only.
   const past = city.ringed ? 160 : 0;
@@ -157,7 +170,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (city.country) {
       const at = countyArea(city.country);
       later(dry => {
-        const c = builder(dry), lines = pen(dry), stops = dry ? walls : new Colliders(); county(c, lines, city, road, stops); crossing(c, city, 1, road, stops);
+        const c = builder(dry), lines = pen(dry), stops = dry ? walls : new Colliders(); county(c, lines, city, road, stops, hills); crossing(c, city, 1, road, stops);
         const far = mesh(c); far.userData.shade = true; show(far, at);
         if (!dry && crossingOf(city) === 'bridge') barrier(1);
         if (!dry) { const paint = new THREE.Mesh(lines.build(), markMat); paint.matrixAutoUpdate = false; group.add(paint); show(paint, at); }
@@ -168,7 +181,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
 
   const loaded = (l: Lot) => [...city.landmarks, ...city.billboards].some(o => o.y > 5 && o.x > l.x0 - 1 && o.x < l.x1 + 1 && o.z > l.z0 - 1 && o.z < l.z1 + 1);
   const shops: Shops = new Map(); group.userData.shops = shops;
-  const swept = yardOf(city), kept = (q: { x: number; z: number }) => !inYard(swept, q.x, q.z, 0.8), mess = litter(city), marks = mess.marks.filter(kept), heaps = mess.heaps.filter(kept), lods: LodPair[] = [], growing: Growing = { sites: new Map(), built: new Map() };
+  const swept = yardOf(city), kept = (q: { x: number; z: number }) => !inYard(swept, q.x, q.z, 0.8), mess = litter(city), marks = mess.marks.filter(kept), heaps = mess.heaps.filter(kept), growing: Growing = { sites: new Map(), built: new Map() };
   const { rail } = city, railLines = rail.axis === 'z' ? city.roadZ : city.roadX;
   /** Props no block has drawn yet. */
   const loose = new Set(city.props);
@@ -184,7 +197,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     // Where a building is going up, or has, the ground and the site are drawn apart so they can be drawn again.
     const site = city.landmarks.find(l => l.kind === 'site' && l.block === b.id), grows = !!site || city.lots.some(l => l.grown && l.block === b.id);
     const slabMark = m.mark, hasSlab = !!b.cut || b.kind === 'built' || b.kind === 'dock';
-    if (b.kind === 'hill') terrain.hill(m, city, b);
+    if (b.kind === 'hill') terrain.hill(m, city, b, hills);
     else if (b.kind === 'field' || b.kind === 'wood' || b.kind === 'lake') wild(m, city, b, walls);
     else if (b.kind === 'water') { /* drawn with the ground */ }
     else if (b.cut) for (const side of [-1, 1]) m.prism(besideCut(b, b.cut, side, ROAD_HALF), 0, CURB, slab);
@@ -251,6 +264,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (outOfTown(city, at.x0)) later(draw); else draw(false);
   }
 
+  flushHills();
   const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city);
   let posted = paint(); group.add(decals.mesh, sky(), ...posted, train(city, material));
   group.userData.grow = () => {
@@ -276,6 +290,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   group.userData.visit = () => {
     if (!county_.length) return [];
     const before = group.children.length; for (const part of county_.splice(0)) part(false);
+    flushHills(countyGrass);
     return group.children.slice(before);
   };
   return group;
