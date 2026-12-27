@@ -12,7 +12,7 @@ import { livesAt } from './visits';
  */
 export const SEIZE = { /** What a job is owed, against what collecting it pays. */ owed: 1.8, /** Extra value planted, over that. */ spare: 30 };
 
-export const owedOf = (j: Job) => Math.round((j.pay * SEIZE.owed) / 10) * 10;
+export const owedOf = (j: Job) => Math.round(((j.pay - (j.risk ?? 0)) * SEIZE.owed) / 10) * 10;
 export const covered = (j: Job) => j.kind === 'collect' && (j.got ?? 0) >= owedOf(j);
 /** The open collection job that still wants money out of a place. */
 export const collecting = (sim: Sim, place: number): Job | undefined => sim.state.jobs.find(j => j.kind === 'collect' && !j.done && j.target === place && !covered(j));

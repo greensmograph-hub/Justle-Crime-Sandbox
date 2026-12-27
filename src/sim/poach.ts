@@ -21,8 +21,10 @@ export const POACH = {
 };
 /** The step at which this kind of boss stops talking about it. */
 const HURT: Record<Temper, number> = { hothead: 2, proud: 3, greedy: 4, careful: 4 };
-export interface Turf { /** How far it has got. */ level: number; /** The day of the last step. */ step: number; /** Sales there today. */ sales: number; /** The pass runs until this day. */ pass: number; /** The player gives them a share. */ cut: boolean; /** Who talked last, and whether the player has found out. */ talker: number; told: boolean }
-export interface Pending { who: number; gang: Gang; at: number; /** What they thought of the player then. */ rel: number }
+export interface Turf { /** How far it has got. */ level: number; /** The day of the last step. */ step: number; /** Sales there today. */ sales: number; /** The pass runs until this day. */ pass: number; /** The player gives them a share. */ cut: boolean; /** Who talked last, and whether the player has found out. */ talker: number; told: boolean; /** Their end of a collection, still owed. */ due?: number }
+export interface Pending { who: number; gang: Gang; at: number; /** What they thought of the player then. */ rel: number; /** It was a collection, not a sale. */ job?: Collection }
+/** A debt collected on their corner: how many steps it counts for, and what they would take to square it. */
+export interface Collection { weight: number; due: number }
 export interface Poach { gangs: Turf[]; pending: Pending[] }
 const blank = (): Turf => ({ level: 0, step: -9, sales: 0, pass: 0, cut: false, talker: -1, told: false });
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -60,21 +62,22 @@ export function talkOdds(sim: Sim, p: Person, g: Gang): number {
 // ---------- it reaches them ----------
 export interface Step { what: 'warned' | 'demand' | 'violent'; text: string }
 /** One step further, and no more than one a day. `seen`: one of theirs saw it, rather than hearing of it. */
-export function caughtOut(sim: Sim, g: Gang, seen: boolean): Step | null {
+export function caughtOut(sim: Sim, g: Gang, seen: boolean, job?: Collection): Step | null {
   const x = turfOf(sim, g), o = outfitOf(sim, g), s = sim.state; if (o.gone || vassal(sim, g) || allowed(sim, g) || x.step === s.day) return null;
-  x.step = s.day; x.level++;
+  x.step = s.day; x.level += job?.weight ?? 1;
   if (s.day < POACH.grace) x.level = 1;
-  remember(sim, g, 'poached');
+  remember(sim, g, job ? 'collected' : 'poached');
   const view = opinion(sim, g).total, hurt = HURT[o.temper] + (view >= BOSS.warm ? 1 : 0), deal = (o.temper === 'greedy' || o.temper === 'careful') && view > -15;
   const angry = (n: number) => { s.hostility[g] = clamp(Math.max(s.hostility[g], 0) + n, 0, 100); };
   // Somebody the player holds something over only ever grumbles.
-  if (x.level === 1 || quiet(sim, g)) { angry(4); return { what: 'warned', text: `${seen ? '"This is our corner. Take it somewhere else."' : `Word from ${low(sim, g)}: that was their corner you sold on. Don't do it again`}${deal ? ' "Or we can talk about a cut."' : ''}` }; }
-  if (x.level < hurt) { angry(10); return { what: 'demand', text: `${the(sim, g)} want a share of what you sell on their corners, or you off them. See Rivals` }; }
+  if (x.level === 1 || quiet(sim, g)) { angry(4); return { what: 'warned', text: `${seen ? '"This is our corner. Take it somewhere else."' : `Word from ${low(sim, g)}: that was their corner you ${job ? 'collected' : 'sold'} on. ${job ? 'Ask first next time' : 'Don\'t do it again'}`}${deal ? ' "Or we can talk about a cut."' : ''}` }; }
+  if (x.level < hurt) { angry(10); if (job) x.due = Math.max(x.due ?? 0, job.due); return { what: 'demand', text: job ? `${the(sim, g)} want ${money(x.due!)} out of what you collected on their corner. See Rivals` : `${the(sim, g)} want a share of what you sell on their corners, or you off them. See Rivals` }; }
+  x.due = 0;
   s.hostility[g] = clamp(Math.max(s.hostility[g] + 20, 70), 0, 100); return { what: 'violent', text: `${the(sim, g)} are done asking. They are coming for you` };
 }
 /** A buyer has made up their mind to talk. Returns what the player can see of it at the time. */
-export function carry(sim: Sim, p: Person, g: Gang, hours: number): string {
-  const x = of(sim); if (!x.pending.some(q => q.who === p.id && q.gang === g)) x.pending.push({ who: p.id, gang: g, at: sim.now() + hours, rel: p.rel });
+export function carry(sim: Sim, p: Person, g: Gang, hours: number, job?: Collection): string {
+  const x = of(sim), q = x.pending.find(q => q.who === p.id && q.gang === g); if (!q) x.pending.push({ who: p.id, gang: g, at: sim.now() + hours, rel: p.rel, ...(job ? { job } : {}) }); else if (job) { q.job = job; q.rel = p.rel; }
   return tieTo(sim, p, g) === 'kin' ? `${p.first} mentions a cousin who runs with ${knownGang(sim, g) ? low(sim, g) : 'a gang'}` : `${p.first} keeps looking over their shoulder`;
 }
 export const waiting = (sim: Sim, p: Person) => of(sim).pending.find(q => q.who === p.id);
@@ -96,7 +99,12 @@ export const passPrice = (sim: Sim, g: Gang) => (loyal(sim, g) ? 0 : Math.round(
 export const share = (sim: Sim, g: Gang) => (outfitOf(sim, g).temper === 'greedy' ? POACH.greedy : POACH.cut);
 /** Why they won't take the player's money, or null. */
 export const unwilling = (sim: Sim, g: Gang) => (outfitOf(sim, g).war ? 'You are at war' : opinion(sim, g).total <= -40 ? 'They don\'t want your money' : null);
-const settle = (x: Turf) => { x.level = 0; };
+const settle = (x: Turf) => { x.level = 0; x.due = 0; };
+/** Handing over their end of a collection squares it. */
+export function payDue(sim: Sim, g: Gang): Result {
+  const x = turfOf(sim, g), n = x.due ?? 0; if (!n) return no('You owe them nothing.'); if (sim.state.dirty < n) return no(`They want ${money(n)}.`);
+  sim.state.dirty -= n; sim.state.gangCash[g] += n; settle(x); return ok('"We\'re square. Ask next time."');
+}
 export function buyPass(sim: Sim, g: Gang): Result {
   const why = unwilling(sim, g); if (why) return no(`${why}.`); const n = passPrice(sim, g), x = turfOf(sim, g); if (sim.state.dirty < n) return no(`They want ${money(n)}.`);
   sim.state.dirty -= n; sim.state.gangCash[g] += n; x.pass = sim.state.day + POACH.days; settle(x); return ok(`Sell on their corners for ${POACH.days} days.`);
@@ -121,11 +129,16 @@ function hour(sim: Sim) {
     const p = sim.state.people[q.who];
     // Somebody the player has won over since keeps it to themselves, and somebody who died or joined up is no longer a buyer.
     if (p.job === 'gone' || memberBy(sim, p.id) || p.rel >= q.rel + 5) continue;
-    const step = caughtOut(sim, q.gang, false); if (!step) continue;
+    const step = caughtOut(sim, q.gang, false, q.job); if (!step) continue;
     const t = turfOf(sim, q.gang); t.talker = p.id; t.told = false; say(sim, step.text, 'bad');
   }
 }
 function day(sim: Sim) {
-  for (const g of GANGS) { const x = turfOf(sim, g); x.sales = 0; if (x.level && sim.state.day - x.step >= POACH.cools) { x.level--; x.step = sim.state.day; } }
+  for (const g of GANGS) {
+    const x = turfOf(sim, g); x.sales = 0;
+    // Asked for their end and not given it by the next morning: they take it a step further.
+    if (x.due && sim.state.day > x.step) { const step = caughtOut(sim, g, false, { weight: 1, due: x.due }); if (step) say(sim, step.text, 'bad'); }
+    if (x.level && sim.state.day - x.step >= POACH.cools) { x.level--; x.step = sim.state.day; if (!x.level) x.due = 0; }
+  }
 }
 export const poach = { fresh: (): Poach => ({ gangs: GANGS.map(blank), pending: [] }), hour, day } satisfies Feature<Poach>;

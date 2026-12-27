@@ -89,7 +89,7 @@ function runErrand(sim: Sim, errand: string): string | null {
   const [kind, n] = errand.split(':'), id = Number(n), s = sim.state;
   if (kind === 'bust') return crewBust(sim, id, ROUGH.share);
   if (kind === 'job') {
-    const j = s.jobs.find(q => q.id === id && !q.done); if (!j) return null; const before = s.dirty; if (!sim.finishJob(j).ok) return null;
+    const j = s.jobs.find(q => q.id === id && !q.done); if (!j) return null; const before = s.dirty; j.loud ??= 'lean'; if (!sim.finishJob(j).ok) return null;
     const mine = Math.round((s.dirty - before) * ROUGH.share); s.dirty = before + mine; return `They collected it. Your end is ${money(mine)}`;
   }
   const r = s.x.gambling.regulars.find(q => q.who === id && q.debt >= 1 && !q.promise); if (!r) return null;
