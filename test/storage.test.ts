@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AuctionRules } from '../src/game/auction';
 import { Sim } from '../src/sim/sim';
-import { SALE, endRent, listingAt, lotStore, openTo, othersAt, rentStorage, saleOn, unitsOf, secondHand, sellSecondHand, winUnit, wonAt, type Thing } from '../src/sim/storage';
+import { BROKEN, SALE, endRent, listingAt, lotStore, openTo, othersAt, rentStorage, saleOn, unitsOf, secondHand, sellSecondHand, winUnit, wonAt, type Thing } from '../src/sim/storage';
 import { WALL, generateCity, lotFrame } from '../src/world/city';
 import { clearance, planOf, type Level, type Rect } from '../src/world/interior';
 import { placeStorage } from '../src/world/storage';
@@ -106,6 +106,19 @@ describe('self storage', () => {
     expect(won.warned).toBe(true); expect(wonAt(sim, place)).toBeDefined();
     while (sim.now() < won.until + 1) sim.advance(1);
     expect(wonAt(sim, place)).toBeUndefined();
+  });
+
+  it('leaves only a couple of ordinary things in other people\'s units', () => {
+    const sim = new Sim(7);
+    for (let week = 0; week < 6; week++) {
+      sim.state.day = week * 7 + 1;
+      for (const u of unitsOf(sim)) {
+        const things = othersAt(sim, u.place);
+        expect(things.length).toBeLessThanOrEqual(BROKEN.things);
+        expect(things.filter(t => t.car || t.cash)).toEqual([]);
+        expect(things.filter(t => t.find).length).toBeLessThanOrEqual(1);
+      }
+    }
   });
 });
 

@@ -17,6 +17,8 @@ import type { Person, Result, Sim } from './sim';
  * is in game/auction.ts and the street in game/storage.ts. Games saved before there was a building have none of this.
  */
 export const SALE = { /** Days between sales, and how long ahead one is announced. */ every: 3, notice: 2, from: 10, to: 18, units: 3, /** Hours to clear a unit, and how many are left when the player is reminded. */ clear: 48, warn: 12 };
+/** The most things in somebody else's unit, and how much of each counted lot is there. */
+export const BROKEN = { things: 2, share: 0.5 };
 export const MONTH = { days: 30, grace: 3, /** A month by floor space, in square metres. */ price: [[5.5, 90], [7.5, 140], [99, 200]] as [number, number][] };
 export type StoryKey = 'junk' | 'home' | 'trade' | 'dj' | 'jeweller' | 'ride' | 'wall' | 'hot';
 /** One thing in a unit. It has one of `item` (a crate of `n`), `furn`, `find`, `cash` or `car`. */
@@ -183,9 +185,14 @@ export function sellSecondHand(sim: Sim): Result {
 export function othersAt(sim: Sim, place: number): Thing[] {
   const x = of(sim), week = weekOf(sim), had = x.broken[place];
   if (had?.week === week) return had.things;
-  // What people pay to keep is worth less than what they walk away from, and has no car in it.
-  const things = contents(sim.state.seed, place, -1 - week).things.filter(t => !t.car).slice(0, 4);
+  const things = kept(contents(sim.state.seed, place, -1 - week).things);
   x.broken[place] = { week, things }; return things;
+}
+/** What people pay to keep is mostly ordinary: no car or cash, one small valuable at most, and less of everything counted. */
+function kept(all: Thing[]): Thing[] {
+  const found = all.findIndex(t => t.find);
+  return all.filter((t, i) => !t.car && !t.cash && (!t.find || i === found)).slice(0, BROKEN.things)
+    .map(t => (t.item ? { ...t, n: Math.max(1, Math.round((t.n ?? 1) * BROKEN.share)) } : t));
 }
 
 // ---------- who comes looking ----------
