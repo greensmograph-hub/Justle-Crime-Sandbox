@@ -1,6 +1,7 @@
 import { cornersBy } from '../world/country';
 import { bossOf, moveTalk, outfitOf, type Talk } from '../sim/rivals';
 import { meetRoom, meetY, wayIn } from '../sim/sitdown';
+import { meetingNow } from '../sim/meeting';
 import { moveCrewTalk } from '../sim/turning';
 import type { Table as CrewTalk } from '../sim/rise';
 import type { WeaponId } from '../sim/arms';
@@ -56,7 +57,7 @@ function leader(g: Game, t: Talk | CrewTalk): { who: number; gun: WeaponId | nul
   const c = crewIn(g, t); return c ? { who: c.boss, gun: c.taste === 'fists' ? 'bat' : 'blade', gang: 0 } : null;
 }
 /** The people waiting see to the lock. */
-export const expected = (g: Game, k: Lock) => { const t = talkOn(g), s = games.get(g), place = s?.blood ?? (t ? t.place : s?.shown ?? -1); return place >= 0 && k.place === place && (k.kind === 'unit' || k.kind === 'stock'); };
+export const expected = (g: Game, k: Lock) => { const t = talkOn(g), s = games.get(g), place = s?.blood ?? (t ? t.place : s?.shown ?? -1); return (place >= 0 && k.place === place || k.place === meetingNow(g.sim)?.place) && (k.kind === 'unit' || k.kind === 'stock'); };
 
 /** Where the one who stays standing can be: at either shoulder of the boss, or at an end of the table. */
 const POSTS = [[1.1, -0.75], [-1.1, -0.75], [1.15, 0], [-1.15, 0]];

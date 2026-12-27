@@ -2,8 +2,9 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.80.0
 
+- The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or large club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.
 - The newer clubs come in medium and large, and a large one has its whole floor, with a bigger crowd and a lounge of its own. The phone list says which are large.
 - The newer clubs have their own furniture: a stage, piano and chandeliers in a supper club, a lighting rig, speaker stacks and a pallet bar in a warehouse, and a coat check and ropes at street level.
 - Three new kinds of club, in new games: clubs at street level in the parts of town with shops, warehouse clubs, and supper clubs high up in tall buildings. You can buy and run them like a cellar club.
@@ -16,7 +17,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The pillow stuffer talks in the new conversation window, with a way of talking all their own.
 - What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
 - A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
-- Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
+- Loft penthouses are furnished with the new upscale furniture: leather sofas and lounge sets, a home bar, chandeliers, paintings, sculptures and more. Homes you own are left as they are.
+- The salt contact now has a corner of their own at the far end of their cellar club: a leather sofa and armchairs, a marble table, a painting, a drinks cart and a lamp, where the booths and roped platform stood.
 - Car lots, the first business outdoors. Every new city has a junk lot (cash, mostly $300 to $900, more for a van or pickup), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed. The lots are built from modelled pieces: a sliding gate, chain and corrugated fence, a trailer and a sales office, pennant strings, lit signs, a glass showroom with a turning platform, and a price card on every windshield. The low rider, minivan, hearse and trail SUV turn up on the cheaper lots, and the sports compact, grand tourer and luxury SUV up to the dealership.
 - Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
 - Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
